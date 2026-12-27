@@ -63,7 +63,6 @@ import {
   writePairing,
 } from '../../assistants/store.js';
 import { CharacterVoiceSchema } from '../../character/format.js';
-import { DEFAULT_CHARACTER_ID } from '../../character/library.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { byNumber, lines } from '../../phone/lines.js';
@@ -72,7 +71,7 @@ import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import { type ApprovalCheck, mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { assistantNames, listed, nameInText, receptionistNames, voiceCompany } from './plain-words.js';
+import { assistantNames, faceNames, listed, nameInText, receptionistNames, voiceCompany } from './plain-words.js';
 import { recordIdField } from './records.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
@@ -247,9 +246,9 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
   mutates: true,
   // Everything the assistant will be once stored, so whoever approves sees more than the part that was asked about.
   approvalSummary: setSummary,
-  approvalDetails: (input) => [
+  approvalDetails: async (input, check) => [
     `Name: ${nameInText(input.name)}`,
-    `Face: ${input.character === undefined ? 'none' : input.character === DEFAULT_CHARACTER_ID ? "Cardea's plain character" : `the character ${input.character}`}`,
+    `Face: ${input.character === undefined ? 'none' : (await faceNames(check))(input.character)}`,
     `Name in meetings: ${input.meeting_name === undefined ? `"${input.name} (AI assistant)"` : `"${input.meeting_name}"`}`,
     ...(input.tone === undefined ? [] : [`Manner: "${input.tone}"`]),
     ...(input.bio === undefined ? [] : [`About it: "${input.bio}"`]),
@@ -299,6 +298,7 @@ export const assistantsRemoveOperation: Operation<typeof removeInput, typeof cha
   installWide: true,
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: async ({ assistant }, check) => `Remove the assistant ${(await assistantNames(check))(assistant)}`,
   confirm: { required: () => true, describe: ({ assistant }) => `Remove assistant ${assistant}.`, scriptable: true },
   async handler(ctx, { assistant }) {
     requireInstallAuthority(ctx, 'assistants.remove');

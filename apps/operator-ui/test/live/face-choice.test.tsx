@@ -72,7 +72,7 @@ function panel(chosen: Face, files = { layers: true }) {
 describe('the face each assistant chose', () => {
   it('picture: the one state picture, never the layers or the model', async () => {
     const { asked, container, shown } = panel('picture');
-    expect(await screen.findByAltText('Character idle')).toBeTruthy();
+    expect(await screen.findByAltText('Face idle')).toBeTruthy();
     expect(container.querySelector('.layer-body')).toBeNull();
     expect(container.querySelector('canvas')).toBeNull();
     expect(shown()?.getAttribute('data-face')).toBe('picture');
@@ -100,7 +100,7 @@ describe('the face each assistant chose', () => {
     const { container, shown } = panel('3d', { layers: false });
     await waitFor(() => expect(screen.getByText(/so the picture is shown/)).toBeTruthy(), { timeout: 10_000 });
     expect(container.querySelector('canvas')).toBeNull();
-    expect(screen.getByAltText('Character idle')).toBeTruthy();
+    expect(screen.getByAltText('Face idle')).toBeTruthy();
     expect(shown()?.getAttribute('data-face')).toBe('picture');
   });
 });

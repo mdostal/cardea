@@ -260,8 +260,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Encrypted off-site backups',
     about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
   },
-  'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
-  'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
+  'character.local': { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
+  'character.flayr': { label: 'Flayr', about: 'A face you made in Flayr, copied from your Flayr account.' },
 });
 
 /** What a connection is called on the Settings screen, and what it is for, in the order they matter to an operator. */
@@ -290,7 +290,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   },
   llm: { label: 'AI model', about: 'What it thinks and answers with.', main: true },
   tts: { label: 'Voice', about: 'How it sounds.', main: true },
-  character: { label: 'Character', about: 'Its face on a meeting camera and in the app.', main: true },
+  character: { label: 'Face', about: 'How it looks on a meeting camera and in the app.', main: true },
   email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
   contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
   notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
@@ -482,9 +482,9 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {
-    none: { label: 'No character', about: 'No picture. You can add one later.' },
-    default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
-    folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
+    none: { label: 'No face', about: 'No picture. You can add one later.' },
+    default: { label: 'Cardea’s plain face', about: 'The simple face that comes with Cardea.' },
+    folder: { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   },
   stack: {
     recommended: { label: 'The recommended set' },

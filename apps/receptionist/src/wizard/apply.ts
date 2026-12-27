@@ -581,7 +581,7 @@ export function planSetup(
     return refused('Choose a SIP trunk for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
     if (by?.via !== 'cli' || by.confirmedVia !== 'prompt')
-      return refused('Choose your Flayr character in the interactive terminal.');
+      return refused('Choose your Flayr face in the interactive terminal.');
     const adapter = registry.get(FLAYR);
     if (!adapter) return refused('Flayr is unavailable.');
     const setup = adapterSetup(
@@ -954,7 +954,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       }
       await faults?.hit('after-secrets');
       if (input.answers[CHARACTER_MODE_KEY] === FLAYR) {
-        stage = 'importing the Flayr character';
+        stage = 'importing the Flayr face';
         const key = input.secrets.get(adapterFieldKey(FLAYR, FLAYR_KEY));
         if (!key) throw new Error('Missing Flayr key.');
         const prepared = await createFlayrAdapter(key).prepareFolder({
@@ -979,7 +979,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
 
     if (planned.characterImport !== undefined) {
       const fromDefault = planned.characterImport.from === 'default';
-      stage = fromDefault ? 'importing the default character' : 'importing the character folder';
+      stage = fromDefault ? 'importing the default face' : 'importing the face folder';
       const folder =
         planned.characterImport.from === 'folder' ? resolve(planned.characterImport.folder) : defaultCharacterDir();
       const result = importCharacterFromFolder(home, slug, folder, {

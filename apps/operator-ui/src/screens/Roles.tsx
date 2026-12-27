@@ -26,6 +26,7 @@ import { StatusLine } from '../components/StatusLine';
 import { customizePath } from '../customize/paths';
 import { ThinksWith } from '../thinking/ThinkingPart';
 import { Customize } from './Customize';
+import { ThreeWords } from './ThreeWords';
 
 export const MAX_WEIGHT = 100;
 
@@ -162,6 +163,7 @@ function WhoAnswers() {
     return (
       <section className="stack">
         <h1>Assistants</h1>
+        <ThreeWords />
         <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
       </section>
     );
@@ -212,6 +214,7 @@ function WhoAnswers() {
           Refresh
         </Button>
       </div>
+      <ThreeWords />
       <p className="muted small">
         Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
         change takes effect once you approve it.

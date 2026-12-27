@@ -254,23 +254,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -598,23 +598,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -918,23 +918,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -1249,23 +1249,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -1567,23 +1567,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -1882,23 +1882,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -2232,23 +2232,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -2584,23 +2584,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -2925,23 +2925,23 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 1,
        "of": 2
       }
      },
      {
       "id": "adapters.character",
-      "title": "Choose the character"
+      "title": "Choose the face"
      },
      {
       "id": "character",
-      "title": "Choose a character",
+      "title": "Choose a face",
       "section": {
-       "title": "Character",
+       "title": "Face",
        "step": 2,
        "of": 2
       }
@@ -3188,7 +3188,7 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip"
      },
      {
@@ -3409,7 +3409,7 @@
      },
      {
       "id": "choice.character",
-      "title": "Character",
+      "title": "Face",
       "skipField": "character.skip"
      },
      {
@@ -3516,7 +3516,7 @@
      "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio memory",
      "Calendar and other tools",
      "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio calendar",
-     "Character",
+     "Face",
      "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio character",
      "How it is built: the recommended set",
      "Call recording",
@@ -3565,7 +3565,7 @@
        "Phone: gives you a number people can call. Press Connect beside Phone line and messages.",
        "Where it runs: runs it on this computer and keeps its memory here until you change it. Press Change beside Memory.",
        "Calendar and other tools: lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar.",
-       "Character: gives it a picture for video meetings and a voice of its own. Press Connect beside Character."
+       "Face: gives it a picture for video meetings and a voice of its own. Press Connect beside Face."
       ]
      },
      {

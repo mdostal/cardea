@@ -384,7 +384,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(review).toContain('When you press Create');
         expect(review).toContain('Creating it charges nothing.');
         expect(review).toContain('Connect these next');
-        for (const choice of ['The AI model', 'Phone', 'Where it runs', 'Calendar and other tools', 'Character']) {
+        for (const choice of ['The AI model', 'Phone', 'Where it runs', 'Calendar and other tools', 'Face']) {
           expect(review).toContain(`\n${choice}: `);
         }
         expect(review).not.toContain('Skipped for now');

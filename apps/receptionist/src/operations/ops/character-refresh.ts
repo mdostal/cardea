@@ -15,10 +15,10 @@ import { importIntoLibrary } from '../../character/library.js';
 import { importCharacterFromFolder } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError, RejectedApprovalError } from '../registry.js';
-import type { Operation, OperationContext, OperationServices } from '../types.js';
+import type { ApprovalCheck, Operation, OperationContext, OperationServices } from '../types.js';
 import { FLAYR_NOT_LINKED, fromFlayr, linkedFlayr } from './character-flayr.js';
 import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
-import { byName } from './plain-words.js';
+import { byName, faceNames } from './plain-words.js';
 
 const fingerprintField = z.string().regex(/^[a-f0-9]{64}$/);
 const input = z.strictObject({
@@ -167,8 +167,14 @@ export const characterFlayrChangesOperation: Operation<z.ZodObject<typeof charac
 
 const refreshText = ({ id, slug }: z.infer<typeof input>): string =>
   slug !== undefined
-    ? `Bring the character of ${slug} up to date from Flayr.`
-    : `Bring the character ${id ?? ''} up to date from Flayr.`;
+    ? `Bring the face of ${slug} up to date from Flayr.`
+    : `Bring the face ${id ?? ''} up to date from Flayr.`;
+
+/** The same for whoever approves in the browser: the receptionist by its name, the face by who wears it. */
+async function refreshSummary(asked: z.infer<typeof input>, check?: ApprovalCheck): Promise<string> {
+  if (asked.id === undefined) return byName(refreshText)(asked, check);
+  return `Bring ${(await faceNames(check))(asked.id)} up to date from Flayr.`;
+}
 
 export const characterRefreshOperation: Operation<typeof input, typeof output> = {
   name: 'character.refresh',
@@ -182,7 +188,7 @@ export const characterRefreshOperation: Operation<typeof input, typeof output> =
   mutates: true,
   class: 'approval_required',
   terminalOnlyWhen: ({ id, slug, expect }) => slug !== undefined || id === undefined || expect === undefined,
-  approvalSummary: byName(refreshText),
+  approvalSummary: refreshSummary,
   confirm: {
     required: () => true,
     scriptable: false,

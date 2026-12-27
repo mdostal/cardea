@@ -33,7 +33,7 @@ it('S11.05 creates a ready console-only receptionist and reviews every deferral'
     ['The AI model', 'llm'],
     ['Where it runs', 'memory'],
     ['Calendar and other tools', 'calendar'],
-    ['Character', 'character'],
+    ['Face', 'character'],
   ]) {
     const skipped = `Skipped for now. To set it up later, in the terminal: cardea settings wizard studio ${capability}`;
     expect(shown).toContain(skipped);

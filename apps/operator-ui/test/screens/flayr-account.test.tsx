@@ -107,7 +107,7 @@ it('a pasted key connects, says how many characters it read, forgets the key and
   fireEvent.change(field, { target: { value: ' example-read-key ' } });
   fireEvent.click(within(account).getByRole('button', { name: 'Connect' }));
 
-  expect(await within(account).findByText('Connected, 7 characters')).toBeTruthy();
+  expect(await within(account).findByText('Connected, 7 faces')).toBeTruthy();
   expect(giveFlayrKey).toHaveBeenCalledWith('example-read-key', false);
   expect(await screen.findByRole('region', { name: 'Add from Flayr' })).toBeTruthy();
   expect(calls.map((call) => call.name)).toContain('character.flayr.list');
@@ -129,7 +129,7 @@ it('a key that can do more than read is named plainly; the person goes on or mak
   expect(await within(account).findByText(/can do more than read \(read, write\)/)).toBeTruthy();
   expect(within(account).getByRole('button', { name: 'Make a narrower key' })).toBeTruthy();
   fireEvent.click(within(account).getByRole('button', { name: 'Use this key anyway' }));
-  expect(await within(account).findByText('Connected, 1 character')).toBeTruthy();
+  expect(await within(account).findByText('Connected, 1 face')).toBeTruthy();
   expect(giveFlayrKey).toHaveBeenLastCalledWith('example-wide-key', true);
 });
 

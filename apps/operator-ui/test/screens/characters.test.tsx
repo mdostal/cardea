@@ -115,18 +115,18 @@ it('S20.60 lists both assistants with their characters, and the library shows wh
   expect(within(ada).getByText('Ada')).toBeTruthy();
   expect(within(ada).getByText('Ada from Example Desk')).toBeTruthy();
   expect(within(ada).getByText('Roles: front-desk')).toBeTruthy();
-  expect(await within(ada).findByText('Character: front-desk')).toBeTruthy();
+  expect(await within(ada).findByText('Face: front-desk')).toBeTruthy();
   const bo = screen.getByRole('article', { name: 'Assistant bo' });
-  expect(within(bo).getByText('Character: studio')).toBeTruthy();
+  expect(within(bo).getByText('Face: studio')).toBeTruthy();
 
-  const library = await screen.findByRole('article', { name: 'Character lobby' });
+  const library = await screen.findByRole('article', { name: 'Face lobby' });
   expect(within(library).getByText('Worn by: nobody')).toBeTruthy();
   expect(within(library).getByText(/^Default ·/)).toBeTruthy();
-  const frontDesk = screen.getByRole('article', { name: 'Character front-desk' });
+  const frontDesk = screen.getByRole('article', { name: 'Face front-desk' });
   expect(within(frontDesk).getByText('Worn by: Ada')).toBeTruthy();
   expect(within(frontDesk).getByText(/^Folder ·/)).toBeTruthy();
   expect(within(frontDesk).getByText('Example Studio')).toBeTruthy();
-  expect(within(screen.getByRole('article', { name: 'Character studio' })).getByText('Worn by: Bo')).toBeTruthy();
+  expect(within(screen.getByRole('article', { name: 'Face studio' })).getByText('Worn by: Bo')).toBeTruthy();
   // The idle still of the worn character, on the assistant's card.
   await waitFor(() =>
     expect(within(ada).getByAltText('Idle still of front-desk').getAttribute('src')).toBe(preview('idle')),
@@ -137,12 +137,12 @@ it('shows a shared library character once and names both wearers across receptio
   const { client } = createFakeClient(handlers(undefined, true));
   renderApp({ path: '/characters', services: fakeServices({ client }) });
 
-  await screen.findByRole('article', { name: 'Character lobby' });
-  expect(screen.queryByRole('article', { name: 'Character studio' })).toBeNull();
-  const shared = screen.getByRole('article', { name: 'Character front-desk' });
+  await screen.findByRole('article', { name: 'Face lobby' });
+  expect(screen.queryByRole('article', { name: 'Face studio' })).toBeNull();
+  const shared = screen.getByRole('article', { name: 'Face front-desk' });
   expect(within(shared).getByText('Worn by: Ada, Bo')).toBeTruthy();
   const bo = screen.getByRole('article', { name: 'Assistant bo' });
-  expect(within(bo).getByRole('link', { name: 'Character: front-desk' }).getAttribute('href')).toBe(
+  expect(within(bo).getByRole('link', { name: 'Face: front-desk' }).getAttribute('href')).toBe(
     '/characters/front-desk',
   );
 });
@@ -197,7 +197,7 @@ it('S20.63 personality text containing HTML is rendered as text', async () => {
 it('the old Character screen redirects to Characters for one release', async () => {
   const { client } = createFakeClient(handlers());
   const { location } = renderApp({ path: '/character', services: fakeServices({ client }) });
-  await screen.findByRole('heading', { name: 'Characters', level: 1 });
+  await screen.findByRole('heading', { name: 'Faces', level: 1 });
   await waitFor(() => expect(location.history?.at(-1)).toBe('/characters'));
 });
 
@@ -206,8 +206,8 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
     { face: 'picture' as const, available: true, reason: null },
     layered
       ? { face: '2d' as const, available: true, reason: null }
-      : { face: '2d' as const, available: false, reason: 'the character has no layered 2D art' },
-    { face: '3d' as const, available: false, reason: 'the character has no 3D model' },
+      : { face: '2d' as const, available: false, reason: 'the face has no layered 2D art' },
+    { face: '3d' as const, available: false, reason: 'the face has no 3D model' },
   ];
   const base = handlers();
   type Listed = { kind: 'done'; data: OperationOutput<'assistants.list'>; untrusted: Untrusted };
@@ -229,7 +229,7 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
   const deep = within(group).getByRole('radio', { name: /3D/ }) as HTMLInputElement;
   expect(picture.checked).toBe(true);
   expect(deep.disabled).toBe(true);
-  expect(within(group).getByText(/unavailable: the character has no 3D model/)).toBeTruthy();
+  expect(within(group).getByText(/unavailable: the face has no 3D model/)).toBeTruthy();
 
   fireEvent.click(flat);
   await waitFor(() => expect(flat.checked).toBe(true));

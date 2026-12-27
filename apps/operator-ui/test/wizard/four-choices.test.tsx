@@ -8,7 +8,7 @@ import { renderScreen } from '../support/screens';
 
 it('S11.06 counts choices, skips their fields and drops a discarded branch after Back', async () => {
   const user = userEvent.setup();
-  const choices = ['Phone provider', 'Where it runs', 'Integrations', 'Character'].map((title, i) => ({
+  const choices = ['Phone provider', 'Where it runs', 'Integrations', 'Face'].map((title, i) => ({
     id: String(i),
     choiceIndex: i,
     title,

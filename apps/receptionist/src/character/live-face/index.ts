@@ -47,14 +47,14 @@ export function loadLiveFace(
         return { ok: false, reason: 'the model is outside the character' };
       bytes = readFileSync(real);
     } catch {
-      return { ok: false, reason: 'the character model cannot be read' };
+      return { ok: false, reason: 'the face model cannot be read' };
     }
     const read = readFaceModel(bytes);
-    if (!read.ok) return { ok: false, reason: `the character model cannot be drawn: ${read.reason}` };
+    if (!read.ok) return { ok: false, reason: `the face model cannot be drawn: ${read.reason}` };
     return { ok: true, payload: faceModelPayload(read.model), source: model.path };
   }
   const test = env[LIVE_FACE_TEST_MODEL_ENV];
-  if (!test) return { ok: false, reason: 'the character has no 3D model' };
+  if (!test) return { ok: false, reason: 'the face has no 3D model' };
   let bytes: Buffer;
   try {
     bytes = readFileSync(test);

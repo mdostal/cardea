@@ -34,12 +34,12 @@ import { characterSampleOperation, characterVoicesOperation } from './character-
 export { characterFlayrChangesOperation, characterRefreshOperation };
 
 import { OperationError, RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { ApprovalCheck, Operation } from '../types.js';
 import { fromFlayr, linkedFlayr } from './character-flayr.js';
 import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
 import { characterStartersOperation } from './character-starters.js';
 import { slugField } from './fields.js';
-import { byName } from './plain-words.js';
+import { byName, faceNames } from './plain-words.js';
 
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({
@@ -288,14 +288,14 @@ function catalogueEntryOf(id: string) {
   return entry;
 }
 
-/** Where an imported character goes. */
+/** Where an imported face goes, with the receptionist in `slug` as it is called in the sentence. */
 const intoText = (slug: string | undefined): string =>
-  slug === undefined ? ' into the character library' : ` and let ${slug} wear it`;
+  slug === undefined ? ' into the face library' : ` and let ${slug} wear it`;
 
-/** What the confirmation shows before a catalogue character is taken: its licence and the credit kept with it. */
+/** What the confirmation shows before a catalogue face is taken: its licence and the credit kept with it. */
 function describeCatalogue(id: string, into: string): string {
   const entry = starterCatalogue.read().entries.find((e) => e.id === id);
-  if (entry === undefined) return `Bring in the starter character ${id}${into}.`;
+  if (entry === undefined) return `Bring in the starter face ${id}${into}.`;
   return `Bring in "${entry.name}" from ${entry.address}${into}. Licence: ${licenceSummary(entry.licence)} (${entry.licence.url}). Credit, kept with it: ${entry.credit}.`;
 }
 
@@ -315,12 +315,17 @@ const importOutput = z.strictObject({
 
 const importText = ({ slug, folder, default: useDefault, flayr, catalogue }: z.infer<typeof importInput>): string =>
   useDefault
-    ? `Bring in Cardea's plain character${intoText(slug)}.`
+    ? `Bring Cardea's plain face${intoText(slug)}.`
     : flayr !== undefined
-      ? `Bring the character ${flayr} from Flayr${intoText(slug)}.`
+      ? `Bring the face ${flayr} from Flayr${intoText(slug)}.`
       : catalogue !== undefined
         ? describeCatalogue(catalogue, intoText(slug))
-        : `Bring in the character from the folder ${folder ?? '(none)'}${intoText(slug)}.`;
+        : `Bring in the face from the folder ${folder ?? '(none)'}${intoText(slug)}.`;
+
+/** The same for whoever approves in the browser: the receptionist by its name, and a Flayr face without its id. */
+const importSummary = byName((input: z.infer<typeof importInput>): string =>
+  input.flayr !== undefined ? `Bring a face from your Flayr account${intoText(input.slug)}.` : importText(input),
+);
 
 /**
  * Imports a validated character into the library. Into the library alone, from Flayr or the bundled default, it
@@ -340,7 +345,8 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalSummary: byName(importText),
+  approvalSummary: importSummary,
+  approvalDetails: ({ flayr }) => (flayr === undefined ? [] : [`Its id on Flayr: ${flayr}`]),
   confirm: {
     required: () => true,
     describe: importText,
@@ -428,7 +434,14 @@ const removeOutput = z.strictObject({
 });
 
 const removeText = ({ id, slug }: z.infer<typeof removeInput>): string =>
-  id === undefined ? `Take the character off ${slug}.` : `Remove the character ${id} from the library.`;
+  id === undefined ? `Take the face off ${slug}.` : `Remove the face ${id} from the library.`;
+
+/** The same for whoever approves in the browser: the receptionist by its name, the face by who wears it. */
+async function removeSummary(input: z.infer<typeof removeInput>, check?: ApprovalCheck): Promise<string> {
+  if (input.id === undefined) return byName(removeText)(input, check);
+  const face = (await faceNames(check))(input.id);
+  return `Remove ${face} from the library.`;
+}
 
 /**
  * Removes a character from the library, refused while any assistant wears it and for the default one; or, by
@@ -445,7 +458,7 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalSummary: byName(removeText),
+  approvalSummary: removeSummary,
   confirm: {
     required: () => true,
     describe: removeText,
