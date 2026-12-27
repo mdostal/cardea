@@ -28,11 +28,27 @@ interface LineItemProps {
   partyLabel?: string | undefined;
   /** The assistant's name in place of "Cardea", drawn as text (PANT-3518). */
   receptionistLabel?: string | undefined;
+  quiet?: boolean;
 }
 
-function LineItemView({ line, showTranslation, partyLabel, receptionistLabel }: LineItemProps) {
+/** Notes on how it decided: for the Live and Talk pages, and only in the way in a talk on a setup page. */
+const WORKINGS = new Set(['decision', 'verdict', 'memory', 'thought']);
+const inQuiet = (line: Line) =>
+  line.kind !== 'event' || !WORKINGS.has(line.event) || (line.event === 'thought' && line.answer !== undefined);
+
+function LineItemView({ line, showTranslation, partyLabel, receptionistLabel, quiet }: LineItemProps) {
   if (line.kind === 'event') {
     const shown = line.question ?? line.answer;
+    if (quiet && line.event === 'thought') {
+      return (
+        <li className="event-line" data-seq={line.seq} data-event={line.event}>
+          <details>
+            <summary>It looked something up while you talked</summary>
+            {shown ? <UntrustedText text={shown.text} source="brain" truncated={shown.truncated} inline /> : null}
+          </details>
+        </li>
+      );
+    }
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
         {eventLineText(line)}
@@ -50,7 +66,13 @@ function LineItemView({ line, showTranslation, partyLabel, receptionistLabel }: 
   if (line.kind === 'party') {
     return (
       <li className="party" data-seq={line.seq}>
-        <UntrustedText text={line.text.text} source="party" truncated={line.text.truncated} label={partyLabel} />
+        <UntrustedText
+          text={line.text.text}
+          source="party"
+          truncated={line.text.truncated}
+          label={partyLabel}
+          said={partyLabel === 'You' ? '' : undefined}
+        />
         <NotStored stored={line.stored} />
         <Translation line={line} show={showTranslation} />
       </li>
@@ -121,6 +143,7 @@ export function LiveTranscript({
   partyLabel,
   receptionistLabel,
   announce = true,
+  quiet = false,
 }: {
   lines: readonly Line[];
   /** Off while one speaks with it aloud: a screen reader reading each line would talk over the receptionist. */
@@ -129,6 +152,8 @@ export function LiveTranscript({
   showTranslations?: boolean;
   partyLabel?: string | undefined;
   receptionistLabel?: string | undefined;
+  /** Only what was said: no lines on how it decided, and what it looked up is folded away. */
+  quiet?: boolean;
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -178,13 +203,14 @@ export function LiveTranscript({
         aria-label="Transcript"
         onScroll={onScroll}
       >
-        {lines.map((line) => (
+        {(quiet ? lines.filter(inQuiet) : lines).map((line) => (
           <LineItem
             key={line.seq}
             line={line}
             showTranslation={showTranslations}
             partyLabel={partyLabel}
             receptionistLabel={receptionistLabel}
+            quiet={quiet}
           />
         ))}
       </ol>

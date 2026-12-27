@@ -15,5 +15,7 @@ if (hasDom) mockViewport(400);
 afterEach(() => {
   if (!hasDom) return;
   cleanup();
+  // The app remembers the receptionist chosen last; one test's choice is not the next one's.
+  window.localStorage?.removeItem('cardea-receptionist');
   mockViewport(400);
 });

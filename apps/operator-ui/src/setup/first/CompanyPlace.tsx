@@ -42,6 +42,26 @@ const hostOf = (address: string) => {
   }
 };
 
+/** With more facts than this the topics start closed, so the page stays short enough to look over. */
+const FEW_FACTS = 12;
+
+/** The facts by topic, in the order the topics were met. */
+function topicsOf(facts: readonly FirstFact[]): { topic: string; facts: FirstFact[] }[] {
+  const by = new Map<string, FirstFact[]>();
+  for (const fact of facts) by.set(fact.topic, [...(by.get(fact.topic) ?? []), fact]);
+  return Array.from(by, ([topic, list]) => ({ topic, facts: list }));
+}
+
+/** The page inside the site: "/pricing"; the name itself for typed text. */
+const pathOf = (source: string) => {
+  try {
+    const { pathname } = new URL(source);
+    return pathname === '/' ? 'your home page' : pathname;
+  } catch {
+    return source;
+  }
+};
+
 /** A typed address as an https address: "example.com" is read as "https://example.com/". */
 export function addressOf(typed: string): string | null {
   const text = typed.trim();
@@ -207,6 +227,9 @@ export function CompanyPlace() {
   const toggle = (key: string) =>
     change((old) => ({ facts: old.facts.map((fact) => (fact.key === key ? { ...fact, keep: !fact.keep } : fact)) }));
 
+  const keepAll = (topic: string, keep: boolean) =>
+    change((old) => ({ facts: old.facts.map((fact) => (fact.topic === topic ? { ...fact, keep } : fact)) }));
+
   const kept = state.facts.filter((fact) => fact.keep).length;
   return (
     <section aria-labelledby="company-title" className="first-place">
@@ -325,27 +348,49 @@ export function CompanyPlace() {
           <p className="small muted">
             Untick anything callers should not hear. Nothing is public until you approve it.
           </p>
-          <ul className="first-facts">
-            {state.facts.map((fact) => (
-              <li key={fact.key} className="card">
-                <label className="first-keep">
-                  <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
-                  <span>
-                    Keep <span className="sr-only">{fact.title}</span>
+          {topicsOf(state.facts).map(({ topic, facts }) => {
+            const ticked = facts.filter((fact) => fact.keep).length;
+            return (
+              <details key={topic} className="first-topic" open={state.facts.length <= FEW_FACTS}>
+                <summary>
+                  <strong>{TOPIC_WORDS[topic] ?? topic}</strong>{' '}
+                  <span className="small muted">
+                    {ticked === facts.length ? ticked : `${ticked} of ${facts.length}`}
                   </span>
-                </label>
-                <span className="small muted">{TOPIC_WORDS[fact.topic] ?? fact.topic}</span>
-                <UntrustedText source="party" label={fact.title || 'Fact'} text={fact.body} />
-                <UntrustedText source="party" label="Page" text={fact.source} inline />
-              </li>
-            ))}
-          </ul>
+                </summary>
+                <ul className="first-facts">
+                  {facts.map((fact) => (
+                    <li key={fact.key}>
+                      <label className="first-keep">
+                        <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
+                        <span className="sr-only">Keep {fact.title}</span>
+                      </label>
+                      <div>
+                        <UntrustedText source="party" label={fact.title || 'Fact'} said="" text={fact.body} />
+                        <UntrustedText source="party" label="Page" said="" text={pathOf(fact.source)} inline />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="btn btn-quiet" onClick={() => keepAll(topic, ticked === 0)}>
+                  {ticked === 0 ? 'Tick all of these' : 'Untick all of these'}
+                </button>
+              </details>
+            );
+          })}
         </>
       ) : null}
       {!busy && (kept > 0 || state.company.trim()) ? (
-        <Link href={RECEPTIONIST_PATH} className="btn btn-primary">
-          Next: your receptionist
-        </Link>
+        <div className="stay-bar">
+          <Link href={RECEPTIONIST_PATH} className="btn btn-primary">
+            Next: your receptionist
+          </Link>
+          {state.facts.length ? (
+            <span className="small muted">
+              {kept} of {state.facts.length} facts ticked
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );

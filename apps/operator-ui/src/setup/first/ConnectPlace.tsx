@@ -93,7 +93,9 @@ export function ConnectPlace() {
             </>
           ) : at === 1 ? (
             <>
-              <p>Let it see when you are free, so it can offer times instead of taking a message.</p>
+              <p>
+                Cal.com, Calendly or Google Calendar: it sees when you are free, offers those times and books the call.
+              </p>
               <Link href={CALENDAR_PATH} className="btn btn-primary">
                 Connect a calendar
               </Link>

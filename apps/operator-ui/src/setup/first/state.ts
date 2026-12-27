@@ -2,6 +2,7 @@
 // facts read for it, the three direct answers and how far it got. The draft of the assistant and its role lives on
 // the server (setup.chat); this keeps only what the page itself gathered, in this browser.
 import { createContext, useContext } from 'react';
+import { heard, readyLines } from '../../customize/FirstWordsPart';
 
 export const PLACES = [
   { path: '/start/company', label: 'Your company' },
@@ -34,12 +35,15 @@ export interface FirstState {
   urgent: string;
   privately: string;
   never: string;
+  /** What it says first on a call; empty for the usual line. */
+  opening: string;
   /** The receptionist made on the Talk place. */
   slug: string;
   published: boolean;
   rules: boolean;
+  opened: boolean;
   /** The approvals the Talk place asked for and that may still wait, so a reload does not ask twice. */
-  waits: { publish?: string; rules?: string };
+  waits: { publish?: string; rules?: string; opening?: string };
   talked: boolean;
   /** Which offer of the Connect place is showing. */
   next: number;
@@ -52,9 +56,11 @@ export const EMPTY: FirstState = {
   urgent: '',
   privately: '',
   never: '',
+  opening: '',
   slug: '',
   published: false,
   rules: false,
+  opened: false,
   waits: {},
   talked: false,
   next: 0,
@@ -122,9 +128,14 @@ const LIKELY: [string, string][] = [
 ];
 
 /** How the receptionist would answer the likeliest caller, from what was read about the company. */
-export function likeliestCall(company: string, name: string, facts: FirstFact[]): Sketch {
+export function likeliestCall(company: string, name: string, facts: FirstFact[], opening = ''): Sketch {
   const kept = facts.filter((fact) => fact.keep);
-  const greeting = `${company.trim() || 'Hello'}, this is ${name.trim() || 'your receptionist'}.`;
+  // The line it will really say, so the sketch and the first talk open the same way.
+  const greeting = heard(
+    opening || (readyLines('calls', false)[0] ?? ''),
+    name.trim() || 'your receptionist',
+    company.trim() || 'your company',
+  );
   for (const [topic, caller] of LIKELY) {
     const fact = kept.find((one) => one.topic === topic);
     if (fact)

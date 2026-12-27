@@ -500,6 +500,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                   partyLabel={interview === undefined && !name ? undefined : 'You'}
                   receptionistLabel={name}
                   announce={phase.kind !== 'voice'}
+                  quiet={!page}
                 />
               ) : null}
             </div>

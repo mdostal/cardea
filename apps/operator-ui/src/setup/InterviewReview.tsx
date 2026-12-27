@@ -11,6 +11,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { OpeningChoice } from '../customize/OpeningChoice';
 import { itemLabel } from './interview-items';
 
 const SAID = 'Said in the interview';
@@ -65,7 +66,9 @@ function tidy(edits: Record<string, IntakeEdit>): IntakeEdit[] {
 
 function Said({ untrusted, path }: { untrusted: Untrusted; path: string }) {
   const value = untrustedAt(untrusted, path);
-  return value ? <UntrustedText text={value.text} source="party" truncated={value.truncated} label={SAID} /> : null;
+  return value ? (
+    <UntrustedText text={value.text} source="party" truncated={value.truncated} label={SAID} said="" />
+  ) : null;
 }
 
 /** A longer drafted text, edited in place. A draft too long to show whole is shown, and only replaced as a whole. */
@@ -102,7 +105,7 @@ function Drafted({
   };
   return (
     <>
-      {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} /> : null}
+      {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} said="" /> : null}
       {rows === 1 ? <input {...box} /> : <textarea {...box} rows={rows} />}
     </>
   );
@@ -133,7 +136,10 @@ function FactBoxes({
   return (
     <fieldset className="stack">
       <legend className="lbl">What callers may hear</legend>
-      <p className="small muted">It says nothing it does not find here. Empty a box to leave it out.</p>
+      <p className="small muted">
+        It answers from these and from the public facts under Knowledge, and from nothing else. Empty a box to leave it
+        out.
+      </p>
       {facts.map((fact, index) => (
         // The boxes keep their place, so their place is their identity.
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list
@@ -257,6 +263,15 @@ function CardForm({
           />
         </Ask>
       </div>
+
+      <OpeningChoice
+        key={card.audience ?? ''}
+        value={untrustedAt(untrusted, `${at}.opening`)?.text ?? ''}
+        name={untrustedAt(untrusted, `${at}.assistant`)?.text ?? ''}
+        company={untrustedAt(untrusted, `${at}.brand`)?.text ?? ''}
+        inside={card.audience === 'inside'}
+        onChange={(opening) => change({ opening: opening || undefined })}
+      />
 
       <FactBoxes card={card} at={at} untrusted={untrusted} change={change} />
 

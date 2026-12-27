@@ -2097,6 +2097,8 @@ textarea.field {
 }
 
 .note-pen {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--color-primary);
   font-size: var(--role-small);
   text-decoration: underline;
@@ -3909,7 +3911,7 @@ h1 + .btn,
   min-width: 0;
 }
 
-.first-place label:not(.first-keep, .first-aloud) {
+.first-place label:not(.first-keep, .first-aloud, .choice) {
   display: grid;
   gap: var(--space-2);
   font-weight: var(--weight-medium);
@@ -3947,18 +3949,58 @@ h1 + .btn,
   gap: var(--space-3);
 }
 
+.first-topic {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+}
+
+.first-topic summary {
+  cursor: pointer;
+}
+
+.first-topic summary strong {
+  display: inline-block;
+}
+
+.first-topic summary strong::first-letter {
+  text-transform: uppercase;
+}
+
 .first-facts li {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
   margin: 0;
   overflow-wrap: anywhere;
 }
 
+.first-facts li > div {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
 .first-keep {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-width: var(--touch);
   min-height: var(--touch);
+}
+
+.opening-choice {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opening-choice legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
 }
 
 .first-sketch p {

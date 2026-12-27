@@ -32,7 +32,7 @@ const cut = (text: string, max: number): string => {
   return `${kept.slice(0, Math.max(kept.lastIndexOf(' '), max / 2)).trimEnd()}…`;
 };
 
-const DOES = /\bwhat (?:does|do) .{1,60} do\b|^(?:about us|what we do|services|our services)\b/i;
+const DOES = /\bwhat (?:does|do) .{1,60} do\b|^(?:about us|what (?:we do|the company does)|services|our services)\b/i;
 const HOURS = /\b(?:(?:opening|office|business|working) hours|when are you open|hours)\b/i;
 const WHO = /\bwho\b|\babout\b|\bbased\b|\bhours\b/i;
 
@@ -77,6 +77,12 @@ const INSIDE =
 const OUTSIDE =
   /\b(?:callers?|incoming calls?|customers?|clients?|leads?|prospects?|sales|visitors?|patients?|strangers|the public)\b/;
 
+const BOOKS =
+  /\b(?:book|books|booking|schedule|schedules|set up|arrange)\b.{0,40}\b(?:calls?|meetings?|appointments?|times?|slots?|visits?)\b|\b(?:appointments?|bookings?)\b/;
+
+const NO_BOOKS = /\b(?:not|never|no|without)\b[^.]{0,30}\b(?:book|schedul|appointment)/;
+const books = (said: string) => BOOKS.test(said) && !NO_BOOKS.test(said);
+
 /**
  * What follows from what they said already, so that it is not asked. `alone` is whether they said that they are the
  * only one there.
@@ -93,6 +99,10 @@ export function infer(list: Checklist, alone: boolean): void {
   if (alone) {
     company('people', { value: 'Only you are inside; everybody else is outside' });
     company('hand_over_to', { value: 'You' });
+  }
+  // "Take a message or book a call" says that it books; each time still waits for a person.
+  if (active(list).some(({ items }) => books(plain(items.purpose?.value ?? '')))) {
+    company('booking', { value: ITEMS.booking.fallback, choice: 'hold' });
   }
   // The voice is chosen by ear on the page; a question about it in words only costs time.
   if (list.company.tone !== undefined) company('voice', { value: ITEMS.voice.fallback });

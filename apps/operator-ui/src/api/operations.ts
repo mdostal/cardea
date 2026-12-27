@@ -80,6 +80,8 @@ export interface IntakeCard {
   memory: string;
   /** How many things callers may hear; each title and body is in `untrusted`. */
   facts: Record<string, never>[];
+  /** Whether a first line was chosen; its words are in `untrusted`. */
+  opening?: unknown;
   confirmed: boolean;
   answers: IntakeAnswer[];
   edited: string[];
@@ -110,6 +112,8 @@ export interface IntakeEdit {
   recording?: boolean;
   /** The name it goes by. */
   assistant?: string;
+  /** What it says first on a call; left out for the usual line. */
+  opening?: string;
   /** What callers may hear, in place of what was drafted. */
   facts?: { title: string; body: string }[];
   /** How it runs a conversation; only its model reads it. */

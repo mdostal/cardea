@@ -8,6 +8,7 @@ import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
+import { OpeningChoice } from '../../customize/OpeningChoice';
 import { Working } from '../../talk/Listening';
 import { type ChatView, viewOf } from '../view';
 import { FIRST_MANNER, FIRST_NAME, suggest } from './draft';
@@ -44,7 +45,7 @@ export function ReceptionistPlace() {
   const name = assistant?.name?.text ?? FIRST_NAME;
   const manner = assistant?.manner?.text ?? FIRST_MANNER;
   const company = chat?.company?.text ?? state.company;
-  const sketch = likeliestCall(company, name, state.facts);
+  const sketch = likeliestCall(company, name, state.facts, state.opening);
   const save = (field: 'name' | 'manner', value: string) => {
     if (!chat || !assistant || chat.state !== 'open' || value.trim() === '') return;
     client
@@ -88,7 +89,16 @@ export function ReceptionistPlace() {
             onBlur={(event) => event.target.value !== manner && save('manner', event.target.value)}
           />
         </label>
-        {made ? <p className="small muted">Already made. Change it later on the Assistants page.</p> : null}
+        {made ? (
+          <p className="small muted">Already made. Change it later on the Assistants page.</p>
+        ) : (
+          <OpeningChoice
+            value={state.opening}
+            name={name}
+            company={company}
+            onChange={(opening) => change({ opening })}
+          />
+        )}
       </div>
       <h3>How {name} would answer</h3>
       <div className="card first-sketch">
@@ -99,7 +109,7 @@ export function ReceptionistPlace() {
         <div className="bubble bubble-own">
           <span className="small muted">{name}</span>
           <p>{sketch.greeting}</p>
-          {sketch.fact ? <UntrustedText source="party" label="From your site" text={sketch.fact.body} /> : null}
+          {sketch.fact ? <UntrustedText source="party" label="From your site" said="" text={sketch.fact.body} /> : null}
           <p>{sketch.close}</p>
         </div>
         <Button
@@ -125,6 +135,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: a leak or no heating. Put them through to me at once."
             value={state.urgent}
             onChange={(event) => change({ urgent: event.target.value })}
           />
@@ -134,6 +145,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: my calendar and who our customers are. Say you cannot share it and take a message."
             value={state.privately}
             onChange={(event) => change({ privately: event.target.value })}
           />
@@ -143,6 +155,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: a fixed price, or a promise about a date."
             value={state.never}
             onChange={(event) => change({ never: event.target.value })}
           />

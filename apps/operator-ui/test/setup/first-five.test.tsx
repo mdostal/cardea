@@ -119,7 +119,8 @@ describe('the words of the first five minutes', () => {
   it('sketches the likeliest caller from a kept fact, prices first', () => {
     const sketch = likeliestCall('Example Bikes', 'Ada', [fact('hours', 'Open 9 to 5'), fact('price', '$10', true)]);
     expect(sketch.caller).toBe('Hi, how much does it cost?');
-    expect(sketch.greeting).toBe('Example Bikes, this is Ada.');
+    expect(sketch.greeting).toBe('Hello, this is Ada with Example Bikes. Who am I speaking with?');
+    expect(likeliestCall('Example Bikes', 'Ada', [], 'Hi, {name} here.').greeting).toBe('Hi, Ada here.');
     expect(sketch.fact?.body).toBe('$10');
     const none = likeliestCall('', 'Ada', [fact('price', '$10', false)]);
     expect(none.fact).toBeNull();
@@ -258,6 +259,19 @@ describe('your company', () => {
     expect(said).not.toHaveBeenCalled();
   });
 
+  it('many facts are folded by topic, and a topic can be left out at once', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 13 }, (_, i) => fact('price', `Price ${i}`));
+    localStorage.setItem(FIRST_KEY, JSON.stringify({ ...EMPTY, facts: [...many, fact('hours', 'Open 9 to 5')] }));
+    open('/start/company', {});
+    const topic = (await screen.findByText('prices')).closest('details') as HTMLDetailsElement;
+    expect(topic.open).toBe(false);
+    expect(screen.getByText('14 of 14 facts ticked')).toBeTruthy();
+    topic.open = true;
+    await user.click(within(topic).getByRole('button', { name: 'Untick all of these' }));
+    expect(screen.getByText('1 of 14 facts ticked')).toBeTruthy();
+  });
+
   it('a bad address is caught before anything is read', async () => {
     const user = userEvent.setup();
     const { own } = open('/start/company', {});
@@ -292,9 +306,12 @@ describe('your receptionist', () => {
     await user.click(screen.getByRole('button', { name: 'Hear it' }));
     await waitFor(() => expect(said).toHaveBeenCalledTimes(3));
     expect(said.mock.calls[1]).toEqual(['A tune-up is $85']);
+    await user.click(screen.getByRole('radio', { name: /^Thanks for calling Example Bikes, this is Ada/ }));
+    expect(screen.getAllByText('Thanks for calling Example Bikes, this is Ada. How can I help?')).toHaveLength(2);
     await user.type(screen.getByLabelText(/emergency/), 'A flood');
     await user.type(screen.getByLabelText(/never say/), 'Other prices');
     expect(JSON.parse(localStorage.getItem(FIRST_KEY) ?? '{}')).toMatchObject({
+      opening: 'Thanks for calling {answers_for}, this is {name}. How can I help?',
       urgent: 'A flood',
       never: 'Other prices',
     });
@@ -341,6 +358,21 @@ describe('talk', () => {
     expect(screen.getByRole('complementary', { name: 'Change how it went' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Another voice' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Another assistant' })).toBeTruthy();
+  });
+
+  it('asks for the first words when another line than the usual one was chosen', async () => {
+    localStorage.setItem(FIRST_KEY, JSON.stringify({ ...EMPTY, opening: 'Hi, {name} here.' }));
+    const made: Answer['made'] = [{ id: 'r1', what: 'role', slug: 'front-desk', state: 'made', approve: null }];
+    const { seen } = open('/start/talk', {
+      'setup.chat.show': () => chatReply(chatOf(made)),
+      'settings.set': () => pending('ap-opening'),
+    });
+    expect(await screen.findByText('What Ada says first on a call:')).toBeTruthy();
+    expect(seen.filter(({ name }) => name === 'settings.set').map(({ body }) => body)).toEqual([
+      { slug: 'front-desk', key: 'calls.opening_line', value: 'Hi, {name} here.' },
+    ]);
+    // The way on is there before the first talk too.
+    expect(screen.getByRole('link', { name: 'Next: connect it' })).toBeTruthy();
   });
 
   it('with nothing made yet, offers to make it and asks for nothing', async () => {

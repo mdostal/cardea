@@ -133,6 +133,19 @@ describe('Interviews screen (S16-10)', () => {
     });
   });
 
+  it('sends the first words chosen on a card, and nothing for the usual ones (PANT-3609)', async () => {
+    const calls = setup();
+    await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+    await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(2));
+    const first = within(document.querySelector('[data-card="r1"]') as HTMLElement);
+    const edits = () => calls.filter(({ name }) => name === 'intake.review').at(-1)?.input;
+    await userEvent.click(first.getByRole('radio', { name: /^Thanks for calling/ }));
+    const line = 'Thanks for calling {answers_for}, this is {name}. How can I help?';
+    await waitFor(() => expect(edits()).toMatchObject({ edits: [{ id: 'r1', opening: line }] }));
+    await userEvent.click(first.getByRole('radio', { name: /^Hello, this is/ }));
+    await waitFor(() => expect(edits()).toEqual({ slug: 'front-desk', name: 'first-interview' }));
+  });
+
   it('changes what callers may hear, and leaves out what was emptied (PANT-3461)', async () => {
     const calls = setup();
     await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));

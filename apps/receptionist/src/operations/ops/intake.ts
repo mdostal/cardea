@@ -18,6 +18,7 @@ import {
   IntakeEditError,
   type IntakePlan,
   nextOf,
+  type PlannedReceptionist,
   planIntake,
   planText,
   settingsOf,
@@ -30,6 +31,7 @@ import { ITEM_IDS } from '../../intake/items.js';
 import type { Interview } from '../../intake/store.js';
 import { ENTRY_BODY_MAX, ENTRY_TITLE_MAX } from '../../knowledge/service.js';
 import { PERSONA_CAPS } from '../../settings/persona.js';
+import { MEETING_OPENING_LINE_MAX } from '../../settings/schema.js';
 import { SETUP_HELPER_SLUG } from '../../setup-chat/helper.js';
 import { modelAnswers } from '../../setup-chat/model.js';
 import type { Slug } from '../../store/slug.js';
@@ -311,6 +313,7 @@ const editField = z.strictObject({
   answering: z.boolean().optional(),
   recording: z.boolean().optional(),
   assistant: z.string().trim().max(ASSISTANT_CAPS.name).optional(),
+  opening: z.string().trim().max(MEETING_OPENING_LINE_MAX).optional(),
   facts: z
     .array(
       z.strictObject({
@@ -391,6 +394,8 @@ const reviewOutput = z.strictObject({
       memory: z.string(),
       /** The name it goes by. */
       assistant: theirs().nullable(),
+      /** What it says first on a call; null for the usual line. */
+      opening: theirs().nullable(),
       /** What callers may hear, word for word, once a person approves the batch. */
       facts: z.array(z.strictObject({ title: theirs(), body: theirs() })),
       /** How it runs a conversation; only its model reads it. */
@@ -437,6 +442,7 @@ export const intakeReviewOperation: Operation<typeof planInput, typeof reviewOut
         recording: one.recording,
         memory: one.memory,
         assistant: one.assistant ?? null,
+        opening: one.opening ?? null,
         facts: one.facts.map(({ title, body }) => ({ title, body })),
         playbook: one.playbook,
         confirmed: one.confirmed,
@@ -469,7 +475,7 @@ const applyOutput = z.strictObject({
 async function applySummary(input: PlanInput, check?: ApprovalCheck): Promise<string> {
   const plain = `Create the receptionists drafted in the interview ${input.name}`;
   if (check === undefined) return plain;
-  let made: IntakePlan['receptionists'];
+  let made: PlannedReceptionist[];
   try {
     const { intakes } = check.services;
     const interview = await (await intakes?.(check.home, input.slug))?.get(input.name);

@@ -2,6 +2,7 @@
 // knows is written down as a guess, never as an answer; a typed note reaches the talk under way and is not undone.
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Checklist, emptyChecklist, gapsOf, keyOf } from '../../src/intake/checklist.js';
+import { draftsOf } from '../../src/intake/draft.js';
 import { infer, saysAlone, seed } from '../../src/intake/known.js';
 import { learnSpelling, respell, spelled } from '../../src/intake/spelling.js';
 import { takeTyped } from '../../src/intake/typed.js';
@@ -40,6 +41,13 @@ describe('what is known before the first question', () => {
     expect(list.known?.names).toEqual(['Example Studio', 'Emily']);
   });
 
+  it('names the company on the card, though nobody was asked for it', () => {
+    const list = emptyChecklist();
+    seed(list, { company: 'Example Studio', facts: [], names: [] });
+    list.receptionists = [{ id: 'r1', label: 'Front desk', items: { purpose: known('takes messages') } }];
+    expect(draftsOf(list)[0]?.setup.answers.brand).toBe('Example Studio');
+  });
+
   it('asks everything on an install that knows nothing', () => {
     const list = emptyChecklist();
     seed(list, { facts: [], names: [] });
@@ -62,6 +70,18 @@ describe('what follows from an answer', () => {
     expect(open(list)).not.toContain('people');
     expect(open(list)).not.toContain('hand_over_to');
     expect(list.company.people?.state).toBe('assumed');
+  });
+
+  it.each([
+    ['takes a message or books a call with me', 'hold'],
+    ['schedules appointments for customers', 'hold'],
+    ['answers questions and never books meetings', undefined],
+    ['tells callers how their repair is going', undefined],
+  ])('takes from its job that it books, each time waiting for a person: %s', (purpose, booking) => {
+    const list = emptyChecklist();
+    list.receptionists = [{ id: 'r1', label: 'Front desk', items: { purpose: known(purpose) } }];
+    infer(list, false);
+    expect(list.company.booking?.choice).toBe(booking);
   });
 
   it('takes who each receptionist is for from its job, and asks when the job does not say', () => {

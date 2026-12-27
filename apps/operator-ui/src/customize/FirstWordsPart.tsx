@@ -13,7 +13,7 @@ import { StatusLine } from '../components/StatusLine';
 import { Fold, useUnsaved } from './Fold';
 
 const SAYS_AUTOMATED = 'I am an automated assistant.';
-const LINE_MAX = 300;
+export const LINE_MAX = 300;
 
 type Where = 'calls' | 'meetings';
 
@@ -50,7 +50,7 @@ export function withAutomated(line: string, on: boolean): string {
     : `${without.slice(0, end + 1)} ${SAYS_AUTOMATED}${without.slice(end + 1)}`;
 }
 
-const heard = (line: string, name: string, company: string): string =>
+export const heard = (line: string, name: string, company: string): string =>
   line.replaceAll('{name}', name).replaceAll('{answers_for}', company);
 
 interface PartProps {

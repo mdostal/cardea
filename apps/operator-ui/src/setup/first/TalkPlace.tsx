@@ -24,6 +24,9 @@ export const ANOTHER_ASSISTANT = 'Another assistant';
 /** persona.playbook holds one line of at most this many characters. */
 const PLAYBOOK_MAX = 2000;
 
+/** What each approval of this place settles. */
+const DONE = { publish: 'published', rules: 'rules', opening: 'opened' } as const;
+
 const failure = (error: unknown) =>
   error instanceof OperationError ? error.message : 'Cardea could not be reached. Try again.';
 
@@ -101,6 +104,11 @@ export function TalkPlace() {
         if (id) change((old) => ({ waits: { ...old.waits, rules: id } }));
         else change({ rules: true });
       }
+      if (state.opening && !state.opened && !state.waits.opening) {
+        const res = await client.call('settings.set', { slug, key: 'calls.opening_line', value: state.opening });
+        if (res.kind === 'pending_approval') change((old) => ({ waits: { ...old.waits, opening: res.approval.id } }));
+        else change({ opened: true });
+      }
     })().catch((caught) => setError(failure(caught)));
   }, [slug, client, state, change, addToPlaybook]);
 
@@ -120,11 +128,11 @@ export function TalkPlace() {
     );
   }
   const waiting = chat.made.filter((one) => one.state === 'waiting' && one.approve);
-  const decided = (what: 'publish' | 'rules', approved: boolean) =>
+  const decided = (what: keyof typeof DONE, approved: boolean) =>
     change((old) => {
       const waits = { ...old.waits };
       delete waits[what];
-      return { waits, ...(approved ? { [what === 'publish' ? 'published' : 'rules']: true } : {}) };
+      return { waits, ...(approved ? { [DONE[what]]: true } : {}) };
     });
   const finish = () => void run(() => client.call('setup.chat.finish', { chat_id: chat.id }));
   const another = async () => {
@@ -204,6 +212,17 @@ export function TalkPlace() {
           />
         </div>
       ) : null}
+      {state.waits.opening ? (
+        <div className="card">
+          <p>What {name} says first on a call:</p>
+          <ApproveHere
+            id={state.waits.opening}
+            label="Its first words"
+            onApproved={() => decided('opening', true)}
+            onRefused={() => decided('opening', false)}
+          />
+        </div>
+      ) : null}
       {slug ? (
         <div className="first-talk">
           <TalkWith slug={slug} name={name} embedded onEnded={() => change({ talked: true })} />
@@ -239,9 +258,9 @@ export function TalkPlace() {
           </aside>
         </div>
       ) : null}
-      {state.talked ? (
-        <Link href={CONNECT_PATH} className="btn btn-primary">
-          Next: what comes next
+      {slug ? (
+        <Link href={CONNECT_PATH} className={state.talked ? 'btn btn-primary' : 'btn btn-secondary'}>
+          Next: connect it
         </Link>
       ) : null}
     </section>

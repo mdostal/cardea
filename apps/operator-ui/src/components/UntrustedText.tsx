@@ -42,6 +42,8 @@ export interface UntrustedTextProps {
   truncated?: boolean;
   /** Names the field, e.g. "Note" or "Who asked". */
   label?: string | undefined;
+  /** What a screen reader hears after the label when nobody said it on a call, e.g. "from your website"; empty for the label alone. */
+  said?: string;
   /** The one-line form, for a header or a list row. */
   inline?: boolean;
   /** Running text inside an `UntrustedCard`: the card's mark is enough, so no box and no label. Marked as usual elsewhere. */
@@ -53,14 +55,15 @@ export function UntrustedText({
   source,
   truncated = false,
   label,
+  said: own,
   inline = false,
   bare = false,
 }: UntrustedTextProps) {
   const inCard = useContext(CardMark);
   const plain = bare && inCard;
   const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text';
-  const said = UNTRUSTED_SAID[source] ?? 'From outside';
-  const spoken = label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
+  const said = own ?? UNTRUSTED_SAID[source] ?? 'From outside';
+  const spoken = said === '' ? name : label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
   return (
     <span className={plain ? 'untrusted bare' : inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
       {plain ? null : (
