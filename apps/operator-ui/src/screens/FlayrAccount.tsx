@@ -33,6 +33,9 @@ const messageOf = (error: unknown) =>
 /** Only an https page is opened or linked; Cardea already checked it is on Flayr's own host. */
 const isHttps = (url: string) => URL.canParse(url) && new URL(url).protocol === 'https:';
 
+/** Unlink when no account was linked: the page names its own button, not the terminal's command (PANT-3649). */
+export const NOTHING_LINKED = 'No Flayr account was linked. Press Link Flayr to link one.';
+
 export function FlayrAccount() {
   const { client, person } = useServices();
   const [linked, setLinked] = useState<boolean>();
@@ -151,7 +154,14 @@ export function FlayrAccount() {
         setNote('Unlinking waits for approval on the Approvals screen.');
       } else {
         setLinked(false);
-        setNote(result.data.revoked ? 'Unlinked. Flayr revoked the key and Cardea deleted it.' : result.data.next);
+        // The answer's `next` is the terminal's wording; the page names its own button (PANT-3649).
+        setNote(
+          result.data.revoked
+            ? 'Unlinked. Flayr revoked the key and Cardea deleted it.'
+            : result.data.unlinked
+              ? result.data.next
+              : NOTHING_LINKED,
+        );
       }
     } catch (error) {
       setNote(messageOf(error));
