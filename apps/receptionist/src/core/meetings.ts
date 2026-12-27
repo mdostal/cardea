@@ -358,6 +358,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
         slug,
         way_in: wanted.text,
         ...(wanted.intake === undefined ? {} : { intake: wanted.intake }),
+        ...(wanted.notes === true ? { notes: true } : {}),
         confirm,
       });
     },

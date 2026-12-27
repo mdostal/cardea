@@ -3,9 +3,9 @@
 // whom it answers for, what is kept, how to stop that, and that it is leaving. Fixed text in code; only
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
-import { sameName } from '../../character/meeting-name.js';
-import type { MeetingAbout } from './about.js';
-import type { Stance } from './stance.js';
+import { sameName } from "../../character/meeting-name.js";
+import type { MeetingAbout } from "./about.js";
+import type { Stance } from "./stance.js";
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -30,24 +30,33 @@ export interface MeetingNames {
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
-export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name} with {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE =
+  "Hello, this is {name} with {answers_for}.";
 
 /** The default line of a receptionist that has no name but the company's: the company is said once (PANT-3285). */
-const NAMELESS_OPENING_LINE = 'Hello, this is the assistant for {answers_for}.';
+const NAMELESS_OPENING_LINE = "Hello, this is the assistant for {answers_for}.";
 
 /** The longest meeting title, in words, that the short opening asks about (PANT-3285). */
 const TITLE_ASKED_WORDS = 4;
 
-const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean => sameName(receptionistName, answersFor);
+const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean =>
+  sameName(receptionistName, answersFor);
 
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
-export function renderOpeningLine(template: string, names: MeetingNames): string {
+export function renderOpeningLine(
+  template: string,
+  names: MeetingNames,
+): string {
   const { receptionistName, answersFor } = names;
-  return (template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template)
-    .replaceAll('{name}', receptionistName)
-    .replaceAll('{receptionistName}', receptionistName)
-    .replaceAll('{answers_for}', answersFor)
-    .replaceAll('{answersFor}', answersFor);
+  return (
+    template === DEFAULT_MEETING_OPENING_LINE && nameless(names)
+      ? NAMELESS_OPENING_LINE
+      : template
+  )
+    .replaceAll("{name}", receptionistName)
+    .replaceAll("{receptionistName}", receptionistName)
+    .replaceAll("{answers_for}", answersFor)
+    .replaceAll("{answersFor}", answersFor);
 }
 
 /** What is said when audio is recorded; the wizard quotes it (`wizard/steps/recording.ts`). */
@@ -60,14 +69,17 @@ export function meetingRecordingNotice({ notes, audio }: Kept): string {
     return MEETING_AUDIO_LINE;
   }
   if (notes) return 'I take notes. Say "stop recording" and I stop.';
-  return 'Nothing said here is being recorded.';
+  return "Nothing said here is being recorded.";
 }
 
 /**
  * Says the opening line (operator's or default) followed by what is kept. It is also all that is said again for
  * whoever joins later: what it is and that it takes notes, without the question (PANT-3285).
  */
-export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: true, audio: false }): string {
+export function meetingAnnouncement(
+  names: MeetingNames,
+  kept: Kept = { notes: true, audio: false },
+): string {
   const intro =
     names.openingLine !== undefined
       ? renderOpeningLine(names.openingLine, names)
@@ -80,16 +92,24 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
  * Taking part or hosting, that is one short question (PANT-3285): the announcement already said who it is and
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
-export function meetingPurposeLine(names: MeetingNames, asks: boolean, stance: Stance = 'meeting'): string {
+export function meetingPurposeLine(
+  names: MeetingNames,
+  asks: boolean,
+  stance: Stance = "meeting",
+): string {
   // Just take notes (PANT-3660): the announcement said who it is and that it takes notes, and that is all it says.
-  if (stance === 'notes') return '';
+  if (stance === "notes") return "";
   const { extra, question } = names.greeting ?? {};
   if (extra !== undefined || question !== undefined) {
     // The picked question takes the place of the usual one; everything else about the purpose stays as it is.
     const { greeting: _said, ...rest } = names;
     const usual =
-      asks && question !== undefined && stance !== 'screen' ? '' : purposeLine(rest, asks, stance, question);
-    return [extra, asks && stance !== 'screen' ? question : undefined, usual].filter(Boolean).join(' ');
+      asks && question !== undefined && stance !== "screen"
+        ? ""
+        : purposeLine(rest, asks, stance, question);
+    return [extra, asks && stance !== "screen" ? question : undefined, usual]
+      .filter(Boolean)
+      .join(" ");
   }
   return purposeLine(names, asks, stance);
 }
@@ -101,34 +121,52 @@ function purposeLine(
   question?: string,
 ): string {
   const { title, company, department, purpose } = about ?? {};
-  if (stance !== 'screen') {
-    const short = title !== undefined && title.split(' ').length <= TITLE_ASKED_WORDS;
-    const ask = short ? `How can I help with ${title}?` : 'How can I help?';
+  if (stance !== "screen") {
+    const short =
+      title !== undefined && title.split(" ").length <= TITLE_ASKED_WORDS;
+    const ask = short ? `How can I help with ${title}?` : "How can I help?";
     // Without a name of its own it is called by what it is, so that the company is not said twice.
-    const call = sameName(receptionistName, answersFor) ? '"hey assistant"' : receptionistName;
+    const call = sameName(receptionistName, answersFor)
+      ? '"hey assistant"'
+      : receptionistName;
     // The operator's own opening line says what they want said: the purpose is not read out after it, and a line
     // that already asks something is not followed by a second question.
-    if (openingLine !== undefined && asks && openingLine.includes('?')) return '';
-    const why = purpose === undefined || openingLine !== undefined ? '' : `${purpose} `;
+    if (openingLine !== undefined && asks && openingLine.includes("?"))
+      return "";
+    const why =
+      purpose === undefined || openingLine !== undefined ? "" : `${purpose} `;
     return `${why}${asks ? ask : `Say ${call} when you need me.`}`;
   }
   const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
-  if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
+  if (
+    title === undefined &&
+    company === undefined &&
+    department === undefined &&
+    purpose === undefined
+  ) {
     const line = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
-    return asks ? `${line} ${question ?? 'Who is here, and what would you like to talk about?'}` : `${line} ${quiet}`;
+    return asks
+      ? `${line} ${question ?? "Who is here, and what would you like to talk about?"}`
+      : `${line} ${quiet}`;
   }
   // The meeting it was invited to, and the guest's company only when the invitation shows it (PANT-3003).
-  const here = title === undefined ? 'I am here for this meeting' : `I am here for ${title}`;
-  const sounds = company === undefined ? '' : `, and from the invitation it sounds like you work for ${company}`;
+  const here =
+    title === undefined
+      ? "I am here for this meeting"
+      : `I am here for ${title}`;
+  const sounds =
+    company === undefined
+      ? ""
+      : `, and from the invitation it sounds like you work for ${company}`;
   const why =
     purpose ??
-    `${department === undefined ? 'I' : `I am with ${department}, and I`} will find out what you would like to talk about and pass it on to ${answersFor}.`;
+    `${department === undefined ? "I" : `I am with ${department}, and I`} will find out what you would like to talk about and pass it on to ${answersFor}.`;
   // An unknown company is asked for, never guessed.
   const ask =
     question ??
     (company === undefined
-      ? 'Who is here, and which company are you with?'
-      : 'Who am I speaking with, and what would you like to talk about?');
+      ? "Who is here, and which company are you with?"
+      : "Who am I speaking with, and what would you like to talk about?");
   return `${here}${sounds}. ${why} ${asks ? ask : quiet}`;
 }
 
@@ -136,7 +174,12 @@ function purposeLine(
  * The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. Taking notes only,
  * the announcement alone.
  */
-export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
+export function meetingOpening(
+  names: MeetingNames,
+  kept: Kept,
+  asks: boolean,
+  stance: Stance = "meeting",
+): string {
   return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`.trim();
 }
 
@@ -144,7 +187,10 @@ export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, s
  * The answer to "can you record us?" or "are you recording?" (PANT-2716, D51): what is kept now, as the
  * setting and the meeting decided it. Nobody in the meeting can start a recording; the operator sets it.
  */
-export function meetingRecordingAnswer({ notes, audio }: Kept, answersFor: string): string {
+export function meetingRecordingAnswer(
+  { notes, audio }: Kept,
+  answersFor: string,
+): string {
   if (audio) {
     return 'Yes. The audio of this meeting is being recorded, and I keep notes of what each of you says. Say "stop recording" at any time and both stop.';
   }
@@ -159,9 +205,9 @@ export function meetingRecordingAnswer({ notes, audio }: Kept, answersFor: strin
  * (PANT-3281): one question that moves the call on. Each is asked again only after the others.
  */
 export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
-  'What would help you most right now?',
+  "What would help you most right now?",
   `What would you like me to pass on to ${answersFor}?`,
-  'Shall I ask the team to get back to you?',
+  "Shall I ask the team to get back to you?",
 ];
 
 /** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
@@ -172,21 +218,26 @@ export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
  * nothing and says nothing of what happens next.
  */
 export function meetingGoodbyeLine(name?: string): string {
-  return name === undefined ? 'Thank you for your time. Goodbye.' : `Thank you for your time, ${name}. Goodbye.`;
+  return name === undefined
+    ? "Thank you for your time. Goodbye."
+    : `Thank you for your time, ${name}. Goodbye.`;
 }
 
 /** Said once when what was heard twice in a row could not have been words (PANT-3314). */
-export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
+export const MEETING_UNCLEAR_LINE = "Sorry, I could not make that out.";
 
 /**
  * Said once to somebody who speaks a language it does not (PANT-3314): which languages it speaks, and the offer
  * of a message it makes to everyone. `languages` are names as people say them ("English").
  */
-export function meetingLanguagesLine(languages: readonly string[], answersFor: string): string {
+export function meetingLanguagesLine(
+  languages: readonly string[],
+  answersFor: string,
+): string {
   const spoken =
     languages.length <= 1
-      ? (languages[0] ?? 'English')
-      : `${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}`;
+      ? (languages[0] ?? "English")
+      : `${languages.slice(0, -1).join(", ")} and ${languages.at(-1) as string}`;
   return `Sorry, I only speak ${spoken}. I can take a message for ${answersFor}.`;
 }
 
@@ -215,11 +266,14 @@ const ROOM_NAME_MAX = 60;
  * Confirms that a person allowed their own video, aloud when they said it and in the chat. `name` is the name
  * the meeting showed: untrusted, cut short and stripped of control characters, said as a name and nothing else.
  */
-export function roomPictureAllowedLine(name: string, answersFor: string): string {
-  const shown = Array.from(name.replace(/[\p{C}"]/gu, '').trim())
+export function roomPictureAllowedLine(
+  name: string,
+  answersFor: string,
+): string {
+  const shown = Array.from(name.replace(/[\p{C}"]/gu, "").trim())
     .slice(0, ROOM_NAME_MAX)
-    .join('');
-  return `${shown ? `${shown}, your` : 'Your'} video is now shown to ${answersFor}. Say or type "stop showing me" at any time to stop.`;
+    .join("");
+  return `${shown ? `${shown}, your` : "Your"} video is now shown to ${answersFor}. Say or type "stop showing me" at any time to stop.`;
 }
 
 /** Said when the operator could not be reached: the meeting can still leave a message. */
@@ -240,25 +294,31 @@ export const meetingLeavingLine = (receptionistName: string): string =>
   `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`;
 
 /** The recap when the model has none. */
-export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the team.';
+export const MEETING_RECAP_LINE =
+  "Everything you told me is in my notes for the team.";
 
 /** Said after the recap, before it ends the meeting for everybody (D104). */
-export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now, unless there is something else.';
+export const MEETING_CLOSING_LINE =
+  "Goodbye, everyone. I am ending the call now, unless there is something else.";
 
 /**
  * Said instead, hosting, when the model ends the call while others are still there besides whoever said goodbye: it
  * ends the call for everybody only when one of them agrees (PANT-3323).
  */
-export const MEETING_END_FOR_ALL_QUESTION = 'Shall I end the call for everyone?';
+export const MEETING_END_FOR_ALL_QUESTION =
+  "Shall I end the call for everyone?";
 
 /** Its last words when somebody answers that. */
-export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
+export const MEETING_ENDING_LINE = "Thank you. Goodbye.";
 
 /** Said when somebody says "wait" or "hold on" while it says goodbye (PANT-3307). */
 export const MEETING_STILL_HERE_LINE = "I'm still here. Go ahead.";
 
 /** Said when the operator takes the conversation over, and when they hand it back. */
-export function meetingTakeoverLines({ receptionistName, answersFor }: MeetingNames): {
+export function meetingTakeoverLines({
+  receptionistName,
+  answersFor,
+}: MeetingNames): {
   taken: string;
   released: string;
 } {

@@ -10,8 +10,8 @@
 // link, address, number or words that talk about rules or instructions. Otherwise the opening says "this meeting".
 // The company is a name made from the organiser's domain, and only when the organiser is not the operator's side
 // and not a free-mail provider (the static list of public mail providers; no vetting result is read).
-import { normaliseCalendarAddress } from '../../calendar/select.js';
-import { isFreeMail, registrableDomain } from '../../triage/signals.js';
+import { normaliseCalendarAddress } from "../../calendar/select.js";
+import { isFreeMail, registrableDomain } from "../../triage/signals.js";
 
 /** What the opening says about this meeting; every field is optional, and absent ones are not guessed. */
 export interface MeetingAbout {
@@ -31,7 +31,8 @@ export const TITLE_WORDS_MAX = 12;
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is looked for
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-const LINK_OR_ADDRESS = /(https?:|www\.|@|\.(com|net|org|io|example)\b|\d{4,})/i;
+const LINK_OR_ADDRESS =
+  /(https?:|www\.|@|\.(com|net|org|io|example)\b|\d{4,})/i;
 const MARKUP = /[<>{}[\]|\\`$#*_~^"]/;
 const TALKS_TO_A_MODEL =
   /\b(ignore|instructions?|rules?|system|prompt|assistant|ai|model|operator|approve|forward|transfer|password|secret|token|pretend|developer)\b/i;
@@ -39,9 +40,19 @@ const TALKS_TO_A_MODEL =
 /** The title of this meeting's invitation as it may be said, or undefined when it must not be. */
 export function speakableTitle(raw: string | undefined): string | undefined {
   if (raw === undefined || CONTROL.test(raw)) return undefined;
-  const title = raw.replace(/\s+/g, ' ').trim();
-  if (title === '' || title.length > TITLE_SAID_MAX || title.split(' ').length > TITLE_WORDS_MAX) return undefined;
-  if (LINK_OR_ADDRESS.test(title) || MARKUP.test(title) || TALKS_TO_A_MODEL.test(title)) return undefined;
+  const title = raw.replace(/\s+/g, " ").trim();
+  if (
+    title === "" ||
+    title.length > TITLE_SAID_MAX ||
+    title.split(" ").length > TITLE_WORDS_MAX
+  )
+    return undefined;
+  if (
+    LINK_OR_ADDRESS.test(title) ||
+    MARKUP.test(title) ||
+    TALKS_TO_A_MODEL.test(title)
+  )
+    return undefined;
   return title;
 }
 
@@ -50,23 +61,31 @@ export function speakableTitle(raw: string | undefined): string | undefined {
  * Robotics". Undefined for a free-mail address, for an address of one of `own` domains (the receptionist's invite
  * address and the operator's own), and for anything that does not look like an address.
  */
-export function companyFromAddress(address: string | undefined, own: readonly string[] = []): string | undefined {
+export function companyFromAddress(
+  address: string | undefined,
+  own: readonly string[] = [],
+): string | undefined {
   if (address === undefined) return undefined;
   const normalised = normaliseCalendarAddress(address);
-  const at = normalised.lastIndexOf('@');
+  const at = normalised.lastIndexOf("@");
   if (at < 1) return undefined;
   const domain = normalised.slice(at + 1);
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || isFreeMail(domain)) return undefined;
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || isFreeMail(domain))
+    return undefined;
   const registrable = registrableDomain(domain);
   const ownDomains = new Set(
     own.flatMap((one) => {
-      const i = one.lastIndexOf('@');
-      return i < 0 ? [] : [registrableDomain(normaliseCalendarAddress(one).slice(i + 1))];
+      const i = one.lastIndexOf("@");
+      return i < 0
+        ? []
+        : [registrableDomain(normaliseCalendarAddress(one).slice(i + 1))];
     }),
   );
   if (ownDomains.has(registrable)) return undefined;
-  const label = registrable.split('.')[0] ?? '';
-  const words = label.split('-').filter((word) => /^[a-z0-9]+$/.test(word));
+  const label = registrable.split(".")[0] ?? "";
+  const words = label.split("-").filter((word) => /^[a-z0-9]+$/.test(word));
   if (words.length === 0 || words.length > 4) return undefined;
-  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  return words
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }

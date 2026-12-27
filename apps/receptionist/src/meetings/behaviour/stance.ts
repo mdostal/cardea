@@ -11,10 +11,16 @@
  * How it is in the meeting now: running the conversation, taking part as a guest, screening it as a call, or only
  * taking notes.
  */
-export type Stance = 'host' | 'meeting' | 'screen' | 'notes';
+export type Stance = "host" | "meeting" | "screen" | "notes";
 
 /** `meetings.stance`: one of them always, or decided for each meeting. The settings schema takes the list from here. */
-export const STANCE_SETTINGS = ['auto', 'host', 'meeting', 'screen', 'notes'] as const;
+export const STANCE_SETTINGS = [
+  "auto",
+  "host",
+  "meeting",
+  "screen",
+  "notes",
+] as const;
 export type StanceSetting = (typeof STANCE_SETTINGS)[number];
 
 export interface StanceFacts {
@@ -25,9 +31,12 @@ export interface StanceFacts {
 }
 
 /** Not knowing who is there is no reason to host: `meeting` may do less. */
-export function decideStance(setting: StanceSetting, { organises, others }: StanceFacts): Stance {
-  if (setting !== 'auto') return setting;
-  return organises || others === 1 ? 'host' : 'meeting';
+export function decideStance(
+  setting: StanceSetting,
+  { organises, others }: StanceFacts,
+): Stance {
+  if (setting !== "auto") return setting;
+  return organises || others === 1 ? "host" : "meeting";
 }
 
 export interface StanceKeeper {

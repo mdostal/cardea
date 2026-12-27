@@ -5,15 +5,19 @@
 // outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 
-import { isSupportedCountry } from 'libphonenumber-js';
-import { z } from 'zod';
-import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
-import { AUTONOMY_MODES } from '../channels/autonomy.js';
-import { accountLabel, connectionKey } from '../channels/connection.js';
-import { HANDOVER_RINGS, type HandoverRing, type PushKind } from '../contracts/push.js';
-import { validRules } from '../meetings/call-tools.js';
-import { machineTimeZone } from '../meetings/chat/time.js';
-import { houseRulesBlock } from './house-rules.js';
+import { isSupportedCountry } from "libphonenumber-js";
+import { z } from "zod";
+import { VOICE_RUNTIME_CAPABILITY } from "../capabilities.js";
+import { AUTONOMY_MODES } from "../channels/autonomy.js";
+import { accountLabel, connectionKey } from "../channels/connection.js";
+import {
+  HANDOVER_RINGS,
+  type HandoverRing,
+  type PushKind,
+} from "../contracts/push.js";
+import { validRules } from "../meetings/call-tools.js";
+import { machineTimeZone } from "../meetings/chat/time.js";
+import { houseRulesBlock } from "./house-rules.js";
 
 export {
   ACCOUNT_LABEL,
@@ -21,10 +25,13 @@ export {
   accountLabel,
   connectionKey,
   parseConnectionKey,
-} from '../channels/connection.js';
+} from "../channels/connection.js";
 
-import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
-import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
+import {
+  ACCOUNTS_BLOCK,
+  AccountRulesSchema,
+} from "../answers/account-rules.js";
+import { ANSWERS_BLOCK, AnswerRulesSchema } from "../answers/rules.js";
 import {
   CHATTINESS,
   type Chattiness,
@@ -36,27 +43,27 @@ import {
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
   type SellerHandling,
-} from '../contracts/screening.js';
-import { grants } from '../knowledge/catalogue.js';
-import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
+} from "../contracts/screening.js";
+import { grants } from "../knowledge/catalogue.js";
+import { STANCE_SETTINGS } from "../meetings/behaviour/stance.js";
 import {
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
   type RoomSoundSettings,
-} from '../room-sound/kinds.js';
+} from "../room-sound/kinds.js";
 import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
-} from '../speech/pronunciation.js';
-import { contextAsksBlock } from './context-asks.js';
-import { improveBlock } from './improve.js';
-import { personaBlock } from './persona.js';
-import { researchBlock } from './research.js';
-import { screenBlock } from './screen.js';
+} from "../speech/pronunciation.js";
+import { contextAsksBlock } from "./context-asks.js";
+import { improveBlock } from "./improve.js";
+import { personaBlock } from "./persona.js";
+import { researchBlock } from "./research.js";
+import { screenBlock } from "./screen.js";
 
 export {
   CHATTINESS,
@@ -82,21 +89,29 @@ export const RESPONSE_RULES_VERSION = 1;
 /** The version of the fixed rules a new receptionist starts on. */
 export const SAFETY_RULES_VERSION = 1;
 
-export const LEVELS = ['basic', 'responding'] as const;
+export const LEVELS = ["basic", "responding"] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre', 'cautious-screener'] as const;
+export const TYPE_IDS = [
+  "incoming-calls",
+  "full",
+  "internal-call-centre",
+  "cautious-screener",
+] as const;
 export type TypeId = (typeof TYPE_IDS)[number];
 
 /** A failure the operator can fix. The message names the problem and never holds a setting value. */
 export class SettingsError extends Error {
-  override name = 'SettingsError';
+  override name = "SettingsError";
 }
 
 const adapterId = z
   .string()
   .max(64)
-  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/, 'an adapter id looks like memory.builtin');
+  .regex(
+    /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/,
+    "an adapter id looks like memory.builtin",
+  );
 
 const capabilityId = z.string().regex(/^[a-z][a-z_]{0,31}$/);
 
@@ -111,49 +126,68 @@ const ruleBlock = z.looseObject({ version: z.number().int().positive() });
  * this version's: it is checked strictly, so a never-say list that cannot be read is never ignored.
  */
 const responseRules = z
-  .looseObject({ version: z.number().int().positive(), may_respond: z.boolean() })
+  .looseObject({
+    version: z.number().int().positive(),
+    may_respond: z.boolean(),
+  })
   .superRefine((rules, ctx) => {
     for (const [name, block] of Object.entries(rules)) {
-      if (name === 'version' || name === 'may_respond') continue;
+      if (name === "version" || name === "may_respond") continue;
       if (!RULE_BLOCK_NAME.test(name)) {
         ctx.addIssue({
-          code: 'custom',
+          code: "custom",
           path: [name],
-          message: 'a rule block name is lower case letters, digits and _',
+          message: "a rule block name is lower case letters, digits and _",
         });
       } else if (!ruleBlock.safeParse(block).success) {
         ctx.addIssue({
-          code: 'custom',
+          code: "custom",
           path: [name],
-          message: 'a rule block is an object with its own version number',
+          message: "a rule block is an object with its own version number",
         });
       } else if (name === ANSWERS_BLOCK) {
-        for (const issue of AnswerRulesSchema.safeParse(block).error?.issues ?? []) {
-          ctx.addIssue({ code: 'custom', path: [name, ...issue.path], message: issue.message });
+        for (const issue of AnswerRulesSchema.safeParse(block).error?.issues ??
+          []) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name, ...issue.path],
+            message: issue.message,
+          });
         }
       } else if (name === ACCOUNTS_BLOCK) {
-        for (const issue of AccountRulesSchema.safeParse(block).error?.issues ?? []) {
-          ctx.addIssue({ code: 'custom', path: [name, ...issue.path], message: issue.message });
+        for (const issue of AccountRulesSchema.safeParse(block).error?.issues ??
+          []) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name, ...issue.path],
+            message: issue.message,
+          });
         }
       }
     }
   });
 
-const flag = (name: string) => z.boolean({ error: () => `${name} must be true or false` });
+const flag = (name: string) =>
+  z.boolean({ error: () => `${name} must be true or false` });
 
 const recording = z
   .strictObject({
-    audio_default: z.boolean({ error: () => 'recording.audio_default must be true, false or not chosen' }).nullable(),
-    per_call_override: flag('recording.per_call_override'),
-    announce: flag('recording.announce'),
+    audio_default: z
+      .boolean({
+        error: () =>
+          "recording.audio_default must be true, false or not chosen",
+      })
+      .nullable(),
+    per_call_override: flag("recording.per_call_override"),
+    announce: flag("recording.announce"),
   })
   .superRefine((block, ctx) => {
     if (block.audio_default === true && block.announce === false) {
       ctx.addIssue({
-        code: 'custom',
-        path: ['announce'],
+        code: "custom",
+        path: ["announce"],
         message:
-          'recording.announce cannot be false while recording.audio_default is true: callers are told when audio is recorded',
+          "recording.announce cannot be false while recording.audio_default is true: callers are told when audio is recorded",
       });
     }
   });
@@ -169,7 +203,8 @@ export const RETENTION_DAYS_MAX = 3650;
 const days = (name: string) =>
   z
     .number({
-      error: () => `retention.${name} must be a whole number of days from 1 to ${RETENTION_DAYS_MAX}, or keep`,
+      error: () =>
+        `retention.${name} must be a whole number of days from 1 to ${RETENTION_DAYS_MAX}, or keep`,
     })
     .int()
     .min(1)
@@ -179,21 +214,29 @@ const days = (name: string) =>
 
 /** How long what is stored about callers is kept, in days; null keeps it. */
 const retention = z.strictObject({
-  transcripts_days: days('transcripts_days'),
-  contacts_days: days('contacts_days'),
-  recordings_days: days('recordings_days'),
+  transcripts_days: days("transcripts_days"),
+  contacts_days: days("contacts_days"),
+  recordings_days: days("recordings_days"),
   /** When a transcript is deleted, the lines of a caller's card that came only from it go too. Absent means no. */
   card_follows_transcripts: z
-    .boolean({ error: () => 'retention.card_follows_transcripts must be true or false' })
+    .boolean({
+      error: () => "retention.card_follows_transcripts must be true or false",
+    })
     .optional(),
 });
 /** The periods; `card_follows_transcripts` is not one. */
-export type RetentionSettings = Omit<z.infer<typeof retention>, 'card_follows_transcripts'>;
+export type RetentionSettings = Omit<
+  z.infer<typeof retention>,
+  "card_follows_transcripts"
+>;
 
-const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
+const adapterChoice = z.strictObject({
+  id: adapterId,
+  settings: z.record(z.string(), z.unknown()),
+});
 
 /** Who a text channel serves (channels plan 4.3): only the operator, or guests as well. */
-export const AUDIENCES = ['operator_only', 'guests'] as const;
+export const AUDIENCES = ["operator_only", "guests"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 /** At most this many text channels on one receptionist (channels plan 4.2). */
@@ -205,11 +248,16 @@ export const CHANNELS_MAX = 8;
  * (`channelsProblem` in src/settings/channels.ts), which this schema cannot see.
  */
 const channelEntry = z.strictObject({
-  id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
+  id: adapterId.refine(
+    (id) => id.startsWith("channel."),
+    "a connected channel is a channel adapter",
+  ),
   /** Absent for the adapter's first (default) account; existing installs keep theirs with no change. */
   account: accountLabel.optional(),
   settings: z.record(z.string(), z.unknown()),
-  audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+  audience: z.enum(AUDIENCES, {
+    error: () => "audience must be operator_only or guests",
+  }),
   /**
    * What the connection may do on its own (PANT-2940, D88). Absent: it drafts only once it serves
    * guests, as before modes existed. Set by `settings set <slug> autonomy.<connection> <mode>`.
@@ -220,18 +268,21 @@ const channelEntry = z.strictObject({
 
 /** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
 const HOLD_BY_DEFAULT = /^channel\.(gmail|imap|mail|email|linkedin)([._-]|$)/;
-export const defaultRepliesHold = (adapterIdValue: string): boolean => HOLD_BY_DEFAULT.test(adapterIdValue);
+export const defaultRepliesHold = (adapterIdValue: string): boolean =>
+  HOLD_BY_DEFAULT.test(adapterIdValue);
 
 export const REPLIES_EXPIRE_DAYS = { default: 7, min: 1, max: 365 } as const;
 
 const replies = z.strictObject({
-  hold: flag('replies.hold').optional(),
+  hold: flag("replies.hold").optional(),
   expire_days: z
     .number({
       error: () =>
         `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
     })
-    .int(`replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`)
+    .int(
+      `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
+    )
     .min(
       REPLIES_EXPIRE_DAYS.min,
       `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
@@ -252,8 +303,8 @@ const channels = z
       const key = connectionKey(entry);
       if (seen.has(key)) {
         ctx.addIssue({
-          code: 'custom',
-          path: [i, 'id'],
+          code: "custom",
+          path: [i, "id"],
           message: `${key} is connected twice; one connection per adapter and account`,
         });
       }
@@ -278,54 +329,65 @@ const limit = (key: TextLimitKey) =>
     .number({ error: () => `text.${key} must be a whole number` })
     .int(`text.${key} must be a whole number`)
     .min(1, `text.${key} must be at least 1`)
-    .max(TEXT_LIMITS[key].max, `text.${key} must be at most ${TEXT_LIMITS[key].max}`)
+    .max(
+      TEXT_LIMITS[key].max,
+      `text.${key} must be at most ${TEXT_LIMITS[key].max}`,
+    )
     .optional();
 
 const text = z.strictObject({
-  idle_minutes: limit('idle_minutes'),
-  messages_per_minute: limit('messages_per_minute'),
-  sessions_per_contact_day: limit('sessions_per_contact_day'),
-  sessions_per_day: limit('sessions_per_day'),
+  idle_minutes: limit("idle_minutes"),
+  messages_per_minute: limit("messages_per_minute"),
+  sessions_per_contact_day: limit("sessions_per_contact_day"),
+  sessions_per_day: limit("sessions_per_day"),
 });
 
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
 const notices = z.strictObject({
-  include_summary: flag('notices.include_summary').optional(),
-  include_brief: flag('notices.include_brief').optional(),
+  include_summary: flag("notices.include_summary").optional(),
+  include_brief: flag("notices.include_brief").optional(),
 });
 
 /**
  * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an
  * operator turned it on at the terminal: every proposal then waits in the contacts outbox for a send.
  */
-const contactsSink = z.strictObject({ auto_send: flag('contacts_sink.auto_send') });
+const contactsSink = z.strictObject({
+  auto_send: flag("contacts_sink.auto_send"),
+});
 
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
-const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
+const identity = z.strictObject({
+  self_pairing: flag("identity.self_pairing"),
+});
 
 /** Push notifications to the operator's browsers (s12-push): every kind is on until it is switched off. */
 const push = z.strictObject({
-  approval: flag('push.approval').optional(),
-  handover: flag('push.handover').optional(),
-  booking: flag('push.booking').optional(),
-  message: flag('push.message').optional(),
+  approval: flag("push.approval").optional(),
+  handover: flag("push.handover").optional(),
+  booking: flag("push.booking").optional(),
+  message: flag("push.message").optional(),
   // PANT-3400: a call's notes and action items are written.
-  notes: flag('push.notes').optional(),
+  notes: flag("push.notes").optional(),
   // PANT-3366: people wait in a meeting the operator is late for, and the assistant asks before it starts.
-  cover: flag('push.cover').optional(),
+  cover: flag("push.cover").optional(),
   // PANT-3416: a booking was held and waits for the operator's yes.
-  request: flag('push.request').optional(),
+  request: flag("push.request").optional(),
   // s18-private-notes: the internal assistant wrote a private note; the push says "new note" only.
-  companion: flag('push.companion').optional(),
+  companion: flag("push.companion").optional(),
   // PANT-3654: a caller was missed (forward failed, busy, never reached Cardea, hung up before a word).
-  missed: flag('push.missed').optional(),
+  missed: flag("push.missed").optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
 const handover = z.strictObject({
-  ring: z.enum(HANDOVER_RINGS, { error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(', ')}` }).optional(),
+  ring: z
+    .enum(HANDOVER_RINGS, {
+      error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(", ")}`,
+    })
+    .optional(),
   wait_seconds: z
     .number({ error: () => HANDOVER_WAIT_RULE })
     .int(HANDOVER_WAIT_RULE)
@@ -350,15 +412,20 @@ export type RecallSettings = Record<RecallKey, number>;
 const recallNumber = (key: RecallKey) => {
   const { min, max } = RECALL_LIMITS[key];
   const error = `memory.${key} must be a whole number from ${min} to ${max}`;
-  return z.number({ error }).int(error).min(min, error).max(max, error).optional();
+  return z
+    .number({ error })
+    .int(error)
+    .min(min, error)
+    .max(max, error)
+    .optional();
 };
 
 /** What is remembered of earlier conversations, and what is said of it. `mention_first` is a protected key. */
 const memory = z.strictObject({
-  mention_first: flag('memory.mention_first').optional(),
-  recall_max_chars: recallNumber('recall_max_chars'),
-  last_call_max_chars: recallNumber('last_call_max_chars'),
-  recall_wait_ms: recallNumber('recall_wait_ms'),
+  mention_first: flag("memory.mention_first").optional(),
+  recall_max_chars: recallNumber("recall_max_chars"),
+  last_call_max_chars: recallNumber("last_call_max_chars"),
+  recall_wait_ms: recallNumber("recall_wait_ms"),
 });
 
 /**
@@ -366,7 +433,7 @@ const memory = z.strictObject({
  * talks. `mode` is the operator's choice: `layered` or `quick`; without one it is on when the provider has a
  * stronger model than the front one (adapters/llm/deep.ts). The numbers are the brain's own budget.
  */
-export const BRAIN_MODES = ['layered', 'quick'] as const;
+export const BRAIN_MODES = ["layered", "quick"] as const;
 export type BrainMode = (typeof BRAIN_MODES)[number];
 export const BRAIN_LIMITS = {
   timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
@@ -381,18 +448,29 @@ export const BRAIN_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/;
 const brainNumber = (key: BrainKey) => {
   const { min, max } = BRAIN_LIMITS[key];
   const error = `brain.${key} must be a whole number from ${min} to ${max}`;
-  return z.number({ error }).int(error).min(min, error).max(max, error).optional();
+  return z
+    .number({ error })
+    .int(error)
+    .min(min, error)
+    .max(max, error)
+    .optional();
 };
 
 const brain = z.strictObject({
   mode: z.enum(BRAIN_MODES).optional(),
   model: z
     .string()
-    .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
-    .regex(BRAIN_MODEL_PATTERN, 'brain.model must be a model name, or llm.<adapter>/<model>')
+    .max(
+      BRAIN_MODEL_MAX,
+      `brain.model must be at most ${BRAIN_MODEL_MAX} characters`,
+    )
+    .regex(
+      BRAIN_MODEL_PATTERN,
+      "brain.model must be a model name, or llm.<adapter>/<model>",
+    )
     .optional(),
-  timeout_ms: brainNumber('timeout_ms'),
-  max_thoughts: brainNumber('max_thoughts'),
+  timeout_ms: brainNumber("timeout_ms"),
+  max_thoughts: brainNumber("max_thoughts"),
 });
 
 /** The brain as a document has it: the choices, undefined where nobody chose, and each number or its default. */
@@ -407,7 +485,10 @@ export function brainOf(document: object): BrainSettings {
   const stored = (document as { brain?: Partial<BrainSettings> }).brain;
   return {
     mode: BRAIN_MODES.find((mode) => mode === stored?.mode),
-    model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
+    model:
+      typeof stored?.model === "string" && stored.model !== ""
+        ? stored.model
+        : undefined,
     timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
     max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
   };
@@ -417,27 +498,37 @@ export function brainOf(document: object): BrainSettings {
 const judge = z.strictObject({
   model: z
     .string()
-    .max(BRAIN_MODEL_MAX, `judge.model must be at most ${BRAIN_MODEL_MAX} characters`)
-    .regex(BRAIN_MODEL_PATTERN, 'judge.model must be a model name, or llm.<adapter>/<model>')
+    .max(
+      BRAIN_MODEL_MAX,
+      `judge.model must be at most ${BRAIN_MODEL_MAX} characters`,
+    )
+    .regex(
+      BRAIN_MODEL_PATTERN,
+      "judge.model must be a model name, or llm.<adapter>/<model>",
+    )
     .optional(),
 });
 
 /** The judge's model as a document has it; undefined while none is chosen. */
 export function judgeModelOf(document: object): string | undefined {
   const model = (document as { judge?: { model?: unknown } }).judge?.model;
-  return typeof model === 'string' && model !== '' ? model : undefined;
+  return typeof model === "string" && model !== "" ? model : undefined;
 }
 
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
-export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
+export const AUTO_JOIN = ["trusted_organisers", "anyone", "off"] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
-export const MEETING_SELECT = ['attendee', 'every_event'] as const;
+export const MEETING_SELECT = ["attendee", "every_event"] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
-export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
+export const JOIN_KINDS = ["dial_in", "browser", "hosted"] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
-export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
+export const MEETING_STT = [
+  "captions",
+  "stt.google",
+  VOICE_RUNTIME_CAPABILITY,
+] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
-export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
+export const MEETING_LISTEN = ["conversation", "addressed"] as const;
 /**
  * How the receptionist is in a meeting (PANT-2716, PANT-3281): `host` runs the conversation, `meeting` takes part
  * as a guest that answers and keeps notes, `screen` runs the screening of a call, and `auto` hosts a meeting its
@@ -446,9 +537,9 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 export const MEETING_STANCE = STANCE_SETTINGS;
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
-export const WHEN_NOT_READY = ['join', 'hold'] as const;
+export const WHEN_NOT_READY = ["join", "hold"] as const;
 /** Whether the seat sends the operator a picture of the meeting room (PANT-3375): never, or on the operator's ask. */
-export const ROOM_PICTURE = ['off', 'ask'] as const;
+export const ROOM_PICTURE = ["off", "ask"] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -460,12 +551,12 @@ export const INTRO_TEXT_MAX = 500;
 export const INTRO_LINKS_MAX = 5;
 export const INTRO_LINK_MAX = 300;
 /** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
-export const INTRO_POST = ['ask', 'auto'] as const;
+export const INTRO_POST = ["ask", "auto"] as const;
 /**
  * Cover for me (s19): whether the role only takes notes when the operator is late (the default) or may
  * stand in for them, after how many whole minutes, and the names the operator joins under.
  */
-export const COVER_MODES = ['notes', 'cover'] as const;
+export const COVER_MODES = ["notes", "cover"] as const;
 export type CoverMode = (typeof COVER_MODES)[number];
 export const COVER_AFTER_MINUTES = { default: 5, min: 1, max: 30 } as const;
 export const COVER_OPERATOR_NAMES_MAX = 5;
@@ -482,36 +573,60 @@ export const COMPANION_LINE_MAX = 300;
  * `ask` (the operator says yes to each line first) or `auto` (within the limits, its own step up). Every move is
  * approved at the terminal (D41).
  */
-export const COMPANION_ROOM_VOICE = ['off', 'ask', 'auto'] as const;
+export const COMPANION_ROOM_VOICE = ["off", "ask", "auto"] as const;
 export type CompanionRoomVoice = (typeof COMPANION_ROOM_VOICE)[number];
 /** The values stored before the room voice existed: both read as `off`. */
-const COMPANION_ROOM_VOICE_STORED = [...COMPANION_ROOM_VOICE, 'ask_first', 'within_limits'] as const;
+const COMPANION_ROOM_VOICE_STORED = [
+  ...COMPANION_ROOM_VOICE,
+  "ask_first",
+  "within_limits",
+] as const;
 /** What "ask about ..." does: the outside step writes its own line, or the words are said as they are. */
-export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
+export const COMPANION_ASK_ABOUT = ["own_line", "word_for_word"] as const;
 /** Which meetings it sits in on: only those switched on, or every meeting the operator attends. */
-export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
+export const COMPANION_SIT_IN = ["switched_on", "every_attended"] as const;
 /** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
-export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
+export const COMPANION_PRIVATE_NOTE = ["full_note", "link_only"] as const;
 /**
  * The inside step's limits (s18-notice, proposed D121), each a whole number in its range: notes per call (0 is off),
  * seconds between notes, and spend per call in cents.
  */
-export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;
-export const COMPANION_NOTE_GAP_SECONDS = { default: 90, min: 30, max: 600 } as const;
+export const COMPANION_NOTES_PER_CALL = {
+  default: 5,
+  min: 0,
+  max: 12,
+} as const;
+export const COMPANION_NOTE_GAP_SECONDS = {
+  default: 90,
+  min: 30,
+  max: 600,
+} as const;
 export const COMPANION_SPEND_CENTS = { default: 25, min: 5, max: 200 } as const;
 /**
  * The room voice's limits (s18-speak-up, plan section 5): lines said or posted per call (0 is none), minutes between
  * two of them, and seconds of silence before one. The length of a line is fixed (`ROOM_LINE_MAX_CHARS`).
  */
-export const COMPANION_ROOM_LINES_PER_CALL = { default: 2, min: 0, max: 4 } as const;
-export const COMPANION_ROOM_LINE_GAP_MINUTES = { default: 5, min: 2, max: 30 } as const;
-export const COMPANION_ROOM_PAUSE_SECONDS = { default: 2, min: 1, max: 5 } as const;
+export const COMPANION_ROOM_LINES_PER_CALL = {
+  default: 2,
+  min: 0,
+  max: 4,
+} as const;
+export const COMPANION_ROOM_LINE_GAP_MINUTES = {
+  default: 5,
+  min: 2,
+  max: 30,
+} as const;
+export const COMPANION_ROOM_PAUSE_SECONDS = {
+  default: 2,
+  min: 1,
+  max: 5,
+} as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
 /** The whole-number meeting settings: default and limits. Every one is finite (D42). */
 export const MEETING_NUMBERS = {
-  'dial_in.settle_seconds': { default: 8, min: 1, max: 60 },
+  "dial_in.settle_seconds": { default: 8, min: 1, max: 60 },
   sync_minutes: { default: 5, min: 1, max: 60 },
   join_before_seconds: { default: 30, min: 0, max: 600 },
   late_join_minutes: { default: 10, min: 0, max: 60 },
@@ -534,29 +649,51 @@ export const meetingNumberAllowed = (key: MeetingNumberKey): string =>
 const meetingNumber = (key: MeetingNumberKey) => {
   const error = () => `meetings.${key} must be ${meetingNumberAllowed(key)}`;
   const { min, max } = MEETING_NUMBERS[key];
-  return z.number({ error }).int({ error }).min(min, { error }).max(max, { error }).optional();
+  return z
+    .number({ error })
+    .int({ error })
+    .min(min, { error })
+    .max(max, { error })
+    .optional();
 };
 
-const meetingChoice = <const T extends readonly [string, ...string[]]>(key: string, values: T) =>
-  z.enum(values, { error: () => `meetings.${key} must be ${values.join(', ')}` }).optional();
+const meetingChoice = <const T extends readonly [string, ...string[]]>(
+  key: string,
+  values: T,
+) =>
+  z
+    .enum(values, {
+      error: () => `meetings.${key} must be ${values.join(", ")}`,
+    })
+    .optional();
 
 /**
  * An address as it is stored and compared: lower case and ASCII only, so an organiser's address that
  * merely looks like a trusted one never equals it.
  */
-export const MEETING_ADDRESS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
+export const MEETING_ADDRESS =
+  /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
 
 const meetingAddress = (key: string) =>
   z
     .string()
     .max(254, `meetings.${key} must be an email address in lower case`)
-    .regex(MEETING_ADDRESS, `meetings.${key} must be an email address in lower case`);
+    .regex(
+      MEETING_ADDRESS,
+      `meetings.${key} must be an email address in lower case`,
+    );
 
-const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
+const noRepeats = (values: readonly string[]): boolean =>
+  new Set(values).size === values.length;
 
 const companionNumber = (key: string, range: { min: number; max: number }) => {
   const error = `meetings.companion.${key} must be a whole number from ${range.min} to ${range.max}`;
-  return z.number({ error }).int({ error }).min(range.min, { error }).max(range.max, { error }).optional();
+  return z
+    .number({ error })
+    .int({ error })
+    .min(range.min, { error })
+    .max(range.max, { error })
+    .optional();
 };
 
 const coverAfter = () =>
@@ -566,12 +703,21 @@ const coverSpoken = `meetings.cover.operator_spoken_name must be 1 to ${COVER_SP
 const companionLine = (key: string) =>
   z
     .string()
-    .min(1, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
-    .max(COMPANION_LINE_MAX, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
-    .regex(SINGLE_LINE, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .min(
+      1,
+      `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`,
+    )
+    .max(
+      COMPANION_LINE_MAX,
+      `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`,
+    )
+    .regex(
+      SINGLE_LINE,
+      `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`,
+    )
     .optional();
 
-const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
+const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(", ")}, each at most once`;
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
 
 /**
@@ -580,98 +726,144 @@ const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_
  * only, and whether an id names a joiner of this build is checked there, against the registry.
  */
 const meetings = z.strictObject({
-  auto_join: meetingChoice('auto_join', AUTO_JOIN),
+  auto_join: meetingChoice("auto_join", AUTO_JOIN),
   trusted_organisers: z
-    .array(meetingAddress('trusted_organisers'))
-    .max(TRUSTED_ORGANISERS_MAX, `meetings.trusted_organisers must be at most ${TRUSTED_ORGANISERS_MAX} addresses`)
-    .refine(noRepeats, 'meetings.trusted_organisers must hold each address once')
+    .array(meetingAddress("trusted_organisers"))
+    .max(
+      TRUSTED_ORGANISERS_MAX,
+      `meetings.trusted_organisers must be at most ${TRUSTED_ORGANISERS_MAX} addresses`,
+    )
+    .refine(
+      noRepeats,
+      "meetings.trusted_organisers must hold each address once",
+    )
     .optional(),
-  select: meetingChoice('select', MEETING_SELECT),
-  invite_address: meetingAddress('invite_address').optional(),
-  operator_address: meetingAddress('operator_address').optional(),
+  select: meetingChoice("select", MEETING_SELECT),
+  invite_address: meetingAddress("invite_address").optional(),
+  operator_address: meetingAddress("operator_address").optional(),
   joiners: z
     .array(adapterChoice)
     .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
-    .refine((entries) => noRepeats(entries.map((entry) => entry.id)), 'meetings.joiners must name each adapter once')
+    .refine(
+      (entries) => noRepeats(entries.map((entry) => entry.id)),
+      "meetings.joiners must name each adapter once",
+    )
     .optional(),
   order: z
     .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
     .min(1, joinOrder)
     .refine(noRepeats, joinOrder)
     .optional(),
-  record_audio: flag('meetings.record_audio').optional(),
-  hearing: meetingChoice('hearing', MEETING_STT),
-  listen: meetingChoice('listen', MEETING_LISTEN),
+  record_audio: flag("meetings.record_audio").optional(),
+  hearing: meetingChoice("hearing", MEETING_STT),
+  listen: meetingChoice("listen", MEETING_LISTEN),
   tools: z.string().refine(validRules).optional(),
-  stance: meetingChoice('stance', MEETING_STANCE),
+  stance: meetingChoice("stance", MEETING_STANCE),
   dial_in: z
     .strictObject({
       allowed_countries: z
-        .array(z.string().refine((code): boolean => isSupportedCountry(code), countries))
+        .array(
+          z
+            .string()
+            .refine((code): boolean => isSupportedCountry(code), countries),
+        )
         .max(DIAL_IN_COUNTRIES_MAX, countries)
         .refine(noRepeats, countries)
         .optional(),
-      settle_seconds: meetingNumber('dial_in.settle_seconds'),
+      settle_seconds: meetingNumber("dial_in.settle_seconds"),
     })
     .optional(),
-  sync_minutes: meetingNumber('sync_minutes'),
-  join_before_seconds: meetingNumber('join_before_seconds'),
-  late_join_minutes: meetingNumber('late_join_minutes'),
-  admit_wait_seconds: meetingNumber('admit_wait_seconds'),
-  operator_wait_seconds: meetingNumber('operator_wait_seconds'),
-  max_minutes: meetingNumber('max_minutes'),
-  max_joins_per_day: meetingNumber('max_joins_per_day'),
-  max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
-  keep_days: meetingNumber('keep_days'),
-  deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
-  rejoin_seconds: meetingNumber('rejoin_seconds'),
+  sync_minutes: meetingNumber("sync_minutes"),
+  join_before_seconds: meetingNumber("join_before_seconds"),
+  late_join_minutes: meetingNumber("late_join_minutes"),
+  admit_wait_seconds: meetingNumber("admit_wait_seconds"),
+  operator_wait_seconds: meetingNumber("operator_wait_seconds"),
+  max_minutes: meetingNumber("max_minutes"),
+  max_joins_per_day: meetingNumber("max_joins_per_day"),
+  max_concurrent_meetings: meetingNumber("max_concurrent_meetings"),
+  keep_days: meetingNumber("keep_days"),
+  deaf_notice_seconds: meetingNumber("deaf_notice_seconds"),
+  rejoin_seconds: meetingNumber("rejoin_seconds"),
   opening_line: z
     .string()
-    .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
+    .min(
+      1,
+      `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`,
+    )
     .max(
       MEETING_OPENING_LINE_MAX,
       `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`,
     )
-    .regex(SINGLE_LINE, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
+    .regex(
+      SINGLE_LINE,
+      `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`,
+    )
     .optional(),
   display_name: z
     .string()
-    .min(1, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
+    .min(
+      1,
+      `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`,
+    )
     .max(
       MEETING_DISPLAY_NAME_MAX,
       `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`,
     )
-    .regex(SINGLE_LINE, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
+    .regex(
+      SINGLE_LINE,
+      `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`,
+    )
     .optional(),
-  ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
-  say_title: flag('meetings.say_title').optional(),
-  when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
-  few_entries_ok: flag('meetings.few_entries_ok').optional(),
-  greet_arrivals: flag('meetings.greet_arrivals').optional(),
-  wait_for_people: flag('meetings.wait_for_people').optional(),
-  room_picture: meetingChoice('room_picture', ROOM_PICTURE),
+  ai_clients_may_join: flag("meetings.ai_clients_may_join").optional(),
+  say_title: flag("meetings.say_title").optional(),
+  when_not_ready: meetingChoice("when_not_ready", WHEN_NOT_READY),
+  few_entries_ok: flag("meetings.few_entries_ok").optional(),
+  greet_arrivals: flag("meetings.greet_arrivals").optional(),
+  wait_for_people: flag("meetings.wait_for_people").optional(),
+  room_picture: meetingChoice("room_picture", ROOM_PICTURE),
   networking: z
     .strictObject({
       intro_text: z
         .string()
-        .min(1, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
-        .max(INTRO_TEXT_MAX, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
-        .regex(SINGLE_LINE, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
+        .min(
+          1,
+          `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`,
+        )
+        .max(
+          INTRO_TEXT_MAX,
+          `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`,
+        )
+        .regex(
+          SINGLE_LINE,
+          `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`,
+        )
         .optional(),
       intro_links: z
         .array(
-          z.string().max(INTRO_LINK_MAX).refine(isIntroLink, 'meetings.networking.intro_links must be https links'),
+          z
+            .string()
+            .max(INTRO_LINK_MAX)
+            .refine(
+              isIntroLink,
+              "meetings.networking.intro_links must be https links",
+            ),
         )
-        .max(INTRO_LINKS_MAX, `meetings.networking.intro_links must be at most ${INTRO_LINKS_MAX} links`)
-        .refine(noRepeats, 'meetings.networking.intro_links must hold each link once')
+        .max(
+          INTRO_LINKS_MAX,
+          `meetings.networking.intro_links must be at most ${INTRO_LINKS_MAX} links`,
+        )
+        .refine(
+          noRepeats,
+          "meetings.networking.intro_links must hold each link once",
+        )
         .optional(),
       intro_post: z.enum(INTRO_POST).optional(),
-      chat_invites: flag('meetings.networking.chat_invites').optional(),
+      chat_invites: flag("meetings.networking.chat_invites").optional(),
     })
     .optional(),
   cover: z
     .strictObject({
-      mode: meetingChoice('cover.mode', COVER_MODES),
+      mode: meetingChoice("cover.mode", COVER_MODES),
       after_minutes: z
         .number({ error: coverAfter })
         .int({ error: coverAfter })
@@ -685,10 +877,13 @@ const meetings = z.strictObject({
             .min(1, coverName)
             .max(COVER_OPERATOR_NAME_MAX, coverName)
             .regex(SINGLE_LINE, coverName)
-            .refine((name) => !name.includes(','), coverName),
+            .refine((name) => !name.includes(","), coverName),
         )
         .max(COVER_OPERATOR_NAMES_MAX, coverName)
-        .refine(noRepeats, 'meetings.cover.operator_names must hold each name once')
+        .refine(
+          noRepeats,
+          "meetings.cover.operator_names must hold each name once",
+        )
         .optional(),
       operator_spoken_name: z
         .string()
@@ -700,33 +895,63 @@ const meetings = z.strictObject({
     .optional(),
   companion: z
     .strictObject({
-      announcement: companionLine('announcement'),
-      not_person_line: companionLine('not_person_line'),
-      room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE_STORED),
-      ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
-      sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
-      private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
-      notes_per_call: companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
-      note_gap_seconds: companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
-      spend_cents: companionNumber('spend_cents', COMPANION_SPEND_CENTS),
-      room_lines_per_call: companionNumber('room_lines_per_call', COMPANION_ROOM_LINES_PER_CALL),
-      room_line_gap_minutes: companionNumber('room_line_gap_minutes', COMPANION_ROOM_LINE_GAP_MINUTES),
-      room_pause_seconds: companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
-      capture_feed: flag('meetings.companion.capture_feed').optional(),
-      phone_calls: flag('meetings.companion.phone_calls').optional(),
-      role_max_notes: companionNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
-      role_gap_seconds: companionNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
-      role_spend_cents: companionNumber('role_spend_cents', COMPANION_SPEND_CENTS),
+      announcement: companionLine("announcement"),
+      not_person_line: companionLine("not_person_line"),
+      room_voice: meetingChoice(
+        "companion.room_voice",
+        COMPANION_ROOM_VOICE_STORED,
+      ),
+      ask_about: meetingChoice("companion.ask_about", COMPANION_ASK_ABOUT),
+      sit_in: meetingChoice("companion.sit_in", COMPANION_SIT_IN),
+      private_note: meetingChoice(
+        "companion.private_note",
+        COMPANION_PRIVATE_NOTE,
+      ),
+      notes_per_call: companionNumber(
+        "notes_per_call",
+        COMPANION_NOTES_PER_CALL,
+      ),
+      note_gap_seconds: companionNumber(
+        "note_gap_seconds",
+        COMPANION_NOTE_GAP_SECONDS,
+      ),
+      spend_cents: companionNumber("spend_cents", COMPANION_SPEND_CENTS),
+      room_lines_per_call: companionNumber(
+        "room_lines_per_call",
+        COMPANION_ROOM_LINES_PER_CALL,
+      ),
+      room_line_gap_minutes: companionNumber(
+        "room_line_gap_minutes",
+        COMPANION_ROOM_LINE_GAP_MINUTES,
+      ),
+      room_pause_seconds: companionNumber(
+        "room_pause_seconds",
+        COMPANION_ROOM_PAUSE_SECONDS,
+      ),
+      capture_feed: flag("meetings.companion.capture_feed").optional(),
+      phone_calls: flag("meetings.companion.phone_calls").optional(),
+      role_max_notes: companionNumber(
+        "role_max_notes",
+        COMPANION_NOTES_PER_CALL,
+      ),
+      role_gap_seconds: companionNumber(
+        "role_gap_seconds",
+        COMPANION_NOTE_GAP_SECONDS,
+      ),
+      role_spend_cents: companionNumber(
+        "role_spend_cents",
+        COMPANION_SPEND_CENTS,
+      ),
     })
     .optional(),
 });
 
 /** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
-export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
+export const BOOKING_MODES = ["off", "hold", "book"] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 
 /** What `booking.create` does with a meeting the operator sets up (PANT-2718): hold (default) or book. */
-export const BOOKING_CREATE_MODES = ['hold', 'book'] as const;
+export const BOOKING_CREATE_MODES = ["hold", "book"] as const;
 export type BookingCreateMode = (typeof BOOKING_CREATE_MODES)[number];
 
 export const BOOKING_DAYS_AHEAD_DEFAULT = 14;
@@ -737,32 +962,51 @@ export const BOOKING_NOTICE_HOURS_DEFAULT = 4;
 export const BOOKING_NOTICE_HOURS_MAX = 168;
 
 const booking = z.strictObject({
-  mode: z.enum(BOOKING_MODES, { error: () => 'booking.mode must be off, hold or book' }).optional(),
+  mode: z
+    .enum(BOOKING_MODES, {
+      error: () => "booking.mode must be off, hold or book",
+    })
+    .optional(),
   event_type: z.string().min(1).max(128).optional(),
   days_ahead: z
-    .number({ error: () => `booking.days_ahead must be a whole number from 1 to ${BOOKING_DAYS_AHEAD_MAX}` })
+    .number({
+      error: () =>
+        `booking.days_ahead must be a whole number from 1 to ${BOOKING_DAYS_AHEAD_MAX}`,
+    })
     .int()
     .min(1)
     .max(BOOKING_DAYS_AHEAD_MAX)
     .optional(),
   daily_limit: z
-    .number({ error: () => `booking.daily_limit must be a whole number from 1 to ${BOOKING_DAILY_LIMIT_MAX}` })
+    .number({
+      error: () =>
+        `booking.daily_limit must be a whole number from 1 to ${BOOKING_DAILY_LIMIT_MAX}`,
+    })
     .int()
     .min(1)
     .max(BOOKING_DAILY_LIMIT_MAX)
     .optional(),
   notice_hours: z
-    .number({ error: () => `booking.notice_hours must be a whole number from 0 to ${BOOKING_NOTICE_HOURS_MAX}` })
+    .number({
+      error: () =>
+        `booking.notice_hours must be a whole number from 0 to ${BOOKING_NOTICE_HOURS_MAX}`,
+    })
     .int()
     .min(0)
     .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
-  hold_in_meetings: flag('booking.hold_in_meetings').optional(),
-  meet_link: flag('booking.meet_link').optional(),
-  create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
+  hold_in_meetings: flag("booking.hold_in_meetings").optional(),
+  meet_link: flag("booking.meet_link").optional(),
+  create_mode: z
+    .enum(BOOKING_CREATE_MODES, {
+      error: () => "booking.create_mode must be hold or book",
+    })
+    .optional(),
   reschedule_mode: z
-    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.reschedule_mode must be hold or book' })
+    .enum(BOOKING_CREATE_MODES, {
+      error: () => "booking.reschedule_mode must be hold or book",
+    })
     .optional(),
 });
 
@@ -771,11 +1015,23 @@ const sellers = z.strictObject({
     .array(
       z
         .string()
-        .min(1, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`)
-        .max(SELLERS_SIGN_MAX, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`)
-        .regex(SINGLE_LINE, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`),
+        .min(
+          1,
+          `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`,
+        )
+        .max(
+          SELLERS_SIGN_MAX,
+          `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`,
+        )
+        .regex(
+          SINGLE_LINE,
+          `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`,
+        ),
     )
-    .max(SELLERS_SIGNS_MAX, `sellers.signs holds at most ${SELLERS_SIGNS_MAX} signs`)
+    .max(
+      SELLERS_SIGNS_MAX,
+      `sellers.signs holds at most ${SELLERS_SIGNS_MAX} signs`,
+    )
     .optional(),
   standing_offer: z
     .string()
@@ -783,14 +1039,19 @@ const sellers = z.strictObject({
       SELLERS_STANDING_OFFER_MAX,
       `sellers.standing_offer must be at most ${SELLERS_STANDING_OFFER_MAX} characters on one line`,
     )
-    .regex(/^[^\p{Cc}]*$/u, 'sellers.standing_offer must not contain control characters')
+    .regex(
+      /^[^\p{Cc}]*$/u,
+      "sellers.standing_offer must not contain control characters",
+    )
     .optional(),
   keep_limit: z
     .number({
       error: () =>
         `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
     })
-    .int(`sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`)
+    .int(
+      `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    )
     .min(
       SELLERS_KEEP_LIMIT.min,
       `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
@@ -801,26 +1062,38 @@ const sellers = z.strictObject({
     )
     .optional(),
   handling: z
-    .enum(SELLER_HANDLINGS, { error: () => `sellers.handling must be one of ${SELLER_HANDLINGS.join(', ')}` })
+    .enum(SELLER_HANDLINGS, {
+      error: () =>
+        `sellers.handling must be one of ${SELLER_HANDLINGS.join(", ")}`,
+    })
     .optional(),
 });
 
 const speech = z.strictObject({
   /** Start the model on the words heard so far when the caller goes quiet (PANT-3435). Off until it is set. */
-  early_answer: flag('speech.early_answer').optional(),
+  early_answer: flag("speech.early_answer").optional(),
   pronunciations: z
     .record(
       z
         .string()
-        .min(1, `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`)
+        .min(
+          1,
+          `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`,
+        )
         .max(
           PRONUNCIATION_TERM_MAX,
           `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`,
         )
-        .regex(SINGLE_LINE, `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`),
+        .regex(
+          SINGLE_LINE,
+          `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`,
+        ),
       z
         .string()
-        .min(1, `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`)
+        .min(
+          1,
+          `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`,
+        )
         .max(
           PRONUNCIATION_SPOKEN_MAX,
           `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`,
@@ -843,15 +1116,24 @@ const roomSound = z.strictObject({
   /** The kinds `random` picks from, one per call. */
   kinds: z
     .array(z.enum(ROOM_SOUND_KINDS))
-    .min(1, 'room_sound.kinds must name at least one kind')
+    .min(1, "room_sound.kinds must name at least one kind")
     .max(ROOM_SOUND_KINDS.length)
-    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .refine(
+      (kinds) => new Set(kinds).size === kinds.length,
+      "room_sound.kinds must not repeat a kind",
+    )
     .optional(),
   level_dbfs: z
     .number()
     .int()
-    .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
-    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .min(
+      ROOM_SOUND_LEVEL.min,
+      `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`,
+    )
+    .max(
+      ROOM_SOUND_LEVEL.max,
+      `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`,
+    )
     .optional(),
 });
 
@@ -878,8 +1160,10 @@ export const settingsDocument = z.strictObject({
       levels: grants.optional(),
       elevation: z
         .strictObject({
-          passphrase: flag('knowledge.elevation.passphrase').default(false),
-          internal_call: flag('knowledge.elevation.internal_call').default(false),
+          passphrase: flag("knowledge.elevation.passphrase").default(false),
+          internal_call: flag("knowledge.elevation.internal_call").default(
+            false,
+          ),
         })
         .optional(),
     })
@@ -901,7 +1185,11 @@ export const settingsDocument = z.strictObject({
    * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
    * `normal`. A protected key, since it changes the fixed rules text (D41).
    */
-  chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  chattiness: z
+    .enum(CHATTINESS, {
+      error: () => "chattiness must be brief, normal or chatty",
+    })
+    .optional(),
   /**
    * How it answers "what can you do" (PANT-3003): offers, fillers, internal example tasks, department and
    * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
@@ -922,9 +1210,9 @@ export const settingsDocument = z.strictObject({
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export interface ScriptedChoices {
-  meetings?: SettingsDocument['meetings'];
+  meetings?: SettingsDocument["meetings"];
   booking?: z.infer<typeof booking>;
-  level?: SettingsDocument['level'];
+  level?: SettingsDocument["level"];
   may_respond?: boolean;
 }
 
@@ -937,7 +1225,9 @@ export interface ElevationSettings {
 }
 
 /** Per-receptionist in-call knowledge elevation settings (D56: both off by default). */
-export function elevationOf(document: Pick<SettingsDocument, 'knowledge'>): ElevationSettings {
+export function elevationOf(
+  document: Pick<SettingsDocument, "knowledge">,
+): ElevationSettings {
   return {
     passphrase: document.knowledge?.elevation?.passphrase ?? false,
     internal_call: document.knowledge?.elevation?.internal_call ?? false,
@@ -946,8 +1236,8 @@ export function elevationOf(document: Pick<SettingsDocument, 'knowledge'>): Elev
 
 /** Effective `replies.hold` for a connected channel: its own flag, then receptionist default, then channel default. */
 export function effectiveRepliesHold(
-  entry: Pick<ChannelEntry, 'id' | 'replies_hold'>,
-  document?: Pick<SettingsDocument, 'replies'>,
+  entry: Pick<ChannelEntry, "id" | "replies_hold">,
+  document?: Pick<SettingsDocument, "replies">,
 ): boolean {
   if (entry.replies_hold !== undefined) return entry.replies_hold;
   if (document?.replies?.hold !== undefined) return document.replies.hold;
@@ -955,11 +1245,16 @@ export function effectiveRepliesHold(
 }
 
 /** How many days a held reply waits before it is dropped and the conversation is marked for the operator. */
-export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
+export function repliesExpireDaysOf(
+  document: Pick<SettingsDocument, "replies">,
+): number {
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
 }
 /** Whether a push of `kind` goes for this receptionist (s12-push). On until it is switched off. */
-export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushKind): boolean {
+export function pushKindOn(
+  document: Pick<SettingsDocument, "push">,
+  kind: PushKind,
+): boolean {
   return document.push?.[kind] ?? true;
 }
 /**
@@ -967,32 +1262,40 @@ export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushK
  * a browser may be asked at all.
  */
 export function handoverRingOf(document: object): HandoverRing {
-  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
-  return handover?.ring ?? 'phone';
+  const { handover } = document as Partial<Pick<SettingsDocument, "handover">>;
+  return handover?.ring ?? "phone";
 }
 /** How long a handover waits for a paired device before the phone rings or a message is taken, in seconds. */
 export function handoverWaitSecondsOf(document: object): number {
-  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  const { handover } = document as Partial<Pick<SettingsDocument, "handover">>;
   return handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 /** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */
 export function chattinessSettingOf(document: object): Chattiness | undefined {
   const value = (document as { chattiness?: unknown }).chattiness;
-  return (CHATTINESS as readonly unknown[]).includes(value) ? (value as Chattiness) : undefined;
+  return (CHATTINESS as readonly unknown[]).includes(value)
+    ? (value as Chattiness)
+    : undefined;
 }
 
 export function mentionFirstOf(document: object): boolean {
-  return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
+  return (
+    (document as { memory?: { mention_first?: unknown } }).memory
+      ?.mention_first === true
+  );
 }
 
 /** The numbers of the search through earlier conversations; the default for each one that is not set. */
 export function recallOf(document: object): RecallSettings {
   const stored = (document as { memory?: Partial<RecallSettings> }).memory;
   return {
-    recall_max_chars: stored?.recall_max_chars ?? RECALL_LIMITS.recall_max_chars.default,
-    last_call_max_chars: stored?.last_call_max_chars ?? RECALL_LIMITS.last_call_max_chars.default,
-    recall_wait_ms: stored?.recall_wait_ms ?? RECALL_LIMITS.recall_wait_ms.default,
+    recall_max_chars:
+      stored?.recall_max_chars ?? RECALL_LIMITS.recall_max_chars.default,
+    last_call_max_chars:
+      stored?.last_call_max_chars ?? RECALL_LIMITS.last_call_max_chars.default,
+    recall_wait_ms:
+      stored?.recall_wait_ms ?? RECALL_LIMITS.recall_wait_ms.default,
   };
 }
 
@@ -1003,9 +1306,13 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
   const stored = document.text ?? {};
   return {
     idle_minutes: stored.idle_minutes ?? TEXT_LIMITS.idle_minutes.default,
-    messages_per_minute: stored.messages_per_minute ?? TEXT_LIMITS.messages_per_minute.default,
-    sessions_per_contact_day: stored.sessions_per_contact_day ?? TEXT_LIMITS.sessions_per_contact_day.default,
-    sessions_per_day: stored.sessions_per_day ?? TEXT_LIMITS.sessions_per_day.default,
+    messages_per_minute:
+      stored.messages_per_minute ?? TEXT_LIMITS.messages_per_minute.default,
+    sessions_per_contact_day:
+      stored.sessions_per_contact_day ??
+      TEXT_LIMITS.sessions_per_contact_day.default,
+    sessions_per_day:
+      stored.sessions_per_day ?? TEXT_LIMITS.sessions_per_day.default,
   };
 }
 
@@ -1016,7 +1323,7 @@ export interface InvitationsChoice {
   /** Whether it joins meetings at all (PANT-3161): no turns auto_join off, yes turns an 'off' back on. */
   join?: boolean;
   /** Left out with a no to joining: which events are invitations was not asked. */
-  select?: MeetingSettings['select'];
+  select?: MeetingSettings["select"];
   invite_address?: string;
   opening_line?: string;
   record_audio?: boolean;
@@ -1036,7 +1343,10 @@ export interface MeetingSettings {
   record_audio: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
-  /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
+  /**
+   * `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call; `notes`
+   * only takes notes and answers only its name (s29-just-take-notes).
+   */
   tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
@@ -1124,65 +1434,89 @@ export interface MeetingSettings {
 
 /** An intro link: https, a host, no credentials, one line. */
 export function isIntroLink(value: string): boolean {
-  if (value.length > INTRO_LINK_MAX || !SINGLE_LINE.test(value) || /\s/.test(value)) return false;
+  if (
+    value.length > INTRO_LINK_MAX ||
+    !SINGLE_LINE.test(value) ||
+    /\s/.test(value)
+  )
+    return false;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname.includes('.') && url.username === '' && url.password === '';
+    return (
+      url.protocol === "https:" &&
+      url.hostname.includes(".") &&
+      url.username === "" &&
+      url.password === ""
+    );
   } catch {
     return false;
   }
 }
 
 /** The meeting settings of a document, each stored value or its default. */
-export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
+export function meetingsOf(
+  document: Pick<SettingsDocument, "meetings">,
+): MeetingSettings {
   const stored = document.meetings ?? {};
-  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds'>) =>
+  const number = (key: Exclude<MeetingNumberKey, "dial_in.settle_seconds">) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
-    auto_join: stored.auto_join ?? 'anyone',
+    auto_join: stored.auto_join ?? "anyone",
     trusted_organisers: stored.trusted_organisers ?? [],
-    select: stored.select ?? 'attendee',
-    ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
-    ...(stored.operator_address === undefined ? {} : { operator_address: stored.operator_address }),
+    select: stored.select ?? "attendee",
+    ...(stored.invite_address === undefined
+      ? {}
+      : { invite_address: stored.invite_address }),
+    ...(stored.operator_address === undefined
+      ? {}
+      : { operator_address: stored.operator_address }),
     joiners: stored.joiners ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
-    hearing: stored.hearing ?? 'captions',
-    listen: stored.listen ?? 'conversation',
+    hearing: stored.hearing ?? "captions",
+    listen: stored.listen ?? "conversation",
     ...(stored.tools ? { tools: stored.tools } : {}),
-    stance: stored.stance ?? 'auto',
+    stance: stored.stance ?? "auto",
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
-      settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
+      settle_seconds:
+        stored.dial_in?.settle_seconds ??
+        MEETING_NUMBERS["dial_in.settle_seconds"].default,
     },
-    sync_minutes: number('sync_minutes'),
-    join_before_seconds: number('join_before_seconds'),
-    late_join_minutes: number('late_join_minutes'),
-    admit_wait_seconds: number('admit_wait_seconds'),
-    operator_wait_seconds: number('operator_wait_seconds'),
-    max_minutes: number('max_minutes'),
-    max_joins_per_day: number('max_joins_per_day'),
-    max_concurrent_meetings: number('max_concurrent_meetings'),
-    keep_days: number('keep_days'),
-    deaf_notice_seconds: number('deaf_notice_seconds'),
-    rejoin_seconds: number('rejoin_seconds'),
-    ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
-    ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
+    sync_minutes: number("sync_minutes"),
+    join_before_seconds: number("join_before_seconds"),
+    late_join_minutes: number("late_join_minutes"),
+    admit_wait_seconds: number("admit_wait_seconds"),
+    operator_wait_seconds: number("operator_wait_seconds"),
+    max_minutes: number("max_minutes"),
+    max_joins_per_day: number("max_joins_per_day"),
+    max_concurrent_meetings: number("max_concurrent_meetings"),
+    keep_days: number("keep_days"),
+    deaf_notice_seconds: number("deaf_notice_seconds"),
+    rejoin_seconds: number("rejoin_seconds"),
+    ...(stored.opening_line === undefined
+      ? {}
+      : { opening_line: stored.opening_line }),
+    ...(stored.display_name === undefined
+      ? {}
+      : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
     say_title: stored.say_title ?? true,
-    when_not_ready: stored.when_not_ready ?? 'join',
+    when_not_ready: stored.when_not_ready ?? "join",
     few_entries_ok: stored.few_entries_ok ?? false,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
-    room_picture: stored.room_picture ?? 'off',
+    room_picture: stored.room_picture ?? "off",
     networking: {
-      ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
+      ...(stored.networking?.intro_text === undefined
+        ? {}
+        : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],
-      intro_post: stored.networking?.intro_post ?? 'ask',
+      intro_post: stored.networking?.intro_post ?? "ask",
       chat_invites: stored.networking?.chat_invites ?? false,
     },
     cover: {
-      mode: stored.cover?.mode ?? 'notes',
+      mode: stored.cover?.mode ?? "notes",
       after_minutes: stored.cover?.after_minutes ?? COVER_AFTER_MINUTES.default,
       operator_names: stored.cover?.operator_names ?? [],
       ...(stored.cover?.operator_spoken_name === undefined
@@ -1190,21 +1524,37 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
         : { operator_spoken_name: stored.cover.operator_spoken_name }),
     },
     companion: {
-      ...(stored.companion?.announcement === undefined ? {} : { announcement: stored.companion.announcement }),
-      ...(stored.companion?.not_person_line === undefined ? {} : { not_person_line: stored.companion.not_person_line }),
+      ...(stored.companion?.announcement === undefined
+        ? {}
+        : { announcement: stored.companion.announcement }),
+      ...(stored.companion?.not_person_line === undefined
+        ? {}
+        : { not_person_line: stored.companion.not_person_line }),
       room_voice: roomVoiceOf(stored.companion?.room_voice),
-      ask_about: stored.companion?.ask_about ?? 'own_line',
-      sit_in: stored.companion?.sit_in ?? 'switched_on',
-      private_note: stored.companion?.private_note ?? 'full_note',
-      notes_per_call: stored.companion?.notes_per_call ?? COMPANION_NOTES_PER_CALL.default,
-      note_gap_seconds: stored.companion?.note_gap_seconds ?? COMPANION_NOTE_GAP_SECONDS.default,
-      spend_cents: stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
-      room_lines_per_call: stored.companion?.room_lines_per_call ?? COMPANION_ROOM_LINES_PER_CALL.default,
-      room_line_gap_minutes: stored.companion?.room_line_gap_minutes ?? COMPANION_ROOM_LINE_GAP_MINUTES.default,
-      room_pause_seconds: stored.companion?.room_pause_seconds ?? COMPANION_ROOM_PAUSE_SECONDS.default,
+      ask_about: stored.companion?.ask_about ?? "own_line",
+      sit_in: stored.companion?.sit_in ?? "switched_on",
+      private_note: stored.companion?.private_note ?? "full_note",
+      notes_per_call:
+        stored.companion?.notes_per_call ?? COMPANION_NOTES_PER_CALL.default,
+      note_gap_seconds:
+        stored.companion?.note_gap_seconds ??
+        COMPANION_NOTE_GAP_SECONDS.default,
+      spend_cents:
+        stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
+      room_lines_per_call:
+        stored.companion?.room_lines_per_call ??
+        COMPANION_ROOM_LINES_PER_CALL.default,
+      room_line_gap_minutes:
+        stored.companion?.room_line_gap_minutes ??
+        COMPANION_ROOM_LINE_GAP_MINUTES.default,
+      room_pause_seconds:
+        stored.companion?.room_pause_seconds ??
+        COMPANION_ROOM_PAUSE_SECONDS.default,
       capture_feed: stored.companion?.capture_feed ?? false,
       phone_calls: stored.companion?.phone_calls ?? false,
-      ...(stored.companion?.role_max_notes === undefined ? {} : { role_max_notes: stored.companion.role_max_notes }),
+      ...(stored.companion?.role_max_notes === undefined
+        ? {}
+        : { role_max_notes: stored.companion.role_max_notes }),
       ...(stored.companion?.role_gap_seconds === undefined
         ? {}
         : { role_gap_seconds: stored.companion.role_gap_seconds }),
@@ -1216,16 +1566,24 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
 }
 
 /** The room voice as stored: a value from before it existed is `off`, as is none. */
-const roomVoiceOf = (stored: (typeof COMPANION_ROOM_VOICE_STORED)[number] | undefined) =>
-  stored === 'ask' || stored === 'auto' ? stored : 'off';
+const roomVoiceOf = (
+  stored: (typeof COMPANION_ROOM_VOICE_STORED)[number] | undefined,
+) => (stored === "ask" || stored === "auto" ? stored : "off");
 
 /** The name it says aloud for the operator: the one set, else the first operator name, else none. */
-export const coverSpokenName = (cover: MeetingSettings['cover']): string | undefined =>
-  cover.operator_spoken_name ?? cover.operator_names[0];
+export const coverSpokenName = (
+  cover: MeetingSettings["cover"],
+): string | undefined => cover.operator_spoken_name ?? cover.operator_names[0];
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
-export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
-  const { transcripts_days = null, contacts_days = null, recordings_days = null } = document.retention ?? {};
+export function retentionOf(
+  document: Pick<SettingsDocument, "retention">,
+): RetentionSettings {
+  const {
+    transcripts_days = null,
+    contacts_days = null,
+    recordings_days = null,
+  } = document.retention ?? {};
   return { transcripts_days, contacts_days, recordings_days };
 }
 
@@ -1246,19 +1604,23 @@ export interface BookingSettings {
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
-export function bookingOf(document: { booking?: z.infer<typeof booking> }): BookingSettings {
+export function bookingOf(document: {
+  booking?: z.infer<typeof booking>;
+}): BookingSettings {
   const stored = document.booking ?? {};
   return {
-    mode: stored.mode ?? 'hold',
-    ...(stored.event_type === undefined ? {} : { event_type: stored.event_type }),
+    mode: stored.mode ?? "hold",
+    ...(stored.event_type === undefined
+      ? {}
+      : { event_type: stored.event_type }),
     days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? machineTimeZone(),
     hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
-    create_mode: stored.create_mode ?? 'hold',
-    reschedule_mode: stored.reschedule_mode ?? 'hold',
+    create_mode: stored.create_mode ?? "hold",
+    reschedule_mode: stored.reschedule_mode ?? "hold",
   };
 }
 
@@ -1272,7 +1634,9 @@ export interface SellersSettings {
 }
 
 /** The seller-handling settings of a document, each stored value or its default. */
-export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): SellersSettings {
+export function sellersOf(document: {
+  sellers?: z.infer<typeof sellers>;
+}): SellersSettings {
   const stored = document.sellers ?? {};
   const offer = stored.standing_offer?.trim();
   return {
@@ -1286,15 +1650,22 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
 /** `speech.early_answer`: whether a voice turn starts the model before the caller's pause is over. Off by default. */
 export function earlyAnswerOf(document: object): boolean {
-  return (document as { speech?: { early_answer?: unknown } }).speech?.early_answer === true;
+  return (
+    (document as { speech?: { early_answer?: unknown } }).speech
+      ?.early_answer === true
+  );
 }
 
-export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
+export function pronunciationsOf(document: {
+  speech?: z.infer<typeof speech>;
+}): PronunciationMap {
   return document.speech?.pronunciations ?? {};
 }
 
 /** The room sound of a document with the defaults filled in: none, every kind ticked, the low level. */
-export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }): RoomSoundSettings {
+export function roomSoundOf(document: {
+  room_sound?: z.infer<typeof roomSound>;
+}): RoomSoundSettings {
   const stored = document.room_sound ?? {};
   return {
     choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
@@ -1307,19 +1678,24 @@ export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }
 export function describeIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => {
-      const at = issue.path.join('.');
-      if (issue.code === 'unrecognized_keys') {
-        return `${at === '' ? 'settings' : at}: unknown key ${issue.keys.map((key) => JSON.stringify(key)).join(', ')}`;
+      const at = issue.path.join(".");
+      if (issue.code === "unrecognized_keys") {
+        return `${at === "" ? "settings" : at}: unknown key ${issue.keys.map((key) => JSON.stringify(key)).join(", ")}`;
       }
       // A rule written above already names its key; any other message gets the path in front.
-      return at === '' || issue.message.startsWith(at) ? issue.message : `${at}: ${issue.message}`;
+      return at === "" || issue.message.startsWith(at)
+        ? issue.message
+        : `${at}: ${issue.message}`;
     })
-    .join('; ');
+    .join("; ");
 }
 
 /** Parses a settings document; throws a SettingsError naming each key that is wrong. */
 export function parseSettingsDocument(value: unknown): SettingsDocument {
   const result = settingsDocument.safeParse(value);
-  if (!result.success) throw new SettingsError(`the settings are not valid: ${describeIssues(result.error)}`);
+  if (!result.success)
+    throw new SettingsError(
+      `the settings are not valid: ${describeIssues(result.error)}`,
+    );
   return result.data;
 }
