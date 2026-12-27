@@ -19,6 +19,7 @@ import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
+import { listedNameOf } from '../listed-name.js';
 import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
@@ -84,6 +85,8 @@ export interface Call {
   contact: ContactRef;
   /** What the phone network said of the caller's number; absent, it could not be checked (PANT-3622). */
   numberCheck?: NumberCheck;
+  /** The name the number is listed under, from the signed callback of a number with the lookup on (PANT-3641). */
+  listedName?: string;
   desk: Desk;
   owner: Desk;
   /** Who speaks this call: the receptionist's speech adapter or the channel's own voice. */
@@ -222,6 +225,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     contact,
     mode,
     numberCheck: call.numberCheck ?? 'unchecked',
+    ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
   });
   if (!socket.isOpen() || call.phase !== 'talking') return abandon(call, live);
   if (mode === 'screen') call.live = live;
@@ -513,6 +517,8 @@ export function plivoChannel(
     // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
     // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
     const numberCheck = dialect ? 'unchecked' : plivoNumberCheck(params.get('StirVerification'), wiring.log);
+    // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
+    const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
       if (await desk.wiring.recordingAnnouncement?.()) return busy;
       // Who calls is known before the first word, so a role with several assistants greets and speaks
@@ -535,6 +541,7 @@ export function plivoChannel(
       from,
       contact,
       numberCheck,
+      ...(listedName === undefined ? {} : { listedName }),
       desk,
       owner: self,
       speech: voice,

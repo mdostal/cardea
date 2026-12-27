@@ -51,6 +51,7 @@ import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
+import { listedNameOf } from '../listed-name.js';
 import { twilioNumberCheck } from '../number-check.js';
 import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
 import { type CallOwner, type CallOwners, createCallOwners } from './owners.js';
@@ -258,6 +259,8 @@ interface Call {
   readonly contact: ContactRef;
   /** What the phone network said of the caller's number (PANT-3622). */
   readonly numberCheck: NumberCheck;
+  /** The name the number is listed under, set only when the number's name lookup is on (PANT-3641). */
+  readonly listedName?: string;
   phase: Phase;
   /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
   deadline?: number;
@@ -359,7 +362,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
   };
 
-  const admit = (callSid: string, contact: ContactRef, numberCheck: NumberCheck): Call => {
+  const admit = (callSid: string, contact: ContactRef, numberCheck: NumberCheck, listedName?: string): Call => {
     let resolveDone: () => void = () => {};
     const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
@@ -368,6 +371,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       callSid,
       contact,
       numberCheck,
+      ...(listedName === undefined ? {} : { listedName }),
       phase: 'answered',
       deadline: clock.now() + STEP_WINDOW_MS,
       done,
@@ -533,6 +537,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
     const stirVerstat = formValue(auth.params, 'StirVerstat');
     const numberCheck = twilioNumberCheck(stirVerstat, log);
+    // Sent only for a number with `VoiceCallerIdLookup` on (PANT-3641): outside text, for the operator only.
+    const listedName = listedNameOf(formValue(auth.params, 'CallerName'));
     const caller = phoneContact({
       salt: await deps.contactSalt(),
       from: formValue(auth.params, 'From'),
@@ -570,7 +576,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
       return xml(busyAndHangup());
     }
-    const call = admit(callSid, contact, numberCheck);
+    const call = admit(callSid, contact, numberCheck, listedName);
     call.replay = { suffix: PHONE_ROUTES.voice, body };
     return xml(body);
   };
@@ -633,6 +639,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         contact: call.contact,
         mode,
         numberCheck: call.numberCheck,
+        ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
       });
     } catch (error) {
       warn(error, 'a conversation could not be started');
