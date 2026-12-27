@@ -49,7 +49,7 @@ export const PLIVO_AGENT_PRICE: PhoneAgentPrice = Object.freeze({
 });
 
 export const PLIVO_AGENT_SETUP = [
-  "This way of answering asks a company, Plivo, to answer a number you already have there with an agent it runs. Nothing speaks on this machine for these calls.",
+  'This way of answering asks a company, Plivo, to answer a number you already have there with an agent it runs. Nothing speaks on this machine for these calls.',
   "Cardea writes the agent's instructions from the receptionist's public facts only, answers its three questions during a call (open times, asking for a time, taking a message), and keeps the call, its notes and any message once it ends.",
   'A third party hears every call and keeps its record. Every call opens by saying it is recorded.',
   "Cardea's safety monitor cannot step in on these calls: it cannot end, hand over or restart them while they run.",

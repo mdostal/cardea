@@ -59,6 +59,7 @@ import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { plivoAgentDescriptor } from './phone-agent/plivo/descriptor.js';
 import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
@@ -122,6 +123,9 @@ export const meetHostedUnwired = meetHostedDescriptor();
 /** The Retell phone agent as the list holds it: it publishes and removes, but serves no routes until wired. */
 export const retellUnwired = retellDescriptor();
 
+/** The agent hosted at Plivo (PANT-3647), held the same way as Retell's until wired. */
+export const plivoAgentUnwired = plivoAgentDescriptor();
+
 /**
  * Every adapter of this build, in the order `adapters list` shows them. `secrets.local`
  * is always in use; the others are used by a receptionist once they are chosen for it in setup or
@@ -164,6 +168,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   carrierSpeechDescriptor,
   livekitUnwired,
   retellUnwired,
+  plivoAgentUnwired,
   geminiLiveDescriptor,
   xaiLiveDescriptor,
   translationLlmDescriptor,

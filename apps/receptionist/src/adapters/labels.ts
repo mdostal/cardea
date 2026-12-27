@@ -218,6 +218,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Retell answers a number you already have there, with instructions Cardea writes from your public facts. Retell records and keeps the call.',
   },
+  'phone_agent.plivo': {
+    label: 'Plivo voice agent',
+    about:
+      'Plivo answers a number you already have there with its own voice agent, with instructions Cardea writes from your public facts. Plivo keeps the call. Needs a main Plivo account in its US region.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about:

@@ -2,6 +2,7 @@
 // server. Requests are built from the bodies Cardea itself sent to Plivo, with Plivo's variables filled in the way
 // Plivo would, and carry the receptionist's generated key the way the agent's actions do.
 import { type Scope, Secret } from '@cardea/conversation';
+import { plivoAgentDescriptor } from '../../../src/adapters/phone-agent/plivo/descriptor.js';
 import {
   ARGS_VARIABLE,
   askTemplate,
@@ -9,7 +10,6 @@ import {
   FROM_VARIABLE,
   RUN_VARIABLE,
 } from '../../../src/adapters/phone-agent/plivo/flow.js';
-import { plivoAgentDescriptor } from '../../../src/adapters/phone-agent/plivo/descriptor.js';
 import {
   PLIVO_ACTIONS_KEY,
   PLIVO_AGENT_ID,
