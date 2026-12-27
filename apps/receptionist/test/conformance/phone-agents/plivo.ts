@@ -25,7 +25,7 @@ import {
   type FakePlivoRun,
   plivoStamp,
   startFakePlivo,
-} from '../../support/fake-plivo.js';
+} from '../../support/fake-plivo-agents.js';
 import type { PhoneAgentSubject, ProviderRequest, Signing } from '../phone-agent.suite.js';
 
 const OLD_MS = 6 * 60_000;
