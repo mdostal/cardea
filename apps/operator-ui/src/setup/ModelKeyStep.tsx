@@ -1,5 +1,6 @@
 // The step before the setup chat can think: choosing the model and giving its key, here or at a terminal (D110).
 import type { SetupChat } from '../api/operations';
+import { AT_A_TERMINAL } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { ModelKeyForm } from './ModelKeyForm';
@@ -21,8 +22,8 @@ export function ModelKeyStep({ model, busy, planBelow = false, onCheck }: ModelK
       {model.problem ? <StatusLine tone="bad">{model.problem}</StatusLine> : null}
       <p>Pick a model and paste its key.</p>
       <ModelKeyForm onReady={onCheck} />
-      <details>
-        <summary className="small">Do it at a terminal instead</summary>
+      <details className="at-a-terminal">
+        <summary className="small">{AT_A_TERMINAL}</summary>
         <p className="approval-command">
           <code>{model.command}</code>
           <Button variant="secondary" disabled={busy} onClick={onCheck}>
