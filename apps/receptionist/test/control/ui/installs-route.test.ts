@@ -86,7 +86,7 @@ it('adds an organisation on this computer, one at a time, with a name', async ()
   const { token } = await signIn(app, home);
   const { url, port } = await listening(app);
 
-  expect((await (await ask(url, token)).json()).can_add).toBe(true);
+  expect(await (await ask(url, token)).json()).toMatchObject({ can_add: true });
   expect((await ask(url, token, { add: ' \n ' })).status).toBe(400);
   const first = ask(url, token, { add: 'Example  New\nOrg' });
   await expect.poll(() => asked.length).toBe(1);
