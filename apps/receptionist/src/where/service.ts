@@ -351,6 +351,13 @@ export async function resolveServiceNames(
   return namesAmong(files, home);
 }
 
+/** The port a home's operator listener answers on this machine, from its unit file: 8752 unless the file says another. */
+export function operatorPortIn(text: string): number {
+  const published = /^PublishPort=127\.0\.0\.1:(\d+):8752$/m.exec(text)?.[1];
+  const set = /^Environment=CARDEA_PORT=(\d+)$/m.exec(text)?.[1];
+  return Number(published ?? (text.includes('[Container]') ? undefined : set) ?? 8752);
+}
+
 /** Ports a second home starts from: one slot of ten operator ports each, voice blocks well clear of them. */
 export const SECOND_HOME_PORTS = { operator: 8752, step: 10, voiceBase: 30_000, voiceStep: 300, slots: 400 } as const;
 
@@ -367,12 +374,13 @@ function portsIn(text: string): number[] {
 
 /**
  * The listener and voice settings a home other than the first runs with: what `env` sets, then what its
- * own unit file had, then a free slot no other Cardea unit file uses. The first home gets `env` only.
+ * own unit file had, then a free slot no other Cardea unit file uses (nor `taken`). The first home gets `env` only.
  */
 export function ownPorts(
   files: readonly CardeaUnitFile[],
   names: ServiceNames,
   env: Readonly<Record<string, string>>,
+  taken: readonly number[] = [],
 ): Record<string, string> {
   if (names.name === DEFAULT_SERVICE_NAMES.name) return { ...env };
   const own = files.filter((file) => unitNameOf(file.path) === names.name && !file.path.endsWith('-update.service'));
@@ -384,13 +392,13 @@ export function ownPorts(
     }
   }
   if (kept.CARDEA_PORT === undefined) {
-    const taken = new Set(files.filter((file) => !own.includes(file)).flatMap((file) => portsIn(file.text)));
-    for (const port of Object.values(env)) if (/^\d+$/.test(port)) taken.add(Number(port));
+    const used = new Set([...taken, ...files.filter((file) => !own.includes(file)).flatMap((file) => portsIn(file.text))]);
+    for (const port of Object.values(env)) if (/^\d+$/.test(port)) used.add(Number(port));
     const { operator, step, voiceBase, voiceStep, slots } = SECOND_HOME_PORTS;
     for (let slot = 1; slot <= slots; slot++) {
       const port = operator + step * slot;
       const voice = voiceBase + voiceStep * (slot - 1);
-      if (taken.has(port) || taken.has(port + 1) || taken.has(voice)) continue;
+      if (used.has(port) || used.has(port + 1) || used.has(voice)) continue;
       Object.assign(kept, {
         CARDEA_PORT: String(port),
         CARDEA_PUBLIC_DEFAULT_PORT: String(port + 1),

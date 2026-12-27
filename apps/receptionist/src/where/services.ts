@@ -23,11 +23,14 @@ import { type InstallOnServerInput, type InstallOnServerResult, installOnServer 
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import {
   cardeaUnitFiles,
+  DEFAULT_SERVICE_NAMES,
+  homeTag,
   installedKind,
   installService,
   listenEnv,
   literalPath,
   namesAmong,
+  operatorPortIn,
   ownPorts,
   removeService,
   resolveServiceNames,
@@ -36,8 +39,10 @@ import {
   type ServiceLayout,
   type ServiceNames,
   type ServiceView,
+  serviceNames,
   serviceProblem,
   serviceState,
+  unitNameOf,
 } from './service.js';
 import { createWholeInstall, type Standing, type WholeInstallDeps } from './whole-install.js';
 
@@ -59,8 +64,17 @@ export interface WhereServices {
   installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
-  /** Writes and starts the user service that runs this home at boot. */
-  installService(home: HomePath, kind: ServiceKind): Promise<{ service: ServiceView; lines: string[] }>;
+  /**
+   * Writes and starts the user service that runs this home at boot. `fresh` leaves out this process's own listener
+   * settings, for a home that is not this one (s29-org-menu): it gets ports of its own and nothing of this one's.
+   */
+  installService(
+    home: HomePath,
+    kind: ServiceKind,
+    opts?: { fresh?: boolean },
+  ): Promise<{ service: ServiceView; lines: string[] }>;
+  /** The port `home`'s operator listener answers on here, from its unit file; undefined when it has none. */
+  servicePort(home: HomePath): Promise<number | undefined>;
   /** Stops and removes it. */
   removeService(home: HomePath): Promise<{ removed: boolean; lines: string[] }>;
   /** Moves one receptionist to the operator's own server (where/move.ts). */
@@ -128,13 +142,21 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   const image = `localhost/cardea:${deps.version}`;
 
   /** The home's own names and listener settings: a second home on this machine gets names and ports of its own. */
-  async function ownSetup(home: HomePath): Promise<{ names: ServiceNames; listen: Record<string, string> }> {
+  async function ownSetup(
+    home: HomePath,
+    fresh = false,
+  ): Promise<{ names: ServiceNames; listen: Record<string, string> }> {
     const files = await cardeaUnitFiles(local);
     if (files === undefined) {
       throw new ServiceError(`The Cardea service files on ${local.where} could not be listed, so nothing was written.`);
     }
     const names = namesAmong(files, home);
-    return { names, listen: ownPorts(files, names, listenEnv(env)) };
+    if (!fresh) return { names, listen: ownPorts(files, names, listenEnv(env)) };
+    // Another home than this process's: never the first names (this one may run them without a unit file), and
+    // none of this process's ports, which are taken, not copied.
+    const own = names.name === DEFAULT_SERVICE_NAMES.name ? serviceNames(`cardea-${homeTag(home)}`) : names;
+    const mine = Object.values(listenEnv(env)).filter((value) => /^\d+$/.test(value)).map(Number);
+    return { names: own, listen: ownPorts(files, own, {}, [8752, 8753, ...mine]) };
   }
 
   async function layoutFor(home: HomePath, kind: ServiceKind, listen: Record<string, string>): Promise<ServiceLayout> {
@@ -176,11 +198,18 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
       const kind = await installedKind(local, names);
       return kind === undefined ? null : serviceState(local, kind, names);
     },
-    async installService(home, kind) {
+    async installService(home, kind, opts = {}) {
       const problem = await serviceProblem(local, kind);
       if (problem !== undefined) throw new ServiceError(problem);
-      const { names, listen } = await ownSetup(home);
+      const { names, listen } = await ownSetup(home, opts.fresh === true);
       return installService(local, kind, await layoutFor(home, kind, listen), names);
+    },
+    async servicePort(home) {
+      const files = await cardeaUnitFiles(local);
+      if (files === undefined) return undefined;
+      const { name } = namesAmong(files, home);
+      const own = files.find((file) => unitNameOf(file.path) === name && !file.path.endsWith('-update.service'));
+      return own === undefined ? undefined : operatorPortIn(own.text);
     },
     async removeService(home) {
       const names = await resolveServiceNames(local, home);
