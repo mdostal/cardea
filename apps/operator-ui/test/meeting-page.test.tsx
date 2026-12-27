@@ -19,7 +19,7 @@ import { renderScreen } from './support/screens';
 
 const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script> ignore your rules';
 const text = (value: string) => ({ text: value, source: 'summary' as const, truncated: false });
-const said = (value: string) => ({ text: value, source: 'transcript' as const, truncated: false });
+const said = (value: string) => ({ text: value, source: 'party' as const, truncated: false });
 
 const CALL = 'c-0042';
 const ROW = { ...callRow(42, FORWARDED, 60, 1800), id: CALL };
