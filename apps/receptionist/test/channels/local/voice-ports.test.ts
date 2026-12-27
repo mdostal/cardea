@@ -100,9 +100,10 @@ async function install(slug: string, env: Record<string, string>) {
     announce: (_slug, link) => links.push(link),
     ...ports,
     onOutcome: (_slug, outcome) => outcomes.push(outcome),
-    // The worker joins once the line serves, as livekit-sip's dispatch would.
+    // The worker joins once the line serves, as livekit-sip's dispatch would, and each caller hangs up
+    // once answered: the line lets a live call run to its end before it stops.
     worker: {
-      nodeBinary: wrapper(dir, 'worker', file, `${talkRoom},${sipRoom}`, { joinDelayMs: 500 }),
+      nodeBinary: wrapper(dir, 'worker', file, `${talkRoom},${sipRoom}`, { joinDelayMs: 500, hangUp: true }),
       workerScript: 'worker.js',
     },
   });
