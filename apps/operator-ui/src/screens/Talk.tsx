@@ -26,6 +26,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
 import { EmptyState } from '../components/EmptyState';
+import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
@@ -505,7 +506,10 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
             <div className="talk-form talk-voice-live">
               {phase.kind === 'voice' ? (
                 <div aria-live="polite">
-                  <p className="talk-speaker">
+                  <p className="talk-speaker" data-state={view?.characterState ?? 'idle'}>
+                    <span aria-hidden="true">
+                      <Mark />
+                    </span>
                     {speakerLine(
                       view?.characterState,
                       name ?? (interview === undefined ? 'The receptionist' : 'Cardea'),

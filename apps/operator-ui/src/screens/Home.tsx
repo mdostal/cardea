@@ -129,7 +129,7 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
   return { recent, failed, retry: () => setRound((n) => n + 1) };
 }
 
-/** The state in one line: is it answering, what today brought, what is booked. Only what could be read is said. */
+/** How things stand, at a glance: is it answering, what the week brought, what is booked. Only what could be read. */
 function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
   const today = recent?.today ?? null;
   const connections = useConnections(slug);
@@ -138,21 +138,23 @@ function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
   return (
     <ul className="state-strip" aria-label="Right now">
       {connections ? (
-        <li>
-          <Link href={SETTINGS_PATH} className={connections.answering ? 'status ok' : 'status warn'}>
+        <li className="state-answering" data-on={connections.answering ? 'yes' : 'no'}>
+          <strong className={connections.answering ? 'status ok' : 'status warn'}>
             {connections.answering ? <CheckIcon /> : <PauseIcon />}
             <span>{connections.answering ? 'Answering people' : 'Not answering people yet'}</span>
-          </Link>
+          </strong>
+          <Link href={SETTINGS_PATH}>{connections.answering ? 'Change' : 'Switch answering on'}</Link>
         </li>
       ) : null}
       {today === null ? null : (
         <li>
-          <Link href="/calls">
+          <Link href="/calls?when=today">
             <strong>{today >= COUNTED ? `${COUNTED}+` : today}</strong> {today === 1 ? 'conversation' : 'conversations'}{' '}
             today
           </Link>
         </li>
       )}
+      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} /> : null}
       {loaded ? (
         <li>
           <Link href="/calendar">
@@ -160,7 +162,6 @@ function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
           </Link>
         </li>
       ) : null}
-      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} /> : null}
     </ul>
   );
 }
@@ -169,11 +170,12 @@ function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
 function Week({ week }: { week: readonly Day[] }) {
   const total = week.reduce((sum, { count }) => sum + count, 0);
   const most = Math.max(...week.map(({ count }) => count));
-  const all = `${total >= COUNTED ? `${COUNTED}+` : total} in the last 7 days`;
   return (
     <li className="week">
       <Link href="/calls?when=week">
-        <span>{all}</span>
+        <span>
+          <strong>{total >= COUNTED ? `${COUNTED}+` : total}</strong> in the last 7 days
+        </span>
         <span className="week-bars" aria-hidden="true">
           {week.map(({ day, count }, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: seven days in order

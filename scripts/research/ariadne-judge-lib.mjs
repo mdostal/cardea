@@ -142,6 +142,7 @@ export const PRIORITIES = [
 export const SIZES = {
   desktop: { width: 1440, height: 900 },
   mobile: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 },
 };
 
 /**

@@ -201,3 +201,22 @@
     }
   }
 }
+
+/* the mark beside "Cardea is speaking" moves its bars while it speaks */
+@media (prefers-reduced-motion: no-preference) {
+  .talk-speaker[data-state="speaking"] :is(.mark-bar, .mark-voice) {
+    animation: speak-bar 0.9s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .talk-speaker[data-state="speaking"] .mark-voice {
+    animation-delay: -0.45s;
+  }
+
+  @keyframes speak-bar {
+    from {
+      transform: scaleY(0.55);
+    }
+  }
+}

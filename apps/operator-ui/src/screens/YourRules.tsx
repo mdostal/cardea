@@ -131,6 +131,18 @@ function Change({
   );
 }
 
+/** The parts of the page, in order, for the jump links on top. */
+const PARTS = [
+  ['rules-always', 'Always through'],
+  ['rules-never', 'Never through'],
+  ['rules-urgent', 'Urgent'],
+  ['rules-sellers', 'Sellers'],
+  ['rules-partners', 'Partners'],
+  ['rules-never-say', 'Never say'],
+  ['rules-delivery', 'How it reaches you'],
+  ['rules-try-title', 'Try them'],
+] as const;
+
 type Set = (key: string, value: string, confirm: Confirm) => Promise<CallResult<unknown>>;
 
 /** A yes/no rule, with its words for on and off. */
@@ -148,7 +160,7 @@ function Toggle({
   changed(): void;
 }) {
   return (
-    <div className="rule" data-rule={name} data-on={on ? 'yes' : 'no'}>
+    <div className="rule rule-line" data-rule={name} data-on={on ? 'yes' : 'no'}>
       <StatusLine still tone={on ? 'ok' : 'info'}>
         {on ? words.on : words.off}
       </StatusLine>
@@ -246,10 +258,10 @@ function TextRule({
   const [draft, setDraft] = useState<string | null>(null);
   const shown = value === undefined ? 'none' : String(value);
   return (
-    <div className="rule" data-rule={name}>
-      <p>
+    <div className={draft === null ? 'rule rule-line' : 'rule'} data-rule={name}>
+      <p className={shown === 'none' ? 'muted' : undefined}>
         <span className="rule-value" data-value>
-          {shown}
+          {shown === 'none' ? 'Nothing set yet' : shown}
         </span>
       </p>
       {draft === null ? (
@@ -559,6 +571,13 @@ function RulesOf({ slug }: { slug: string }) {
 
   return (
     <>
+      <nav className="on-page" aria-label="On this page">
+        {PARTS.map(([id, words]) => (
+          <a key={id} href={`#${id}`}>
+            {words}
+          </a>
+        ))}
+      </nav>
       <section className="card settings-group" aria-labelledby="rules-always" data-rules="always">
         <h2 id="rules-always">Who always gets through</h2>
         <p className="small">

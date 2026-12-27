@@ -3,7 +3,6 @@
 // screen only through `UntrustedText`, as text.
 import { Link } from 'wouter';
 import { untrustedAt } from '../api/operations';
-import { EmptyState } from '../components/EmptyState';
 import { Loading } from '../components/Loading';
 import { UntrustedText } from '../components/UntrustedText';
 import { isToday, when } from '../records/text';
@@ -18,7 +17,13 @@ export function TodayMeetings({ slug, now = new Date() }: { slug: string; now?: 
     .map((meeting, index) => ({ meeting, index }))
     .filter(({ meeting }) => isToday(meeting.starts_at, now))
     .sort((a, b) => Date.parse(a.meeting.starts_at) - Date.parse(b.meeting.starts_at));
-  if (today.length === 0) return <EmptyState title="No meetings today" />;
+  if (today.length === 0) {
+    return (
+      <p className="muted none-today">
+        No meetings today. <Link href="/calendar">Open the calendar</Link>
+      </p>
+    );
+  }
   return (
     <ul className="today-meetings">
       {today.map(({ meeting, index }) => {

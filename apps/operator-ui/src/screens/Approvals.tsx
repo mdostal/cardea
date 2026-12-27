@@ -36,6 +36,30 @@ const SURFACES: Record<string, string> = {
   cli: 'the terminal',
 };
 
+const ASKED_BY: Record<string, string> = {
+  api: 'this app or another client',
+  mcp: 'your AI',
+  cli: 'the terminal',
+};
+
+/** What an approval is about, from its operation: two of them on one page are told apart at a glance. */
+const KINDS: readonly (readonly [RegExp, string])[] = [
+  [/^knowledge\./, 'What callers may hear'],
+  [/^(booking|calendar|meetings)\./, 'Meetings and calendar'],
+  [/^(numbers|phone|channel|public_address)\./, 'Phone'],
+  [/^(value|settings\.rules)\./, 'Your rules'],
+  [/^settings\.install\./, 'This install'],
+  [/^settings\./, 'A setting'],
+  [/^(receptionist|setup|intake|wizard)\./, 'A receptionist'],
+  [/^(character|persona)\./, 'How it comes across'],
+  [/^(replies|messages|gmail|linkedin|email)\./, 'A message'],
+  [/^(update|backup|where|host|install)\./, 'This install'],
+  [/^share\./, 'Improve for others'],
+];
+export function approvalKind(operation: string | null | undefined): string {
+  return KINDS.find(([is]) => is.test(operation ?? ''))?.[1] ?? 'A change';
+}
+
 export function surfaceLabel(surface: string): string {
   return SURFACES[surface] ?? surface;
 }
@@ -90,6 +114,7 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
     >
+      <p className="approval-kind small">{approvalKind(item.operation)}</p>
       {item.untrustedSummary ? (
         <UntrustedText
           text={item.untrustedSummary.text}
@@ -102,7 +127,7 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       )}
       <p className="small muted">
         {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
-        expires in{' '}
+        Asked by {ASKED_BY[item.surface] ?? item.surface} · expires in{' '}
         <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
           {left}
         </time>

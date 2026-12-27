@@ -214,6 +214,7 @@ const isArea = (page: string | undefined): page is Area => page !== undefined &&
 function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   const { client } = useServices();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [find, setFind] = useState('');
 
   const load = useCallback(async () => {
     const shown = await client.call('settings.show', { slug });
@@ -293,29 +294,53 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
             </ul>
           </section>
         ) : null}
-        {[...groups].map(([group, rows]) => (
-          <section key={group} className="card settings-group" aria-label={group} data-group={group}>
-            <h2>{group}</h2>
-            <ul className="settings">
-              {rows.map((row) =>
-                isTerminalOnly(row.setting) ? (
-                  <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
-                ) : (
-                  <SettingRow
-                    changed={reload}
-                    key={row.setting}
-                    name={row.setting}
-                    value={row.value}
-                    locked={isProtected(row.setting)}
-                    save={saving((value, confirm) =>
-                      client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
-                    )}
-                  />
-                ),
-              )}
-            </ul>
-          </section>
-        ))}
+        <label className="filter-search">
+          <span className="small muted">Find a setting </span>
+          <input
+            className="field"
+            type="search"
+            placeholder="A word, like booking or voice"
+            value={find}
+            onChange={(event) => setFind(event.target.value)}
+          />
+        </label>
+        {[...groups].map(([group, all]) => {
+          const words = find.trim().toLowerCase();
+          const rows = all.filter((row) => `${group} ${row.setting}`.toLowerCase().includes(words));
+          if (rows.length === 0) return null;
+          return (
+            // Closed until opened or searched: the page is a list of areas first.
+            <details
+              key={`${group}-${words === ''}`}
+              open={words !== ''}
+              className="card settings-group"
+              data-group={group}
+            >
+              <summary>
+                <h2>{group}</h2>{' '}
+                <span className="small muted">{rows.length === 1 ? '1 setting' : `${rows.length} settings`}</span>
+              </summary>
+              <ul className="settings">
+                {rows.map((row) =>
+                  isTerminalOnly(row.setting) ? (
+                    <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
+                  ) : (
+                    <SettingRow
+                      changed={reload}
+                      key={row.setting}
+                      name={row.setting}
+                      value={row.value}
+                      locked={isProtected(row.setting)}
+                      save={saving((value, confirm) =>
+                        client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                      )}
+                    />
+                  ),
+                )}
+              </ul>
+            </details>
+          );
+        })}
         {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
           <JoinerSignIn key={slug} slug={slug} />
         ) : null}

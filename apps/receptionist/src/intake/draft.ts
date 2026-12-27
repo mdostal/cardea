@@ -92,7 +92,10 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
     const purpose = answerOf(list, one, 'purpose');
     const tone = list.company.tone?.choice;
     const booking = list.company.booking?.choice;
-    const blurb = [purpose?.value, given('business', list.company.business)].filter(Boolean).join('. ');
+    const blurb = [purpose?.value, given('business', list.company.business)]
+      .filter((part) => part !== undefined && part !== '')
+      .map((part) => `${part}`.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()))
+      .join('. ');
     const brand = given('company_name', list.company.company_name);
     const name = given('name', list.company.name);
     const items = [...COMPANY_ITEMS, ...OWN_ITEMS].flatMap((item) => {
