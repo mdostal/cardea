@@ -286,7 +286,10 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       interruptible: speech.interruptible,
       clock,
       timers: realTimers,
-      log: { warn: (fields, message) => deps.log?.warn({ ...fields, receptionist: slug }, message) },
+      log: {
+        info: (fields, message) => deps.log?.info({ ...fields, receptionist: slug }, message),
+        warn: (fields, message) => deps.log?.warn({ ...fields, receptionist: slug }, message),
+      },
     }),
     ...(deps.live === undefined ? {} : { reports: phoneReports(deps.live.bus) }),
     ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact }),

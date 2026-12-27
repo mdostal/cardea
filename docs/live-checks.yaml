@@ -285,9 +285,17 @@ checks:
     title: Plivo callbacks on a live call
     criterion: >-
       The Plivo callback parameter names, the caller ID on the connected leg and finding the A-leg are
-      checked on a live Plivo call and recorded as carrier fixtures.
-    where: PR #241 (the parameter names come from Plivo's documentation only)
-    tickets: [PANT-2700, PANT-2788]
+      checked on a live Plivo call and recorded as carrier fixtures. The put-through is then tried five
+      times, one call at a time: (1) taken with 1; (2) answered, and no key pressed; (3) declined on the
+      phone; (4) left to ring until it stops; (5) taken by voicemail. For each, the event names in the
+      order they arrived, the status of the dial and whether Cardea counted it as taken are written here,
+      read from the "Plivo dial event" and "Plivo dial result" lines of the service log, with no number.
+      Only case 1 is joined and recorded as put through; in the other four the caller is told and asked
+      for a message.
+    where: >-
+      PR #241 and docs/phone.md, The whisper (names and values come from Plivo's documentation only; it
+      does not say what DialAction connected means, nor what DialStatus is when nobody presses the key)
+    tickets: [PANT-2700, PANT-2788, PANT-3653]
     status: not_run
     date: null
     evidence: null
