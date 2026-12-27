@@ -11,6 +11,7 @@ proof:
 - apps/receptionist/test/data-handling/forget.test.ts
 - apps/receptionist/test/data-handling/retention-contacts.test.ts
 - apps/operator-ui/test/customize/greetings.test.tsx
+- apps/operator-ui/e2e/customize.e2e.ts
 ticket: PANT-3657
 complexity: high
 methodology: bdd

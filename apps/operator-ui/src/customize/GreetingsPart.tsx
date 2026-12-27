@@ -194,9 +194,8 @@ export function GreetingsPart({
         <header>
           <h2 id="greetings-title">Greetings</h2>
           <p className="muted">
-            It mixes these, so somebody who calls twice does not hear the same greeting twice. With none, it always says
-            its first words, and so does the talk on this page. None of these says that it is an automated assistant: if
-            you want that said first, choose it under First words and leave this empty.
+            It mixes these, so somebody who calls twice does not hear the same greeting twice. With none, it says its
+            first words.
           </p>
         </header>
         {stored === undefined ? (
@@ -223,7 +222,7 @@ export function GreetingsPart({
               )}
             </div>
             <div className="row">
-              <Button variant="quiet" disabled={asking || approval !== null} onClick={() => void suggest()}>
+              <Button variant="secondary" disabled={asking || approval !== null} onClick={() => void suggest()}>
                 {asking ? 'Thinking of some...' : 'Suggest some'}
               </Button>
             </div>
@@ -274,6 +273,10 @@ export function GreetingsPart({
             ))}
           </>
         )}
+        <p className="small muted">
+          The talk on this page still opens with its first words. To have it say first that it is an automated
+          assistant, choose that under First words and leave this list empty.
+        </p>
         {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
         {approval ? (
           <ApproveHere id={approval} label="greetings" onApproved={done} onRefused={() => setApproval(null)} />

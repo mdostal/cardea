@@ -4958,8 +4958,23 @@ h1 + .btn,
   color: var(--color-muted);
 }
 
-.greeting-idea {
-  flex: 1;
+/* On a phone the buttons of a line go under its words. */
+.greeting-lines > .first-words-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.greeting-lines .choice {
+  align-items: center;
+}
+
+.greeting-example .btn {
+  flex: none;
+}
+
+.greeting-idea,
+.greeting-lines .choice {
+  flex: 1 1 17rem;
   min-width: 0;
 }
 

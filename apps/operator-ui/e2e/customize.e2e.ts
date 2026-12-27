@@ -264,6 +264,34 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   expect((await stored()).text).toContain('nova');
   step('one approval on the page saved everything');
 
+  // Its greetings (PANT-3657): two lines written here, one switched off, one approval of their own, and the
+  // save above did not need to know them.
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Greetings' }).click();
+  const greetings = page.locator('#greetings');
+  const own = (kind: string) => greetings.getByRole('textbox', { name: `Your own line, ${kind}` });
+  await own('hello').fill('Hi, Felix here.');
+  await greetings.getByRole('button', { name: 'Add your own line, hello' }).click();
+  await own('hello').fill('Hey, it is {name} at {answers_for}, on what must be the longest hello of the whole week.');
+  await greetings.getByRole('button', { name: 'Add your own line, hello' }).click();
+  await own('asks who is calling').fill('Who is this?');
+  await greetings.getByRole('button', { name: 'Add your own line, asks who is calling' }).click();
+  await greetings.getByRole('checkbox', { name: 'Hi, Felix here.' }).uncheck();
+  await shoot(page, 'greetings', '#greetings');
+  await greetings.getByRole('button', { name: 'Save the greetings' }).click();
+  await greetings.getByRole('button', { name: 'Approve: greetings' }).waitFor();
+  await shoot(page, 'greetings-ask', '#greetings .greeting-kind:last-of-type');
+  const kept = async () => (await phone.api('assistants.greetings.show', { assistant: SLUG })).body;
+  expect((await kept()).data.lines).toEqual([]);
+  await greetings.getByRole('button', { name: 'Approve: greetings' }).click();
+  await greetings.getByText('Saved. The next caller hears one of these.').waitFor();
+  expect((await kept()).data.lines).toMatchObject([
+    { kind: 'hello', on: false },
+    { kind: 'hello', on: true },
+    { kind: 'asks_who', on: true },
+  ]);
+  expect(JSON.stringify((await kept()).untrusted)).toContain('Hi, {name} here.');
+  step('its greetings were written, switched and saved with one approval of their own');
+
   // The Talk page now answers in it.
   said.length = 0;
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
