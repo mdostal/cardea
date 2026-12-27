@@ -168,8 +168,8 @@ async function nameTheReceptionists(page: Page, problems: string[], measured: st
 
 /** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
 async function decideAboutAMeeting(page: Page, problems: string[]) {
-  // Meetings is a tab under Conversations (PANT-3419).
-  await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Meetings' }).click();
+  // Meetings is a kind under All.
+  await page.getByRole('navigation', { name: 'Conversation kinds' }).getByRole('link', { name: 'Meetings' }).click();
   const held = page.getByRole('region', { name: /^Held/ });
   // What the invitation says is text, whatever it looks like.
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
@@ -251,6 +251,13 @@ async function main() {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: /^Conversations/ })
       .click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const groups = page.getByRole('navigation', { name: 'Conversations screens' });
+    for (const name of [/^All$/, /^Waiting/, /^Live$/]) {
+      const bounds = await groups.getByRole('link', { name }).boundingBox();
+      if (!bounds || bounds.x < 0 || bounds.x + bounds.width > 390)
+        problems.push(`Conversation heading outside phone: ${name}`);
+    }
     await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Live' }).click();
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
@@ -260,10 +267,7 @@ async function main() {
 
     await steerTheCall(page, server.live, problems);
 
-    await page
-      .getByRole('navigation', { name: 'Conversations screens' })
-      .getByRole('link', { name: 'Conversations' })
-      .click();
+    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'All' }).click();
     await page.getByRole('heading', { level: 1, name: 'Conversations' }).waitFor();
 
     await decideAboutAMeeting(page, problems);

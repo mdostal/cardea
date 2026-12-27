@@ -10,9 +10,17 @@
 // call writes an `operation_executed` audit row (mutates: true).
 import { type AdapterDescriptor, SPEECH_FORMATS, TtsError } from '@cardea/conversation';
 import { z } from 'zod';
+import { cartesiaSpeech, TTS_CARTESIA_ID } from '../../adapters/tts/cartesia.js';
+import { deepgramSpeech, TTS_DEEPGRAM_ID } from '../../adapters/tts/deepgram.js';
+import { elevenlabsSpeech, TTS_ELEVENLABS_ID } from '../../adapters/tts/elevenlabs.js';
 import { GOOGLE_SPEECH_MODELS, googleSpeech, TTS_GOOGLE_ID } from '../../adapters/tts/google.js';
 import { openaiSpeech, TTS_OPENAI_ID } from '../../adapters/tts/openai.js';
-import { voicesOf } from '../../adapters/tts/voices.js';
+import {
+  openaiCompatibleSpeech,
+  SpeechServerSettingsSchema,
+  TTS_OPENAI_COMPATIBLE_ID,
+} from '../../adapters/tts/openai-compatible.js';
+import { listsAccountVoices, type TtsVoice, voicesOf } from '../../adapters/tts/voices.js';
 import { TTS_XAI_ID, xaiSpeech } from '../../adapters/tts/xai.js';
 import { CHARACTER_CAPS } from '../../character/format.js';
 import { meetingSpeakingName } from '../../character/meeting-name.js';
@@ -30,6 +38,10 @@ import { slugField } from './fields.js';
 const BUILT_IN: Readonly<Record<string, AdapterDescriptor<string>>> = Object.freeze({
   [TTS_GOOGLE_ID]: googleSpeech,
   [TTS_OPENAI_ID]: openaiSpeech,
+  [TTS_ELEVENLABS_ID]: elevenlabsSpeech,
+  [TTS_DEEPGRAM_ID]: deepgramSpeech,
+  [TTS_CARTESIA_ID]: cartesiaSpeech,
+  [TTS_OPENAI_COMPATIBLE_ID]: openaiCompatibleSpeech,
   [TTS_XAI_ID]: xaiSpeech,
 });
 
@@ -47,7 +59,7 @@ const voiceField = z
   .trim()
   .min(1)
   .max(64)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]*$/, 'voice must be a voice name such as Puck or alloy');
+  .regex(/^[A-Za-z0-9][A-Za-z0-9 _.+-]*$/, 'voice must be a voice name or id such as Puck or alloy');
 const modelField = z
   .string()
   .trim()
@@ -59,12 +71,12 @@ function registryOf(ctx: OperationContext) {
   return (id: string): AdapterDescriptor<string> | undefined => ctx.services.wizard?.registry.get(id) ?? BUILT_IN[id];
 }
 
-/** The speech adapters that document a voice list, in this build. */
+/** The speech adapters that list voices, documented or of the account, in this build. */
 function listingProviders(ctx: OperationContext): string[] {
   const registry = ctx.services.wizard?.registry;
   const ids = registry ? registry.byCapability('tts').map((d) => d.id) : Object.keys(BUILT_IN);
   const get = registryOf(ctx);
-  return ids.filter((id) => voicesOf(get(id)) !== undefined);
+  return ids.filter((id) => voicesOf(get(id)) !== undefined || listsAccountVoices(get(id)));
 }
 
 /** The speech adapter a call means: the one named, else the character's, else Google. */
@@ -80,27 +92,72 @@ function adapterFor(provider: string | undefined, characterProvider: string | un
 }
 
 const voicesInput = z.strictObject({ slug: slugField, provider: providerField.optional() });
+/** What a provider says about one voice of an account: outside text, returned only as marked data. */
+const fromProvider = () => untrusted(z.string(), { source: 'provider' }).nullable();
+
 const voicesOutput = z.strictObject({
   receptionist: z.string(),
   provider: z.string(),
   /** The speech adapters that have a voice list; `provider` takes any of them. */
   providers: z.array(z.string()),
+  /**
+   * Where the list came from: `account`, the provider's answer for the receptionist's own key (cloned voices
+   * included); `documented`, the list Cardea keeps from the provider's pages.
+   */
+  from: z.enum(['account', 'documented']),
+  /** Why the account's own list could not be read, in Cardea's words; null when it was, or is not asked. */
+  account: z.string().nullable(),
   voices: z.array(
     z.strictObject({
+      /** The id a request takes. From an account it is checked to be one short line of letters and digits. */
       name: z.string(),
-      /** The provider's short note on how the voice sounds, where it documents one. */
+      /** The provider's short note on how the voice sounds, from its pages; null for an account's voice. */
       note: z.string().nullable(),
       /** True for the voice the receptionist's character uses with this provider. */
       current: z.boolean(),
+      /** An account's voice as the provider describes it; all null for a documented one. */
+      label: fromProvider(),
+      about: fromProvider(),
+      language: fromProvider(),
+      tags: untrusted(z.array(z.string()), { source: 'provider' }).nullable(),
+      preview: fromProvider(),
     }),
   ),
   next: z.string(),
 });
 
-/** Lists the voices a speech adapter documents, marking the character's own. */
+/** Fixed words for an account list that could not be read; the provider's own error text is never shown. */
+function accountProblem(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') return 'The provider did not answer in time.';
+  return 'The provider did not give the account’s voices: check the key, or the address of the speech server.';
+}
+
+/** The account's voices where the adapter asks for them, else the documented list. */
+async function voiceList(
+  ctx: OperationContext,
+  slug: Slug,
+  adapterId: string,
+): Promise<{ from: 'account' | 'documented'; account: string | null; voices: readonly TtsVoice[] }> {
+  const documented = voicesOf(registryOf(ctx)(adapterId)) ?? [];
+  if (!listsAccountVoices(registryOf(ctx)(adapterId))) return { from: 'documented', account: null, voices: documented };
+  const read = ctx.services.speechVoices;
+  if (read === undefined) {
+    return { from: 'documented', account: 'This process cannot ask the provider.', voices: documented };
+  }
+  try {
+    const listed = await read(ctx.home, slug, adapterId);
+    if (listed === undefined) return { from: 'documented', account: null, voices: documented };
+    return { from: 'account', account: null, voices: listed };
+  } catch (error) {
+    return { from: 'documented', account: accountProblem(error), voices: documented };
+  }
+}
+
+/** Lists the voices of a speech adapter, the account's own where it has them, marking the character's own. */
 export const characterVoicesOperation: Operation<typeof voicesInput, typeof voicesOutput> = {
   name: 'character.voices',
-  description: 'List the voices a speech provider documents, with a short description where it has one.',
+  description:
+    "List the voices of a speech provider: the account's own, cloned ones included, where the provider has a list, else the ones it documents.",
   input: voicesInput,
   output: voicesOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -112,20 +169,28 @@ export const characterVoicesOperation: Operation<typeof voicesInput, typeof voic
     const adapterId = adapterFor(provider, voice?.provider);
     const own = ttsAdapterIdForProvider(voice?.provider) ?? TTS_GOOGLE_ID;
     const current = own === adapterId ? voice?.voice?.trim().toLowerCase() : undefined;
-    const voices = voicesOf(registryOf(ctx)(adapterId)) ?? [];
+    const list = await voiceList(ctx, slug, adapterId);
+    const account = list.from === 'account';
     return {
       receptionist: slug,
       provider: adapterId,
       providers: listingProviders(ctx),
-      voices: voices.map((v) => ({
+      from: list.from,
+      account: list.account,
+      voices: list.voices.map((v) => ({
         name: v.name,
-        note: v.description ?? null,
+        note: account ? null : (v.description ?? null),
         current: current !== undefined && v.name.toLowerCase() === current,
+        label: account ? (v.label ?? null) : null,
+        about: account ? (v.description ?? null) : null,
+        language: account ? (v.language ?? null) : null,
+        tags: account && v.tags !== undefined && v.tags.length > 0 ? [...v.tags] : null,
+        preview: account ? (v.preview ?? null) : null,
       })),
       next:
-        voices.length === 0
-          ? `${adapterId} has no fixed voice list; name a voice with cardea character sample ${slug} <voice> --provider ${adapterId}`
-          : `cardea character sample ${slug} <voice> --provider ${adapterId}`,
+        list.voices.length === 0
+          ? `${adapterId} has no voice list here; any voice id can be typed: cardea character sample ${slug} <voice> --provider ${adapterId}`
+          : `cardea character sample ${slug} <voice> --provider ${adapterId}; a voice not in the list can be typed too`,
     };
   },
 };
@@ -212,7 +277,12 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
     const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
     const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
     const wanted = model ?? (own ? character?.model : undefined);
-    const parsed = descriptor.settingsSchema.safeParse({
+    // A speech server's address is the receptionist's stored one; the speaker adds it (PANT-3533).
+    const schema =
+      adapterId === TTS_OPENAI_COMPATIBLE_ID
+        ? SpeechServerSettingsSchema.omit({ baseUrl: true })
+        : descriptor.settingsSchema;
+    const parsed = schema.safeParse({
       voice,
       ...(wanted === undefined ? {} : { model: wanted }),
       ...(instructions === undefined ? {} : { instructions }),
@@ -223,7 +293,12 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
       );
     }
     const settings = parsed.data as Record<string, unknown>;
-    const resolvedModel = typeof settings.model === 'string' ? settings.model : GOOGLE_SPEECH_MODELS[0];
+    const resolvedModel =
+      typeof settings.model === 'string'
+        ? settings.model
+        : adapterId === TTS_GOOGLE_ID
+          ? GOOGLE_SPEECH_MODELS[0]
+          : 'default';
     const line = sampleText(text ?? (await openingLine(ctx, slug, installed)));
     if (line.text === '') throw new RefusedOperationError('There is no line to say.');
     const speech = ctx.services.speech;

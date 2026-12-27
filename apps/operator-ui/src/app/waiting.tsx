@@ -3,7 +3,6 @@
 // Conversations all read this hook, so they always say the same number. Deciding one updates it everywhere without a
 // reload: an approval leaves `useApprovals().items` at once, and a booking sends `BOOKINGS_CHANGED`.
 import { useContext } from 'react';
-import { Link } from 'wouter';
 import { useHeldRequests } from '../meetings/held';
 import { type ApprovalItem, ApprovalsContext } from './approvals';
 import { useRise } from './motion';
@@ -65,21 +64,5 @@ export function WaitingBadge() {
       <span aria-hidden="true">{count}</span>
       <span className="visually-hidden">{label}</span>
     </span>
-  );
-}
-
-/** The same count as a line that leads to where it is decided; nothing when nothing waits. */
-export function WaitingLink() {
-  const { count, label } = useWaiting();
-  if (count === 0) return null;
-  return (
-    <p className="small" data-testid="waiting-link">
-      <Link href="/home" aria-label={`Waiting for you: ${label}`}>
-        Waiting for you{' '}
-        <span className="badge warn" aria-hidden="true">
-          {count}
-        </span>
-      </Link>
-    </p>
   );
 }

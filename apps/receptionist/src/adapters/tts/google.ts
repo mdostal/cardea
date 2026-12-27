@@ -14,6 +14,7 @@ import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
 import { SPEECH_MINUTE } from '../prices.js';
 import { googleKeyGuide } from '../provider-guides.js';
 import { createGoogleSpeech } from './ai-sdk-speech.js';
+import { WHERE_THIS_VOICE_SPEAKS } from './byo-voice.js';
 import type { TtsCost, TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_GOOGLE_ID = 'tts.google';
@@ -133,7 +134,8 @@ const STEPS: readonly WizardStep[] = Object.freeze([
     title: 'The Google voice',
     help: [
       'Speaks replies with a Google Gemini TTS voice (WAV output only).',
-      'Channels that play WAV audio use it, and so do Plivo phone calls, which get it as 8 kHz phone audio; Twilio calls and MP3-only channels use their own voice runtime or an MP3-capable TTS adapter.',
+      WHERE_THIS_VOICE_SPEAKS,
+      'A channel that plays only MP3 needs an MP3-capable voice such as the OpenAI voice.',
       `${GOOGLE_SPEECH_MODELS[0]} is the default model and ${GOOGLE_SPEECH_VOICES[0]} is the default voice.`,
       'What the receptionist says is sent to Google, which charges for it.',
     ].join('\n'),

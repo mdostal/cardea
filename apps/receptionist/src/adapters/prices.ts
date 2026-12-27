@@ -91,3 +91,47 @@ export function deepgramPriceLine(): string {
     `${PRICES_AS_OF}; billed by Deepgram, not Cardea).`,
   ].join(' ');
 }
+
+/** What a speech provider charges for the replies it speaks, per 1,000 characters, and where that was read. */
+export interface SpeechPrice {
+  name: string;
+  /** US dollars per 1,000 characters at the default model or plan, pay as you go or the first paid plan. */
+  perThousandChars: number;
+  /** The plan or model the figure is for, as the provider names it. */
+  plan: string;
+  /** The page the figure was read on, and the date. */
+  source: string;
+}
+
+export const SPEECH_PRICES: Readonly<Record<string, SpeechPrice>> = Object.freeze({
+  // https://elevenlabs.io/pricing/api, read 2026-12-25: Flash and Turbo $0.04 per 1K characters; Multilingual
+  // v2, v3 and v4 $0.08. The default model here is a Flash one.
+  'tts.elevenlabs': {
+    name: 'ElevenLabs',
+    perThousandChars: 0.04,
+    plan: 'Flash models ($0.08 for Multilingual v2, v3 and v4)',
+    source: 'elevenlabs.io/pricing/api, read 2026-12-25',
+  },
+  // https://deepgram.com/pricing, read 2026-12-25: Aura-2 $0.030 per 1K characters pay as you go.
+  'tts.deepgram': {
+    name: 'Deepgram',
+    perThousandChars: 0.03,
+    plan: 'Aura-2, pay as you go',
+    source: 'deepgram.com/pricing, read 2026-12-25',
+  },
+  // https://cartesia.ai/pricing, read 2026-12-25: one character is one credit; Pro is $5 a month for 100K
+  // credits, so $0.05 per 1K characters inside the plan. There is a free plan of 20K credits a month.
+  'tts.cartesia': {
+    name: 'Cartesia',
+    perThousandChars: 0.05,
+    plan: 'Pro plan, $5 a month for 100,000 characters',
+    source: 'cartesia.ai/pricing, read 2026-12-25',
+  },
+});
+
+/** One speech provider's price in one line, said where its key is asked for. */
+export function speechPriceLine(adapterId: string): string | undefined {
+  const price = SPEECH_PRICES[adapterId];
+  if (price === undefined) return undefined;
+  return `${price.name} costs about ${usd(price.perThousandChars)} per 1,000 characters spoken on the ${price.plan} (${price.source}; billed by ${price.name}, not Cardea).`;
+}

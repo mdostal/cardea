@@ -253,6 +253,31 @@ describe('point 5: the review names what receives the audio', () => {
     expect(audioLines({ ...allLocal, 'voice_runtime.livekit.stt_provider': 'openai' })).toEqual([AUDIO_TO_OPENAI]);
     expect(audioLines({ 'adapters.llm': 'llm.openai-compatible' })).toEqual([]);
   });
+
+  it('names the company that speaks the replies, and keeps a speech server at home home (PANT-3533)', () => {
+    for (const [tts, company] of [
+      ['tts.elevenlabs', 'ElevenLabs'],
+      ['tts.deepgram', 'Deepgram'],
+      ['tts.cartesia', 'Cartesia'],
+    ]) {
+      expect(audioLines({ ...allLocal, 'adapters.tts': tts })).toEqual([
+        AUDIO_STAYS,
+        `${company} receives what the receptionist says, to speak it.`,
+      ]);
+      expect(audioLines({ 'adapters.tts': tts })).toEqual([
+        `${company} receives what the receptionist says, to speak it.`,
+      ]);
+    }
+    const own = { ...allLocal, 'adapters.tts': 'tts.openai-compatible' };
+    expect(audioLines({ ...own, 'tts.openai-compatible.baseUrl': 'http://localhost:8000/v1' })).toEqual([
+      AUDIO_STAYS,
+      NOTHING_LEAVES,
+    ]);
+    expect(audioLines({ ...own, 'tts.openai-compatible.baseUrl': 'https://voice.example.com/v1' })).toEqual([
+      AUDIO_STAYS,
+      'What the receptionist says goes to your speech server at voice.example.com.',
+    ]);
+  });
 });
 
 describe('point 6: only a page that asks for a key shows how to get one', () => {

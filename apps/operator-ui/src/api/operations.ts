@@ -1471,6 +1471,11 @@ export interface Operations {
       receptionist: string;
       provider: string;
       providers: string[];
+      /** `account`: the provider's list for the receptionist's own key; `documented`: from its pages. */
+      from: 'account' | 'documented';
+      /** Why the account's list could not be read, in Cardea's words. */
+      account: string | null;
+      /** An account voice's label, about, language, tags and preview are under `untrusted` (PANT-3533). */
       voices: { name: string; note: string | null; current: boolean }[];
       next: string;
     };
@@ -2092,6 +2097,7 @@ export interface Operations {
     input: WizardAnswers & { slug: string; capability: string };
     output: { receptionist: string; next: string };
   };
+  'channels.list': { input: { slug: string }; output: { channels: { adapter: string; state: string }[] } };
   'settings.show': { input: { slug: string }; output: SettingsView };
   /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
   'settings.thinking': {

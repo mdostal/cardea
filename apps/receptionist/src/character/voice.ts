@@ -5,8 +5,12 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
+import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
+import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
+import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
 import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
@@ -44,6 +48,14 @@ export function hasCharacterVoice(voice: CharacterVoice | undefined): voice is C
   );
 }
 
+/** The voices an operator brings with a key or a server of their own (PANT-3533), by adapter id. */
+const BRING_YOUR_OWN_VOICE: readonly string[] = [
+  TTS_ELEVENLABS_ID,
+  TTS_DEEPGRAM_ID,
+  TTS_CARTESIA_ID,
+  TTS_OPENAI_COMPATIBLE_ID,
+];
+
 /** Maps a character's `voice.provider` label to a Cardea TTS adapter id, if recognised. */
 export function ttsAdapterIdForProvider(provider: string | undefined): string | undefined {
   if (provider === undefined) return undefined;
@@ -51,6 +63,8 @@ export function ttsAdapterIdForProvider(provider: string | undefined): string | 
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
   if (normalized === 'xai') return TTS_XAI_ID;
+  const own = BRING_YOUR_OWN_VOICE.find((id) => normalized === id.slice('tts.'.length));
+  if (own !== undefined) return own;
   // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
   if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
   return undefined;

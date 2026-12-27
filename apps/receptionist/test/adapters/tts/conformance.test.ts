@@ -1,9 +1,11 @@
 // PANT-2511, 1: one suite for every `tts` adapter. The second subject is another shape of voice (wav only,
 // a short limit), so a case written for the first adapter would fail here.
-import { type TtsAdapter, TtsError, type TtsErrorKind } from '@cardea/conversation';
+import { Secret, type TtsAdapter, TtsError, type TtsErrorKind } from '@cardea/conversation';
 import { ttsConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { expect, it } from 'vitest';
+import { createGoogleSpeech } from '../../../src/adapters/tts/ai-sdk-speech.js';
+import { GOOGLE_SPEECH_MODELS, GOOGLE_SPEECH_VOICES, TTS_GOOGLE_ID } from '../../../src/adapters/tts/google.js';
 import { AUDIO, fakeSpeech, voiceOver } from '../../support/fake-speech.js';
 
 /** A small voice of its own making. */
@@ -26,6 +28,30 @@ function smallVoice(overrides: Partial<TtsAdapter> = {}): TtsAdapter {
 
 ttsConformance({ id: 'tts.openai', create: async () => voiceOver(fakeSpeech()) }, vitest);
 ttsConformance({ id: 'tts.small', create: async () => smallVoice() }, vitest);
+
+/** `tts.google` over a fake Gemini endpoint that answers every request with WAV (PANT-3533: every adapter runs the suite). */
+function googleVoice(): TtsAdapter {
+  const wav = Buffer.from(AUDIO.wav as Uint8Array).toString('base64');
+  const fetchImpl: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }] } }] }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      },
+    );
+  return createGoogleSpeech({
+    id: TTS_GOOGLE_ID,
+    model: GOOGLE_SPEECH_MODELS[0],
+    voice: GOOGLE_SPEECH_VOICES[0],
+    formats: ['wav'],
+    maxChars: 2000,
+    apiKey: Secret.of('fake-google-tts-key'),
+    fetchImpl,
+    retryDelaysMs: [],
+  });
+}
+ttsConformance({ id: TTS_GOOGLE_ID, create: async () => googleVoice() }, vitest);
 
 it('the suite catches a voice that breaks the contract', async () => {
   const failing = async (voice: TtsAdapter) => {

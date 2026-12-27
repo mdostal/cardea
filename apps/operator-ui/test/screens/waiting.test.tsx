@@ -76,7 +76,7 @@ describe('PANT-3615 one count of what waits', () => {
       within(conversationsCount() as HTMLElement)
         .getByRole('link')
         .getAttribute('href'),
-    ).toBe('/home');
+    ).toBe('/waiting');
   });
 
   it('given a booking is turned down, all three say 2 without a reload', async () => {
@@ -105,14 +105,14 @@ describe('PANT-3615 one count of what waits', () => {
     await waitFor(() => expect(digits(homeCount())).toBe('2'));
   });
 
-  it('says nothing when nothing waits', async () => {
+  it('keeps zero on the Waiting heading when nothing waits', async () => {
     const { state, fake } = server();
     state.approvals = [];
     state.bookings = [];
     renderApp({ path: '/calls', width: 1440, services: fakeServices({ client: fake.client }) });
     await screen.findByRole('heading', { level: 1, name: 'Conversations' });
     await waitFor(() => expect(fake.calls.some((c) => c.name === 'booking.list')).toBe(true));
-    expect(conversationsCount()).toBeNull();
+    expect(digits(conversationsCount())).toBe('0');
     expect(menuCount()).toBeNull();
   });
 });

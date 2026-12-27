@@ -78,9 +78,10 @@ export const sections: readonly Section[] = [
     bar: true,
     screens: [
       { path: '/calls', pattern: '/calls/:id?', label: 'Conversations', screen: <CallsScreen /> },
+      { path: '/waiting', label: 'Waiting', screen: <Approvals title="Waiting" /> },
       { path: '/live', pattern: '/live/:id?', label: 'Live', screen: <LivePanel /> },
       { path: '/messages', pattern: '/messages/:id?', label: 'Messages', screen: <Messages /> },
-      { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
+      { path: '/meetings', pattern: '/meetings/:id?', label: 'Meetings', screen: <Meetings /> },
       { path: '/inbox', pattern: '/inbox/:id?', label: 'Mail threads', screen: <Inbox /> },
       { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
       { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },

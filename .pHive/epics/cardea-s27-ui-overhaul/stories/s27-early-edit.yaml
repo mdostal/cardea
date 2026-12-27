@@ -1,0 +1,27 @@
+id: s27-early-edit
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3642
+title: 'Inbox: an edit made as the card appears is not mixed with the old draft'
+status: done
+proof:
+- apps/operator-ui/test/inbox-card-early-edit.test.tsx
+complexity: low
+methodology: tdd
+depends_on: []
+description: >-
+  The draft box was filled once when drawn and again just after, so an edit made in between was undone and the reply went out as old draft plus new words. The box now follows a new draft while drawing. Who answers, in Customize, had the same pattern.
+acceptance_criteria:
+- 'Given a card that has just appeared, when its draft is edited at once, then the edit stands'
+- 'Given an edited draft, when the inbox reloads quietly with the same draft, then the edit stands'
+- 'Given an edited draft, when a new draft arrives, then the box shows the new draft'
+files_to_modify:
+- file: apps/operator-ui/src/inbox/InboxCard.tsx
+  change: 'fill the box while drawing, not in an effect'
+- file: apps/operator-ui/src/customize/WhoPart.tsx
+  change: 'the same for the ticked assistants'
+steps:
+- {id: test-spec, agent: tester, description: 'A test that edits in the gap; it fails before the change'}
+- {id: implement, agent: developer, description: 'Fill while drawing', depends_on: [test-spec]}
+metric:
+  applies: false
+  justification: 'A defect repair; the test that failed every time before the change is the measure.'

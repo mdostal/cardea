@@ -204,8 +204,8 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await shoot(page, 'voice');
 
   // The other provider needs a key: it says so and takes it here.
-  await page.getByRole('radio', { name: /OpenAI/ }).check();
-  await page.getByRole('radio', { name: /OpenAI.*Needs a key/ }).waitFor();
+  await page.getByRole('radio', { name: /^OpenAI speech/ }).check();
+  await page.getByRole('radio', { name: /^OpenAI speech.*Needs a key/ }).waitFor();
   await shoot(page, 'voice-key', '#voice');
   await page.locator('.custom-key input[type=password]').fill(OPENAI_KEY);
   await page.locator('.custom-key button[type=submit]').click();

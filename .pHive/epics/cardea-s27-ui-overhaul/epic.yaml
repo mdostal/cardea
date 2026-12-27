@@ -51,6 +51,11 @@ stories:
   title: 'Meet it, the first real call, things to try, and empty places that help'
   complexity: medium
   depends_on: [s27-words]
+- id: s27-early-edit
+  ticket: PANT-3642
+  title: 'Inbox: an edit made as the card appears is not mixed with the old draft'
+  complexity: low
+  depends_on: [s27-waiting]
 - id: s27-proof
   ticket: PANT-3620
   title: 'Keyboard only and a screen reader over the main paths, written down'

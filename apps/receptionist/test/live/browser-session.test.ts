@@ -75,6 +75,7 @@ describe('a browser signed in with a pairing code', () => {
     const shown = await browser.call('calls.show', { slug: SLUG, id });
     expect(shown.status).toBe(200);
     expect(shown.body.data.call.sensitive_withheld).toBe(false);
+    expect((await browser.call('channels.list', { slug: SLUG })).status).toBe(200);
     expect((await browser.call('messages.list', { slug: SLUG })).status).toBe(200);
 
     expect((await browser.call('settings.show', { slug: SLUG })).body.data.receptionist).toBe(SLUG);
@@ -242,7 +243,6 @@ describe('a browser signed in with a pairing code', () => {
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
-      'channels.list',
       'character.remove',
       'character.starters',
       'character.validate',
@@ -503,6 +503,7 @@ describe('a browser signed in with a pairing code', () => {
       ['calls.list', { slug: SLUG }],
       ['calls.show', { slug: SLUG, id }],
       ['calls.events', other],
+      ['channels.list', { slug: SLUG }],
       ['messages.list', { slug: SLUG }],
       ['messages.show', { slug: SLUG, id: 'm1' }],
       ['messages.mark_read', { slug: SLUG, id: 'm1' }],

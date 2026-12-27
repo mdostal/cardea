@@ -186,6 +186,7 @@ const ownNames = new Map();
 const operatorText = (text) => ({ text, source: 'operator', truncated: false });
 
 const OPERATIONS = {
+  'channels.list': () => ({ data: { channels: [] }, untrusted: {} }),
   'receptionist.list': () => ({
     data: { receptionists: RECEPTIONISTS.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
     untrusted: Object.fromEntries(

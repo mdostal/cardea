@@ -277,6 +277,15 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   if (area === 'connections') {
     return (
       <>
+        <section className="card">
+          <h2>Mail threads</h2>
+          <p>
+            Use the email section of the channels guide to find your adapter name and prepare its settings file. At the
+            terminal, replace the placeholders in{' '}
+            <code>cardea channels connect {slug} &lt;adapter&gt; --settings &lt;file&gt;</code>. Enter secrets only when
+            prompted.
+          </p>
+        </section>
         <HowItFits adapters={settings.adapters} />
         <ConnectionList adapters={settings.adapters} />
       </>
@@ -444,7 +453,7 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
               A quick model, with or without a deeper one behind it.
             </AreaLink>
             <AreaLink href={CONNECTIONS_PATH} title="Connections">
-              Phone, calendar, model, email and the rest.
+              Phone, calendar, model and email. For Mail threads, follow the instructions here to connect a mailbox.
             </AreaLink>
           </ul>
         </section>

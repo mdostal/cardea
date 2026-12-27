@@ -50,6 +50,8 @@ export const UNTRUSTED_SOURCES = [
   'brain',
   /** A note of the inside step (s18-notice): its own origin, which never enters the conversation. */
   'companion_note',
+  /** What a speech provider says about the voices of an account (PANT-3533): names, descriptions, tags. */
+  'provider',
   /** What a carrier's database says, such as the name a number is listed under (PANT-3641); never said aloud. */
   'carrier',
 ] as const;

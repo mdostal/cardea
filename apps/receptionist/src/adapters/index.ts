@@ -66,8 +66,12 @@ import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
 import { deepgramListener } from './stt/deepgram.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
+import { cartesiaSpeech } from './tts/cartesia.js';
+import { deepgramSpeech } from './tts/deepgram.js';
+import { elevenlabsSpeech } from './tts/elevenlabs.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
+import { openaiCompatibleSpeech } from './tts/openai-compatible.js';
 import { xaiSpeech } from './tts/xai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
@@ -135,6 +139,10 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiSpeech,
   xaiSpeech,
   googleSpeech,
+  elevenlabsSpeech,
+  deepgramSpeech,
+  cartesiaSpeech,
+  openaiCompatibleSpeech,
   numbersTwilioDescriptor(),
   numbersSignalWire,
   signalWireUnwired,
