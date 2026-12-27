@@ -56,6 +56,8 @@ export function carrier(loseResponse = false) {
     const path = new URL(url).pathname.split('/').slice(4).join('/');
     calls.push(`${init.method} ${path}`);
     const body = JSON.parse(String(init.body ?? '{}'));
+    // Reading the call list (calls that never arrived, PANT-3654) rings nobody; only a POST places a call.
+    if (path === 'Call/' && (init.method ?? 'GET') === 'GET') return Response.json({ objects: [] });
     if (path === 'Call/') {
       const request_uuid = randomUUID();
       dials.push({ ...body, request_uuid });
