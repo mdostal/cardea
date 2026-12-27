@@ -1,0 +1,43 @@
+id: s27-home-first-screen
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3648
+title: 'Home: the steps that are left are on the first screen, and an empty "Waiting for you" is one line'
+status: in_review
+proof:
+- apps/operator-ui/test/screens/home-first-screen.test.tsx
+- apps/operator-ui/e2e/home-layout.e2e.ts
+complexity: small
+methodology: bdd
+depends_on: [s27-home-one-thing]
+description: >-
+  On a receptionist that is not finished, Home's first screen was taken by an empty "Waiting for you" with a large
+  picture, and "No phone number yet" stood above "Get it ready" although getting a number is one of its steps; the one
+  thing to do started at 740 px on a 900 px high screen and was not visible on a phone. Now, with nothing waiting,
+  "Waiting for you" is one line ("Nothing waits for you") with no picture; with something waiting it stays the first
+  card. While "Get it ready" shows it comes right after it, and the "No phone number yet" card is left out; once the
+  list is hidden or done the card shows as before.
+acceptance_criteria:
+- 'Given nothing waits and steps are left, when Home opens at 1440 x 900, 1280 x 720, 800 x 900 or 390 x 844, then the title and first open step of "Get it ready" are visible without scrolling'
+- 'Given nothing waits, when Home opens, then "Waiting for you" is the one line "Nothing waits for you" with no picture'
+- 'Given something waits, when Home opens, then "Waiting for you" is still the first card'
+- 'Given "Get it ready" shows, with or without a number, then it comes right after "Waiting for you" and there is no "No phone number yet" card'
+- 'Given the list is hidden or done and there is no number, then "No phone number yet" shows as before; with a number it does not'
+files_to_modify:
+- file: apps/operator-ui/src/screens/Home.tsx
+  change: 'one-line Waiting when empty; Get it ready before the phone card, which only shows when the list does not'
+- file: apps/operator-ui/src/styles/base.css
+  change: '.home-nothing: a one-line card'
+- file: apps/operator-ui/src/styles/motion.css
+  change: 'the one line still arrives softly after the last decision (PANT-3618)'
+- file: apps/operator-ui/e2e/home-layout.e2e.ts
+  change: 'measures the list on the first screen at four sizes'
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md (Home)'
+- concern: accessibility
+  action: 'the region keeps its name "Waiting for you"; the line is its h2, so the outline is unchanged; contrast and width checks in home-layout.e2e.ts'
+- concern: trust-boundary
+  action: 'no outside text is drawn by this change'
+metric:
+  applies: false
+  justification: 'A layout change; its effect is read in s27-proof, where the judges score every screen again.'
