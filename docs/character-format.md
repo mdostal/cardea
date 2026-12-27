@@ -77,7 +77,7 @@ persona:                     # optional
   - `sample_lines`: at most 10 lines, 200 characters each
   - `boundaries`: at most 10 lines, 200 characters each
   - `chattiness`: `brief`, `normal` or `chatty`, how much small talk the character makes ([screening.md](screening.md#warm-never-a-pushover)). It picks one fixed line of the rules, never operator text, and it is used only while the receptionist sets no `chattiness` of its own
-  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871).
+  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871). A call that opened with one of the assistant's own greetings leaves the `greeting` note out (PANT-3657).
   - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The operator's own answer (`calls.person_answer`) wins over it, and the fixed rule that the receptionist never claims to be a person stays above both (D52, D137).
 
 ## `manner.json`: how the character is
