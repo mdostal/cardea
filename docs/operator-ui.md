@@ -733,6 +733,12 @@ as a call when it ends. It needs no phone number and no public address.
   the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
   it has passed the safety runs. `talk.voice` adds `heard_by` (`google`, `openai` or `own_server`, a speech server
   of your own, PANT-3460), and the page says whose service the voice goes to beside the button.
+- **Setup knows what is done** (PANT-3617): the start page's Connect place ticks an offer only when the service
+  has it (`useOffersDone` in `src/setup/first/ConnectPlace.tsx`, read from `person.phoneLine`, `settings.show` and
+  the receptionist list), so "Not now" ticks nothing and a second browser ticks the same offers. The phone,
+  calendar and knowledge pages opened from it carry `from=setup` (`fromSetup` in `src/setup/paths.ts`) and their
+  way back reads "Back to setup" (`src/setup/BackToSetup.tsx`). In the setup chat the owner's own lines are a
+  plain bubble; only the assistant's lines are marked as outside text. See [first-five.md](first-five.md).
 - **Speak into a text box** (PANT-3517): a Speak button beside the setup chat's box and the Talk page's typed
   line (`src/components/DictationButton.tsx`, one component other boxes can use) writes down what is said and puts
   the words in the box, to change before Send; nothing is sent by itself. It is dictation, not a conversation:

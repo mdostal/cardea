@@ -33,6 +33,7 @@ Giving the model and its key is no operation, because it takes a key (`operation
 ## What keeps it safe
 
 - Words in the chat are data. They can fill in the draft and nothing else, and they come back as marked text in `untrusted`.
+- On the page the setup assistant's lines are drawn as marked outside text; the person's own lines are drawn as their own words in a plain bubble (PANT-3617), always as text, never as HTML.
 - Keys, codes and phone numbers are taken out before anything is stored or sent to the model.
 - The model only notes and words. What is asked, whether the draft is ready and what is created is decided in code. A reply that claims something was created, saved or switched on loses that sentence.
 - "I'll be right back" gets no reply and no question until the person writes again.
