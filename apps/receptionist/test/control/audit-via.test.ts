@@ -359,6 +359,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'call-1' },
     output: { call_id: 'call-1', sent: 2, to: 'https://pipeline.example', delivery: 'call-actions-0123' },
   },
+  'calls.items.tick': {
+    input: { slug: 'studio', id: 'call-1', index: 0 },
+    output: { call_id: 'call-1', index: 0, done: true, done_at: '2026-01-01T00:00:00.000Z', changed: true },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {
@@ -2066,6 +2070,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'update.source': {
     input: { source: 'folder:/var/lib/cardea-releases' },
     output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
+  },
+  'update.send': {
+    input: { host: 'server.example.org' },
+    output: { outcome: 'already_there', host: 'server.example.org', version: '1.1.0', lines: [] },
   },
   'screen.note.add': {
     input: { slug: 'studio', id: 'meeting-1', text: 'Ask about the dates' },

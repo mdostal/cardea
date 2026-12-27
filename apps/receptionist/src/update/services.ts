@@ -29,6 +29,7 @@ import { CONTAINER_NAME, installedKind, SERVICE_UNIT, type ServiceKind, UNIT_FIL
 import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
+import { type SendResult, sendRelease } from './send.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
 import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
@@ -110,6 +111,11 @@ export interface UpdateServices {
    * is held (the service's, or the server's with host); whenQuiet also keeps the meeting window.
    */
   apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult>;
+  /**
+   * Copies the newest signed release of a folder here (`from`, default this install's folder source)
+   * into the release folder of a server set up by cardea where move; its own timer installs it.
+   */
+  send(home: HomePath, input: { host: string; from?: string }): Promise<SendResult>;
   migrate(home: HomePath): Promise<MigrateReport>;
   quiet(home: HomePath): Promise<QuietReport>;
   /** What the timer runs: nothing when off, a check when notify, an update when auto and quiet. */
@@ -634,6 +640,19 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       };
     },
     apply,
+    async send(home, input) {
+      let from = input.from;
+      if (from === undefined) {
+        const spec = parseSource((await settings(home)).source);
+        if (spec.kind !== 'folder') {
+          throw new UpdateError(
+            'this install takes its releases from GitHub: pass --from <folder>, the folder scripts/release-sign.mjs wrote',
+          );
+        }
+        from = spec.path;
+      }
+      return sendRelease({ shell: ssh(input.host), from, keys: trustedReleaseKeys(root) });
+    },
     migrate: (home) => migrateHome(home),
     quiet,
     async auto(home) {
