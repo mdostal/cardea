@@ -25,7 +25,8 @@ export interface TunnelHandle {
 
 export interface TunnelProvider {
   readonly id: TunnelProviderId;
-  start(local: LocalAddress): Promise<TunnelHandle>;
+  /** An aborted `signal` ends a start that is still waiting for its address. */
+  start(local: LocalAddress, signal?: AbortSignal): Promise<TunnelHandle>;
 }
 
 export type TunnelErrorCode =

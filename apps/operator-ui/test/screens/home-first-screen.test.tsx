@@ -4,8 +4,9 @@
 // "Give it a phone line" is a step of the list. Once the list is hidden or done, the card is back as before.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANSWERING } from '../../src/app/connections';
+import { LINES_REFRESH_MS } from '../../src/screens/PhoneNumbers';
 import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
 import { callRow, done, ENDED } from '../support/records';
 import { fakePhoneLine, fakeServices, renderApp } from '../support/render';
@@ -140,4 +141,35 @@ describe('PANT-3648 "Get it ready" and "No phone number yet"', () => {
     expect(screen.queryByRole('region', { name: 'Get it ready' })).toBeNull();
     expect(phoneCard()).toBeNull();
   });
+});
+
+it('says that calls to a number do not arrive, and stops saying it once they do (PANT-3652)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] });
+  try {
+    let down = true;
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'numbers.list': () => ({
+        numbers: [
+          {
+            number: '+15555550100',
+            state: down ? 'problem' : 'live',
+            problem: down ? 'The address calls come in at does not answer.' : null,
+          },
+          { number: '+15555550101', state: 'live', problem: null },
+        ],
+      }),
+    } as unknown as Handlers);
+    renderApp({ path: '/home', services: fakeServices({ client }) });
+    const said = await screen.findByText(/do not arrive/);
+    expect(said.textContent).toContain(
+      'Calls to +15555550100 do not arrive. The address calls come in at does not answer.',
+    );
+    expect(within(said).getByRole('link', { name: 'See the number' }).getAttribute('href')).toContain('/numbers');
+    down = false;
+    vi.advanceTimersByTime(LINES_REFRESH_MS);
+    await waitFor(() => expect(screen.queryByText(/do not arrive/)).toBeNull());
+  } finally {
+    vi.useRealTimers();
+  }
 });

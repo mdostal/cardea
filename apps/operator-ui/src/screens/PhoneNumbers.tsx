@@ -82,6 +82,50 @@ export function unlikeRole(
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** How often Home asks again whether calls arrive, so its warning clears by itself. */
+export const LINES_REFRESH_MS = 60_000;
+
+/** On Home while calls to a number do not arrive (PANT-3652): which number, why, and where to look. */
+export function LinesDown() {
+  const { client } = useServices();
+  const [down, setDown] = useState<Entry[]>([]);
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void client.call('numbers.list', {}).then(
+        (result) => {
+          if (!live || result.kind !== 'done') return;
+          setDown(
+            result.data.numbers.flatMap((entry, i) =>
+              entry.state === 'problem'
+                ? [{ ...entry, label: untrustedAt(result.untrusted, `numbers[${i}].label`)?.text ?? '' }]
+                : [],
+            ),
+          );
+        },
+        // The last answer stays; the next minute asks again.
+        () => undefined,
+      );
+    read();
+    const timer = setInterval(read, LINES_REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [client]);
+  if (down.length === 0) return null;
+  return (
+    <div>
+      {down.map((entry) => (
+        <StatusLine key={entry.number} tone="bad">
+          Calls to {entry.label || entry.number} do not arrive. {entry.problem}{' '}
+          <Link href={NUMBERS_PATH}>See the number</Link>
+        </StatusLine>
+      ))}
+    </div>
+  );
+}
+
 /** On Home while the install has no number. */
 export function PhoneCard() {
   const { client } = useServices();

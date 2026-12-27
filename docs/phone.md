@@ -23,6 +23,14 @@ On each number:
 
 Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
 
+Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
+
+- When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
+- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
+- When the phone company did not take the address, Cardea gives it again.
+
+The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.
+
 ### Choosing a number
 
 Looking is free. The list opens near your company and says why. Cardea reads the area code of the public phone number you gave the receptionist, or else the town and state of its public address, or else shows the whole country. It uses only what is stored for the receptionist, never where your browser is. You can change every box.
