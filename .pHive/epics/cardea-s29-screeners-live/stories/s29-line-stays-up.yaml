@@ -1,0 +1,87 @@
+id: s29-line-stays-up
+epic: cardea-s29-screeners-live
+title: "The phone line repairs itself and says when it cannot"
+status: pending
+ticket: PANT-3652
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  Calls reach a home install through a way in that is opened once at start. When it does not open, or a number was not given the new address, no call arrives until somebody restarts Cardea, and nobody is told. Keep trying, check from outside every minute, give a number its address again when it differs, and say on the page what is wrong.
+acceptance_criteria:
+- "Given the way in does not open at start, when it becomes possible later, then it is opened without a restart and every number is given its address."
+- "Given a number that refused its new address, when the next check runs, then it is given the address again, with growing pauses up to five minutes, until it takes it."
+- "Given the public address does not answer Cardea's own ping three checks in a row, when the page is open, then Home and the number say in plain words that calls cannot arrive, and the words go away when it answers again."
+- "Given a call is live, when a repair would replace a working way in, then it waits for the call to end."
+- "Given the service stops, then no check, retry or child process is left."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/phone/start-hook.ts
+    purpose: "one start attempt, one bind per number; the retry and the watch go here"
+  - path: apps/receptionist/src/tunnel/check.ts
+    purpose: "checkReachable: the outside ping"
+  - path: apps/receptionist/src/phone/lines.ts
+    purpose: "markBound keeps what is wrong with a number"
+  - path: apps/receptionist/src/tunnel/cloudflared.ts
+    purpose: "backoff after a first success exists; the first start gives up after 30 seconds"
+files_to_modify:
+- file: apps/receptionist/src/phone/start-hook.ts
+  change: "one start attempt, one bind per number; the retry and the watch go here"
+- file: apps/receptionist/src/tunnel/check.ts
+  change: "checkReachable: the outside ping"
+- file: apps/receptionist/src/phone/lines.ts
+  change: "markBound keeps what is wrong with a number"
+- file: apps/receptionist/src/tunnel/cloudflared.ts
+  change: "backoff after a first success exists; the first start gives up after 30 seconds"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/phone/start-hook.ts
+  snippet: |
+    } catch (error) {
+      // Without a public address no call can arrive, but the operator's side still runs.
+      log.warn({ err: error }, 'the quick tunnel did not start, ...');
+      return;
+    }
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-line-stays-up with."
+risks:
+- severity: high
+  description: "A repair loop changes the address again and again."
+  mitigation: "Replace the way in only after three failed checks and at most once in ten minutes."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."
