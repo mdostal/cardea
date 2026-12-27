@@ -61,7 +61,7 @@ describe('the missed-call push', () => {
       targetId: 'operator',
       endedBy: 'forward_result',
     });
-    bus.emit({ type, scopeId, sessionId, channel, data } as Parameters<typeof bus.emit>[0]);
+    bus.publish({ type, scopeId, sessionId, channel, data } as Parameters<typeof bus.publish>[0]);
     await service.notifier.settled();
     expect(pushService.sent).toHaveLength(1);
     const [sent] = pushService.sent;
