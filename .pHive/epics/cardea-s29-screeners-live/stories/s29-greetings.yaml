@@ -1,7 +1,17 @@
 id: s29-greetings
 epic: cardea-s29-screeners-live
 title: "An assistant greets from its own list, a little different each time"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/assistants/greetings.test.ts
+- apps/receptionist/test/assistants/greetings-runtime.test.ts
+- apps/receptionist/test/operations/assistant-greetings.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-mix.test.ts
+- apps/receptionist/test/meetings/behaviour.greetings.test.ts
+- apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/operator-ui/test/customize/greetings.test.tsx
+- apps/operator-ui/e2e/customize.e2e.ts
 ticket: PANT-3657
 complexity: high
 methodology: bdd

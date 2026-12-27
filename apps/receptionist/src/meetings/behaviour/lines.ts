@@ -20,6 +20,11 @@ export interface MeetingNames {
   answersFor: string;
   /** Operator's own first words (`meetings.opening_line`); undefined uses the default fixed line. */
   openingLine?: string;
+  /**
+   * What follows the hello of a greeting picked from the assistant's own list (PANT-3657), as it is said. The hello is
+   * `openingLine`; the rest is said once, never to whoever joins later.
+   */
+  greeting?: { extra?: string; question?: string };
   /** What it may say about this meeting and what it is there for (PANT-3003); absent: the default purpose line. */
   about?: MeetingAbout;
 }
@@ -75,10 +80,23 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
  * Taking part or hosting, that is one short question (PANT-3285): the announcement already said who it is and
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
-export function meetingPurposeLine(
+export function meetingPurposeLine(names: MeetingNames, asks: boolean, stance: Stance = 'meeting'): string {
+  const { extra, question } = names.greeting ?? {};
+  if (extra !== undefined || question !== undefined) {
+    // The picked question takes the place of the usual one; everything else about the purpose stays as it is.
+    const { greeting: _said, ...rest } = names;
+    const usual =
+      asks && question !== undefined && stance !== 'screen' ? '' : purposeLine(rest, asks, stance, question);
+    return [extra, asks && stance !== 'screen' ? question : undefined, usual].filter(Boolean).join(' ');
+  }
+  return purposeLine(names, asks, stance);
+}
+
+function purposeLine(
   { receptionistName, answersFor, about, openingLine }: MeetingNames,
   asks: boolean,
-  stance: Stance = 'meeting',
+  stance: Stance,
+  question?: string,
 ): string {
   const { title, company, department, purpose } = about ?? {};
   if (stance !== 'screen') {
@@ -95,7 +113,7 @@ export function meetingPurposeLine(
   const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
   if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
     const line = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
-    return asks ? `${line} Who is here, and what would you like to talk about?` : `${line} ${quiet}`;
+    return asks ? `${line} ${question ?? 'Who is here, and what would you like to talk about?'}` : `${line} ${quiet}`;
   }
   // The meeting it was invited to, and the guest's company only when the invitation shows it (PANT-3003).
   const here = title === undefined ? 'I am here for this meeting' : `I am here for ${title}`;
@@ -105,9 +123,10 @@ export function meetingPurposeLine(
     `${department === undefined ? 'I' : `I am with ${department}, and I`} will find out what you would like to talk about and pass it on to ${answersFor}.`;
   // An unknown company is asked for, never guessed.
   const ask =
-    company === undefined
+    question ??
+    (company === undefined
       ? 'Who is here, and which company are you with?'
-      : 'Who am I speaking with, and what would you like to talk about?';
+      : 'Who am I speaking with, and what would you like to talk about?');
   return `${here}${sounds}. ${why} ${asks ? ask : quiet}`;
 }
 

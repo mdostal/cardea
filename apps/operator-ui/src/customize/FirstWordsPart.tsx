@@ -122,6 +122,7 @@ export function FirstWordsPart(props: PartProps) {
           <h2 id="words-title">First words</h2>
           <p className="muted">
             What people hear when it answers, and when they ask what it is. If calls are recorded, it says so as well.
+            Greetings that are switched on below are said in place of the first two.
           </p>
         </header>
         {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}

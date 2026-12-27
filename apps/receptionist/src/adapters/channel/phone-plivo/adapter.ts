@@ -14,6 +14,7 @@ import {
 } from '../../../contracts/index.js';
 import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import type { OperatorCallPort, OperatorLeg } from '../../../operator-call/leg.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
@@ -57,6 +58,8 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
+  /** The calls Cardea places to the operator (PANT-3665); absent, their routes answer with a hangup. */
+  operatorCall?: OperatorCallPort;
   resolveLine(slug: string): Promise<object | undefined>;
   /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
   roomSound?(): Promise<RoomSoundMixer | undefined>;
@@ -134,6 +137,14 @@ const desks = new WeakMap<object, Desk>();
 
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
+/** One line for each post about a call to the operator; scripts/live-operator-call.mjs looks for it. */
+const OPERATOR_POST_LOG = 'Plivo post about a call to the operator';
+/** The names of fields alone, for the log: no value, and nothing that is not a plain name. */
+const fieldNames = (names: Iterable<string>) =>
+  [...new Set(names)]
+    .filter((name) => /^[A-Za-z_]{1,40}$/.test(name))
+    .sort()
+    .join(' ');
 const international = (value: string | null) =>
   value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
 /** Remembers a failed call for the redirect that follows its stream; bounded, and forgotten after a minute. */
@@ -295,6 +306,11 @@ function dialEventsSettled(call: Call): Promise<void> {
   });
 }
 
+/** Plivo hands the ticket back in its own wrapping on real calls, not as sent, so the whole ticket is looked for. */
+const carriesTicket = (headers: unknown, ticket: string | undefined) =>
+  ticket !== undefined &&
+  (typeof headers === 'string' ? headers : (JSON.stringify(headers) ?? '')).split(/[^a-zA-Z0-9]+/).includes(ticket);
+
 /** The call's greeting, unless its own voice says it, then its stream and the redirect that follows it. */
 function streamXml(
   call: Call,
@@ -381,6 +397,7 @@ export function plivoChannel(
         `<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`,
       );
     }
+    if (route === 'operator' || route === 'operator-code') return operatorCall(req, params, base, hook);
     if (dialect && (route === 'confirm' || route === 'accept')) {
       // Found by the caller's leg; failing that (a carrier that does not send it), by the only dialling
       // call that rang this number.
@@ -592,23 +609,33 @@ export function plivoChannel(
     }
     const voice = await hearingOf(desk, contact);
     if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
-    const ticket = randomBytes(24).toString('hex');
-    let settle!: Call['settle'];
-    const result = new Promise<ForwardResult>((resolve) => {
-      settle = resolve;
-    });
-    let finishing: Promise<void> | undefined;
-    const call: Call = {
+    const call = hold({
       id,
       from,
       contact,
       numberCheck,
       ...(listedName === undefined ? {} : { listedName }),
       desk,
-      owner: self,
       speech: voice,
       greeting,
-      ticket,
+    });
+    return streamXml(call, base, req.routeId, hook, verbs);
+  };
+  /** Takes one new call: from here its stream may open, with the ticket only this answer carries. */
+  function hold(
+    made: Pick<Call, 'id' | 'from' | 'contact' | 'numberCheck' | 'listedName' | 'desk' | 'speech' | 'greeting'>,
+    over: () => void = () => {},
+  ): Call {
+    const { id, desk } = made;
+    let settle!: Call['settle'];
+    const result = new Promise<ForwardResult>((resolve) => {
+      settle = resolve;
+    });
+    let finishing: Promise<void> | undefined;
+    const call: Call = {
+      ...made,
+      owner: self,
+      ticket: randomBytes(24).toString('hex'),
       phase: 'waiting',
       mode: 'screen',
       release: desk.wiring.runtime.hold(),
@@ -630,6 +657,7 @@ export function plivoChannel(
             calls.delete(id);
             desk.calls.delete(id);
             call.release();
+            over();
           }
         })();
         return finishing;
@@ -637,8 +665,86 @@ export function plivoChannel(
     };
     calls.set(id, call);
     desk.calls.set(id, call);
-    return streamXml(call, base, req.routeId, hook, verbs);
-  };
+    return call;
+  }
+  /**
+   * A call Cardea placed to the operator (PANT-3665). Until the code was keyed this answers with one fixed line; the
+   * talk after it runs on a desk of its own, with its own host, listener and voice and none of the receptionist's.
+   */
+  async function operatorCall(
+    req: Parameters<PublicHttpHandler>[0],
+    params: URLSearchParams,
+    base: string,
+    hook: (suffix: string) => string,
+  ) {
+    const id = params.get('CallUUID') ?? '';
+    const port = wiring.operatorCall;
+    const from = international(params.get('From'));
+    // Which fields came, never what is in them: how a real line posts is known only from a call (docs/live-checks.yaml).
+    wiring.log?.info?.(
+      { post: req.pathSuffix, fields: fieldNames(params.keys()), fromLine: from === settings.numberE164 },
+      OPERATOR_POST_LOG,
+    );
+    if (dialect || !port || !settings.numberE164 || from !== settings.numberE164) return refused;
+    if (id !== '' && !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
+    const event = params.get('Event');
+    const kind =
+      req.pathSuffix === 'operator-code'
+        ? 'code'
+        : event === 'MachineDetection' || (!event && params.has('Machine'))
+          ? 'machine'
+          : event === 'Hangup' || params.has('HangupCause')
+            ? 'end'
+            : 'answer';
+    const current = calls.get(id);
+    if (kind === 'end') await current?.finish({ by: 'caller_hung_up' });
+    const step = await port.event({
+      kind,
+      from,
+      to: international(params.get('To')),
+      request: params.get('RequestUUID') ?? '',
+      leg: id,
+      digits: params.get('Digits') ?? '',
+    });
+    if (step.do === 'ask') {
+      const next = hook('operator-code');
+      return xml(
+        `<GetDigits action="${next}" method="POST" numDigits="4" timeout="8" retries="1" log="false"><Speak>${escapeXml(step.line)}</Speak></GetDigits><Redirect method="POST">${next}</Redirect>`,
+      );
+    }
+    if (step.do === 'say') return xml(`<Speak>${escapeXml(step.line)}</Speak><Hangup/>`);
+    if (kind === 'machine' || kind === 'end') return xml('');
+    if (step.do === 'hangup') return hangup;
+    // The key posted twice: the same stream, unless it is open already.
+    const again = calls.get(id);
+    if (again) return again.phase === 'waiting' ? streamXml(again, base, req.routeId, hook, undefined) : hangup;
+    if (self.draining) {
+      step.leg.ended();
+      return hangup;
+    }
+    const call = hold(await operatorSide(id, step.leg), step.leg.ended);
+    return streamXml(call, base, req.routeId, hook, undefined);
+  }
+  async function operatorSide(id: string, leg: OperatorLeg) {
+    const desk: Desk = {
+      ...self,
+      host: leg.host,
+      calls: new Map(),
+      wiring: {
+        ...wiring,
+        host: leg.host,
+        runtime: leg.runtime,
+        interruptible: true,
+        tts: leg.tts,
+        stt: leg.stt,
+        reports: undefined,
+        roomSound: undefined,
+      },
+    };
+    // The update is never put in what the phone company is told to say: it is spoken over the stream.
+    const speech = { ...(await hearingOf(desk, leg.contact)), greets: true };
+    return { id, from: '', contact: leg.contact, desk, speech, greeting: leg.greeting };
+  }
   const media = (socket: PublicSocket) => {
     const timer = setTimeout(() => socket.close(1008), 5000);
     socket.onClose(() => clearTimeout(timer));
@@ -652,11 +758,21 @@ export function plivoChannel(
           !call ||
           call.owner !== self ||
           call.phase !== 'waiting' ||
-          frame.extra_headers !== `ticket=${call.ticket}` ||
+          !carriesTicket(frame.extra_headers, call.ticket) ||
           typeof frame.start.streamId !== 'string' ||
           !frame.start.streamId
-        )
+        ) {
+          wiring.log?.warn(
+            {
+              event: frame.event === 'start',
+              known: call !== undefined,
+              ticket: carriesTicket(frame.extra_headers, call?.ticket),
+              fields: fieldNames([...Object.keys(frame), ...Object.keys(frame.start ?? {})]),
+            },
+            'Plivo stream refused',
+          );
           return socket.close(1008);
+        }
         clearTimeout(call.timer);
         call.phase = 'talking';
         call.socket = socket;
@@ -683,11 +799,15 @@ export function plivoChannel(
           if (!call) return socket.close(1008);
           return media(dialect.socket(socket, call.id, call.ticket));
         }
-        if (
-          !url?.startsWith('https://') ||
-          !validSignature(req, url.replace(/\/+$/, '').replace(/^https:/, 'wss:') + req.path, secret)
-        )
+        // Plivo signs the stream's address as `http://` on real calls today and says `wss://` replaces it, so both
+        // count. The form covers the same host, path, nonce and key either way.
+        const signed = (scheme: string) =>
+          url?.startsWith('https://') === true &&
+          validSignature(req, url.replace(/\/+$/, '').replace(/^https:/, scheme) + req.path, secret);
+        if (!signed('http:') && !signed('wss:')) {
+          wiring.log?.warn({}, 'Plivo stream refused: its signature does not match');
           return socket.close(1008);
+        }
         media(socket);
       })
       .catch(() => socket.close(1011));
@@ -712,6 +832,8 @@ export function plivoChannel(
             dial: http,
             outbound: http,
             screen: http,
+            operator: http,
+            'operator-code': http,
           },
       ws: { media: signedMedia },
     },

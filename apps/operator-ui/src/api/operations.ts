@@ -13,6 +13,9 @@ export interface UntrustedText {
   truncated: boolean;
 }
 
+/** The kinds of line a greeting is made of (PANT-3657). */
+export type GreetingKind = 'hello' | 'extra' | 'asks_who' | 'offers_help';
+
 /** How an assistant's face is drawn (PANT-3429). */
 export type FaceChoice = 'picture' | '2d' | '3d';
 
@@ -1639,6 +1642,29 @@ export interface Operations {
       voice_instructions?: string;
       meeting_name?: string;
     };
+    output: { slug: string; status: 'stored' | 'removed' };
+  };
+  // The Greetings part of Customize (PANT-3657). The words of each line and idea are under `untrusted`
+  // (`lines[0].text`, `ideas[0].text`). Saving sends the whole list and only asks.
+  'assistants.greetings.show': {
+    input: { assistant: string };
+    output: {
+      assistant: string;
+      lines: { kind: GreetingKind; text?: string; on: boolean; problem: string | null }[];
+      off: GreetingKind[];
+    };
+  };
+  'assistants.greetings.suggest': {
+    input: { assistant: string };
+    output: {
+      assistant: string;
+      ideas: { kind: GreetingKind; text?: string }[];
+      left_out: number;
+      in_its_manner: boolean;
+    };
+  };
+  'assistants.greetings.set': {
+    input: { assistant: string; lines: { kind: GreetingKind; text: string; on: boolean }[]; off: GreetingKind[] };
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };

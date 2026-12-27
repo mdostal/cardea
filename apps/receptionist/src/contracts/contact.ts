@@ -5,7 +5,9 @@ import { createHmac } from 'node:crypto';
 /**
  * The channels a contact id is derived for. `scripted` is the scripted text adapter of the tests;
  * `meeting` is one meeting, keyed on its invitation's event uid (j3-meeting-join-contract); `a2a`
- * is another agent, keyed on the peer its token belongs to (c4-a2a-exposure).
+ * is another agent, keyed on the peer its token belongs to (c4-a2a-exposure);
+ * `operator` is the operator on a call Cardea placed to them, a fixed value and never their number, so nobody who
+ * calls in is taken for them (PANT-3665).
  */
 export type ContactIdKind =
   | 'email'
@@ -20,7 +22,8 @@ export type ContactIdKind =
   | 'discord'
   | 'a2a'
   | 'dm'
-  | 'linkedin';
+  | 'linkedin'
+  | 'operator';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the
