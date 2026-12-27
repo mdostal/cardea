@@ -35,6 +35,7 @@ import {
   type LiveChannelAdapter,
   type LiveConversation,
   type MessageAfterForward,
+  type NumberCheck,
   OPERATOR_ENDED,
   type PublicHttpHandler,
   type PublicRequest,
@@ -44,12 +45,14 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
+import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PhoneCompanion } from '../../../phone/companion-phone.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
+import { twilioNumberCheck } from '../number-check.js';
 import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
 import { type CallOwner, type CallOwners, createCallOwners } from './owners.js';
 import type { PhoneTwilioSettings } from './settings.js';
@@ -147,18 +150,22 @@ export class PhoneChannelError extends Error {
  * salt, so the number is not in it. A withheld or unreadable number gets an id of its own per call:
  * two anonymous callers are never one contact. `carrier_attested` needs a request whose signature
  * was checked, a readable number and the carrier's passed full attestation; everything else, the
- * attestation being absent included, is `claimed`.
+ * attestation being absent included, is `claimed`. A carrier with its own words for the check passes
+ * `numberCheck` instead, and only `verified` attests (PANT-3622).
  */
 export function phoneContact(input: {
   salt: string;
   from: string | undefined;
   stirVerstat: string | undefined;
+  numberCheck?: NumberCheck;
   signatureValid: boolean;
   callSid: string;
 }): ContactRef {
   const parsed = input.from === undefined ? undefined : parsePhoneNumberFromString(input.from.trim());
   const e164 = parsed?.isPossible() ? (parsed.number as string) : undefined;
-  const attested = input.signatureValid === true && e164 !== undefined && input.stirVerstat === VERIFIED_ATTESTATION;
+  const passed =
+    input.numberCheck === undefined ? input.stirVerstat === VERIFIED_ATTESTATION : input.numberCheck === 'verified';
+  const attested = input.signatureValid === true && e164 !== undefined && passed;
   return Object.freeze({
     contactId: deriveContactId(input.salt, 'phone', e164 ?? `anonymous:${input.callSid}`),
     assurance: attested ? 'carrier_attested' : 'claimed',
@@ -250,6 +257,10 @@ interface PendingForward {
 interface Call {
   readonly callSid: string;
   readonly contact: ContactRef;
+  /** What the phone network said of the caller's number (PANT-3622). */
+  readonly numberCheck: NumberCheck;
+  /** The name the number is listed under, set only when the number's name lookup is on (PANT-3641). */
+  readonly listedName?: string;
   phase: Phase;
   /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
   deadline?: number;
@@ -351,7 +362,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
   };
 
-  const admit = (callSid: string, contact: ContactRef): Call => {
+  const admit = (callSid: string, contact: ContactRef, numberCheck: NumberCheck, listedName?: string): Call => {
     let resolveDone: () => void = () => {};
     const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
@@ -359,6 +370,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     const call: Call = {
       callSid,
       contact,
+      numberCheck,
+      ...(listedName === undefined ? {} : { listedName }),
       phase: 'answered',
       deadline: clock.now() + STEP_WINDOW_MS,
       done,
@@ -522,10 +535,14 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       if (test) return xml(sayAndHangup(FORWARD_TEST_LINE));
     }
 
+    const stirVerstat = formValue(auth.params, 'StirVerstat');
+    const numberCheck = twilioNumberCheck(stirVerstat, log);
+    // Sent only for a number with `VoiceCallerIdLookup` on (PANT-3641): outside text, for the operator only.
+    const listedName = listedNameOf(formValue(auth.params, 'CallerName'));
     const caller = phoneContact({
       salt: await deps.contactSalt(),
       from: formValue(auth.params, 'From'),
-      stirVerstat: formValue(auth.params, 'StirVerstat'),
+      stirVerstat,
       signatureValid: true,
       callSid,
     });
@@ -559,7 +576,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
       return xml(busyAndHangup());
     }
-    const call = admit(callSid, contact);
+    const call = admit(callSid, contact, numberCheck, listedName);
     call.replay = { suffix: PHONE_ROUTES.voice, body };
     return xml(body);
   };
@@ -617,7 +634,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
     let conversation: LiveConversation;
     try {
-      conversation = await host.begin({ channelSessionRef: call.callSid, contact: call.contact, mode });
+      conversation = await host.begin({
+        channelSessionRef: call.callSid,
+        contact: call.contact,
+        mode,
+        numberCheck: call.numberCheck,
+        ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
+      });
     } catch (error) {
       warn(error, 'a conversation could not be started');
       if (socket.isOpen()) socket.close(WS_INTERNAL_ERROR);

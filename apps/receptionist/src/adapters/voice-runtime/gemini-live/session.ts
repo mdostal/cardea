@@ -43,7 +43,7 @@ import {
 } from '../carrier-speech/session.js';
 import { MULAW_BYTES_PER_MS, mulaw8kToPcm16k, pcm24kToMulaw8k } from '../phone-audio.js';
 import { type GateMode, ResponseGate } from './gate.js';
-import type { LiveEvent, LiveHistoryLine, LiveWire } from './wire.js';
+import type { LiveEvent, LiveFrames, LiveHistoryLine, LiveWire } from './wire.js';
 
 /** The phone's media stream as the channel hands it over (Plivo's bidirectional stream). */
 export interface MediaSocket {
@@ -169,7 +169,7 @@ interface LiveLink {
   wire?: LiveWire;
   ready: boolean;
   /** Frames for Live until it is ready, built once the wire exists: the history first, then what was said meanwhile. */
-  outbox: Array<(wire: LiveWire) => string | undefined>;
+  outbox: Array<(wire: LiveWire) => LiveFrames>;
 }
 
 type RestartReason = 'go_away' | 'settings' | 'refusals' | 'lost';
@@ -224,6 +224,8 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   const history: LiveHistoryLine[] = [];
   const queue: Item[] = [];
   let playheadAt = clock.now();
+  /** When the last of the model's own speech sent to the phone has played. */
+  let livePlayheadAt = 0;
   const waits = waitLines();
   let waitLineAt: number | undefined;
 
@@ -248,16 +250,17 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (pcm) pcm.clear();
     else sendMedia({ event: 'clearAudio', streamId: opts.streamId });
     playheadAt = clock.now();
+    livePlayheadAt = 0;
   };
 
   /** Sends a frame to the current Live session, or keeps it until that session is ready. */
-  const sendLive = (make: (wire: LiveWire) => string | undefined): void => {
+  const sendLive = (make: (wire: LiveWire) => LiveFrames): void => {
     if (live === undefined || taken) return;
     if (live.ready && live.socket && live.wire) {
-      const frame = make(live.wire);
-      if (frame === undefined) return;
+      const frames = make(live.wire);
+      if (frames === undefined) return;
       try {
-        live.socket.send(frame);
+        for (const frame of typeof frames === 'string' ? [frames] : frames) live.socket.send(frame);
       } catch (error) {
         log.warn({ err: (error as Error).message }, 'live send failed');
       }
@@ -365,6 +368,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         const chunk = head.gate.take(Number.isFinite(budget) ? budget : head.gate.received);
         if (chunk.length > 0) {
           playChunk(chunk);
+          livePlayheadAt = playheadAt;
           budget -= chunk.length;
           continue;
         }
@@ -833,6 +837,11 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       case 'interrupted':
         onInterrupted();
         return;
+      case 'speech_started':
+        // A fixed line (the opening, a refusal) is never cut by a sound: only the model's own speech is.
+        if (open !== undefined || livePlayheadAt > clock.now() || queue.some((item) => item.kind === 'live'))
+          onInterrupted();
+        return;
       case 'function_call':
         onFunctionCall(event.callId, event.name, event.arguments);
         return;
@@ -945,7 +954,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     media.onInput(onCallerAudio, onInterrupted, (text) => {
       if (ended || taken) return;
       heardPending = { itemId: 'caption', text };
-      if (commitHeard()) sendLive(() => JSON.stringify({ realtimeInput: { text } }));
+      if (commitHeard()) sendLive((wire) => wire.typed(text));
     });
   else
     media.onMessage((text) => {

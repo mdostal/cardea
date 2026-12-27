@@ -163,6 +163,7 @@ it('shows how the receptionist thinks beside the voice and the persona (PANT-353
         choices: [{ ...model, model: 'deep-1', usual: true, ready: true, cost: 7.4 }],
         prices_as_of: '2026-12-25',
         next: '',
+        talks: [],
       }) as unknown as OperationOutput<'settings.thinking'>,
   });
   renderApp({ path: '/roles/ada/customize', services: fakeServices({ client }) });
@@ -222,6 +223,7 @@ it('names an unsaved way of thinking until it is put back', async () => {
         choices: [{ ...model, model: 'deep-1', usual: true, ready: true, cost: 7.4 }],
         prices_as_of: '2026-12-25',
         next: '',
+        talks: [],
       }) as unknown as OperationOutput<'settings.thinking'>,
   });
   fireEvent.click(await screen.findByRole('radio', { name: /Quick only/ }));

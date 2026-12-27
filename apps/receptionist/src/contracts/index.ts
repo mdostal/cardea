@@ -21,6 +21,8 @@ export {
   type MessageChannelAdapter,
   type MessageChannelParts,
   type MessageKindChannel,
+  NUMBER_CHECKS,
+  type NumberCheck,
   type ResolvedTarget,
   type ThreadRef,
 } from './channel.js';

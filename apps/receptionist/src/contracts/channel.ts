@@ -29,6 +29,15 @@ export interface TriedAssistant {
   voice?: { provider?: string; model?: string; voice?: string; instructions?: string };
 }
 
+/**
+ * What the phone network said about the calling number (STIR/SHAKEN, PANT-3622): `verified` (full
+ * attestation, the only one that makes the caller `carrier_attested`), `not_verified` (a lower or failed
+ * attestation: the number could be spoofed) or `unchecked` (the carrier sent no result, or one Cardea does
+ * not know). Not verified alone never refuses a caller: many honest calls are not verified.
+ */
+export const NUMBER_CHECKS = ['verified', 'not_verified', 'unchecked'] as const;
+export type NumberCheck = (typeof NUMBER_CHECKS)[number];
+
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
   begin(init: {
@@ -44,6 +53,17 @@ export interface ConversationHost {
      * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
      */
     vouchedBy?: 'terminal';
+    /**
+     * How the phone network checked the calling number (PANT-3622), read by a phone channel from a request
+     * whose signature it checked; absent on every other channel. Shown to the operator only.
+     */
+    numberCheck?: NumberCheck;
+    /**
+     * The name the calling number is listed under (CNAM, PANT-3641), from a signature-checked carrier request on
+     * a number with the lookup on. Outside text for the operator's view only: never proof of who is calling,
+     * never given to the conversation and never said to the caller.
+     */
+    listedName?: string;
     /**
      * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
      * the conversation, never from what anybody says.

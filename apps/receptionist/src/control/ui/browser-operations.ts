@@ -324,7 +324,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'update.pending': 'run',
   'host.quote': 'run',
   'receptionist.backup': 'request',
-  // Settings, "Voices and models" (PANT-3529): times the model when it runs on this machine.
+  // Settings, "How it runs" (PANT-3529): times the model when it runs on this machine.
   'where.model.check': 'run',
 };
 

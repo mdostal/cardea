@@ -9,6 +9,7 @@ import { Link, useParams, useSearchParams } from 'wouter';
 import { createEventStore, useEvents } from '../api/events';
 import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
+import { WaitingLink } from '../app/waiting';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { CheckIcon, InfoIcon, PauseIcon } from '../components/icons';
@@ -213,6 +214,7 @@ export function Calls({ now = systemNow }: CallsProps) {
   return (
     <section aria-labelledby="screen-title" className="calls-screen">
       <h1 id="screen-title">Conversations</h1>
+      <WaitingLink />
       <div className="filters">
         <label className="filter-search">
           <span className="small muted">Search </span>

@@ -249,16 +249,3 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
     </ApprovalsContext.Provider>
   );
 }
-
-/** The count on the navigation item; nothing when no approval waits. */
-export function ApprovalsBadge() {
-  const { items } = useApprovals();
-  if (items.length === 0) return null;
-  const label = `${items.length} waiting for approval`;
-  return (
-    <span className="badge nav-badge warn" data-testid="approvals-badge" title={label}>
-      <span aria-hidden="true">{items.length}</span>
-      <span className="visually-hidden">{label}</span>
-    </span>
-  );
-}

@@ -17,6 +17,10 @@ const VIEW: ThinkingView = {
   problem: null,
   quick_cost: 1.2,
   layered_cost: 7.4,
+  talks: [
+    { ...google, model: 'quick-0', wait_ms: 808, understood: 83, usual: false, cost: 0.6 },
+    { ...google, model: 'quick-1', wait_ms: 1475, understood: 91, usual: true, cost: 1.2 },
+  ],
   choices: [
     { ...google, model: 'deep-1', usual: true, ready: true, cost: 7.4 },
     { ...google, model: 'deep-2', usual: false, ready: true, cost: 5 },
@@ -53,6 +57,25 @@ describe('PANT-3537 how it thinks', () => {
       slug: SLUG,
       key: 'brain.mode',
       value: 'quick',
+    });
+  });
+
+  it('offers a quicker model with what it is like, and switches it on approval (PANT-3629)', async () => {
+    const user = userEvent.setup();
+    const { seen } = show(<ThinkingPart slug={SLUG} />);
+    const talks = await screen.findByRole('group', { name: 'Who does the talking' });
+    expect(talks.textContent).toContain('quick-0 (the quickest) Thinks for about 0.8 seconds before it answers');
+    expect(talks.textContent).toContain('got 83 of 100 test questions right');
+    expect((within(talks).getByRole('radio', { name: /quick-1/ }) as HTMLInputElement).checked).toBe(true);
+    const ask = screen.getByRole('button', { name: 'Ask to switch the model' }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(true);
+    await user.click(within(talks).getByRole('radio', { name: /quick-0/ }));
+    await user.click(ask);
+    expect(await screen.findByText(/Nothing changed yet/)).toBeTruthy();
+    expect(seen.filter((one) => one.name === 'settings.set').at(-1)?.body).toEqual({
+      slug: SLUG,
+      key: 'talk.model',
+      value: 'quick-0',
     });
   });
 

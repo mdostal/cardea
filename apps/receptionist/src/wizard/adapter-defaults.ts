@@ -78,6 +78,12 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       gate: 'strict',
       reuse_model_account: false,
     }),
+    'voice_runtime.xai_live': Object.freeze({
+      model: 'grok-voice-3.0',
+      voice: XAI_VOICES[0],
+      gate: 'strict',
+      reuse_voice_account: false,
+    }),
     // Browser voice: OpenAI speech with its default voice. Copying the model key is an explicit yes.
     // Where a pinned server release exists (Linux) the download is the default, since a "no" there
     // is refused unless a path is given (PANT-3321); on macOS the path of an installed server is asked.

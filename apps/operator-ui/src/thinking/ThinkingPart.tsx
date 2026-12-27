@@ -73,14 +73,107 @@ export function changeFor(view: ThinkingView, mode: Mode, deep: string): { key: 
   return { key: 'brain.model', value: picked.adapter === view.front?.adapter ? picked.model : idOf(picked) };
 }
 
-function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; changed(): void }) {
+/** Asks for one change of a setting and says where it stands; both parts of the page use it. */
+function useAsk(slug: string, changed: () => void) {
   const { client } = useServices();
+  const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
+  const ask = async (change: { key: string; value: string }, confirm: Confirm) => {
+    try {
+      const result = await client.call('settings.set', { slug, ...change }, { confirm });
+      if (result.kind === 'pending_approval') setSaved({ kind: 'pending', approval: result.approval });
+      else {
+        setSaved({ kind: 'saved' });
+        changed();
+      }
+    } catch (error) {
+      setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });
+    }
+  };
+  return { saved, ask, again: () => setSaved({ kind: 'idle' }) };
+}
+
+function Standing({ saved, changed }: { saved: Saved; changed(): void }) {
+  if (saved.kind === 'saved') return <StatusLine tone="ok">Saved</StatusLine>;
+  if (saved.kind === 'failed') return <StatusLine tone="bad">{saved.message}</StatusLine>;
+  if (saved.kind !== 'pending') return null;
+  return (
+    <div className="pending-approval" data-approval={saved.approval.id}>
+      <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
+      <ApproveHere id={saved.approval.id} onApproved={changed} />
+    </div>
+  );
+}
+
+type Talks = ThinkingView['talks'][number];
+
+/** What a model is like to talk to, from the figures of the study. */
+export function talkNote({ wait_ms, understood, cost }: Talks): string {
+  const parts = [
+    wait_ms === null ? 'Not timed yet' : `Thinks for about ${(wait_ms / 1000).toFixed(1)} seconds before it answers`,
+    ...(understood === null ? [] : [`got ${understood} of 100 test questions right`]),
+    price(cost),
+  ];
+  return `${parts.join(', ')}.`;
+}
+
+/** Who does the talking (PANT-3629): quicker or better, side by side, of the company in use. */
+function TalkChoice({ view, slug, changed }: { view: ThinkingView; slug: string; changed(): void }) {
+  const now = view.front?.model ?? '';
+  const [model, setModel] = useState(now);
+  const { saved, ask, again } = useAsk(slug, changed);
+  const name = useId();
+  if (view.talks.length < 2) return null;
+  const timed = view.talks.filter((one) => one.wait_ms !== null);
+  const best = Math.max(...timed.map((one) => one.understood ?? 0));
+  const word = (one: Talks) =>
+    one === timed[0] ? 'the quickest' : one.understood === best && best > 0 ? 'understands the most' : '';
+  return (
+    <div className="talk-model">
+      <fieldset className="choices">
+        <legend>Who does the talking</legend>
+        {view.talks.map((one) => (
+          <label className="choice" key={one.model}>
+            <input
+              type="radio"
+              name={name}
+              value={one.model}
+              checked={one.model === model}
+              onChange={() => {
+                setModel(one.model);
+                again();
+              }}
+            />
+            <span>
+              <strong>{one.model}</strong>
+              {word(one) ? ` (${word(one)})` : ''}
+              {one.model === now ? (
+                <>
+                  {' '}
+                  <span className="badge ok">In use</span>
+                </>
+              ) : null}
+              <span className="small muted"> {talkNote(one)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <ConfirmButton
+        label="Ask to switch the model"
+        run={(confirm) => ask({ key: 'talk.model', value: model }, confirm)}
+        disabled={model === now}
+      />
+      <Standing saved={saved} changed={changed} />
+    </div>
+  );
+}
+
+function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; changed(): void }) {
   const usual = view.choices.find((choice) => choice.usual);
   const stored = view.deep === null ? undefined : idOf(view.deep);
   const first = stored ?? (usual === undefined ? undefined : idOf(usual)) ?? '';
   const [mode, setMode] = useState<Mode>(view.deep === null ? 'quick' : 'layered');
   const [deep, setDeep] = useState(first);
-  const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
+  const { saved, ask, again } = useAsk(slug, changed);
   const name = useId();
   const picked = view.choices.find((choice) => idOf(choice) === deep);
   // A model somebody typed at the terminal is not among the choices; it stays selectable.
@@ -91,19 +184,7 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
 
   const change = (update: () => void) => {
     update();
-    setSaved({ kind: 'idle' });
-  };
-  const run = async (confirm: Confirm) => {
-    try {
-      const result = await client.call('settings.set', { slug, ...changeFor(view, mode, deep) }, { confirm });
-      if (result.kind === 'pending_approval') setSaved({ kind: 'pending', approval: result.approval });
-      else {
-        setSaved({ kind: 'saved' });
-        changed();
-      }
-    } catch (error) {
-      setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });
-    }
+    again();
   };
 
   return (
@@ -151,8 +232,8 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
           <dt>Talks</dt>
           <dd>
             {view.front?.model} <span className="small muted">{view.front?.company}</span>{' '}
-            <Link href="/settings/reconfigure/llm" aria-label="Change the model that talks">
-              Change
+            <Link href="/settings/reconfigure/llm" aria-label="Change the company of the model that talks">
+              Another company
             </Link>
           </dd>
         </div>
@@ -187,15 +268,12 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
           <AdapterKeyForm key={picked.adapter} receptionist={slug} adapter={picked.adapter} onStored={changed} />
         </div>
       ) : null}
-      <ConfirmButton label="Ask for approval" run={run} disabled={same || noKey} />
-      {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
-      {saved.kind === 'pending' ? (
-        <div className="pending-approval" data-approval={saved.approval.id}>
-          <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
-          <ApproveHere id={saved.approval.id} onApproved={changed} />
-        </div>
-      ) : null}
-      {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
+      <ConfirmButton
+        label="Ask for approval"
+        run={(confirm) => ask(changeFor(view, mode, deep), confirm)}
+        disabled={same || noKey}
+      />
+      <Standing saved={saved} changed={changed} />
     </>
   );
 }
@@ -208,6 +286,7 @@ export function ThinkingPart({ slug }: { slug: string }) {
       <h2>How it thinks</h2>
       <p className="small muted">Now: {modelsLine(view)} A change takes effect once a signed-in person approves it.</p>
       {view.problem ? <StatusLine tone="warn">{view.problem}</StatusLine> : null}
+      <TalkChoice key={view.front.model} view={view} slug={slug} changed={reload} />
       <Choice key={`${view.mode}:${view.deep?.model ?? ''}`} view={view} slug={slug} changed={reload} />
     </section>
   );

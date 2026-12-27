@@ -164,7 +164,7 @@ it('asks for one approval of the shown list for every chosen receptionist', asyn
   expect(sent('knowledge.facts.share')).toEqual([{ slug: SLUG, list: LIST, others: ['sales'], answering: true }]);
 });
 
-it('says that callers hear none of the facts shared before, and asks once to let it answer (PANT-3553)', async () => {
+it('says the facts shared before are kept until answering is on, and asks once to switch it on (PANT-3553)', async () => {
   const { user, sent } = stand(
     [{ title: 'Sign', body: 'Painted', state: 'shared' }],
     {},
@@ -177,11 +177,63 @@ it('says that callers hear none of the facts shared before, and asks once to let
     },
   );
   const share = await screen.findByRole('region', { name: 'Let callers hear it' });
-  expect(within(share).getByText(/^1 fact is ready, but callers hear none of it/)).toBeTruthy();
+  expect(within(share).getByText(/^1 fact is kept\. Callers hear it once answering is on/)).toBeTruthy();
   expect(within(share).getByText('It will answer.')).toBeTruthy();
-  await user.click(within(share).getByRole('button', { name: 'Let it answer from them' }));
+  await user.click(within(share).getByRole('button', { name: 'Switch on answering' }));
   expect(await within(share).findByRole('button', { name: 'Approve' })).toBeTruthy();
   expect(sent('knowledge.facts.share')).toEqual([{ slug: SLUG, list: 'shared', others: [], answering: true }]);
+});
+
+it('an older receptionist: its public facts are kept, not heard, and one approval names each switch (PANT-3557)', async () => {
+  // Made by an older version: public facts, no answer rules, the level basic. The server names each switch.
+  const switches = [
+    'Answering is switched on for studio: it answers questions from public facts, on calls, in meetings and in its connected channels.',
+    'Answer rules for studio: it answers from public FAQs, offers and info.',
+    'Level for studio: basic to responding.',
+    'May respond for studio: off to on.',
+  ];
+  const { user, sent } = stand(
+    [
+      { title: 'Parking', body: 'Behind the shop', state: 'shared', group: 'company', entry: 'parking' },
+      { title: 'Hours', body: 'Nine to five', state: 'shared', group: 'contact', entry: 'hours' },
+    ],
+    {
+      others: [{ id: 'older-fact' }],
+      receptionists: [
+        { slug: SLUG, uses: true, answering: false, why_not: null, changes: [], changes_answering: switches },
+      ],
+    },
+    {
+      'knowledge.facts.share': () => ({
+        kind: 'pending_approval',
+        approval: { id: 'approval-0004', summary: 'Switch on answering', expires_at: '2026-12-25T10:00:00Z' },
+        untrusted: {},
+      }),
+    },
+  );
+  const share = await screen.findByRole('region', { name: 'Let callers hear it' });
+  expect(within(share).getByText(/^3 facts are kept\. Callers hear them once answering is on/)).toBeTruthy();
+  const named = within(within(share).getByRole('list', { name: 'What else changes' })).getAllByRole('listitem');
+  expect(named.map((item) => item.textContent)).toEqual(switches);
+  // Nothing says callers hear these yet.
+  expect(screen.queryByText('Callers hear this')).toBeNull();
+  expect(screen.queryByText(/Already shared/)).toBeNull();
+  expect(screen.getAllByText('Kept, heard once answering is on')).toHaveLength(2);
+  expect(screen.getByText('Kept, added elsewhere (1)')).toBeTruthy();
+  expect(screen.getByText('Callers hear these once answering is on.')).toBeTruthy();
+
+  await user.click(within(share).getByRole('button', { name: 'Switch on answering' }));
+  expect(await within(share).findByRole('button', { name: 'Approve' })).toBeTruthy();
+  expect(sent('knowledge.facts.share')).toEqual([{ slug: SLUG, list: 'shared', others: [], answering: true }]);
+});
+
+it('a shared fact is heard once answering is on', async () => {
+  stand([{ title: 'Sign', body: 'Painted', state: 'shared', entry: 'sign' }], {
+    receptionists: [{ slug: SLUG, uses: true, answering: true, why_not: null, changes: [], changes_answering: [] }],
+  });
+  expect(await screen.findByText('Callers hear this')).toBeTruthy();
+  expect(screen.queryByText('Kept, heard once answering is on')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Let callers hear it' })).toBeNull();
 });
 
 it('an outdated change has no Approve button and can be removed', async () => {

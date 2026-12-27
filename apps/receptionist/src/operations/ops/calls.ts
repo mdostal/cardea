@@ -5,13 +5,14 @@
 import { z } from 'zod';
 import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
+import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
-import { callerText, limitField, recordIdField, summaryText } from './records.js';
+import { callerText, limitField, listedText, recordIdField, summaryText } from './records.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -48,6 +49,11 @@ const callFields = {
    * `cardea talk --vouched`, PANT-3005); null when the caller's identity was only a claim.
    */
   vouched_by: z.enum(VOUCHERS).nullable(),
+  /**
+   * What the phone network said about the calling number (PANT-3622): `verified`, `not_verified` (it could be
+   * spoofed) or `unchecked`; null off the phone or for a call written before this was kept.
+   */
+  number_check: z.enum(NUMBER_CHECKS).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -66,6 +72,7 @@ function base(call: StoredCall) {
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
     vouched_by: vouchedByOf(call),
+    number_check: call.numberCheck ?? null,
   };
 }
 
@@ -76,6 +83,7 @@ const listOutput = z.strictObject({
       ...callFields,
       /** Who it was and what about, both null without `read_sensitive` (PANT-3425). */
       caller_name: callerText(),
+      listed_as: listedText(),
       about: summaryText().nullable(),
     }),
   ),
@@ -112,6 +120,7 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
       calls: (await records.listCalls({ limit })).map((call) => ({
         ...base(call),
         caller_name: sensitive ? (call.callerName ?? null) : null,
+        listed_as: sensitive ? (call.listedName ?? null) : null,
         about: sensitive ? aboutOf(call) : null,
       })),
     };
@@ -136,6 +145,8 @@ const showOutput = z.strictObject({
     sensitive_withheld: z.boolean(),
     /** Who it was: the name they gave in a message or a booking request (PANT-3425). */
     caller_name: callerText(),
+    /** The name the calling number is listed under at the phone company (PANT-3641): never proof of who called. */
+    listed_as: listedText(),
     summary: summaryText().nullable(),
     transcript: z
       .array(
@@ -223,6 +234,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         memory: call.memory,
         sensitive_withheld: !sensitive,
         caller_name: sensitive ? (call.callerName ?? null) : null,
+        listed_as: sensitive ? (call.listedName ?? null) : null,
         summary: sensitive ? call.summary : null,
         transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
         ...(shown && ctx.receptionists === undefined && call.meetingId

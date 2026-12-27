@@ -796,6 +796,12 @@ const recallNumber = (key: RecallKey): Settable<number> => ({
   write: (document, value) => ({ ...document, memory: { ...document.memory, [key]: value } }),
 });
 
+/** The model that talks, or `none` while no model provider is chosen. */
+const talkModelOf = (document: SettingsDocument): string => {
+  const model = (document.adapters.llm?.settings as { model?: unknown } | undefined)?.model;
+  return typeof model === 'string' ? model : 'none';
+};
+
 /** A number of the background brain's budget (PANT-2904). */
 const brainNumber = (key: BrainKey): Settable<number> => ({
   allowed: `a whole number from ${BRAIN_LIMITS[key].min} to ${BRAIN_LIMITS[key].max}`,
@@ -1329,6 +1335,22 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
   // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
+  // The quick model that talks (PANT-3629), of the company already chosen; another company is `settings.adapter`.
+  'talk.model': {
+    allowed: `a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
+    parse: (value) => (value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID),
+    read: talkModelOf,
+    // Without a provider there is nothing to name a model of, so nothing changes.
+    write: (document, value) => {
+      const llm = document.adapters.llm;
+      if (llm === undefined || llm === null) return document;
+      return {
+        ...document,
+        adapters: { ...document.adapters, llm: { ...llm, settings: { ...llm.settings, model: value } } },
+      };
+    },
+    raises: (from, to) => to !== from,
+  } satisfies Settable<string>,
   'brain.mode': {
     allowed: `${BRAIN_MODES.join(', ')} or default`,
     parse: oneOf([...BRAIN_MODES, 'default'] as const),
@@ -2274,6 +2296,7 @@ function view(
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
+    { setting: 'talk.model', value: talkModelOf(document) },
     { setting: 'brain.mode', value: brainOf(document).mode ?? 'default' },
     { setting: 'brain.model', value: brainOf(document).model ?? 'default' },
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
