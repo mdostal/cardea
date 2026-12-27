@@ -48,4 +48,34 @@ describe('the retention sweep on contacts (M5.75)', () => {
     await data.close();
     expect(await r.graph.getNode('imported')).toBeDefined();
   });
+
+  it('which greeting and which assistant a caller had last expire with them (PANT-3657)', async () => {
+    const r = await rig();
+    await person(r, { id: 'client', phone: PHONES[1], relation: 'client' });
+    const now = Date.now();
+    const [stranger, client, recent] = PHONES.map((phone) => r.contactId(phone)) as [string, string, string];
+    const pick = async (contact: string, at: number) => {
+      await r.store.run(
+        `insert into greeting_picks (contact_id, assistant, line, parts_json, picked_at, open) values (?, 'ada', 'Hi.', '{}', ?, 0)`,
+        [contact, at],
+      );
+      await r.store.run(
+        `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, 'ada', ?, 'mix', 0)`,
+        [contact, at],
+      );
+    };
+    await pick(stranger, now - 100 * DAY);
+    await pick(client, now - 100 * DAY);
+    await pick(recent, now - 10 * DAY);
+    await retentionSettings(r, { contacts_days: 90 });
+    const data = await r.open({ now: new Date(now) });
+    await data.retention({ dryRun: true }, BY);
+    expect(await r.store.all('select 1 from greeting_picks')).toHaveLength(3);
+    await data.retention({ dryRun: false }, BY);
+    await data.close();
+    for (const table of ['greeting_picks', 'assistant_picks']) {
+      const left = await r.store.all<{ contact_id: string }>(`select contact_id from ${table}`);
+      expect(left.map((row) => row.contact_id).sort(), table).toEqual([client, recent].sort());
+    }
+  });
 });

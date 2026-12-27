@@ -23,6 +23,7 @@ import { deepModelOf } from '../adapters/llm/deep.js';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
+import { greetingForCall, keptGreeting } from '../assistants/greeting-picks.js';
 import { assistantForCall } from '../assistants/store.js';
 import { wearAssistant } from '../assistants/wear.js';
 import { createBookingSession, openBookingStore, withDefaultEventType } from '../booking/index.js';
@@ -156,6 +157,8 @@ export interface MeetingPath {
   recordAudio: boolean;
   /** False when the operator is in the meeting themselves: nobody is fetched, and the outcome is a message. */
   mayForward: boolean;
+  /** The first words were picked from the assistant's own list as the meeting was joined (PANT-3657). */
+  greeted?: boolean;
   /** The fixed first line of a conversation; it says what is being recorded. */
   openingLine(mode: 'screen' | 'message_only'): string;
   /** The name it goes by in this meeting (`meetingSpeakingName`); absent: its character's, or its own. */
@@ -217,6 +220,11 @@ export interface ReceptionistRuntimeDeps {
     channelKind?: 'message' | 'live';
     runtimeId: string;
     runtimeAudioRecording: boolean;
+    /**
+     * True when the channel answers with `answering` before the conversation begins (PANT-3657): the conversation then
+     * takes the greeting kept for the call and never picks one. Absent, beginning the conversation is the answer.
+     */
+    answeredBefore?: boolean;
     /** What the caller really hears first, given the host's opening line; the line itself when absent. */
     opening?: HostEventMeta['opening'];
     /** The meeting the conversation is held in; absent on every other path. */
@@ -332,6 +340,11 @@ export interface ReceptionistRuntime {
    * assistant the call is recorded with (PANT-3386); without it, the role's own name.
    */
   screening(call?: { contactId: string }): Promise<ScreeningSetup>;
+  /**
+   * The same as a new call of this caller is answered, with the greeting picked for it (PANT-3657). The conversation
+   * that follows takes the pick this kept; `screening` never names one.
+   */
+  answering(call: { contactId: string }): Promise<ScreeningSetup>;
   /**
    * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
    * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
@@ -462,7 +475,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
      * The setup for one conversation. `call` is set when a conversation is starting with a known contact;
      * without it (the carrier's first line, before anyone is known) a mixed role names no assistant.
      */
-    const screening = async (call?: { contactId: string; trying?: TriedAssistant }): Promise<ScreeningSetup> => {
+    const screening = async (
+      call?: { contactId: string; trying?: TriedAssistant },
+      greeting?: 'pick' | 'kept',
+    ): Promise<ScreeningSetup> => {
       try {
         const loaded = await source.load();
         // An assistant tried before it is saved (PANT-3532) answers in place of the pairing, picks nothing and
@@ -537,13 +553,20 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const desk =
           findings === undefined ? await frontDesk(document) : { ...(await frontDesk(document)), research: findings };
         const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
-        if (meeting === undefined) return configured;
+        if (meeting === undefined) {
+          // A typed conversation has no first words to vary, and an assistant that is only tried has no list yet.
+          if (call === undefined || greeting === undefined || trying || deps.path.channelKind === 'message')
+            return configured;
+          const line = await greetingOf(call.contactId, greeting, configured, paired);
+          return line === undefined ? configured : { ...configured, greeting: line, greetingPicked: true };
+        }
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
         // In a meeting whom it answers for is said apart, so the assistant's name is the one it goes by.
         const { assistantName: _apart, ...inMeeting } = configured;
         const named = {
           ...inMeeting,
           personAnswer: personAnswerOf(configured),
+          ...(meeting.greeted === true ? { greetingPicked: true } : {}),
           receptionistName:
             paired !== undefined
               ? paired.assistant.name
@@ -556,6 +579,33 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
         );
+      }
+    };
+
+    /** This call's own greeting (PANT-3657), or undefined for today's line. It never keeps a call from being answered. */
+    const greetingOf = async (
+      contactId: string,
+      how: 'pick' | 'kept',
+      setup: ScreeningSetup,
+      paired: Awaited<ReturnType<typeof assistantForCall>>,
+    ): Promise<string | undefined> => {
+      try {
+        if (how === 'kept') return await keptGreeting(store, contactId, clock.now());
+        const picked = await greetingForCall(
+          home,
+          paired?.assistant.slug ?? slug,
+          {
+            audience: paired?.pairing.audience ?? (await roleAudienceOf(home, slug)),
+            receptionistName: setup.receptionistName,
+            assistantName: setup.assistantName,
+          },
+          // A try-it conversation hears the list and keeps nothing.
+          deps.trial === undefined ? { kept: { picks: store, contactId }, now: clock.now() } : {},
+        );
+        return picked?.line;
+      } catch (error) {
+        warn(error, 'the greeting could not be picked; the usual first words are said');
+        return undefined;
       }
     };
 
@@ -723,6 +773,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         modelId: string;
         contactId: string;
         assistant?: NonNullable<ScreeningSetup['assistantPick']>;
+        greeted: boolean;
       }
     >();
     let modelId = 'unknown';
@@ -740,6 +791,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
         ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
+        ...(begun?.greeted === true ? { greetedContact: begun.contactId } : {}),
         ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
@@ -1001,6 +1053,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                     contactId: ctx.contact.contactId,
                     ...(ctx.trying === undefined ? {} : { trying: ctx.trying }),
                   },
+              deps.path.answeredBefore === true ? 'kept' : 'pick',
             );
             const document = await deps.settings.document(store);
             const sellers = deps.sellers ?? storedSellers(document);
@@ -1209,6 +1262,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               modelId,
               contactId: info.contact.contactId,
               ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
+              greeted: info.config.greetingPicked === true,
             });
             return safety.guardFactory(info);
           },
@@ -1466,6 +1520,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         lastConfig = await screening(call);
         return lastConfig;
       },
+      answering: (call) => screening(call, 'pick'),
       async assistantFor(call) {
         return (await screening(call)).assistantPick?.assistant;
       },

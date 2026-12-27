@@ -1854,6 +1854,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
+  'assistants.greetings.set': {
+    input: { assistant: 'front', lines: [{ kind: 'hello', text: 'Hi, {name} here.' }] },
+    output: { slug: 'front', status: 'stored' },
+  },
+  'assistants.greetings.suggest': {
+    input: { assistant: 'front' },
+    output: { assistant: 'front', ideas: [], left_out: 0, in_its_manner: false },
+  },
   'roles.assign': {
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
     output: {

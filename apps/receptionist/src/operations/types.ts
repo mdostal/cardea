@@ -21,6 +21,7 @@ import type { MeetingCaptureServices } from '../core/meetings-capture.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
+import type { OwnModel } from '../core/own-model.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -636,6 +637,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /**
+   * The model a receptionist talks with, for one question outside a call (greeting ideas, PANT-3657). The caller
+   * closes it. Undefined when there is none or it cannot be opened. Absent in a stub.
+   */
+  ownModel?(home: HomePath, slug: Slug): Promise<OwnModel | undefined>;
   /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
   thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
   /**

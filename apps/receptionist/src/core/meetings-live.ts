@@ -11,6 +11,7 @@ import { type TranslationSettings, TranslationSettingsSchema } from '../adapters
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
+import { greetingForMeeting } from '../assistants/greeting-picks.js';
 import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -41,7 +42,7 @@ import { type CompanionReplies, createCompanionReplies } from '../meetings/compa
 import { createSpeakUp, type RoomLineEvent, type RoomLineVia, type SpeakUp } from '../meetings/companion/speak-up.js';
 import { companionOf, createMeetingCompanionStore, roomOutputOf } from '../meetings/companion/store.js';
 import { createCallWall, type InsideOutput, recordWallRefusal } from '../meetings/companion/wall.js';
-import type { MeetingSource } from '../meetings/contact.js';
+import { type MeetingSource, meetingContact } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
 import { handBackMeeting } from '../meetings/cover/hand-back.js';
 import { attachCoverAsk, waitingForOperator } from '../meetings/cover/live.js';
@@ -86,6 +87,7 @@ import { createScreenNoteStore } from '../screen/notes.js';
 import { ownNotesToWall } from '../screen/notes-wall.js';
 import { type KeptCandidate, type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
+import { renderGreeting } from '../screening/config.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
@@ -658,10 +660,35 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     let held: ReceptionistRuntime | undefined;
     let speech: GeminiLiveRuntime | undefined;
     const about = meetingAbout(document, settings, invitation);
+    // Its first words, picked once as it joins (PANT-3657): a rejoin, another room and whoever joins later are told
+    // from this one. An interview has its own first question.
+    const greeted =
+      intake !== undefined
+        ? undefined
+        : await greetingForMeeting(
+            home,
+            slug,
+            assistant,
+            { receptionistName: answersFor, assistantName: receptionistName },
+            { kept: { picks: store, contactId: meetingContact(salt, source).contactId }, now: clock.now() },
+          ).catch((error: unknown) => {
+            warn(error, 'the greeting could not be picked; the usual first words are said');
+            return undefined;
+          });
+    const greetingPart = (text: string) => renderGreeting(text, answersFor, receptionistName);
     const names = {
       receptionistName,
       answersFor,
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
+      ...(greeted === undefined
+        ? {}
+        : {
+            openingLine: greetingPart(greeted.parts.hello),
+            greeting: {
+              ...(greeted.parts.extra === null ? {} : { extra: greetingPart(greeted.parts.extra) }),
+              ...(greeted.parts.question === null ? {} : { question: greetingPart(greeted.parts.question) }),
+            },
+          }),
       ...(about === undefined ? {} : { about }),
     };
     // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
@@ -812,6 +839,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
+              greeted: greeted !== undefined,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
               // The booking's public findings (PANT-3342), read once; never in a setup interview.
@@ -982,7 +1010,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       receptionistName,
       answersFor,
       ...(displayName === undefined ? {} : { displayName }),
-      ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
+      ...(names.openingLine === undefined ? {} : { openingLine: names.openingLine }),
       salt,
       joiners,
       clock,
