@@ -55,7 +55,7 @@ cardea outreach mark studio guest@example.com
 cardea outreach unmark studio guest@example.com
 ```
 
-The API and MCP operations `outreach.mark` and `outreach.unmark` take `slug` and `person`. Removal requires terminal approval. Compare the SHA-256 in the approval with the exact trimmed address from the request, without a trailing newline. Removing a mark leaves provider checks in place. It does not replay old mail.
+The API and MCP operations `outreach.mark` and `outreach.unmark` take `slug` and `person`. Removal requires terminal approval. Compare the SHA-256 in the details of the approval with the exact trimmed address from the request, without a trailing newline. Removing a mark leaves provider checks in place. It does not replay old mail.
 
 ## IMAP
 

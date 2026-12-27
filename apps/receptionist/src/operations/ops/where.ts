@@ -24,6 +24,7 @@ import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
 import { hostInspect, hostQuote, hostRelease, hostRent } from './host.js';
+import { byName } from './plain-words.js';
 
 function where(ctx: OperationContext): WhereServices {
   if (ctx.services.where === undefined) {
@@ -174,6 +175,10 @@ export const whereMoveOperation: Operation<typeof moveInput, typeof moveOutput> 
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(
+    ({ slug, host }: z.infer<typeof moveInput>) =>
+      `Move ${slug} to the computer ${host}: Cardea is installed there over SSH, its settings are copied without keys, and it is started there.`,
+  ),
   confirm: { required: () => true, describe: moveSummary, scriptable: false },
   handler: (ctx, input) => plainly(() => where(ctx).move(ctx.home, input)),
 };
@@ -198,6 +203,8 @@ export const whereReceiveOperation: Operation<typeof receiveInput, typeof receiv
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: ({ from }) =>
+    `Take in the receptionist that was moved here, from the folder ${from}. It stays off until its keys are typed in.`,
   async handler(ctx, input) {
     const result = await receiveReceptionist(ctx.home, { from: input.from, via: surfaceOf(ctx), actor: ctx.actor });
     if (!result.ok) throw new OperationError(result.reason);

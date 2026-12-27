@@ -22,6 +22,7 @@ import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { emailField, phoneField } from './contacts.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 export async function withSink<T>(
   ctx: OperationContext,
@@ -200,6 +201,9 @@ function refuseFull(slug: string): never {
   );
 }
 
+const proposeText = ({ slug, email, phone, one_pager }: z.infer<typeof proposeInput>): string =>
+  `Put ${email ?? phone} on the contact list of ${slug}${one_pager === undefined ? '' : ', with what their one-pager says they do, who they serve and which referrals they want'}. Nothing leaves Cardea until you send it.`;
+
 export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof proposeOutput> = {
   name: 'contacts.sink.propose',
   description:
@@ -211,11 +215,11 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
   class: 'approval_required',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(proposeText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, email, phone, one_pager }) =>
-      `Add the contact ${email ?? phone} to the contacts outbox of ${slug}${one_pager === undefined ? '' : ', with what their one-pager says they do, who they serve and which referrals they want'}. Nothing leaves Cardea until you send it.`,
+    describe: proposeText,
     preview: (ctx, { slug }) =>
       withSink(ctx, slug, async (sink) => {
         const use = sink.inUse();

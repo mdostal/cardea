@@ -23,6 +23,7 @@ import { openSystemStore } from '../../store/system-store.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, settingWords } from './plain-words.js';
 
 const yamlField = z
   .string()
@@ -84,19 +85,18 @@ function present(policy: CalendarPolicy): z.infer<typeof policyOutput> {
 /** What an approval or the terminal shows before the import: counts and level ids, never a link or a reason. */
 function describeImport(slug: string, yaml: string): string {
   const parsed = parseCalendarPolicy(yaml);
-  if (!parsed.ok)
-    return `Import a calendar policy into ${slug}. The file does not pass the checks; nothing will change.`;
+  if (!parsed.ok) return `Change when ${slug} may book. The file does not pass the checks; nothing will change.`;
   const p = parsed.policy;
   const tiers = tiersOf(p)
     .map(
       ([tier, t]) =>
-        `${tier} (${t.levels.length === 0 ? 'no levels' : t.levels.join(', ')}${t.link ? ', a page' : ''})`,
+        `${settingWords(tier)} (${t.levels.length === 0 ? 'nobody named' : t.levels.join(', ')}${t.link ? ', with a booking page' : ''})`,
     )
     .join('; ');
   return [
-    `Replace the calendar policy of ${slug}: time zone ${p.time_zone}, ${p.hard_blocks.length} hard block(s),`,
-    `${p.approval_only.length} approval-only window(s), ${p.segment_minutes}-minute segments, tiers ${tiers}.`,
-    'Booking pages go only to verified recipients of their tier; everyone else gets the outsiders page.',
+    `Change when ${slug} may book: time zone ${p.time_zone}, ${p.hard_blocks.length} time(s) never booked,`,
+    `${p.approval_only.length} time(s) only with your yes, steps of ${p.segment_minutes} minutes. Who may book: ${tiers}.`,
+    'A booking page goes only to people checked to belong to its group; everyone else gets the page for outsiders.',
   ].join(' ');
 }
 
@@ -128,6 +128,7 @@ export const policyImportOperation: Operation<typeof importInput, typeof importO
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(({ slug, yaml }: z.infer<typeof importInput>) => describeImport(slug, yaml)),
   confirm: {
     required: () => true,
     describe: ({ slug, yaml }) => describeImport(slug, yaml),

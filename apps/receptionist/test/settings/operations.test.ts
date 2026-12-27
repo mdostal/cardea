@@ -58,7 +58,7 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     expect(adapter?.scriptable).toBe(true);
     expect(adapter?.required(choice)).toBe(true);
     expect(adapter?.describe(choice)).toMatch(
-      /stays at rest where it is and is not read.*receives all writes from now on/,
+      /stays where it is and is not read any more; everything new goes to the new one/,
     );
     const install = op('settings.install.set').confirm;
     expect(install?.required({ key: 'knowledge_levels' })).toBe(true);

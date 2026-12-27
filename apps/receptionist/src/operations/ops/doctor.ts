@@ -75,7 +75,8 @@ export const setupChromeOperation: Operation<typeof doctorInput, typeof installe
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: () => 'Download Google Chrome Stable from Google and extract it into this install without sudo?',
+    describe: () =>
+      'Download Google Chrome from Google for this install, so a receptionist can join meetings. It changes nothing else on this machine.',
   },
   async handler(ctx) {
     if (!ctx.services.setupChrome) throw new OperationError('Chrome setup is unavailable.');

@@ -78,7 +78,7 @@ describe('company knowledge requested through the operator API', () => {
     const shown = (await post('ui/approval', { id, decision: 'show' })).json();
     expect(shown).toMatchObject({ terminal_only: false });
     expect(shown.summary).toContain(SAID);
-    expect(shown.summary).toContain('Switch on answering for studio');
+    expect(shown.summary).toContain('Switch on answering for Example Studio');
 
     const approved = await post('ui/approval', { id, decision: 'approve' });
     expect(approved.statusCode, approved.body).toBe(200);

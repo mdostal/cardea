@@ -203,7 +203,7 @@ describe('the operations', () => {
       });
       expect(response.statusCode, response.body).toBe(202);
       const [pending] = await approvals.list();
-      expect(pending?.summary).toMatch(/team/);
+      expect(pending?.summary).toBe('Have Ada answer for Example Studio, for your own people.');
       expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'team')?.derived).toBe(true);
 
       // A person approves at the terminal: the change applies.

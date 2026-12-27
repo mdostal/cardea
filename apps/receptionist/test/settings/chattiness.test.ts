@@ -101,8 +101,8 @@ describe('PANT-2720 settings: chattiness', () => {
         },
       });
       expect(set.code, `${value}: ${set.err}`).toBe(0);
-      expect(asked[0], value).toMatch(/how much this receptionist chats/);
-      expect(asked[0], value).toMatch(/fixed conversation rules/);
+      expect(asked[0], value).toMatch(/how much studio chats with callers/);
+      expect(asked[0], value).toMatch(/never what it may do/);
       expect(await stored(h), value).toBe(value);
       expect((await h.run(['settings', 'show', 'studio'])).out).toMatch(new RegExp(`^chattiness\\s+${value}$`, 'm'));
     }

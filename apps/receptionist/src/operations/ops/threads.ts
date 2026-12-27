@@ -17,6 +17,7 @@ import {
 } from '../../threads/owners.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, connectionName } from './plain-words.js';
 
 /** A connection key: a channel adapter id, and `:<account>` for another account of it. */
 export const connectionField = z
@@ -91,6 +92,13 @@ const setOutput = z.strictObject({
 
 const DEFAULT_CONNECTION = 'channel.gmail';
 
+const ownerText = ({ slug, thread, owner, connection }: z.infer<typeof setInput>): string =>
+  `${
+    owner === 'cardea'
+      ? `Let ${slug} draft replies in one conversation`
+      : `Keep ${slug} out of one conversation, which ${owner === 'operator' ? 'you answer yourself' : 'another tool answers'}: it only reads along`
+  } (${thread}, on ${connectionName(connection ?? DEFAULT_CONNECTION)}).`;
+
 export const threadsOwnerSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'threads.owner.set',
   description:
@@ -102,13 +110,11 @@ export const threadsOwnerSetOperation: Operation<typeof setInput, typeof setOutp
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(ownerText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, thread, owner, connection }) =>
-      `Hand thread ${thread} on ${connection ?? DEFAULT_CONNECTION} of ${slug} to ${owner}: ${
-        owner === 'cardea' ? 'the receptionist may draft replies in it' : 'it is only observed, never drafted'
-      }.`,
+    describe: ownerText,
   },
   async handler(ctx, { slug, thread, owner, connection = DEFAULT_CONNECTION }) {
     const file = await openReceptionistFile(ctx.home, slug);

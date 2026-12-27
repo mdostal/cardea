@@ -29,6 +29,7 @@ import type { ApprovalCheck, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { requireTerminalApproval, withKnowledge } from './knowledge-access.js';
 import { answeringText, checkAnswering, switchOnAnswering } from './knowledge-answering.js';
+import { byName } from './plain-words.js';
 
 /** Tags as a list, or one comma-separated string from the CLI. */
 const tagsField = z.preprocess(
@@ -68,14 +69,12 @@ function levelApproval(
 ) {
   if (entries.every((e) => !e.level || e.level === 'public')) return approvalText(slug, entries);
   return (
-    'Assign knowledge on ' +
-    slug +
-    '. Receptionists with these levels can read the following entries. Guests may hear sayable entries.\n' +
+    `Give ${slug} knowledge at the levels named below. Receptionists that may read a level can use it, and callers may hear what is public.\n` +
     entries.map((e) => 'Level ' + (e.level ?? 'public') + '\n' + hearableText(e)).join('\n')
   );
 }
 const approvalText = (slug: string, entries: ReadonlyArray<{ kind: string; title: string; body: string }>): string =>
-  `Make ${entries.length === 1 ? 'this entry' : `these ${entries.length} entries`} public on ${slug}; a caller could hear, word for word:\n${entries
+  `Let callers of ${slug} hear ${entries.length === 1 ? 'this' : `these ${entries.length} facts`}, word for word:\n${entries
     .map((entry) => `---\n${hearableText(entry)}`)
     .join('\n')}\n---`;
 
@@ -105,6 +104,9 @@ const addInput = z
 const entryResult = z.strictObject({ entry: entryOutput() });
 const addResult = z.strictObject({ entry: entryOutput(), answering: z.boolean().optional() });
 
+const addText = (input: z.infer<typeof addInput>): string =>
+  [levelApproval(input.slug, [input]), ...(input.answering ? [answeringText(input.slug)] : [])].join('\n');
+
 export const knowledgeAddOperation: Operation<typeof addInput, typeof addResult> = {
   name: 'knowledge.add',
   description:
@@ -117,10 +119,10 @@ export const knowledgeAddOperation: Operation<typeof addInput, typeof addResult>
   approvalRequiredWhenLabel: 'public=true or level assigned',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(addText),
   confirm: {
     required: (input) => input.public === true || input.level !== undefined,
-    describe: (input) =>
-      [levelApproval(input.slug, [input]), ...(input.answering ? [answeringText(input.slug)] : [])].join('\n'),
+    describe: addText,
     scriptable: false,
   },
   async handler(ctx, input) {
@@ -177,6 +179,11 @@ const updateInput = z
 const madePublic = (input: z.infer<typeof updateInput>): boolean => input.public === true;
 const madePrivate = (input: z.infer<typeof updateInput>): boolean => input.private === true || input.public === false;
 
+const updateText = (input: z.infer<typeof updateInput>): string =>
+  madePublic(input)
+    ? approvalText(input.slug, [{ kind: input.kind ?? '', title: input.title ?? '', body: input.body ?? '' }])
+    : `Keep ${input.id} on ${input.slug} private: callers stop hearing it.`;
+
 export const knowledgeUpdateOperation: Operation<typeof updateInput, typeof entryResult> = {
   name: 'knowledge.update',
   description: 'Change an entry; --public is approval-required, --private is confirmed.',
@@ -188,12 +195,10 @@ export const knowledgeUpdateOperation: Operation<typeof updateInput, typeof entr
   approvalRequiredWhenLabel: 'public=true',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(updateText),
   confirm: {
     required: (input) => madePublic(input) || madePrivate(input),
-    describe: (input) =>
-      madePublic(input)
-        ? approvalText(input.slug, [{ kind: input.kind ?? '', title: input.title ?? '', body: input.body ?? '' }])
-        : `Make entry ${input.id} private on ${input.slug}; callers stop hearing it.`,
+    describe: updateText,
     scriptable: (input) => !madePublic(input),
   },
   async handler(ctx, input) {

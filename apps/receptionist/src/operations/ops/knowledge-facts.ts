@@ -54,6 +54,7 @@ import {
   writePlaybook,
 } from './knowledge-answering.js';
 import { formatOf } from './knowledge-draft.js';
+import { listed as inWords, receptionistNames } from './plain-words.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 const surfaces = { cli: true, api: true, mcp: true };
@@ -193,8 +194,8 @@ const blocked = (reader: FactReader, owner: Slug): string | undefined =>
   reader.slug === owner && reader.canAnswer ? undefined : reader.whyNot;
 
 /** Changes of a reader that may be made: a level list is never started for one that answers from accounts. */
-const changesOf = (reader: FactReader, answering: boolean): string[] =>
-  readerChanges(reader.whyNot === undefined ? reader : { ...reader, reads: true }, answering);
+const changesOf = (reader: FactReader, answering: boolean, name?: string): string[] =>
+  readerChanges(reader.whyNot === undefined ? reader : { ...reader, reads: true }, answering, name);
 
 async function listed(ctx: OperationContext, slug: Slug): Promise<z.infer<typeof listOutput>> {
   const entries = await entriesOf(ctx, slug);
@@ -685,8 +686,11 @@ export async function chosenReaders(
 }
 
 /** What an approval changes about those receptionists, one line each. */
-export const readerLines = (readers: readonly { reader: FactReader }[], answering: boolean): string[] =>
-  readers.flatMap(({ reader }) => changesOf(reader, answering));
+export const readerLines = (
+  readers: readonly { reader: FactReader }[],
+  answering: boolean,
+  nameOf: (slug: string) => string,
+): string[] => readers.flatMap(({ reader }) => changesOf(reader, answering, nameOf(reader.slug)));
 
 const publicIn = (entries: Awaited<ReturnType<typeof entriesOf>>): number =>
   [...entries.values()].filter((entry) => entry.public).length;
@@ -710,26 +714,29 @@ async function planOf(
   return { facts: kept.facts, readers: await chosenReaders(ctx, slug, chosen, answering, guides), now };
 }
 
-const names = ({ slug, others }: Share): string => [...new Set<string>([slug, ...others])].join(', ');
+const chosenOf = ({ slug, others }: Share): string[] => [...new Set<string>([slug, ...others])];
+const names = (input: Share, nameOf = (slug: string) => slug): string => inWords(chosenOf(input).map(nameOf));
 
 /** Every word that becomes sayable, and every setting that changes, one line each. */
 async function shareLines(ctx: ApprovalCheck, input: Share): Promise<string[]> {
   const plan = await planOf(ctx, input);
   if (plan === 'changed') throw new RefusedOperationError(CHANGED);
+  const nameOf = await receptionistNames(ctx, chosenOf(input));
+  const who = names(input, nameOf);
   const said = plan.facts.filter(({ use }) => use === 'say');
   const guides = plan.facts.filter(({ use }) => use !== 'say');
   const quoted = ({ title, body }: { title: string; body: string }) => `"${title}": "${body}"`;
   return [
     ...(input.list === SHARED_BEFORE ? [`No new fact is shared; approved before: ${publicIn(plan.now)}.`] : []),
-    ...(said.length > 0 ? [`Callers may hear, word for word, from ${names(input)}:`] : []),
+    ...(said.length > 0 ? [`Callers may hear, word for word, from ${who}:`] : []),
     ...said.map((fact) => {
       const before = fact.entryId === null ? undefined : plan.now.get(fact.entryId);
       const same = before === undefined || (before.title === fact.title && before.body === fact.body);
       return same ? quoted(fact) : `${quoted(fact)} (now it is ${quoted(before)})`;
     }),
-    ...(guides.length > 0 ? [`Rules for ${names(input)}, never read out:`] : []),
+    ...(guides.length > 0 ? [`Rules for ${who}, never read out:`] : []),
     ...guides.map((fact) => `${GUIDE_TITLES[fact.use as keyof typeof GUIDE_TITLES]}: "${fact.body}"`),
-    ...readerLines(plan.readers, input.answering),
+    ...readerLines(plan.readers, input.answering, nameOf),
   ];
 }
 
@@ -744,8 +751,10 @@ export const knowledgeFactsShareOperation: Operation<typeof shareInput, typeof s
   alsoReaches: ({ others }) => others,
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'always: callers may hear the facts',
-  approvalSummary: (input) =>
-    `Let ${names(input)} use the ${input.list === SHARED_BEFORE ? 'shared' : 'kept'} facts of ${input.slug}${input.answering ? ', and switch on answering' : ''}`,
+  approvalSummary: async (input, check) => {
+    const nameOf = await receptionistNames(check, chosenOf(input));
+    return `Let callers hear the ${input.list === SHARED_BEFORE ? 'facts shared before' : 'facts you kept'} from ${names(input, nameOf)}${input.answering ? ', and switch on answering' : ''}`;
+  },
   precheck: async (check, input) => {
     const plan = await planOf(check, input);
     return plan === 'changed' ? 'The list is not that one any more; read it again. Nothing was changed.' : undefined;
@@ -766,7 +775,7 @@ export const knowledgeFactsShareOperation: Operation<typeof shareInput, typeof s
       `${
         input.list === SHARED_BEFORE
           ? `Let ${names(input)} use the facts shared before.`
-          : `Make the kept facts (list ${input.list}) public for ${names(input)}; callers may hear them.`
+          : `Let callers hear the facts you kept (list ${input.list}) from ${names(input)}.`
       }${
         input.answering
           ? ' Switch on answering for each: one that only takes messages today becomes one that can answer.'

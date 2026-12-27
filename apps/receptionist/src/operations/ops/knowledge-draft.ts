@@ -21,6 +21,7 @@ import {
   readerChanges,
   switchOnAnswering,
 } from './knowledge-answering.js';
+import { byName, receptionistNames } from './plain-words.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 
@@ -195,8 +196,17 @@ async function approvalLines(ctx: ApprovalCheck, { slug, draft: id, except, answ
       ...entries.map((entry) => `--- ${entry.number} (line ${entry.line}: "${entry.quote}")\n${hearableText(entry)}`),
     ];
   });
-  return [...lines, ...(reader === undefined ? [] : readerChanges(reader, answering))];
+  return [
+    ...lines,
+    ...(reader === undefined ? [] : readerChanges(reader, answering, (await receptionistNames(ctx, [slug]))(slug))),
+  ];
 }
+
+const approveText = ({ slug, except, answering }: z.infer<typeof approveInput>): string =>
+  [
+    `Let callers of ${slug} hear the drafted facts${except.length > 0 ? `, without ${except.length === 1 ? 'number' : 'numbers'} ${except.join(', ')}` : ''}.`,
+    ...(answering ? [answeringText(slug)] : []),
+  ].join(' ');
 
 /** Makes the drafted list public, once, after a person read it. */
 export const knowledgeApproveOperation: Operation<typeof approveInput, typeof approveOutput> = {
@@ -216,13 +226,10 @@ export const knowledgeApproveOperation: Operation<typeof approveInput, typeof ap
     ),
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(approveText),
   confirm: {
     required: () => true,
-    describe: ({ slug, draft, except, answering }) =>
-      [
-        `Make the drafted list ${draft} public on ${slug}${except.length > 0 ? `, without ${except.join(', ')}` : ''}.`,
-        ...(answering ? [answeringText(slug)] : []),
-      ].join(' '),
+    describe: approveText,
     preview: async (ctx, input) => (await approvalLines(ctx, input)).join('\n'),
     scriptable: false,
   },

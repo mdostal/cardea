@@ -187,7 +187,7 @@ export const updateWindowOperation: Operation<typeof windowInput, typeof setting
   confirm: {
     required: () => true,
     describe: ({ minutes }) =>
-      `Let auto restart Cardea as close as ${minutes} minutes before a scheduled meeting (default ${MEETING_WINDOW_MINUTES.default}).`,
+      `Let an update restart Cardea up to ${minutes} minutes before a meeting (usually ${MEETING_WINDOW_MINUTES.default}).`,
     // A window shorter than the default needs a person at the terminal; a longer one may come from a script.
     scriptable: ({ minutes }) => minutes >= MEETING_WINDOW_MINUTES.default,
   },
@@ -378,6 +378,8 @@ export const updateAutoOperation: Operation<typeof emptyInput, typeof autoOutput
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: () =>
+    'Look for a new Cardea release now, and install it if you let Cardea update itself. The service restarts only when no call is live and no meeting is near.',
   async handler(ctx) {
     const run = await plainly(() => updateOf(ctx).auto(ctx.home));
     return {

@@ -57,19 +57,18 @@ export async function factReader({ home, services }: ApprovalCheck, slug: Slug):
 
 /** What switching on answering changes, for the person who is asked about it. */
 export const answeringText = (slug: string): string =>
-  `Switch on answering for ${slug}: it answers questions from its public entries, on calls, in meetings and in its connected channels. One that only takes messages today becomes one that can answer.`;
+  `Switch on answering for ${slug}: it answers questions from what callers may hear, on calls, in meetings and in its connected channels. One that only takes messages today becomes one that can answer.`;
 
-/** What an approval changes about one receptionist, one line each; nothing it has already is named. */
-export function readerChanges(reader: FactReader, answering: boolean): string[] {
-  const { slug } = reader;
+/** What an approval changes about one receptionist, one line each; nothing it has already is named. `name` is what the operator calls it. */
+export function readerChanges(reader: FactReader, answering: boolean, name: string = reader.slug): string[] {
   return [
-    ...(reader.reads ? [] : [`${slug} may use the public facts of this organisation (knowledge level "public").`]),
+    ...(reader.reads ? [] : [`${name} may use the public facts of this organisation.`]),
     ...(answering && !reader.canAnswer
-      ? [`${slug} changes from only taking messages to one that can answer questions (type "${ANSWERING_TYPE}").`]
+      ? [`${name} changes from only taking messages to one that can answer questions.`]
       : []),
     ...(answering && !reader.answering
       ? [
-          `Answering is switched on for ${slug}: it answers questions from public facts, on calls, in meetings and in its connected channels.`,
+          `Answering is switched on for ${name}: it answers questions from public facts, on calls, in meetings and in its connected channels.`,
         ]
       : []),
   ];

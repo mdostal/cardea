@@ -6,6 +6,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { adapterName, byName } from './plain-words.js';
 
 async function withMove<T>(
   ctx: OperationContext,
@@ -45,6 +46,9 @@ const moveOutput = z.strictObject({
   counts_match: z.boolean(),
 });
 
+const moveText = (input: z.infer<typeof moveInput>): string =>
+  `Copy what ${input.slug} remembers about callers, and its conversations, to another memory: ${adapterName(input.to)}. The old records stay as they are.`;
+
 export const memoryMoveOperation: Operation<typeof moveInput, typeof moveOutput> = {
   name: 'memory.move',
   description:
@@ -57,10 +61,10 @@ export const memoryMoveOperation: Operation<typeof moveInput, typeof moveOutput>
   mutates: true,
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'copies caller cards and conversations to another memory adapter',
+  approvalSummary: byName(moveText),
   confirm: {
     required: () => true,
-    describe: (input) =>
-      `Copy caller cards and conversations of ${input.slug} to ${input.to} (old records stay intact).`,
+    describe: moveText,
     scriptable: false,
   },
   handler: (ctx, input) =>

@@ -66,7 +66,7 @@ export const publicAddressSetOperation: Operation<typeof setInput, typeof output
   confirm: {
     required: () => true,
     describe: ({ address }) =>
-      `Send phone calls to ${originOf(address)} once it answers. Only the phone company's routes are served there.`,
+      `Have the phone company send calls to ${originOf(address)}, once it answers. Nothing but calls is served there.`,
     scriptable: false,
   },
   async handler(ctx, { address }) {

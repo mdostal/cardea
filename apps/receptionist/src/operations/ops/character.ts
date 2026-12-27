@@ -39,6 +39,7 @@ import { fromFlayr, linkedFlayr } from './character-flayr.js';
 import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
 import { characterStartersOperation } from './character-starters.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({
@@ -287,11 +288,15 @@ function catalogueEntryOf(id: string) {
   return entry;
 }
 
+/** Where an imported character goes. */
+const intoText = (slug: string | undefined): string =>
+  slug === undefined ? ' into the character library' : ` and let ${slug} wear it`;
+
 /** What the confirmation shows before a catalogue character is taken: its licence and the credit kept with it. */
 function describeCatalogue(id: string, into: string): string {
   const entry = starterCatalogue.read().entries.find((e) => e.id === id);
-  if (entry === undefined) return `Import the starter catalogue entry ${id} into ${into}.`;
-  return `Import "${entry.name}" from ${entry.address} into ${into}. Licence: ${licenceSummary(entry.licence)} (${entry.licence.url}). Credit, kept with it: ${entry.credit}.`;
+  if (entry === undefined) return `Bring in the starter character ${id}${into}.`;
+  return `Bring in "${entry.name}" from ${entry.address}${into}. Licence: ${licenceSummary(entry.licence)} (${entry.licence.url}). Credit, kept with it: ${entry.credit}.`;
 }
 
 const importOutput = z.strictObject({
@@ -307,6 +312,15 @@ const importOutput = z.strictObject({
   fallbacks: z.array(z.string()),
   next: z.string(),
 });
+
+const importText = ({ slug, folder, default: useDefault, flayr, catalogue }: z.infer<typeof importInput>): string =>
+  useDefault
+    ? `Bring in Cardea's plain character${intoText(slug)}.`
+    : flayr !== undefined
+      ? `Bring the character ${flayr} from Flayr${intoText(slug)}.`
+      : catalogue !== undefined
+        ? describeCatalogue(catalogue, intoText(slug))
+        : `Bring in the character from the folder ${folder ?? '(none)'}${intoText(slug)}.`;
 
 /**
  * Imports a validated character into the library. Into the library alone, from Flayr or the bundled default, it
@@ -326,16 +340,10 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(importText),
   confirm: {
     required: () => true,
-    describe: ({ slug, folder, default: useDefault, flayr, catalogue }) =>
-      useDefault
-        ? `Import the default Doorway Voice character into ${slug ?? 'the character library'}.`
-        : flayr !== undefined
-          ? `Import the Flayr character ${flayr} into ${slug ?? 'the character library'}.`
-          : catalogue !== undefined
-            ? describeCatalogue(catalogue, slug ?? 'the character library')
-            : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
+    describe: importText,
     scriptable: false,
   },
   async handler(ctx, { slug, folder, default: useDefault, adapter, flayr, catalogue }) {
@@ -419,6 +427,9 @@ const removeOutput = z.strictObject({
   next: z.string(),
 });
 
+const removeText = ({ id, slug }: z.infer<typeof removeInput>): string =>
+  id === undefined ? `Take the character off ${slug}.` : `Remove the character ${id} from the library.`;
+
 /**
  * Removes a character from the library, refused while any assistant wears it and for the default one; or, by
  * --slug, takes the character off that receptionist's own assistant (D41: approval_required over API/MCP).
@@ -434,10 +445,10 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(removeText),
   confirm: {
     required: () => true,
-    describe: ({ id, slug }) =>
-      id === undefined ? `Remove the installed character from ${slug}.` : `Remove character ${id} from the library.`,
+    describe: removeText,
     scriptable: false,
   },
   async handler(ctx, { id, slug }) {

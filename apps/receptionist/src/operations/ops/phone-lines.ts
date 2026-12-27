@@ -14,6 +14,7 @@ import { OperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { numberField } from './numbers.js';
+import { assistantNames, receptionistNames } from './plain-words.js';
 
 const listInput = z.strictObject({});
 const lineOutput = z.strictObject({
@@ -162,8 +163,11 @@ export const assignLine: Operation<typeof assignInput, typeof assignOutput> = {
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
-  approvalSummary: ({ number, receptionist, assistant }) =>
-    `Have calls to ${number} answered by ${receptionist}${assistant === undefined ? '' : ` with assistant ${assistant}`}`,
+  approvalSummary: async ({ number, receptionist, assistant }, check) => {
+    const who = (await receptionistNames(check, [receptionist]))(receptionist);
+    const answers = assistant === undefined ? undefined : (await assistantNames(check))(assistant);
+    return `Have ${who} answer calls to ${number}${answers === undefined || answers === who ? '' : `, usually as ${answers}`}`;
+  },
   confirm: {
     required: () => true,
     describe: ({ number, receptionist }) => `Calls to ${number} are answered by ${receptionist} from now on.`,

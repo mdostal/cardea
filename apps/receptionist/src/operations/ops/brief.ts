@@ -32,6 +32,7 @@ import {
 import { untrusted } from '../../control/untrusted.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
+import { byName, connectionName } from './plain-words.js';
 
 function requireInstallAuthority(ctx: OperationContext, operation: string): void {
   if (ctx.receptionists !== undefined) throw new ForbiddenOperationError(operation);
@@ -206,11 +207,19 @@ function described(given: SetInput): string {
   const parts: string[] = [];
   if (given.to === 'off') parts.push('turn the daily brief off');
   else if (given.to !== undefined)
-    parts.push(`send the daily brief by ${given.to} through ${given.receptionist ?? ''}'s ${given.connection ?? ''}`);
+    parts.push(
+      `send the daily brief ${given.to === 'email' ? 'by email' : 'as a message'}, through the ${connectionName(given.connection ?? '')} connection of ${given.receptionist ?? ''}`,
+    );
   if (given.include_text !== undefined)
     parts.push(given.include_text ? 'include caller and research text' : 'leave caller and research text out');
-  for (const key of ['time', 'zone', 'missed', 'empty'] as const)
-    if (given[key] !== undefined) parts.push(`${key} ${given[key]}`);
+  if (given.time !== undefined) parts.push(`at ${given.time}`);
+  if (given.zone !== undefined) parts.push(`in the time zone ${given.zone}`);
+  if (given.missed !== undefined)
+    parts.push(given.missed === 'late' ? 'send a missed one late' : 'leave a missed one out');
+  if (given.empty !== undefined)
+    parts.push(
+      given.empty === 'send' ? 'send it on a day with nothing to say too' : 'send none on a day with nothing to say',
+    );
   const line = parts.join(', ');
   return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
 }
@@ -227,7 +236,7 @@ export const briefDailySetOperation: Operation<typeof setInput, typeof setOutput
   mutates: true,
   approvalRequiredWhen: (given) => !onlyLowers(given),
   approvalRequiredWhenLabel: 'choosing or changing the destination, or include_text on',
-  approvalSummary: (given) => described(given),
+  approvalSummary: byName(described, 'receptionist'),
   async precheck(check, given) {
     const destination = destinationOf(given);
     return destination ? briefDestinationProblem(check.home, destination) : undefined;

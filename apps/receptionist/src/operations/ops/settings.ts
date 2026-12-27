@@ -29,6 +29,7 @@ import { INVITATIONS_SELECT_KEY, INVITE_ADDRESS_KEY } from '../../wizard/steps/c
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { ApprovalCheck, ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
+import { adapterName, byName, capabilityName, connectionName, settingWords } from './plain-words.js';
 import { answerValue } from './setup.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
@@ -154,11 +155,11 @@ const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96
 const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   level: {
     value: 'responding',
-    what: 'Raise the level to responding: the receptionist can then be allowed to talk with callers.',
+    what: 'Allow this receptionist to talk with callers, once answering is switched on too.',
   },
   'response_rules.may_respond': {
     value: 'true',
-    what: 'Let the receptionist respond to callers on its own.',
+    what: 'Switch answering on for this receptionist: it then talks with callers on its own.',
   },
   'contacts_sink.auto_send': {
     value: 'true',
@@ -168,8 +169,8 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
 
 /** What a change of each protected block does, as the person confirming reads it. */
 const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
-  recording: 'Change how calls on this receptionist are recorded or announced.',
-  safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
+  recording: 'Change how calls with this receptionist are recorded or announced.',
+  safety: 'Change the fixed rules of every conversation, which no caller can change.',
   notices:
     "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
   identity:
@@ -185,10 +186,10 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   sellers:
     "Change how this receptionist handles sellers: pitch signs, the operator's standing offer, or the kept-pitch reply limit.",
   house_rules:
-    'Change your rules for calls: whether prices may come from anywhere but your knowledge, whether sellers are asked for a one-page summary and partners which way the work goes, whether that email goes without your OK, or who is always put through.',
+    'Change your rules for calls: whether prices may come from anywhere but your facts, whether sellers are asked for a one-page summary and partners which way the work goes, whether that email goes without your OK, or who is always put through.',
   speech: 'Change how this receptionist pronounces names in speech output.',
   manner:
-    'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
+    'Change how much this receptionist chats with callers (brief, normal or chatty). It changes how it talks, never what it may do.',
   persona:
     'Change how this receptionist answers when asked what it can do: what it offers, whether it says "hmm" now and then, the example tasks it names, the department and purpose it gives, or how it runs a conversation. Callers hear this text, except the playbook; it never changes the fixed rules or what the receptionist may do.',
   context_asks:
@@ -198,9 +199,9 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   judge:
     'Change which model scores finished calls (or turn it off). The transcript and notes of a call you have scored then go to that model, at its own cost; it never speaks to a caller.',
   research:
-    'Change how much of the public research on a guest the assistant uses in calls it hosts (research.in_calls, research.depth), or whether it may suggest work from it (research.drive). Only what came from public pages is used; guests hear it.',
+    'Change how much of the public research on a guest this receptionist uses in calls it hosts, or whether it may suggest work from it. Only what came from public pages is used; guests hear it.',
   improve:
-    'Change whether the improvement loop may change this kind of setting on its own (auto) while a call scores below the bar, or must ask you first (ask). Every change it makes is kept in the history and undone with one command; it never changes the fixed rules or what the receptionist may do.',
+    'Change whether Cardea may improve this receptionist on its own while its calls score below the bar, or must ask you first. Every change it makes is kept in the history and undone with one command; it never changes the fixed rules or what the receptionist may do.',
 };
 
 /** Setting a retention period may shorten it, and a shorter one deletes data sooner. */
@@ -209,9 +210,9 @@ const mayShorten = (key: string, value: string): boolean =>
 
 function grantSummary(slug: string, value: string): string {
   const result = grants.safeParse(value.split(',').map((id) => id.trim()));
-  if (value === 'none') return 'Withdraw all knowledge levels from ' + slug + '.';
+  if (value === 'none') return `Take every knowledge level away from ${slug}.`;
   if (!result.success) return 'Invalid knowledge levels.';
-  return 'Allow ' + slug + ' to read these levels across the install — ' + result.data.join(', ') + '.';
+  return `Let ${slug} read these knowledge levels, for every receptionist here: ${result.data.join(', ')}.`;
 }
 
 const protectedChange = (key: string): string | undefined => {
@@ -263,6 +264,29 @@ const INSTALL_SHOWN: Readonly<Record<string, 'public_base_url' | 'knowledge_leve
 /** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
 const shownValue = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
 
+/** A fixed text about "this receptionist", said about the one it is. */
+const about = (what: string, name: string): string =>
+  /\b(?:this|the) receptionist\b/i.test(what)
+    ? what.replace(/\b(?:this|the) receptionist\b/i, () => name)
+    : `For ${name}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+
+const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
+  autonomyAsksAPerson(key, value)
+    ? `${slug}, on ${connectionName(autonomyConnectionOf(key) ?? '')}: ${AUTONOMY_WHAT[autonomyTo(key, value) as Autonomy]}.`
+    : key === 'knowledge.levels'
+      ? grantSummary(slug, value)
+      : mayShorten(key, value)
+        ? `Keep less for ${slug}: what is older than ${value} is deleted, now and every day from now on (${settingWords(key.replace('retention.', ''))}).`
+        : isRepliesHoldOff(key, value)
+          ? `Let ${slug} send replies on ${connectionName(key.replace(/^replies\.|\.hold$/g, ''))} without waiting for your approval.`
+          : isCoverOn(key, value)
+            ? `Let ${slug} cover for you: when you are late to a meeting it may speak for you there, not only take notes.`
+            : roomVoiceUp(key, value) === 'ask'
+              ? `When ${slug} sits in on a meeting, let it put lines to you for a yes: a line you approve within a minute is said or posted to the meeting, in a pause and within the limits.`
+              : roomVoiceUp(key, value) === 'auto'
+                ? `When ${slug} sits in on a meeting, let it speak to the meeting without asking you: within the limits, in a pause.`
+                : about(protectedChange(key) ?? RAISES[key]?.what ?? 'Change a setting of this receptionist.', slug);
+
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
@@ -284,6 +308,9 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
     'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
+  approvalSummary: byName(setText),
+  // The new value in the person's own view only: an API or MCP answer never repeats it.
+  approvalDetails: ({ value }) => [`New value: ${JSON.stringify(shownValue(value))}`],
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
@@ -292,22 +319,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       isRepliesHoldOff(key, value) ||
       isCoverOn(key, value) ||
       autonomyAsksAPerson(key, value),
-    describe: ({ slug, key, value }) =>
-      autonomyAsksAPerson(key, value)
-        ? `Let ${autonomyConnectionOf(key)} of ${slug} ${AUTONOMY_WHAT[autonomyTo(key, value) as Autonomy]} (${key} ${autonomyTo(key, value)}).`
-        : key === 'knowledge.levels'
-          ? grantSummary(slug, value)
-          : mayShorten(key, value)
-            ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
-            : isRepliesHoldOff(key, value)
-              ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-              : isCoverOn(key, value)
-                ? `Let the receptionist cover for you (${key} cover): when you are late to a meeting it may speak for you there, not only take notes. Receptionist: ${slug}.`
-                : roomVoiceUp(key, value) === 'ask'
-                  ? `Let the assistant sitting in put lines to you for a yes (${key} ask): a line you approve within a minute is said or posted to the meeting, in a pause and within the limits. Receptionist: ${slug}.`
-                  : roomVoiceUp(key, value) === 'auto'
-                    ? `Let the assistant sitting in speak to the meeting without asking you (${key} auto): within the limits, in a pause. Receptionist: ${slug}.`
-                    : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+    describe: setText,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
@@ -356,6 +368,19 @@ const adapterField = z.union([
 
 const adapterInput = z.strictObject({ slug: slugField, capability: capabilityField, adapter: adapterField });
 
+/** What becomes of the data when one service takes the place of another. */
+const REPLACED =
+  'What the one used until now holds stays where it is and is not read any more; everything new goes to the new one.';
+
+const adapterText = ({ slug, capability, adapter }: z.infer<typeof adapterInput>): string => {
+  if (adapter === 'none')
+    return `${slug} goes on without ${capabilityName(capability)}. What is stored now stays where it is and is not read any more.`;
+  const base = `Change ${capabilityName(capability)} of ${slug} to: ${adapterName(adapter)}. ${REPLACED}`;
+  return capability === 'memory' && adapter !== 'memory.builtin'
+    ? `${base} From then on, what it remembers about callers, contacts and account records is stored there, outside Cardea's own database; public knowledge and call records stay in Cardea's.`
+    : base;
+};
+
 /** Chooses the adapter of one capability of one receptionist, or none. */
 export const settingsAdapterOperation: Operation<typeof adapterInput, typeof changeOutput> = {
   name: 'settings.adapter',
@@ -370,16 +395,11 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   mutates: true,
   // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
   refuse: ({ adapter }) => plannedRefusal(adapter),
+  approvalSummary: byName(adapterText),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,
-    describe: ({ slug, capability, adapter }) => {
-      const base = `Change the ${capability} adapter of ${slug} to ${adapter}: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on.`;
-      if (capability === 'memory' && adapter !== 'memory.builtin' && adapter !== 'none') {
-        return `${base} After this swap, new call summaries per contact, contacts, and account records will be stored in ${adapter} (outside Cardea's own database), while public knowledge and call records stay in Cardea's database.`;
-      }
-      return base;
-    },
+    describe: adapterText,
     scriptable: true,
   },
   async handler(ctx, { slug, capability, adapter }) {
@@ -432,6 +452,7 @@ const INSTALL_WORDS: Readonly<Record<string, string>> = {
   'flayr.base_url': 'the Flayr address',
   'sign_up.referrals': 'the referral links on sign-up pages',
   'sign_up.links': 'the sign-up pages',
+  'approvals.wait_minutes': 'how many minutes a change waits for your yes',
 };
 
 /** Sets one install-level setting. */
@@ -451,12 +472,12 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     describe: ({ key, value }) => {
       // Say what is set: an address such as flayr.base_url decides where a key is sent.
       if (key !== 'knowledge_levels')
-        return `Set ${INSTALL_WORDS[key] ?? key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
+        return `Set ${INSTALL_WORDS[key] ?? settingWords(key)} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
       try {
         const labels = catalogue(value).map(
           (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',
         );
-        return 'Set these knowledge levels: ' + labels.join(', ');
+        return `Use these knowledge levels: ${labels.join(', ')}.`;
       } catch {
         return 'Invalid knowledge level definitions.';
       }
@@ -527,7 +548,7 @@ function answersAsked(input: Readonly<Record<string, unknown>>): string {
   if (!answeringEnabled(answers)) return 'it answers no questions';
   const named = (key: string, otherwise: string) =>
     typeof answers[key] === 'string' ? JSON.stringify(answers[key]) : otherwise;
-  return `it answers from ${named(ANSWERS_SOURCES_KEY, 'the kinds it has now, or every kind')}; never-say list: ${named(ANSWERS_NEVER_SAY_KEY, 'as it is now')}`;
+  return `it answers from ${named(ANSWERS_SOURCES_KEY, 'the kinds of facts it uses now, or every kind')}; what it never says: ${named(ANSWERS_NEVER_SAY_KEY, 'as it is now')}`;
 }
 
 /** What a calendar change would let in, as the request says it: which events count, and an address on a private network. */
@@ -551,6 +572,15 @@ const wizardSetup: OperationSetup = {
   input: (answers) => wizardAnswers(answers),
 };
 
+function wizardText({ slug, capability, ...rest }: z.infer<typeof wizardInput>): string {
+  if (capability === 'phone')
+    return `Finish the phone line of ${slug}: this may buy the phone number you asked for in setup, which the phone company charges every month, and sends its calls here.`;
+  if (capability === ANSWERS_SECTION) return `Change what ${slug} answers callers: ${answersAsked(rest)}.`;
+  const adapter = rest.adapter ?? rest[`adapters.${capability}`];
+  const to = typeof adapter === 'string' && adapter !== 'none' ? `: ${adapterName(adapter)}` : '';
+  return `Set up ${capability === undefined ? 'the chosen part' : capabilityName(capability)} of ${slug}${to}. ${REPLACED}${calendarAsked(rest)}`;
+}
+
 /** Reconfigures one capability of one receptionist with that capability's wizard steps, or finishes phone setup. */
 export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
   name: 'settings.wizard',
@@ -565,15 +595,11 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   scopes: ['admin'],
   mutates: true,
   setup: wizardSetup,
+  approvalSummary: byName(wizardText),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.
     required: () => true,
-    describe: ({ slug, capability, ...rest }) =>
-      capability === 'phone'
-        ? `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`
-        : capability === ANSWERS_SECTION
-          ? `Change what ${slug} answers callers: ${answersAsked(rest)}.`
-          : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.${calendarAsked(rest)}`,
+    describe: wizardText,
     // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
     scriptable: ({ capability }) => capability !== 'phone',
   },

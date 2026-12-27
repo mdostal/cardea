@@ -5,6 +5,7 @@ import { markOutreach } from '../../replies/outreach.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const input = z.strictObject({
   slug: slugField,
@@ -44,17 +45,24 @@ export const outreachMark: Operation<typeof input, typeof output> = {
   scopes: ['write'],
   handler: update(true),
 };
+/** The person as a hash: an API or MCP answer never repeats the address it was given. */
+const personCode = (person: string): string => `Address SHA-256 ${createHash('sha256').update(person).digest('hex')}.`;
+
+const unmarkText = ({ slug }: z.infer<typeof input>): string =>
+  `Let ${slug} reply to this person again: they are no longer marked as somebody you are writing to elsewhere. The other checks still apply.`;
+
 export const outreachUnmark: Operation<typeof input, typeof output> = {
   ...change,
   name: 'outreach.unmark',
   description: 'Remove a local outreach mark after terminal approval. Provider checks still apply.',
   scopes: ['admin'],
   class: 'approval_required',
+  approvalSummary: byName(unmarkText),
+  approvalDetails: ({ person }) => [personCode(person)],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, person }) =>
-      `Remove the outreach mark for ${slug} (address SHA-256 ${createHash('sha256').update(person).digest('hex')}) and allow replies if other checks pass.`,
+    describe: (input) => `${unmarkText(input)} ${personCode(input.person)}`,
   },
   handler: update(false),
 };

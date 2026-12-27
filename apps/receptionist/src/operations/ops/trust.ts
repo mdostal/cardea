@@ -7,6 +7,7 @@ import { TRIAGE_ROUTES } from '../../triage/types.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, settingWords } from './plain-words.js';
 
 const desk = z.strictObject({ slug: slugField });
 const key = desk.extend({ route: z.enum(TRIAGE_ROUTES), kind: z.enum(REPLY_KINDS) });
@@ -65,6 +66,9 @@ export const inboundReportOperation: Operation<typeof reportInput, typeof report
   mutates: false,
   handler: (ctx, input) => withDesk(ctx, input, (store) => dailyReport(store, input.day ?? yesterday())),
 };
+const promoteText = ({ slug, route, kind }: z.infer<typeof key>): string =>
+  `Let ${slug} send ${settingWords(kind)} replies to ${settingWords(route)} messages without your approval, on every connection that sorts mail by itself.`;
+
 export const promoteOperation: Operation<typeof key, typeof result> = {
   name: 'trust.promote',
   description:
@@ -76,11 +80,11 @@ export const promoteOperation: Operation<typeof key, typeof result> = {
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: byName(promoteText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, route, kind }) =>
-      `Let ${slug} send ${kind} replies on ${route} without approval on all auto_screen connections?`,
+    describe: promoteText,
   },
   async handler(ctx, input) {
     if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt')

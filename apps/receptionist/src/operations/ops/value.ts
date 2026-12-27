@@ -74,6 +74,7 @@ import {
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 import { callerText, limitField, recordIdField } from './records.js';
 import { connectionField } from './threads.js';
 
@@ -369,20 +370,22 @@ const policyChangeOutput = z.strictObject({
   pending_approval: pendingField.nullable(),
 });
 
+const OUTCOME_WORDS = { operator: 'you', together: 'you and the assistant', assistant: 'the assistant' } as const;
+
 function policySummary(input: z.infer<typeof policyChangeInput>): string {
   const p = input.policy;
   const bands = [...p.bands]
     .sort((a, b) => b.from - a.from)
-    .map((b) => `${b.outcome} from ${b.from}`)
+    .map((b) => `${OUTCOME_WORDS[b.outcome]} from ${b.from} points`)
     .join(', ');
   const n = p.rules.length;
   const limits = [
-    p.limits.per_day === null ? null : `${p.limits.per_day} a day`,
-    p.limits.per_week === null ? null : `${p.limits.per_week} a week`,
-    p.limits.blocks.length === 0 ? null : `${p.limits.blocks.length} block(s)`,
+    p.limits.per_day === null ? null : `at most ${p.limits.per_day} calls of yours a day`,
+    p.limits.per_week === null ? null : `at most ${p.limits.per_week} a week`,
+    p.limits.blocks.length === 0 ? null : `${p.limits.blocks.length} time(s) kept free`,
   ].filter((x) => x !== null);
-  const waits = p.confirm === 'every' ? 'every assignment waits for you' : 'operator calls wait for you';
-  return `Replace value policy revision ${input.base_revision}: ${bands}; ${n} rule${n === 1 ? '' : 's'}; limits ${limits.length === 0 ? 'none' : limits.join(', ')}; ${waits}.`;
+  const waits = p.confirm === 'every' ? 'each one waits for your yes' : 'calls you take wait for your yes';
+  return `Change who takes which request: ${bands}; ${n} rule${n === 1 ? '' : 's'}; ${limits.length === 0 ? 'no limit on your calls' : limits.join(', ')}; ${waits} (in place of rule list ${input.base_revision}).`;
 }
 
 async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policyChangeInput>, why?: string) {
@@ -905,8 +908,19 @@ const autonomySetOutput = z.strictObject({
   next: z.string(),
 });
 
+const KIND_WORDS: Readonly<Record<AutonomyKind, string>> = {
+  [ALL_KINDS]: 'requests of every kind',
+  buy: 'requests to buy',
+  hire: 'requests to hire you',
+  partner: 'requests to partner',
+  advice: 'requests for advice',
+  pitch_to_us: 'sales pitches to you',
+  other: 'other requests',
+  unknown: 'requests it cannot place',
+};
+
 const autonomyLine = (slug: string, kind: AutonomyKind, level: AutonomyLevel) =>
-  `Set value autonomy of ${slug} for ${kind === ALL_KINDS ? 'every kind' : kind} to ${level}: ${AUTONOMY_WHAT[level]}.`;
+  `When ${slug} hands out ${KIND_WORDS[kind]}: ${AUTONOMY_WHAT[level]}.`;
 
 export const valueAutonomySetOperation: Operation<typeof autonomySetInput, typeof autonomySetOutput> = {
   name: 'value.autonomy.set',
@@ -922,6 +936,7 @@ export const valueAutonomySetOperation: Operation<typeof autonomySetInput, typeo
   approvalRequiredWhen: ({ slug, kind, level }, check) =>
     check === undefined ? level !== 'suggest' : isRaise(check.home, slug, kind, level),
   approvalRequiredWhenLabel: 'a level above the one in force for that kind',
+  approvalSummary: byName(({ slug, kind, level }: z.infer<typeof autonomySetInput>) => autonomyLine(slug, kind, level)),
   confirm: {
     // Every level but `suggest` may be a raise; the CLI asks a person before it runs one.
     required: ({ level }) => level !== 'suggest',

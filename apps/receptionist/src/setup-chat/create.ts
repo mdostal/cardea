@@ -9,6 +9,7 @@ import { suggestVoices, voiceProviderFor } from '../assistants/voice-suggest.js'
 import { isApprovalRequired } from '../control/approvals/gate.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import { extendUiSession } from '../home/token.js';
+import { nameInText, voiceCompany } from '../operations/ops/plain-words.js';
 import { receptionistAddOperation } from '../operations/ops/receptionist.js';
 import { NOT_RECORDED, setupRequest } from '../operations/ops/setup.js';
 import { OperationError, RefusedOperationError } from '../operations/registry.js';
@@ -283,7 +284,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
       operation: 'assistants.set',
       slug: null,
       input: { assistant: slugOf(one.id), name: nameOf(one.id), ...wanted, ...voice },
-      summary: `Store assistant ${slugOf(one.id)}, heard as "${nameOf(one.id)}"${wanted.tone === undefined ? '' : `, manner: ${wanted.tone}`}${wanted.bio === undefined ? '' : `, character: ${wanted.bio}`}${voice.voice === undefined ? '' : `, voice: ${voice.voice} (${voice.voice_provider})`}.`,
+      summary: soundsLike(nameOf(one.id), wanted, voice),
     });
   }
 
@@ -298,4 +299,20 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   return (await updateChat(ctx.home, given.id, (chat) => {
     if (allMade(chat.draft, states)) chat.state = 'done';
   })) as SetupChat;
+}
+
+/** `Robin: how it sounds. Voice: Nova, from OpenAI. Manner: "Warm and brief."` */
+function soundsLike(
+  name: string,
+  wanted: { tone?: string | undefined; bio?: string | undefined },
+  voice: { voice?: string | undefined; voice_provider?: string | undefined },
+): string {
+  const parts = [`${nameInText(name)}: how it sounds.`];
+  if (voice.voice !== undefined && voice.voice_provider !== undefined) {
+    const label = `${voice.voice.charAt(0).toUpperCase()}${voice.voice.slice(1)}`;
+    parts.push(`Voice: ${label}, from ${voiceCompany(voice.voice_provider)}.`);
+  }
+  if (wanted.tone !== undefined) parts.push(`Manner: ${JSON.stringify(wanted.tone)}.`);
+  if (wanted.bio !== undefined) parts.push(`About it: ${JSON.stringify(wanted.bio)}.`);
+  return parts.join(' ');
 }

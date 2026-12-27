@@ -159,7 +159,7 @@ describe('PANT-2940 autonomy modes', () => {
     // A move back to less autonomy is no approval over the API: a confirmation of what it does.
     const asked = await api('draft_only');
     expect(asked.statusCode).toBe(409);
-    const confirm = `Let channel.gmail of studio draft replies and hold them; it never sends one (autonomy.channel.gmail draft_only).`;
+    const confirm = 'studio, on Gmail: draft replies and hold them; it never sends one.';
     expect(asked.json()).toMatchObject({ error: { code: 'confirm_required' } });
     const back = await app.inject({
       method: 'POST',

@@ -30,16 +30,18 @@ import { ITEM_IDS } from '../../intake/items.js';
 import type { Interview } from '../../intake/store.js';
 import { ENTRY_BODY_MAX, ENTRY_TITLE_MAX } from '../../knowledge/service.js';
 import { PERSONA_CAPS } from '../../settings/persona.js';
+import { SETUP_HELPER_SLUG } from '../../setup-chat/helper.js';
 import { modelAnswers } from '../../setup-chat/model.js';
 import type { Slug } from '../../store/slug.js';
 import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
+import { type ApprovalCheck, maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
 import { intakeNameField } from './intake-name.js';
 import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
 import { withKnowledge } from './knowledge-access.js';
+import { listed, nameInText } from './plain-words.js';
 import { setupRequest } from './setup.js';
 
 /** The person's own words, or a value written from them. */
@@ -460,6 +462,34 @@ const applyOutput = z.strictObject({
   next: z.string(),
 });
 
+/**
+ * Who is made: `Create Robin for Sample Bikes`. The setup talk is the operator's own, so the names in it are the
+ * operator's. Any other interview was held with somebody else: its names stay out, and the terminal shows them quoted.
+ */
+async function applySummary(input: PlanInput, check?: ApprovalCheck): Promise<string> {
+  const plain = `Create the receptionists drafted in the interview ${input.name}`;
+  if (check === undefined) return plain;
+  let made: IntakePlan['receptionists'];
+  try {
+    const { intakes } = check.services;
+    const interview = await (await intakes?.(check.home, input.slug))?.get(input.name);
+    if (interview === undefined) return plain;
+    const taken = (await check.services.listReceptionists(check.home)).map((row) => row.slug);
+    made = planIntake(interview.checklist, taken, input.edits).receptionists;
+  } catch {
+    // Applying it says what is wrong.
+    return plain;
+  }
+  if (input.slug !== SETUP_HELPER_SLUG)
+    return `Create ${made.length} receptionist${made.length === 1 ? '' : 's'} drafted in the interview ${input.name}`;
+  const each = made.map(({ assistant, brand }) =>
+    assistant === undefined
+      ? `a receptionist for ${nameInText(brand)}`
+      : `${nameInText(assistant)} for ${nameInText(brand)}`,
+  );
+  return `Create ${listed(each)}`;
+}
+
 export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutput> = {
   name: 'intake.apply',
   description:
@@ -472,9 +502,10 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: applySummary,
   confirm: {
     required: () => true,
-    describe: ({ slug, name }) => `Create the receptionists of the setup interview ${name} of ${slug}`,
+    describe: ({ slug, name }) => `Create the receptionists drafted in the interview ${name} with ${slug}`,
     preview: async (ctx, input) => planText((await planOf(ctx, input)).plan),
     scriptable: false,
   },

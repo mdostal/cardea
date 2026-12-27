@@ -164,7 +164,8 @@ describe('S13.16 desk rules: propose on every surface, approve with the terminal
       expect(shown.pending).toEqual([
         {
           id,
-          summary: 'Replace desk rules revision 0 with 2 rules and the default front.',
+          summary:
+            'Change who gets which message: 2 rules, and everything else goes to Front desk (in place of rule list 0).',
           expires_at: expect.any(String),
         },
       ]);

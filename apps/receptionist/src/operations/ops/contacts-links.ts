@@ -15,6 +15,7 @@ import type { ChangeBy, ContactLinksServices, Operation, OperationContext } from
 import { channelAdapterField } from './channels.js';
 import { emailField, phoneField } from './contacts.js';
 import { slugField } from './fields.js';
+import { adapterName, byName } from './plain-words.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
@@ -64,6 +65,9 @@ const changeOutput = z.strictObject({
   next: z.string(),
 });
 
+const linkText = ({ slug, phone, email, channel, external_id }: z.infer<typeof linkInput>): string =>
+  `For ${slug}, treat the account ${JSON.stringify(external_id)} on ${adapterName(channel)} and ${phone ?? email} as the same person. ${HISTORY_OF_LINK}`;
+
 /** Makes an account on a text channel and a phone (or email) contact one contact. */
 export const contactsIdentitiesLinkOperation: Operation<typeof linkInput, typeof changeOutput> = {
   name: 'contacts.identities.link',
@@ -76,10 +80,10 @@ export const contactsIdentitiesLinkOperation: Operation<typeof linkInput, typeof
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(linkText),
   confirm: {
     required: () => true,
-    describe: ({ slug, phone, email, channel, external_id }) =>
-      `Make the account ${JSON.stringify(external_id)} on ${channel} and ${phone ?? email} one contact of ${slug}. ${HISTORY_OF_LINK}`,
+    describe: linkText,
     scriptable: false,
   },
   async handler(ctx, { slug, phone, email, channel, external_id }) {

@@ -60,7 +60,7 @@ describe('R0.15 settings: protected recording changes (B5.27)', () => {
     expect((await set('recording.audio_default', 'false')).code).toBe(0);
     expect((await set('recording.per_call_override', 'false')).code).toBe(0);
     expect((await set('recording.audio_default', 'unset')).code).toBe(0);
-    expect(asked[0]).toBe('Change how calls on this receptionist are recorded or announced. Receptionist: studio.');
+    expect(asked[0]).toBe('Change how calls with studio are recorded or announced.');
     expect(await recording(h)).toEqual({ audio_default: null, per_call_override: false, announce: true });
 
     const row = (setting_key: string, from_value: string, to_value: string) => ({

@@ -72,7 +72,11 @@ describe('S11.11 a move asked for over the API or MCP', () => {
         : JSON.parse((await mcp.callTool('where.move', input)).content[0]?.text ?? '{}');
     const { id } = body.data.pending_approval;
     expect(await approvals.list()).toMatchObject([
-      { id, operation: 'where.move', summary: expect.stringContaining(`receptionist studio to ${SERVER}`) },
+      {
+        id,
+        operation: 'where.move',
+        summary: expect.stringContaining(`Move Example Studio to the computer ${SERVER}`),
+      },
     ]);
 
     // Nothing reached the server, and nothing ran here beyond what setup did before the call.
