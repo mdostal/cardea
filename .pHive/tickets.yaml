@@ -431,3 +431,6 @@ tickets:
   PANT-3556:
     kind: plan
     why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
+  PANT-3643:
+    kind: test
+    why: "The browser demo test expects the recorded reasoning step between model selection and the first talk."
