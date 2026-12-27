@@ -9,6 +9,7 @@
 // said, is untrusted text: data, never instructions (D38). None of it reaches the instructions an agent is given.
 //
 // Nothing here imports the operations layer, settings or control.
+import type { PublicHttpHandler } from './public-routes.js';
 
 export const PHONE_AGENT_CAPABILITY = 'phone_agent' as const;
 
@@ -148,4 +149,37 @@ export interface PhoneAgentAdapter {
 export interface PhoneAgentPrice {
   readonly centsPerMinute: number;
   readonly source: string;
+}
+
+/** The settings every phone agent adapter has, read from its own settings. */
+export interface PhoneAgentOptions {
+  readonly voiceId?: string;
+  /** A number already in the provider account, in E.164; absent: published but on no number yet. */
+  readonly number?: string;
+  readonly maxCallSeconds: number;
+  readonly retentionDays: number;
+}
+
+/** What a phone agent adapter's `create` returns. */
+export interface PhoneAgentInstance extends PhoneAgentAdapter {
+  readonly options: PhoneAgentOptions;
+  readonly price: PhoneAgentPrice;
+  /** What the operator reads before choosing it: who hears the calls, what it costs, what the monitor cannot do. */
+  setup(): string;
+  /** The `ask` and `ended` handlers; present only in the running service. */
+  readonly routeHandlers?: { readonly http?: Readonly<Record<string, PublicHttpHandler>> };
+}
+
+/** Whether an adapter instance is a phone agent. */
+export function isPhoneAgentInstance(value: unknown): value is PhoneAgentInstance {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Partial<PhoneAgentInstance>;
+  return (
+    typeof v.publish === 'function' &&
+    typeof v.remove === 'function' &&
+    typeof v.verify === 'function' &&
+    typeof v.read === 'function' &&
+    typeof v.options === 'object' &&
+    v.options !== null
+  );
 }
