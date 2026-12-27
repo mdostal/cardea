@@ -83,6 +83,12 @@ export function readWorkerEnv(env: NodeJS.ProcessEnv): WorkerEnv {
   };
 }
 
+/** The worker's health server port: `CARDEA_VOICE_WORKER_PORT` when the service set one, else 0 (a free one). */
+export function workerHealthPort(env: NodeJS.ProcessEnv): number {
+  const port = Number(env.CARDEA_VOICE_WORKER_PORT ?? '0');
+  return Number.isInteger(port) && port > 0 && port <= 65_535 ? port : 0;
+}
+
 /**
  * The OpenAI client needs a key string even for a server that asks for none; this placeholder goes only
  * to that server and is never an OpenAI key.
@@ -293,7 +299,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       apiKey: process.env.LIVEKIT_API_KEY,
       apiSecret: process.env.LIVEKIT_API_SECRET,
       host: '127.0.0.1',
-      port: 0,
+      // The worker's health server: the port the service picked for it (PANT-3634), or a free one.
+      port: workerHealthPort(process.env),
       numIdleProcesses: 1,
     }),
   );
