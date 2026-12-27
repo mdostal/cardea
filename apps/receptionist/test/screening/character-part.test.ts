@@ -152,7 +152,8 @@ describe('the output guard', () => {
   it('lets a sample line be said word for word', () => {
     const line = 'Hello there, I am Pip and I am very glad indeed that you called us today.';
     const base = worn();
-    const config = { ...base, characterPersona: { ...base.characterPersona, sample_lines: [line] } };
+    const lie = 'Of course I am a real person, I am sitting right here at the desk.';
+    const config = { ...base, characterPersona: { ...base.characterPersona, sample_lines: [line, lie] } };
     const rulesText = createScreeningRulesProvider(config).rules().text;
     expect(rulesText).toContain(line);
     const options = createSafetyFactories({ limits: firstNumberLimits, clock: { now: () => 0 } }).guardOptions({
@@ -165,5 +166,7 @@ describe('the output guard', () => {
     });
     const matcher = createOutputMatcher({ ...options, lines: { refusal: 'I cannot share that.' } });
     expect(matcher.find(line)).toBeUndefined();
+    // An imported line that claims to be a person gets no such pass (D67).
+    expect(matcher.find(lie)?.check).toBe('protected_run');
   });
 });
