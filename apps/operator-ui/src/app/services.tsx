@@ -6,7 +6,12 @@ import type { EventStreamHandle, EventStreamOptions } from '../api/events';
 import type { PersonClient } from '../api/person';
 import type { Session } from '../api/session';
 
-export type OpenStream = (options: Omit<EventStreamOptions, 'auth'>) => EventStreamHandle;
+export type OpenStream = (
+  options: Omit<EventStreamOptions, 'auth'> & {
+    /** The alerts screen: one tab of the browser keeps its stream open while hidden (PANT-3650). */
+    keepsAlerts?: boolean;
+  },
+) => EventStreamHandle;
 
 export interface Services {
   /** The first screen for an empty install. The offline demo has only the step-by-step wizard. */

@@ -14,6 +14,7 @@ import { receptionistAddOperation } from '../../src/operations/ops/receptionist.
 import { migrate } from '../../src/store/migrate.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../src/store/system-store.js';
+import { CALENDAR_ON_THE_PAGE } from '../../src/wizard/setup.js';
 import { type FakeCalendarServer, startFakeCalendarServer } from '../support/fake-calendar.js';
 import { DESK, FEED_FIELD } from './calendar-support.js';
 import { plainAnswers, request, type SetupHome, secretsEnv, setupHome } from './setup-support.js';
@@ -110,14 +111,16 @@ it('a refused calendar leaves no trace of its link', async () => {
   expect(readFileSync(join(h.home, INSTANCE_DB)).includes(LINK)).toBe(false);
 });
 
-it('a calendar whose link was left empty does not stop the receptionist: it is set up at the terminal', async () => {
+it('a calendar whose link was left empty does not stop the receptionist: the page says where to connect it', async () => {
   const output = await addFromBrowser('');
   expect(output.slug).toBe(SLUG);
   expect((await h.rows()).map((row) => row.slug)).toContain(SLUG);
   expect(await calendarOf()).toBeNull();
   // No approval: approving asks for nothing, so it could not set the calendar up.
   expect(output.calendar_approval).toBeUndefined();
-  expect(output.calendar_notes).toEqual([expect.stringContaining(`cardea settings wizard ${SLUG} calendar`)]);
+  // Read on the page: it names the Calendar page, never a command (PANT-3649).
+  expect(output.calendar_notes).toEqual([expect.stringContaining(CALENDAR_ON_THE_PAGE)]);
+  expect(JSON.stringify(output.calendar_notes)).not.toContain('cardea ');
   const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
   expect(await approvals.list()).toEqual([]);
   expect(await registryRows('select * from approval_secrets')).toEqual([]);

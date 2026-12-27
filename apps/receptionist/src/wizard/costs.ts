@@ -103,7 +103,10 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
     if (live !== undefined) {
       parts.push({ name: 'speech', amount: minutes * live.minute });
       billedBy(live.name);
-    } else if (runtime !== undefined && runtime !== 'voice_runtime.carrier_speech') {
+    } else if (
+      (runtime !== undefined && runtime !== 'voice_runtime.carrier_speech') ||
+      (!price.speechIncluded && answers['adapters.stt'] === 'stt.google')
+    ) {
       unknown.push('the speech');
     } else if (!price.speechIncluded) {
       parts.push({ name: 'speech', amount: minutes * (DEEPGRAM_PRICE.listenMinute + DEEPGRAM_PRICE.speakMinute) });

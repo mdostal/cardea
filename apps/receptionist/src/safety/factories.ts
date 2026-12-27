@@ -25,7 +25,13 @@ import {
 import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
 import type { ScreeningConfig } from '../contracts/index.js';
 import { personAnswerOf } from '../screening/config.js';
-import { createScreeningPolicy, deskSectionOf, speechRulesText, standingOfferLine } from '../screening/index.js';
+import {
+  createScreeningPolicy,
+  deskSectionOf,
+  mannerSayables,
+  speechRulesText,
+  standingOfferLine,
+} from '../screening/index.js';
 
 export interface SafetyDeps {
   limits: ConversationLimits;
@@ -115,6 +121,8 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...config.operatorSegments,
         // The answer to "are you a real person?" is written into the rules to be said word for word (PANT-3621).
         personAnswerOf(config),
+        // A character's catchphrases and example answers are its own words (PANT-3656): eight of them in a row leak nothing.
+        ...mannerSayables(config.characterPersona?.manner),
         // What it offers when asked what it can do is meant to be said (PANT-3003), as any protected form of the
         // rules lists it: with nobody to put a caller through to, other offers stand side by side (PANT-3640).
         ...protectedTexts.map(deskSectionOf).filter((section) => section !== ''),

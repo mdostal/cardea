@@ -6,6 +6,7 @@
 // is the recommended one.
 import type { FormEvent } from 'react';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
@@ -32,6 +33,24 @@ export interface StepFormProps {
   onReview?: () => void;
   onBack?: () => void;
   busy?: boolean;
+}
+
+/**
+ * A help line that sends a person to a terminal (PANT-3649): one with a `cardea` command, or one that says a
+ * change is made at a terminal. The recording paths' "Typing at the terminal" names a channel, not a step to take.
+ */
+const TERMINAL_LINE = /`?\bcardea [a-z]|(?<!Typing )\b(?:at|in) (?:the|a|this) terminal\b/i;
+
+/**
+ * A step's help split for the page: the lines a person reads, and the lines kept closed under "At a terminal".
+ * The same help reads in full at the terminal; on the page those lines are what no page does yet, or what is
+ * decided at a terminal on purpose (D41), listed in `docs/operator-ui.md`.
+ */
+export function pageHelp(text: string): { page: string; terminal: string[] } {
+  const page: string[] = [];
+  const terminal: string[] = [];
+  for (const line of text.split('\n')) (TERMINAL_LINE.test(line) ? terminal : page).push(line);
+  return { page: page.join('\n'), terminal };
 }
 
 /** Unwrap terminal prose; a line that ends a sentence stays a line of its own, as do paragraphs and lists. */
@@ -74,7 +93,9 @@ export function StepForm({
   const skipText = capitalized(skipLabels?.yes) ?? 'Skip for now';
   const goText = step.skipField ? (capitalized(skipLabels?.no) ?? 'Set up now') : 'Next';
   // With a stack list, the help's first line introduces it; the rest is the same list as text.
-  const help = step.stack ? step.help?.split('\n')[0] : step.help;
+  const fullHelp = step.stack ? step.help?.split('\n')[0] : step.help;
+  // Unwrapped first, so a sentence broken over two lines moves as one.
+  const { page: help, terminal: terminalHelp } = pageHelp(browserHelp(fullHelp ?? '', answers.slug));
   // On "How it is built" the recommended set is the primary button and what Enter takes; choosing each
   // piece is the expert path (PANT-3162, walkthrough #12).
   const recommendedFirst = step.stack !== undefined && step.skipField !== undefined;
@@ -91,8 +112,17 @@ export function StepForm({
       <h2 id="step-title">{step.title}</h2>
       {help ? (
         <p className="step-help">
-          <WithLinks text={browserHelp(help, answers.slug)} />
+          <WithLinks text={help} />
         </p>
+      ) : null}
+      {terminalHelp.length > 0 ? (
+        <AtATerminal className="step-help">
+          {terminalHelp.map((line) => (
+            <p key={line} className="small">
+              {line}
+            </p>
+          ))}
+        </AtATerminal>
       ) : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.grid ? <PickGrid step={step} answers={answers} onChange={onChange} problemOf={problemOf} /> : null}

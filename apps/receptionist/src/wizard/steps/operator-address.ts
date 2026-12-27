@@ -48,13 +48,17 @@ export async function settleAddress(
           surface: by.via,
         }),
       );
+      // The finished page shows this note as the approval itself, approved in place (PANT-3649).
       return [`Your phone needs terminal approval. Run cardea approve ${pending.id}.`];
     }
     if (!service) throw new Error('Operator address setup is unavailable.');
     return (await service.set(home, input, { via: 'cli' })).lines;
   } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
     return [
-      `Your phone was not set up. ${error instanceof Error ? error.message : String(error)} Retry with cardea operator-address set --provider ${provider}${provider === 'own_url' ? ' --url <address>' : ''}.`,
+      by.onPage === true
+        ? `Your phone was not set up. ${why} Set it up later under Settings, Where it runs.`
+        : `Your phone was not set up. ${why} Retry with cardea operator-address set --provider ${provider}${provider === 'own_url' ? ' --url <address>' : ''}.`,
     ];
   }
 }

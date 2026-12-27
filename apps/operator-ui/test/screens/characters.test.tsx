@@ -238,3 +238,48 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
   expect(calls).toContainEqual({ name: 'assistants.face', input: { assistant: 'ada', face: '2d' } });
   expect(picture.checked).toBe(false);
 });
+
+it("PANT-3656: a face's page shows the manner that came with it, as text to read", async () => {
+  const base = handlers();
+  const { client } = createFakeClient({
+    ...base,
+    'character.show': ({ slug }) => ({
+      kind: 'done',
+      // As the listener answers: every word is under `untrusted`, and the lists it was taken from are empty.
+      data: { ...show(slug), manner: { traits: [], catchphrases: [], examples: [{}] } },
+      untrusted: {
+        name: operator(`${slug} character`),
+        'manner.traits[0]': operator('curious'),
+        'manner.traits[1]': operator('<b>tidy</b>'),
+        'manner.humor': operator('Dry jokes about rubber ducks.'),
+        'manner.treats_people': operator('Like an old neighbour.'),
+        'manner.catchphrases[0]': operator('Quack on, my friend!'),
+        'manner.examples[0].said': operator('Are you busy?'),
+        'manner.examples[0].answer': operator('Only counting ducks.'),
+      },
+    }),
+  });
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+  const manner = await screen.findByRole('region', { name: 'Manner' });
+  for (const text of [
+    'curious',
+    '<b>tidy</b>',
+    'Dry jokes about rubber ducks.',
+    'Like an old neighbour.',
+    'Quack on, my friend!',
+    'Are you busy?',
+    'Only counting ducks.',
+  ])
+    expect(within(manner).getByText(text)).toBeTruthy();
+  expect(manner.querySelector('b')).toBeNull();
+  // Only to read: nothing here changes it.
+  expect(within(manner).queryAllByRole('button')).toEqual([]);
+  expect(within(manner).queryAllByRole('textbox')).toEqual([]);
+});
+
+it('PANT-3656: a face without a manner has no manner part', async () => {
+  const { client } = createFakeClient(handlers());
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+  await screen.findByRole('region', { name: 'Personality and look' });
+  expect(screen.queryByRole('region', { name: 'Manner' })).toBeNull();
+});

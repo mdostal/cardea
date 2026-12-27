@@ -1,11 +1,12 @@
 // The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
-// page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
+// page that says it is ready, names the pages an operator needs next (the commands sit closed under "At a terminal", PANT-3649), and offers to talk to it at once
 // (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
 import { ApartList } from '../screens/WhatItDoes';
@@ -194,9 +195,10 @@ export function Finished({
             {otherKeys.map((key) => (
               <li key={key.command}>
                 {key.adapter === '' ? (
-                  <p className="small">
-                    At a terminal on the machine that runs Cardea: <code>{key.command}</code>
-                  </p>
+                  <>
+                    <p className="small">This key cannot be given on this page yet.</p>
+                    <AtATerminal command={key.command} />
+                  </>
                 ) : (
                   <AdapterKeyForm
                     receptionist={key.slug ?? slug}
@@ -269,17 +271,19 @@ export function Finished({
         sets who always gets through, who never does, what sellers hear and how calls reach you. It starts with sensible
         defaults.
       </p>
-      <h3>Useful commands</h3>
-      <p>
-        For a terminal on this computer. <code>{slug}</code> is the short name to use.
-      </p>
-      <ul className="finished-commands" aria-label="Commands">
-        {finishedCommands(slug, browserVoice, next).map((entry) => (
-          <li key={entry.command}>
-            <code>{entry.command}</code> <span className="muted">{entry.what}</span>
-          </li>
-        ))}
-      </ul>
+      <p>Call it from this page. Any setting can be changed later on the Settings page.</p>
+      <AtATerminal>
+        <p className="small muted">
+          The same on this computer, for whoever prefers it. <code>{slug}</code> is the short name to use.
+        </p>
+        <ul className="finished-commands" aria-label="Commands">
+          {finishedCommands(slug, browserVoice, next).map((entry) => (
+            <li key={entry.command}>
+              <code>{entry.command}</code> <span className="muted">{entry.what}</span>
+            </li>
+          ))}
+        </ul>
+      </AtATerminal>
       {notes.map((note) => {
         const waits = WAITS.exec(note)?.[1];
         return waits === undefined ? (

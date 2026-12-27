@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { createOperationsClient } from './api/client';
 import { openEventStream } from './api/events';
 import { createPersonClient } from './api/person';
-import { createBrowserSession, createMemorySession, onThisComputer, type Session } from './api/session';
+import { completeHere, createBrowserSession, createMemorySession, onThisComputer, type Session } from './api/session';
+import { shareStreams } from './api/shared-stream';
 import { App } from './app/App';
 import { createReachability } from './app/reachability';
 import { registerServiceWorker } from './app/service-worker';
@@ -35,7 +36,7 @@ const services: Services = {
   session,
   client: createOperationsClient({ session, onNetworkError: () => void reachability.check() }),
   person: createPersonClient({ session, onNetworkError: () => void reachability.check() }),
-  openStream: (options) => openEventStream({ ...options, auth: session }),
+  openStream: shareStreams((options) => openEventStream({ ...options, auth: session })),
 };
 
 captureInstallPrompt();
@@ -44,15 +45,13 @@ applyTheme(savedTheme());
 if (import.meta.env.PROD) registerServiceWorker(base);
 
 const root = document.getElementById('root');
+const here = onThisComputer(window.location.hostname);
+const token = session.token();
+if (import.meta.env.PROD && here && token !== null) await completeHere(token);
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App
-        services={services}
-        base={base}
-        reachability={reachability}
-        thisComputer={onThisComputer(window.location.hostname)}
-      />
+      <App services={services} base={base} reachability={reachability} thisComputer={here} />
     </StrictMode>,
   );
 }

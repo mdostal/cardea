@@ -228,6 +228,9 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   await page.locator(`[data-approval-id="${approvalId}"][aria-current="true"]`).waitFor();
   await session.detach();
 
+  // The operator chose to be asked in the app (PANT-3653); without that the phone rings.
+  const ring = await phone.h.run(['settings', 'set', SLUG, 'handover.ring', 'app']);
+  expect(ring.exitCode, ring.err).toBe(0);
   // A caller asks for the operator. The handover push goes out and nobody opens it.
   const wait = await phone.h.run(['settings', 'set', SLUG, 'handover.wait_seconds', String(WAIT_SECONDS)]);
   expect(wait.exitCode, wait.err).toBe(0);

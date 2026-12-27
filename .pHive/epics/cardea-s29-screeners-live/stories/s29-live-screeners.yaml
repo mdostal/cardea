@@ -1,0 +1,73 @@
+id: s29-live-screeners
+epic: cardea-s29-screeners-live
+title: "Both assistants screen the real line, proved by six calls"
+status: pending
+ticket: PANT-3655
+complexity: medium
+methodology: bdd
+depends_on: ["s29-line-stays-up", "s29-put-through"]
+description: |
+  A run sheet done through the page on the operator's own install, then six calls from a second phone. Nothing here is code, except a check that says beforehand what would stop a call.
+acceptance_criteria:
+- "Given the screening role, then both assistants are allowed on it with an even split, approved by the operator, and a caller keeps the one they met."
+- "Given a number and recording set to audio on a line that cannot announce it, when the page shows the number, then it says that calls would get a busy signal and how to change it."
+- "Given six calls from a second phone (taken, declined, unanswered, voicemail, withheld number, after a restart), then each ends as the run sheet says, and what differed has a ticket."
+- "Given both assistants, then each gives its own name in its own voice on the phone."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: docs/phone.md
+    purpose: "what the operator reads about the phone"
+  - path: docs/live-checks.yaml
+    purpose: "where a live check is recorded"
+  - path: apps/operator-ui/src/screens/PhoneNumbers.tsx
+    purpose: "the page of the number"
+files_to_modify:
+- file: docs/phone.md
+  change: "what the operator reads about the phone"
+- file: docs/live-checks.yaml
+  change: "where a live check is recorded"
+- file: apps/operator-ui/src/screens/PhoneNumbers.tsx
+  change: "the page of the number"
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-live-screeners with."
+risks:
+- severity: high
+  description: "The computer sleeps or loses its network in the day."
+  mitigation: "Kept awake, no update in calling hours, and the operator is told that a server is the lasting answer."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

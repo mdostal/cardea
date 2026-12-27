@@ -1329,6 +1329,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     } catch (error) {
       throw bindError(error);
     }
+    /** The calls live now, of every receptionist of the home, also one the browser made after the start. */
+    const callsNow = async (): Promise<number> => {
+      const registry = await openSystemStore(home);
+      let slugs: string[];
+      try {
+        slugs = (await registry.listReceptionists()).map((row) => row.slug);
+      } finally {
+        await registry.close();
+      }
+      let calls = 0;
+      for (const slug of slugs) calls += (await live.services.liveCalls(home, slug as Slug)).list().length;
+      return calls;
+    };
     try {
       const hooks = [...(opts.hooks ?? startHooks)];
       const settings = mechanism.stored;
@@ -1364,6 +1377,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(bindingStore === undefined ? {} : { bindings: createRouteBindings(bindingStore) }),
           ...(runtime === undefined ? {} : { runtime }),
           ...(bindingStore === undefined ? {} : { install: installSettingsOf(bindingStore) }),
+          liveCalls: callsNow,
         },
         (name, error) => logger.warn({ err: error, hook: name }, 'start hook failed to stop'),
       );
@@ -1379,19 +1393,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         : watchNewInstall({
             home,
             running: version,
-            async live() {
-              // Every receptionist of the home, also one the browser made after the start.
-              const registry = await openSystemStore(home);
-              let slugs: string[];
-              try {
-                slugs = (await registry.listReceptionists()).map((row) => row.slug);
-              } finally {
-                await registry.close();
-              }
-              let calls = 0;
-              for (const slug of slugs) calls += (await live.services.liveCalls(home, slug as Slug)).list().length;
-              return { calls, meetings: (await meetingFacts(home, Date.now())).meetingsInProgress };
-            },
+            live: async () => ({
+              calls: await callsNow(),
+              meetings: (await meetingFacts(home, Date.now())).meetingsInProgress,
+            }),
             restart: restartForUpdate,
             warn: (message, error) => logger.warn({ err: error }, message),
           });

@@ -10,6 +10,7 @@ import type { RolePairing, VoiceProvider } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Loading } from '../components/Loading';
@@ -101,8 +102,9 @@ export function Customize({ assistant }: { assistant: string }) {
   if (!role) return <EmptyState title="No receptionist">Set one up first, then come back.</EmptyState>;
   if (!row.stored) {
     return (
-      <EmptyState title="This one is changed at the terminal">
-        Part of what is stored for it is too long to show here: <code>cardea assistants set {assistant}</code>
+      <EmptyState title="Too long to change here">
+        Part of what is stored for it is too long to show here, so no page changes it yet.
+        <AtATerminal command={`cardea assistants set ${assistant}`} />
       </EmptyState>
     );
   }

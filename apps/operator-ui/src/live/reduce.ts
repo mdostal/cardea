@@ -174,7 +174,7 @@ export interface SessionView {
   /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
   lengthEndsAt: number | null;
   /** Where a live handover to a paired device stands (s12-push); null when none was asked for. */
-  handover: 'waiting' | 'taken' | 'message_taken' | 'ended' | null;
+  handover: 'waiting' | 'taken' | 'phone' | 'message_taken' | 'ended' | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
   outcome: Outcome | null;
@@ -406,7 +406,13 @@ function apply(view: SessionView, event: StreamEvent) {
     }
     case 'handover.state': {
       const state = str(data.state);
-      if (state === 'waiting' || state === 'taken' || state === 'message_taken' || state === 'ended')
+      if (
+        state === 'waiting' ||
+        state === 'taken' ||
+        state === 'phone' ||
+        state === 'message_taken' ||
+        state === 'ended'
+      )
         view.handover = state;
       return;
     }

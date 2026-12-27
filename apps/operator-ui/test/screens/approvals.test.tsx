@@ -152,7 +152,10 @@ describe('UI.82 deciding a change (PANT-3397)', () => {
     const look = async () => ({ summary: 'Rotate', details: [], terminal_only: true });
     const view = renderApp({ path: '/approvals', services: fakeServices({ client, person: { look } }) });
     expect((await screen.findByTestId('approve-command')).textContent).toBe('cardea approve apr-0004');
-    expect(await screen.findByText(/^At a terminal on the machine/)).toBeTruthy();
+    expect(
+      await screen.findByText('This change is decided at a terminal on purpose, so no page approves it.'),
+    ).toBeTruthy();
+    expect(screen.getByText('At a terminal').closest('details')?.open).toBe(false);
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Copy the command' }));
     expect(await navigator.clipboard.readText()).toBe('cardea approve apr-0004');

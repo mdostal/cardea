@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import type { MeetingRecord, MeetingRow, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
@@ -16,7 +17,19 @@ import { MeetingCompanion } from './MeetingCompanion';
 import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
-import { fixText, platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
+import {
+  fixCommand,
+  fixText,
+  platformText,
+  READY_AT_A_TERMINAL,
+  READY_PLACES,
+  reasonText,
+  refusal,
+  stateText,
+  stillRunning,
+  timeLeft,
+  wayText,
+} from './text';
 
 /** What can be pressed on a meeting; the screen does it. */
 export type MeetingAct = 'release' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
@@ -154,13 +167,17 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           {fix}
         </p>
       ) : null}
+      {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
       {meeting.missing !== undefined && meeting.missing.length > 0 ? (
         <div className="small" data-missing>
           <p>The receptionist is not ready for it:</p>
           <ul>
             {meeting.missing.map(({ piece, says, fix: command }) => (
               <li key={piece}>
-                {says} {command}
+                {says} {READY_PLACES[piece] ?? ''}
+                {READY_AT_A_TERMINAL.has(piece) || !Object.hasOwn(READY_PLACES, piece) ? (
+                  <AtATerminal command={command.replace(/^Run /, '').replace(/\.$/, '')} />
+                ) : null}
               </li>
             ))}
           </ul>

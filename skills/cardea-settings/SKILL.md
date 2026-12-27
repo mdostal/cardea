@@ -28,7 +28,13 @@ Changing needs `cardea mcp --scope write`. Choosing another provider needs `--sc
 { "tool": "settings.set", "arguments": { "slug": "studio", "key": "handover.wait_seconds", "value": "45" } }
 ```
 
-That is how long a caller who asks for the operator waits before a message is taken.
+That is how long a signed-in browser is asked for the operator before the phone rings or a message is taken.
+
+```json
+{ "tool": "settings.set", "arguments": { "slug": "studio", "key": "handover.ring", "value": "app_then_phone" } }
+```
+
+That is where a caller is put through: `phone` (the default), `app` or `app_then_phone`.
 
 ```json
 { "tool": "room_sound.set", "arguments": { "slug": "studio", "choice": "office", "level": -36 } }

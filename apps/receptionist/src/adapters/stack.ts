@@ -159,6 +159,8 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
     'Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait.',
   'stt.deepgram':
     'Cost: billed per minute heard. Good at: quick, accurate listening on phone audio, many languages; Plivo lines.',
+  'stt.google':
+    'Cost: billed by Google for the audio heard. Good at: one Google key for everything, many languages; Plivo lines.',
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
   'tts.elevenlabs':

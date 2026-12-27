@@ -22,7 +22,7 @@ Speech is counted under the adapter that did the work, which is not always the v
 | Path | `stt` | `tts` |
 | --- | --- | --- |
 | Twilio number, carrier speech | `channel.phone-twilio` (Twilio hears and speaks) | `channel.phone-twilio` |
-| Plivo number, carrier speech | `channel.phone-plivo` (Deepgram, through the channel) | the receptionist's TTS adapter when it gives WAV, otherwise `channel.phone-plivo` (Deepgram) |
+| Plivo number, carrier speech | `stt.google` when it is chosen, otherwise `channel.phone-plivo` (Deepgram, through the channel) | the receptionist's TTS adapter when it gives WAV, otherwise `channel.phone-plivo` (Deepgram) |
 | Plivo number, Gemini Live | none: the model hears the caller, and its own speech is in its tokens | the receptionist's TTS adapter when it gives WAV, otherwise `channel.phone-plivo`; only the fixed lines (the opening line, refusals, function lines, the operator's lines) |
 | Meeting, hosted bot (`channel.meet-hosted`) | `channel.meet-hosted` | the receptionist's TTS adapter, otherwise `channel.meet-hosted` |
 | Meeting, Google Meet in Chrome (`channel.meet-browser`) | `channel.meet-browser` (Meet's captions) | the receptionist's TTS adapter, otherwise `channel.meet-browser` |

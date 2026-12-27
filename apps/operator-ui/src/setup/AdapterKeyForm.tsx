@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useId, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { AdapterKeys, KeyField } from '../api/person';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 
@@ -110,19 +111,15 @@ export function AdapterKeyForm({ receptionist, adapter, command, onStored }: Ada
     }
   };
 
-  const terminal =
-    command === undefined ? null : (
-      <p className="small muted">
-        Or at a terminal on the machine that runs Cardea: <code>{command}</code>
-      </p>
-    );
+  const terminal = command === undefined ? null : <AtATerminal command={command} />;
   if (found === undefined) return <p className="muted">Looking up the key...</p>;
   if (found === null && command === undefined) return <p className="small">The key cannot be given on this page.</p>;
   if (found === null) {
     return (
-      <p className="small">
-        At a terminal on the machine that runs Cardea: <code>{command}</code>
-      </p>
+      <>
+        <p className="small">The key cannot be given on this page yet.</p>
+        <AtATerminal command={command} />
+      </>
     );
   }
   if (stored !== null) return <StatusLine tone="ok">{`${found.title}: ${stored}`}</StatusLine>;

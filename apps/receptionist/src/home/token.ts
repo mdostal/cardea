@@ -372,6 +372,36 @@ export function extendWholeSessions(home: HomePath, id: string, slugs: readonly 
 }
 
 /**
+ * After a receptionist was made, on whatever surface (PANT-3650): every session that reached all of `before` reaches
+ * `made` too. One paired for some receptionists still sees only those. `aside` counts for nobody (the setup helper).
+ */
+export function extendWholeInstall(home: HomePath, before: readonly string[], made: string, aside: string): void {
+  const whole = before.filter((slug) => slug !== aside);
+  if (whole.length === 0) return;
+  withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const behind = sessions.filter(
+      ({ receptionists }) => !receptionists.includes(made) && whole.every((slug) => receptionists.includes(slug)),
+    );
+    if (behind.length === 0) return;
+    for (const session of behind) session.receptionists = [...session.receptionists, made];
+    storeUiSessions(home, sessions);
+  });
+}
+
+/** Gives the session `id` every one of `slugs`; true when it lacked one. The caller decides whether it may (this computer). */
+export function completeUiSession(home: HomePath, id: string, slugs: readonly string[]): boolean {
+  return withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const session = sessions.find((s) => s.id === id);
+    if (session === undefined || slugs.every((slug) => session.receptionists.includes(slug))) return false;
+    session.receptionists = [...new Set([...session.receptionists, ...slugs])];
+    storeUiSessions(home, sessions);
+    return true;
+  });
+}
+
+/**
  * Removes the record `id`, and with it its push subscription, in one write; true when there was a
  * live one. Expired records are dropped in the same write. A running service refuses its token on
  * the next request.

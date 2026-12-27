@@ -165,6 +165,13 @@ const PIECES: readonly Piece[] = [
         privacy: 'Deepgram hears the caller.',
         here: false,
       },
+      {
+        adapter: 'stt.google',
+        title: 'Google',
+        cost: 'Billed by the audio heard, on your Google key.',
+        privacy: 'Google hears the caller.',
+        here: false,
+      },
     ],
   },
 ];

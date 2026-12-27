@@ -10,6 +10,7 @@
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
@@ -200,9 +201,9 @@ export function ApproveHere({
                     />{' '}
                     I added {google.redirect_uri ?? 'this address'} to my Google client
                   </label>
-                  <p className="small">
-                    Or at a terminal on the machine that runs Cardea: <code>{google.terminal}</code>
-                  </p>
+                  <AtATerminal command={google.terminal}>
+                    <p className="small muted">On the computer that runs Cardea, instead of registering the address.</p>
+                  </AtATerminal>
                 </>
               )}
             </div>
@@ -221,9 +222,14 @@ export function ApproveHere({
           </Button>
         </form>
       ) : change || problem ? (
-        <p className="small">
-          At a terminal on the machine that runs Cardea: <code>cardea approve {id}</code>
-        </p>
+        <>
+          <p className="small">
+            {change
+              ? 'This change is decided at a terminal on purpose, so no page approves it.'
+              : 'This page cannot show this change, so it cannot approve it here.'}
+          </p>
+          <AtATerminal command={`cardea approve ${id}`} />
+        </>
       ) : (
         <p className="small muted">Looking what changes...</p>
       )}

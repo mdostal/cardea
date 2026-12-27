@@ -286,12 +286,17 @@ describe('wizard.next (UI.74, UI.75)', () => {
         answers: { ...IDENTITY, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.ACCOUNT_KEY_FILE': value },
       }),
     ];
-    for (const result of results) {
+    for (const [i, result] of results.entries()) {
       expect(result.status).toBe(400);
       expect(result.data).toBeUndefined();
       expect(result.error).toMatch(/^numbers\.alpha\.ACCOUNT_KEY(_FILE)? is a protected value/);
-      expect(result.error).toContain('cardea settings wizard studio numbers');
       expect(result.error).not.toContain(value);
+      // The page (the operator API) names the Approvals page; MCP keeps the terminal's command (PANT-3649).
+      if (i === 1) expect(result.error).toContain('cardea settings wizard studio numbers');
+      else {
+        expect(result.error).toContain('Type it in the page when you approve the change, on the Approvals page.');
+        expect(result.error).not.toContain('cardea ');
+      }
     }
     // Nothing reached a service, and nothing was written under the home.
     expect(JSON.stringify(services.calls)).not.toContain(value);
