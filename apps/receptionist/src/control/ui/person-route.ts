@@ -123,7 +123,6 @@ const ALSO_IN_THE_BROWSER = new Set([
   'operator_address.set',
   'outreach.unmark',
   'phone_agent.publish',
-  'phone_agent.remove',
   'roles.assign',
   'settings.adapter',
   'trust.promote',

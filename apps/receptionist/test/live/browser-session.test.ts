@@ -343,6 +343,8 @@ describe('a browser signed in with a pairing code', () => {
       'outcomes.list',
       'outreach.mark',
       'outreach.unmark',
+      // Going back to Cardea on the page is `settings.adapter` with `none` (PANT-3646).
+      'phone_agent.remove',
       'policy.import',
       'policy.show',
       'quarantine.list',
