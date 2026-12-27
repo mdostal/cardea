@@ -299,7 +299,7 @@ export function RanOutRow({ item, onAsked }: { item: RanOutApprovalEntry; onAske
   );
 }
 
-export function Approvals() {
+export function Approvals({ title = 'Approvals' }: { title?: string }) {
   const { items, rows, now, loaded, failed, refresh } = useApprovals();
   const { ranOut, load } = useRanOut();
   const byHelper = new Map<string, ApprovalItem[]>();
@@ -315,7 +315,7 @@ export function Approvals() {
   const nothing = loaded && rows.length === 0 && held.loaded && held.held.length === 0;
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">Approvals</h1>
+      <h1 id="screen-title">{title}</h1>
       <p className="small muted">
         Bigger changes wait here until you say yes. A few, such as tokens and updates, are approved at a terminal only.
       </p>

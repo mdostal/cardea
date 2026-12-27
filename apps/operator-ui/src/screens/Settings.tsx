@@ -277,6 +277,14 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   if (area === 'connections') {
     return (
       <>
+        <section className="card">
+          <h2>Mail threads</h2>
+          <p>
+            Follow the Gmail or IMAP instructions in the channels guide to prepare the settings file. At the terminal,
+            run <code>cardea channels connect {slug} channel.gmail --settings gmail.json</code> or{' '}
+            <code>cardea channels connect {slug} channel.imap --settings imap.json</code>.
+          </p>
+        </section>
         <HowItFits adapters={settings.adapters} />
         <ConnectionList adapters={settings.adapters} />
       </>
@@ -444,7 +452,8 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
               A quick model, with or without a deeper one behind it.
             </AreaLink>
             <AreaLink href={CONNECTIONS_PATH} title="Connections">
-              Phone, calendar, model, email and the rest.
+              Phone, calendar, model and email. For Mail threads, connect Gmail or IMAP here using the terminal
+              instructions.
             </AreaLink>
           </ul>
         </section>

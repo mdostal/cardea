@@ -2092,6 +2092,7 @@ export interface Operations {
     input: WizardAnswers & { slug: string; capability: string };
     output: { receptionist: string; next: string };
   };
+  'channels.list': { input: { slug: string }; output: { channels: { adapter: string; state: string }[] } };
   'settings.show': { input: { slug: string }; output: SettingsView };
   /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
   'settings.thinking': {

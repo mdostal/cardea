@@ -48,7 +48,9 @@ function navBadge(): string | null {
 describe('messages inbox', () => {
   it('selects the message in the address', async () => {
     setup('/messages/m-2');
-    await waitFor(() => expect(cards()[1]?.getAttribute('aria-current')).toBe('true'));
+    await waitFor(() =>
+      expect(cards().find((card) => card.getAttribute('aria-current') === 'true')?.dataset.message).toBe('m-2'),
+    );
   });
   it('UI.64 unread list and badge shrink after read', async () => {
     const { calls } = setup();
