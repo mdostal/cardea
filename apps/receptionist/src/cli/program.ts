@@ -30,6 +30,7 @@ import { registerCommands as registerMemoryServer } from './commands/memory-serv
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
 import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
+import { registerCommands as registerPhoneAgent } from './commands/phone-agent.js';
 import { registerCommands as registerPolicy } from './commands/policy.js';
 import { registerCommands as registerPublicAddress } from './commands/public-address.js';
 import { registerCommands as registerQuarantine } from './commands/quarantine.js';
@@ -104,6 +105,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerUi(program);
   registerDemo(program);
   registerA2a(program);
+  registerPhoneAgent(program);
   registerWizard(program);
   registerNumbers(program);
   registerDevPhone(program);
