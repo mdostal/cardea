@@ -100,7 +100,7 @@ A browser signed in with a code from `cardea ui pair`, or opened on the computer
 | Setting up by talking ([intake.md](intake.md)) | `setup.talk.start`, `intake.show`, `intake.note`, and `talk.start` with the interview |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
-What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link), connect the calendar people book on (`POST /api/v1/ui/booking`, PANT-3608) and get, move or let go of a phone number (`POST /api/v1/ui/phone`, PANT-3453, PANT-3521). They all take a `ui` token from the listener's own origin only.
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link), connect the calendar people book on (`POST /api/v1/ui/booking`, PANT-3608), give the install's one Google client and sign in to Google for the receptionists chosen, or remove it (`POST /api/v1/ui/google`, PANT-3661), and get, move or let go of a phone number (`POST /api/v1/ui/phone`, PANT-3453, PANT-3521). They all take a `ui` token from the listener's own origin only.
 
 What a browser session can never do:
 
