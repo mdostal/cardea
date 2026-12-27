@@ -34,3 +34,11 @@ export function createOperationContext(opts: {
     ...(opts.scopes === undefined ? {} : { scopes: Object.freeze([...opts.scopes]) }),
   });
 }
+
+/**
+ * True when a person reads the answer in the browser: the call came through the operator API, or an approval runs
+ * that was asked for there (PANT-3649). Such answers name the page and button, never a command.
+ */
+export function readOnPage(ctx: Pick<OperationContext, 'via' | 'requestedVia'>): boolean {
+  return ctx.via === 'api' || ctx.requestedVia === 'api';
+}

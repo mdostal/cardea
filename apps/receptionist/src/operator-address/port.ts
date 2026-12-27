@@ -46,11 +46,15 @@ export type OperatorAddressErrorCode =
   | 'serve_failed'
   | 'check_failed';
 
-/** Why an operator address was refused; the message is Cardea's own words, safe to show and log. */
+/**
+ * Why an operator address was refused; the message is Cardea's own words, safe to show and log. `page` is the same
+ * words for a person in the browser where the terminal's form names a command (PANT-3649); absent, both read alike.
+ */
 export class OperatorAddressError extends Error {
   constructor(
     readonly code: OperatorAddressErrorCode,
     message: string,
+    readonly page?: string,
   ) {
     super(message);
     this.name = 'OperatorAddressError';
