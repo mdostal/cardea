@@ -13,6 +13,7 @@ import type { RanOutApprovalEntry } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
 import { useNameOf } from '../app/receptionists';
+import { RowKeys, rowProps } from '../app/rows';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -137,42 +138,45 @@ export function ApprovalRow({
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
       inert={leaving || undefined}
+      {...rowProps(`/approvals/${encodeURIComponent(item.id)}`)}
     >
-      <p className="approval-kind small">{approvalKind(item.operation)}</p>
-      {item.untrustedSummary ? (
-        <UntrustedText
-          text={item.untrustedSummary.text}
-          source="summary"
-          truncated={item.untrustedSummary.truncated}
-          label="Described change"
-        />
-      ) : (
-        <p className="approval-summary">{item.summary}</p>
-      )}
-      {compact ? null : asked}
-      <ApproveHere
-        key={item.outdated ?? ''}
-        id={item.id}
-        brief
-        label={(item.untrustedSummary ? null : item.summary?.replace(/\.$/, '')) || approvalKind(item.operation)}
-      />
-      <details>
-        <summary className="small">{APPROVAL_DETAILS}</summary>
-        {compact ? asked : null}
-        <p className="small muted">
-          Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
-        </p>
-        <p className="small muted">
-          <code className="approval-id">{item.id}</code>
-          {item.operation ? ` ${item.operation}` : null}
-        </p>
-        {item.outdated ? null : (
-          <>
-            <p className="small">{TERMINAL_HINT}</p>
-            <CopyCommand command={approveCommand(item.id)} />
-          </>
+      <RowKeys>
+        <p className="approval-kind small">{approvalKind(item.operation)}</p>
+        {item.untrustedSummary ? (
+          <UntrustedText
+            text={item.untrustedSummary.text}
+            source="summary"
+            truncated={item.untrustedSummary.truncated}
+            label="Described change"
+          />
+        ) : (
+          <p className="approval-summary">{item.summary}</p>
         )}
-      </details>
+        {compact ? null : asked}
+        <ApproveHere
+          key={item.outdated ?? ''}
+          id={item.id}
+          brief
+          label={(item.untrustedSummary ? null : item.summary?.replace(/\.$/, '')) || approvalKind(item.operation)}
+        />
+        <details>
+          <summary className="small">{APPROVAL_DETAILS}</summary>
+          {compact ? asked : null}
+          <p className="small muted">
+            Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
+          </p>
+          <p className="small muted">
+            <code className="approval-id">{item.id}</code>
+            {item.operation ? ` ${item.operation}` : null}
+          </p>
+          {item.outdated ? null : (
+            <>
+              <p className="small">{TERMINAL_HINT}</p>
+              <CopyCommand command={approveCommand(item.id)} />
+            </>
+          )}
+        </details>
+      </RowKeys>
     </li>
   );
 }

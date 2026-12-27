@@ -1,10 +1,16 @@
 // Single-key shortcuts (PANT-3425): "g" and a letter goes to a screen, "/" the search box, "j" and "k" through the
-// list on the screen, "?" shows them all. They are quiet while someone types or a dialog is open, never approve or
-// change anything, and can be switched off (WCAG 2.1.4), since a screen reader or dictation may send single keys.
+// list on the screen, "?" shows them all. They are quiet while someone types or a dialog is open and can be switched
+// off (WCAG 2.1.4), since a screen reader or dictation may send single keys. Those that work everywhere never approve
+// or change anything.
+// PANT-3644: "j" and "k" move a visible focus from row to row (`rows.tsx`), Enter opens the row in focus, and a button
+// of that row answers its own key (Approve "y", Turn it down "n", tick "x", Mark read "r") only while the focus is in
+// that row. One press presses one button of one row once: a held-down key does not repeat it, and nothing decides
+// several changes at once.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'wouter';
 import { Button } from '../components/Button';
+import { ROW_KEYS } from './rows';
 
 export const SHORTCUTS_KEY = 'cardea.ui.shortcuts';
 /** Sent by the menu's entry to show the list. */
@@ -23,8 +29,8 @@ const GO: readonly { key: string; path: string; label: string }[] = [
 
 /** How long "g" waits for its letter. */
 const GO_MS = 1500;
-/** What "j" and "k" step through: the rows of a call or contact list, and each card that waits for a yes. */
-const ROWS = 'main .call-row > a, main [data-held], main [data-approval-id]';
+/** What "j" and "k" step through: the rows of the lists on the screen (`rows.tsx`). */
+const ROWS = 'main [data-row]';
 
 function switchedOff(): boolean {
   try {
@@ -34,23 +40,44 @@ function switchedOff(): boolean {
   }
 }
 
+/** A box that takes typed keys; a tick box or a button does not. */
+const TYPED =
+  'textarea, select, [role="textbox"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
+
 function typing(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]') !== null)
-  );
+  return target instanceof HTMLElement && (target.isContentEditable || target.closest(TYPED) !== null);
+}
+
+/** The row the focus is in, if any. */
+function rowHere(): HTMLElement | null {
+  const here = document.activeElement;
+  return here instanceof HTMLElement ? here.closest<HTMLElement>(ROWS) : null;
+}
+
+/** What takes the focus for a row: the link that is the whole row, or else the row itself. */
+function focusOf(row: HTMLElement): HTMLElement {
+  return row.querySelector<HTMLElement>(':scope > a[href]') ?? row;
 }
 
 function step(by: 1 | -1): void {
-  const rows = [...document.querySelectorAll<HTMLElement>(ROWS)];
+  const rows = [...document.querySelectorAll<HTMLElement>(ROWS)].filter((row) => !row.closest('[inert]'));
   if (rows.length === 0) return;
   const here = rows.findIndex((row) => row.contains(document.activeElement));
   const next = rows[here < 0 ? (by > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, here + by))];
-  // A card is not a control: its first button takes the focus.
-  const target = next?.matches('a') ? next : next?.querySelector<HTMLElement>('button, a');
-  target?.focus();
-  target?.scrollIntoView?.({ block: 'nearest' });
+  if (!next) return;
+  const target = focusOf(next);
+  target.focus();
+  target.scrollIntoView?.({ block: 'nearest' });
 }
+
+/** The button of the row in focus that answers `key`; never one of a row inside it. */
+function rowButton(row: HTMLElement, key: string): HTMLElement | null {
+  const all = [...row.querySelectorAll<HTMLElement>('[data-row-key]')];
+  return all.find((one) => one.dataset.rowKey === key && one.closest(ROWS) === row) ?? null;
+}
+
+const pressable = (one: HTMLElement) =>
+  !(one as HTMLButtonElement).disabled && one.getAttribute('aria-disabled') !== 'true' && !one.closest('[inert]');
 
 function List({ onClose }: { onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -98,6 +125,24 @@ function List({ onClose }: { onClose(): void }) {
         </div>
         <div>
           <dt>
+            <kbd>Enter</kbd>
+          </dt>
+          <dd>Open the row in focus</dd>
+        </div>
+        <div>
+          <dt>
+            <kbd>{ROW_KEYS.approve}</kbd> <kbd>{ROW_KEYS.turnDown}</kbd>
+          </dt>
+          <dd>Approve or turn down the change in focus, one at a time</dd>
+        </div>
+        <div>
+          <dt>
+            <kbd>{ROW_KEYS.tick}</kbd> <kbd>{ROW_KEYS.read}</kbd>
+          </dt>
+          <dd>Tick the message in focus, or mark it read</dd>
+        </div>
+        <div>
+          <dt>
             <kbd>Ctrl</kbd> <kbd>K</kbd>
           </dt>
           <dd>Find a page or switch receptionist</dd>
@@ -139,11 +184,22 @@ export function Shortcuts() {
       const key = event.key.toLowerCase();
       const wasGoing = Date.now() - going.current < GO_MS;
       going.current = 0;
+      const row = rowHere();
+      const button = !wasGoing && row ? rowButton(row, key) : null;
       if (wasGoing) {
         const to = GO.find((one) => one.key === key);
         if (!to) return;
         event.preventDefault();
         navigate(to.path);
+      } else if (button) {
+        event.preventDefault();
+        // One press, one button, once: a key held down sends repeats, which must not decide the next change.
+        if (!event.repeat && pressable(button)) button.click();
+      } else if (key === 'enter' && row && document.activeElement === row) {
+        const href = row.dataset.rowHref;
+        if (!href) return;
+        event.preventDefault();
+        navigate(href);
       } else if (key === 'g') going.current = Date.now();
       else if (key === '?') {
         event.preventDefault();

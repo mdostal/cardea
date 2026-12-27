@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'wouter';
 import { createEventStore, useEvents } from '../api/events';
 import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
+import { rowProps } from '../app/rows';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -63,7 +64,7 @@ function LiveRow({ view, now }: { view: SessionView; now: Date }) {
   const start = view.session.startedAt;
   const { caller, channel } = view.session;
   return (
-    <li className="call-row live-row" data-live={view.session.id}>
+    <li className="call-row live-row" data-live={view.session.id} {...rowProps()}>
       <Link href={`/live/${encodeURIComponent(view.session.id)}`} aria-label="Live call, open the live panel">
         <span className="dot" aria-hidden="true" />
         <time>{start === null ? '' : when(new Date(start).toISOString(), now)}</time>
@@ -103,7 +104,7 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
   const tone = outcomeTone(call.outcome);
   const Icon = OUTCOME_ICONS[tone];
   return (
-    <li className="call-row" data-call={call.id} data-outcome={call.outcome.kind}>
+    <li className="call-row" data-call={call.id} data-outcome={call.outcome.kind} {...rowProps()}>
       <Link href={`/calls/${encodeURIComponent(call.id)}`}>
         <strong className="call-who">
           {name?.text ? (
