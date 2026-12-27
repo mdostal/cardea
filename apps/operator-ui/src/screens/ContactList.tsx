@@ -107,7 +107,7 @@ export function ContactList({ slug }: { slug: string }) {
         />
       </label>
       {failed ? <Failed retry={() => setRound((n) => n + 1)}>The people could not be read.</Failed> : null}
-      {listed === null && !failed ? <Loading what="people" lines={5} /> : null}
+      {listed === null && !failed ? <Loading what="people" lines={5} shape="rows" /> : null}
       {listed && listed.people.length === 0 ? (
         search === '' ? (
           <EmptyState title="Nobody yet">
