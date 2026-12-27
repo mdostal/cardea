@@ -60,7 +60,7 @@ const ROWS: WizardStackRow[] = [
 
 it('S11.29 lists the stack with the recommended pieces marked, and one click keeps the recommended set', async () => {
   const user = userEvent.setup();
-  const choices: WizardStepView[] = ['Phone provider', 'Where it runs', 'Integrations', 'Character'].map(
+  const choices: WizardStepView[] = ['Phone provider', 'Where it runs', 'Integrations', 'Face'].map(
     (title, i) => ({
       id: `choice.${i}`,
       choiceIndex: i,
