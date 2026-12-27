@@ -76,9 +76,21 @@ function useWhoAnswers(slug: string) {
   return { options, shown, problem, reload: () => void load() };
 }
 
-function Facts({ better, worse, cost, audio }: { better: string; worse: string; cost: string; audio: string }) {
+function Facts({
+  id,
+  better,
+  worse,
+  cost,
+  audio,
+}: {
+  id: string;
+  better: string;
+  worse: string;
+  cost: string;
+  audio: string;
+}) {
   return (
-    <span className="small muted answer-facts">
+    <span className="small muted answer-facts" id={id}>
       {' '}
       Better: {better} Worse: {worse} Cost: {cost}. Who hears the calls: {audio}
     </span>
@@ -160,9 +172,19 @@ export function WhoAnswers({ slug }: { slug: string }) {
       <fieldset className="choices">
         <legend className="visually-hidden">{WHO_ANSWERS_TITLE}</legend>
         <label className="choice">
-          <input type="radio" name={name} value={CARDEA} checked={chosen === CARDEA} onChange={() => setPick(CARDEA)} />
+          <input
+            type="radio"
+            name={name}
+            value={CARDEA}
+            checked={chosen === CARDEA}
+            onChange={() => setPick(CARDEA)}
+            aria-labelledby={`${name}-cardea`}
+            aria-describedby={`${name}-cardea-facts`}
+          />
           <span>
-            <strong>Cardea</strong> (recommended)
+            <span id={`${name}-cardea`}>
+              <strong>Cardea</strong> (recommended)
+            </span>
             {now === CARDEA ? (
               <>
                 {' '}
@@ -170,6 +192,7 @@ export function WhoAnswers({ slug }: { slug: string }) {
               </>
             ) : null}
             <Facts
+              id={`${name}-cardea-facts`}
               better="Your facts, rules and memory decide every answer, and each reply is checked before the caller hears it."
               worse="It takes a moment longer to answer."
               cost={
@@ -187,9 +210,11 @@ export function WhoAnswers({ slug }: { slug: string }) {
               value={one.adapter}
               checked={chosen === one.adapter}
               onChange={() => setPick(one.adapter)}
+              aria-labelledby={`${name}-${one.adapter}`}
+              aria-describedby={`${name}-${one.adapter}-facts`}
             />
             <span>
-              <strong>{one.title}</strong>
+              <strong id={`${name}-${one.adapter}`}>{one.title}</strong>
               {now === one.adapter ? (
                 <>
                   {' '}
@@ -197,6 +222,7 @@ export function WhoAnswers({ slug }: { slug: string }) {
                 </>
               ) : null}
               <Facts
+                id={`${name}-${one.adapter}-facts`}
                 better={one.better}
                 worse={one.worse}
                 cost={`${perMinute(one.cents_per_minute)}, billed by them to your account (${one.price_source})`}
