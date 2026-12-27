@@ -94,7 +94,7 @@ function Waiting({ slug }: { slug: string }) {
           ) : null}
         </ul>
       ) : null}
-      {nothing ? <EmptyState title="Nothing waits for you" /> : null}
+      {nothing ? <EmptyState complete title="Nothing waits for you" /> : null}
     </section>
   );
 }
@@ -145,7 +145,6 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
   return { recent, failed, retry: () => setRound((n) => n + 1) };
 }
 
-/** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
 const seenHere = new Set<string>();
 
 function FirstCall({ slug, id, name }: { slug: string; id: string; name: string }) {
@@ -172,6 +171,7 @@ function FirstCall({ slug, id, name }: { slug: string; id: string; name: string 
   ) : null;
 }
 
+/** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
 function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | null | undefined }) {
   const connections = useConnections(slug);
   const assistant = useAssistantName(slug);
@@ -321,7 +321,7 @@ export function HomeScreen() {
       ) : (
         <>
           <h1 id="screen-title">Home</h1>
-          <EmptyState title="No receptionist selected" />
+          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
         </>
       )}
     </section>

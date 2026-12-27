@@ -84,6 +84,12 @@ of Conversations (`WaitingLink`, which leads to Home) all read it, so they alway
 updates all three without a reload: an approval leaves the list at once, and a booking sends `cardea:bookings-changed`.
 Held replies and new messages are listed on Home beside it but are not part of the count.
 
+After setup, the ready card quotes the assistant's first words beside its name and initial.
+On Talk, choose a sentence under **Things to try** to start a typed test and send that sentence.
+Home links to the first completed phone call once per receptionist in this browser. It asks
+`calls.list` for `include_first_phone` so the link works even when the call is older than the
+recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
+
 ### One word for each thing (PANT-3613)
 
 Every screen uses three words the same way. A **receptionist** is the desk: its numbers, rules and knowledge. An

@@ -92,7 +92,7 @@ export function Levels() {
       </fieldset>
 
       {!busy && contacts.length === 0 ? (
-        <EmptyState level={2} title="No people waiting at this level">
+        <EmptyState complete level={2} title="No people waiting at this level">
           People handed over for screening or assigned a knowledge level appear here.
         </EmptyState>
       ) : null}

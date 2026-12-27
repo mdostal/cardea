@@ -239,6 +239,8 @@ it('links the first phone call once even when it is outside the recent page', as
   expect((await screen.findByRole('link', { name: 'Read the call' })).getAttribute('href')).toBe('/calls/old-call');
   first.unmount();
   open();
-  await screen.findByText('No conversations yet');
+  const empty = await screen.findByText('No conversations yet');
+  expect(empty.parentElement?.querySelector('.menu-icon')).toBeTruthy();
+  expect((await screen.findByText('Nothing waits for you')).parentElement?.querySelector('.menu-icon')).toBeNull();
   expect(screen.queryByText('Read the call')).toBeNull();
 });

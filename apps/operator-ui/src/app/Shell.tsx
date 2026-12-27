@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
+import { PageIcon } from '../components/EmptyState';
 import { MenuIcon, SearchIcon } from '../components/icons';
 import { Mark } from '../components/Mark';
 import { CallAlerts } from '../notify/CallAlerts';
@@ -225,28 +226,30 @@ export function Shell() {
         <PendingNotice />
       </div>
       <SectionTabs section={open} />
-      <Switch>
-        {routes.map(({ path, pattern, screen }) => (
-          <Route key={path} path={pattern ?? path}>
-            {screen}
+      <PageIcon.Provider value={open?.icon}>
+        <Switch>
+          {routes.map(({ path, pattern, screen }) => (
+            <Route key={path} path={pattern ?? path}>
+              {screen}
+            </Route>
+          ))}
+          <Route path={`${START_PATH}/:page?`}>
+            <Start />
           </Route>
-        ))}
-        <Route path={`${START_PATH}/:page?`}>
-          <Start />
-        </Route>
-        <Route path={INSTALL_PATH}>
-          <InstallHint />
-        </Route>
-        <Route path={DEVICES_PATH}>
-          <Devices />
-        </Route>
-        <Route path={OLD_CHARACTER_PATH}>
-          <Redirect to="/characters" replace />
-        </Route>
-        <Route>
-          <Redirect to={HOME} replace />
-        </Route>
-      </Switch>
+          <Route path={INSTALL_PATH}>
+            <InstallHint />
+          </Route>
+          <Route path={DEVICES_PATH}>
+            <Devices />
+          </Route>
+          <Route path={OLD_CHARACTER_PATH}>
+            <Redirect to="/characters" replace />
+          </Route>
+          <Route>
+            <Redirect to={HOME} replace />
+          </Route>
+        </Switch>
+      </PageIcon.Provider>
       {/* Install guidance under Home, until Cardea is installed or put away. */}
       <Route path={HOME}>
         <InstallCard />
