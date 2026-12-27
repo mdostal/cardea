@@ -17,6 +17,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Tell it about your company on the Knowledge page: it reads your website, you check each fact, answer what is missing, and approve once.
 - An assistant made by an older version keeps the facts you shared but does not answer from them yet. The Knowledge page says so instead of calling them heard, and offers one approval that names each change it makes: the answer rules, the level and whether it may respond.
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
+- A face from Flayr brings its whole personality: traits, humour, how it treats people, catchphrases and examples, kept whole and shown on the face's page. A tone you type still wins. Refresh from Flayr brings a face you already have up to date (not proven live).
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 
 ### Conversation

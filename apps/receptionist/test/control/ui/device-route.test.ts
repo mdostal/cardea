@@ -80,3 +80,37 @@ it('gives no code to another device, a proxied request, the operator token or an
   expect((await add(url, token, { origin: 'https://elsewhere.example.com' })).status).toBe(403);
   expect((await add(url, token, {}, { receptionists: ['studio'] })).status).toBe(400);
 });
+
+// PANT-3650: a browser on this computer that signed in before a receptionist was made is brought up to date.
+it('completes a session on this computer, and none on another device or when a code is always asked', async () => {
+  const home = await initialised();
+  const app = uiServer(home);
+  const { code } = await pair(home, '--receptionist', 'annex');
+  const token = (await exchange(app, { code })).json().token as string;
+  const url = await listening(app);
+  const here = (at: string, headers: Record<string, string> = {}, bearer = token) =>
+    fetch(`${at}/api/v1/ui/here`, {
+      method: 'POST',
+      headers: { origin: at, 'content-type': 'application/json', authorization: `Bearer ${bearer}`, ...headers },
+      body: '{}',
+    });
+  // `update.pending` concerns the whole install: refused until the session reaches all of it.
+  const whole = async () =>
+    (
+      await fetch(`${url}/api/v1/operations/update.pending`, {
+        method: 'POST',
+        headers: { origin: url, 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: '{}',
+      })
+    ).status;
+  expect(await whole()).toBe(403);
+  expect(await (await here(url, { 'x-forwarded-for': '203.0.113.7' })).json()).toEqual({ state: 'elsewhere' });
+  const strict = await listening(uiServer(home, { env: { CARDEA_UI_SIGN_IN: 'code' } }));
+  expect(await (await here(strict)).json()).toEqual({ state: 'elsewhere' });
+  expect((await here(url, { origin: 'https://elsewhere.example.com' })).status).toBe(403);
+  expect((await here(url, {}, operatorTokenOf(home))).status).toBe(403);
+  expect(await whole()).toBe(403);
+  expect(await (await here(url)).json()).toEqual({ state: 'completed' });
+  expect(await whole()).toBe(200);
+  expect(await (await here(url)).json()).toEqual({ state: 'complete' });
+});

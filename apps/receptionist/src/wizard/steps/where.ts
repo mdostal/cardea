@@ -77,7 +77,7 @@ export const PLACE_STEP: CoreWizardStep = {
 const RENT_STEP: CoreWizardStep = {
   id: 'where.provider',
   title: 'Rent a server for me',
-  help: 'You see the monthly price first. Nothing is ordered until you approve it at the terminal.',
+  help: ['You see the monthly price first.', 'Nothing is ordered until you approve it at the terminal.'].join('\n'),
   fields: [
     {
       name: 'where.provider',

@@ -47,6 +47,7 @@ describe('UI.30 route inventory', () => {
       { method: 'GET', url: '/api/v1/ui/dictation' },
       { method: 'POST', url: '/api/v1/ui/flayr' },
       { method: 'GET', url: '/api/v1/ui/google/return' },
+      { method: 'POST', url: '/api/v1/ui/here' },
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },
       { method: 'POST', url: '/api/v1/ui/key' },
       { method: 'POST', url: '/api/v1/ui/model' },

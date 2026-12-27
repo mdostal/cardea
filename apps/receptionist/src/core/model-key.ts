@@ -4,11 +4,13 @@
 // the key of another provider is never used, and nothing is copied: change the model's key and the voice follows.
 import { createScopedSecrets, type ScopedSecrets, type ScopedSecretsOptions } from '@cardea/conversation';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { googleStt } from '../adapters/stt/google.js';
 import { TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 
 const MODEL_OF: ReadonlyMap<string, string> = new Map([
   [TTS_GOOGLE_ID, 'llm.google'],
+  [googleStt.id, 'llm.google'],
   [TTS_OPENAI_ID, 'llm.openai'],
 ]);
 

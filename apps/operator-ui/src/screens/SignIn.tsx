@@ -7,6 +7,7 @@
 // screen shows only when the server says no.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { exchangePairingCode, signInHere } from '../api/session';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
@@ -92,9 +93,12 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
         <h1 id="screen-title">Sign in</h1>
         <p className="muted">
           This browser is not on the computer that runs Cardea, or Cardea was set to ask for a code everywhere. On that
-          computer, open Cardea, go to Devices and press Add a device, or run <code>cardea ui pair</code>. Type the code
-          it shows here. A code works once, for thirty minutes.
+          computer, open Cardea, go to Devices and press Add a device. Type the code it shows here. A code works once,
+          for thirty minutes.
         </p>
+        <AtATerminal command="cardea ui pair">
+          <p className="small muted">A computer without a browser, such as a server, shows a code this way.</p>
+        </AtATerminal>
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">
             Pairing code

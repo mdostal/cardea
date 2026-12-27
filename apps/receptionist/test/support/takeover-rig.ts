@@ -129,7 +129,7 @@ export interface TakeoverRigOptions {
   /** Replaces the fake voice runtime, e.g. with a text channel. */
   output?: OperatorOutput;
   /** Hands a decided forward over live to a paired device (s12-push); the rig's bus, clock and config. */
-  handover?: Pick<LiveHandoverDeps, 'applies' | 'notify' | 'waitSeconds'>;
+  handover?: Pick<LiveHandoverDeps, 'applies' | 'notify' | 'waitSeconds'> & Partial<Pick<LiveHandoverDeps, 'ring'>>;
 }
 
 export function takeoverRig(opts: TakeoverRigOptions = {}) {
@@ -172,7 +172,13 @@ export function takeoverRig(opts: TakeoverRigOptions = {}) {
   const handover =
     opts.handover === undefined
       ? undefined
-      : createLiveHandover({ ...opts.handover, bus, timers: time.timers, screening: async () => config });
+      : createLiveHandover({
+          ring: async () => 'app',
+          ...opts.handover,
+          bus,
+          timers: time.timers,
+          screening: async () => config,
+        });
   const safety = createSafetyFactories({
     limits,
     clock: time.clock,

@@ -134,7 +134,7 @@ describe('the guides for AI agents (PANT-3396)', () => {
       const op = byName.get(tool) as Operation<any, any>;
       return op.class === 'approval_required' || op.approvalRequiredWhen?.(args, {} as never) === true;
     };
-    expect(toolCalls(now).map(asks)).toEqual([false, false, false]);
+    expect(toolCalls(now).map(asks)).toEqual([false, false, false, false]);
     expect(toolCalls(waits).map(asks)).toEqual([true, true]);
     // The settings its table names, with the value the table gives where only one value asks.
     const values: Record<string, string> = { level: 'responding', 'response_rules.may_respond': 'true' };

@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
-import type { PushKind } from '../contracts/push.js';
+import { HANDOVER_RINGS, type HandoverRing, type PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
 import { houseRulesBlock } from './house-rules.js';
@@ -323,6 +323,7 @@ const push = z.strictObject({
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
 const handover = z.strictObject({
+  ring: z.enum(HANDOVER_RINGS, { error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(', ')}` }).optional(),
   wait_seconds: z
     .number({ error: () => HANDOVER_WAIT_RULE })
     .int(HANDOVER_WAIT_RULE)
@@ -959,7 +960,15 @@ export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>)
 export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushKind): boolean {
   return document.push?.[kind] ?? true;
 }
-/** How long a handover waits for a paired device before a message is taken, in seconds. */
+/**
+ * Where a caller is put through. The phone unless it was chosen otherwise; `push.handover` only says whether
+ * a browser may be asked at all.
+ */
+export function handoverRingOf(document: object): HandoverRing {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return handover?.ring ?? 'phone';
+}
+/** How long a handover waits for a paired device before the phone rings or a message is taken, in seconds. */
 export function handoverWaitSecondsOf(document: object): number {
   const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
   return handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;

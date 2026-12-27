@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { UntrustedText } from '../components/UntrustedText';
 
 type Result = { data: OperationOutput<'calls.compare'>; untrusted: Untrusted };
@@ -49,7 +50,14 @@ export function ComparisonPanel({ slug, id }: { slug: string; id: string }) {
       <h2>Cardea and Circleback</h2>
       {data.state === 'waiting' ? <p>Waiting for Circleback. Cardea checks for up to an hour.</p> : null}
       {data.state === 'no_match' ? <p>No matching Circleback recording was ready within an hour.</p> : null}
-      {data.state === 'failed' ? <p>Comparison failed. Check the notes source and model with cardea doctor.</p> : null}
+      {data.state === 'failed' ? (
+        <>
+          <p>
+            Comparison failed. In Settings, check the notes source under Connections and the model under How it runs.
+          </p>
+          <AtATerminal command="cardea doctor" />
+        </>
+      ) : null}
       {data.state === 'compared' ? (
         <>
           <h3>What Cardea missed</h3>

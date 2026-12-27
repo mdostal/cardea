@@ -61,6 +61,10 @@ export function findTailscale(
   return [...onPath, ...KNOWN_LOCATIONS].find((path) => exists(path));
 }
 
+/** The page's form of not signed in: the Tailscale app and the page's own button, no command. */
+export const NOT_SIGNED_IN_PAGE =
+  'This machine is not signed in to Tailscale. Open the Tailscale app on the computer Cardea runs on, sign in, then press Use Tailscale again.';
+
 export function notInstalled(): OperatorAddressError {
   return new OperatorAddressError(
     'not_installed',
@@ -244,6 +248,7 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
         throw new OperatorAddressError(
           'not_signed_in',
           'This machine is not signed in to Tailscale. Sign in through the wizard (or run tailscale login) and try again.',
+          NOT_SIGNED_IN_PAGE,
         );
       }
       const name = status.dnsName;

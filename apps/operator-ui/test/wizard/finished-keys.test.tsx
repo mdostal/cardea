@@ -43,9 +43,9 @@ it('takes every key here, the terminal second; a wrong one is corrected in place
   const box = await screen.findByLabelText('Example carrier API key');
   expect(list.textContent).toContain('The key the example carrier gives you.');
   expect(screen.getByRole('link', { name: WHERE_TO_GET_IT }).getAttribute('href')).toBe('https://carrier.example/keys');
-  expect(list.textContent).toContain(
-    'Or at a terminal on the machine that runs Cardea: cardea settings wizard studio numbers',
-  );
+  const terminal = within(list).getAllByText('At a terminal')[0]?.closest('details');
+  expect(terminal?.open).toBe(false);
+  expect(terminal?.textContent).toContain('cardea settings wizard studio numbers');
   await user.type(box, 'invented-wrong-key');
   await user.click(screen.getByRole('button', { name: `${SAVE_ADAPTER_KEY}: Example carrier` }));
   expect(await screen.findByText('Example carrier did not accept that key. Copy it again.')).toBeTruthy();

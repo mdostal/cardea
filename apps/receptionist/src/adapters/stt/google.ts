@@ -1,4 +1,4 @@
-import type { Secret } from '@cardea/conversation';
+import type { Secret, SttErrorKind } from '@cardea/conversation';
 import WebSocket from 'ws';
 import { z } from 'zod';
 import type { StreamingStt } from '../../contracts/meeting.js';
@@ -6,7 +6,7 @@ import { unfinishedClause } from '../unfinished-clause.js';
 
 export const googleStt = {
   id: 'stt.google' as const,
-  secrets: [{ name: 'API_KEY', required: true, purpose: 'Google Meet live transcription' }],
+  secrets: [{ name: 'API_KEY', required: true, purpose: 'Google API key used to hear callers and meetings' }],
 };
 const endpoint =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
@@ -31,10 +31,11 @@ const CONTINUATION_MS = 1200;
 const QUIET_MS = 150;
 /** A frame this loud (mean square of its samples) is a voice when the frame does not say; as the meeting ears. */
 const VOICE_POWER = 520 ** 2;
-const SAMPLES_PER_MS = 24;
+/** The sample rate of meetings and the Talk page. */
+const MEETING_RATE = 24_000;
 const READY_MS = 5000;
-/** Audio kept while the socket opens, and the most that may wait to be sent: ten seconds of 24 kHz samples. */
-const HELD_BYTES = 480_000;
+/** Audio kept while the socket opens, and the most that may wait to be sent: ten seconds. */
+export const GOOGLE_HELD_MS = 10_000;
 
 const messageSchema = z.object({
   error: z.unknown().optional(),
@@ -55,7 +56,11 @@ export function googleListening(
   url = endpoint,
   pauseMs = PAUSE_MS,
   names: readonly string[] = [],
+  /** Samples a second. Google takes a phone line's 8000 as it is. */
+  rate = MEETING_RATE,
 ): StreamingStt {
+  const samplesPerMs = rate / 1000;
+  const heldBytes = GOOGLE_HELD_MS * samplesPerMs * 2;
   return (final, failed, heard, quiet) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
@@ -68,7 +73,7 @@ export function googleListening(
     let told = '';
     const waiting: string[] = [];
     let waitingBytes = 0;
-    const opening = setTimeout(fail, READY_MS);
+    const opening = setTimeout(() => fail('timeout'), READY_MS);
     function close() {
       if (closed) return;
       closed = true;
@@ -77,10 +82,10 @@ export function googleListening(
       waiting.length = 0;
       socket.terminate();
     }
-    function fail() {
+    function fail(kind: SttErrorKind) {
       if (closed) return;
       close();
-      failed();
+      failed(kind);
     }
     function finish() {
       clearTimeout(continuation);
@@ -96,8 +101,9 @@ export function googleListening(
       told = text;
       quiet(text);
     }
-    const isQuiet = () => spoke && quietSamples >= QUIET_MS * SAMPLES_PER_MS;
-    socket.on('error', fail).on('close', fail);
+    const isQuiet = () => spoke && quietSamples >= QUIET_MS * samplesPerMs;
+    socket.on('unexpected-response', (_request, response) => fail(kindOfStatus(response.statusCode)));
+    socket.on('error', () => fail('unavailable')).on('close', (_code, reason) => fail(kindOfClose(reason.toString())));
     socket.on('open', () => {
       socket.send(
         JSON.stringify({
@@ -119,10 +125,10 @@ export function googleListening(
       try {
         message = messageSchema.parse(JSON.parse(raw.toString()));
       } catch {
-        return fail();
+        return fail('invalid_output');
       }
       // `goAway` only announces that the socket will close: what is being said is still written down.
-      if (message.error !== undefined) return fail();
+      if (message.error !== undefined) return fail('unavailable');
       if (message.setupComplete !== undefined) {
         clearTimeout(opening);
         ready = true;
@@ -132,7 +138,8 @@ export function googleListening(
       // A sentence of its own after a pause: Google sends no space between the two.
       words += piece !== '' && /[.!?]$/.test(words) && /^\S/.test(piece) ? ` ${piece}` : piece;
       // Words still being guessed at are never kept; they only say that somebody is talking.
-      if (piece.trim() || message.serverContent?.interimInputTranscription?.text?.trim()) heard?.();
+      const guess = message.serverContent?.interimInputTranscription?.text ?? '';
+      if (piece.trim() || guess.trim()) heard?.(`${words} ${guess}`.trim());
       const activity = message.voiceActivity?.type;
       if (activity === 'ACTIVITY_START') clearTimeout(continuation);
       // Words that come in after the voice went quiet are its last ones: the model starts on them instead.
@@ -143,7 +150,7 @@ export function googleListening(
       clearTimeout(continuation);
       const more = (/\d\W*$/.test(words) && !WHOLE_NUMBER.test(words)) || unfinishedClause(words);
       // What is left of the pause: a voice already heard again keeps the turn open until Google says so too.
-      const quietFor = spoke ? quietSamples / SAMPLES_PER_MS : GOOGLE_PAUSE_MS;
+      const quietFor = spoke ? quietSamples / samplesPerMs : GOOGLE_PAUSE_MS;
       const rest = more ? CONTINUATION_MS : pauseMs - quietFor;
       if (rest > 0) {
         // They may go on: the model starts on what is there while the rest of the pause is waited out.
@@ -155,7 +162,7 @@ export function googleListening(
       close,
       push(samples, frame) {
         if (closed) return;
-        if (frame?.voiced ?? powerOf(samples) >= VOICE_POWER) {
+        if (frame?.voiced ?? isVoice(samples)) {
           spoke = true;
           quietSamples = 0;
         } else {
@@ -163,19 +170,32 @@ export function googleListening(
           if (isQuiet()) tellQuiet();
         }
         const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64');
-        const sent = JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=24000', data } } });
+        const sent = JSON.stringify({ realtimeInput: { audio: { mimeType: `audio/pcm;rate=${rate}`, data } } });
         if (ready) {
-          if (socket.bufferedAmount > HELD_BYTES) return fail();
+          if (socket.bufferedAmount + samples.byteLength > heldBytes) return fail('overflow');
           socket.send(sent);
           return;
         }
         waitingBytes += samples.byteLength;
-        if (waitingBytes > HELD_BYTES) return fail();
+        if (waitingBytes > heldBytes) return fail('overflow');
         waiting.push(sent);
       },
     };
   };
 }
+
+function kindOfStatus(status = 0): SttErrorKind {
+  return status === 401 || status === 403 ? 'auth' : status === 429 ? 'rate_limit' : 'unavailable';
+}
+
+/** Google opens the socket before it checks the key, and says why in the close reason. Only the kind leaves here. */
+function kindOfClose(reason: string): SttErrorKind {
+  if (/api key|unauthenticated|permission/i.test(reason)) return 'auth';
+  return /quota|exhausted|rate limit/i.test(reason) ? 'rate_limit' : 'unavailable';
+}
+
+/** Whether a frame is loud enough to be a voice. */
+export const isVoice = (samples: Int16Array): boolean => powerOf(samples) >= VOICE_POWER;
 
 /** The mean square of a frame's samples. */
 function powerOf(samples: Int16Array): number {

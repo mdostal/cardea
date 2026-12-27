@@ -1600,6 +1600,14 @@ export interface Operations {
       hasLayers: boolean;
       mouthShapes: string[];
       models: { format: string; bytes: number }[];
+      /** The parts of its manner; the words themselves come under `untrusted`. Absent from an older listener. */
+      manner?: {
+        traits: string[];
+        humor?: string | null;
+        treats_people?: string | null;
+        catchphrases: string[];
+        examples: { said?: string; answer?: string }[];
+      } | null;
     };
   };
   'assistants.list': {

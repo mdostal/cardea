@@ -144,7 +144,7 @@ const STILL_AT_THE_TERMINAL = new Set([
   'receptionist.backup',
 ]);
 
-export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
+export const ONLY_AT_THE_TERMINAL = 'This change is decided at a terminal on purpose, so no page approves it.';
 
 /**
  * True when `op` is decided at a terminal only: it needs a code or a key typed there, it is confirmed part by
@@ -727,7 +727,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       purpose: CONSENT_WORDS[kind].purpose,
       register: ready
         ? null
-        : `Google sends you back only to an address your Google client lists. In Google Cloud, open your client (a Web application client), add ${redirectUri ?? 'this address'} under Authorised redirect URIs, save, then approve again here and say you registered it. Or open Cardea at http://127.0.0.1 on the machine that runs it, or do it at that machine's terminal: ${terminal}`,
+        : `Google sends you back only to an address your Google client lists. In Google Cloud, open your client (a Web application client), add ${redirectUri ?? 'this address'} under Authorised redirect URIs, save, then approve again here and say you registered it. Or open Cardea at http://127.0.0.1 on the computer it runs on and approve it there.`,
       terminal,
     };
   }

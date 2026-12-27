@@ -33,6 +33,10 @@ type Loaded =
       adapter: string;
     };
 
+/** The button that holds new people again instead of sending them on their own (PANT-3649). */
+export const HOLD_NEW = 'Hold new people for me';
+export const HELD_NOW = 'New people are held for you again.';
+
 const STATE_WORDS: Record<OutboxState, string> = {
   waiting: 'Waiting for you',
   sent: 'Sent',
@@ -154,6 +158,22 @@ export function ContactsOutbox() {
     }
   };
 
+  // Turning the hold back on is the safe way, so it needs no approval (PANT-3649); turning it off stays at a terminal.
+  const holdNew = async () => {
+    setBusy(HOLD_NEW);
+    try {
+      const res = await client.call('settings.set', { slug, key: 'contacts_sink.auto_send', value: 'false' });
+      if (res.kind === 'done') {
+        setNotice(HELD_NOW);
+        await reload(slug);
+      } else setNotice('Holding new people waits for approval on the Approvals page.');
+    } catch {
+      setNotice('Could not turn the hold on.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const drop = async (id: string) => {
     setBusy(id);
     try {
@@ -188,8 +208,10 @@ export function ContactsOutbox() {
       )}
       {loaded.kind === 'ready' && loaded.chosen && loaded.autoSend && (
         <StatusLine tone="warn">
-          This receptionist sends new people to {loaded.adapter} on its own, with no hold. Change it with cardea
-          settings set {slug} contacts_sink.auto_send false.
+          This receptionist sends new people to {loaded.adapter} on its own, with no hold.{' '}
+          <Button variant="secondary" disabled={busy !== null} onClick={() => void holdNew()}>
+            {HOLD_NEW}
+          </Button>
         </StatusLine>
       )}
       {loaded.kind === 'ready' && loaded.rows.length === 0 && (

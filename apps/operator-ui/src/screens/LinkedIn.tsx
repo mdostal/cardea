@@ -101,7 +101,7 @@ function PasteForm({ slug }: { slug: string }) {
             if (res.kind !== 'done') return;
             const reply = replyText(res.untrusted);
             if (!reply || reply.truncated) {
-              setError('Draft saved. Open the full reply in the terminal before sending.');
+              setError('Draft saved. It is too long to show here in full; it waits in Waiting replies.');
               return;
             }
             setDraft({ id: res.data.reply.id, text: reply.text, name: untrustedAt(res.untrusted, 'name')?.text ?? '' });

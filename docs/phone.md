@@ -23,6 +23,14 @@ On each number:
 
 Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
 
+Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
+
+- When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
+- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
+- When the phone company did not take the address, Cardea gives it again.
+
+The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.
+
 ### Choosing a number
 
 Looking is free. The list opens near your company and says why. Cardea reads the area code of the public phone number you gave the receptionist, or else the town and state of its public address, or else shows the whole country. It uses only what is stored for the receptionist, never where your browser is. You can change every box.
@@ -75,10 +83,10 @@ cardea numbers buy studio +14155550101
 
 ## Plivo setup and acceptance
 
-1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
+1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step, or choose Google there to use the key of your Google model. In the browser, **Phone numbers** asks for no Deepgram key when the receptionist has a Google key: Google then hears the calls and, when no voice is set, speaks the answers. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
 2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
 3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
-4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. A failed Plivo dial ends the call. The Twilio message fallback below is specific to Twilio.
+4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. When nobody takes the call, the caller is asked for a message, as on every carrier ([When the operator does not answer](#when-the-operator-does-not-answer)).
 
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
 
@@ -88,7 +96,7 @@ For dedicated lines, give each receptionist its own number under **Phone numbers
 
 For streaming transcription, run `cardea settings adapter <slug> stt <adapter-id>`. The next call uses the selected listener. If it fails, the call ends with a speech error and Cardea keeps caller audio from going to a different provider.
 
-The default is `stt.deepgram` (Nova-3 with 400 ms of silence to end a phrase). Set its key with `cardea settings wizard <slug> stt`. Existing installations with no listener selected keep using the Deepgram key on the Plivo line. Setup accepts both the new `stt.deepgram.DEEPGRAM_API_KEY_FILE` and the old `channel.phone-plivo.DEEPGRAM_API_KEY_FILE` spelling.
+The default is `stt.deepgram` (Nova-3 with 400 ms of silence to end a phrase). Set its key with `cardea settings wizard <slug> stt`. `stt.google` hears the calls on the key of the receptionist's Google model (see [adapters](adapters.md#speech-in-on-a-phone-line-sttgoogle)). A line that has Plivo's keys and nothing that hears is finished with one press on **Finish connecting** under **Phone numbers**, without typing a key again. Existing installations with no listener selected keep using the Deepgram key on the Plivo line. Setup accepts both the new `stt.deepgram.DEEPGRAM_API_KEY_FILE` and the old `channel.phone-plivo.DEEPGRAM_API_KEY_FILE` spelling.
 
 ### Who speaks a Plivo call
 
@@ -96,7 +104,7 @@ A Plivo call is spoken by the receptionist's `tts` setting, read afresh for ever
 
 - **No voice set** (`cardea settings adapter <slug> tts none`): Deepgram Aura speaks the replies, and Plivo itself says the greeting as it answers.
 - **`tts.google` or `tts.openai`**: that voice speaks the greeting and every reply. An installed character with a voice (`voice: {provider: google, model, voice: Puck, instructions}` in its `character.yaml`, see `docs/character-format.md`) sets the model, the voice and a fenced speaking style for it. The voice's WAV audio is resampled, with a low-pass filter, to the 8 kHz mu-law that Plivo's stream carries. Each reply is spoken sentence by sentence, and the next sentence is made while one plays, so the caller hears the first words without waiting for the whole reply. A caller who talks over a reply cuts it, and any sentence still being made is cancelled.
-- If the voice fails during a call (no key, a rate limit, an outage), Deepgram speaks the rest of that call, and the service log records the failure by adapter and kind, never the words.
+- If the voice fails during a call (no key, a rate limit, an outage), Deepgram speaks the rest of that call when the line has a Deepgram key; without one the caller hears the speech failure line and the call ends. Either way the service log records the failure by adapter and kind, never the words.
 
 Only words that have passed the fixed rules and the output guard reach a voice. A character's speaking style goes to the voice and never to the model, so it cannot change a rule. Switching voices is a settings change, and the next call uses the new one. `apps/receptionist/test/wizard-e2e/plivo-voice.test.ts` holds this to account with two fake voices.
 
@@ -157,9 +165,23 @@ A forward is a "cold" transfer with a check on the operator's side. When the ope
 The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
 - Pressing **1** connects the caller. The outcome is `forwarded`, reached `yes`.
-- Pressing anything else, pressing nothing for 10 seconds, or hanging up declines the call.
+- Pressing anything else, pressing nothing for 10 seconds (15 on Plivo), or hanging up declines the call.
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
+
+On Plivo, Cardea does not go by the status of the dial alone, since voicemail may end it as `completed` too. It asks Plivo for the events of the dial (`callbackUrl`) and counts a call as taken only when `connected` came after `answer`. When those events are missing, or come in an order Cardea does not know, the call counts as not taken and the caller is asked for a message. This follows Plivo's documentation, which does not define the events, and has not been checked on a live call (`plivo-callbacks` in [live-checks.yaml](live-checks.yaml)). The service log has the event names and statuses of each dial, never a number.
+
+## Where a caller is put through
+
+`handover.ring` says where a caller goes when the receptionist puts them through. Set it in the operator UI under Settings, Your rules, "Where a caller is put through", or with `cardea settings set <slug> handover.ring <value>`:
+
+| Value | What happens |
+|---|---|
+| `phone` (default) | Your phone rings, whether or not a browser takes notifications. |
+| `app` | A signed-in browser with notifications on is asked. Nobody takes the call within `handover.wait_seconds` (20): the caller is asked for a message. |
+| `app_then_phone` | The browser is asked first. Nobody takes the call in that time: your phone rings. |
+
+Your phone rings straight away when no browser takes notifications, when `push.handover` is off, and when the call runs on Gemini Live, Grok or LiveKit, which cannot hold a caller for the app. In a meeting or a text conversation there is no phone to ring, so the browser is asked whatever the setting says. **Put through** on the live view always rings your phone. More in [takeover.md](takeover.md#when-a-caller-asks-for-you).
 
 ## Your assistant on a call you took
 

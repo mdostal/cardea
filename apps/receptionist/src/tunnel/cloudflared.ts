@@ -63,7 +63,7 @@ export function backoffDelay(attempt: number, backoff: { initialMs: number; maxM
 }
 
 export function cloudflaredProvider(options: CloudflaredOptions): TunnelProvider {
-  return { id: 'cloudflared', start: (local) => startSupervised(options, local) };
+  return { id: 'cloudflared', start: (local, signal) => startSupervised(options, local, signal) };
 }
 
 interface Exit {
@@ -147,12 +147,18 @@ async function endGroup(run: Run, graceMs: number): Promise<void> {
   }
 }
 
-async function startSupervised(options: CloudflaredOptions, local: LocalAddress): Promise<TunnelHandle> {
+async function startSupervised(
+  options: CloudflaredOptions,
+  local: LocalAddress,
+  signal?: AbortSignal,
+): Promise<TunnelHandle> {
   const readyTimeoutMs = options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS;
   const backoff = options.backoff ?? DEFAULT_BACKOFF;
   const graceMs = options.stopGraceMs ?? DEFAULT_STOP_GRACE_MS;
   const emit = (event: CloudflaredEvent) => options.onEvent?.(event);
   const stopping = new AbortController();
+  if (signal?.aborted) stopping.abort();
+  signal?.addEventListener('abort', () => stopping.abort(), { once: true });
   const listeners: UrlChangeListener[] = [];
   let current: Run | undefined;
   let publicUrl = '';
