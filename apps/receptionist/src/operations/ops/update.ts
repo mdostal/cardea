@@ -9,6 +9,8 @@
 //   creates a pending approval, and it takes effect when a person approves it at the terminal (D41).
 // - `update.window` how long before a scheduled meeting auto never restarts; shortening it is approval-required.
 // - `update.source` is approval-required: the read-only token of a private repository is typed at the terminal.
+// - `update.send` copies the newest signed release of a folder here into the release folder of a server set
+//   up by cardea where move (PANT-3687), checked there on arrival; the server's own timer installs it.
 // - `update.quiet` reads whether a restart now would interrupt anything.
 // - `update.pending` reads whether the running service waits to restart on a program scripts/install put
 //   in its place, and why (PANT-3605); the page shows it.
@@ -18,6 +20,7 @@ import { z } from 'zod';
 import { APPLY_OUTCOMES } from '../../update/engine.js';
 import { readRestartPending } from '../../update/new-install.js';
 import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
+import { SEND_OUTCOMES } from '../../update/send.js';
 import { parseSource } from '../../update/source.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
@@ -262,6 +265,56 @@ export const updateSourceOperation: Operation<typeof sourceInput, typeof setting
   },
 };
 
+const sendInput = z.strictObject({
+  host: host.unwrap(),
+  from: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1024)
+    .refine((value) => value.startsWith('/') && !value.includes('\0'), 'pass an absolute folder path')
+    .optional(),
+});
+const sendOutput = z.strictObject({
+  outcome: z.enum(SEND_OUTCOMES),
+  host: z.string(),
+  folder: z.string().optional(),
+  version: z.string().optional(),
+  reason: z.string().optional(),
+  lines: z.array(z.string()),
+});
+
+export const updateSendOperation: Operation<typeof sendInput, typeof sendOutput> = {
+  name: 'update.send',
+  description:
+    "Copy the newest signed release of a folder here (from, default this install's folder: update source) into the release folder of a server set up by cardea where move, for a server whose update source is a folder because the repository is private. The release is checked here, then again on the server against its own keys before it is moved in; an unsigned or damaged one is refused and the server's folder is left as it was. A server that already has or runs a newer release is never given an older one. Nothing restarts: the server's own hourly timer (update.mode auto) or cardea update apply --host installs it.",
+  input: sendInput,
+  output: sendOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ host: to, from }) =>
+      `Copy the newest signed Cardea release ${from ? `in ${from}` : 'of the update folder here'} to the release folder of ${to}; it installs it by itself or when you run cardea update apply --host ${to}.`,
+    scriptable: true,
+  },
+  async handler(ctx, input) {
+    const result = await plainly(() =>
+      updateOf(ctx).send(ctx.home, { host: input.host, ...(input.from === undefined ? {} : { from: input.from }) }),
+    );
+    return {
+      outcome: result.outcome,
+      host: result.host,
+      ...(result.folder === undefined ? {} : { folder: result.folder }),
+      ...(result.version === undefined ? {} : { version: result.version }),
+      ...(result.reason === undefined ? {} : { reason: result.reason }),
+      lines: result.lines,
+    };
+  },
+};
+
 const emptyInput = z.strictObject({});
 
 const quietOutput = z.strictObject({
@@ -396,6 +449,7 @@ export const UPDATE_OPERATIONS = [
   updateModeOperation,
   updateWindowOperation,
   updateSourceOperation,
+  updateSendOperation,
   updateQuietOperation,
   updatePendingOperation,
   updateMigrateOperation,

@@ -10,6 +10,7 @@ import {
   updateModeOperation,
   updatePendingOperation,
   updateQuietOperation,
+  updateSendOperation,
   updateSourceOperation,
   updateWindowOperation,
 } from '../../operations/ops/update.js';
@@ -36,6 +37,17 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(update, updateSourceOperation, {
     name: 'source',
     arguments: [{ name: 'source', field: 'source', description: 'github:<owner>/<repo> or folder:<absolute path>' }],
+  });
+  registerOperationCommand(update, updateSendOperation, {
+    name: 'send',
+    arguments: [{ name: 'host', field: 'host', description: host.description }],
+    options: [
+      {
+        flags: '--from <folder>',
+        field: 'from',
+        description: 'the folder holding the signed release (default: this install\'s folder: update source)',
+      },
+    ],
   });
   registerOperationCommand(update, updateQuietOperation, { name: 'quiet' });
   registerOperationCommand(update, updatePendingOperation, { name: 'pending' });
