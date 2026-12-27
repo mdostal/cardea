@@ -24,6 +24,7 @@ import type { ServiceKind } from '../where/service.js';
 import type { WhereServices } from '../where/services.js';
 import {
   LOCAL_MODEL_ADAPTER,
+  WHERE_ADDRESS_KEY,
   WHERE_HOST_KEY,
   WHERE_SERVICE_KEY,
   wantsOwnServer,
@@ -57,7 +58,8 @@ export async function settleWhere(
     if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
       return ['No matching server provider available. Nothing rented.'];
     try {
-      const input = { slug, ...(await where.host.quote(String(answers['where.region'] ?? regions[0]))) };
+      const address = String(answers[WHERE_ADDRESS_KEY] ?? '').trim();
+      const input = { slug, ...(await where.host.quote(String(answers['where.region'] ?? regions[0]))), address };
       const summary = rentSummary(input);
       const pending = await withApprovalsStore(home, (store) =>
         store.request({ operation: 'host.rent', receptionistSlug: slug, input, summary, surface: by.via }),

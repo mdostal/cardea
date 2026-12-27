@@ -128,7 +128,9 @@ export async function installOnServer(
   }
 
   // 3. The install itself.
-  say(`3/6 Running install-server on ${host}: Cardea started at boot, a web server with a certificate, a firewall, signed updates. This takes a few minutes.`);
+  say(
+    `3/6 Running install-server on ${host}: Cardea started at boot, a web server with a certificate, a firewall, signed updates. This takes a few minutes.`,
+  );
   const ran = await shell.run(['sh', '-c', 'exec sudo -n bash install-server "$@"', 'sh', ...from], {
     timeoutMs: INSTALL_TIMEOUT_MS,
   });

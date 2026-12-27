@@ -188,8 +188,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
         ssh,
         local,
         terminal: deps.terminal ?? (testing ? () => false : terminal),
-        installer:
-          deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
+        installer: deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
         ...(release ? { release } : {}),
         ...(deps.adapters ? { adapters: deps.adapters } : {}),
         say:

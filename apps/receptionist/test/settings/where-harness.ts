@@ -113,8 +113,17 @@ export function serverDisk(name: string): HomePath {
   return dir as HomePath;
 }
 
-/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
-export function fakeServer(opts: Parameters<typeof fakeHost>[0] = {}): {
+/** What the server's `cardea public-address check --json` reports after scripts/install-server (PANT-3688). */
+export const ADDRESS_RECORD = { type: 'A', name: 'calls.example.org', value: '192.0.2.10' } as const;
+
+/**
+ * The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. After
+ * scripts/install-server (PANT-3688) its `/var/lib/cardea/moves` is one too, and `addressState` is what
+ * `cardea public-address check` reports; `installFails` makes install-server fail with that text.
+ */
+export function fakeServer(
+  opts: Parameters<typeof fakeHost>[0] & { addressState?: string; installFails?: string } = {},
+): {
   host: FakeHost;
   base: string;
   home: HomePath;
@@ -122,14 +131,16 @@ export function fakeServer(opts: Parameters<typeof fakeHost>[0] = {}): {
   const base = serverDisk('server-cardea');
   const home = join(base, 'home') as HomePath;
   const tar = localShell();
+  const { addressState = 'answers', installFails, ...hostOpts } = opts;
   const host = fakeHost({
     where: SERVER,
     node: { path: '/usr/local/bin/node', version: 'v24.18.1' },
-    ...opts,
+    ...hostOpts,
     async script(script, args, input) {
+      const moves = script.includes('/var/lib/cardea/moves');
       // The settings, unpacked into the server's incoming folder.
-      if (script.includes('/incoming/') && script.includes('tar -xzf -')) {
-        const dir = join(base, 'incoming', args[0] ?? '');
+      if ((script.includes('/incoming/') || moves) && script.includes('tar -xzf -')) {
+        const dir = join(base, moves ? 'moves' : 'incoming', args[0] ?? '');
         mkdirSync(dir, { recursive: true, mode: 0o700 });
         const file = join(base, 'settings.tar.gz');
         writeFileSync(file, input ?? new Uint8Array(), { mode: 0o600 });
@@ -138,8 +149,17 @@ export function fakeServer(opts: Parameters<typeof fakeHost>[0] = {}): {
       // `cardea where receive` on the server's own home, through the real operation.
       if (script.includes('where receive')) {
         const ctx = createOperationContext({ home, via: 'cli', services: {} as never });
-        const out = await operations.invoke(ctx, 'where.receive', { from: join(base, 'incoming', args[1] ?? '') });
+        const from = moves ? join(base, 'moves', args[0] ?? '') : join(base, 'incoming', args[1] ?? '');
+        const out = await operations.invoke(ctx, 'where.receive', { from });
         return { code: 0, stdout: JSON.stringify(out), stderr: '' };
+      }
+      if (script.includes('bash install-server')) {
+        if (installFails !== undefined) return { code: 1, stdout: '', stderr: `cardea-server: ${installFails}\n` };
+        return { code: 0, stdout: 'cardea-server: Cardea 0.0.0-test is installed\n', stderr: '' };
+      }
+      if (script.includes('public-address check --json')) {
+        const records = addressState === 'answers' ? [] : [ADDRESS_RECORD];
+        return { code: 0, stdout: JSON.stringify({ state: addressState, records }), stderr: '' };
       }
       return undefined;
     },

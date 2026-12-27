@@ -58,9 +58,12 @@ const rentInput = offer
     'Check provider, region, plan and SSH key ID.',
   )
   // Only OVH US is installed after the order, so only it needs the web name and is told a tax at checkout.
-  .refine((v) => v.provider === OVH || (v.address === undefined && v.taxUsd === undefined && v.totalUsd === undefined), {
-    message: 'Only an OVH US rental takes a web name, a tax and a total.',
-  })
+  .refine(
+    (v) => v.provider === OVH || (v.address === undefined && v.taxUsd === undefined && v.totalUsd === undefined),
+    {
+      message: 'Only an OVH US rental takes a web name, a tax and a total.',
+    },
+  )
   .refine((v) => v.provider !== OVH || v.address !== undefined, {
     message: "Name the web address callers' phone company will use, like calls.example.org: --address <name>",
     path: ['address'],
