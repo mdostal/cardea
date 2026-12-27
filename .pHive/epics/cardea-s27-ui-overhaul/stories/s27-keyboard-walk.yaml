@@ -1,0 +1,61 @@
+id: s27-keyboard-walk
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3644
+title: 'Move through lists with the keys, and mark several messages read'
+status: done
+proof:
+- apps/operator-ui/test/app/row-keys.test.tsx
+- apps/operator-ui/test/app/shortcuts-theme.test.tsx
+- apps/operator-ui/test/screens/calls.test.tsx
+- apps/operator-ui/e2e/keyboard-walk.e2e.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+description: >-
+  The simulated daily power users (5.77, the lowest group in docs/research/keyboard-walk.md) asked for this in
+  every round. "j" and "k" move a visible row focus in Conversations,
+  Messages and Home's "Waiting for you", and Enter opens the row. While a row has the focus, its buttons show their
+  key and answer it. In Messages, several unread messages can be ticked and marked read together. The filters of
+  Conversations stay in the address. Not wanted: approving several changes with one press. Every approval-required
+  change keeps its own decision.
+acceptance_criteria:
+- 'Given a list in Conversations, Messages or under "Waiting for you", when j and k are pressed, then a visible focus moves from row to row, and Enter opens the row in focus'
+- 'Given a row in focus, when its buttons are looked at, then each shows its key (y Approve, n Turn it down, x tick, r Mark read), and the key works only while that row has the focus'
+- 'Given a row in focus, when y or n is held down, then one change is decided once, and no other row is touched'
+- 'Given two ticked unread messages, when "Mark 2 ticked read" is pressed, then both are marked read and one status line says "2 messages marked read." once'
+- 'Given filters set on Conversations, when the page is reloaded or the link is shared, then the same list shows'
+files_to_modify:
+- file: apps/operator-ui/src/app/rows.tsx
+  change: 'new: the row marks (data-row, data-row-href) and the row keys'
+- file: apps/operator-ui/src/app/Shortcuts.tsx
+  change: 'j/k step rows, Enter opens a row, a row key presses its button once, only in the row in focus'
+- file: apps/operator-ui/src/screens/Messages.tsx
+  change: 'tick boxes, "Mark N ticked read", and one status line with the count'
+- file: apps/operator-ui/src/screens/Home.tsx
+  change: 'waiting rows are rows'
+- file: apps/operator-ui/src/screens/Approvals.tsx
+  change: 'approval rows are rows with keys'
+- file: apps/operator-ui/src/inbox/HeldBookings.tsx
+  change: 'held bookings are rows with keys'
+- file: apps/operator-ui/src/app/ApproveHere.tsx
+  change: 'Approve, Turn it down and Remove it carry their key'
+- file: apps/operator-ui/src/styles/base.css
+  change: 'focus ring of the row and the key drawn beside a button'
+steps:
+- {id: research, agent: researcher, description: 'Read the existing shortcuts and the list screens'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests and the browser walk through one list', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check that no key approves more than one change and the keys stay quiet while typing', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md, Shortcuts and colours'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text; a key only presses a button a person could press, one change at a time (D41, D110)'
+references:
+- path: docs/research/keyboard-walk.md
+- path: apps/operator-ui/src/app/Shortcuts.tsx
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

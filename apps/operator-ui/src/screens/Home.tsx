@@ -1,13 +1,15 @@
 // Home (PANT-3419), the first screen after sign-in: what waits for you, with the action in place (booking requests,
-// approvals, held replies, new messages), what is left to set up, what it does for you (PANT-3534), today's
-// meetings, and the last conversations with who called and what about (PANT-3425), under one line that says how
-// things stand.
+// approvals, held replies, new messages), what is left to set up, today's meetings, and the last conversations with
+// who called and what about (PANT-3425), under one line that says how things stand. One main thing to do
+// (PANT-3645): while "Get it ready" shows, its next step is it, and the title adds no "Switch answering on", which
+// stays the list's last step. What it does for you (PANT-3534) and adding the app come last, closed.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useApprovals } from '../app/approvals';
 import { useConnections } from '../app/connections';
 import { useNameOf } from '../app/receptionists';
+import { rowProps } from '../app/rows';
 import { useSelection, useServices } from '../app/services';
 import { useUnread } from '../app/unread';
 import { useWaiting } from '../app/waiting';
@@ -22,7 +24,7 @@ import { SetupFollowUp } from '../setup/SetupFollowUp';
 import { useAssistantName } from '../talk/assistant-name';
 import { ApprovalRow } from './Approvals';
 import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
-import { NextSteps } from './NextSteps';
+import { NextStepsList, useNextSteps } from './NextSteps';
 import { PhoneCard } from './PhoneNumbers';
 import { SETTINGS_PATH } from './Settings';
 import { WhatItDoes } from './WhatItDoes';
@@ -85,14 +87,14 @@ function Waiting({ slug }: { slug: string }) {
       {replies || unread ? (
         <ul className="home-links">
           {replies ? (
-            <li>
+            <li {...rowProps()}>
               <Link href="/replies">
                 {replies === 1 ? '1 reply waits for your yes' : `${replies} replies wait for your yes`}
               </Link>
             </li>
           ) : null}
           {unread ? (
-            <li>
+            <li {...rowProps()}>
               <Link href="/messages">{unread === 1 ? '1 new message' : `${unread} new messages`}</Link>
             </li>
           ) : null}
@@ -177,8 +179,19 @@ function FirstCall({ slug, id, name }: { slug: string; id: string; name: string 
   );
 }
 
-/** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
-function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | null | undefined }) {
+/**
+ * The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. While
+ * "Get it ready" shows (or is still read), the list holds the switch as its last step, so the title has no button.
+ */
+function Headline({
+  slug,
+  firstPhone,
+  steps,
+}: {
+  slug: string;
+  firstPhone?: string | null | undefined;
+  steps: boolean;
+}) {
   const connections = useConnections(slug);
   const assistant = useAssistantName(slug);
   const nameOf = useNameOf();
@@ -199,7 +212,7 @@ function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | nu
             </>
           )}
         </h1>
-        {on === undefined ? null : (
+        {on === undefined || steps ? null : (
           <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : ready ? 'btn btn-primary' : 'btn btn-secondary'}>
             {on ? 'Change' : 'Switch answering on'}
           </Link>
@@ -293,15 +306,16 @@ function LastConversations({ recent, failed, retry }: ReturnType<typeof useRecen
 
 function HomeOf({ slug }: { slug: string }) {
   const calls = useRecent(slug);
+  const steps = useNextSteps(slug);
   return (
     <>
-      <Headline slug={slug} firstPhone={calls.recent?.firstPhone} />
+      <Headline slug={slug} firstPhone={calls.recent?.firstPhone} steps={steps !== null} />
       <StateStrip slug={slug} recent={calls.recent} />
       <div className="home-columns">
         <div>
           <Waiting slug={slug} />
           <PhoneCard />
-          <NextSteps slug={slug} />
+          <NextStepsList slug={slug} state={steps} />
           <SetupFollowUp slug={slug} />
         </div>
         <div>
@@ -310,9 +324,10 @@ function HomeOf({ slug }: { slug: string }) {
             <TodayMeetings slug={slug} calendarLink />
           </section>
           <LastConversations {...calls} />
-          <WhatItDoes slug={slug} />
         </div>
       </div>
+      {/* Used less than the rest: below both columns, closed. Adding the app follows it (`InstallCard`). */}
+      <WhatItDoes slug={slug} />
     </>
   );
 }

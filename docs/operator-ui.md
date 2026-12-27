@@ -76,8 +76,11 @@ animation and nothing is marked to move. `test/app/motion.test.tsx` covers the m
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
-the left.
+switcher, "Install", "Pop out"), the screen, and the bottom bar. On a phone the top bar is one line, no taller
+than 56 px: it shows the receptionist's name, and the business name is left to screen readers (PANT-3645). The
+bottom bar sits in the shell's last row, so the end of every page stays above it. From 700 to 1023 px the menu is a
+rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
+(Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
 
 The menu (PANT-3419) has nine entries, in plain words: Home, Talk, Conversations, Calendar, Contacts, Knowledge,
 Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
@@ -96,7 +99,9 @@ An entry with more than one screen shows them as tabs under the top bar (`nav` n
 address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
 `/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
-meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
+meetings, and the last conversations with a one-line summary. It has one main thing to do (PANT-3645): while "Get it
+ready" shows, its next step is it, and the title adds no "Switch answering on", which stays the list's last step.
+"What it does for you" and adding the app sit below both columns, closed. One line above says whether it answers, today's conversations, what is
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
@@ -509,7 +514,21 @@ to its line painting over 200 events; the target is 100 ms.
 
 On a wide screen "?" lists the single-key shortcuts (`src/app/Shortcuts.tsx`): `g` and a letter goes to a
 screen, `j` and `k` step through the list on it, `/` goes to its search box. They do nothing while someone
-types or a dialog is open, never approve anything, and can be switched off in that list. The menu's Colours
+types or a dialog is open, and can be switched off in that list.
+
+Rows (PANT-3644, `src/app/rows.tsx`): Conversations, Messages, People and Home's "Waiting for you" mark each
+row with `data-row`. `j` and `k` move a visible focus ring from row to row (a row that is one link focuses the
+link), and Enter opens the row: its own link, or the record named in `data-row-href` (an approval or a held
+booking opens `/approvals/<id>`, a message its conversation). While a row has the focus, its buttons show their
+key beside the label and answer it: `y` Approve, `n` Turn it down (or Remove it), `x` tick a message, `r` Mark
+read. The key works only in the row in focus, a key held down presses once, and a disabled button stays
+disabled, so every approval-required change still takes its own press; no key approves several at
+once. In Messages several unread ones can be ticked and marked read with "Mark N ticked read"; when that is
+done one status line says how many were marked, once. The filters of Conversations (search, when, outcome,
+order) stay in the address, so a reload or a shared link shows the same list. `e2e/keyboard-walk.e2e.ts`
+walks Home's waiting list in a real browser after the PANT-3620 walk.
+
+The menu's Colours
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
 rules, so no colour is written twice.
 

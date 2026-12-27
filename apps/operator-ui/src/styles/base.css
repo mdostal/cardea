@@ -4728,7 +4728,7 @@ h1 + .btn,
   }
 }
 
-@media (min-width: 900px) and (max-width: 1099px) {
+@media (min-width: 700px) and (max-width: 1099px) {
   .custom-save[data-dirty] {
     bottom: var(--space-4);
   }
@@ -5344,12 +5344,14 @@ dialog.go-to {
   font-weight: var(--weight-semibold);
 }
 
-/* on a phone a long name takes a second line instead of being cut */
-.shell:not(.wide) .who-now .shell-who {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
+/* on a phone the top bar is one line (PANT-3645): the receptionist's name alone, cut short with its full name in the
+   menu it opens; the business stays for a screen reader */
+.shell:not(.wide) .who-org {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* how far it assigns on its own: the question and its answer on one line */
@@ -5878,7 +5880,7 @@ details.card[open] > summary::before {
   border-top: 1px solid var(--color-border);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .shell.wide > aside > nav {
     position: sticky;
     top: 0;
@@ -5978,4 +5980,78 @@ details.card[open] > summary::before {
 .conversation-tabs a {
   gap: var(--space-1);
   padding-inline: var(--space-2);
+}
+
+/* From 700 to 1023 px the menu is a narrow rail (PANT-3645): each entry its icon with its name under it, the way the
+   bar at the bottom of a phone shows them, so the screen keeps the width the full side menu would take. */
+.shell.wide.rail {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.shell.wide.rail.setting-up {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell.wide.rail .nav a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--scale-xs);
+  line-height: var(--lh-tight);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.shell.wide.rail .nav a .nav-badge {
+  position: absolute;
+  top: var(--space-1);
+  left: calc(50% + var(--space-2));
+  margin: 0;
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+}
+
+.shell.wide.rail .shell-main {
+  padding: var(--space-6);
+}
+
+/* PANT-3644: the row "j" and "k" stepped to has a visible focus, and the buttons of that row show their key. */
+/* A row that is one link shows the link's own ring; any other row draws the ring round itself. */
+[data-row]:focus-visible,
+[data-row]:has(:focus-visible):not(:has(> a:focus-visible)) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+[data-row]:focus-within [data-row-key]::after {
+  content: attr(data-row-key) / "";
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-small);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
+.message-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.messages-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.messages-said:empty {
+  margin: 0;
 }

@@ -1,0 +1,54 @@
+id: s27-home-one-thing
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3645
+title: 'A shorter Home with one thing to do, a one-line top bar on a phone, and an icon rail from 700 to 1023 px'
+status: done
+proof:
+- apps/operator-ui/test/screens/home-one-thing.test.tsx
+- apps/operator-ui/e2e/home-layout.e2e.ts
+complexity: medium
+methodology: bdd
+depends_on: [s27-who-answers]
+description: >-
+  Home shows one main thing to do: while "Get it ready" shows, its next step is it and the title adds no
+  "Switch answering on", which stays the list's last step. "What it does for you" and adding the app sit below both
+  columns, closed. On a phone the top bar is one line (the receptionist's name; the business name is left to screen
+  readers) and no taller than 56 px, and the end of every page clears the bottom bar. From 700 to 1023 px the menu is
+  a rail of icons with their names under them; from 1024 px the full side menu.
+acceptance_criteria:
+- 'Given a phone (390 px), when any page is open, then the top bar is one line no taller than 56 px'
+- 'Given a phone, when a page is scrolled to its end, then nothing in it ends under the bottom bar'
+- 'Given "Get it ready" shows on Home, when the title is read, then it has no "Switch answering on" button and the list ends with that step'
+- 'Given Home, when it is scrolled to the end, then "What it does for you" and adding the app are last and closed'
+- 'Given a window from 700 to 1023 px, when the menu shows, then it is a rail of icons with their names, not the full side menu'
+- 'Given 390, 768, 1280 x 720 and 1440 px in light and dark, when Home is drawn, then nothing scrolls sideways and the text passes contrast'
+files_to_modify:
+- file: apps/operator-ui/src/app/Shell.tsx
+  change: 'rail layout from 700 to 1023 px'
+- file: apps/operator-ui/src/app/media.ts
+  change: 'PANES (700 px) and FULL_MENU (1024 px)'
+- file: apps/operator-ui/src/styles/base.css
+  change: 'one-line top bar on a phone; rail styles'
+- file: apps/operator-ui/src/screens/Home.tsx
+  change: 'title without a button while the steps show; closed sections last'
+- file: apps/operator-ui/src/screens/NextSteps.tsx
+  change: 'useNextSteps / NextStepsList so Home reads the steps once'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser test and pictures in light and dark at 390, 768, 1280 x 720 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and the rail at 700 to 1023 px', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md (Shell and Home)'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text; nothing here renders caller text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+- note: 'The ticket names docs/research/keyboard-walk.md; that file is not in the repository.'
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

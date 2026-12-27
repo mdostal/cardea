@@ -99,17 +99,21 @@ function usePhoneReady(slug: string): boolean | null {
   return ready ?? null;
 }
 
-export function NextSteps({ slug }: { slug: string }) {
+/** The list as it stands: `undefined` while it is still read, `null` when it is not shown (done or put away). */
+export type NextStepsState = { steps: Step[]; hide(): void } | null | undefined;
+
+/** Whether "Get it ready" shows, and its steps. Home reads it once, so its title does not repeat the last step. */
+export function useNextSteps(slug: string): NextStepsState {
   const connections = useConnections(slug);
   const talked = useTalked(slug);
   const phone = usePhoneReady(slug);
   // One that uses another receptionist's facts has been taught.
   const knower = useKnower(slug, connections?.facts === 0);
   const [hidden, setHidden] = useState(false);
-  if (!connections || talked === null || hidden || putAway(slug)) return null;
+  if (hidden || putAway(slug)) return null;
+  if (!connections || talked === null) return undefined;
   const steps = stepsOf(connections, talked, phone ?? connections.has('channel'), knower?.uses === true);
   if (steps.every((step) => step.done)) return null;
-  const next = steps.findIndex((step) => !step.done);
   const hide = () => {
     try {
       window.localStorage.setItem(`${NEXT_STEPS_KEY}.${slug}`, 'hidden');
@@ -118,6 +122,19 @@ export function NextSteps({ slug }: { slug: string }) {
     }
     setHidden(true);
   };
+  return { steps, hide };
+}
+
+/** "Get it ready", reading its own state. */
+export function NextSteps({ slug }: { slug: string }) {
+  return <NextStepsList slug={slug} state={useNextSteps(slug)} />;
+}
+
+/** "Get it ready" from a state already read (`useNextSteps`), as Home does. */
+export function NextStepsList({ slug, state }: { slug: string; state: NextStepsState }) {
+  if (!state) return null;
+  const { steps, hide } = state;
+  const next = steps.findIndex((step) => !step.done);
   const done = steps.filter((step) => step.done);
   return (
     <section className="card next-steps" aria-labelledby="next-steps-title">
