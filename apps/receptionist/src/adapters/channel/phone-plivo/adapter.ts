@@ -295,6 +295,11 @@ function dialEventsSettled(call: Call): Promise<void> {
   });
 }
 
+/** Plivo hands the ticket back in its own wrapping on real calls, not as sent, so the whole ticket is looked for. */
+const carriesTicket = (headers: unknown, ticket: string | undefined) =>
+  ticket !== undefined &&
+  (typeof headers === 'string' ? headers : (JSON.stringify(headers) ?? '')).split(/[^a-zA-Z0-9]+/).includes(ticket);
+
 /** The call's greeting, unless its own voice says it, then its stream and the redirect that follows it. */
 function streamXml(
   call: Call,
@@ -652,11 +657,20 @@ export function plivoChannel(
           !call ||
           call.owner !== self ||
           call.phase !== 'waiting' ||
-          frame.extra_headers !== `ticket=${call.ticket}` ||
+          !carriesTicket(frame.extra_headers, call.ticket) ||
           typeof frame.start.streamId !== 'string' ||
           !frame.start.streamId
-        )
+        ) {
+          wiring.log?.warn(
+            {
+              known: !!call,
+              waiting: call?.phase === 'waiting',
+              ticket: carriesTicket(frame.extra_headers, call?.ticket),
+            },
+            'Plivo stream refused: it does not belong to a waiting call',
+          );
           return socket.close(1008);
+        }
         clearTimeout(call.timer);
         call.phase = 'talking';
         call.socket = socket;
@@ -683,11 +697,15 @@ export function plivoChannel(
           if (!call) return socket.close(1008);
           return media(dialect.socket(socket, call.id, call.ticket));
         }
-        if (
-          !url?.startsWith('https://') ||
-          !validSignature(req, url.replace(/\/+$/, '').replace(/^https:/, 'wss:') + req.path, secret)
-        )
+        // Plivo signs the stream's address as `http://` on real calls today and says `wss://` replaces it, so both
+        // count. The form covers the same host, path, nonce and key either way.
+        const signed = (scheme: string) =>
+          url?.startsWith('https://') === true &&
+          validSignature(req, url.replace(/\/+$/, '').replace(/^https:/, scheme) + req.path, secret);
+        if (!signed('http:') && !signed('wss:')) {
+          wiring.log?.warn({}, 'Plivo stream refused: its signature does not match');
           return socket.close(1008);
+        }
         media(socket);
       })
       .catch(() => socket.close(1011));

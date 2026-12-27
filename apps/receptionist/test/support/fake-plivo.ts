@@ -11,11 +11,12 @@ import { CARRIER_TOKEN, type fakeInstall, NO_PHONE } from './fake-providers.js';
 export const PLIVO_NUMBER = '14155550103';
 
 /** The V3 signature headers Plivo sends when it opens the media socket at `path`. */
-export function wsHeaders(path: string) {
+/** Plivo signed the stream's address as `http://` on the first real call (27 December 2026); its docs say `wss://`. */
+export function wsHeaders(path: string, scheme = 'http:') {
   return {
     'x-plivo-signature-v3-nonce': 'socket',
     'x-plivo-signature-v3': createHmac('sha256', CARRIER_TOKEN)
-      .update(`${TEST_PUBLIC_URL.replace('https:', 'wss:')}${path}.socket`)
+      .update(`${TEST_PUBLIC_URL.replace('https:', scheme)}${path}.socket`)
       .digest('base64'),
   };
 }
