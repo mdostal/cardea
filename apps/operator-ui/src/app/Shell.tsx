@@ -14,6 +14,7 @@ import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
+import { ConversationTabs } from './ConversationTabs';
 import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
@@ -88,6 +89,7 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   const [location] = useLocation();
   const { count } = useUnread();
   if (!section || section.screens.length < 2) return null;
+  if (section.path === '/calls') return <ConversationTabs section={section} location={location} />;
   // A page inside Settings has its own way back; the tabs would only stand between it and its title.
   if (section.path === '/settings' && /^\/settings\/./.test(location)) return null;
   return (

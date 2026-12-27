@@ -3,9 +3,16 @@
 // list comes from `character.voices`, never from the UI. A new sample spends the operator's own speech
 // credits; a repeat plays from the cache. Choosing a voice stays in the character or the tts settings.
 // On the Characters screen (PANT-3379) an assistant's own voice (PANT-3338) is played the same way, and
-// a typed line longer than the cap is refused here, before any call.
+// a typed line longer than the cap is refused here, before any call. Where the provider lists an
+// account's own voices (PANT-3533), their names and descriptions are the provider's text, shown as marked
+// data only; a voice id that is not in the list can be typed and played.
 import { useEffect, useState } from 'react';
-import type { OperationOutput, UntrustedText as UntrustedValue } from '../api/operations';
+import {
+  type OperationOutput,
+  type Untrusted,
+  type UntrustedText as UntrustedValue,
+  untrustedAt,
+} from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
@@ -34,6 +41,8 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
   const { client } = useServices();
   const [provider, setProvider] = useState<string>();
   const [list, setList] = useState<Voices>();
+  const [outside, setOutside] = useState<Untrusted>({});
+  const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string>();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState<string>();
@@ -45,7 +54,10 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
     client
       .call('character.voices', provider ? { slug, provider } : { slug }, { signal })
       .then((result) => {
-        if (result.kind === 'done' && !signal.aborted) setList(result.data);
+        if (result.kind === 'done' && !signal.aborted) {
+          setList(result.data);
+          setOutside(result.untrusted);
+        }
       })
       .catch(() => {
         if (!signal.aborted) setProblem('Could not load the voices.');
@@ -148,14 +160,38 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
         </ul>
       )}
       {!list && !problem && <p role="status">Loading voices…</p>}
-      {list && list.voices.length === 0 && <p className="muted">{list.provider} has no fixed list of voices.</p>}
+      {list?.account && <p className="muted">{list.account} These are the voices it documents.</p>}
+      {list && list.voices.length === 0 && <p className="muted">{list.provider} has no list of voices here.</p>}
+      {list && (
+        <form
+          className="voice-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (typed.trim() !== '') void play(typed.trim());
+          }}
+        >
+          <input
+            className="field"
+            aria-label="Voice id"
+            placeholder="A voice id that is not in the list"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+          <Button variant="secondary" type="submit" disabled={busy !== undefined || typed.trim() === ''}>
+            Play
+          </Button>
+        </form>
+      )}
       {list && list.voices.length > 0 && (
         <ul className="voice-list">
-          {list.voices.map((voice) => (
+          {list.voices.map((voice, index) => (
             <li className="voice-row" key={voice.name}>
               <span>
                 <strong>{voice.name}</strong>
                 {voice.note ? <span className="muted"> · {voice.note}</span> : null}
+                <ProviderText at={untrustedAt(outside, `voices[${index}].label`)} />
+                <ProviderText at={untrustedAt(outside, `voices[${index}].about`)} />
+                <ProviderText at={untrustedAt(outside, `voices[${index}].language`)} />
                 {voice.current ? <span className="muted"> · current</span> : null}
               </span>
               <Button
@@ -171,5 +207,16 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
         </ul>
       )}
     </section>
+  );
+}
+
+/** One field of what the provider says about a voice: outside text, shown as marked data. */
+function ProviderText({ at }: { at: UntrustedValue | undefined }) {
+  if (at === undefined) return null;
+  return (
+    <span className="muted">
+      {' · '}
+      <UntrustedText text={at.text} source={at.source} truncated={at.truncated} />
+    </span>
   );
 }

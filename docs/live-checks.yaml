@@ -460,6 +460,57 @@ checks:
     claims:
       - speech server of your own
       - local speech
+  - id: tts-elevenlabs
+    tickets: [PANT-3533]
+    where: docs/adapters.md (Bring your own voice); apps/receptionist/test/adapters/tts/byo-voice.test.ts (fakes only)
+    title: Replies spoken with an ElevenLabs voice of the account
+    criterion: >-
+      With tts.elevenlabs chosen in the wizard and a real ElevenLabs key, character voices lists the account's
+      voices with a cloned one among them, a voice sample plays, and a real Plivo call and a real meeting speak the
+      replies in that voice, the first sound of a reply streaming before the whole reply is made.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - ElevenLabs voice
+  - id: tts-deepgram
+    tickets: [PANT-3533]
+    where: docs/adapters.md (Bring your own voice); apps/receptionist/test/adapters/tts/byo-voice.test.ts (fakes only)
+    title: Replies spoken with a Deepgram Aura voice
+    criterion: >-
+      With tts.deepgram chosen in the wizard and a real Deepgram key, a voice sample plays, and a real Plivo call and
+      a real meeting speak the replies in the chosen Aura voice, the first sound streaming before the whole reply.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Deepgram voice
+  - id: tts-cartesia
+    tickets: [PANT-3533]
+    where: docs/adapters.md (Bring your own voice); apps/receptionist/test/adapters/tts/byo-voice.test.ts (fakes only)
+    title: Replies spoken with a Cartesia voice of the account
+    criterion: >-
+      With tts.cartesia chosen in the wizard and a real Cartesia key, character voices lists the account's own voices
+      first, a voice sample plays, and a real Plivo call and a real meeting speak the replies in that voice, the
+      first sound streaming before the whole reply.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Cartesia voice
+  - id: tts-speech-server
+    tickets: [PANT-3533]
+    where: docs/adapters.md (Bring your own voice); apps/receptionist/test/adapters/tts/byo-voice.test.ts (fakes only)
+    title: Replies spoken by a speech server of your own (tts.openai-compatible)
+    criterion: >-
+      With tts.openai-compatible chosen in the wizard and Speaches on localhost, character voices lists the server's
+      voices, a voice sample plays, a real Plivo call and a real meeting speak the replies through that server, and
+      the review says the words stay at home.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - speech server voice
 
   - id: value-policy-live
     tickets: [PANT-3403]

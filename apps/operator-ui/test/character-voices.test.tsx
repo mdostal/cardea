@@ -15,6 +15,8 @@ it('PANT-2918 lists the voices and plays a sample of the one chosen', async () =
       receptionist: 'front-desk',
       provider: provider ?? 'tts.google',
       providers: ['tts.google', 'tts.openai'],
+      from: 'documented',
+      account: null,
       voices:
         provider === 'tts.openai'
           ? [{ name: 'alloy', note: null, current: false }]
@@ -75,6 +77,8 @@ it('PANT-2918 shows the refusal when no sample comes back', async () => {
       receptionist: 'front-desk',
       provider: 'tts.google',
       providers: ['tts.google'],
+      from: 'documented',
+      account: null,
       voices: [{ name: 'Kore', note: 'Firm', current: false }],
       next: '',
     }),

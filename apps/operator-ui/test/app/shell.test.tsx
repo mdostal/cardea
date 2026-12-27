@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { routes, sections } from '../../src/app/routes';
 import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
+import { clientOf, meeting, meetingsServer } from '../support/meetings';
 import { fakeServices, renderApp } from '../support/render';
 
 /** The menu: nine entries (PANT-3419, PANT-3520, PANT-3521). */
@@ -78,12 +79,47 @@ describe('UI.24 shell layout', () => {
       );
       for (const route of section.screens) {
         if (section.screens.length > 1) {
-          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
-          await user.click(within(tabs).getByRole('link', { name: route.label }));
+          if (section.path === '/calls' && route.path === '/inbox') continue;
+          const conversations = section.path === '/calls';
+          const group = conversations && ['/live', '/waiting'].includes(route.path);
+          if (conversations && !group) await user.click(screen.getByRole('link', { name: 'All' }));
+          const tabs = screen.getByRole('navigation', {
+            name: conversations && !group ? 'Conversation kinds' : `${section.label} screens`,
+          });
+          await user.click(
+            within(tabs).getByRole('link', {
+              name: route.path === '/waiting' ? /^Waiting/ : route.path === '/calls' ? 'Calls' : route.label,
+            }),
+          );
         }
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
       }
     }
+  });
+
+  it.each([
+    ['channel.gmail', true],
+    ['channel.imap', true],
+    ['channel.slack', false],
+  ] as const)('offers mail for %s only with a mailbox', async (adapter, offered) => {
+    const { client, calls } = createFakeClient({
+      ...defaultHandlers(),
+      'channels.list': () => ({ channels: [{ adapter, state: 'running' }] }),
+    });
+    renderApp({ path: '/calls', width: 390, services: fakeServices({ client }) });
+    await waitFor(() => expect(calls.some((c) => c.name === 'channels.list')).toBe(true));
+    const kinds = within(screen.getByRole('navigation', { name: 'Conversation kinds' }));
+    if (offered) expect(await kinds.findByText('Mail threads')).toBeTruthy();
+    else expect(kinds.queryByText('Mail threads')).toBeNull();
+  });
+
+  it('opens only the addressed meeting details', async () => {
+    const client = clientOf(meetingsServer([meeting('one', 10), meeting('two', 20)]));
+    renderApp({ path: '/meetings/two', services: fakeServices({ client }) });
+    await waitFor(() =>
+      expect(document.querySelector('[data-meeting="two"] [aria-expanded="true"]')?.textContent).toBe('Details'),
+    );
+    expect(document.querySelector('[data-meeting="one"] [aria-expanded="true"]')).toBeNull();
   });
 
   it('every old address still opens its screen', async () => {

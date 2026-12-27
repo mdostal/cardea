@@ -25,8 +25,12 @@ import {
 } from '../adapters/embeddings/index.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
+import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
+import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_TTS_REUSE_FIELD, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
 import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { GEMINI_LIVE_REUSE_FIELD } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -128,6 +132,12 @@ const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...sett
   ok: true,
   settings,
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
+});
+
+/** The bring-your-own voices (PANT-3533) ask their settings; a blank optional answer leaves the default. */
+const filledOnly: AdapterAnswers = (own) => ({
+  ok: true,
+  settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
 });
 
 /** Gemini Live asks whether to copy the Google model's key, and leaves a blank voice to the character. */
@@ -248,6 +258,10 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [XAI_LIVE_RUNTIME_ID]: xaiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
+  [TTS_ELEVENLABS_ID]: filledOnly,
+  [TTS_DEEPGRAM_ID]: filledOnly,
+  [TTS_CARTESIA_ID]: filledOnly,
+  [TTS_OPENAI_COMPATIBLE_ID]: filledOnly,
   [TTS_XAI_ID]: (settings) => ({ ok: true, settings }),
   [BOOKING_GOOGLE_ID]: bookingGoogle,
 });

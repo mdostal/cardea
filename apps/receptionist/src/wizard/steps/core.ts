@@ -10,6 +10,7 @@ import {
   audioReceiver,
   LOCAL_SPEECH,
   onOwnNetwork,
+  speechHost,
 } from '../../adapters/voice-runtime/livekit/speech-server.js';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
@@ -792,13 +793,46 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
  * does a server at a public address, which may be a company's; the line then names the address instead.
  */
 export function audioLines(answers: Answers): string[] {
+  const voice = voiceLine(answers);
   const speech = answers[SPEECH_PROVIDER_KEY];
-  if (typeof speech !== 'string' || speech === '') return [];
-  if (speech !== LOCAL_SPEECH) return [AUDIO_TO_OPENAI];
+  if (typeof speech !== 'string' || speech === '') return voice === undefined ? [] : [voice];
+  if (speech !== LOCAL_SPEECH) return [AUDIO_TO_OPENAI, ...(voice === undefined ? [] : [voice])];
   const server = answers['voice_runtime.livekit.baseUrl'];
   if (typeof server === 'string' && !onOwnNetwork(server))
-    return [audioReceiver({ provider: LOCAL_SPEECH, baseUrl: server })];
+    return [audioReceiver({ provider: LOCAL_SPEECH, baseUrl: server }), ...(voice === undefined ? [] : [voice])];
+  if (voice !== undefined) return [AUDIO_STAYS, voice];
   return everyPartStaysHome(answers) ? [AUDIO_STAYS, NOTHING_LEAVES] : [AUDIO_STAYS];
+}
+
+/** The company each speech adapter sends the receptionist's words to (PANT-3533). */
+const VOICE_RECEIVERS: Readonly<Record<string, string>> = Object.freeze({
+  'tts.openai': 'OpenAI',
+  'tts.google': 'Google',
+  'tts.elevenlabs': 'ElevenLabs',
+  'tts.deepgram': 'Deepgram',
+  'tts.cartesia': 'Cartesia',
+});
+
+/** Whether a speech server of the operator's own keeps the receptionist's words on their computer or network. */
+function voiceServerAtHome(answers: Answers): boolean {
+  const address = answers['tts.openai-compatible.baseUrl'];
+  return typeof address !== 'string' || address === '' || onOwnNetwork(address);
+}
+
+/**
+ * Who receives what the receptionist says, by the chosen speech adapter (PANT-3533). Nothing when no voice is
+ * chosen, or when the speech server of the operator's own is on their own computer or network.
+ */
+function voiceLine(answers: Answers): string | undefined {
+  const tts = answers['adapters.tts'];
+  if (typeof tts !== 'string' || tts === '' || tts === 'none') return undefined;
+  const company = VOICE_RECEIVERS[tts];
+  if (company !== undefined) return `${company} receives what the receptionist says, to speak it.`;
+  if (tts === 'tts.openai-compatible') {
+    if (voiceServerAtHome(answers)) return undefined;
+    return `What the receptionist says goes to your speech server at ${speechHost(String(answers['tts.openai-compatible.baseUrl']))}.`;
+  }
+  return `The voice ${tts} receives what the receptionist says.`;
 }
 
 function everyPartStaysHome(answers: Answers): boolean {
@@ -814,6 +848,7 @@ function everyPartStaysHome(answers: Answers): boolean {
   return Object.entries(answers).every(([key, value]) => {
     if (!(key.startsWith('adapters.') || key === STORAGE_ADAPTER_KEY)) return true;
     if (value === undefined || value === 'none' || value === '') return true;
+    if (value === 'tts.openai-compatible') return voiceServerAtHome(answers);
     return typeof value === 'string' && STAYS_HOME.has(value);
   });
 }

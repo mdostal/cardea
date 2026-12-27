@@ -101,6 +101,8 @@ function handlers(bio = 'Warm and brief.', shared = false): Handlers {
       receptionist: 'front-desk',
       provider: 'tts.google',
       providers: ['tts.google'],
+      from: 'documented',
+      account: null,
       voices: [{ name: 'Puck', note: null, current: true }],
       next: '',
     }),

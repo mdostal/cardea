@@ -29,7 +29,7 @@ cardea settings install set sign_up.links '{"vultr":"https://partner.example.com
 cardea settings install set sign_up.links '{}'
 ```
 
-The provider names are the table's keys: anthropic, bandwidth, calcom, calendly, circleback, deepgram, digitalocean, discord, flayr, heyreach, hetzner, instantly, ionos, openai, ovh, plivo, recall, signalwire, sinch, telnyx, twilio, vultr, xai.
+The provider names are the table's keys: anthropic, bandwidth, calcom, calendly, cartesia, circleback, deepgram, digitalocean, discord, elevenlabs, flayr, heyreach, hetzner, instantly, ionos, openai, ovh, plivo, recall, signalwire, sinch, telnyx, twilio, vultr, xai.
 
 The CLI and setup read the choice each time they start. A running service picks up a change when it restarts. If a stored value can no longer be read, referral links stay off.
 

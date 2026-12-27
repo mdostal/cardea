@@ -66,13 +66,32 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'stt.deepgram': {
     label: 'Deepgram listening',
-    about: 'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key.',
+    about:
+      'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key. Good at quick, accurate listening on phone audio.',
   },
   'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
   'tts.xai': { label: 'xAI voice', about: 'Speaks the replies with an xAI voice such as Ara, using your xAI key.' },
   'tts.google': {
     label: 'Google Gemini voice',
     about: 'Speaks the replies with a Google voice, using your Google key.',
+  },
+  'tts.elevenlabs': {
+    label: 'ElevenLabs voice',
+    about:
+      'Speaks the replies with an ElevenLabs voice of your account, cloned ones included, using your ElevenLabs key.',
+  },
+  'tts.deepgram': {
+    label: 'Deepgram voice',
+    about: 'Speaks the replies with a Deepgram Aura voice, using the same key as Deepgram listening.',
+  },
+  'tts.cartesia': {
+    label: 'Cartesia voice',
+    about: 'Speaks the replies with a Cartesia voice of your account, cloned ones included, using your Cartesia key.',
+  },
+  'tts.openai-compatible': {
+    label: 'A speech server of your own',
+    about:
+      'Speaks the replies with any server that speaks the OpenAI audio API, for example Speaches on this computer.',
   },
   'numbers.twilio': {
     label: 'Twilio',

@@ -110,6 +110,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // "Stop sharing" on the same screen: confirmed, and it only narrows what callers hear.
   'knowledge.remove': 'run',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
+  // Conversations only offers mail when this receptionist has a mailbox.
+  'channels.list': 'run',
   'calls.list': 'run',
   'calls.show': 'run',
   'calls.compare': 'run',

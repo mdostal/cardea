@@ -1,8 +1,9 @@
 // One meeting on the Meetings screen: when, where, how it is joined, what became of it and why, what the
 // invitation says as marked text, and what the operator can do about it now. "Details" reads the meeting's
 // history and its masked way in; the link and the digits are never shown.
-import { useId, useState } from 'react';
-import { Link } from 'wouter';
+
+import { useEffect, useId, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import type { MeetingRecord, MeetingRow, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -59,21 +60,34 @@ function Details({ slug, id }: { slug: string; id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const panel = useId();
 
-  const toggle = async () => {
-    setOpen(!open);
-    if (open) return;
-    setProblem(null);
-    try {
-      const result = await client.call('meetings.show', { slug, id });
-      if (result.kind === 'done') setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
-    } catch (error) {
-      setProblem(refusal(error, 'The details are not available now.'));
+  const { id: linked } = useParams<{ id?: string }>();
+  useEffect(() => {
+    if (linked === id) {
+      setOpen(true);
+      document.getElementById(panel)?.closest('li')?.scrollIntoView?.({ block: 'center' });
     }
-  };
+  }, [linked, id, panel]);
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setProblem(null);
+    client.call('meetings.show', { slug, id }).then(
+      (result) => {
+        if (current && result.kind === 'done') setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
+      },
+      (error) => {
+        if (current) setProblem(refusal(error, 'The details are not available now.'));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, client, slug, id]);
 
   return (
     <>
-      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={toggle}>
+      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
         Details
       </Button>
       <div id={panel} className="meeting-details" hidden={!open}>
