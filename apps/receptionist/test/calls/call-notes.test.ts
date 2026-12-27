@@ -278,12 +278,13 @@ describe('call notes (s7-call-notes)', () => {
     );
   });
 
-  it('S7.23 retention past the transcript period removes the notes', async () => {
+  it('S7.23 retention past the transcript period removes the notes and their items', async () => {
     const t = await rig();
     await t.record('call-1');
     const model = fakeLlm(ANSWER);
     await writeWaitingNotes(t.store, { model: async () => model, signal: new AbortController().signal });
     expect(await t.read('call-1')).toMatchObject({ state: 'written' });
+    expect(await t.store.all('select idx from call_action_items')).toHaveLength(4);
     const scope = {
       db: t.store,
       receptionistId: t.store.receptionistId,
@@ -298,6 +299,7 @@ describe('call notes (s7-call-notes)', () => {
     const periods = { transcripts_days: 30, contacts_days: null, recordings_days: null };
     await sweep(scope, periods, 30, { dryRun: false }, { actor: 'operator', via: 'cli' });
     expect(await t.store.all('select * from call_notes')).toEqual([]);
+    expect(await t.store.all('select * from call_action_items')).toEqual([]);
     expect(await t.read('call-1')).toEqual({ state: 'unavailable' });
   });
 });
