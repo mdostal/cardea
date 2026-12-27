@@ -26,6 +26,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { NameSetting } from '../app/RenameReceptionist';
 import { useReceptionists } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
@@ -185,12 +186,8 @@ function TerminalRow({ slug, name, value }: { slug: string; name: string; value:
           <span className="sr-only">Protected: changed at the terminal only</span>
         </span>
       </div>
-      <p className="small muted">At the terminal:</p>
-      {terminalCommands(slug, name).map((command) => (
-        <p key={command} className="setting-command">
-          <code>{command}</code>
-        </p>
-      ))}
+      <p className="small muted">This is decided at a terminal on purpose, so no page changes it.</p>
+      <AtATerminal command={terminalCommands(slug, name)} />
     </li>
   );
 }
@@ -279,12 +276,13 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
       <>
         <section className="card">
           <h2>Mail threads</h2>
-          <p>
-            Use the email section of the channels guide to find your adapter name and prepare its settings file. At the
-            terminal, replace the placeholders in{' '}
-            <code>cardea channels connect {slug} &lt;adapter&gt; --settings &lt;file&gt;</code>. Enter secrets only when
-            prompted.
-          </p>
+          <p>No page connects a mail account yet. Approve a waiting "Connect Gmail" on the Approvals page.</p>
+          <AtATerminal command={`cardea channels connect ${slug} <adapter> --settings <file>`}>
+            <p className="small muted">
+              The email section of the channels guide names the adapter and its settings file. Enter secrets only when
+              prompted.
+            </p>
+          </AtATerminal>
         </section>
         <HowItFits adapters={settings.adapters} />
         <ConnectionList adapters={settings.adapters} />
@@ -360,7 +358,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
         <section className="card settings-group" aria-label="adapters" data-group="adapters">
           <h2>adapters</h2>
           <p className="small muted">
-            <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
+            <Lock /> Changing an adapter {PROTECTED_NOTE}; most keys are typed in the page when you approve it.
           </p>
           <ul className="settings">
             {settings.adapters.map((row) => (

@@ -74,7 +74,7 @@ describe('UI.29 POST /api/v1/ui/session', () => {
       error: {
         code: 'unauthorized',
         message:
-          'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.',
+          'That code did not work: it was used, it ran out, or a newer one replaced it. On the computer Cardea runs on, open Devices and press Add a device for a new one.',
       },
     });
   });
@@ -95,7 +95,7 @@ describe('UI.29 POST /api/v1/ui/session', () => {
     expect(locked.json()).toEqual({
       error: {
         code: 'rate_limited',
-        message: 'Too many attempts. Wait a minute, then run `cardea ui pair` for a new code.',
+        message: 'Too many attempts. Wait a minute. Then, on the computer Cardea runs on, open Devices and press Add a device for a new code.',
       },
     });
     expect((await auditKinds(home)).filter((kind) => kind === 'ui_pairing_locked')).toHaveLength(1);

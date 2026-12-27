@@ -118,7 +118,7 @@ export function createBrowserSession(storage: BrowserStorage, now: () => number 
 
 export type SignInResult = { ok: true; record: SignedIn } | { ok: false; message: string };
 
-const SIGN_IN_FAILED = 'Signing in did not work. Run `cardea ui pair` for a new code.';
+const SIGN_IN_FAILED = 'Signing in did not work. On the computer Cardea runs on, open Devices and press Add a device for a new code.';
 
 /** Whether the page was opened on the computer itself; another device is never asked about. */
 export function onThisComputer(hostname: string): boolean {
