@@ -181,28 +181,30 @@ describe('call notes (s7-call-notes)', () => {
         { idx: 3, role: 'party', speaker: 'Alex', text: 'Nobody told me the notes existed. That is a problem!' },
       ],
     });
-    const model = fakeLlm(notesAnswer({
-      topics: [{ title: 'Setup', points: ['Set up by talking failed.'] }],
-      actions: [
-        {
-          text: 'Offer setup in the browser.',
-          owner: 'operator',
-          owner_name: null,
-          kind: 'request',
-          words: 'set it up in the browser,  NOT the terminal',
-        },
-        {
-          text: 'Send the notes after every call.',
-          owner: 'operator',
-          owner_name: null,
-          kind: 'complaint',
-          words: 'Nobody told me the notes existed.',
-        },
-        // A quote that is not in the call, or only in the receptionist's own words, is dropped; the action stays.
-        { text: 'Make it faster.', owner: 'operator', owner_name: null, kind: 'request', words: 'make it faster' },
-        { text: 'Note it.', owner: 'receptionist', owner_name: null, kind: 'request', words: 'I will note that' },
-      ],
-    }));
+    const model = fakeLlm(
+      notesAnswer({
+        topics: [{ title: 'Setup', points: ['Set up by talking failed.'] }],
+        actions: [
+          {
+            text: 'Offer setup in the browser.',
+            owner: 'operator',
+            owner_name: null,
+            kind: 'request',
+            words: 'set it up in the browser,  NOT the terminal',
+          },
+          {
+            text: 'Send the notes after every call.',
+            owner: 'operator',
+            owner_name: null,
+            kind: 'complaint',
+            words: 'Nobody told me the notes existed.',
+          },
+          // A quote that is not in the call, or only in the receptionist's own words, is dropped; the action stays.
+          { text: 'Make it faster.', owner: 'operator', owner_name: null, kind: 'request', words: 'make it faster' },
+          { text: 'Note it.', owner: 'receptionist', owner_name: null, kind: 'request', words: 'I will note that' },
+        ],
+      }),
+    );
     await writeWaitingNotes(t.store, { model: async () => model, signal: new AbortController().signal });
     const notes = await t.read('setup');
     expect(notes.actions).toEqual([
@@ -251,14 +253,16 @@ describe('call notes (s7-call-notes)', () => {
   it('PANT-3400 tells the operator once when the notes are written, with counts and a link only', async () => {
     const t = await rig();
     await t.record('told');
-    const model = fakeLlm(notesAnswer({
-      topics: [{ title: attack, points: [attack] }],
-      actions: [
-        { text: attack, owner: 'operator', owner_name: null, kind: 'request', words: null },
-        { text: 'Call back.', owner: 'operator', owner_name: null, kind: 'complaint', words: null },
-        { text: 'Send it.', owner: 'caller', owner_name: null, kind: 'agreed', words: null },
-      ],
-    }));
+    const model = fakeLlm(
+      notesAnswer({
+        topics: [{ title: attack, points: [attack] }],
+        actions: [
+          { text: attack, owner: 'operator', owner_name: null, kind: 'request', words: null },
+          { text: 'Call back.', owner: 'operator', owner_name: null, kind: 'complaint', words: null },
+          { text: 'Send it.', owner: 'caller', owner_name: null, kind: 'agreed', words: null },
+        ],
+      }),
+    );
     const told: Array<{ id: string; notes: CallNotes }> = [];
     const deps = {
       model: async () => model,

@@ -173,7 +173,10 @@ it('S7.01 stores a late match once and shows both sides', async () => {
   const notes = await t.file.store.get<{ result: string }>('select result from call_notes where call_id = ?', [id]);
   expect(JSON.parse(notes?.result ?? '{}').actions).toHaveLength(1);
   expect(
-    await t.file.store.all('select idx, text, owner, source, done_at from call_action_items where call_id = ? order by idx', [id]),
+    await t.file.store.all(
+      'select idx, text, owner, source, done_at from call_action_items where call_id = ? order by idx',
+      [id],
+    ),
   ).toEqual([
     { idx: 0, text: 'Share file', owner: 'caller', source: 'cardea', done_at: null },
     { idx: 1, text: 'Book the venue', owner: 'unassigned', source: 'circleback', done_at: null },
@@ -191,7 +194,8 @@ it('PANT-3658 keeps a tick set while the notes are compared', async () => {
   // The operator ticks Cardea's item while the judge is still answering.
   const judge = t.model.generate;
   t.model.generate = (async (req) => {
-    if (req.input.rules.text !== NOTES_RULES_TEXT) await t.records.tickActionItem?.(id, 0, true, '2026-01-02T00:00:00.000Z');
+    if (req.input.rules.text !== NOTES_RULES_TEXT)
+      await t.records.tickActionItem?.(id, 0, true, '2026-01-02T00:00:00.000Z');
     return judge(req);
   }) as typeof judge;
   t.set([meeting]);

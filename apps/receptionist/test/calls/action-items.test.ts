@@ -177,9 +177,9 @@ describe('notes with a summary, decisions and action items (PANT-3658)', () => {
     await expect(t.tick('call-1', 7)).rejects.toThrow('no action item 7');
     await expect(t.tick('call-404', 0)).rejects.toThrow('No such call');
     await expect(t.items({ id: 'call-404' })).rejects.toThrow('No such call');
-    await expect(
-      callsItemsOperation.handler(t.context(['read']), { slug, done: false, limit: 100 }),
-    ).rejects.toThrow('read_sensitive');
+    await expect(callsItemsOperation.handler(t.context(['read']), { slug, done: false, limit: 100 })).rejects.toThrow(
+      'read_sensitive',
+    );
   });
 
   it('lists open items of every call by the day they are due, those with none last', async () => {
@@ -221,9 +221,7 @@ describe('notes with a summary, decisions and action items (PANT-3658)', () => {
         { text: 'Found later.', owner: 'unassigned', ownerName: null, kind: 'agreed', from: 'circleback' },
       ],
     });
-    await t.store.run("update call_notes set state = 'written', result = ? where call_id = 'old'", [
-      stored,
-    ]);
+    await t.store.run("update call_notes set state = 'written', result = ? where call_id = 'old'", [stored]);
     const notes = await t.notes('old');
     expect(notes).toMatchObject({
       state: 'written',

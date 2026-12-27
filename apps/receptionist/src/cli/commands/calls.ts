@@ -9,7 +9,6 @@ import {
   callsShowOperation,
 } from '../../operations/ops/calls.js';
 import { callsActionsSendOperation } from '../../operations/ops/calls-actions.js';
-import { callsItemsOperation, callsItemsTickOperation } from '../../operations/ops/calls-items.js';
 import {
   callsImproveAcceptOperation,
   callsImproveApplyOperation,
@@ -17,6 +16,7 @@ import {
   callsImproveOperation,
   callsImproveUndoOperation,
 } from '../../operations/ops/calls-improve.js';
+import { callsItemsOperation, callsItemsTickOperation } from '../../operations/ops/calls-items.js';
 import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -134,7 +134,12 @@ export function registerCommands(program: Command): void {
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
       { flags: '--id <id>', field: 'id', description: "one recorded call's items; every call's without it" },
       { flags: '--done', field: 'done', description: 'include items already done' },
-      { flags: '--limit <n>', field: 'limit', description: 'at most this many items (1-500, default 100)', parse: Number },
+      {
+        flags: '--limit <n>',
+        field: 'limit',
+        description: 'at most this many items (1-500, default 100)',
+        parse: Number,
+      },
     ],
   });
   registerOperationCommand(calls, callsItemsTickOperation, {

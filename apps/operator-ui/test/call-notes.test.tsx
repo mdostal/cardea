@@ -26,12 +26,13 @@ const NOTES: Untrusted = {
   'actions[2].text': summary('Book a site visit.'),
 };
 
-function setup(notes: () => unknown, send?: () => unknown) {
+function setup(notes: () => unknown, send?: () => unknown, tick?: () => unknown) {
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
     'calls.show': () => done({ call: callRecord(ROW, 2) }, {}),
     'calls.notes': notes,
     ...(send ? { 'calls.actions.send': send } : {}),
+    ...(tick ? { 'calls.items.tick': tick } : {}),
   } as never);
   const rendered = renderScreen(
     <Route path="/calls/:id?">
@@ -150,5 +151,54 @@ describe('S7.24 call notes on the call page', () => {
     setup(() => done({ state: 'unavailable' }, {}));
     await screen.findByRole('heading', { name: 'Transcript' });
     expect(screen.queryByRole('region', { name: 'Call notes' })).toBeNull();
+  });
+
+  it('PANT-3658 shows the summary, decisions with their words, the day due, and ticks an item', async () => {
+    const item = (index: number, due: string | null, done: boolean) => ({
+      index,
+      owner: 'operator',
+      kind: 'agreed',
+      from: 'cardea',
+      due,
+      done,
+      done_at: done ? '2026-01-02T11:00:00.000Z' : null,
+    });
+    const { calls } = setup(
+      () =>
+        done(
+          {
+            state: 'written',
+            summary: null,
+            decisions: [{}],
+            topics: [],
+            actions: [item(0, '2026-01-06', false), item(1, null, true)],
+          },
+          {
+            summary: summary('The caller chose a table.'),
+            'decisions[0].text': summary('The table will be oak.'),
+            'decisions[0].words': summary('go with the oak table'),
+            'actions[0].text': summary('Send the quote.'),
+            'actions[1].text': summary('Measure the room.'),
+          },
+        ),
+      undefined,
+      () => done({ call_id: 'c-0007', index: 0, done: true, done_at: '2026-01-02T12:00:00.000Z', changed: true }, {}),
+    );
+    const notes = await screen.findByRole('region', { name: 'Call notes' });
+    expect(notes.querySelector('[data-summary]')?.textContent).toContain('The caller chose a table.');
+    const decision = within(within(notes).getByRole('list', { name: 'Decisions' })).getByRole('listitem');
+    expect(decision.textContent).toContain('The table will be oak.');
+    expect(decision.querySelector('blockquote')?.textContent).toContain('go with the oak table');
+    const items = within(within(notes).getByRole('list', { name: 'Action items' })).getAllByRole('listitem');
+    expect(items[0]?.textContent).toContain('Due 2026-01-06');
+    expect(items[1]?.textContent).not.toContain('Due');
+    expect(items.map((li) => li.getAttribute('data-done'))).toEqual(['false', 'true']);
+    fireEvent.click(within(notes).getByRole('checkbox', { name: 'Done: item 1' }));
+    await screen.findByRole('checkbox', { name: 'Done: item 1', checked: true });
+    expect(calls.find((c) => c.name === 'calls.items.tick')?.input).toMatchObject({
+      id: 'c-0007',
+      index: 0,
+      undo: false,
+    });
   });
 });
