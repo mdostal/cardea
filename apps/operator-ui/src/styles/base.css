@@ -3504,8 +3504,38 @@ h1 + .btn,
   width: 60%;
 }
 
+/* in the shape of a list's rows (PANT-3618): a round mark, a name, and a shorter line under it */
+.skeleton-rows {
+  gap: 0;
+  padding: 0;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: var(--touch) 1fr;
+  grid-template-rows: auto auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.skeleton-dot {
+  grid-row: span 2;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+  background: var(--color-border);
+  opacity: 0.6;
+}
+
+.skeleton-row > .skeleton-line:nth-child(2) {
+  width: 45%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-line {
+  .skeleton-line,
+  .skeleton-dot {
     animation: skeleton 1.4s ease-in-out infinite alternate;
   }
 }
@@ -3913,6 +3943,11 @@ h1 + .btn,
 .first-places a[aria-current="page"] .first-step {
   background: var(--color-primary);
   color: var(--color-on-primary);
+}
+
+/* holds one place so it can slide in from the side it came from (PANT-3618) */
+.first-slide {
+  min-width: 0;
 }
 
 .first-place {
@@ -5878,14 +5913,17 @@ details.card[open] > summary::before {
 /* three small tiles in one row on a phone; the bars need the room of a wide screen */
 @media (max-width: 899px) {
   .state-strip {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: none;
     grid-auto-flow: column;
+    grid-auto-columns: minmax(min-content, 1fr);
     gap: var(--space-2);
   }
 
   .state-strip li {
     align-content: start;
     padding: var(--space-2) var(--space-3);
+    /* a tile is as wide as its longest word */
+    overflow-wrap: break-word;
   }
 
   .state-strip li strong {
