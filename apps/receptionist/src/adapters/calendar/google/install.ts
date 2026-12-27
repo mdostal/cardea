@@ -6,8 +6,8 @@ import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/co
 import { z } from 'zod';
 import { CalendarReadError } from '../../../contracts/calendar.js';
 import type { HomePath } from '../../../home/resolve.js';
-import { fetchIcsFeed } from '../ics-feed/index.js';
 import { createLocalSecretBackend } from '../../secrets-local.js';
+import { fetchIcsFeed } from '../ics-feed/index.js';
 import { GOOGLE_CALENDAR_LIST_URL, isCalendarId, isClientId } from './settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from './tokens.js';
 
@@ -50,7 +50,11 @@ export async function installGoogleKeys(
   const clientSecret = await backend.read(KEYS.clientSecret);
   if (clientId === undefined || clientSecret === undefined) return undefined;
   const grant = await backend.read(KEYS.grant);
-  return { clientId, clientSecret: Secret.of(clientSecret), ...(grant === undefined ? {} : { grant: Secret.of(grant) }) };
+  return {
+    clientId,
+    clientSecret: Secret.of(clientSecret),
+    ...(grant === undefined ? {} : { grant: Secret.of(grant) }),
+  };
 }
 
 /**
