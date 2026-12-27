@@ -6,7 +6,7 @@
 // - `unseen`: the phone company lists an incoming call Cardea never saw (it could not be reached), found when
 //   Cardea is back. Its `carrier_call_id` keeps it to one row however often the list is read.
 // Ids and closed words only: a number or anything a caller said never goes into a missed call's own fields.
-import type { ConversationEvent } from '../events/index.js';
+import type { ConversationEvent } from '../events/types.js';
 
 export const MISSED_KINDS = ['forward_failed', 'silent', 'busy', 'unseen'] as const;
 export type MissedKind = (typeof MISSED_KINDS)[number];
