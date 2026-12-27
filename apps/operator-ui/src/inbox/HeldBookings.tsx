@@ -156,84 +156,84 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
               {...rowProps(`/approvals/${encodeURIComponent(booking.id)}`)}
             >
               <RowKeys>
-              {nested ? <p className="approval-kind small">Booking request</p> : null}
-              <p className="meeting-h">
-                <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
-                  {when(booking.slot_start)}
-                </time>
-                <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
-              </p>
-              <UntrustedCard mark={mine ? 'Meeting details' : 'From the guest'}>
-                {nested ? <p className="waiting-what">{words}</p> : words}
-              </UntrustedCard>
-              <p className="small muted">{what}</p>
-              {asking === booking.id ? (
-                <form className="booking-email-form" onSubmit={(e) => submit(e, booking.id)}>
-                  <label htmlFor={`${fieldId}-${booking.id}`}>
-                    Email address
-                    <input
-                      id={`${fieldId}-${booking.id}`}
-                      type="email"
-                      required
-                      // biome-ignore lint/a11y/noAutofocus: the person just asked for this box by pressing Approve.
-                      autoFocus
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="caller@example.com"
-                    />
-                  </label>
+                {nested ? <p className="approval-kind small">Booking request</p> : null}
+                <p className="meeting-h">
+                  <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
+                    {when(booking.slot_start)}
+                  </time>
+                  <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
+                </p>
+                <UntrustedCard mark={mine ? 'Meeting details' : 'From the guest'}>
+                  {nested ? <p className="waiting-what">{words}</p> : words}
+                </UntrustedCard>
+                <p className="small muted">{what}</p>
+                {asking === booking.id ? (
+                  <form className="booking-email-form" onSubmit={(e) => submit(e, booking.id)}>
+                    <label htmlFor={`${fieldId}-${booking.id}`}>
+                      Email address
+                      <input
+                        id={`${fieldId}-${booking.id}`}
+                        type="email"
+                        required
+                        // biome-ignore lint/a11y/noAutofocus: the person just asked for this box by pressing Approve.
+                        autoFocus
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="caller@example.com"
+                      />
+                    </label>
+                    <div className="meeting-actions">
+                      <Button type="submit" variant="primary" aria-disabled={busy}>
+                        Approve
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          back.current = booking.id;
+                          setAsking(null);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
                   <div className="meeting-actions">
-                    <Button type="submit" variant="primary" aria-disabled={busy}>
+                    <Button
+                      ref={(button) => {
+                        if (!button || back.current !== booking.id) return;
+                        back.current = null;
+                        button.focus();
+                      }}
+                      variant="primary"
+                      rowKey={ROW_KEYS.approve}
+                      aria-disabled={busy}
+                      aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
+                      onClick={() => {
+                        if (busy) return;
+                        if (hasEmail) approve(booking.id);
+                        else {
+                          setAsking(booking.id);
+                          setEmail('');
+                        }
+                      }}
+                    >
                       Approve
                     </Button>
                     <Button
-                      type="button"
                       variant="secondary"
+                      rowKey={ROW_KEYS.turnDown}
+                      aria-disabled={busy}
+                      aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
                       onClick={() => {
-                        back.current = booking.id;
-                        setAsking(null);
+                        if (!busy) turnDown(booking.id);
                       }}
                     >
-                      Cancel
+                      Turn it down
                     </Button>
                   </div>
-                </form>
-              ) : (
-                <div className="meeting-actions">
-                  <Button
-                    ref={(button) => {
-                      if (!button || back.current !== booking.id) return;
-                      back.current = null;
-                      button.focus();
-                    }}
-                    variant="primary"
-                    rowKey={ROW_KEYS.approve}
-                    aria-disabled={busy}
-                    aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
-                    onClick={() => {
-                      if (busy) return;
-                      if (hasEmail) approve(booking.id);
-                      else {
-                        setAsking(booking.id);
-                        setEmail('');
-                      }
-                    }}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    rowKey={ROW_KEYS.turnDown}
-                    aria-disabled={busy}
-                    aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
-                    onClick={() => {
-                      if (!busy) turnDown(booking.id);
-                    }}
-                  >
-                    Turn it down
-                  </Button>
-                </div>
-              )}
+                )}
               </RowKeys>
             </li>
           );

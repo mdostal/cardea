@@ -5993,7 +5993,6 @@ details.card[open] > summary::before {
 }
 
 [data-row]:focus-within [data-row-key]::after {
-  content: attr(data-row-key);
   content: attr(data-row-key) / "";
   display: inline-block;
   margin-inline-start: var(--space-2);

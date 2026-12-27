@@ -141,36 +141,36 @@ export function ApprovalRow({
       {...rowProps(`/approvals/${encodeURIComponent(item.id)}`)}
     >
       <RowKeys>
-      <p className="approval-kind small">{approvalKind(item.operation)}</p>
-      {item.untrustedSummary ? (
-        <UntrustedText
-          text={item.untrustedSummary.text}
-          source="summary"
-          truncated={item.untrustedSummary.truncated}
-          label="Described change"
-        />
-      ) : (
-        <p className="approval-summary">{item.summary}</p>
-      )}
-      {compact ? null : asked}
-      <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
-      <details>
-        <summary className="small">{APPROVAL_DETAILS}</summary>
-        {compact ? asked : null}
-        <p className="small muted">
-          Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
-        </p>
-        <p className="small muted">
-          <code className="approval-id">{item.id}</code>
-          {item.operation ? ` ${item.operation}` : null}
-        </p>
-        {item.outdated ? null : (
-          <>
-            <p className="small">{TERMINAL_HINT}</p>
-            <CopyCommand command={approveCommand(item.id)} />
-          </>
+        <p className="approval-kind small">{approvalKind(item.operation)}</p>
+        {item.untrustedSummary ? (
+          <UntrustedText
+            text={item.untrustedSummary.text}
+            source="summary"
+            truncated={item.untrustedSummary.truncated}
+            label="Described change"
+          />
+        ) : (
+          <p className="approval-summary">{item.summary}</p>
         )}
-      </details>
+        {compact ? null : asked}
+        <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
+        <details>
+          <summary className="small">{APPROVAL_DETAILS}</summary>
+          {compact ? asked : null}
+          <p className="small muted">
+            Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
+          </p>
+          <p className="small muted">
+            <code className="approval-id">{item.id}</code>
+            {item.operation ? ` ${item.operation}` : null}
+          </p>
+          {item.outdated ? null : (
+            <>
+              <p className="small">{TERMINAL_HINT}</p>
+              <CopyCommand command={approveCommand(item.id)} />
+            </>
+          )}
+        </details>
       </RowKeys>
     </li>
   );

@@ -89,41 +89,43 @@ function MessageCard({
       )}
     >
       <RowKeys>
-      <p className="message-h">
-        {message.read ? null : <Tick id={message.id} ticked={ticked} disabled={busy} onTick={onTick} timeId={timeId} />}
-        {message.read ? null : (
-          <>
-            <span className="dot" aria-hidden="true" />
-            <span className="sr-only">Unread</span>
-          </>
-        )}
-        <time id={timeId} dateTime={message.created_at}>
-          {when(message.created_at)}
-        </time>
-      </p>
-      <div className="message-fields">
-        <UntrustedCard>
-          {FIELDS.map(([field, label]) => {
-            const value = text(field);
-            return value ? (
-              <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
-            ) : null;
-          })}
-        </UntrustedCard>
-      </div>
-      {summary ? (
-        <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
-      ) : null}
-      <div className="actions">
-        {message.read ? null : (
-          <Button variant="secondary" disabled={busy} rowKey={ROW_KEYS.read} onClick={() => onRead(message.id)}>
-            Mark read
-          </Button>
-        )}
-        {message.call_id ? (
-          <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>Open the conversation</Link>
+        <p className="message-h">
+          {message.read ? null : (
+            <Tick id={message.id} ticked={ticked} disabled={busy} onTick={onTick} timeId={timeId} />
+          )}
+          {message.read ? null : (
+            <>
+              <span className="dot" aria-hidden="true" />
+              <span className="sr-only">Unread</span>
+            </>
+          )}
+          <time id={timeId} dateTime={message.created_at}>
+            {when(message.created_at)}
+          </time>
+        </p>
+        <div className="message-fields">
+          <UntrustedCard>
+            {FIELDS.map(([field, label]) => {
+              const value = text(field);
+              return value ? (
+                <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
+              ) : null;
+            })}
+          </UntrustedCard>
+        </div>
+        {summary ? (
+          <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
         ) : null}
-      </div>
+        <div className="actions">
+          {message.read ? null : (
+            <Button variant="secondary" disabled={busy} rowKey={ROW_KEYS.read} onClick={() => onRead(message.id)}>
+              Mark read
+            </Button>
+          )}
+          {message.call_id ? (
+            <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>Open the conversation</Link>
+          ) : null}
+        </div>
       </RowKeys>
     </li>
   );
@@ -276,11 +278,7 @@ export function Messages() {
       </p>
       {count && count > 1 ? (
         <div className="messages-bulk">
-          <Button
-            variant="primary"
-            disabled={markingAll || chosen.length === 0}
-            onClick={() => void markTickedRead()}
-          >
+          <Button variant="primary" disabled={markingAll || chosen.length === 0} onClick={() => void markTickedRead()}>
             {chosen.length === 0 ? 'Mark ticked read' : `Mark ${chosen.length} ticked read`}
           </Button>
           <Button variant="secondary" disabled={markingAll} onClick={() => void markAllRead()}>

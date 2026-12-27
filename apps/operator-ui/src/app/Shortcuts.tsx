@@ -41,7 +41,8 @@ function switchedOff(): boolean {
 }
 
 /** A box that takes typed keys; a tick box or a button does not. */
-const TYPED = 'textarea, select, [role="textbox"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
+const TYPED =
+  'textarea, select, [role="textbox"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
 
 function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.closest(TYPED) !== null);
