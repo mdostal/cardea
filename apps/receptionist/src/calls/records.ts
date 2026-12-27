@@ -11,7 +11,7 @@ import type { FindingUse } from '../meetings/findings.js';
 import type { StoredScreenNote } from '../screen/notes.js';
 import type { CallScore } from './judge.js';
 import type { JudgeArea } from './judge-facts.js';
-import type { CallUsage } from './usage.js';
+import type { UsagePage, UsageQuery } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -176,8 +176,8 @@ export interface CallRecordsAccess {
   research?(id: string): Promise<FindingUse[]>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
-  /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */
-  listUsage?(opts: { limit: number }): Promise<CallUsage[]>;
+  /** Finished calls and meetings with their usage facts, newest first, paged (PANT-2889, PANT-3635). */
+  listUsage?(opts: UsageQuery): Promise<UsagePage>;
   /**
    * Stores or updates the operator review for a finished call; undefined when no such call exists. `areas` replaces
    * the scores per area when given (empty clears them) and keeps them when left out.
