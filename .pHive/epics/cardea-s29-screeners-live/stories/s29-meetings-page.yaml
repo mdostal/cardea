@@ -1,7 +1,7 @@
 id: s29-meetings-page
 epic: cardea-s29-screeners-live
 title: "Meetings: what was decided and who does what, on one page"
-status: pending
+status: in_review
 ticket: PANT-3659
 complexity: medium
 methodology: bdd
