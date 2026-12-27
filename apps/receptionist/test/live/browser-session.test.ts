@@ -338,6 +338,7 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.existing.list',
       'numbers.existing.retire',
       'numbers.existing.verify',
+      'numbers.fallback',
       'numbers.name_lookup',
       'numbers.release',
       'numbers.search',

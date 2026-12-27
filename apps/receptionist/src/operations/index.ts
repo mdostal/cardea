@@ -3,7 +3,7 @@ import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
-import { assignLine, listLines, nameLookupLine, releaseLine } from './ops/phone-lines.js';
+import { assignLine, fallbackLine, listLines, nameLookupLine, releaseLine } from './ops/phone-lines.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
@@ -258,6 +258,7 @@ export const ALL_OPERATIONS = [
   listLines,
   releaseLine,
   nameLookupLine,
+  fallbackLine,
   numbersBuyOperation,
   numbersBindOperation,
   existingNumbersListOperation,

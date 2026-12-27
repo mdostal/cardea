@@ -135,4 +135,30 @@ describe('UI.62 call list', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), ' zzz');
     expect(screen.getByText('No call matches.')).toBeTruthy();
   });
+
+  it('PANT-3654 shows each kind of missed call as missed, and the Missed filter keeps only those', async () => {
+    const MISSED = [
+      { ...callRow(1, NOT_REACHED, 5, 20), missed: 'forward_failed' as const },
+      { ...callRow(2, { kind: 'ended', why: 'caller_hung_up' }, 10, 3), missed: 'silent' as const },
+      { ...callRow(3, { kind: 'ended', why: 'missed' }, 15, 0), missed: 'busy' as const },
+      { ...callRow(4, { kind: 'ended', why: 'missed' }, 20, 30), missed: 'unseen' as const },
+      callRow(5, FORWARDED, 25, 61),
+    ];
+    const { client } = createFakeClient({ ...defaultHandlers(), 'calls.list': () => ({ calls: MISSED }) });
+    renderScreen(<Calls now={() => NOW} />, { services: fakeServices({ client }), path: '/calls' });
+
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    expect(rows().map((row) => row.querySelector('.badge')?.textContent)).toEqual([
+      'Missed: put through, nobody answered',
+      'Missed: hung up before a word',
+      'Missed: line busy',
+      'Missed: Cardea could not be reached',
+      'Put through to front-desk',
+    ]);
+    expect(rows().map((row) => row.dataset.missed)).toEqual(['forward_failed', 'silent', 'busy', 'unseen', undefined]);
+    expect(rows()[2]?.querySelector('.badge')?.classList.contains('warn')).toBe(true);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Missed / }));
+    expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001', 'c-0002', 'c-0003', 'c-0004']);
+  });
 });

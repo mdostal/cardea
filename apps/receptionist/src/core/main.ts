@@ -534,6 +534,7 @@ export function instanceServices(
       },
       bind: (home, slug) => phone.bind(home, slug),
       nameLookup: (home, e164, on) => phone.nameLookup(home, e164, on),
+      fallback: (home, e164, url) => phone.fallback(home, e164, url),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
@@ -814,6 +815,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       return notices?.bookingRequested(slug, request);
     },
     handover: (slug) => pushing?.handover(slug),
+    missed: (slug, callId) => void pushing?.notifier.notify('missed', callId, slug),
     media,
     operatorCall: () => operatorCalls,
   });
@@ -1401,6 +1403,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(runtime === undefined ? {} : { runtime }),
           ...(bindingStore === undefined ? {} : { install: installSettingsOf(bindingStore) }),
           liveCalls: callsNow,
+          missed: (slug, callId) => live.missed?.(slug, callId),
         },
         (name, error) => logger.warn({ err: error, hook: name }, 'start hook failed to stop'),
       );
