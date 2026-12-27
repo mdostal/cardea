@@ -86,6 +86,7 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
+import { personAnswerOf } from '../screening/config.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { throughRulesOf } from '../screening/through.js';
 import { houseRulesOf } from '../settings/house-rules.js';
@@ -491,6 +492,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const { assistantName: _apart, ...inMeeting } = configured;
         const named = {
           ...inMeeting,
+          personAnswer: personAnswerOf(configured),
           receptionistName:
             paired !== undefined
               ? paired.assistant.name

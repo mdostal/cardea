@@ -185,9 +185,11 @@ running_service() {
     try {
       const run = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
       process.kill(run.pid, 0);
-      console.log(run.pid + " " + (run.restarts_on_install === true ? 1 : 0));
+      let extra = {};
+      try { extra = JSON.parse(fs.readFileSync(process.argv[2], "utf8")); } catch {}
+      console.log(run.pid + " " + (extra.pid === run.pid && extra.restarts_on_install === true ? 1 : 0));
     } catch {}
-  ' "$1/service.json" 2>/dev/null || true
+  ' "$1/service.json" "$1/service-extra.json" 2>/dev/null || true
 }
 
 # The reason in restart-pending.json when the Cardea with pid $2 waits for something, else nothing.

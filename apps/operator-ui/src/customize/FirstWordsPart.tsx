@@ -15,15 +15,27 @@ import { Fold, useUnsaved } from './Fold';
 const SAYS_AUTOMATED = 'I am an automated assistant.';
 export const LINE_MAX = 300;
 
-type Where = 'calls' | 'meetings';
+type Where = 'calls' | 'meetings' | 'asked';
 
-const WORDS: Record<Where, { setting: string; title: string }> = {
-  calls: { setting: 'calls.opening_line', title: 'On a call' },
-  meetings: { setting: 'meetings.opening_line', title: 'In a meeting' },
+const WORDS: Record<Where, { setting: string; title: string; own: string }> = {
+  calls: { setting: 'calls.opening_line', title: 'On a call', own: 'What it says first' },
+  meetings: { setting: 'meetings.opening_line', title: 'In a meeting', own: 'What it says first' },
+  asked: {
+    setting: 'calls.person_answer',
+    title: 'If somebody asks whether it is a real person',
+    own: 'What it answers',
+  },
 };
 
 /** The ready-made lines; the first is the default. */
 export function readyLines(where: Where, inside: boolean): readonly string[] {
+  if (where === 'asked') {
+    return [
+      "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?",
+      "I'm not a person, no, but I can sort most things out for you. What do you need?",
+      "Not a person, no. I'm {name}. If you would rather speak to somebody here, I can take a message for them.",
+    ];
+  }
   if (where === 'meetings') {
     return ['Hello, this is {name} with {answers_for}.', 'Hi, {name} here from {answers_for}. Good to meet you.'];
   }
@@ -88,7 +100,11 @@ export function FirstWordsPart(props: PartProps) {
       ]);
       if (shown.kind !== 'done') return;
       const at = (setting: string) => String(shown.data.settings.find((row) => row.setting === setting)?.value ?? '');
-      setStored({ calls: at(WORDS.calls.setting), meetings: at(WORDS.meetings.setting) });
+      setStored({
+        calls: at(WORDS.calls.setting),
+        meetings: at(WORDS.meetings.setting),
+        asked: at(WORDS.asked.setting),
+      });
       if (list.kind === 'done') {
         const i = list.data.receptionists.findIndex((one) => one.slug === slug);
         setCompany(untrustedAt(list.untrusted, `receptionists[${i}].brand`)?.text ?? slug);
@@ -104,7 +120,9 @@ export function FirstWordsPart(props: PartProps) {
       <section className="custom-part" aria-labelledby="words-title">
         <header>
           <h2 id="words-title">First words</h2>
-          <p className="muted">What people hear when it answers. If calls are recorded, it says so as well.</p>
+          <p className="muted">
+            What people hear when it answers, and when they ask what it is. If calls are recorded, it says so as well.
+          </p>
         </header>
         {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
         {stored ? (
@@ -149,8 +167,8 @@ function Line({
   const ready = readyLines(where, inside);
   const [first = ''] = ready;
   const now = stored === '' || stored === 'default' ? first : stored;
-  const plain = withAutomated(now, false);
-  const [automated, setAutomated] = useState(now.includes(SAYS_AUTOMATED));
+  const plain = where === 'asked' ? now : withAutomated(now, false);
+  const [automated, setAutomated] = useState(where !== 'asked' && now.includes(SAYS_AUTOMATED));
   const [picked, setPicked] = useState(ready.includes(plain) ? plain : null);
   const [own, setOwn] = useState(ready.includes(plain) ? '' : plain);
   const [approval, setApproval] = useState<string | null>(null);
@@ -159,7 +177,7 @@ function Line({
   const [problem, setProblem] = useState<string | null>(null);
 
   const chosen = picked ?? own.replace(/\s+/g, ' ').trim();
-  const line = chosen === '' ? '' : withAutomated(chosen, automated);
+  const line = chosen === '' ? '' : where === 'asked' ? chosen : withAutomated(chosen, automated);
   const same = line === now;
   const tooLong = line.length > LINE_MAX;
   const says = heard(line, name, company);
@@ -228,7 +246,7 @@ function Line({
         </div>
         {picked === null ? (
           <label className="field">
-            <span>What it says first</span>
+            <span>{WORDS[where].own}</span>
             <textarea
               rows={2}
               maxLength={LINE_MAX}
@@ -241,26 +259,32 @@ function Line({
             </span>
           </label>
         ) : null}
-        <label className="custom-switch">
-          <input
-            type="checkbox"
-            checked={automated}
-            onChange={(event) => change(() => setAutomated(event.target.checked))}
-          />
-          <span>
-            <strong>Also say that it is an automated assistant</strong>
-            <span className="small muted">
-              Off unless you turn it on. When someone asks, it always tells the truth. Some places want it said up
-              front.
+        {where === 'asked' ? (
+          <p className="small muted">
+            Said only when somebody asks. Your own words must say that it is not a person: it never claims to be one.
+          </p>
+        ) : (
+          <label className="custom-switch">
+            <input
+              type="checkbox"
+              checked={automated}
+              onChange={(event) => change(() => setAutomated(event.target.checked))}
+            />
+            <span>
+              <strong>Also say that it is an automated assistant</strong>
+              <span className="small muted">
+                Off unless you turn it on. When someone asks, it always tells the truth. Some places want it said up
+                front.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        )}
       </fieldset>
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {approval ? (
         <ApproveHere
           id={approval}
-          label={`first words, ${WORDS[where].title.toLowerCase()}`}
+          label={where === 'asked' ? 'its answer to that question' : `first words, ${WORDS[where].title.toLowerCase()}`}
           onApproved={done}
           onRefused={() => setApproval(null)}
         />
@@ -271,7 +295,7 @@ function Line({
       ) : (
         <div className="row">
           <Button disabled={busy || line === '' || tooLong} onClick={() => void save()}>
-            {busy ? 'Saving...' : 'Use this line'}
+            {busy ? 'Saving...' : where === 'asked' ? 'Use this answer' : 'Use this line'}
           </Button>
         </div>
       )}

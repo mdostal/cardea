@@ -14,7 +14,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Streaming speech to text. | `stt.deepgram` |
-| `tts` | engine | Text to speech, as finished audio. | `tts.openai` |
+| `tts` | engine | Text to speech, as finished audio or as it is made. | `tts.openai`, `tts.google`, `tts.xai` |
 | `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only), and text channels such as `channel.slack` and `channel.a2a` (see [channels.md](channels.md)) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit`, `voice_runtime.gemini_live` |
@@ -579,6 +579,7 @@ The `tts` capability turns one text into finished audio (`packages/conversation/
 
 - **The contract.** `speak({ text, format, timeoutMs, signal })` gives the whole audio in the format asked for, `mp3` or `wav`. The adapter names its `formats` and its longest text (`maxChars`). It throws `TtsError` only, with a fixed `kind` and a message that quotes no key, no text and nothing the provider wrote. Every adapter passes `ttsConformance` from `@cardea/conversation/testing`.
 - **The adapter.** `tts.openai` uses OpenAI's speech models through the Vercel AI SDK and gives MP3 and WAV, up to 2,000 characters for each text. What is spoken is sent to OpenAI, which charges for it.
+- **xAI voices: `tts.xai`** (PANT-3625). Ara and 27 others, over xAI's own endpoint, because the SDK has no xAI voice that streams. It gives MP3 and WAV, and raw samples as they are made, so a call starts talking sooner. Its `API_KEY` is an xAI key. xAI hears the language of the text itself and has no speaking-style setting, so a character's style is taken and not used. What is spoken is sent to xAI, which charges by the character.
 - **Failures.** A text that is empty or too long is refused before any request. A server error, a rate limit or a lost connection is tried again twice within the time limit; a rejected key or a refused request is not. Ending the signal ends the request. An answer that is not audio in the format asked for is an error.
 - **Setting it up.** `cardea settings wizard <slug> tts` asks for the model, the voice and whether to copy the key of the receptionist's OpenAI model; without one it asks for a key. First setup does not ask about it. Over the API and MCP the choice waits for an approval.
 - **Other providers.** Google's models (`@ai-sdk/google` 4.0.139) give WAV or raw samples and no MP3; Anthropic's package and the OpenAI-compatible one have no speech. An adapter for a provider without MP3 names the formats it has, and a channel that needs MP3 then refuses it.

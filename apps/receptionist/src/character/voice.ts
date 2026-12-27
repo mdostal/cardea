@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
@@ -49,6 +50,7 @@ export function ttsAdapterIdForProvider(provider: string | undefined): string | 
   const normalized = provider.trim().toLowerCase();
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
+  if (normalized === 'xai') return TTS_XAI_ID;
   // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
   if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
   return undefined;

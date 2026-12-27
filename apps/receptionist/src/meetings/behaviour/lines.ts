@@ -84,7 +84,8 @@ export function meetingPurposeLine(
   if (stance !== 'screen') {
     const short = title !== undefined && title.split(' ').length <= TITLE_ASKED_WORDS;
     const ask = short ? `How can I help with ${title}?` : 'How can I help?';
-    const call = sameName(receptionistName, answersFor) ? 'AI assistant' : receptionistName;
+    // Without a name of its own it is called by what it is, so that the company is not said twice.
+    const call = sameName(receptionistName, answersFor) ? '"hey assistant"' : receptionistName;
     // The operator's own opening line says what they want said: the purpose is not read out after it, and a line
     // that already asks something is not followed by a second question.
     if (openingLine !== undefined && asks && openingLine.includes('?')) return '';

@@ -59,13 +59,12 @@ export function companionLines(sit: CompanionSit): CompanionLines {
   const name = oneLine(sit.name).slice(0, 100) || 'Assistant';
   const announcement =
     (sit.announcement && oneLine(sit.announcement)) ||
-    `${name} here, an AI assistant, staying on to listen and take notes. I will not speak again. Say "stop recording" and I stop listening.`;
+    `${name} here, an automated note-taker, staying on to listen and take notes. I will not speak again. Say "stop recording" and I stop listening.`;
   return {
     announcement,
-    lateArrival: `${name}, an AI assistant, is listening and taking notes. Say "stop recording" and I stop listening.`,
+    lateArrival: `${name}, an automated note-taker, is listening and taking notes. Say "stop recording" and I stop listening.`,
     notPerson:
-      (sit.notPersonLine && oneLine(sit.notPersonLine)) ||
-      `No, I am not a person. I am ${name}, an AI assistant, only listening.`,
+      (sit.notPersonLine && oneLine(sit.notPersonLine)) || `No, I am not a person. I am ${name}, only listening.`,
   };
 }
 

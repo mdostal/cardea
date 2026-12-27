@@ -21,9 +21,13 @@ import { classifySdkError } from '../llm/ai-sdk.js';
 import type { LlmFailure } from '../llm/errors.js';
 import { googleSpeechSamples } from './google-stream.js';
 import { withSecondTry } from './second-try.js';
+import { xaiSpeechFile, xaiSpeechSamples } from './xai-stream.js';
 
 /** How long to wait before each further attempt; their number is the number of retries. */
 export const SPEECH_RETRY_DELAYS_MS: readonly number[] = Object.freeze([250, 1000]);
+
+/** Asks the provider once for the whole audio of a request; throws what the provider or the network said. */
+type Ask = (req: SpeechRequest, instructions: string | undefined, signal: AbortSignal) => Promise<Uint8Array>;
 
 export interface OpenAiSpeechOptions {
   id: string;
@@ -86,39 +90,45 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** The one request of a voice the SDK has. */
+function throughSdk(model: SpeechModel, voice: string): Ask {
+  return async ({ text, format }, instructions, abortSignal) => {
+    const result = await generateSpeech({
+      model,
+      text,
+      voice,
+      ...(instructions === undefined ? {} : { instructions }),
+      outputFormat: format,
+      abortSignal,
+      // The SDK's own retries wait for seconds and cannot be told which failures are worth one.
+      maxRetries: 0,
+    });
+    return result.audio.uint8Array;
+  };
+}
+
 function createSpeechAdapter(
-  opts: OpenAiSpeechOptions,
-  buildModel: (apiKey: string, fetchImpl?: typeof fetch) => SpeechModel,
+  opts: Omit<OpenAiSpeechOptions, 'model'>,
+  build: (apiKey: string, fetchImpl?: typeof fetch) => Ask,
   samples?: (apiKey: string, req: Omit<SpeechRequest, 'format'>, signal: AbortSignal) => AsyncIterable<Uint8Array>,
 ): TtsAdapter {
-  const { id, voice, formats, maxChars } = opts;
+  const { id, formats, maxChars } = opts;
   const delays = opts.retryDelaysMs ?? SPEECH_RETRY_DELAYS_MS;
   // Without a key the provider would fall back to its environment variable; Cardea's keys come from the wizard only.
-  const model: SpeechModel | undefined = opts.apiKey && buildModel(opts.apiKey.reveal(), opts.fetchImpl);
+  const ask: Ask | undefined = opts.apiKey && build(opts.apiKey.reveal(), opts.fetchImpl);
   const failed = (kind: TtsErrorKind) => new TtsError(kind, `${id}: ${MESSAGES[kind]}`);
 
   /** One request. Says why it gave no audio instead of throwing. */
   async function attempt(
-    speech: SpeechModel,
+    once: Ask,
     req: SpeechRequest,
     deadline: AbortSignal,
     abortSignal: AbortSignal,
   ): Promise<SpeechAudio | TtsErrorKind> {
-    const { text, format } = req;
-    const instructions = req.instructions ?? opts.instructions;
+    const { format } = req;
     try {
-      const result = await generateSpeech({
-        model: speech,
-        text,
-        voice,
-        ...(instructions === undefined ? {} : { instructions }),
-        outputFormat: format,
-        abortSignal,
-        // The SDK's own retries wait for seconds and cannot be told which failures are worth one.
-        maxRetries: 0,
-      });
+      const audio = await once(req, req.instructions ?? opts.instructions, abortSignal);
       if (req.signal.aborted) return 'cancelled';
-      const audio = result.audio.uint8Array;
       return speechFormatOf(audio) === format ? { audio, format } : 'invalid_output';
     } catch (error) {
       if (NoSpeechGeneratedError.isInstance(error)) return 'invalid_output';
@@ -135,11 +145,11 @@ function createSpeechAdapter(
       if (req.text.trim() === '') throw failed('empty_text');
       if (req.text.length > maxChars) throw failed('too_long');
       if (!formats.includes(req.format)) throw failed('unsupported_format');
-      if (model === undefined) throw failed('auth');
+      if (ask === undefined) throw failed('auth');
       const deadline = AbortSignal.timeout(req.timeoutMs);
       const either = AbortSignal.any([req.signal, deadline]);
       for (let tries = 0; ; tries++) {
-        const outcome = await attempt(model, req, deadline, either);
+        const outcome = await attempt(ask, req, deadline, either);
         if (typeof outcome !== 'string') return outcome;
         const delay = delays[tries];
         if (delay === undefined || !RETRIED.has(outcome)) throw failed(outcome);
@@ -181,7 +191,7 @@ function createSpeechAdapter(
 /** Builds a `TtsAdapter` over OpenAI's speech models. */
 export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
   return createSpeechAdapter(opts, (apiKey, fetchImpl) =>
-    createOpenAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+    throughSdk(createOpenAI({ apiKey, fetch: fetchImpl }).speech(opts.model), opts.voice),
   );
 }
 
@@ -189,8 +199,21 @@ export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
 export function createGoogleSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
   return createSpeechAdapter(
     opts,
-    (apiKey, fetchImpl) => createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+    (apiKey, fetchImpl) =>
+      throughSdk(createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model), opts.voice),
     (apiKey, req, signal) => googleSpeechSamples({ ...opts, apiKey, refused }, req, signal),
+  );
+}
+
+/** Builds a `TtsAdapter` over xAI's voices, which have one model and take no speaking style. */
+export function createXaiSpeech(opts: Omit<OpenAiSpeechOptions, 'model' | 'instructions'>): TtsAdapter {
+  const call = (apiKey: string) => ({ voice: opts.voice, apiKey, fetchImpl: opts.fetchImpl, refused });
+  return createSpeechAdapter(
+    opts,
+    (apiKey) =>
+      ({ text, format }, _instructions, signal) =>
+        xaiSpeechFile(call(apiKey), text, format, signal),
+    (apiKey, { text }, signal) => xaiSpeechSamples(call(apiKey), text, signal),
   );
 }
 

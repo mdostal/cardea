@@ -10,6 +10,7 @@ import { DEFAULT_MAX_CONCURRENT_CALLS } from '../adapters/channel/phone-twilio/s
 import { EMBEDDINGS_MODEL_SUGGESTIONS, EMBEDDINGS_REUSE_FIELD } from '../adapters/embeddings/index.js';
 import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
 import { REUSE_FIELD, SPEECH_MODELS, SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_XAI_ID, XAI_VOICES } from '../adapters/tts/xai.js';
 import { hasPinnedServer } from '../adapters/voice-runtime/livekit/pins.js';
 import { LOCAL_SPEECH, LOCAL_SPEECH_DEFAULTS } from '../adapters/voice-runtime/livekit/speech-server.js';
 
@@ -66,6 +67,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       voice: SPEECH_VOICES[0],
       [REUSE_FIELD]: false,
     }),
+    [TTS_XAI_ID]: Object.freeze({ voice: XAI_VOICES[0] }),
     // The receptionist greets as the call is answered, and a caller may talk over a reply.
     'voice_runtime.carrier_speech': Object.freeze({ greetingMode: 'welcome', interruptible: true }),
     // Gemini Live: the default model, the character's voice (blank), and the strict speech gate (Q1).

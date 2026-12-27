@@ -176,7 +176,7 @@ So today the assistant sits in on no phone call. The running receptionist does n
 
 When a carrier's proof has passed and the setting is on:
 
-- The caller hears, before the operator's phone rings: "An AI assistant, *name*, will listen to this call and take private notes for the person you called." Only the assistant's name varies, read aloud and capped in length.
+- The caller hears, before the operator's phone rings: "An automated note-taker, *name*, will listen to this call and take private notes for the person you called." Only the assistant's name varies, read aloud and capped in length.
 - It needs the whisper (`whisperAccept`, above): the assistant starts hearing only once the operator presses 1, so nothing said while the phone rings, and nothing from a declined forward, reaches it.
 - Both sides are heard as "Caller:" and "Operator:" lines. Only final lines count. The notes go to the operator's private destination, like meeting notes.
 - When the call ends or the forward fails, the assistant stops.

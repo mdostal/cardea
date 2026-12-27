@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { GOOGLE_SPEECH_MODELS, googleSpeech, TTS_GOOGLE_ID } from '../../adapters/tts/google.js';
 import { openaiSpeech, TTS_OPENAI_ID } from '../../adapters/tts/openai.js';
 import { voicesOf } from '../../adapters/tts/voices.js';
+import { TTS_XAI_ID, xaiSpeech } from '../../adapters/tts/xai.js';
 import { CHARACTER_CAPS } from '../../character/format.js';
 import { meetingSpeakingName } from '../../character/meeting-name.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../character/store.js';
@@ -29,6 +30,7 @@ import { slugField } from './fields.js';
 const BUILT_IN: Readonly<Record<string, AdapterDescriptor<string>>> = Object.freeze({
   [TTS_GOOGLE_ID]: googleSpeech,
   [TTS_OPENAI_ID]: openaiSpeech,
+  [TTS_XAI_ID]: xaiSpeech,
 });
 
 /** The largest sample answer: a 300-character line of WAV, base64 in a data URL, with room to spare. */

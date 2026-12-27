@@ -29,9 +29,10 @@ What it says first (PANT-3609, D136), chosen on the page under **Customize**, **
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
 | `calls.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The first words on a call; `{name}` and `{answers_for}` are filled in. The default says who answers and for whom, and asks who is calling; a role for your own team offers help instead. |
+| `calls.person_answer` | `default` | 1 to 300 characters on one line that say it is not a person, or `default` | yes | What it answers when somebody sincerely asks whether it is a real person, on calls and in meetings; `{name}` and `{answers_for}` are filled in. The default: "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?" |
 | `meetings.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The same in a meeting ([meetings.md](meetings.md#settings)). |
 
-Neither says "automated assistant" unless you turn it on. Asked sincerely, it always answers that it is not a person, and a recording is always announced. A receptionist that still had the old standard greeting ("Hello, this is the automated assistant for ...") gets the new one by itself; a line you wrote stays. An outbound call that Cardea places still says that it is automated, because the law of many places asks for it on such calls.
+None of them says "AI assistant", "voice assistant" or "automated assistant" unless you write it. Asked sincerely, it always answers that it is not a person, in your words; a line that hides it is refused, and a recording is always announced. A receptionist that still had the old standard greeting ("Hello, this is the automated assistant for ...") gets the new one by itself; a line you wrote stays. An outbound call that Cardea places still says that it is automated, because the law of many places asks for it on such calls.
 
 ## Cover for me
 

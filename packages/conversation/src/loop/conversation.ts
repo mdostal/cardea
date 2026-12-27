@@ -346,6 +346,11 @@ const NOT_YET_MAX = 2;
 const LEAVING =
   /\b(?:good ?bye|bye|(?:have|got|need) to (?:go|run|leave|jump)|gotta (?:go|run)|that(?:'s| is|’s) (?:all|it|everything)|nothing else|talk (?:later|soon)|have a (?:good|nice|great) (?:day|one|evening|afternoon|weekend))\b/i;
 
+/** They ask for a call back and say on what: that settles the call, whatever is still being thought about (PANT-3627). */
+const asksToBeCalledBack = (party: string): boolean =>
+  /\b(?:(?:call|ring|phone|text|email|e-mail) (?:me|us)(?: back)?|get back to (?:me|us)|call ?back)\b/i.test(party) &&
+  /(?:\d[\s().,-]*){7}|\S@\S/.test(party);
+
 /** An action that ends the conversation, unless the other party asked to end it. */
 const closesCall = (action: DecisionAction | null): boolean =>
   action?.type === 'take_message' || (action?.type === 'end' && action.reason !== 'caller_request');
@@ -758,6 +763,7 @@ export async function createConversation(
       notYet < NOT_YET_MAX &&
       closesCall(response.value.action) &&
       !LEAVING.test(party) &&
+      !asksToBeCalledBack(party) &&
       brain.unfinished(response.value.thought)
     ) {
       notYet += 1;

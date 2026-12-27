@@ -147,8 +147,10 @@ describe('scripts/install', () => {
       const home = instanceHome(t.home);
       mkdirSync(home, { recursive: true });
       // This test's own process stands in for the running service: its pid is alive.
-      const run = { pid: process.pid, operator_url: 'http://127.0.0.1:1', restarts_on_install: true };
+      const run = { pid: process.pid, operator_url: 'http://127.0.0.1:1' };
       writeFileSync(join(home, 'service.json'), JSON.stringify(run));
+      const extra = { pid: process.pid, restarts_on_install: true };
+      writeFileSync(join(home, 'service-extra.json'), JSON.stringify(extra));
       const pending = {
         pid: process.pid,
         running: '1.0.0',

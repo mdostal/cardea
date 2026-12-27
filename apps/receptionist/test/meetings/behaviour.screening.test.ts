@@ -46,7 +46,7 @@ describe('screening in a meeting (J3.80)', () => {
     expect(rules.split('\n')[0]).toBe(
       `Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
     );
-    expect(rules).toContain('has joined a meeting');
+    expect(rules).toContain('have joined a meeting');
     expect(rules).not.toContain('answering calls');
     expect(call.rules_hash).toBe(createHash('sha256').update(rules, 'utf8').digest('hex'));
     // Code chose the text by the path: nothing about the meeting is told to the model as a part.

@@ -23,7 +23,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
         'improve.budget_cents, judge.model, ' +
         'text.idle_minutes, ' +
-        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, calls.opening_line, meetings.auto_join, ' +
+        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, calls.opening_line, calls.person_answer, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +

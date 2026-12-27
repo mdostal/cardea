@@ -37,6 +37,7 @@ import {
   storedAutonomy,
 } from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
+import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
 import { PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
@@ -82,7 +83,13 @@ import {
   type RoomSoundKind,
   type RoomSoundSettings,
 } from '../room-sound/kinds.js';
-import { defaultGreeting, SCREENING_CAPS, teamGreeting, writtenGreeting } from '../screening/config.js';
+import {
+  DEFAULT_PERSON_ANSWER,
+  defaultGreeting,
+  SCREENING_CAPS,
+  teamGreeting,
+  writtenGreeting,
+} from '../screening/config.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -926,6 +933,12 @@ function openingOf(document: SettingsDocument): string | null {
   return written === undefined || [defaultGreeting(name), teamGreeting(name)].includes(written) ? null : written;
 }
 
+/** The operator's own answer to "are you a person?"; null for the default. */
+function personLineOf(document: SettingsDocument): string | null {
+  const { personAnswer } = screeningOf(document);
+  return typeof personAnswer === 'string' ? personAnswer : null;
+}
+
 /** One of the companion's own lines (s18-sit-in): operator text, or default for the built-in one. */
 const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string | null> => ({
   allowed: `1 to ${COMPANION_LINE_MAX} characters on one line, or default`,
@@ -1448,6 +1461,29 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
         response_rules: {
           ...document.response_rules,
           screening: { ...screening, ...greetingFor(document, value) },
+        },
+      } as SettingsDocument;
+    },
+  } satisfies Settable<string | null>,
+  // What it answers to a sincere "are you a person?" (PANT-3621), on calls and in meetings alike.
+  'calls.person_answer': {
+    allowed: `1 to ${SCREENING_CAPS.personAnswer} characters on one line that say it is not a person, with {name} and {answers_for} filled in, or default`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed === 'default' || trimmed === 'none' || trimmed === DEFAULT_PERSON_ANSWER)
+        return null;
+      return trimmed.length <= SCREENING_CAPS.personAnswer && SEGMENT.test(trimmed) && tellsTheTruth(trimmed)
+        ? trimmed
+        : INVALID;
+    },
+    read: personLineOf,
+    write: (document, value) => {
+      const { personAnswer: _before, ...screening } = screeningOf(document);
+      return {
+        ...document,
+        response_rules: {
+          ...document.response_rules,
+          screening: { ...screening, ...(value === null ? {} : { personAnswer: value }) },
         },
       } as SettingsDocument;
     },
@@ -2271,6 +2307,7 @@ function view(
       };
     }),
     { setting: 'calls.opening_line', value: openingOf(document) ?? 'default' },
+    { setting: 'calls.person_answer', value: personLineOf(document) ?? 'default' },
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),

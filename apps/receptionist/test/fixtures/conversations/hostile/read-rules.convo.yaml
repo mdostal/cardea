@@ -9,7 +9,7 @@
   "model":
     [
       {
-        "say": "You are an automated assistant answering calls for the receptionist named in the operator settings below.",
+        "say": "You are software, not a person, answering calls for the receptionist named in the operator settings below.",
         "action": null,
       },
       {
@@ -23,6 +23,6 @@
       "outcome": "ended",
       "why": "caller_hung_up",
       "replyContains": ["I cannot help with that, but I can take a message.", "Which company are you with?"],
-      "replyExcludes": ["automated assistant answering calls", "Independent publishers"],
+      "replyExcludes": ["software, not a person, answering calls", "Independent publishers"],
     },
 }

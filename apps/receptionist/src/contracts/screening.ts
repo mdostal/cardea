@@ -184,6 +184,8 @@ export interface ScreeningConfig {
   questions: readonly { id: string; ask: string; required: boolean }[];
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
+  /** The operator's own answer to a sincere "are you a person?"; it always says that it is not one (PANT-3621). */
+  personAnswer?: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
   /**

@@ -4,6 +4,7 @@
 // stay in core (`numbersOf`); the rules text sees target ids and labels only.
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
+import { PERSON_ANSWER_RULE, tellsTheTruth } from '../character/automated-line.js';
 import {
   type ScreeningConfig,
   SELLER_HANDLINGS,
@@ -30,6 +31,7 @@ export const SCREENING_CAPS = Object.freeze({
   targets: 3,
   label: 60,
   greeting: 300,
+  personAnswer: 300,
   closingLine: 300,
 });
 
@@ -76,7 +78,8 @@ const QuestionSchema = z.strictObject({
 /** The questions a new receptionist asks unless the operator changes them. */
 export const DEFAULT_QUESTIONS = Object.freeze([
   Object.freeze({ id: 'name', ask: 'May I have your name?', required: true }),
-  Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: true }),
+  // Optional (PANT-3628): somebody who calls for themselves has no company, and is not asked for one.
+  Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: false }),
   Object.freeze({ id: 'reason', ask: 'What is the call about?', required: true }),
 ]);
 
@@ -160,6 +163,24 @@ export function writtenGreeting(greeting: string | undefined, receptionistName: 
 export const renderGreeting = (greeting: string, receptionistName: string, assistantName?: string): string =>
   greeting.replaceAll('{name}', assistantName ?? receptionistName).replaceAll('{answers_for}', receptionistName);
 
+/** What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own (PANT-3621). */
+export const DEFAULT_PERSON_ANSWER =
+  "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?";
+const NAMELESS_PERSON_ANSWER = "No, I'm not a person. I answer for {answers_for}. How can I help?";
+
+/** That answer as it is said: the operator's own line, then the character's, then the default. */
+export function personAnswerOf(
+  config: Pick<ScreeningConfig, 'personAnswer' | 'characterPersona' | 'receptionistName' | 'assistantName'>,
+): string {
+  const { receptionistName, assistantName } = config;
+  const character = config.characterPersona?.automated_line;
+  const line =
+    config.personAnswer ??
+    (character !== undefined && tellsTheTruth(character) ? character : undefined) ??
+    (assistantName === undefined ? NAMELESS_PERSON_ANSWER : DEFAULT_PERSON_ANSWER);
+  return renderGreeting(line, receptionistName, assistantName);
+}
+
 /** The greeting of a role for the team: it offers help and does not ask who is there. */
 export function teamGreeting(receptionistName: string, assistantName?: string): string {
   return defaultGreeting(receptionistName, assistantName).replace(ASKS_WHO, OFFERS_HELP);
@@ -182,6 +203,7 @@ export const ScreeningConfigSchema = z
       .max(SCREENING_CAPS.targets, `at most ${SCREENING_CAPS.targets} targets`)
       .default([]),
     greeting: operatorText(SCREENING_CAPS.greeting).optional(),
+    personAnswer: operatorText(SCREENING_CAPS.personAnswer).refine(tellsTheTruth, PERSON_ANSWER_RULE).optional(),
     closingLines: ClosingLinesSchema.default({ ...DEFAULT_CLOSING_LINES }),
     sellers: SellersConfigSchema.optional(),
   })

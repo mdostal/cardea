@@ -46,6 +46,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'memory.mention_first': 'remembered',
   // The first words a caller hears (PANT-3609), like a meeting's own.
   'calls.opening_line': 'calls',
+  // The answer to "are you a real person?" (PANT-3621).
+  'calls.person_answer': 'calls',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',
   'meetings.trusted_organisers.remove': 'meetings',

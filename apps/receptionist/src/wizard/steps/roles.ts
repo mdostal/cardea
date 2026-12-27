@@ -266,7 +266,7 @@ function assistantStep(n: number, answers: Answers, onFile?: RolesOnFile): CoreW
             `You already have ${list(stored.map((a) => a.name))}. Type that name to use ${stored.length === 1 ? 'it' : 'one of them'} as is${n === 1 ? ', or leave the name empty to pick later' : ''}.`,
           ]
         : n === 1
-          ? ['It always says it is an AI assistant when someone sincerely asks.']
+          ? ['If someone sincerely asks whether it is a person, it always tells the truth.']
           : []),
     ].join('\n'),
     fields: [
