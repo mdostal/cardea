@@ -234,6 +234,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "phone_agent.publish",
+          "when": "always",
+        },
+        {
+          "operation": "phone_agent.remove",
+          "when": "always",
+        },
+        {
           "operation": "policy.import",
           "when": "always",
         },

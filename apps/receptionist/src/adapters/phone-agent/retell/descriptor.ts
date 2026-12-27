@@ -49,7 +49,7 @@ export const retellGuide: AdapterGuide = {
   provider: 'Retell AI',
   cost: `Retell AI charges for each minute of call; by its own example about ${RETELL_PRICE.centsPerMinute} US cents a minute, plus the number you have there. Billed by Retell AI, not Cardea; max_call_minutes limits one call.`,
   steps: [
-    { text: 'Sign in to your Retell AI account at https://dashboard.retellai.com, or make one' },
+    { text: 'Sign in to your Retell AI account, or make one', url: 'https://dashboard.retellai.com' },
     { text: 'Buy or import a number there if you have none: Cardea never buys one' },
     { text: 'Open API Keys, and copy the key that has the webhook badge: Cardea checks every request with it' },
     { text: 'Paste the key in the box below. Cardea keeps it in this receptionist’s secrets and never shows it again' },
