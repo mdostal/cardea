@@ -82,6 +82,8 @@ export interface CliSeams {
   pushFetch?: typeof fetch;
   /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
   keyCheckFetch?: typeof fetch;
+  /** How a phone agent adapter reaches its provider, in place of the global fetch (PANT-3646). */
+  phoneAgentFetch?: typeof fetch;
   /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
   lookupGet?: StartServiceOptions['lookupGet'];
   /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
@@ -96,6 +98,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
     ...(seams.loadMeetingSpeech ? { loadMeetingSpeech: seams.loadMeetingSpeech } : {}),
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
+    ...(seams.phoneAgentFetch ? { phoneAgentFetch: seams.phoneAgentFetch } : {}),
     ...(logger ? { logger } : {}),
   });
 

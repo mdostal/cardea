@@ -186,3 +186,16 @@ export function retellQuestionBody(input: {
 export function retellEndedBody(call: FakeRetellCall): string {
   return JSON.stringify({ event: 'call_ended', call });
 }
+
+/**
+ * A fetch that sends what is meant for Retell's real address to this fake (PANT-3646), for a service whose Retell
+ * settings name no address, as a person's do. Anything else is refused, so a test never reaches the internet.
+ */
+export function retellFetchTo(fake: Pick<FakeRetell, 'baseUrl'>): typeof fetch {
+  const real = 'https://api.retellai.com';
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith(real) && !url.startsWith(fake.baseUrl)) throw new Error(`not Retell: ${url}`);
+    return fetch(url.startsWith(real) ? `${fake.baseUrl}${url.slice(real.length)}` : url, init);
+  }) as typeof fetch;
+}

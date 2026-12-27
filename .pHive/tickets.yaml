@@ -449,3 +449,6 @@ tickets:
   PANT-3689:
     kind: fix
     why: "Finishing a Plivo line copies the Google key browser setup saved for the whole install, not only one receptionist's own; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts, which failed the same way as the real install before the fix. Plivo also refuses a quick tunnel's address for its first seconds, so connecting a number tries it again and shows Plivo's own reason; proved by apps/receptionist/test/adapters/numbers/plivo-new-address.test.ts."
+  PANT-3690:
+    kind: fix
+    why: "A face brought in from Flayr introduces itself with one of its sample lines; the output guard now knows they may be said, so the caller no longer hears a refusal, proved by apps/receptionist/test/screening/character-part.test.ts. The Faces page lists every library face with who wears it, also one that no receptionist's own assistant wears, proved by apps/operator-ui/test/screens/characters.test.tsx."

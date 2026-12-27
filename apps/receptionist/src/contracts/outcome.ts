@@ -20,7 +20,11 @@ export type CallOutcome =
       messageId: string;
       why: 'no_fit' | 'forward_failed' | 'operator_unavailable' | 'limit_reached' | 'caller_chose';
     }
-  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' | 'pitch_kept' | typeof OPERATOR_ENDED };
+  | {
+      kind: 'ended';
+      /** `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
+      why: GuardReasonCode | 'caller_hung_up' | 'completed' | 'pitch_kept' | 'missed' | typeof OPERATOR_ENDED;
+    };
 
 /**
  * A message taken for the operator. `contactId` is opaque; `callerName`,

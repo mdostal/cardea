@@ -482,6 +482,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       (await post<{ times: string[] }>(BOOKING_ROUTE, { receptionist, tried, event, time_zone: timeZone })).times,
     connectBooking: async (receptionist, tried, choice) =>
       (await post<{ connected: string[] }>(BOOKING_ROUTE, { receptionist, tried, ...choice, connect: true })).connected,
+    operatorPhone: (ask) => post<OperatorPhone>(OPERATOR_PHONE_ROUTE, ask ?? {}),
     google: () => post<GoogleState>(GOOGLE_ROUTE, {}),
     giveGoogleClient: (clientId, clientSecret) =>
       post<GoogleState>(GOOGLE_ROUTE, { client_id: clientId, client_secret: clientSecret }),
@@ -491,7 +492,6 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
         ...(registered === true ? { registered: true } : {}),
       }),
     removeGoogle: () => post<{ removed: string[] }>(GOOGLE_ROUTE, { remove: true }),
-    operatorPhone: (ask) => post<OperatorPhone>(OPERATOR_PHONE_ROUTE, ask ?? {}),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),

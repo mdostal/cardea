@@ -14,6 +14,7 @@ import {
   type Clock,
   type ConversationLimits,
   type ConversationMonitor,
+  claimsHuman,
   createDeterministicMonitor,
   createOutputGuard,
   createOutputMatcher,
@@ -123,6 +124,9 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         personAnswerOf(config),
         // A character's catchphrases and example answers are its own words (PANT-3656): eight of them in a row leak nothing.
         ...mannerSayables(config.characterPersona?.manner),
+        // So are its sample lines (PANT-3690): a face brought in from Flayr introduces itself with them.
+        // One that claims to be a person stays refused.
+        ...(config.characterPersona?.sample_lines ?? []).filter((line) => !claimsHuman(line)),
         // What it offers when asked what it can do is meant to be said (PANT-3003), as any protected form of the
         // rules lists it: with nobody to put a caller through to, other offers stand side by side (PANT-3640).
         ...protectedTexts.map(deskSectionOf).filter((section) => section !== ''),

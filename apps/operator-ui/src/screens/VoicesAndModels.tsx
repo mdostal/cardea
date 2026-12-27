@@ -1,4 +1,4 @@
-// Settings, "How it runs" (PANT-3529, PANT-3629): who runs the call, then what each choice changes in plain words (sound, speed, cost, privacy)
+// Settings, "How it runs" (PANT-3529, PANT-3629, PANT-3646): who runs the call, who answers the phone, then what each choice changes in plain words (sound, speed, cost, privacy)
 // and what runs on this machine, with the receptionist's choice marked. Hearing a voice before switching is
 // CharacterVoices (PANT-2918); a model on this machine can be timed with `where.model.check`. Switching opens the
 // wizard step of that piece. The notes follow ADAPTER_NOTES in apps/receptionist/src/adapters/stack.ts.
@@ -13,6 +13,7 @@ import { StatusLine } from '../components/StatusLine';
 import { ThinkingPart } from '../thinking/ThinkingPart';
 import { CharacterVoices } from './CharacterVoices';
 import { reconfigurePath, SETTINGS_PATH, WHERE_PATH } from './Settings';
+import { WHO_ANSWERS_TITLE, WhoAnswers } from './WhoAnswers';
 
 export const VOICES_TITLE = 'How it runs';
 export const TIME_MODEL = 'Time my local model';
@@ -198,7 +199,7 @@ const RUNNERS: readonly { title: string; planned: boolean; good: string; less: s
   {
     title: 'An agent you already have',
     planned: true,
-    good: 'Keep what you built with Plivo, Retell, Vapi or ElevenLabs. Cardea adds memory, notes and follow-up.',
+    good: 'Keep what you built with Plivo, Vapi or ElevenLabs. Cardea adds memory, notes and follow-up. Retell can be chosen below.',
     less: 'Its own rules apply during the call.',
     hears: 'The company your agent is with.',
   },
@@ -348,11 +349,13 @@ export function VoicesAndModels({ slug }: { slug: string }) {
       <OnThisPage
         parts={[
           ['piece-runner', 'Who runs the call'] as const,
+          ['piece-answers', WHO_ANSWERS_TITLE] as const,
           ...PIECES.map((piece) => [`piece-${piece.capability}`, piece.title] as const),
           ['piece-where', 'Where it lives'] as const,
         ]}
       />
       <WhoRuns />
+      <WhoAnswers slug={slug} />
       <ThinkingPart slug={slug} />
       {PIECES.map((piece) => {
         const current = inUse(piece.capability);

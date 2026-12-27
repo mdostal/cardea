@@ -72,6 +72,14 @@ interface CharacterRow {
   gallery?: Gallery;
 }
 
+/** A library character that no receptionist's own assistant wears: it has a card, and no page of its own. */
+interface OtherCharacter {
+  id: string;
+  name: string;
+  adapter: string;
+  image?: string;
+}
+
 /** The outside text at `path`, from the envelope, or from `data` when a fake left it there. */
 function textAt(untrusted: Untrusted, path: string, value: unknown): UntrustedValue | undefined {
   const outside = untrustedAt(untrusted, path);
@@ -138,6 +146,7 @@ function useCharacters() {
   const { client } = useServices();
   const [assistants, setAssistants] = useState<AssistantRow[]>();
   const [characters, setCharacters] = useState<CharacterRow[]>();
+  const [others, setOthers] = useState<OtherCharacter[]>();
   const [brands, setBrands] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState(false);
   useEffect(() => {
@@ -168,13 +177,28 @@ function useCharacters() {
         });
       }
       if (!signal.aborted) setCharacters(rows);
+      // The rest of the library: a face no receptionist's own assistant wears, so none of the above names it.
+      const library = await client.call('character.list', {}, { signal }).catch(() => undefined);
+      if (library?.kind !== 'done') {
+        if (!signal.aborted) setOthers([]);
+        return;
+      }
+      const rest: OtherCharacter[] = [];
+      for (const [i, one] of library.data.characters.entries()) {
+        if (rows.some((row) => row.show.id === one.id)) continue;
+        const gallery = await client.call('character.gallery', { id: one.id }, { signal }).catch(() => undefined);
+        const image = gallery?.kind === 'done' ? idleImage(gallery.data) : undefined;
+        const name = textAt(library.untrusted, `characters[${i}].name`, one.name)?.text ?? one.id;
+        rest.push({ id: one.id, name, adapter: one.adapter, ...(image === undefined ? {} : { image }) });
+      }
+      if (!signal.aborted) setOthers(rest);
     }
     load().catch(() => {
       if (!signal.aborted) setProblem(true);
     });
     return () => controller.abort();
   }, [client]);
-  return { assistants, characters, brands, problem };
+  return { assistants, characters, others, brands, problem };
 }
 
 export function Characters() {
@@ -183,7 +207,7 @@ export function Characters() {
 }
 
 function Overview() {
-  const { assistants, characters, brands, problem } = useCharacters();
+  const { assistants, characters, others, brands, problem } = useCharacters();
   const nameOf = useNameOf();
   const [choosing, setChoosing] = useState<{ assistant?: string; character?: string }>();
 
@@ -217,7 +241,7 @@ function Overview() {
                 {worn ? (
                   <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Face: {worn.slug}</Link>
                 ) : a.character ? (
-                  <p>Face: {a.character}</p>
+                  <p>Face: {others?.find((one) => one.id === a.character)?.name ?? a.character}</p>
                 ) : (
                   <p className="muted">Wears no face</p>
                 )}
@@ -237,7 +261,7 @@ function Overview() {
       <section className="stack" aria-label="Library">
         <h2>Library</h2>
         {!characters && !problem && <p role="status">Loading faces…</p>}
-        {characters?.length === 0 && (
+        {characters?.length === 0 && others?.length === 0 && (
           <EmptyState title="No faces yet">Link your Flayr account below to bring one in.</EmptyState>
         )}
         <div className="character-grid">
@@ -266,6 +290,20 @@ function Overview() {
                 {c.show.id && sourceLabel(c.show.adapter) === 'Flayr' && (
                   <RefreshFromFlayr id={c.show.id} name={c.show.name ?? c.slug} />
                 )}
+              </article>
+            );
+          })}
+          {others?.map((one) => {
+            const wearers = (assistants ?? []).filter((a) => a.character === one.id);
+            return (
+              <article className="character-card stack" key={one.id} aria-label={`Face ${one.name}`}>
+                <Still slug={one.name} id={one.id} image={one.image} />
+                <h3>{one.name}</h3>
+                <p className="muted">{sourceLabel(one.adapter)}</p>
+                <p>
+                  Worn by: {wearers.length === 0 ? 'nobody' : wearers.map((a) => a.name?.text ?? a.slug).join(', ')}
+                </p>
+                {sourceLabel(one.adapter) === 'Flayr' && <RefreshFromFlayr id={one.id} name={one.name} />}
               </article>
             );
           })}
@@ -484,20 +522,31 @@ function Consent({ show, untrusted }: { show: Show; untrusted: Untrusted }) {
 }
 
 /** One image of a character, loaded from the operator listener as a data URL. */
-function Still({ slug, image, alt = 'Idle' }: { slug: string; image?: string; alt?: string }) {
+function Still({
+  slug,
+  id,
+  image,
+  alt = 'Idle',
+}: {
+  /** Whose image: a receptionist, or the name of the library character `id`. */
+  slug: string;
+  id?: string;
+  image?: string;
+  alt?: string;
+}) {
   const { client } = useServices();
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     if (!image) return;
     const controller = new AbortController();
     client
-      .characterImage(slug, image, controller.signal)
+      .characterImage(id === undefined ? slug : { id }, image, controller.signal)
       .then((preview) => {
         if (!controller.signal.aborted && /^data:image\/(?:png|jpeg|webp);base64,/.test(preview)) setSrc(preview);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [client, slug, image]);
+  }, [client, slug, id, image]);
   if (!image) return null;
   return src ? <img src={src} alt={`${alt} still of ${slug}`} /> : <p className="muted">Loading image…</p>;
 }

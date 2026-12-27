@@ -137,13 +137,22 @@ export function chooseRuntime(facts: HostFacts, where: string): { runtime: Serve
   };
 }
 
-function detail(result: HostResult): string {
+export function detail(result: HostResult): string {
   const text = (result.stderr.trim() || result.stdout.trim()).split('\n').slice(-3).join(' ').slice(0, 400);
   return text === '' ? '' : `: ${text}`;
 }
 
-async function step(shell: HostShell, what: string, argv: readonly string[], input?: Uint8Array | string) {
-  const result = await shell.run(argv, input === undefined ? {} : { input });
+export async function step(
+  shell: HostShell,
+  what: string,
+  argv: readonly string[],
+  input?: Uint8Array | string,
+  timeoutMs?: number,
+) {
+  const result = await shell.run(argv, {
+    ...(input === undefined ? {} : { input }),
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+  });
   if (result.code === SSH_CONNECT_FAILED) {
     throw new MoveError(
       `Could not reach ${shell.where} over SSH while ${what}. Check that "ssh ${shell.where} true" works without a password prompt (a key or an agent) and that its host key is known.`,

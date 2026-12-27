@@ -54,6 +54,7 @@ export const OUTCOME_FILTERS = [
   { value: 'forwarded', label: 'Forwarded' },
   { value: 'message_taken', label: 'Message taken' },
   { value: 'ended', label: 'Ended' },
+  { value: 'missed', label: 'Missed' },
 ] as const;
 
 export type OutcomeFilter = (typeof OUTCOME_FILTERS)[number]['value'];

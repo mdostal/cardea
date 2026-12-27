@@ -37,6 +37,12 @@ export interface PhoneEntry {
   last_call: number | null;
   /** 1 once the phone company was told to look up each caller's registered name (PANT-3641); it bills each call. */
   name_lookup: number;
+  /** When the number was given to Cardea (ms); null for one from before PANT-3654. */
+  connected_at: number | null;
+  /** The end of the last check of the phone company's list for calls Cardea never saw (ms, PANT-3654). */
+  missed_checked_at: number | null;
+  /** The https address the phone company uses when Cardea cannot be reached (PANT-3654); null for none. */
+  fallback_url: string | null;
 }
 
 const SELECT = `select l.*, a.slug account, t.slug target from phone_lines l
@@ -70,10 +76,10 @@ export interface NewLine {
 
 const insert = (tx: Store, line: NewLine, onConflict: string) =>
   tx.run(
-    `insert into phone_lines (number, account_id, target_id, carrier, channel, provider_id, route)
-     select ?, id, id, ?, ?, ?, ? from receptionists where slug = ? and state = 'ready'
+    `insert into phone_lines (number, account_id, target_id, carrier, channel, provider_id, route, connected_at)
+     select ?, id, id, ?, ?, ?, ?, ? from receptionists where slug = ? and state = 'ready'
      on conflict (number) do ${onConflict}`,
-    [line.number, line.carrier, line.channel, line.id, line.route ?? newRouteId(), line.account],
+    [line.number, line.carrier, line.channel, line.id, line.route ?? newRouteId(), Date.now(), line.account],
   );
 
 /** Gives a number just got to the receptionist whose account holds it. A number somebody answers is refused. */
@@ -89,7 +95,8 @@ export function addLine(home: HomePath, line: NewLine): Promise<PhoneEntry> {
         tx,
         line,
         `update set account_id = excluded.account_id, target_id = excluded.target_id, carrier = excluded.carrier,
-           channel = excluded.channel, provider_id = excluded.provider_id, bound = 0, problem = null
+           channel = excluded.channel, provider_id = excluded.provider_id, bound = 0, problem = null,
+           connected_at = excluded.connected_at, missed_checked_at = null
          where target_id is null`,
       );
       const stored = await tx.get<PhoneEntry>(`${SELECT} where l.number = ?`, [line.number]);
@@ -116,6 +123,20 @@ export async function clearBound(home: HomePath): Promise<void> {
 export async function markNameLookup(home: HomePath, number: string, on: boolean): Promise<void> {
   await withRegistry(home, (store) =>
     store.run('update phone_lines set name_lookup = ? where number = ?', [Number(on), number]),
+  );
+}
+
+/** Notes the end of a check of the phone company's list for calls Cardea never saw (PANT-3654). */
+export async function markMissedChecked(home: HomePath, number: string, at: number): Promise<void> {
+  await withRegistry(home, (store) =>
+    store.run('update phone_lines set missed_checked_at = ? where number = ?', [at, number]),
+  );
+}
+
+/** Notes the address the phone company uses for `number` when Cardea cannot be reached, or none (PANT-3654). */
+export async function markFallback(home: HomePath, number: string, url: string | null): Promise<void> {
+  await withRegistry(home, (store) =>
+    store.run('update phone_lines set fallback_url = ? where number = ?', [url, number]),
   );
 }
 

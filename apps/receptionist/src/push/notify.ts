@@ -11,11 +11,15 @@
 // - `request`: a booking was held for the operator's yes, with the request id (PANT-3416).
 // - `companion`: the internal assistant wrote a private note in a meeting, with the meeting id only, never
 //   the note (s18-private-notes).
+// - `missed`: a caller got nobody (PANT-3654), with the call id: a phone call that ended after a put-through
+//   nobody took and with no message, or that the caller ended before saying a word. A busy answer and a call
+//   that never reached Cardea are stored by the phone path, which sends the push itself (`notify`).
 //
 // The body is `{kind, id}` and nothing else (D77, D92); the click opens the screen for the kind with
 // the item selected, and that screen reads the rest with the session's own token. A push is never
 // awaited by a conversation; a failure is logged without any text, and a subscription the push service
 // says is gone is deleted.
+import { missedKindOf } from '../calls/missed.js';
 import type { PushKind, PushPort } from '../contracts/push.js';
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
@@ -47,6 +51,11 @@ export interface PushNotifier {
   handedOver(sessionId: string): void;
   /** Resolves once every push begun so far has been sent or has failed (tests, drain). */
   settled(): Promise<void>;
+}
+
+/** Whether a finished conversation is a phone caller who got nobody and left no word (PANT-3654). */
+export function missedCall(event: Extract<ConversationEvent, { type: 'session.ended' }>): boolean {
+  return missedKindOf(event) !== undefined;
 }
 
 export function createPushNotifier(deps: PushNotifierDeps): PushNotifier {
@@ -90,6 +99,7 @@ export function createPushNotifier(deps: PushNotifierDeps): PushNotifier {
     if (wasBooked) void track(send('booking', event.data.callId ?? event.sessionId, slug, false));
     if (event.data.outcome === 'message_taken' && event.data.messageId !== undefined && !wasHanded)
       void track(send('message', event.data.messageId, slug, false));
+    else if (missedCall(event)) void track(send('missed', event.data.callId ?? event.sessionId, slug, false));
   };
 
   return {

@@ -13,6 +13,7 @@ export const KEY_PAGE_RIGHTS = (OVH_KEY_PAGE.split('?')[1] ?? '').split('&').map
   return { method, path };
 });
 
+/** `total` is what checkout asks with tax; the price before tax is the catalog's, and the rest is sales tax. */
 export function fakeOvh(total = 10) {
   let methods: number[] = [7];
   /** The key behind the three values: OVH's credential status and the rights it was made with. */
@@ -23,6 +24,8 @@ export function fakeOvh(total = 10) {
   let released = false;
   let price = 1000000000;
   let failing = false;
+  /** Checkout asks for a year paid in advance instead of one month. */
+  let yearly = false;
   const host = ovhUs(async (url, init) => {
     if (String(url).endsWith('/auth/time')) return Response.json(clock());
     const path = String(url).split('/1.0')[1] ?? '';
@@ -73,8 +76,12 @@ export function fakeOvh(total = 10) {
         return json(null);
       case 'POST /order/cart/cart/vps':
         return json({ itemId: 2 });
-      case 'GET /order/cart/cart/checkout':
-        return json({ prices: { withTax: { currencyCode: 'USD', value: total } } });
+      case 'GET /order/cart/cart/checkout': {
+        const before = ((yearly ? 12 : 1) * price) / 100000000;
+        const usd = (value: number) => ({ currencyCode: 'USD', value, text: `$${value.toFixed(2)}` });
+        const withTax = yearly ? before : total;
+        return json({ prices: { withoutTax: usd(before), tax: usd(withTax - before), withTax: usd(withTax) } });
+      }
       case 'POST /order/cart/cart/checkout':
         return json({ orderId: 42 });
       case 'GET /me/order/42/details':
@@ -110,6 +117,10 @@ export function fakeOvh(total = 10) {
     /** The catalog price moves by one dollar. */
     drift: () => {
       price += 100000000;
+    },
+    /** Checkout asks for a year paid in advance. */
+    yearly: () => {
+      yearly = true;
     },
     /** The account has nothing to pay with. */
     noPayment: () => {

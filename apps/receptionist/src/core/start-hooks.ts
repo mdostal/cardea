@@ -3,6 +3,7 @@
 // order and stop in reverse order.
 import { phoneStartHook } from '../phone/start-hook.js';
 import type { RouteBindings } from '../public/binding.js';
+import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { BaseStartHookContext, StartHook as GenericStartHook } from './start-hook-types.js';
 
@@ -19,6 +20,8 @@ export interface StartHookContext extends BaseStartHookContext {
   };
   /** How many calls are live in the whole install: a repair of the way in waits for them. */
   liveCalls?(): Promise<number>;
+  /** Tells the operator of a missed call found after the fact (a `missed` push, PANT-3654). */
+  missed?(slug: Slug, callId: string): void;
 }
 
 export type StartHook = GenericStartHook<StartHookContext>;

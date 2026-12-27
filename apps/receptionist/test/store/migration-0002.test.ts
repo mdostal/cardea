@@ -151,6 +151,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0072',
       '0073',
       '0074',
+      '0075',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -352,6 +353,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0032_name_lookup.sql',
       '0033_operator_call.sql',
       '0034_assistant_greetings.sql',
+      '0035_missed_calls.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);

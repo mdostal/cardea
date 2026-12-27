@@ -58,7 +58,7 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
   phone_agent: {
     name: 'Hosted voice agent',
     purpose:
-      'A company such as Retell answers one of your numbers with a voice agent Cardea writes the instructions for. Skip it to answer with Cardea’s own phone line.',
+      'A company such as Retell or Plivo answers one of your numbers with a voice agent Cardea writes the instructions for. Skip it to answer with Cardea’s own phone line.',
   },
   stt: { name: 'Speech to text', purpose: 'Turns what callers say into text.' },
   tts: { name: 'Text to speech', purpose: 'Speaks the replies.' },

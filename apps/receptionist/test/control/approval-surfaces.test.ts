@@ -222,6 +222,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "numbers.fallback",
+          "when": "always",
+        },
+        {
           "operation": "numbers.name_lookup",
           "when": "always",
         },

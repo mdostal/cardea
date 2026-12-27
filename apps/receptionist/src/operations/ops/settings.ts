@@ -162,6 +162,19 @@ const changeOutput = z.strictObject({
   next: z.string(),
   /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
   left: z.array(z.string()).optional(),
+  /**
+   * Going back to Cardea from a phone agent (PANT-3646): the agent taken away at the provider, whether it was taken off
+   * its number and whether it was deleted there, so the page can say what was removed.
+   */
+  removed: z
+    .strictObject({
+      adapter: z.string(),
+      agent_id: z.string(),
+      number: z.string().nullable(),
+      detached: z.boolean(),
+      deleted: z.boolean(),
+    })
+    .optional(),
 });
 
 const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(2000) });
@@ -305,7 +318,7 @@ const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -393,6 +406,8 @@ const REPLACED =
   'What the one used until now holds stays where it is and is not read any more; everything new goes to the new one.';
 
 const adapterText = ({ slug, capability, adapter }: z.infer<typeof adapterInput>): string => {
+  if (adapter === 'none' && capability === PHONE_AGENT_CAPABILITY)
+    return `${slug} goes back to Cardea answering its own phone line. A published phone agent is taken off its number and deleted at the company that runs it; calls already kept stay in Cardea's records.`;
   if (adapter === 'none')
     return `${slug} goes on without ${capabilityName(capability)}. What is stored now stays where it is and is not read any more.`;
   const base = `Change ${capabilityName(capability)} of ${slug} to: ${adapterName(adapter)}. ${REPLACED}`;
@@ -425,10 +440,10 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   async handler(ctx, { slug, capability, adapter }) {
     // A phone agent published by another adapter (or by one no longer chosen) is taken off its number and
     // deleted at its provider first, so no agent there keeps answering for this receptionist.
-    const left =
+    const { left, removed } =
       capability === PHONE_AGENT_CAPABILITY
         ? await removeReplacedAgent(ctx, slug, adapter === NONE ? null : adapter)
-        : [];
+        : { left: [], removed: undefined };
     const result = await ctx.services.setAdapter(
       ctx.home,
       { slug, capability, adapter: adapter === NONE ? null : adapter },
@@ -443,21 +458,44 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
       revision,
       next: `cardea settings show ${receptionist}`,
       ...(left.length === 0 ? {} : { left }),
+      ...(removed === undefined ? {} : { removed }),
     };
   },
 };
 
-/** Removes the published phone agent when the choice moves away from its adapter; says what is left. */
-async function removeReplacedAgent(ctx: OperationContext, slug: string, adapter: string | null): Promise<string[]> {
+interface ReplacedAgent {
+  left: string[];
+  removed: z.infer<typeof changeOutput>['removed'];
+}
+
+/** Removes the published phone agent when the choice moves away from its adapter; says what was removed and what is left. */
+async function removeReplacedAgent(
+  ctx: OperationContext,
+  slug: string,
+  adapter: string | null,
+): Promise<ReplacedAgent> {
   const phoneAgent = ctx.services.phoneAgent;
-  if (phoneAgent === undefined) return [];
+  if (phoneAgent === undefined) return { left: [], removed: undefined };
   const shown = await phoneAgent.show(ctx.home, slug as Slug);
-  if (shown.published === null || shown.published.adapter === adapter) return [];
-  const removed = await phoneAgent.remove(ctx.home, slug as Slug);
-  if (!removed.ok) {
-    return [`The agent ${shown.published.agentId} is still at ${shown.published.adapter}: ${removed.reason}`];
+  const published = shown.published;
+  if (published === null || published.adapter === adapter) return { left: [], removed: undefined };
+  const result = await phoneAgent.remove(ctx.home, slug as Slug);
+  if (!result.ok) {
+    return {
+      left: [`The agent ${published.agentId} is still at ${published.adapter}: ${result.reason}`],
+      removed: undefined,
+    };
   }
-  return [...removed.left];
+  return {
+    left: [...result.left],
+    removed: {
+      adapter: published.adapter,
+      agent_id: published.agentId,
+      number: published.number ?? null,
+      detached: result.detached,
+      deleted: result.deleted,
+    },
+  };
 }
 
 const installShowInput = z.strictObject({});

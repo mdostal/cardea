@@ -12,6 +12,7 @@ import {
   PHONE_AGENT_CAPABILITY,
   PHONE_AGENT_ENDED_ROUTE,
   type PhoneAgentAdapter,
+  type PhoneAgentFacts,
   type PhoneAgentInstance,
 } from '../../../contracts/phone-agent.js';
 import type { PublicHttpHandler } from '../../../contracts/public-routes.js';
@@ -20,9 +21,11 @@ import { createRetellAdapter } from './client.js';
 import {
   RETELL_API_KEY,
   RETELL_DEFAULT_BASE_URL,
+  RETELL_FACTS,
   RETELL_ID,
   RETELL_PRICE,
   RETELL_SETUP,
+  RETELL_SIGN_UP_URL,
   RetellSettingsSchema,
 } from './settings.js';
 
@@ -49,7 +52,7 @@ export const retellGuide: AdapterGuide = {
   provider: 'Retell AI',
   cost: `Retell AI charges for each minute of call; by its own example about ${RETELL_PRICE.centsPerMinute} US cents a minute, plus the number you have there. Billed by Retell AI, not Cardea; max_call_minutes limits one call.`,
   steps: [
-    { text: 'Sign in to your Retell AI account, or make one', url: 'https://dashboard.retellai.com' },
+    { text: 'Sign in to your Retell AI account, or make one', url: RETELL_SIGN_UP_URL },
     { text: 'Buy or import a number there if you have none: Cardea never buys one' },
     { text: 'Open API Keys, and copy the key that has the webhook badge: Cardea checks every request with it' },
     { text: 'Paste the key in the box below. Cardea keeps it in this receptionist’s secrets and never shows it again' },
@@ -78,9 +81,10 @@ const STEP: WizardStep = {
 export function retellDescriptor(
   wire?: PhoneAgentWire,
   opts: RetellOptions = {},
-): AdapterDescriptor<typeof PHONE_AGENT_CAPABILITY> {
+): AdapterDescriptor<typeof PHONE_AGENT_CAPABILITY> & { readonly phoneAgentFacts: PhoneAgentFacts } {
   return {
     descriptorVersion: 1,
+    phoneAgentFacts: RETELL_FACTS,
     id: RETELL_ID,
     capability: PHONE_AGENT_CAPABILITY,
     title: 'Phone agent run by Retell AI',

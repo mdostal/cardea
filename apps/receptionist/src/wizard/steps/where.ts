@@ -13,6 +13,7 @@ import { IONOS, ionosDescriptor } from '../../adapters/host/ionos.js';
 import { OVH, ovhDescriptor, regions } from '../../adapters/host/ovh-us.js';
 import { VULTR, vultrDescriptor } from '../../adapters/host/vultr.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
+import { originOf } from '../../public-address/service.js';
 import { sshHostProblem } from '../../where/host.js';
 import { SERVICE_KINDS } from '../../where/service.js';
 import { guideLines } from '../guide.js';
@@ -24,6 +25,7 @@ export const WHERE_BOOT_KEY = 'where.start_at_boot';
 export const WHERE_SERVICE_KEY = 'where.service';
 export const WHERE_HOST_KEY = 'where.ssh_host';
 export const WHERE_MODELS_KEY = 'where.models';
+export const WHERE_ADDRESS_KEY = 'where.address';
 
 export const THIS_MACHINE = 'this-machine';
 export const OWN_SERVER = 'own-server';
@@ -77,7 +79,11 @@ export const PLACE_STEP: CoreWizardStep = {
 const RENT_STEP: CoreWizardStep = {
   id: 'where.provider',
   title: 'Rent a server for me',
-  help: ['You see the monthly price first.', 'Nothing is ordered until you approve it at the terminal.'].join('\n'),
+  help: [
+    'You see the monthly price before tax first. Nothing is ordered until you approve it at the terminal.',
+    'Once the server exists, Cardea installs it with a certificate for the web name you type here.',
+    'Make its DNS record where you bought the name when Cardea tells you the address.',
+  ].join('\n'),
   fields: [
     {
       name: 'where.provider',
@@ -100,6 +106,30 @@ const RENT_STEP: CoreWizardStep = {
       required: true,
     },
   ],
+};
+// Only OVH US is installed after the order, so only it asks the name scripts/install-server gets a certificate
+// for (PANT-3688).
+const OVH_RENT_STEP: CoreWizardStep = {
+  ...RENT_STEP,
+  fields: [
+    ...RENT_STEP.fields,
+    {
+      name: WHERE_ADDRESS_KEY,
+      kind: 'text',
+      label: "Web name for calls, like calls.example.org (callers' phone company sends calls there)",
+      required: true,
+    },
+  ],
+  check(answers) {
+    const address = answers[WHERE_ADDRESS_KEY];
+    if (typeof address !== 'string' || address.trim() === '') return 'Type the web name for calls.';
+    try {
+      originOf(address);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return undefined;
+  },
 };
 export function wantsRental(answers: Answers): boolean {
   return answers[WHERE_PLACE_KEY] === 'rent-server';
@@ -225,7 +255,7 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
       },
     ];
   if (wantsRental(answers))
-    return [PLACE_STEP, { ...RENT_STEP, help: [RENT_STEP.help, ...guideLines(ovhDescriptor)].join('\n') }];
+    return [PLACE_STEP, { ...OVH_RENT_STEP, help: [OVH_RENT_STEP.help, ...guideLines(ovhDescriptor)].join('\n') }];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP];
   return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : [])];
 }

@@ -37,6 +37,7 @@ export default defineConfig({
       'e2e/live-face.e2e.ts',
       'e2e/live-face-interrupt.e2e.ts',
       'e2e/own-phone.e2e.ts',
+      'e2e/who-answers.e2e.ts',
     ],
     environment: 'node',
     setupFiles: [here('../../../test/setup.ts')],

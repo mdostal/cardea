@@ -135,6 +135,27 @@ it('S20.60 lists both assistants with their characters, and the library shows wh
   );
 });
 
+it("shows a library face that only an assistant wears, no receptionist's own, with its refresh", async () => {
+  const base = handlers();
+  const { client } = createFakeClient({
+    ...base,
+    'receptionist.list': () => ({ receptionists: [] }),
+    'character.list': () => ({
+      kind: 'done',
+      data: { characters: [{ id: 'lib-studio', adapter: 'character.flayr', worn_by: ['bo'] }] },
+      untrusted: { 'characters[0].name': operator('Sparky') },
+    }),
+  });
+  renderApp({ path: '/characters', services: fakeServices({ client }) });
+
+  const card = await screen.findByRole('article', { name: 'Face Sparky' });
+  expect(within(card).getByText('Worn by: Bo')).toBeTruthy();
+  expect(within(card).getByRole('button', { name: 'Refresh from Flayr' })).toBeTruthy();
+  expect(await within(card).findByAltText('Idle still of Sparky')).toBeTruthy();
+  expect(within(screen.getByRole('article', { name: 'Assistant bo' })).getByText('Face: Sparky')).toBeTruthy();
+  expect(screen.queryByText('No faces yet')).toBeNull();
+});
+
 it('shows a shared library character once and names both wearers across receptionist aliases', async () => {
   const { client } = createFakeClient(handlers(undefined, true));
   renderApp({ path: '/characters', services: fakeServices({ client }) });

@@ -1887,6 +1887,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] },
   },
   'numbers.release': { input: { number: '+14155550100' }, output: { number: '+14155550100', note: 'ok' } },
+  'numbers.fallback': {
+    input: { number: '+14155550100', address: 'https://backup.example.test/answer' },
+    output: { number: '+14155550100', fallback: 'https://backup.example.test/answer', note: 'ok' },
+  },
   'numbers.name_lookup': {
     input: { number: '+14155550100', state: 'on' },
     output: { number: '+14155550100', name_lookup: true, note: 'ok' },
@@ -2024,7 +2028,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: {},
     output: { removed: true, lines: [] },
   },
-  'host.rent': { input: { slug: 'studio', monthlyUsd: '10.00' }, output: { order: 1, installed: false, lines: [] } },
+  'host.rent': {
+    input: { slug: 'studio', monthlyUsd: '10.00', address: 'calls.example.org' },
+    output: { order: 1, installed: false, lines: [] },
+  },
   'host.release': {
     input: { service: 'vps-test.vps.ovh.us' },
     output: { termination: 'requested', next: 'Check email.' },
