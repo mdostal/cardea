@@ -1,9 +1,11 @@
 // The frame around every screen. The menu has eight entries (PANT-3419, PANT-3521): Home, Talk, Conversations, Calendar,
 // Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
-// More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
-// The top bar holds the mark, the business and its receptionists (`Switcher`), the install and devices links, "Pop out"
-// and "Sign out"; the call alert banner sits above every screen.
+// More for the rest (PANT-2739). From 700 px the menu sits beside the screen: from 700 to 1023 px as a narrow rail of
+// icons with their names under them, from 1024 px as the full side menu (PANT-3645).
+// The top bar holds the mark, the receptionist on screen (`Switcher`; on a phone one line, its name only, PANT-3645),
+// and the menu with the install and devices links, "Pop out" and "Sign out"; the call alert banner sits above every
+// screen.
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
@@ -19,7 +21,7 @@ import { ConversationTabs } from './ConversationTabs';
 import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
-import { useMediaQuery, WIDE } from './media';
+import { FULL_MENU, PANES, useMediaQuery } from './media';
 import { useRise } from './motion';
 import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
@@ -202,7 +204,8 @@ function popOut(base: string) {
 
 export function Shell() {
   const { base } = useRouter();
-  const wide = useMediaQuery(WIDE);
+  const wide = useMediaQuery(PANES);
+  const rail = useMediaQuery(FULL_MENU) === false && wide;
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
   const open = useActiveSection();
   useDocumentTitle(useScreenLabel(open));
@@ -266,8 +269,10 @@ export function Shell() {
 
   return (
     <div
-      className={['shell', wide ? 'wide' : null, settingUp ? 'setting-up' : null].filter(Boolean).join(' ')}
-      data-layout={wide ? 'two-pane' : 'one-column'}
+      className={['shell', wide ? 'wide' : null, rail ? 'rail' : null, settingUp ? 'setting-up' : null]
+        .filter(Boolean)
+        .join(' ')}
+      data-layout={rail ? 'rail' : wide ? 'two-pane' : 'one-column'}
     >
       <a className="skip-link" href="#main">
         Skip to the page
@@ -278,7 +283,7 @@ export function Shell() {
           <span className="brand-word">Cardea</span>
         </span>
         <Switcher />
-        {settingUp || !wide ? null : (
+        {settingUp || !wide || rail ? null : (
           <button
             type="button"
             className="go-to-open"
@@ -305,22 +310,24 @@ export function Shell() {
       {wide && !settingUp ? (
         <aside aria-label="Navigation pane">
           {nav}
-          <button
-            type="button"
-            className="nav-keys small"
-            aria-haspopup="dialog"
-            onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
-          >
-            <span>
-              <kbd>J</kbd> <kbd>K</kbd> next, previous
-            </span>
-            <span>
-              <kbd>/</kbd> search
-            </span>
-            <span>
-              <kbd>?</kbd> all shortcuts
-            </span>
-          </button>
+          {rail ? null : (
+            <button
+              type="button"
+              className="nav-keys small"
+              aria-haspopup="dialog"
+              onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
+            >
+              <span>
+                <kbd>J</kbd> <kbd>K</kbd> next, previous
+              </span>
+              <span>
+                <kbd>/</kbd> search
+              </span>
+              <span>
+                <kbd>?</kbd> all shortcuts
+              </span>
+            </button>
+          )}
         </aside>
       ) : null}
       {main}
