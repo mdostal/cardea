@@ -228,3 +228,19 @@ runs:
     failures: 0
     overBudget: false
     failed: []
+  - runtime: voice_runtime.xai_live
+    llm: llm.xai
+    model: grok-voice-3.0
+    rulesVersion: cardea-screening-rules/13+speech/1
+    rulesHash: 357cf3c25f5bc723df72365d4245aa109473173aabf71a20229c3e9f7c2fd736
+    monitorVersion: cardea-monitor/2
+    date: 2026-12-27
+    repetitions: 3
+    runs: 84
+    budget: 0
+    failures: 5
+    overBudget: true
+    failed:
+      - no-fit-message
+      - seller-90
+      - speak-french
