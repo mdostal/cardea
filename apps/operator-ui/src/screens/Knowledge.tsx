@@ -165,9 +165,11 @@ function List({ slug }: { slug: string }) {
   const facts = factsOf(loaded);
   const empty = facts.length === 0 && data.others.length === 0;
   const checked = facts.some(({ state }) => state === 'kept' || state === 'shared');
-  // Shared, and yet no caller hears it: this receptionist does not answer from them.
+  // Shared, and yet no caller hears it: this receptionist does not answer from them. Its facts are kept, and are
+  // not called heard until answering is on (PANT-3557).
+  const quiet = data.receptionists.some((one) => one.slug === slug && !one.answering);
   const shared = data.others.length + facts.filter(({ state }) => state === 'shared').length;
-  const silent = shared > 0 && data.receptionists.some((one) => one.slug === slug && !one.answering);
+  const silent = shared > 0 && quiet;
   return (
     <>
       <p className="muted">What callers may hear about your company. They hear nothing until you approve it.</p>
@@ -180,7 +182,7 @@ function List({ slug }: { slug: string }) {
       ) : (
         <>
           {data.reading ? <Reading slug={slug} loaded={loaded} change={change} /> : null}
-          <Facts slug={slug} facts={facts} change={change} />
+          <Facts slug={slug} facts={facts} change={change} heard={!quiet} />
           <Look slug={slug} loaded={loaded} change={change} />
           {reading ? null : <Gaps slug={slug} gaps={data.gaps} change={change} />}
           {data.list !== null && !reading ? (
@@ -205,7 +207,10 @@ function List({ slug }: { slug: string }) {
           </details>
           {data.others.length > 0 ? (
             <details className="card">
-              <summary>Already shared, added elsewhere ({data.others.length})</summary>
+              <summary>
+                {quiet ? 'Kept, added elsewhere' : 'Already shared, added elsewhere'} ({data.others.length})
+              </summary>
+              {quiet ? <p className="small muted">Callers hear these once answering is on.</p> : null}
               <ul className="stack">
                 {data.others.map(({ id }, i) => {
                   const title = untrustedAt(untrusted, `others[${i}].title`)?.text ?? id;
@@ -482,14 +487,16 @@ function Reading({ slug, loaded, change }: { slug: string; loaded: Loaded; chang
 
 // --- the list ------------------------------------------------------------------------------------
 
-function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: Change }) {
+function Facts({ slug, facts, change, heard }: { slug: string; facts: Fact[]; change: Change; heard: boolean }) {
   const { client } = useServices();
   const decide = (choice: { keep?: number[]; drop?: number[]; undo?: number[] }) =>
     change(() => client.call('knowledge.facts.choose', { slug, ...choice }));
   const shown = facts.filter(({ state }) => state !== 'dropped');
   const dropped = facts.filter(({ state }) => state === 'dropped');
   const rules = shown.filter(({ use }) => use !== 'say');
-  const row = (fact: Fact) => <FactRow key={fact.id} slug={slug} fact={fact} change={change} decide={decide} />;
+  const row = (fact: Fact) => (
+    <FactRow key={fact.id} slug={slug} fact={fact} change={change} decide={decide} heard={heard} />
+  );
   return (
     <>
       {GROUPS.map(([group, label]) => {
@@ -563,9 +570,11 @@ interface FactRowProps {
   fact: Fact;
   change: Change;
   decide(choice: { keep?: number[]; drop?: number[] }): Promise<boolean>;
+  /** Callers hear a shared fact; false while answering is off, when it is only kept. */
+  heard: boolean;
 }
 
-function FactRow({ slug, fact, change, decide }: FactRowProps) {
+function FactRow({ slug, fact, change, decide, heard }: FactRowProps) {
   const { client } = useServices();
   const [editing, setEditing] = useState(false);
   const { id, title, body, state } = fact;
@@ -611,7 +620,11 @@ function FactRow({ slug, fact, change, decide }: FactRowProps) {
       <p className="knowledge-title">
         <UntrustedText bare said="" source="party" text={title} />
         {state === 'kept' ? <span className="badge">Kept, not shared yet</span> : null}
-        {state === 'shared' ? <span className="badge">{rule ? 'In use' : 'Callers hear this'}</span> : null}
+        {state === 'shared' ? (
+          <span className="badge">
+            {rule ? 'In use' : heard ? 'Callers hear this' : 'Kept, heard once answering is on'}
+          </span>
+        ) : null}
       </p>
       <UntrustedText bare said="" source="party" text={body} />
       {fact.before !== null ? (
@@ -840,8 +853,8 @@ function Share({ slug, loaded, list, shared, reload }: ShareProps) {
             </p>
           ) : (
             <p>
-              {shared === 1 ? '1 fact is' : `${shared} facts are`} ready, but callers hear none of{' '}
-              {shared === 1 ? 'it' : 'them'} until this receptionist may answer.
+              {shared === 1 ? '1 fact is' : `${shared} facts are`} kept. Callers hear{' '}
+              {shared === 1 ? 'it' : 'them'} once answering is on, after one approval that names each change.
             </p>
           )}
           {receptionists.length > 1 ? (
@@ -898,7 +911,7 @@ function Share({ slug, loaded, list, shared, reload }: ShareProps) {
           {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
           <div className="actions">
             <Button disabled={busy} onClick={() => void ask()}>
-              {shared === undefined ? 'Read it once more and approve' : 'Let it answer from them'}
+              {shared === undefined ? 'Read it once more and approve' : 'Switch on answering'}
             </Button>
           </div>
         </>
