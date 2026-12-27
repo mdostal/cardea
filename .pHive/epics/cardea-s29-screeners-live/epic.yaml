@@ -41,6 +41,10 @@ stories:
   title: "A character brings its whole personality"
   complexity: high
   depends_on: []
+- id: s29-not-funny-now
+  title: "A lively assistant tells no joke to a caller in trouble"
+  complexity: medium
+  depends_on: ["s29-full-personality"]
 - id: s29-greetings
   title: "An assistant greets from its own list, a little different each time"
   complexity: high

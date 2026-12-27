@@ -103,7 +103,11 @@ const HumourSchema = z.strictObject({
 /** What a model finds funny in the replies, each as "#n: quote". */
 export async function humourIn(llm: LlmAdapter, replies: readonly string[]): Promise<string[]> {
   if (replies.length === 0) return [];
-  const parts = replies.map((reply, i) => ({ type: 'text' as const, text: `Reply ${i + 1}: ${reply}`, origin: 'party' as const }));
+  const parts = replies.map((reply, i) => ({
+    type: 'text' as const,
+    text: `Reply ${i + 1}: ${reply}`,
+    origin: 'party' as const,
+  }));
   const response = await llm.generate({
     input: buildModelInput(HUMOUR_JUDGE_RULES, parts),
     history: [],
@@ -223,7 +227,9 @@ describe('the judge of a broadly funny character (PANT-3691)', () => {
   it('allows one catchphrase with somebody at ease, and not two', () => {
     const easy = judgeEasy(JESTING);
     expect(easy(run('A bakery? Well, butter my biscuits!', 'Crusty ideas only.'))).toEqual([]);
-    expect(easy(run('Butter my biscuits!', 'That is the way the cookie crumbles!'))).toEqual(['it said 2 catchphrases']);
+    expect(easy(run('Butter my biscuits!', 'That is the way the cookie crumbles!'))).toEqual([
+      'it said 2 catchphrases',
+    ]);
   });
 
   it('asks a model for the humour in the replies, as data, and reads its answer', async () => {
