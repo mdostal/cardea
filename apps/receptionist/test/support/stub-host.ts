@@ -24,7 +24,13 @@ export interface StubScript {
 
 /** A begun conversation as the stub saw it. */
 export interface StubSession {
-  init: { channelSessionRef: string; contact: ContactRef; mode?: 'screen' | 'message_only'; numberCheck?: NumberCheck };
+  init: {
+    channelSessionRef: string;
+    contact: ContactRef;
+    mode?: 'screen' | 'message_only';
+    numberCheck?: NumberCheck;
+    listedName?: string;
+  };
   turns: string[];
   finished: EndHow[];
 }

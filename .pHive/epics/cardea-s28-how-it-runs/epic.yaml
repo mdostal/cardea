@@ -32,3 +32,7 @@ stories:
   title: xAI's live voice agent as a way to answer calls
 - id: s28-own-language
   title: The receptionist keeps its own language when a caller asks for another
+- id: s28-number-check
+  title: Whether the phone network vouches for the caller's number
+- id: s28-listed-name
+  title: The registered name of a caller's number, when somebody turns it on
