@@ -2,7 +2,8 @@
 // another one. Getting a number is the same steps as the Phone line page (company, keys, look, confirm the price),
 // then who answers it. A company that is connected already is offered again; its keys stay on the server.
 // Only a signed-in person changes a number here, through the person client. Labels and names are operator text and
-// are shown as plain text.
+// are shown as plain text. Who answers a number is set on its own card; who does the role is set on the Assistants
+// page. A card whose number is answered by somebody other than the role says so in words and leads there (PANT-3614).
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
@@ -16,6 +17,7 @@ import { StatusLine } from '../components/StatusLine';
 import { SETUP_HELPER } from '../setup/setup-helper';
 import { Numbers } from './ChooseNumber';
 import { type Answers, Company, NotAnswering, Restart, readAnswers, readable } from './PhoneLine';
+import { listOf, rolesPath, sharingOf, whoDoes } from './who-answers';
 import { useStep } from './step';
 
 export const NUMBERS_PATH = '/numbers';
@@ -49,6 +51,35 @@ const titleOf = (company: string) => {
 };
 const assistantsOf = (role: RolePairing | undefined) =>
   role === undefined ? [] : [...new Set([role.default_assistant, ...role.allowed])];
+
+/** Who answers calls to the number, as the server picks: the number's line narrows the role's assistants. */
+export function numberAnswerers(entry: Pick<PhoneEntry, 'assistant' | 'allowed'>, role: RolePairing): string[] {
+  const sharing = sharingOf(role);
+  if (sharing.length === 0) return [entry.assistant];
+  const kept = [...new Set([entry.assistant, ...entry.allowed])].filter((one) => sharing.includes(one));
+  return kept.length > 1 ? kept : [entry.assistant];
+}
+
+/** Who answers the role when no number narrows it. */
+const roleAnswerers = (role: RolePairing) => {
+  const sharing = sharingOf(role);
+  return sharing.length === 0 ? [role.default_assistant] : sharing;
+};
+
+/** The words for a number answered by somebody other than its role says, or null when they agree. */
+export function unlikeRole(
+  entry: Pick<PhoneEntry, 'assistant' | 'allowed'>,
+  role: RolePairing,
+  who: (slug: string) => string,
+  name: string,
+): string | null {
+  const here = numberAnswerers(entry, role);
+  const there = roleAnswerers(role);
+  if ([...here].sort().join() === [...there].sort().join()) return null;
+  const names = listOf(here.map(who));
+  return `${names} ${here.length > 1 ? 'answer' : 'answers'} this number, while for ${name} the role says ${whoDoes(role, who)}.`;
+}
+
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** On Home while the install has no number. */
@@ -236,6 +267,8 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
   const number = readable(entry.number);
   const answers = install.answers.get(entry.receptionist) ?? null;
   const off = entry.state === 'live' && answers?.on === false;
+  const role = install.roles.find((one) => one.role === entry.receptionist);
+  const unlike = role ? unlikeRole(entry, role, install.who, install.name(role.role)) : null;
   // Plivo and Twilio look up registered names, for US numbers; one that is on can always be turned off.
   const names =
     entry.name_lookup ||
@@ -277,6 +310,11 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
           </div>
         ) : null}
       </dl>
+      {role && unlike ? (
+        <p className="small" data-unlike-role>
+          {unlike} <Link href={rolesPath(role.role)}>Change who does the role under Assistants</Link>
+        </p>
+      ) : null}
       {off ? (
         <NotAnswering slug={entry.receptionist} facts={answers.facts} changed={() => void changed()} />
       ) : entry.state === 'live' ? (
