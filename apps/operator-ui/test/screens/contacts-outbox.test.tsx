@@ -127,7 +127,13 @@ describe('the Contacts outbox screen', () => {
       'contacts.outbox.list': () => listed([], { auto_send: autoSend }),
       'settings.set': () => {
         autoSend = false;
-        return { receptionist: 'front-desk', key: 'contacts_sink.auto_send', value: false };
+        return {
+          receptionist: 'front-desk',
+          setting: 'contacts_sink.auto_send',
+          changed: true,
+          revision: 2,
+          next: '',
+        };
       },
     });
     renderApp({ path: '/outbox', services: fakeServices({ client }) });
