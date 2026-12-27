@@ -850,7 +850,8 @@ textarea.field {
   padding: var(--space-2) var(--space-4) 0;
 }
 
-.shell:not(.wide) .shell-top label > span {
+.shell:not(.wide) .shell-top label > span,
+.shell.setting-up:not(.wide) .shell-top:has(.who) .brand-word {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -4700,7 +4701,8 @@ h1 + .btn,
   border-block: 1px solid var(--color-border);
 }
 
-/* a narrow phone shortens the receptionist's name, never the brand or the menu */
+/* a narrow phone shortens the receptionist's name, never the brand or the menu; in setup the mark stands for the brand */
+.shell-top > .btn,
 .account > summary {
   white-space: nowrap;
 }

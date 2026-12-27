@@ -265,7 +265,7 @@ export function Shell() {
       <header className="shell-top">
         <span className="brand">
           <Mark />
-          Cardea
+          <span className="brand-word">Cardea</span>
         </span>
         <Switcher />
         {settingUp || !wide ? null : (
