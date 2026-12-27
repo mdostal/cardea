@@ -44,16 +44,23 @@ function setup() {
   return { root, home, dir: join(home, 'app-dir'), bin: join(home, 'bin') };
 }
 
+/** A launchctl that does nothing, so no test ever loads a real agent. */
+const NO_LAUNCHCTL = 'true';
+
 function install(env: Record<string, string>, ...args: string[]) {
   return spawnSync('bash', [script, ...args], {
     encoding: 'utf8',
     env: {
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       SHELL: '/bin/zsh',
+      CARDEA_INSTALL_LAUNCHCTL: NO_LAUNCHCTL,
       ...env,
     },
   });
 }
+
+/** The instance home the installer finds in a test's HOME (no CARDEA_HOME, no unit). */
+const instanceHome = (home: string) => join(home, '.local', 'share', 'cardea');
 
 describe('scripts/install', () => {
   it('prints its usage for --help and refuses an unknown option', () => {
@@ -62,6 +69,8 @@ describe('scripts/install', () => {
     expect(help.stdout).toContain('usage: install');
     // PANT-3320: --browser starts the setup wizard in the browser instead of the terminal.
     expect(help.stdout).toContain('[--browser]');
+    // PANT-3605: on macOS a launchd agent, unless --no-service.
+    expect(help.stdout).toContain('[--no-service]');
     expect(help.stdout).toContain('CARDEA_INSTALL_SOURCE');
     const bad = install({ HOME: tmpdir() }, '--nope');
     expect(bad.status).toBe(2);
@@ -116,5 +125,132 @@ describe('scripts/install', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('was not written by this installer');
     expect(readFileSync(join(t.bin, 'cardea'), 'utf8')).toContain('mine');
+  });
+  // PANT-3605: pasting the install line again restarts a running Cardea on the new version.
+  describe('with Cardea running', () => {
+    it('stamps every program it builds, so a running Cardea sees the new one', () => {
+      const t = setup();
+      const env = {
+        HOME: t.home,
+        CARDEA_INSTALL_DIR: t.dir,
+        CARDEA_INSTALL_BIN: t.bin,
+        CARDEA_INSTALL_UNAME_S: 'Linux',
+      };
+      install({ ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0') }, '--no-setup', '--no-path');
+      const first = readFileSync(join(t.dir, 'app', '.cardea-install'), 'utf8');
+      install({ ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0') }, '--no-setup', '--no-path');
+      expect(readFileSync(join(t.dir, 'app', '.cardea-install'), 'utf8')).not.toBe(first);
+    });
+
+    it('says what a Cardea that restarts by itself waits for', () => {
+      const t = setup();
+      const home = instanceHome(t.home);
+      mkdirSync(home, { recursive: true });
+      // This test's own process stands in for the running service: its pid is alive.
+      const run = { pid: process.pid, operator_url: 'http://127.0.0.1:1', restarts_on_install: true };
+      writeFileSync(join(home, 'service.json'), JSON.stringify(run));
+      const pending = {
+        pid: process.pid,
+        running: '1.0.0',
+        installed: '1.1.0',
+        since: 'now',
+        reason: '1 call is live',
+      };
+      writeFileSync(join(home, 'restart-pending.json'), JSON.stringify(pending));
+      const result = install(
+        {
+          HOME: t.home,
+          CARDEA_INSTALL_DIR: t.dir,
+          CARDEA_INSTALL_BIN: t.bin,
+          CARDEA_INSTALL_UNAME_S: 'Linux',
+          CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0'),
+        },
+        '--no-path',
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('Cardea keeps the old version for now: 1 call is live');
+      expect(result.stdout).toContain('restarts by itself');
+      // It neither sets up again nor starts a second Cardea.
+      expect(result.stdout).not.toContain('setup');
+    });
+
+    it('leaves an older Cardea running when what is live cannot be read', () => {
+      const t = setup();
+      const home = instanceHome(t.home);
+      mkdirSync(home, { recursive: true });
+      writeFileSync(
+        join(home, 'service.json'),
+        JSON.stringify({ pid: process.pid, operator_url: 'http://127.0.0.1:1' }),
+      );
+      const result = install(
+        {
+          HOME: t.home,
+          CARDEA_INSTALL_DIR: t.dir,
+          CARDEA_INSTALL_BIN: t.bin,
+          CARDEA_INSTALL_UNAME_S: 'Linux',
+          CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0'),
+        },
+        '--no-path',
+      );
+      expect(result.status, result.stderr).toBe(0);
+      // The stand-in cardea answers no JSON to `update quiet --json`: nothing is stopped.
+      expect(result.stdout).toContain('Cardea keeps the old version for now: what is live could not be read');
+      expect(result.stdout).toContain('Run this install line again');
+    });
+  });
+
+  describe('on macOS', () => {
+    it('writes a launchd agent that keeps Cardea running, unless --no-service', () => {
+      const t = setup();
+      const env = {
+        HOME: t.home,
+        CARDEA_INSTALL_DIR: t.dir,
+        CARDEA_INSTALL_BIN: t.bin,
+        CARDEA_INSTALL_UNAME_S: 'Darwin',
+        CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+      };
+      const agent = join(t.home, 'Library', 'LaunchAgents', 'local.cardea.plist');
+      expect(install(env, '--no-setup', '--no-path', '--no-service').status).toBe(0);
+      expect(existsSync(agent)).toBe(false);
+      expect(install(env, '--no-setup', '--no-path').status).toBe(0);
+      const plist = readFileSync(agent, 'utf8');
+      expect(plist).toContain('<string>local.cardea</string>');
+      expect(plist).toContain(`<string>${join(t.bin, 'cardea')}</string>`);
+      expect(plist).toContain('<string>start</string>');
+      expect(plist).toContain('<key>CARDEA_SUPERVISOR</key><string>launchd</string>');
+      // Restarted on a failed exit, which is how it restarts on a new install; a clean stop stays stopped.
+      expect(plist).toContain('<key>SuccessfulExit</key><false/>');
+    });
+
+    it('starts the agent once the home is set up and no Cardea runs', () => {
+      const t = setup();
+      const home = instanceHome(t.home);
+      mkdirSync(home, { recursive: true });
+      writeFileSync(join(home, 'instance.db'), '');
+      // The stand-in launchctl records its call; on bootstrap it writes the run file of the installer's
+      // own shell, which is alive while it waits, as the started service would.
+      const calls = join(t.root, 'launchctl.calls');
+      const launchctl = join(t.root, 'launchctl');
+      writeFileSync(
+        launchctl,
+        `#!/bin/sh\necho "$*" >>'${calls}'\nif [ "$1" = bootstrap ]; then printf '{"pid":%s,"operator_url":"http://127.0.0.1:1"}' "$PPID" >'${join(home, 'service.json')}'; fi\n`,
+        { mode: 0o755 },
+      );
+      const result = install(
+        {
+          HOME: t.home,
+          CARDEA_INSTALL_DIR: t.dir,
+          CARDEA_INSTALL_BIN: t.bin,
+          CARDEA_INSTALL_UNAME_S: 'Darwin',
+          CARDEA_INSTALL_LAUNCHCTL: launchctl,
+          CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+        },
+        '--no-setup',
+        '--no-path',
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(calls, 'utf8')).toMatch(/^bootstrap gui\/\d+ .*local\.cardea\.plist$/m);
+      expect(result.stdout).toContain('keeps running after this window closes');
+    });
   });
 });

@@ -16,6 +16,8 @@ const runFileSchema = z.strictObject({
   pid: z.number().int().positive(),
   operator_url: loopbackUrl,
   public_url: loopbackUrl.optional(),
+  /** The service restarts by itself on a program scripts/install put in its place (PANT-3605). */
+  restarts_on_install: z.literal(true).optional(),
 });
 
 export interface RunningService {
@@ -24,6 +26,8 @@ export interface RunningService {
   operatorUrl: string;
   /** The public listener on this machine, when it is on. */
   publicUrl?: string;
+  /** It restarts by itself on a new install, so the installer leaves it to do so. */
+  restartsOnInstall?: boolean;
 }
 
 /** A listener bound to every address is reached on loopback. */
@@ -36,6 +40,7 @@ export function writeRunFile(home: HomePath, service: RunningService): void {
     pid: service.pid,
     operator_url: reachable(service.operatorUrl),
     ...(service.publicUrl === undefined ? {} : { public_url: reachable(service.publicUrl) }),
+    ...(service.restartsOnInstall === true ? { restarts_on_install: true as const } : {}),
   };
   writePrivateFile(home, RUN_FILE, `${JSON.stringify(runFileSchema.parse(body))}\n`);
 }
@@ -63,6 +68,7 @@ function readRunFile(home: HomePath): RunningService | undefined {
       pid: parsed.pid,
       operatorUrl: parsed.operator_url,
       ...(parsed.public_url === undefined ? {} : { publicUrl: parsed.public_url }),
+      ...(parsed.restarts_on_install === true ? { restartsOnInstall: true } : {}),
     };
   } catch {
     return undefined;

@@ -44,6 +44,7 @@ const UPDATE = [
   'update.window',
   'update.source',
   'update.quiet',
+  'update.pending',
   'update.migrate',
   'update.auto',
 ];

@@ -10,10 +10,13 @@
 // - `update.window` how long before a scheduled meeting auto never restarts; shortening it is approval-required.
 // - `update.source` is approval-required: the read-only token of a private repository is typed at the terminal.
 // - `update.quiet` reads whether a restart now would interrupt anything.
+// - `update.pending` reads whether the running service waits to restart on a program scripts/install put
+//   in its place, and why (PANT-3605); the page shows it.
 // - `update.migrate` and `update.auto` are what an update and the hourly timer run; update.auto is
 //   approval-required, so it never runs inside the service it may stop.
 import { z } from 'zod';
 import { APPLY_OUTCOMES } from '../../update/engine.js';
+import { readRestartPending } from '../../update/new-install.js';
 import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
 import { parseSource } from '../../update/source.js';
 import { OperationError } from '../registry.js';
@@ -298,6 +301,39 @@ export const updateQuietOperation: Operation<typeof emptyInput, typeof quietOutp
   },
 };
 
+const pendingOutput = z.strictObject({
+  pending: z.boolean(),
+  /** The version the service runs, and the one installed beside it. */
+  running: z.string().optional(),
+  installed: z.string().optional(),
+  /** Why it has not restarted yet; absent while it restarts. */
+  reason: z.string().optional(),
+  since: z.string().optional(),
+});
+
+export const updatePendingOperation: Operation<typeof emptyInput, typeof pendingOutput> = {
+  name: 'update.pending',
+  description:
+    'Whether the running Cardea waits to restart on a newer version installed beside it, and why: it restarts once no call is live and no meeting is in progress.',
+  input: emptyInput,
+  output: pendingOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    const pending = readRestartPending(ctx.home);
+    if (pending === undefined) return { pending: false };
+    return {
+      pending: true,
+      running: pending.running,
+      installed: pending.installed,
+      ...(pending.reason === undefined ? {} : { reason: pending.reason }),
+      since: pending.since,
+    };
+  },
+};
+
 const migrateOutput = z.strictObject({
   migrated: z.array(z.string()),
   failed: z.array(z.strictObject({ database: z.string(), reason: z.string() })),
@@ -359,6 +395,7 @@ export const UPDATE_OPERATIONS = [
   updateWindowOperation,
   updateSourceOperation,
   updateQuietOperation,
+  updatePendingOperation,
   updateMigrateOperation,
   updateAutoOperation,
 ] as const;

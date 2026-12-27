@@ -182,7 +182,10 @@ function privateLogStream(path: string): NodeJS.WritableStream {
 export function cliStartService(
   env: NodeJS.ProcessEnv,
   seams: CliSeams = {},
-): (home: HomePath, opts?: ServiceStartOptions) => Promise<StartedService> {
+): (
+  home: HomePath,
+  opts?: ServiceStartOptions & Pick<StartServiceOptions, 'restartForUpdate'>,
+) => Promise<StartedService> {
   return (home, opts) => {
     const logger =
       seams.logger ?? createLogger(opts?.logFile === undefined ? {} : { destination: privateLogStream(opts.logFile) });
@@ -202,6 +205,7 @@ export function cliStartService(
       ...(seams.lookupGet ? { lookupGet: seams.lookupGet } : {}),
       ...(seams.talkVoice ? { talkVoice: seams.talkVoice } : {}),
       ...(seams.talkGoogle ? { talkGoogle: seams.talkGoogle } : {}),
+      ...(opts?.restartForUpdate ? { restartForUpdate: opts.restartForUpdate } : {}),
     });
   };
 }
