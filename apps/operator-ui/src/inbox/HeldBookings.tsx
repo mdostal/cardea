@@ -99,6 +99,52 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
               ? 'Approving books it and sends the invitation.'
               : 'No email address yet: give one to approve, or the invitation cannot go out.'
           }`;
+          const words = (
+            <>
+              {title ? (
+                <UntrustedText
+                  inline
+                  bare={nested}
+                  text={title.text}
+                  source={title.source}
+                  truncated={title.truncated}
+                  label="Meeting title"
+                />
+              ) : null}
+              {name ? (
+                <span id={`${fieldId}-${booking.id}-who`}>
+                  <UntrustedText
+                    inline
+                    bare={nested}
+                    text={name.text}
+                    source="party"
+                    truncated={name.truncated}
+                    label="Who asked"
+                  />
+                </span>
+              ) : null}
+              {address ? (
+                <UntrustedText
+                  inline
+                  bare={nested}
+                  text={address.text}
+                  source="party"
+                  truncated={address.truncated}
+                  label="Their email"
+                />
+              ) : null}
+              {note ? (
+                <UntrustedText
+                  inline
+                  bare={nested}
+                  text={note.text}
+                  source="party"
+                  truncated={note.truncated}
+                  label="Note"
+                />
+              ) : null}
+            </>
+          );
           return (
             <li
               key={booking.id}
@@ -115,38 +161,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                 <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
               <UntrustedCard mark={mine ? 'Meeting details' : 'From the guest'}>
-                {title ? (
-                  <UntrustedText
-                    inline
-                    text={title.text}
-                    source={title.source}
-                    truncated={title.truncated}
-                    label="Meeting title"
-                  />
-                ) : null}
-                {name ? (
-                  <span id={`${fieldId}-${booking.id}-who`}>
-                    <UntrustedText
-                      inline
-                      text={name.text}
-                      source="party"
-                      truncated={name.truncated}
-                      label="Who asked"
-                    />
-                  </span>
-                ) : null}
-                {address ? (
-                  <UntrustedText
-                    inline
-                    text={address.text}
-                    source="party"
-                    truncated={address.truncated}
-                    label="Their email"
-                  />
-                ) : null}
-                {note ? (
-                  <UntrustedText inline text={note.text} source="party" truncated={note.truncated} label="Note" />
-                ) : null}
+                {nested ? <p className="waiting-what">{words}</p> : words}
               </UntrustedCard>
               <p className="small muted">{what}</p>
               {asking === booking.id ? (

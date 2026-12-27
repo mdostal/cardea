@@ -1781,7 +1781,7 @@ textarea.field {
 }
 
 .install-card details {
-  flex: 1 1 16rem;
+  flex: 1 1 12rem;
 }
 
 .install-card .actions {
@@ -5610,13 +5610,29 @@ details.card[open] > summary::before {
 }
 
 .inbox-section > .inbox-cards:has(.waiting-row) {
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
-.waiting-row .untrusted-card {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+.waiting-what > :first-child {
+  font-weight: var(--weight-semibold);
+}
+
+.waiting-what > * + *::before {
+  content: "\00b7\00a0";
+}
+
+.waiting-row > .waiting-what {
+  overflow-wrap: anywhere;
+}
+
+/* the next thing to do has a filled ring; the ones after it an open one */
+.next-steps [data-next="yes"] .step-mark::before {
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  content: "";
 }
 
 @media (min-width: 900px) {
