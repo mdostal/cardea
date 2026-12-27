@@ -4,6 +4,9 @@
 // no page; between 700 and 1024 px the menu is a rail of icons with their names; Home offers one main thing to do,
 // with "Switch answering on" only as the last step of "Get it ready", and the sections used less come last, closed.
 //
+// PANT-3648: with nothing waiting, "Waiting for you" is one line, and the title and first open step of "Get it ready"
+// are on the first screen at 1440 x 900, 1280 x 720, 800 x 900 and 390 x 844, without scrolling.
+//
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
 //   CARDEA_UI_E2E_SHOTS=<folder> also leaves the pictures, `home-<width>-<light|dark>.png`.
 import { createRequire } from 'node:module';
@@ -22,6 +25,14 @@ const SIZES = [
   { width: 768, height: 1024 },
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
+] as const;
+
+/** The screens on which "Get it ready" must show without scrolling (PANT-3648). */
+const FIRST_SCREEN = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 800, height: 900 },
+  { width: 390, height: 844 },
 ] as const;
 
 /** The pages whose end must not hide behind the bar at the bottom on a phone. */
@@ -94,6 +105,31 @@ it('Home: one line on top, one thing to do, the menu as a rail on a tablet, and 
   expect.soft(tail).toEqual(['what-it-does-title', 'install-card-title']);
   for (const id of tail)
     expect.soft(await page.locator(`section[aria-labelledby="${id}"] details`).getAttribute('open')).toBeNull();
+
+  // Nothing waits on a new install: "Waiting for you" is one line, and what is left to set up is on the first screen.
+  await page.getByRole('heading', { level: 2, name: 'Nothing waits for you' }).waitFor();
+  expect.soft(await page.locator('.home-nothing svg, .home-nothing .empty').count()).toBe(0);
+  for (const size of FIRST_SCREEN) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const where = `${size.width} x ${size.height}`;
+    const seen = await page.evaluate(() => {
+      // The bar at the bottom on a phone covers what is under it.
+      const bar = document.querySelector('.shell > nav') as HTMLElement | null;
+      const barTop = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
+      const end = Math.min(innerHeight, barTop);
+      const bottom = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? Infinity;
+      return {
+        end,
+        title: bottom('#next-steps-title'),
+        step: bottom('.next-steps ol > li[data-next="yes"] .btn'),
+      };
+    });
+    expect.soft(seen.title, `"Get it ready" at ${where} is below the first screen`).toBeLessThanOrEqual(seen.end);
+    expect.soft(seen.step, `its first open step at ${where} is below the first screen`).toBeLessThanOrEqual(seen.end);
+    if (shots) await page.screenshot({ path: join(shots, `first-screen-${size.width}x${size.height}.png`) });
+  }
 
   for (const size of SIZES) {
     await page.setViewportSize(size);
