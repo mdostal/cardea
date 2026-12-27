@@ -125,12 +125,12 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
   useEffect(() => {
     let live = true;
     setFailed(false);
-    client.call('calls.list', { slug, limit: COUNTED, include_first_phone: true }).then(
+    client.call('calls.list', { slug, limit: COUNTED, include_first_phone: !firstCallSeen(slug) }).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
         const rows = withWords(result.data.calls, result.untrusted);
         setRecent({
-          firstPhone: result.data.first_phone_id ?? null,
+          firstPhone: firstCallSeen(slug) ? null : (result.data.first_phone_id ?? null),
           rows: rows.slice(0, LAST_CALLS),
           today: rows.filter(({ call }) => isToday(call.started_at)).length,
           week: weekOf(rows),
@@ -147,28 +147,30 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
 
 const seenHere = new Set<string>();
 
+function firstCallSeen(slug: string) {
+  const key = `cardea.first-call.${slug}`;
+  if (seenHere.has(key)) return true;
+  try {
+    return !!localStorage.getItem(key);
+  } catch {
+    return false;
+  }
+}
+
 function FirstCall({ slug, id, name }: { slug: string; id: string; name: string }) {
   const key = `cardea.first-call.${slug}`;
-  const [show] = useState(() => {
-    try {
-      return !localStorage.getItem(key);
-    } catch {
-      return !seenHere.has(key);
-    }
-  });
   useEffect(() => {
-    if (!show) return;
     try {
       localStorage.setItem(key, '1');
     } catch {
       seenHere.add(key);
     }
-  }, [key, show]);
-  return show ? (
+  }, [key]);
+  return (
     <p>
       {name} took its first call. <Link href={`/calls/${encodeURIComponent(id)}`}>Read the call</Link>
     </p>
-  ) : null;
+  );
 }
 
 /** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
@@ -182,7 +184,6 @@ function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | nu
   const ready = (connections?.facts ?? 0) > 0 && connections?.has('booking') === true;
   return (
     <>
-      {' '}
       <div className="home-head state-answering" data-on={on === undefined ? undefined : on ? 'yes' : 'no'}>
         <h1 id="screen-title">
           {on === undefined ? (

@@ -356,6 +356,20 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'try.end':
         return { data: { session_id: input.session_id, to_keep: [] } };
       // The call card (PANT-3518): voice needs Cardea installed, so the demo talks by typing only.
+      case 'settings.show':
+        return {
+          data: {
+            receptionist: input.slug,
+            revision: 1,
+            adapters: [],
+            settings: [
+              {
+                setting: 'calls.opening_line',
+                value: `Hello, ${brands.get(input.slug) ?? 'Example Studio'}, how can I help?`,
+              },
+            ],
+          },
+        };
       case 'talk.voice':
         return { data: { configured: false } };
       case 'knowledge.list':

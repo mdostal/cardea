@@ -98,6 +98,7 @@ export interface FinishedProps {
   modelSkipped?: boolean;
   /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
   assistant?: string | undefined;
+  company?: string;
 }
 
 export function Finished({
@@ -111,6 +112,7 @@ export function Finished({
   connect = [],
   modelSkipped = false,
   assistant,
+  company,
 }: FinishedProps) {
   const { person } = useServices();
   const { select } = useSelection();
@@ -213,6 +215,7 @@ export function Finished({
         <section className="call-cards" aria-label="Call your assistants">
           {(made.length > 0 ? made : [{ slug, role: '', assistants: assistant ? [assistant] : [] }]).map((one) => (
             <CallCard
+              company={company}
               key={one.slug}
               slug={one.slug}
               name={

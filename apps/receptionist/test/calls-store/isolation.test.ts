@@ -47,6 +47,7 @@ it('looks past the page and ignores local tests when finding the first finished 
   const f = await homeWith(['alpha', 'bravo']);
   const phone = facts({ channelId: 'channel.phone-twilio' });
   await seed(f, 'alpha', [
+    callWithMessage(0, { facts: facts({ ...phone, meeting: { id: 'dial-in', leaveReason: 'scheduled_end' } }) }),
     callWithMessage(1, { facts: facts({ channelId: 'channel.local' }) }),
     callWithMessage(2, { facts: phone }),
     callWithMessage(3, { facts: phone }),

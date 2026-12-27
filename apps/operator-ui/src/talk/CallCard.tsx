@@ -32,9 +32,19 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
   const { client } = useServices();
   const { list } = useReceptionists();
   const brand = company || list?.find((one) => one.slug === slug)?.organisation;
+  const [inside, setInside] = useState(false);
   const [opening, setOpening] = useState<string>();
   useEffect(() => {
     let live = true;
+    client.call('roles.show', {}).then(
+      (result) => {
+        if (live && result.kind === 'done')
+          setInside(result.data.roles.some((role) => role.role === slug && role.audience === 'inside'));
+      },
+      () => {
+        /* Keep the outside default when the roles are not visible. */
+      },
+    );
     client.call('settings.show', { slug }).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
@@ -49,7 +59,7 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
       live = false;
     };
   }, [client, slug]);
-  const template = opening ?? readyLines('calls', false)[0];
+  const template = opening ?? readyLines('calls', inside)[0];
   const greeting =
     template && (brand || !template.includes('{answers_for}'))
       ? heard(template, name, brand || '')
