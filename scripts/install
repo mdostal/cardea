@@ -47,7 +47,7 @@ fail() {
 }
 
 usage() {
-  sed -n '2,21p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
+  sed -n '2,/^# Everything runs/p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed '$d; s/^# \{0,1\}//' ||
     true
   printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal] [--no-setup] [--no-path] [--no-service]\n'
 }
@@ -130,7 +130,7 @@ fetch_source() {
     *) source="$REPO_ARCHIVE/refs/heads/$ref.tar.gz" ;;
     esac
   fi
-  say "downloading Cardea ($ref); this is not a checked release: its signature is not checked"
+  say "downloading Cardea ($ref)"
   curl -fsSL "$source" -o "$work/cardea.tar.gz" ||
     fail "could not download Cardea from $source; check the internet connection and run the command again"
   tar -xzf "$work/cardea.tar.gz" -C "$into" --strip-components=1
@@ -146,11 +146,13 @@ latest_release() {
     fail "could not reach $base; check the internet connection and run the command again. Nothing was changed."
   fi
   effective=${effective%/}
-  case "${effective##*/}" in
-  v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' "${effective##*/v}" ;;
-  *) fail "no Cardea release is published yet, so nothing was installed or changed." ;;
-  esac
+  effective=${effective##*/}
+  case "$effective" in v*) effective=${effective#v} ;; *) effective= ;; esac
+  is_version "$effective" || fail "no Cardea release is published yet, so nothing was installed or changed."
+  printf '%s\n' "$effective"
 }
+
+is_version() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
 
 # Checks the release signature with Node, as `cardea update` and install-server do: Ed25519 over
 # "cardea release <version> sha256:<hex of the archive>\n", signed by the built-in key or --release-key.
@@ -178,32 +180,23 @@ release_is_signed() {
   ' "$archive" "$version" "$RELEASE_KEY" "$extra_key" >/dev/null 2>&1
 }
 
-# Downloads release $2 (the newest when empty), checks its signature and unpacks it into "$1". Prints
-# nothing on stdout but the version. Fails, with nothing installed, on any mismatch.
+# Downloads release $2, checks its signature and unpacks it into "$1". Fails, with nothing installed, on
+# any mismatch.
 fetch_release() {
   local into=$1 version=$2 work=$3 extra_key=$4 base=${CARDEA_INSTALL_RELEASES:-$REPO_RELEASES} archive
-  if [ -z "$version" ]; then
-    say 'looking for the newest Cardea release' >&2
-    # A failure in the command substitution has said why; stop here too (no errexit in a substitution).
-    version=$(latest_release "$base") || exit 1
-  fi
-  case "$version" in
-  [0-9]*.[0-9]*.[0-9]*) ;;
-  *) fail "$version is not a release version (x.y.z)" ;;
-  esac
+  is_version "$version" || fail "$version is not a release version (x.y.z)"
   archive="$work/cardea-$version.tar.gz"
-  say "downloading Cardea $version" >&2
+  say "downloading Cardea $version"
   if ! curl -fsSL "$base/download/v$version/cardea-$version.tar.gz" -o "$archive" ||
     ! curl -fsSL "$base/download/v$version/cardea-$version.tar.gz.sig" -o "$archive.sig"; then
     fail "could not download Cardea $version from $base; check the internet connection and run the command again. Nothing was changed."
   fi
   release_is_signed "$archive" "$version" "$extra_key" ||
     fail "Cardea $version does not match its signature, so it was not installed; the Cardea already here, if any, is unchanged and keeps running."
-  say "Cardea $version is signed by a trusted release key" >&2
+  say "Cardea $version is signed by a trusted release key"
   mkdir -p "$into"
   # A release archive has its files at the root, as release-sign.mjs makes it.
   tar -xzf "$archive" -C "$into"
-  printf '%s\n' "$version"
 }
 
 write_launcher() {
@@ -431,11 +424,19 @@ main() {
   command -v curl >/dev/null 2>&1 || fail 'needs curl, which is missing on this computer'
   command -v tar >/dev/null 2>&1 || fail 'needs tar, which is missing on this computer'
   [ -z "$ref" ] || [ -z "$release" ] || fail 'give --release or --ref, not both'
+  [ -z "$release" ] || is_version "$release" || fail "$release is not a release version (x.y.z)"
   if [ -n "$release_key" ]; then
     [ -f "$release_key" ] || fail "$release_key is not a file"
     release_key=$(cd "$(dirname "$release_key")" && pwd -P)/$(basename "$release_key")
   fi
   platform >/dev/null
+  if [ -n "$ref" ]; then
+    say "installing $ref: this is not a checked release, its signature is not checked"
+  elif [ -z "${CARDEA_INSTALL_SOURCE:-}" ] && [ -z "$release" ]; then
+    # Before anything is written: with no release published, nothing changes.
+    say 'looking for the newest Cardea release'
+    release=$(latest_release "${CARDEA_INSTALL_RELEASES:-$REPO_RELEASES}")
+  fi
   os=${CARDEA_INSTALL_UNAME_S:-$(uname -s)}
   [ "$os" = Darwin ] || service=0
   if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
@@ -459,7 +460,7 @@ main() {
     label=${ref:-source}
     fetch_source "$work/app" "$label" "$work"
   else
-    release=$(fetch_release "$work/app" "$release" "$work" "$release_key")
+    fetch_release "$work/app" "$release" "$work" "$release_key"
     label="v$release"
   fi
   say 'building Cardea (a few minutes the first time)'
