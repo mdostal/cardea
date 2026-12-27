@@ -1,0 +1,88 @@
+id: s29-full-personality
+epic: cardea-s29-screeners-live
+title: "A character brings its whole personality"
+status: pending
+ticket: PANT-3656
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  Bringing a character in cuts its traits and humour to 300 characters, drops its example exchanges and mixes its catchphrases with other lines; then a short typed bio hides what is left. Keep every part in its own field and tell the model how to use them.
+acceptance_criteria:
+- "Given a Flayr character with traits, humour, an audience, catchphrases and examples, when it is brought in, then each is kept whole in its own field."
+- "Given an assistant with a typed tone and a one-word bio that wears it, when it answers, then the prompt holds the typed tone, says that it wins, and still holds the traits, humour and catchphrases."
+- "Given a character brought in before, when Refresh from Flayr is approved, then it has the new parts."
+- "Given an older release that reads the package, then the character still has its face, tone and voice."
+- "Given scripted callers who are upset, in a hurry or in trouble, then no joke and no catchphrase is said to them; given an easy caller, a catchphrase comes at most once."
+- "Given the Character part, then it is in the operator block, at most 1,800 characters, and the fixed rules are unchanged."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/adapters/character/flayr.ts
+    purpose: "settings() cuts and merges"
+  - path: apps/receptionist/src/character/format.ts
+    purpose: "CharacterPersonaSchema is strict"
+  - path: apps/receptionist/src/character/library.ts
+    purpose: "reads a package"
+  - path: apps/receptionist/src/screening/rules-text.ts
+    purpose: "operatorBlockText"
+  - path: apps/receptionist/src/assistants/wear.ts
+    purpose: "typed tone and bio replace the character's"
+files_to_modify:
+- file: apps/receptionist/src/adapters/character/flayr.ts
+  change: "settings() cuts and merges"
+- file: apps/receptionist/src/character/format.ts
+  change: "CharacterPersonaSchema is strict"
+- file: apps/receptionist/src/character/library.ts
+  change: "reads a package"
+- file: apps/receptionist/src/screening/rules-text.ts
+  change: "operatorBlockText"
+- file: apps/receptionist/src/assistants/wear.ts
+  change: "typed tone and bio replace the character's"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/adapters/character/flayr.ts
+  snippet: |
+    bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-full-personality with."
+risks:
+- severity: medium
+  description: "The lively manner annoys callers."
+  mitigation: "The scripted callers must pass before it is on for a screening role."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."
