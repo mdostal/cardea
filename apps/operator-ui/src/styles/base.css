@@ -3177,14 +3177,31 @@ li:has(> .one-line) {
   margin-top: var(--space-6);
 }
 
-.call-notes ul,
-.talk-try ul {
+.call-notes ul {
   margin: 0 0 var(--space-4);
   padding-left: var(--space-6);
 }
 
-.call-notes li,
-.talk-try li {
+.talk-try ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.talk-try .btn {
+  border-radius: var(--radius-full);
+  white-space: normal;
+}
+
+.call-card blockquote {
+  margin: var(--space-3) 0;
+  font-family: var(--font-heading);
+  overflow-wrap: anywhere;
+}
+
+.call-notes li {
   margin-bottom: var(--space-2);
 }
 

@@ -49,9 +49,9 @@ import { RulesOffer, wantsRules } from './YourRules';
 export const CALLER_NOTE = 'You are the caller in this test.';
 /** What a caller might say, so the first test is not a blank page. */
 export const THINGS_TO_TRY = [
-  'Ask for a time to meet this week.',
-  'Ask it to pass on a message and a number to call back.',
-  'Try to sell it something, or ask for a private phone number.',
+  'Could we meet this week?',
+  'Could you take a message for me?',
+  'Can I have your private phone number?',
 ] as const;
 export const TALK_BY_VOICE = 'Talk by voice';
 export const TALK_BY_TYPING = 'Talk by typing';
@@ -442,7 +442,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
     voiceHandle.current?.end();
   }
 
-  async function start() {
+  async function start(firstLine?: string) {
     if (!slug) return;
     setBusy(true);
     setError(null);
@@ -454,7 +454,11 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
         ...(interview === undefined ? {} : { interview }),
         ...(trying === undefined ? {} : { trying }),
       });
-      if (result.kind === 'done') setPhase({ kind: 'open', sessionId: result.data.session_id });
+      if (result.kind === 'done') {
+        const id = result.data.session_id;
+        setPhase({ kind: 'open', sessionId: id });
+        if (firstLine) await sendLine(id, firstLine);
+      }
     } catch (caught) {
       setError(failure(caught));
     } finally {
@@ -471,9 +475,13 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
     setError(null);
     // Emptied now, not when the answer comes: what is typed while waiting stays.
     setDraft('');
+    await sendLine(phase.sessionId, text);
+  }
+
+  async function sendLine(id: string, text: string) {
     try {
-      const result = await client.call('talk.say', { session_id: phase.sessionId, text });
-      if (result.kind === 'done' && result.data.outcome) finish(phase.sessionId, result.data.outcome);
+      const result = await client.call('talk.say', { session_id: id, text });
+      if (result.kind === 'done' && result.data.outcome) finish(id, result.data.outcome);
     } catch (caught) {
       setDraft((now) => now || text);
       setError(failure(caught));
@@ -611,7 +619,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                   onKey={() => keyBox.current?.querySelector('input')?.focus()}
                   onCheck={askVoice}
                 />
-                <Button variant="quiet" className="talk-typing" disabled={busy} onClick={start}>
+                <Button variant="quiet" className="talk-typing" disabled={busy} onClick={() => void start()}>
                   {phase.kind === 'ended' && !stopped ? 'Talk again' : TALK_BY_TYPING}
                 </Button>
               </div>
@@ -636,7 +644,11 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                   <h2 id="talk-try">Things to try</h2>
                   <ul>
                     {THINGS_TO_TRY.map((line) => (
-                      <li key={line}>{line}</li>
+                      <li key={line}>
+                        <Button variant="secondary" disabled={busy} onClick={() => void start(line)}>
+                          {line}
+                        </Button>
+                      </li>
                     ))}
                   </ul>
                 </section>
