@@ -5587,3 +5587,15 @@ details.card[open] > summary::before {
 .call-cards > :only-child {
   grid-column: 1 / -1;
 }
+
+.number-card .status + * {
+  margin-top: var(--space-3);
+}
+
+/* three tiles on a phone: two, then the week across the whole width */
+@media (max-width: 899px) {
+  .state-strip li:nth-child(2):not(:last-child) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
