@@ -76,8 +76,11 @@ animation and nothing is marked to move. `test/app/motion.test.tsx` covers the m
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
-the left.
+switcher, "Install", "Pop out"), the screen, and the bottom bar. On a phone the top bar is one line, no taller
+than 56 px: it shows the receptionist's name, and the business name is left to screen readers (PANT-3645). The
+bottom bar sits in the shell's last row, so the end of every page stays above it. From 700 to 1023 px the menu is a
+rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
+(Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
 
 The menu (PANT-3419) has nine entries, in plain words: Home, Talk, Conversations, Calendar, Contacts, Knowledge,
 Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
@@ -96,7 +99,9 @@ An entry with more than one screen shows them as tabs under the top bar (`nav` n
 address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
 `/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
-meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
+meetings, and the last conversations with a one-line summary. It has one main thing to do (PANT-3645): while "Get it
+ready" shows, its next step is it, and the title adds no "Switch answering on", which stays the list's last step.
+"What it does for you" and adding the app sit below both columns, closed. One line above says whether it answers, today's conversations, what is
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
