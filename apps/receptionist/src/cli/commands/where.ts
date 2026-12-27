@@ -1,9 +1,15 @@
 // `cardea where …`: thin wrappers over the where operations (s11-where-it-runs); no logic here.
 
 import type { Command } from 'commander';
-import { OVH } from '../../adapters/host/ovh-us.js';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
+import {
+  HOST_CAPABILITY,
+  hostInspect,
+  hostQuote,
+  hostRelease,
+  hostRent,
+  rentNeedsAddress,
+} from '../../operations/ops/host.js';
 import {
   whereAnswerOperation,
   whereModelCheckOperation,
@@ -72,7 +78,7 @@ export function registerCommands(program: Command): void {
       field: 'address',
       question: "The web name callers' phone company will use, like calls.example.org: ",
       missing: "Name the web address callers' phone company will use: --address calls.example.org",
-      when: (input) => (input.provider ?? OVH) === OVH,
+      when: rentNeedsAddress,
     },
   });
   registerOperationCommand(host, hostInspect, { name: 'inspect', arguments: [serviceName], options: [provider] });
