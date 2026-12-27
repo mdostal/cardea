@@ -368,7 +368,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       for (const { slug, using } of affected) {
         for (const [on, capability, adapterId] of [
           [using.reading, CALENDAR_CAPABILITY, CALENDAR_GOOGLE_ID],
-          [using.booking, BOOKING_CAPABILITY, BOOKING_GOOGLE_ID],
+          [using.booking, 'booking', BOOKING_GOOGLE_ID],
         ] as const) {
           if (!on) continue;
           const cleared = await drop(home, { slug, capability }, by);
