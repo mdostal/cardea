@@ -240,6 +240,7 @@ describe('a browser signed in with a pairing code', () => {
       'calls.improve.apply',
       'calls.improve.list',
       'calls.improve.undo',
+      'calls.items',
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
