@@ -1,17 +1,47 @@
 id: s11-install-again-restarts
 epic: cardea-s11-install-and-launch
-title: "Pasting the install line again restarts a running Cardea on the new version"
+title: "Pasting the install line again restarts a running Cardea on the new version, never during a live call; on macOS a launchd agent keeps it running"
 status: done
+complexity: medium
+methodology: bdd
+depends_on:
+- s11-one-line-install
+- s11-self-update
 ticket: PANT-3605
 proof:
 - apps/receptionist/test/update/new-install.test.ts
 - apps/receptionist/test/cli/restart.test.ts
 - test/scripts/install.test.ts
 description: |
-  Installing again replaced the program while a running Cardea kept the old version. It now restarts by itself once no
-  call is live and no meeting is in progress, and the page says what it waits for. On macOS a launchd agent keeps
-  Cardea running after the window closes.
+  WHAT. `scripts/install` replaces the program, but a Cardea that already runs kept the old version
+  until someone restarted it. The installer now stamps every program it builds; a running Cardea
+  notices a new stamp within a few seconds and restarts on it once no call is live and no meeting is
+  being joined or held. While something is live it keeps the old version and says so: the installer
+  prints what it waits for, the operator page shows a notice ("Cardea version X is installed … right
+  now 1 call is live"), and `cardea update pending` answers the same over the CLI, API and MCP (D27).
+  How it restarts depends on what runs it: systemd restarts `cardea.service`; on macOS the installer
+  writes a launchd agent (`$HOME/Library/LaunchAgents/local.cardea.plist`, `--no-service` skips it)
+  that starts the new program and keeps Cardea running after the terminal window closes; a
+  `cardea start` in a window on macOS hands over to that agent; anywhere else it starts again in its
+  window. A Cardea started from a developer checkout is never restarted by itself. An older Cardea
+  that does not watch for a new program is restarted by the installer when `cardea update quiet`
+  says nothing is live, and left alone otherwise. See docs/updates.md and docs/where-it-runs.md.
+  WHY. Pasting the install line again is how an operator updates; it must not leave the old version
+  running, and it must never cut off a caller.
 acceptance_criteria:
-- "A new install restarts the running service only when nothing is live (new-install.test.ts)."
-- "Each way Cardea runs has its own restart: systemd, launchd, a window (restart.test.ts)."
-- "The installer writes the launchd agent on macOS unless --no-service (install.test.ts)."
+- "Given a running Cardea, When a new program is installed and nothing is live, Then it restarts once on the new program; while a call is live, or what is live cannot be read, it waits and says so, then restarts when the call ends; a half-swapped program with no stamp and a developer checkout are never taken for a new install (new-install.test.ts)."
+- "Given a new install, When Cardea restarts, Then under launchd it exits so the agent starts the new program, from a macOS terminal it hands over to the agent, and with no agent or systemd service it starts again in its window (restart.test.ts)."
+- "Given `scripts/install` over a running Cardea, When it builds, Then it stamps the program, says what a self-restarting Cardea waits for, leaves an older Cardea running when what is live cannot be read, and on macOS writes and starts a launchd agent unless --no-service (install.test.ts)."
+- "Not verified by an automated test: a real reinstall over a live Cardea on a Mac with launchd."
+context:
+  key_files:
+  - scripts/install
+  - apps/receptionist/src/update/new-install.ts
+  - apps/receptionist/src/cli/restart.ts
+  - apps/receptionist/src/operations/ops/update.ts
+  - apps/operator-ui/src/app/RestartNotice.tsx
+  - docs/updates.md
+  - docs/where-it-runs.md
+references:
+- docs/updates.md#installing-again-over-a-running-cardea
+- docs/where-it-runs.md#macos-keeps-running-after-the-window-closes
