@@ -123,14 +123,41 @@ function recordingHandlers(log: Exchange[]): Handlers {
       done(
         {
           state: 'written',
+          summary: null,
+          decisions: [{}],
           topics: [{ points: [{}] }],
           actions: [
-            { owner: 'someone', kind: 'request', from: 'cardea' },
-            { owner: 'caller', owner_name: null, kind: 'agreed', words: null, said_by: null, from: 'circleback' },
+            {
+              index: 0,
+              owner: 'someone',
+              kind: 'request',
+              from: 'cardea',
+              due: '2026-01-06',
+              done: false,
+              done_at: null,
+            },
+            {
+              index: 1,
+              owner: 'caller',
+              owner_name: null,
+              kind: 'agreed',
+              words: null,
+              said_by: null,
+              from: 'circleback',
+              due: null,
+              due_words: null,
+              done: true,
+              done_at: '2026-01-02T11:00:00.000Z',
+            },
           ],
         },
         Object.fromEntries(
           [
+            'summary',
+            'decisions[0].text',
+            'decisions[0].words',
+            'decisions[0].said_by',
+            'actions[0].due_words',
             'topics[0].title',
             'topics[0].points[0].text',
             'actions[0].text',

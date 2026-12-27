@@ -657,6 +657,8 @@ export interface ScreenListening {
 export interface MeetingRecord extends MeetingRow {
   link: string | null;
   number: string | null;
+  /** The recorded call it was held in, for its notes and action items (PANT-3658); null before it is held. */
+  call_id?: string | null;
   history: { state: MeetingState; reason: string | null; at: string }[];
 }
 
@@ -1127,6 +1129,22 @@ export interface InboxThreadRow {
 export type CallNotesOwner = 'operator' | 'caller' | 'receptionist' | 'someone' | 'unassigned';
 /** Why an action item exists (PANT-3400). */
 export type CallNotesKind = 'request' | 'complaint' | 'agreed';
+/** One action item of a call's notes as a row (PANT-3658); its words are under `untrusted`. */
+export interface CallActionItem {
+  index: number;
+  owner: CallNotesOwner;
+  owner_name?: null;
+  text?: null;
+  kind: CallNotesKind;
+  words?: null;
+  said_by?: null;
+  from: 'cardea' | 'circleback';
+  /** YYYY-MM-DD, only when a day was named on the call. */
+  due: string | null;
+  due_words?: null;
+  done: boolean;
+  done_at: string | null;
+}
 
 export type CallReviewRating = 'good' | 'needs_work';
 /** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
@@ -1747,20 +1765,20 @@ export interface Operations {
     input: { slug: string; id: string };
     output: {
       state: 'unavailable' | 'waiting' | 'written' | 'failed';
+      /** The summary is under `untrusted` (`summary`); null for notes written before it was kept (PANT-3658). */
+      summary?: null;
+      /** Each decision's text, words and speaker are under `untrusted` (`decisions[i].text`, `.words`, `.said_by`). */
+      decisions?: Record<string, never>[];
       /** Titles and points are under `untrusted` (`topics[i].title`, `topics[i].points[j].text`). */
       topics?: { points: Record<string, never>[] }[];
       /**
-       * Text, a named owner, the speaker's words and who said them are under `untrusted`
-       * (`actions[i].text`, `actions[i].owner_name`, `actions[i].words`, `actions[i].said_by`).
+       * Text, a named owner, the speaker's words, who said them and the words that named the day are under
+       * `untrusted` (`actions[i].text`, `actions[i].owner_name`, `actions[i].words`, `actions[i].said_by`,
+       * `actions[i].due_words`).
        */
-      actions?: {
-        owner: CallNotesOwner;
-        owner_name?: null;
-        kind?: CallNotesKind;
-        words?: null;
-        said_by?: null;
-        from?: 'cardea' | 'circleback';
-      }[];
+      actions?: (Partial<Pick<CallActionItem, 'index' | 'due' | 'done' | 'done_at'>> &
+        Omit<CallActionItem, 'index' | 'due' | 'done' | 'done_at' | 'kind' | 'from'> &
+        Partial<Pick<CallActionItem, 'kind' | 'from'>>)[];
       /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
       own_notes?: OwnNoteRow[];
     };
@@ -1797,6 +1815,15 @@ export interface Operations {
       fixture?: string;
       replay: { met: boolean; failures: string[] };
     };
+  };
+  /** Action items as rows (PANT-3658): one call's, or every call's with open ones first by the day due. */
+  'calls.items': {
+    input: { slug: string; id?: string; done?: boolean; limit?: number };
+    output: { items: (CallActionItem & { call_id: string })[] };
+  };
+  'calls.items.tick': {
+    input: { slug: string; id: string; index: number; undo?: boolean };
+    output: { call_id: string; index: number; done: boolean; done_at: string | null; changed: boolean };
   };
   'calls.actions.send': {
     input: { slug: string; id: string; actions?: number[] };
