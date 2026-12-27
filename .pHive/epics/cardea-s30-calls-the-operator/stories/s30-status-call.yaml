@@ -1,7 +1,15 @@
 id: s30-status-call
 epic: cardea-s30-calls-the-operator
 title: "It calls the operator, says how the work goes, and talks about it"
-status: pending
+status: done
+ticket: PANT-3665
+proof:
+- apps/receptionist/test/operator-call/call.test.ts
+- apps/receptionist/test/operator-call/service.test.ts
+- apps/receptionist/test/operator-call/live-script.test.ts
+- apps/receptionist/test/boundary/operator-dial.test.ts
+- apps/operator-ui/test/screens/your-own-phone.test.tsx
+- apps/operator-ui/e2e/own-phone.e2e.ts
 complexity: high
 methodology: bdd
 depends_on: []

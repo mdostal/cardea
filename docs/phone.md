@@ -274,6 +274,31 @@ A phone call is capped at 30 turns, 5 minutes, and `maxCostUnits: 250,000` (wher
 
 The adapter holds one secret, the carrier account's auth token, used only to check signatures.
 
+## Cardea calls you (PANT-3665, proposed D141)
+
+Cardea can ring one phone by itself, yours, tell you how the work of your agents goes and answer questions about it. It needs a Plivo number connected on the Phone line page, a public address that stays up, and a model, a listener and a voice for the role that calls.
+
+1. **Confirm your phone.** On the Phone line page, under **Your own phone**, type your number and a code of four digits and press **Call me to confirm**. Your phone rings; key the code. Only then is the number confirmed. There is no command, API or MCP way to give a number: a signed-in person does it.
+2. **An agent leaves an update**: `cardea operator-call update update.yaml` (`operator.update.set`), with a `headline`, short lists `done`, `stuck` and `next`, and optional `detail` to answer questions from. It is read aloud, so anything that looks like a key is refused.
+3. **The call.** An agent asks with `cardea operator-call start` (`operator.call.start`), or you press **Call me now**. Until you key the code you hear one fixed line, at most three times, and nothing about the update. After it you hear the update in short and can ask.
+
+What the update does not hold is not guessed: Cardea says so and keeps your question for the agents. What you want passed on is kept too. **Nothing you say on a call approves anything**; approvals stay on the page. `cardea operator-call show` (`operator.call.show`) gives agents the state, the length and those questions, with everything said marked as outside text. The words are deleted after 90 days.
+
+**Limits, held in code.** Agents get two calls a day, between 09:00 and 20:00 in the role's time zone, and you can switch that off; there are ten calls a day in all, one at a time. The phone rings for 30 seconds, a talk lasts 20 minutes at most, and a call that was not answered or that broke is never tried again by itself. Three wrong codes end the call; two such calls in a row stop all calls until a signed-in person presses **Allow calls again**.
+
+**Who speaks.** The role you choose under **Who calls you**; otherwise the first team assistant, otherwise who has the line. The call always goes through a listener, a model and a voice in turn, also when callers of that role hear a speech-to-speech voice. If one is missing the card names it. The model provider gets the update and what you say; the listener and the voice get the talk.
+
+**Not part of it.** The call is not recorded, not in the live view, not among the conversations and not in the usage figures. An update or restart of Cardea does not wait for it: the call ends and is not placed again. Somebody who calls in showing your number is a caller like any other.
+
+**Not proven live.** This was tested against a stand-in for Plivo only. Check a real line once, on the machine Cardea runs on:
+
+```sh
+node scripts/live-operator-call.mjs                                    # says whether it could call; rings nobody
+node scripts/live-operator-call.mjs --place-the-call --log <service log>
+```
+
+It rings your confirmed phone, waits for the end and prints how it went and the names of the fields Plivo sent, without a number or a word said. The cases `--case not-answered` and `--case voicemail` check the other two ways a call can go.
+
 ## Limits of a trial carrier account
 
 A carrier account that is still on trial behaves differently, and the first calls will show it:

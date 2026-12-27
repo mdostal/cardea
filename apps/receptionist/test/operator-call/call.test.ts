@@ -1,7 +1,7 @@
 // PANT-3665 (s30-status-call): Cardea calls the operator, says the update once their code was keyed, and answers
 // from it. The real service on the fake install: a signed-in browser session, the CLI and MCP's own operations, and
 // a fake Plivo that posts signed forms and opens the signed media stream. Nothing leaves this machine.
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LlmAdapter, LlmRequest, LlmResponse } from '@cardea/conversation';
@@ -16,10 +16,9 @@ import { CONFIRMED_LINE, codeLine, REFUSED, WRONG_LINE } from '../../src/operato
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
 import { operatorTokenOf } from '../control/ui/support.js';
-import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
-import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
-import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
-import { CARRIER_TOKEN, type FakeInstall, fakeInstall, MODEL_KEY, SLUG } from '../support/fake-providers.js';
+import { waitFor } from '../support/fake-carrier-net.js';
+import { carrier, PLIVO_NUMBER, plivoAnswers, plivoPost, wsHeaders } from '../support/fake-plivo.js';
+import { type FakeInstall, fakeInstall, MODEL_KEY, SLUG } from '../support/fake-providers.js';
 
 const MINE = '+14155550188';
 const CODE = '4711';
@@ -113,27 +112,10 @@ async function running() {
     return { status: answer.status, json: JSON.parse(text) as any };
   };
 
-  const transport = loopbackTransport(h.started[0]?.publicUrl ?? '');
   /** One signed form of the phone company to the address the call was placed with. */
-  const post = async (route: string, form: Record<string, string>, nonce: string = randomUUID()) => {
+  const post = (route: string, form: Record<string, string>) => {
     const answerUrl = fake.dials.at(-1)?.answer_url ?? '';
-    const path = new URL(answerUrl).pathname.replace(/operator$/, route);
-    const params = new URLSearchParams(form);
-    params.sort();
-    const signature = createHmac('sha256', CARRIER_TOKEN)
-      .update(`${TEST_PUBLIC_URL + path}?${[...params].flat().join('')}.${nonce}`)
-      .digest('base64');
-    return transport.post({
-      path,
-      pathSuffix: route,
-      query: '',
-      body: params.toString(),
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        'x-plivo-signature-v3': signature,
-        'x-plivo-signature-v3-nonce': nonce,
-      },
-    });
+    return plivoPost(h.started[0]?.publicUrl ?? '', new URL(answerUrl).pathname.replace(/operator$/, route), form);
   };
   /** The phone company's side of the newest call. */
   const leg = () => {

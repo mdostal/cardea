@@ -798,6 +798,12 @@ written into the wizard or settings code. The server side is
 `apps/receptionist/test/operations/wizard-next.test.ts`, which also checks that the terminal and the
 browser see the same steps.
 
+**Your own phone** on the Phone line page (PANT-3665, `src/screens/YourOwnPhone.tsx`) is the one phone Cardea may ring
+by itself: the number and the code, confirmed on a call, who calls, whether agents may ask for a call, and how the last
+call went ([phone.md](phone.md#cardea-calls-you-pant-3665-proposed-d141)). The number is shown by its last two digits
+and the code never. It uses the person route `POST /api/v1/ui/operator-phone`; a session limited to some receptionists
+does not see the card. `e2e/own-phone.e2e.ts` walks it at 1280 and 390 px.
+
 ## Talk page
 
 `/talk` (`src/screens/Talk.tsx`) is a typed test conversation in which the operator is the caller

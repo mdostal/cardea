@@ -50,7 +50,7 @@ const refuse = (line: string): never => {
 export const REFUSED = Object.freeze({
   noNumber: 'No phone of the operator is confirmed. A signed-in person confirms it on the page, under Phone line.',
   noPending: 'Type your number and a code first.',
-  noUpdate: 'There is no update to tell. An agent leaves one with operator.update.set.',
+  noUpdate: 'There is no update to tell yet. An agent leaves one first (operator.update.set).',
   running: 'A call to the operator is running already.',
   locked:
     'Two calls in a row ended on wrong codes. A signed-in person allows calls again on the page, under Phone line.',

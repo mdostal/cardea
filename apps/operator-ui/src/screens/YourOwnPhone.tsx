@@ -95,8 +95,8 @@ export function YourOwnPhone() {
     <section className="card" aria-labelledby="own-phone">
       <h2 id="own-phone">{OWN_PHONE_TITLE}</h2>
       <p>
-        Cardea can call you and tell you how the work goes. It rings only the number you confirm here, and says nothing
-        before you key in your code.
+        Cardea can call you and tell you how the work goes. It rings only the number you confirm here, and tells you
+        nothing of it before you key in your code.
       </p>
       {phone.number ? <p>Confirmed: {phone.number}</p> : null}
       {phone.waiting ? <p>Not confirmed yet: {phone.waiting}</p> : null}
@@ -112,68 +112,70 @@ export function YourOwnPhone() {
         <StatusLine tone="warn">{phone.problem}</StatusLine>
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
-      {phone.number ? (
-        <>
-          <Button disabled={busy || running || phone.problem !== null} onClick={() => ask({ call: 'now' })}>
-            {CALL_NOW}
-          </Button>{' '}
-          <Button variant="quiet" onClick={() => setChanging(!changing)}>
-            Change the number or the code
-          </Button>
-        </>
-      ) : null}
-      {phone.number === null || changing ? (
-        <form className="model-key" onSubmit={confirm} autoComplete="off">
-          <label>
-            <span className="small">Your number, with + and the country code</span>
-            <input className="field" name="number" type="tel" required disabled={busy} />
-          </label>
-          <label>
-            <span className="small">A code of four digits you will key in on each call</span>
-            <input
-              className="field"
-              name="code"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
-              required
-              disabled={busy}
-            />
-          </label>
-          <Button type="submit" disabled={busy || running}>
-            {CONFIRM_CALL}
-          </Button>
-        </form>
-      ) : null}
-      <label>
-        <span className="small">Who calls you</span>
-        <select
-          className="field"
-          value={phone.role ?? ''}
-          disabled={busy || running}
-          onChange={(event) => ask({ role: event.target.value || null })}
-        >
-          <option value="">Your team assistant, or who has the line</option>
-          {phone.roles.map((slug) => (
-            <option key={slug} value={slug}>
-              {nameOf(slug)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="opt">
-        <input
-          type="checkbox"
-          checked={phone.agents}
-          disabled={busy}
-          onChange={(event) => ask({ agents: event.target.checked })}
-        />
-        <span className="opt-text">
-          <span>Agents may ask for a call</span>
-          <small>At most two a day, between 09:00 and 20:00.</small>
-        </span>
-      </label>
+      <div className="model-key">
+        {phone.number ? (
+          <div>
+            <Button disabled={busy || running || phone.problem !== null} onClick={() => ask({ call: 'now' })}>
+              {CALL_NOW}
+            </Button>{' '}
+            <Button variant="quiet" onClick={() => setChanging(!changing)}>
+              Change the number or the code
+            </Button>
+          </div>
+        ) : null}
+        {phone.number === null || changing ? (
+          <form className="model-key" onSubmit={confirm} autoComplete="off">
+            <label>
+              <span className="small">Your number, with + and the country code</span>
+              <input className="field" name="number" type="tel" required disabled={busy} />
+            </label>
+            <label>
+              <span className="small">A code of four digits you will key in on each call</span>
+              <input
+                className="field"
+                name="code"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                required
+                disabled={busy}
+              />
+            </label>
+            <Button type="submit" disabled={busy || running}>
+              {CONFIRM_CALL}
+            </Button>
+          </form>
+        ) : null}
+        <label>
+          <span className="small">Who calls you</span>
+          <select
+            className="field"
+            value={phone.role ?? ''}
+            disabled={busy || running}
+            onChange={(event) => ask({ role: event.target.value || null })}
+          >
+            <option value="">Your team assistant, or who has the line</option>
+            {phone.roles.map((slug) => (
+              <option key={slug} value={slug}>
+                {nameOf(slug)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="opt">
+          <input
+            type="checkbox"
+            checked={phone.agents}
+            disabled={busy}
+            onChange={(event) => ask({ agents: event.target.checked })}
+          />
+          <span className="opt-text">
+            <span>Agents may ask for a call</span>
+            <small>At most two a day, between 09:00 and 20:00.</small>
+          </span>
+        </label>
+      </div>
     </section>
   );
 }

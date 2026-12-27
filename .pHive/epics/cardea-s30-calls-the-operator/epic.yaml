@@ -1,6 +1,6 @@
 name: cardea-s30-calls-the-operator
 title: "An assistant that calls the operator, says how the work goes and brings back answers"
-status: planned
+status: in_progress   # s30-status-call built (PANT-3665), its live call not made yet
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s29-screeners-live
