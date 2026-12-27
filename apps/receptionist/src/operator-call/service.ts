@@ -6,12 +6,11 @@
 // against the one open call: its numbers, its request and the first leg that answered. A post that does not fit
 // changes nothing, and one that comes twice gives the same answer.
 
-import type { ContactRef, SecretBackend, SttAdapter, TtsAdapter } from '@cardea/conversation';
-import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
+import type { SecretBackend } from '@cardea/conversation';
 import { dayBounds, localDay, localTime } from '../brief/clock.js';
-import type { ConversationHost } from '../contracts/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { type OutgoingLine, RING_SECONDS, ringOperator } from './dial.js';
+import type { OperatorCallEvent, OperatorCallPort, OperatorCallStep, OperatorLeg } from './leg.js';
 import { codeMatches, confirmNumber } from './number.js';
 import {
   type AskedBy,
@@ -67,36 +66,6 @@ export const codeLine = (assistant: string | undefined): string =>
   `Hello, this is ${assistant === undefined ? '' : `${assistant}, `}an automated assistant, with a call you asked for. Please key in your code.`;
 export const CONFIRMED_LINE = 'Thank you. This phone is confirmed. Goodbye.';
 export const WRONG_LINE = 'That is not the code. Goodbye.';
-
-/** One post of the phone company about the call, already signed and read. */
-export interface OperatorCallEvent {
-  kind: 'answer' | 'code' | 'machine' | 'end';
-  from: string;
-  to: string;
-  request: string;
-  leg: string;
-  digits: string;
-}
-
-/** What holds the talk once the code was right. */
-export interface OperatorLeg {
-  contact: ContactRef;
-  greeting: string;
-  host: ConversationHost;
-  runtime: CarrierSpeechRuntime;
-  stt(): Promise<SttAdapter | undefined>;
-  tts(): Promise<TtsAdapter | undefined>;
-  /** The talk is over, however it ended. */
-  ended(): void;
-}
-
-export type OperatorCallStep =
-  { do: 'ask'; line: string } | { do: 'say'; line: string } | { do: 'talk'; leg: OperatorLeg } | { do: 'hangup' };
-
-/** The phone channel's side of the calls to the operator. */
-export interface OperatorCallPort {
-  event(event: OperatorCallEvent): Promise<OperatorCallStep>;
-}
 
 /** The chosen role, opened for one talk; closed when the call is over. */
 export interface OpenedTalk extends Omit<OperatorLeg, 'ended'> {

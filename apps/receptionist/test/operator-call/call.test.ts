@@ -316,6 +316,9 @@ it('confirms the number with the keyed code, then tells the update and answers f
   const prompt = JSON.stringify(asked) + t.spoken.join('\n');
   for (const word of ['parser', 'What did it cost?', 'import waits']) expect(prompt).not.toContain(word);
 
+  // The log names the fields the phone company sent, which is what the live probe reads, and none of their values.
+  expect(t.h.logged()).toMatch(/"post":"operator-code","fields":"CallUUID Digits Direction From RequestUUID To"/);
+  expect(t.h.logged()).not.toContain(call.id);
   // Neither the code nor the number is in anything printed, logged or stored in plain words.
   for (const secret of [CODE, MINE.slice(1), MODEL_KEY]) expect(t.h.printed()).not.toContain(secret);
   expect(readFileSync(secretsPath(t.h.home), 'utf8')).not.toContain(CODE);

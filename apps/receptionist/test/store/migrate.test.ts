@@ -77,6 +77,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0030_receptionist_names.sql',
       '0031_phone_lines.sql',
       '0032_name_lookup.sql',
+      '0033_operator_call.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

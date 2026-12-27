@@ -14,7 +14,7 @@ import {
 } from '../../../contracts/index.js';
 import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
-import type { OperatorCallPort, OperatorLeg } from '../../../operator-call/service.js';
+import type { OperatorCallPort, OperatorLeg } from '../../../operator-call/leg.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
@@ -137,6 +137,14 @@ const desks = new WeakMap<object, Desk>();
 
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
+/** One line for each post about a call to the operator; scripts/live-operator-call.mjs looks for it. */
+const OPERATOR_POST_LOG = 'Plivo post about a call to the operator';
+/** The names of fields alone, for the log: no value, and nothing that is not a plain name. */
+const fieldNames = (names: Iterable<string>) =>
+  [...new Set(names)]
+    .filter((name) => /^[A-Za-z_]{1,40}$/.test(name))
+    .sort()
+    .join(' ');
 const international = (value: string | null) =>
   value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
 /** Remembers a failed call for the redirect that follows its stream; bounded, and forgotten after a minute. */
@@ -667,6 +675,11 @@ export function plivoChannel(
     const id = params.get('CallUUID') ?? '';
     const port = wiring.operatorCall;
     const from = international(params.get('From'));
+    // Which fields came, never what is in them: how a real line posts is known only from a call (docs/live-checks.yaml).
+    wiring.log?.info?.(
+      { post: req.pathSuffix, fields: fieldNames(params.keys()), fromLine: from === settings.numberE164 },
+      OPERATOR_POST_LOG,
+    );
     if (dialect || !port || !settings.numberE164 || from !== settings.numberE164) return refused;
     if (id !== '' && !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
     const event = params.get('Event');
@@ -743,8 +756,18 @@ export function plivoChannel(
           frame.extra_headers !== `ticket=${call.ticket}` ||
           typeof frame.start.streamId !== 'string' ||
           !frame.start.streamId
-        )
+        ) {
+          wiring.log?.warn(
+            {
+              event: frame.event === 'start',
+              known: call !== undefined,
+              ticket: call !== undefined && frame.extra_headers === `ticket=${call.ticket}`,
+              fields: fieldNames([...Object.keys(frame), ...Object.keys(frame.start ?? {})]),
+            },
+            'Plivo stream refused',
+          );
           return socket.close(1008);
+        }
         clearTimeout(call.timer);
         call.phase = 'talking';
         call.socket = socket;

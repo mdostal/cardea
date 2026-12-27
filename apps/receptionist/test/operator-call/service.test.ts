@@ -5,15 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
 import { withRegistry } from '../../src/assistants/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import type { OperatorCallEvent } from '../../src/operator-call/leg.js';
 import { confirmNumber, offerNumber } from '../../src/operator-call/number.js';
 import { approvesSomething, createOperatorTalk, KEYS_LINE, WITHHELD_OPENING } from '../../src/operator-call/run.js';
-import {
-  AGENT_CALLS_A_DAY,
-  CALLS_A_DAY,
-  createOperatorCalls,
-  type OperatorCallEvent,
-  REFUSED,
-} from '../../src/operator-call/service.js';
+import { AGENT_CALLS_A_DAY, CALLS_A_DAY, createOperatorCalls, REFUSED } from '../../src/operator-call/service.js';
 import {
   changeCall,
   changeOperatorPhone,

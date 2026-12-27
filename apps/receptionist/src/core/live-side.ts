@@ -13,7 +13,7 @@ import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
 import type { LiveMedia } from '../live-media/index.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
-import type { OperatorCallPort } from '../operator-call/service.js';
+import type { OperatorCallPort } from '../operator-call/leg.js';
 import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
 import type { ScreenGate } from '../screen/gate.js';

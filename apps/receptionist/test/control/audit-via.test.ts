@@ -601,6 +601,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
   },
+  'operator.update.set': {
+    input: { headline: 'The page is up.', done: [], stuck: [], next: [] },
+    output: { set_at: '2026-12-27T12:00:00.000Z' },
+  },
+  'operator.call.start': {
+    input: {},
+    output: { call: 'call-1', state: 'ringing' },
+  },
   'outcomes.add': {
     input: { slug: 'studio', person: 'dit_0123456789abcdef', kind: 'booked' },
     output: { person: 'dit_0123456789abcdef', kind: 'booked', recorded: true, state: 'closed' },
