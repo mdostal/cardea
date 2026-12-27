@@ -110,9 +110,12 @@ export interface NumbersAdapter {
   list(): Promise<OwnedNumber[]>;
   /**
    * Points the number's calls at `voiceUrl`. `fallbackUrl` is an https address of the operator's own that the phone
-   * company uses when `voiceUrl` cannot be reached (PANT-3654); a carrier that takes none ignores it.
+   * company uses when `voiceUrl` cannot be reached (PANT-3654): absent leaves the number's as it is, null clears it.
+   * A carrier without `fallback` ignores it.
    */
-  bind(numberId: string, b: { voiceUrl: string; statusUrl?: string; fallbackUrl?: string }): Promise<void>;
+  bind(numberId: string, b: { voiceUrl: string; statusUrl?: string; fallbackUrl?: string | null }): Promise<void>;
+  /** True when `bind` gives the phone company `fallbackUrl` (PANT-3654). */
+  readonly fallback?: true;
   /**
    * The incoming calls to the number that ended at `sinceMs` or later and were never answered, as the phone company
    * lists them (PANT-3654): a call Cardea could not be reached for is one. Absent when the carrier gives no list.

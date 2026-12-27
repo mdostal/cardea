@@ -239,6 +239,7 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
       );
       return { numberId, e164: offer };
     },
+    fallback: true,
     async bind(numberId, b) {
       if (!digits.test(numberId) || !b.voiceUrl.startsWith('https://'))
         throw new NumbersError('invalid', 'Check the Plivo number and public HTTPS address.');
@@ -252,7 +253,7 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
           .update(numberId + new URL(b.voiceUrl).pathname)
           .digest('hex')
           .slice(0, 24);
-      if (b.fallbackUrl !== undefined && !b.fallbackUrl.startsWith('https://'))
+      if (typeof b.fallbackUrl === 'string' && !b.fallbackUrl.startsWith('https://'))
         throw new NumbersError('invalid', 'The address for when Cardea cannot be reached must start with https://.');
       const settings = {
         answer_url: b.voiceUrl,
@@ -265,8 +266,10 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
         const appPath = `Application/${app}/`;
         const active = await request(appPath, z.record(z.string(), z.unknown()));
         if (active.app_name === name) {
-          if (!Object.entries(settings).every(([k, v]) => active[k] === v))
-            await request(appPath, z.unknown(), settings);
+          // A fallback address taken away is sent as empty.
+          const cleared = b.fallbackUrl === null && active.fallback_answer_url ? { fallback_answer_url: '' } : {};
+          if (!Object.entries(settings).every(([k, v]) => active[k] === v) || 'fallback_answer_url' in cleared)
+            await request(appPath, z.unknown(), { ...settings, ...cleared });
           return;
         }
       }

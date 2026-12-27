@@ -1377,6 +1377,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(runtime === undefined ? {} : { runtime }),
           ...(bindingStore === undefined ? {} : { install: installSettingsOf(bindingStore) }),
           liveCalls: callsNow,
+          missed: (slug, callId) => live.missed?.(slug, callId),
         },
         (name, error) => logger.warn({ err: error, hook: name }, 'start hook failed to stop'),
       );
