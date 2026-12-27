@@ -10,6 +10,7 @@ export {
   knownFromCard,
   PASS_ON_LINE,
 } from './asked.js';
+export { CHARACTER_PART_HEADER, CHARACTER_PART_MAX, characterPartLines, mannerSayables } from './character-part.js';
 export {
   DEFAULT_PERSONA_TONE,
   DEFAULT_QUESTIONS,
