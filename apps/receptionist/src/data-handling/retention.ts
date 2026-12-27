@@ -35,7 +35,10 @@ const DAY_MS = 86_400_000;
 const before = (now: Date, days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
 
 /** The people whose period has passed: no operator-set relation, and nothing heard of them since `cutoff`. */
-async function idlePeople(scope: DataScope, cutoff: string): Promise<FoundPerson[] | undefined> {
+async function idlePeople(
+  scope: DataScope,
+  cutoff: string,
+): Promise<{ idle: FoundPerson[]; privileged: Set<string> } | undefined> {
   const { memory } = scope;
   if (!memory.features().erase || memory.forget === undefined) return undefined;
   const read = await readPeople(memory, scope.salt);
@@ -65,7 +68,7 @@ async function idlePeople(scope: DataScope, cutoff: string): Promise<FoundPerson
         : await findPerson(scope.db, scope, { contact: first });
     idle.push(found);
   }
-  return idle;
+  return { idle, privileged };
 }
 
 /** Runs the sweep, or with `dryRun` reports what it would delete and changes nothing. */
@@ -96,10 +99,15 @@ export async function sweep(
   }
 
   let people: FoundPerson[] = [];
+  /** Contacts the operator gave a relation to: they never expire, and neither does which assistant they met. */
+  let staying: Set<string> | undefined;
   if (periods.contacts_days !== null) {
     const idle = await idlePeople(scope, before(now, periods.contacts_days));
     if (idle === undefined) notes.push(`${scope.adapterId} cannot list and erase contacts, so none expire.`);
-    else people = idle;
+    else {
+      people = idle.idle;
+      staying = idle.privileged;
+    }
   }
   const leaving = new Set<string>();
   for (const person of people) {
@@ -205,6 +213,14 @@ export async function sweep(
           ids,
         ]);
         await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
+      }
+      if (periods.contacts_days !== null && staying !== undefined) {
+        // Which greeting and which assistant a caller had last (PANT-3657), also for a caller nobody kept a card of.
+        for (const table of ['greeting_picks', 'assistant_picks'])
+          await tx.run(
+            `delete from ${table} where picked_at < ? and contact_id not in (select value from json_each(?))`,
+            [Date.parse(before(now, periods.contacts_days)), JSON.stringify([...staying])],
+          );
       }
       await purgePastMeetings(tx, meetingsBefore);
       await writeAudit(tx, {

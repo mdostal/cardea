@@ -254,6 +254,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       channelId,
       runtimeId: speechRuntime.runtimeId,
       runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
+      // The carrier's first question picks the greeting (`answering` below), before the conversation begins.
+      answeredBefore: true,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode, contact) => {
         if (mode === 'message_only') return forwardFailedLine(await receptionist.screening(callOf(contact)));
@@ -285,6 +287,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
         contactSalt: async () => receptionist.salt,
         screening: (contact) => receptionist.screening(callOf(contact)),
+        answering: (contact) => receptionist.answering({ contactId: contact.contactId }),
       },
       runtime: speechRuntime,
       recording: receptionist.recording,
