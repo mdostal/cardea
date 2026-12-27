@@ -168,4 +168,25 @@ describe('Plivo number check (PANT-3622)', () => {
       await r.channel.dispose();
     }
   });
+
+  // PANT-3641: `cnam_lookup_result` from a signed callback becomes the untrusted listedName; it attests nothing.
+  it('carries the listed name of a signed call, and refuses a forged one', async () => {
+    const r = rig();
+    try {
+      const { id, response } = await r.voice({ cnam_lookup_result: 'EXAMPLE\nSTUDIO' });
+      expect(response?.body).toContain('<Stream');
+      const init = await r.stream(id, String(response?.body));
+      expect(init?.listedName).toBe('EXAMPLE STUDIO');
+      expect(init?.contact.assurance).toBe('claimed');
+
+      const none = await r.voice({ cnam_lookup_result: '14155550123' });
+      expect((await r.stream(none.id, String(none.response?.body)))?.listedName).toBeUndefined();
+
+      const forged = await r.voice({ cnam_lookup_result: 'EXAMPLE STUDIO' }, OTHER_AUTH_TOKEN);
+      expect(forged.response?.status).toBe(403);
+      expect(r.begun).toHaveLength(2);
+    } finally {
+      await r.channel.dispose();
+    }
+  });
 });
