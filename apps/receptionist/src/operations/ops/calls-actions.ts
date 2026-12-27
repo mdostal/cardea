@@ -3,6 +3,7 @@
 // where a pipeline can make tickets of them. The items carry caller words, so it needs read_sensitive;
 // it only goes to that one approved address, so it needs no approval of its own.
 import { z } from 'zod';
+import { asAction } from '../../calls/action-items.js';
 import type { CallNotes } from '../../calls/notes.js';
 import { sendCallActions } from '../../dispatch/call-actions.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
@@ -12,13 +13,13 @@ import { receptionistOf } from './calls-judge.js';
 import { slugField } from './fields.js';
 import { recordIdField } from './records.js';
 
-const index = z.number().int().min(0).max(59);
+const index = z.number().int().min(0).max(119);
 const input = z.strictObject({
   id: recordIdField,
   slug: slugField.optional(),
   /** The places of the items in the notes (0 is the first); all of them when left out. */
   actions: z
-    .union([z.array(index).min(1).max(60), z.string().trim().min(1).max(200)])
+    .union([z.array(index).min(1).max(120), z.string().trim().min(1).max(200)])
     .optional()
     .describe(
       'the action items to send by their place in the notes, 0 first (comma-separated on the CLI); all when left out',
@@ -31,7 +32,7 @@ function placesOf(value: z.infer<typeof input>['actions']): number[] | undefined
   if (Array.isArray(value)) return [...new Set(value)].sort((a, b) => a - b);
   const parts = value.split(',').map((part) => part.trim());
   const places = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
-  if (places.some((n) => !Number.isInteger(n) || n > 59)) {
+  if (places.some((n) => !Number.isInteger(n) || n > 119)) {
     throw new OperationError('actions is a comma-separated list of item places, 0 first, such as 0,2.');
   }
   return [...new Set(places)].sort((a, b) => a - b);
@@ -64,12 +65,16 @@ export const callsActionsSendOperation: Operation<typeof input, typeof output> =
           : 'The notes of this call could not be written.',
       );
     }
-    const notes = JSON.parse(row.result) as CallNotes;
-    const items = notes.actions.map((action, place) => ({ index: place, action }));
-    const picked = places === undefined ? items : places.map((place) => items[place]);
+    // The item rows (PANT-3658) hold Circleback's items too; the stored value only where rows are not kept.
+    const items = records.actionItems
+      ? (await records.actionItems(id)).map((item) => ({ index: item.index, action: asAction(item) }))
+      : (JSON.parse(row.result) as CallNotes).actions.map((action, place) => ({ index: place, action }));
+    const picked = places === undefined ? items : places.map((place) => items.find((item) => item.index === place));
     if (picked.length === 0) throw new OperationError('This call has no action items to send.');
     if (picked.some((item) => item === undefined)) {
-      throw new OperationError(`This call has ${items.length} action items, numbered 0 to ${items.length - 1}.`);
+      throw new OperationError(
+        `This call has ${items.length} action items, numbered 0 to ${items.length - 1}; see cardea calls items --id ${id}.`,
+      );
     }
     const file = await openReceptionistFile(ctx.home, slug);
     try {

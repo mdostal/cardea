@@ -50,6 +50,19 @@ export function fakeLlm(answer: unknown | LlmError): LlmAdapter & { requests: Ll
   };
 }
 
+/** A notes answer in the PANT-3658 shape: no summary or decisions, and no day due on any action, unless given. */
+export const notesAnswer = (value: {
+  topics: unknown[];
+  actions: Array<Record<string, unknown>>;
+  summary?: string;
+  decisions?: unknown[];
+}) => ({
+  summary: '',
+  decisions: [],
+  ...value,
+  actions: value.actions.map((action) => ({ due: null, due_words: null, ...action })),
+});
+
 export const failingLlm = () => fakeLlm(new LlmError('unavailable', false, 'the fake model is down'));
 
 export type SinkEntry = Parameters<OutcomeSink['record']>[0];

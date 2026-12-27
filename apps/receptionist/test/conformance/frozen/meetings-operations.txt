@@ -4274,6 +4274,12 @@
                 "null"
               ]
             },
+            "call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "history": {
               "type": "array",
               "items": {
@@ -4329,6 +4335,7 @@
             "organiser",
             "link",
             "number",
+            "call_id",
             "history"
           ],
           "additionalProperties": false

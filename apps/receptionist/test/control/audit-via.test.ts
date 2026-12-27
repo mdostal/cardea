@@ -359,6 +359,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'call-1' },
     output: { call_id: 'call-1', sent: 2, to: 'https://pipeline.example', delivery: 'call-actions-0123' },
   },
+  'calls.items.tick': {
+    input: { slug: 'studio', id: 'call-1', index: 0 },
+    output: { call_id: 'call-1', index: 0, done: true, done_at: '2026-01-01T00:00:00.000Z', changed: true },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

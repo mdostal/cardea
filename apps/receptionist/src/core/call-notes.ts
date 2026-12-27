@@ -2,6 +2,7 @@
 // queued in `call_notes`, off the call, and keeps the answer for the operator. A failed try is
 // counted and tried again next round; the third failure gives up and the row says so.
 import type { LlmAdapter } from '@cardea/conversation';
+import { addItems } from '../calls/action-items.js';
 import { type CallNotes, writeNotes } from '../calls/notes.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
@@ -26,11 +27,16 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
     const found = await records.getCall(id);
     if (!found) continue;
     try {
-      const notes = await writeNotes(await deps.model(), found.turns, deps.signal);
-      const stored = await store.run(
-        "update call_notes set state = 'written', result = ? where call_id = ? and state = 'waiting'",
-        [JSON.stringify(notes), id],
-      );
+      const notes = await writeNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
+      // The action items get rows of their own in the same write (PANT-3658), where their ticks are kept.
+      const stored = await store.transaction(async (tx) => {
+        const written = await tx.run(
+          "update call_notes set state = 'written', result = ? where call_id = ? and state = 'waiting'",
+          [JSON.stringify(notes), id],
+        );
+        if (written.changes) await addItems(tx, id, notes.actions);
+        return written;
+      });
       if (stored.changes) deps.written?.(id, notes);
     } catch {
       // Never log provider errors: the count is the record of what went wrong.

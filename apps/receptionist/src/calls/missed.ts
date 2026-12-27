@@ -1,5 +1,5 @@
 // Missed calls (PANT-3654): a phone caller who got nobody and left no word. Four kinds, each kept on the call
-// row as `calls.missed` (migration 0074) and shown in Calls, each sent as a `missed` push of `{kind, id}`:
+// row as `calls.missed` (migration 0075) and shown in Calls, each sent as a `missed` push of `{kind, id}`:
 // - `forward_failed`: the receptionist put the caller through, nobody took it, and the caller left no message;
 // - `silent`: the caller hung up before saying a word;
 // - `busy`: the line answered busy (every line in use, or the call could not be begun), so no conversation ran;

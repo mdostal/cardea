@@ -180,8 +180,21 @@ export interface CallRecordsAccess {
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;
+  /** The action items of a call's notes, as rows with their done marks (PANT-3658); empty when none. */
+  actionItems?(id: string): Promise<import('./action-items.js').ActionItem[]>;
+  /** Action items of every call, open ones first by day due (PANT-3658); done ones only when `done`. */
+  allActionItems?(opts: { done: boolean; limit: number }): Promise<import('./action-items.js').ActionItem[]>;
+  /** Sets or clears one item's done mark; undefined when the call has no such item. */
+  tickActionItem?(
+    id: string,
+    index: number,
+    done: boolean,
+    at: string,
+  ): Promise<{ doneAt: string | null; changed: boolean } | undefined>;
   /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
   ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
+  /** The recorded call a meeting was held in, the latest when it was joined twice (PANT-3658). */
+  callOfMeeting?(meetingId: string): Promise<string | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
   research?(id: string): Promise<FindingUse[]>;
