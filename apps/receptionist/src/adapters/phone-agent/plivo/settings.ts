@@ -53,7 +53,7 @@ export const PLIVO_AGENT_SETUP = [
   "Cardea writes the agent's instructions from the receptionist's public facts only, answers its three questions during a call (open times, asking for a time, taking a message), and keeps the call, its notes and any message once it ends.",
   'A third party hears every call and keeps its record. Every call opens by saying it is recorded.',
   "Cardea's safety monitor cannot step in on these calls: it cannot end, hand over or restart them while they run.",
-  `The company charges for each minute; by its own price list about ${PLIVO_AGENT_PRICE.centsPerMinute} US cents a minute for a call to a US number, plus the number. Cardea has no part in that bill. max_call_minutes limits one call.`,
+  `The company charges for each minute; by its own price list about ${PLIVO_AGENT_PRICE.centsPerMinute} US cents a minute for a call to a US number, plus the number. Cardea has no part in that bill. max_call_minutes goes into the agent's instructions: Plivo has no setting for the longest call that Cardea knows of.`,
   "Plivo's Agents API works only for a main account in Plivo's US region, with AI agents turned on. A subaccount, or an account in the India region, cannot use it.",
   'You need an account there with a number in it. Copy the Auth ID and Auth Token from the overview page of the console.',
   "Plivo's voice is set in Plivo's agent builder; Cardea does not choose it.",
