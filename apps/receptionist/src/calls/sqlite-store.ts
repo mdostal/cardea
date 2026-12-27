@@ -531,7 +531,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         ...(said_at === null ? {} : { saidAt: said_at }),
       }));
     },
-    listUsage: ({ limit }) => listUsage(store, limit),
+    listUsage: (query) => listUsage(store, query),
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;

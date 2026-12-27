@@ -18,6 +18,7 @@ import { createConversationHost } from '../../channels/host.js';
 import type { VoiceReceptionist } from '../../channels/local/voice-start-hook.js';
 import { consoleDevSalt } from '../../channels/scripted.js';
 import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
+import { resolveVoicePorts } from '../../core/voice-ports.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
@@ -196,7 +197,11 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
 
 async function serveVoice(desk: VoiceReceptionist, io: TalkVoiceIo): Promise<CallOutcome[]> {
   const outcomes: CallOutcome[] = [];
+  // The install's voice ports (PANT-3634), as the service would use for its first receptionist.
+  const blocks = resolveVoicePorts(io.env);
   const voice = await startLocalVoice({
+    ...(blocks.basePort === undefined ? {} : { port: blocks.basePort }),
+    ...(blocks.linkPort === undefined ? {} : { linkPort: blocks.linkPort }),
     ...desk,
     ...(io.port === undefined ? {} : { port: io.port }),
     ...(io.nodeBinary ? { nodeBinary: io.nodeBinary } : {}),
