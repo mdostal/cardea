@@ -32,6 +32,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
   'update.mode': { mode: 'notify' },
   'update.window': { minutes: 90 },
+  'update.send': { host: 'cardea-box' },
   'settings.rules.set': { slug: 'studio', block: 'answers', never_say_add: 'home address' },
   'intake.remove': { slug: 'studio', name: 'first-interview' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
@@ -431,6 +432,14 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'update.mode' || op.name === 'update.window') {
         return { mode: 'notify', source: 'github:mdostal/cardea', meetingWindowMinutes: 90, tokenStored: false };
+      }
+      if (op.name === 'update.send') {
+        return {
+          outcome: 'already_there',
+          host: 'cardea-box',
+          version: '1.2.0',
+          lines: ['cardea-box already has Cardea 1.2.0.'],
+        };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },

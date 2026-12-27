@@ -35,6 +35,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
     "the operator's own room sound clips of a kind in the install (WAV files, never code)",
   [join('update', 'source.ts')]: 'the release archives in a folder update source (data, verified before use)',
   [join('update', 'verify.ts')]: 'the trusted Ed25519 public keys in release-keys/ (PEM files, never code)',
+  [join('update', 'send.ts')]:
+    'the release archives in the folder a signed release is sent from (data, verified before it is sent)',
   [join('operations', 'ops', 'host.ts')]:
     'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
   [join('character', 'library.ts')]: 'the character folders in the install library (data, never code)',

@@ -43,6 +43,7 @@ const UPDATE = [
   'update.mode',
   'update.window',
   'update.source',
+  'update.send',
   'update.quiet',
   'update.pending',
   'update.migrate',
