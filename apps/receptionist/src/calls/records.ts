@@ -190,6 +190,8 @@ export interface CallRecordsAccess {
   ): Promise<{ doneAt: string | null; changed: boolean } | undefined>;
   /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
   ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
+  /** The recorded call a meeting was held in, the latest when it was joined twice (PANT-3658). */
+  callOfMeeting?(meetingId: string): Promise<string | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
   research?(id: string): Promise<FindingUse[]>;

@@ -538,6 +538,13 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     ownNotes(meetingId) {
       return createScreenNoteStore(store).list(meetingId);
     },
+    async callOfMeeting(meetingId) {
+      const row = await store.get<{ id: string }>(
+        'select id from calls where meeting_id = ? order by ended_at desc, rowid desc limit 1',
+        [meetingId],
+      );
+      return row?.id;
+    },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;

@@ -251,6 +251,15 @@ describe('notes with a summary, decisions and action items (PANT-3658)', () => {
     expect((await t.items()).items.map((i) => [i.call_id, i.index, i.text])).toEqual([['old', 0, 'Call back.']]);
   });
 
+  it('finds the call a meeting was held in, the latest when it was joined twice', async () => {
+    const t = await rig();
+    await t.record('first', {}, '2026-01-02T10:05:00.000Z');
+    await t.record('second', {}, '2026-01-02T11:05:00.000Z');
+    await t.store.run("update calls set meeting_id = 'mtg-1'");
+    expect(await t.records.callOfMeeting?.('mtg-1')).toBe('second');
+    expect(await t.records.callOfMeeting?.('mtg-2')).toBeUndefined();
+  });
+
   it('erases the items with the person of the call', async () => {
     const t = await rig();
     await t.record('call-1');

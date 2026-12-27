@@ -143,6 +143,8 @@ const showOutput = z.strictObject({
     /** The way in, masked; null once it is deleted. */
     link: z.string().nullable(),
     number: z.string().nullable(),
+    /** The recorded call it was held in, for `calls notes` and `calls items` (PANT-3658); null before it is held. */
+    call_id: z.string().nullable(),
     history: z.array(
       z.strictObject({ state: z.enum(MEETING_STORE_STATES), reason: z.string().nullable(), at: z.string() }),
     ),
@@ -153,7 +155,7 @@ const showOutput = z.strictObject({
 export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput> = {
   name: 'meetings.show',
   description:
-    'Show one meeting with every state it was in and why. Its link and number are shown only masked; title and organiser come back under untrusted.',
+    'Show one meeting with every state it was in and why, and the recorded call it was held in, for its notes and action items. Its link and number are shown only masked; title and organiser come back under untrusted.',
   input: oneInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -165,7 +167,9 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
     if (found === undefined) throw noSuchMeeting(slug);
     const { meeting, history, target } = found;
     const missing = await missingFor(ctx, slug, [meeting]);
-    return { meeting: { ...row(slug, missing)(meeting), ...maskedWay(meeting.platform, target), history } };
+    const records = await ctx.services.callRecords?.(ctx.home, slug);
+    const call_id = (await records?.callOfMeeting?.(id)) ?? null;
+    return { meeting: { ...row(slug, missing)(meeting), ...maskedWay(meeting.platform, target), call_id, history } };
   },
 };
 
