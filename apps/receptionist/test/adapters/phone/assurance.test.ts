@@ -17,11 +17,26 @@ const cases: Array<{
   numberCheck: 'verified' | 'not_verified' | 'unchecked';
 }> = [
   { name: 'verified', stirVerstat: VERIFIED_ATTESTATION, assurance: 'carrier_attested', numberCheck: 'verified' },
-  { name: 'partial attestation', stirVerstat: 'TN-Validation-Passed-B', assurance: 'claimed', numberCheck: 'not_verified' },
-  { name: 'gateway attestation', stirVerstat: 'TN-Validation-Passed-C', assurance: 'claimed', numberCheck: 'not_verified' },
+  {
+    name: 'partial attestation',
+    stirVerstat: 'TN-Validation-Passed-B',
+    assurance: 'claimed',
+    numberCheck: 'not_verified',
+  },
+  {
+    name: 'gateway attestation',
+    stirVerstat: 'TN-Validation-Passed-C',
+    assurance: 'claimed',
+    numberCheck: 'not_verified',
+  },
   { name: 'failed', stirVerstat: 'TN-Validation-Failed-A', assurance: 'claimed', numberCheck: 'not_verified' },
   { name: 'not validated', stirVerstat: 'No-TN-Validation', assurance: 'claimed', numberCheck: 'not_verified' },
-  { name: 'diverted', stirVerstat: 'TN-Validation-Passed-A-Diverted', assurance: 'claimed', numberCheck: 'not_verified' },
+  {
+    name: 'diverted',
+    stirVerstat: 'TN-Validation-Passed-A-Diverted',
+    assurance: 'claimed',
+    numberCheck: 'not_verified',
+  },
   // A value Cardea does not know is counted and could not be checked (PANT-3622).
   { name: 'wrong case', stirVerstat: 'tn-validation-passed-a', assurance: 'claimed', numberCheck: 'unchecked' },
   { name: 'absent', stirVerstat: undefined, assurance: 'claimed', numberCheck: 'unchecked' },

@@ -19,6 +19,7 @@ import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
+import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
@@ -26,7 +27,6 @@ import type { Dialect, Verbs } from './dialect.js';
 import { adapterListening, hearsPhone, unheard } from './listening.js';
 import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
-import { plivoNumberCheck } from '../number-check.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 import { adapterSpeech, speaksOnPhone } from './voice.js';
 
