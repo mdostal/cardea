@@ -2,7 +2,14 @@ id: s27-words
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3613
 title: 'One word for each thing, on every screen, in every approval sentence and in the docs'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/words/screen-words.test.ts
+- apps/operator-ui/test/screens/three-words.test.tsx
+- apps/receptionist/test/operations/plain-words.test.ts
+- apps/receptionist/test/assistants/give-character.test.ts
+- apps/receptionist/test/setup-chat/setup-chat.test.ts
+- apps/operator-ui/test/setup/setup-chat.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: []
