@@ -106,11 +106,14 @@ export function ApprovalRow({
   now,
   selected,
   compact = false,
+  leaving = false,
 }: {
   item: ApprovalItem;
   now: number;
   selected: boolean;
   compact?: boolean;
+  /** Decided, and closing up now (PANT-3618): drawn as leaving, and nothing in it takes a press. */
+  leaving?: boolean;
 }) {
   const left = countdown(item.expiresAt, now);
   const nameOf = useNameOf();
@@ -130,9 +133,10 @@ export function ApprovalRow({
   return (
     <li
       ref={row}
-      className={`${compact ? 'waiting-row' : 'card'} approval${selected ? ' selected' : ''}`}
+      className={`${compact ? 'waiting-row' : 'card'} approval${selected ? ' selected' : ''}${leaving ? ' leaving' : ''}`}
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
+      inert={leaving || undefined}
     >
       <p className="approval-kind small">{approvalKind(item.operation)}</p>
       {item.untrustedSummary ? (
@@ -300,7 +304,7 @@ export function RanOutRow({ item, onAsked }: { item: RanOutApprovalEntry; onAske
 }
 
 export function Approvals() {
-  const { items, rows, now, loaded, failed, refresh } = useApprovals();
+  const { items, rows, leaving, now, loaded, failed, refresh } = useApprovals();
   const { ranOut, load } = useRanOut();
   const byHelper = new Map<string, ApprovalItem[]>();
   for (const item of items) {
@@ -332,7 +336,13 @@ export function Approvals() {
       ) : (
         <ul className="approvals">
           {rows.map((item) => (
-            <ApprovalRow key={item.id} item={item} now={now} selected={item.id === id} />
+            <ApprovalRow
+              key={item.id}
+              item={item}
+              now={now}
+              selected={item.id === id}
+              leaving={leaving.has(item.id)}
+            />
           ))}
         </ul>
       )}

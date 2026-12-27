@@ -4,6 +4,7 @@
 // has scrolled up; then a "New lines" button brings them back to the end. When translation is on, a
 // line's translation sits under it (`TranslationLine`) unless the operator has hidden translations.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { wantsMotion } from '../app/motion';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
 import type { EventLine, Line, SpokenLine } from './reduce';
@@ -125,6 +126,9 @@ export function PendingThoughts({ lines }: { lines: readonly Line[] }) {
   );
 }
 
+/** The longest "New lines" is taken to glide. */
+const GLIDE_MS = 800;
+
 export function LiveTranscript({
   lines,
   showTranslations = true,
@@ -145,6 +149,8 @@ export function LiveTranscript({
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
+  /** True while "New lines" glides to the end: the scrolls on the way are not the person scrolling away. */
+  const gliding = useRef(false);
   const [unseen, setUnseen] = useState(false);
   const last = lines.at(-1)?.seq;
 
@@ -170,15 +176,27 @@ export function LiveTranscript({
   function onScroll() {
     const log = ref.current;
     if (!log) return;
-    pinned.current = log.scrollHeight - log.scrollTop - log.clientHeight <= NEAR_END;
-    if (pinned.current) setUnseen(false);
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight <= NEAR_END;
+    if (gliding.current && !near) return;
+    gliding.current = false;
+    pinned.current = near;
+    if (near) setUnseen(false);
   }
 
   function toEnd() {
     const log = ref.current;
     pinned.current = true;
     setUnseen(false);
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    // "New lines" glides to the end (PANT-3618); with less motion asked it jumps.
+    if (wantsMotion() && typeof log.scrollTo === 'function') {
+      gliding.current = true;
+      // A person who scrolls during the glide stops it; after this the scrolls are theirs again in any case.
+      setTimeout(() => {
+        gliding.current = false;
+      }, GLIDE_MS);
+      log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+    } else log.scrollTop = log.scrollHeight;
   }
 
   return (

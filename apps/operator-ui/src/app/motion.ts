@@ -24,15 +24,20 @@ export function useHeldBack(ms = HOLD_BACK_MS): boolean {
 
 /**
  * A number that changes each time `count` goes up, and stays when it goes down or holds: used as a `key` with a pop
- * class, so the pop plays once per rise and never on the first draw.
+ * class, so the pop plays once per rise. `ready` says the count is known: the first known value is where it starts,
+ * so the count arriving when the app opens is not a rise.
  */
-export function useRise(count: number): number {
-  const last = useRef(count);
+export function useRise(count: number, ready = true): number {
+  const last = useRef<number | null>(null);
   const [rises, setRises] = useState(0);
   useEffect(() => {
-    if (count > last.current) setRises((n) => n + 1);
+    if (!ready) {
+      last.current = null;
+      return;
+    }
+    if (last.current !== null && count > last.current) setRises((n) => n + 1);
     last.current = count;
-  }, [count]);
+  }, [count, ready]);
   return rises;
 }
 

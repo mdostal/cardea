@@ -11,6 +11,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { OperationsClient, PendingApproval } from '../api/client';
 import type { PendingApprovalEntry, UntrustedText } from '../api/operations';
+import { wantsMotion } from './motion';
 import { type Services, ServicesProvider, useServices } from './services';
 
 export const APPROVALS_PATH = '/approvals';
@@ -18,6 +19,11 @@ export const REFRESH_MS = 10_000;
 const TICK_MS = 1_000;
 /** How long a decided row stays, so "Approved" is read before it goes. */
 export const DECIDED_MS = 4_000;
+/**
+ * How long a decided row takes to close up (PANT-3618), so the rows below move up and are not simply there. It starts
+ * only once the pointer is still, and the list takes no press while it runs. With less motion asked it is 0.
+ */
+export const CLOSE_MS = 240;
 /** A list that is read again waits this long after the pointer last moved or was pressed, so no button moves under it. */
 const STILL_MS = 400;
 /** It never waits longer than this. */
@@ -37,6 +43,8 @@ export interface ApprovalsState {
   rows: readonly ApprovalItem[];
   /** Keeps the row of a change that was just decided for `DECIDED_MS`. */
   decided(id: string): void;
+  /** The decided rows that are closing up now; the list draws them as leaving and takes no press meanwhile. */
+  leaving: ReadonlySet<string>;
   /** The current time used for countdowns. */
   now: number;
   /** True once a list answer has arrived. */
@@ -131,6 +139,7 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => Date.now());
   const [notices, setNotices] = useState<readonly PendingApproval[]>([]);
   const [kept, setKept] = useState<readonly ApprovalItem[]>([]);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
   const live = useRef(true);
   const generation = useRef(0);
   const pointed = useRef(0);
@@ -154,9 +163,27 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
     if (!item) return;
     setKept((now) => (now.some((one) => one.id === id) ? now : [...now, item]));
     setAll((now) => now.filter((one) => one.id !== id));
-    setTimeout(() => {
-      if (live.current) setKept((now) => now.filter((one) => one.id !== id));
-    }, DECIDED_MS);
+    const drop = () => {
+      if (!live.current) return;
+      setKept((now) => now.filter((one) => one.id !== id));
+      setLeaving((now) => {
+        if (!now.has(id)) return now;
+        const next = new Set(now);
+        next.delete(id);
+        return next;
+      });
+    };
+    // The row goes once the pointer is still, so the rows below never move under a finger that is about to press.
+    const close = () => {
+      if (!live.current) return;
+      if (!wantsMotion()) {
+        drop();
+        return;
+      }
+      setLeaving((now) => new Set(now).add(id));
+      setTimeout(drop, CLOSE_MS);
+    };
+    setTimeout(() => whenStill(pointed, close), DECIDED_MS);
   }, []);
 
   const refresh = useCallback(() => {
@@ -239,8 +266,8 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   );
 
   const state = useMemo<ApprovalsState>(
-    () => ({ items, rows, decided, now, loaded, failed, refresh, notices, dismiss }),
-    [items, rows, decided, now, loaded, failed, refresh, notices, dismiss],
+    () => ({ items, rows, decided, leaving, now, loaded, failed, refresh, notices, dismiss }),
+    [items, rows, decided, leaving, now, loaded, failed, refresh, notices, dismiss],
   );
 
   return (
