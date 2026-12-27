@@ -302,16 +302,18 @@ it('shows three personas with the chosen one among them, then all', async () => 
 const setsNothing = (part: HTMLElement) => {
   expect(within(part).queryAllByRole('checkbox')).toEqual([]);
   expect(within(part).queryAllByRole('radio')).toEqual([]);
-  expect(within(part).getAllByRole('button').map((one) => one.textContent)).toEqual(['Make a copy with another voice']);
+  expect(
+    within(part)
+      .getAllByRole('button')
+      .map((one) => one.textContent),
+  ).toEqual(['Make a copy with another voice']);
 };
 
 it('says who answers in one line with a link to the Assistants page and sets nothing there', async () => {
   show(1280);
   const part = await screen.findByRole('region', { name: 'Who answers' });
   const line = part.querySelector('[data-who-line]') as HTMLElement;
-  await waitFor(() =>
-    expect(line.textContent).toBe('For studio, Ada answers. Change who answers under Assistants'),
-  );
+  await waitFor(() => expect(line.textContent).toBe('For studio, Ada answers. Change who answers under Assistants'));
   expect(within(line).getByRole('link').getAttribute('href')).toBe('/roles?role=studio');
   setsNothing(part);
 });

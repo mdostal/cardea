@@ -277,7 +277,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
       (one) => one.role === SLUG,
     );
 
-  // A copy with another voice, then "Swap now".
+  // A copy with another voice; Customize only says who answers and leads to the Assistants page (PANT-3614).
   await page.goBack();
   await page.getByRole('button', { name: 'Make a copy with another voice' }).click();
   await page.getByLabel('Name callers hear').fill('Ada');
@@ -285,26 +285,35 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await page.getByRole('button', { name: 'Save the copy' }).click();
   await page.getByRole('button', { name: 'Approve: Ada' }).click();
   await page.getByRole('heading', { name: 'Customize Ada' }).waitFor();
-  await page.getByRole('radio', { name: /^Ada/ }).check();
+  const who = page.locator('#who');
+  expect(await who.getByRole('radio').count()).toBe(0);
+  expect(await who.getByRole('checkbox').count()).toBe(0);
   await shoot(page, 'who', '#who');
-  await page.getByRole('button', { name: 'Swap now' }).click();
-  await page.getByRole('button', { name: 'Approve: who answers' }).click();
+  await who.getByRole('link', { name: 'Change who answers under Assistants' }).click();
+  await expect.poll(() => new URL(page.url()).search).toBe(`?role=${SLUG}`);
+
+  // The Assistants page puts the copy on the role.
+  const form = page.getByRole('form', { name: /^Assistants for / });
+  await form.getByRole('checkbox', { name: 'Ada', exact: true }).check();
+  await form.locator('.row.wrap', { hasText: 'Ada' }).getByRole('radio', { name: 'The usual one' }).check();
+  await form.getByRole('button', { name: 'Send for approval' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect
     .poll(async () => (await job())?.default_assistant, {
       timeout: 30_000,
       interval: 2000,
     })
     .toBe('ada');
-  step('a copy was made and put on the role');
+  step('a copy was made and put on the role on the Assistants page');
 
-  // Turns by the week.
-  await page.getByRole('checkbox', { name: /Take turns/ }).check();
-  await page.getByRole('checkbox', { name: /^Felix/ }).check();
-  await page.getByRole('button', { name: 'Start taking turns' }).click();
-  await page.getByRole('button', { name: 'Approve: who answers' }).click();
+  // Turns by the week, on the Assistants page too.
+  await form.getByRole('radio', { name: /^Take turns/ }).check();
+  await form.getByRole('button', { name: 'Send for approval' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect
     .poll(async () => (await job())?.mix, { timeout: 30_000, interval: 2000 })
     .toMatchObject({ turn: 'week', keep_per_contact: false });
+  await form.locator('[data-turns]').waitFor();
   step('two assistants take turns, a week each');
 
   expect(phone.h.logged()).not.toContain(OPENAI_KEY);

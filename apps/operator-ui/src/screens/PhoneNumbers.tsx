@@ -17,8 +17,8 @@ import { StatusLine } from '../components/StatusLine';
 import { SETUP_HELPER } from '../setup/setup-helper';
 import { Numbers } from './ChooseNumber';
 import { type Answers, Company, NotAnswering, Restart, readAnswers, readable } from './PhoneLine';
-import { listOf, rolesPath, sharingOf, whoDoes } from './who-answers';
 import { useStep } from './step';
+import { listOf, rolesPath, sharingOf, whoDoes } from './who-answers';
 
 export const NUMBERS_PATH = '/numbers';
 export const NUMBERS_TITLE = 'Phone numbers';
