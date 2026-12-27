@@ -26,6 +26,7 @@ import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
@@ -424,15 +425,15 @@ function GiveCharacter({
             approved.
           </p>
           <ApproveHere id={asked.id} label="character" onApproved={onClose} onRefused={onClose} />
-          <p className="muted">
-            At a terminal on the machine that runs Cardea: <code>cardea approve {asked.id}</code>
-          </p>
+          <p className="muted">It is also on the Approvals page.</p>
         </div>
       ) : !assistant?.stored ? (
-        <p className="muted">
-          This assistant's text is too long to send back from here. Give it a face at a terminal with cardea assistants
-          set.
-        </p>
+        <>
+          <p className="muted">
+            This assistant's text is too long to send back from here, so no page gives it a face yet.
+          </p>
+          <AtATerminal command="cardea assistants set" />
+        </>
       ) : (
         <div className="row">
           <Button disabled={busy || !next || next.show.id === assistant.character} onClick={() => void ask()}>

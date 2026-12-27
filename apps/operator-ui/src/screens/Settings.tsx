@@ -276,7 +276,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
       <>
         <section className="card">
           <h2>Mail threads</h2>
-          <p>No page connects a mail account yet. Approve a waiting "Connect Gmail" on the Approvals page.</p>
+          <p>No page connects a mail account yet. Approve a waiting mail connection on the Approvals page.</p>
           <AtATerminal command={`cardea channels connect ${slug} <adapter> --settings <file>`}>
             <p className="small muted">
               The email section of the channels guide names the adapter and its settings file. Enter secrets only when

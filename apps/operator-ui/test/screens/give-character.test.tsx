@@ -126,7 +126,7 @@ it('S20.72 shows both characters with the meeting name, and confirming asks for 
   expect(
     await within(chooser).findByText('Waiting for approval: Ada keeps Juniper until Robin is approved.'),
   ).toBeTruthy();
-  expect(within(chooser).getByText('cardea approve apr-give-1')).toBeTruthy();
+  expect(within(chooser).getByText(/It is also on the Approvals page\./)).toBeTruthy();
   expect(await within(chooser).findByRole('button', { name: /Approve/ })).toBeTruthy();
   // Nothing changed yet: the card still shows the character Ada wears.
   expect(within(ada).getByText('Face: front-desk')).toBeTruthy();
