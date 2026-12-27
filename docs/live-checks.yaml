@@ -923,3 +923,21 @@ checks:
     evidence: null
     claims:
       - Retell
+  - id: phone-agent-plivo
+    tickets: [PANT-3647]
+    where: docs/phone.md (Hosted voice agents); apps/receptionist/test/e2e/phone-agent-plivo.test.ts (fake Plivo server only)
+    title: A real call to a number answered by a published Plivo voice agent
+    criterion: >-
+      With a real main Plivo account in the US region and a number already in it, `cardea phone-agent publish`
+      creates the agent flow (start, one ai_agent_v2 node, a request to Cardea's ended route, end), publishes it and
+      puts it on the number, or names the agent builder page when it cannot. A real call hears the recording
+      announced, gets free times, asks for one and leaves a message; Cardea records one call, one message, one held
+      booking request and the call's notes. The things Cardea assumes and the fake server cannot prove: the HTTP
+      action and http_request field names, the variables {{run_uuid}}, {{Start.call.from}} and {{parameters}}, the
+      shape of a run's logs, the agent's PLIVO_CX application name, and that an empty app_id takes a number off it.
+      `cardea phone-agent remove` takes the number off and deletes the flow.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Plivo voice agent
