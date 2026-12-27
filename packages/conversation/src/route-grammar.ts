@@ -14,7 +14,7 @@ export interface RouteTemplateShape {
 export const ROUTE_SUFFIX_GRAMMAR = /^[a-z0-9-]{1,32}$/;
 
 /** The most templates one adapter may declare. */
-export const MAX_ROUTE_TEMPLATES = 8;
+export const MAX_ROUTE_TEMPLATES = 12;
 
 const TEMPLATE_KEYS = ['kind', 'method', 'pathSuffix', 'rawBody'];
 

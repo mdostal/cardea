@@ -14,6 +14,7 @@ import { registerDeviceRoute } from './device-route.js';
 import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
+import { registerOperatorPhoneRoute } from './operator-phone-route.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { phonePage } from './phone-page.js';
 import { registerPhoneRoute } from './phone-route.js';
@@ -113,6 +114,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         ...(opts.clock === undefined ? {} : { now: opts.clock }),
       });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
+      registerOperatorPhoneRoute(app, { home: opts.home, policy, services: opts.person.services });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
         ...(opts.bus ? { bus: opts.bus } : {}),

@@ -34,6 +34,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { OperatorCalls } from '../operator-call/service.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PhoneAgentServices } from '../phone-agent/services.js';
@@ -668,6 +669,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** A voice agent another company runs on the receptionist's number (s28-phone-agent). */
   phoneAgent?: PhoneAgentServices;
+  /** The calls to the operator's own phone (PANT-3665); only in the running service. */
+  operatorCalls?: OperatorCalls;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
   /**
