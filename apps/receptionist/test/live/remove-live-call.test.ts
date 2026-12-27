@@ -121,7 +121,8 @@ describe('removing a receptionist that is on a call in the running service', () 
     expect(err).toBe('');
     expect(order.stop(), 'files deleted while the caller was connected').toBe(false);
     // The record of the call was in the file when it was counted for the tombstone and deleted.
-    expect(removed).toMatchObject({ slug: SLUG, counts: { calls: 1 }, callsNotKept: [] });
+    // The new call answered busy is kept as a missed call (PANT-3654), so two were counted.
+    expect(removed).toMatchObject({ slug: SLUG, counts: { calls: 2 }, callsNotKept: [] });
     expect(existsSync(dirOf(p))).toBe(false);
     expect(await stateOf(p, SLUG)).toBeUndefined();
     expectQuietLog(p);
