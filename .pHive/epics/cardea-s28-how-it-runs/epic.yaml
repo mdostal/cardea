@@ -17,6 +17,7 @@ decisions:
 - D41
 - D45
 - D138
+- D139
 done_when: A person can choose, for each receptionist and on the page, who answers the phone, the model, the voice, the
   listening and where it lives, and can plug in a voice agent or a phone system they already have.
 stories:
@@ -34,3 +35,5 @@ stories:
   title: The receptionist keeps its own language when a caller asks for another
 - id: s28-listed-name
   title: The registered name of a caller's number, when somebody turns it on
+- id: s28-phone-agent
+  title: A voice agent another company runs answers the phone, starting with Retell
