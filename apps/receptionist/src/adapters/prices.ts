@@ -60,6 +60,13 @@ export const GEMINI_LIVE_PRICE = Object.freeze({
   minute: 0.023,
 });
 
+/** What xAI charges a minute of a live voice call. */
+export const XAI_LIVE_PRICE = Object.freeze({
+  name: 'xAI',
+  // docs.grok.com/developers/pricing (2026-12-26): "Speech to Speech (grok-voice-3.0)", $0.08 a minute.
+  minute: 0.08,
+});
+
 /** Dollars as the wizard prints them: to the cent from ten cents up, otherwise to a hundredth of a cent. */
 export function usd(value: number): string {
   if (value === 0) return '$0';

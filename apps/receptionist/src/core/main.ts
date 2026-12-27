@@ -47,7 +47,8 @@ import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
-import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import { livekitRuntimeDescriptor, speechKeyOf } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
@@ -1828,7 +1829,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const runtime = made.get(scope)?.runtime;
       if (!runtime) return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
-      if (choice?.adapterId === GEMINI_LIVE_RUNTIME_ID) return 'realtime';
+      if (liveRuntimeKind(choice?.adapterId) !== undefined) return 'realtime';
       if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;

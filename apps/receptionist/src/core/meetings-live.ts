@@ -9,7 +9,8 @@
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
-import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -967,7 +968,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         : {
             async duplex() {
               const resolved = await runtime.resolver.get(slug, 'voice_runtime');
-              if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
+              if (!resolved.ok || liveRuntimeKind(resolved.adapterId) === undefined)
                 throw new Error('Meeting voice runtime unavailable');
               speech = resolved.instance as GeminiLiveRuntime;
               return meetingDuplex(speech, () => clock.now());

@@ -136,7 +136,9 @@ describe('the wizard and the Live pair', () => {
       collectAnswers({ registry: h.mechanism.registry, prompter, answers }),
     );
     expect(prompter.problems).toEqual([]);
-    expect(prompter.shown.join('\n')).not.toContain('is marked unsafe');
+    // The other live voice has no run here, so only it is still marked.
+    const marked = prompter.shown.join('\n').match(/^.*is marked unsafe.*$/gm) ?? [];
+    expect(marked.filter((line) => line.includes('Gemini') || line.includes(GEMINI_LIVE_RUNTIME))).toEqual([]);
     expect(prompter.asked).toContain(`${GEMINI_LIVE_RUNTIME}.model`);
     expect(result.err).toBe('');
   });

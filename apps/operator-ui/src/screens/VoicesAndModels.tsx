@@ -102,6 +102,15 @@ const PIECES: readonly Piece[] = [
         here: false,
       },
       {
+        adapter: 'voice_runtime.xai_live',
+        title: 'xAI live voice',
+        sound: 'xAI’s voices, such as Ara.',
+        speed: 'The quickest to answer, under a second. Plivo lines only.',
+        cost: 'xAI bills about 8 cents a minute.',
+        privacy: 'xAI hears the callers. Cardea checks every word before the caller hears it.',
+        here: false,
+      },
+      {
         adapter: 'voice_runtime.livekit',
         title: 'LiveKit voice',
         sound: 'The voice of its speech provider: OpenAI, or a speech server of your own.',
