@@ -172,7 +172,7 @@ describe('the parts left for later (point 3, f58)', () => {
     const text = browserText(reply);
     expect(text).not.toMatch(/skipped/i);
     expect(reply.review_sections.filter((one) => one.title === CONNECT_SECTION_TITLE)).toHaveLength(1);
-    for (const title of ['Phone', 'Where it runs', 'Calendar and other tools', 'Character']) {
+    for (const title of ['Phone', 'Where it runs', 'Calendar and other tools', 'Face']) {
       expect(reply.review_sections.map((one) => one.title)).not.toContain(title);
     }
     const connect = card(reply, CONNECT_SECTION_TITLE);
@@ -185,7 +185,7 @@ describe('the parts left for later (point 3, f58)', () => {
       ),
       expect.stringMatching(/^Where it runs: .*Press Change beside Memory\.$/),
       expect.stringMatching(/^Calendar and other tools: .*Meeting invitations or Booking calendar\.$/),
-      expect.stringMatching(/^Character: .*Press Connect beside Character\.$/),
+      expect.stringMatching(/^Face: .*Press Connect beside Face\.$/),
     ]);
     // The terminal keeps its own words.
     expect(reply.review.join('\n')).toContain('Skipped for now. To set it up later, in the terminal:');

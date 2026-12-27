@@ -105,7 +105,7 @@ function Finder({ onClose }: { onClose(): void }) {
       ? [
           {
             id: 'voice',
-            title: 'Voice, persona and character',
+            title: 'Voice, manner and face',
             about: 'Settings',
             words: 'customize first words opening line face',
             path: customizeRolePath(slug),

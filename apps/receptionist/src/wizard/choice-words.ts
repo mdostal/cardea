@@ -32,7 +32,7 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose: 'Compares recordings with the notes of a service you already use.',
   },
   character: {
-    name: 'Character',
+    name: 'Face',
     purpose: 'A picture and a voice, made in another tool and brought in here.',
   },
   outreach_check: {

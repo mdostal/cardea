@@ -431,7 +431,7 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
         <section className="card" aria-labelledby="areas-receptionist">
           <h2 id="areas-receptionist">This receptionist</h2>
           <ul>
-            <AreaLink href={customizeRolePath(slug)} title="Voice, persona and character">
+            <AreaLink href={customizeRolePath(slug)} title="Voice, manner and face">
               How it sounds, its first words and its face.
             </AreaLink>
             <AreaLink href={RULES_PATH} title="Your rules">

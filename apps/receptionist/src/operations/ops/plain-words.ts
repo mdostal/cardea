@@ -4,6 +4,7 @@
 import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
 import { readAssistantsIfAny, readShownNames } from '../../assistants/store.js';
 import { parseConnectionKey } from '../../channels/connection.js';
+import { DEFAULT_CHARACTER_ID, receptionistCharacterId, receptionistSlugs } from '../../character/library.js';
 import { ttsAdapterIdForProvider } from '../../character/voice.js';
 import type { ApprovalCheck } from '../types.js';
 
@@ -100,3 +101,33 @@ export function voiceCompany(provider: string): string {
 
 /** A setting's key as words: `booking mode` for `booking.mode`. */
 export const settingWords = (key: string): string => key.replace(/[._]+/g, ' ');
+
+/**
+ * What to call a face of the library in a sentence (PANT-3613): Cardea's plain face, or the face the assistants who
+ * wear it wear, by their names. A face's own name came from its maker, so it is outside text and stays out of
+ * approval sentences, as does its library id; an unread install or a face nobody wears is "a face in the library".
+ */
+export async function faceNames(check: ApprovalCheck | undefined): Promise<(id: string) => string> {
+  const unworn = (id: string) => (id === DEFAULT_CHARACTER_ID ? "Cardea's plain face" : 'a face in the library');
+  if (check === undefined) return unworn;
+  try {
+    const { assistants } = await readAssistantsIfAny(check.home);
+    const worn = new Map(
+      receptionistSlugs(check.home).map((slug) => [slug, receptionistCharacterId(check.home, slug)]),
+    );
+    const desks = (id: string) => [...worn].filter(([, on]) => on === id).map(([slug]) => slug);
+    const nameOfDesk = await receptionistNames(check, [...worn.keys()]);
+    return (id) => {
+      if (id === DEFAULT_CHARACTER_ID) return unworn(id);
+      const names = [
+        ...new Set([
+          ...assistants.filter((one) => one.character === id).map((one) => nameInText(one.name)),
+          ...desks(id).map(nameOfDesk),
+        ]),
+      ].sort();
+      return names.length === 0 ? unworn(id) : `the face ${listed(names)} ${names.length === 1 ? 'wears' : 'wear'}`;
+    };
+  } catch {
+    return unworn;
+  }
+}

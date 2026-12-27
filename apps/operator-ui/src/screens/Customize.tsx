@@ -44,9 +44,9 @@ interface Loaded {
 
 const PARTS: readonly (readonly [CustomizePart, string])[] = [
   ['voice', 'Voice'],
-  ['persona', 'Persona'],
+  ['persona', 'Manner'],
   ['words', 'First words'],
-  ['character', 'Character'],
+  ['character', 'Face'],
   ['thinking', 'How it thinks'],
   ['who', 'Who answers'],
 ];

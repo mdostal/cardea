@@ -99,7 +99,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   // A new install draws every assistant as its picture: Talk shows the still, not the model.
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
   const resting = page.locator('.talk-rest .character-panel');
-  await resting.getByAltText('Character idle').waitFor();
+  await resting.getByAltText('Face idle').waitFor();
   expect(await resting.getAttribute('data-face')).toBe('picture');
   expect(await resting.locator('canvas').count()).toBe(0);
 
@@ -107,7 +107,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/characters/${SLUG}`);
   const faces = page.getByRole('region', { name: 'Face' });
   expect(await faces.getByRole('radio', { name: '2D' }).isDisabled()).toBe(true);
-  await faces.getByText(/unavailable: the character has no layered 2D art/).waitFor();
+  await faces.getByText(/unavailable: the face has no layered 2D art/).waitFor();
   // The controlled radio changes only after the server saves the choice.
   const model = faces.getByRole('radio', { name: '3D' });
   await model.click();

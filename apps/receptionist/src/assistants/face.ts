@@ -38,7 +38,7 @@ export function faceOptions(
 }
 
 function noFiles(character: object | null, what: string): string {
-  return character === null ? 'the assistant wears no character' : `the character ${what}`;
+  return character === null ? 'the assistant wears no face' : `the face ${what}`;
 }
 
 /** The faces to try for `chosen`, best first, each one the character has files for; the last is the picture. */

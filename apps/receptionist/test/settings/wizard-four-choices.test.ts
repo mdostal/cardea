@@ -32,7 +32,7 @@ it('S11.04 offers a skip prompt for each numbered choice after the assistants an
     'Phone',
     'Where it runs',
     'Calendar and other tools',
-    'Character',
+    'Face',
   ]);
   expect(labels).toEqual(Array(5).fill('skip for now'));
 });

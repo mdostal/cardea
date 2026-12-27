@@ -215,7 +215,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   step('the second provider took its key on the page, and its voice was heard and chosen');
 
   // A persona, the name it suggests, and the character that comes with Cardea.
-  await page.getByRole('button', { name: /^Show all \d+ personas/ }).click();
+  await page.getByRole('button', { name: /^Show all \d+ manners/ }).click();
   await page.getByRole('button', { name: 'Play Dry wit' }).click();
   await expect.poll(() => said.at(-1)?.text).toContain('actually picks up the phone');
   expect(await page.getByText('did not answer with audio').count()).toBe(0);

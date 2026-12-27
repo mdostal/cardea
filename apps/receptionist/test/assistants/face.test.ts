@@ -81,15 +81,15 @@ describe('what each face needs', () => {
     const plain = readInstalledCharacter((await studio()).home, 'studio');
     expect(faceOptions(plain)).toEqual([
       { face: 'picture', available: true },
-      { face: '2d', available: false, reason: 'the character has no layered 2D art' },
-      { face: '3d', available: false, reason: 'the character has no 3D model' },
+      { face: '2d', available: false, reason: 'the face has no layered 2D art' },
+      { face: '3d', available: false, reason: 'the face has no 3D model' },
     ]);
     const full = readInstalledCharacter((await studio({ layers: true, model: true })).home, 'studio');
     expect(faceOptions(full).every((o) => o.available)).toBe(true);
     expect(faceOptions(null)[2]).toEqual({
       face: '3d',
       available: false,
-      reason: 'the assistant wears no character',
+      reason: 'the assistant wears no face',
     });
   });
 
@@ -119,7 +119,7 @@ describe('choosing a face', () => {
     await writeFace(h.home, 'studio', '2d');
     const refused = writeFace(h.home, 'studio', '3d');
     await expect(refused).rejects.toThrow(AssistantsError);
-    await expect(refused).rejects.toThrow('studio cannot use the 3d face: the character has no 3D model.');
+    await expect(refused).rejects.toThrow('studio cannot use the 3d face: the face has no 3D model.');
     expect(await readFace(h.home, 'studio')).toBe('2d');
     await expect(writeFace(h.home, 'nobody', 'picture')).rejects.toThrow('There is no assistant nobody.');
   });
@@ -140,7 +140,7 @@ describe('choosing a face', () => {
       face_drawn: '3d',
       faces: [
         { face: 'picture', available: true, reason: null },
-        { face: '2d', available: false, reason: 'the character has no layered 2D art' },
+        { face: '2d', available: false, reason: 'the face has no layered 2D art' },
         { face: '3d', available: true, reason: null },
       ],
     });
@@ -234,7 +234,7 @@ describe('the meeting camera', () => {
     const fell = loadMeetCamera(home, 'studio', '3d', (r) => reasons.push(r), {});
     expect(fell?.liveFace).toBeUndefined();
     expect(fell?.layers?.body).toBeDefined();
-    expect(reasons).toEqual(['the character has no 3D model']);
+    expect(reasons).toEqual(['the face has no 3D model']);
   });
 
   it("follows the assistant's choice unless meet_camera forces the 3D face", () => {

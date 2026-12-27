@@ -123,11 +123,11 @@ export const SETUP_CHOICES = [
   },
   {
     id: CHARACTER_CAPABILITY,
-    title: 'Character',
+    title: 'Face',
     capability: CHARACTER_CAPABILITY,
     // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
     // did not know why a phone receptionist would have one).
-    help: 'A character gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
+    help: 'A face gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -447,7 +447,7 @@ const browserConnect: Record<SetupChoice, string> = {
   where: 'runs it on this computer and keeps its memory here until you change it. Press Change beside Memory',
   integrations:
     'lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar',
-  character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Character',
+  character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Face',
 };
 
 export type ReviewSurface = 'terminal' | 'browser';

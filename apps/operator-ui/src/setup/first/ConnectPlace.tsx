@@ -120,7 +120,7 @@ export function ConnectPlace() {
       {state.slug ? (
         <details className="card first-customize">
           <summary>
-            <strong>Customize it</strong> <span className="small muted">Optional: its voice, persona and face</span>
+            <strong>Customize it</strong> <span className="small muted">Optional: its voice, manner and face</span>
           </summary>
           <CustomizeParts slug={state.slug} />
         </details>

@@ -136,7 +136,7 @@ describe('PANT-3535 starter gallery', () => {
 
     const imported = await json('character', 'import', '--catalogue', 'still-one');
     expect(prompts.at(-1)).toBe(
-      'Bring in "Still One" from https://maker.example.com/still-one into the character library. Licence: CC BY 4.0; commercial use allowed; changes allowed; redistribution allowed; credit required (https://maker.example.com/licence). Credit, kept with it: Still One by Example Maker (CC BY 4.0).',
+      'Bring in "Still One" from https://maker.example.com/still-one into the face library. Licence: CC BY 4.0; commercial use allowed; changes allowed; redistribution allowed; credit required (https://maker.example.com/licence). Credit, kept with it: Still One by Example Maker (CC BY 4.0).',
     );
     expect(imported).toMatchObject({
       receptionist: null,

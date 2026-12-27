@@ -263,7 +263,7 @@ export function SetupChat() {
                     <UntrustedText
                       text={line.text}
                       source="assistant"
-                      label="Setup assistant"
+                      label="Cardea"
                       truncated={line.truncated}
                     />
                   )}
