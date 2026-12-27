@@ -130,6 +130,25 @@ export function signInHere(input: { installed?: boolean }, doFetch?: typeof fetc
   return postSignIn({ this_computer: true, ...(input.installed === true ? { installed: true } : {}) }, doFetch);
 }
 
+/** How long the page waits for `completeHere` before it opens anyway. */
+const HERE_WAIT_MS = 1500;
+
+/**
+ * On the computer Cardea runs on, brings a session from before a receptionist was made up to date (PANT-3650), so
+ * nothing is refused that a new sign-in would allow. It never fails: the page then opens as it was.
+ */
+export async function completeHere(token: string, doFetch: typeof fetch = (...args) => fetch(...args)): Promise<void> {
+  await doFetch('/api/v1/ui/here', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: '{}',
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(HERE_WAIT_MS),
+  }).catch(() => undefined);
+}
+
 /**
  * Exchanges a pairing code for a token. The code goes in the JSON body only; the request carries no
  * cookie and no referrer, and the answer's message is the server's fixed text.

@@ -42,7 +42,7 @@ export interface EventStreamOptions {
   onUnauthorized?(): void;
   base?: string;
   fetch?: typeof fetch;
-  /** Milliseconds before reconnecting after the connection drops. */
+  /** Milliseconds before reconnecting after the connection drops; each refusal in a row doubles it, up to a minute. */
   retryMs?: number;
 }
 
@@ -51,6 +51,7 @@ export interface EventStreamHandle {
 }
 
 const LAST_EVENT_ID = 'last-event-id';
+const MAX_RETRY_MS = 60_000;
 
 class Fatal extends Error {}
 
@@ -93,6 +94,7 @@ export function openEventStream(options: EventStreamOptions): EventStreamHandle 
 
   let lastSeq = options.lastSeq;
   let closed = false;
+  let refused = 0;
   let controller: AbortController | null = null;
 
   function connect() {
@@ -123,7 +125,11 @@ export function openEventStream(options: EventStreamOptions): EventStreamHandle 
           options.onUnauthorized?.();
           throw new Fatal('unauthorized');
         }
-        if (!response.ok) throw new Error(`stream answered ${response.status}`);
+        if (!response.ok) {
+          refused += 1;
+          throw new Error(`stream answered ${response.status}`);
+        }
+        refused = 0;
       },
       onmessage(message) {
         if (message.event === 'reset') {
@@ -143,7 +149,7 @@ export function openEventStream(options: EventStreamOptions): EventStreamHandle 
       },
       onerror(error) {
         if (error instanceof Fatal) throw error;
-        return retryMs;
+        return Math.min(retryMs * 2 ** Math.max(0, refused - 1), Math.max(retryMs, MAX_RETRY_MS));
       },
     })
       .catch(() => {

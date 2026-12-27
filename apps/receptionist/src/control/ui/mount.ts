@@ -97,12 +97,15 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         allowedHosts: allowedHostsFrom(opts.env),
         ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
       };
+      const everyone = async () =>
+        (await opts.person.services.listReceptionists(opts.home)).map((one) => String(one.slug));
       registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
       registerFollowUp(app, { home: opts.home, policy, ...opts.person });
       registerDeviceRoute(app, {
         home: opts.home,
         policy,
         thisComputer: (request) => isThisComputer(request, opts.env),
+        receptionists: everyone,
         address: () => phonePage(opts.home, opts.person.services),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });
@@ -137,8 +140,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         policy,
         audit: opts.audit,
         thisComputer: (request) => isThisComputer(request, opts.env),
-        receptionists: async () =>
-          (await opts.person.services.listReceptionists(opts.home)).map((one) => String(one.slug)),
+        receptionists: everyone,
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });
     },

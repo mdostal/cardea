@@ -28,7 +28,7 @@ import { z } from 'zod';
 import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
-import { createOperatorToken, readOperatorToken } from '../home/token.js';
+import { createOperatorToken, extendWholeInstall, readOperatorToken } from '../home/token.js';
 import { createIntakeStore, type IntakeStore } from '../intake/store.js';
 import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
@@ -43,6 +43,7 @@ import type {
 import { improveStore } from '../settings/improve-store.js';
 import type { TypeId } from '../settings/schema.js';
 import { type SeedChoices, seedSettings } from '../settings/service.js';
+import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
 import {
   createReceptionistDatabase,
   RECEPTIONIST_APPLICATION_ID,
@@ -786,7 +787,11 @@ export async function createReceptionist(
     try {
       const cleaned = await removeLeftovers(registry, home);
       if (!cleaned.ok) return cleaned;
-      return await createIn(registry, home, input, faults, opts);
+      const before = (await registry.listReceptionists()).map(({ slug }) => slug);
+      const result = await createIn(registry, home, input, faults, opts);
+      // A browser that reached every receptionist goes on reaching every one (PANT-3650).
+      if (result.ok) extendWholeInstall(home, before, input.slug, SETUP_HELPER_SLUG);
+      return result;
     } finally {
       await registry.close();
     }
