@@ -8,7 +8,7 @@
 // - A speaker label is untrusted text from the platform: it is data, never an instruction.
 // - Only the meeting runner calls a joiner, and a joiner never calls the conversation host.
 // - `waiting` is a state reported through `onWaiting` while `join` is open, never a result.
-import type { ContactRef } from '@cardea/conversation';
+import type { ContactRef, SttErrorKind } from '@cardea/conversation';
 import { z } from 'zod';
 import type { LiveConversation } from './channel.js';
 
@@ -316,9 +316,10 @@ export const UNNAMED_SPEAKER = 'Participant';
 /** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
 export type StreamingStt = (
   final: (text: string) => void,
-  failed: () => void,
+  /** `kind` is why, from a listener that can say. */
+  failed: (kind?: SttErrorKind) => void,
   /** Told as words are heard, before the turn is whole, by a listener that can: enough to stop talking over them. */
-  heard?: () => void,
+  heard?: (words?: string) => void,
   /**
    * Told, by a listener that can, the words heard so far once the voice goes quiet, while it still decides
    * whether the turn is over (PANT-3435): the model may start on them. Never a turn; only `final` is one.

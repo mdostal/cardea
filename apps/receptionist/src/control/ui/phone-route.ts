@@ -15,6 +15,14 @@
 import { Secret } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { LLM_KEY_SECRET } from '../../adapters/llm/descriptor-common.js';
+import { googleStt } from '../../adapters/stt/google.js';
+import {
+  GOOGLE_SPEECH_MODELS,
+  GOOGLE_SPEECH_VOICES,
+  GOOGLE_TTS_REUSE_FIELD,
+  TTS_GOOGLE_ID,
+} from '../../adapters/tts/google.js';
 import { roleAudienceOf } from '../../assistants/audience.js';
 import { NUMBERS_SEARCH_CAP, type NumberOffer, type NumberPrice, NumbersError } from '../../contracts/numbers.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -45,7 +53,9 @@ const SHOWN_MS = 10 * 60_000;
 const SHOWN_MOST = 1000;
 const DEFAULT_COUNTRY = 'US';
 
-/** The key of the speech service a Plivo line hears and speaks with, kept by the channel. */
+/** The model whose key also hears and speaks a Plivo line (PANT-3672), so no other account is needed. */
+const GOOGLE_MODEL = 'llm.google';
+/** The key of the speech service a Plivo line uses without one, kept by the channel. */
 const SPEECH_KEY = 'DEEPGRAM_API_KEY';
 const SPEECH_ADAPTER = 'stt.deepgram';
 
@@ -54,7 +64,7 @@ const COMPANIES = [
   {
     id: 'plivo',
     title: 'Plivo',
-    about: 'Lower prices. It also needs a Deepgram account, which does the listening and speaking.',
+    about: 'Lower prices.',
     numbers: 'numbers.plivo',
     channel: 'channel.phone-plivo',
     ownSpeech: false,
@@ -156,7 +166,8 @@ interface Line {
   numbers: string | null;
   channel: string | null;
   runtime: string | null;
-  hears: boolean;
+  stt: string | null;
+  tts: string | null;
   number: string | undefined;
 }
 
@@ -177,7 +188,8 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       numbers: adapters[NUMBERS_CAPABILITY]?.id ?? null,
       channel: adapters[CHANNEL_CAPABILITY]?.id ?? null,
       runtime: adapters[VOICE_RUNTIME_CAPABILITY]?.id ?? null,
-      hears: Boolean(adapters.stt) && Boolean(adapters.tts),
+      stt: adapters.stt?.id ?? null,
+      tts: adapters.tts?.id ?? null,
       number: typeof stored?.e164 === 'string' && typeof stored.numberId === 'string' ? stored.e164 : undefined,
     };
   }
@@ -185,19 +197,40 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
   const held = async (slug: Slug, adapterId: string, name: string) =>
     (await services.wizard?.secretPresent(home, { slug, adapterId, name })) === true;
 
-  /** True when a line of `company` would have nothing to hear and speak with: its speech key is asked too. */
-  async function needsSpeech(slug: Slug, line: Line, company: Company): Promise<boolean> {
-    if (company.ownSpeech || line.hears) return false;
-    if (line.runtime !== null && line.runtime !== PHONE_PATH_ADAPTERS.voice_runtime) return false;
-    return !(await held(slug, company.channel, SPEECH_KEY));
+  /** What a line of `company` still needs to hear and speak: nothing, the Google key it has, or a Deepgram key. */
+  async function needsSpeech(slug: Slug, line: Line, company: Company): Promise<'google' | 'deepgram' | undefined> {
+    if (company.ownSpeech || (line.stt !== null && line.tts !== null)) return undefined;
+    if (line.runtime !== null && line.runtime !== PHONE_PATH_ADAPTERS.voice_runtime) return undefined;
+    if (await held(slug, company.channel, SPEECH_KEY)) return undefined;
+    return (await held(slug, GOOGLE_MODEL, LLM_KEY_SECRET)) ? 'google' : 'deepgram';
+  }
+
+  /** True when this company is connected with its keys: they are not asked again. */
+  const keysHere = async (slug: Slug, line: Line, company: Company): Promise<boolean> =>
+    line.numbers === company.numbers && line.channel === company.channel && !(await keysMissing(slug, line));
+
+  /** True when the company is connected and its keys are here, but nobody would hear or answer a call yet. */
+  const isUnfinished = async (slug: Slug, line: Line, company: Company): Promise<boolean> =>
+    (await keysHere(slug, line, company)) &&
+    (line.runtime === null || (await needsSpeech(slug, line, company)) !== undefined);
+
+  /** What to know before choosing a company: for Plivo also who hears the calls and speaks the answers. */
+  async function aboutOf(slug: Slug, line: Line, company: Company): Promise<string> {
+    const speech = await needsSpeech(slug, line, company);
+    if (speech === undefined) return company.about;
+    if (speech === 'deepgram') {
+      return `${company.about} It also needs a Deepgram account, which does the listening and speaking.`;
+    }
+    const does = [line.stt === null ? 'hears the calls' : '', line.tts === null ? 'speaks the answers' : ''];
+    return `${company.about} Google ${does.filter(Boolean).join(' and ')}, with the Google key you gave already.`;
   }
 
   async function keysOf(slug: Slug, line: Line, company: Company): Promise<KeyField[]> {
     const registry = services.wizard?.registry;
     const adapter = registry?.get(company.numbers);
     if (registry === undefined || adapter === undefined) return [];
-    const fields = keyFieldsOf(adapter);
-    if (await needsSpeech(slug, line, company)) {
+    const fields = (await keysHere(slug, line, company)) ? [] : keyFieldsOf(adapter);
+    if ((await needsSpeech(slug, line, company)) === 'deepgram') {
       const speech = registry.get(SPEECH_ADAPTER);
       const box = speech === undefined ? undefined : keyFieldsOf(speech)[0];
       fields.push({
@@ -231,7 +264,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     const known = COMPANIES.find((one) => one.numbers === line.numbers);
     const connected =
       line.numbers !== null && line.channel?.startsWith('channel.phone-') === true && !(await keysMissing(slug, line));
-    const speech = known !== undefined && (await needsSpeech(slug, line, known));
+    const unfinished = known !== undefined && (await isUnfinished(slug, line, known));
     const asked = await phone.asked(home, slug);
     const running = runningService(home);
     const mine = (await lines(home)).filter((one) => one.target === slug);
@@ -247,9 +280,10 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     return {
       inside,
       company: known?.title ?? title ?? null,
-      connected: connected && !speech,
+      connected: connected && !unfinished,
+      unfinished,
       number: number ?? null,
-      ready: number !== undefined && problem === null && asked?.status !== 'pending' && !restart,
+      ready: number !== undefined && !unfinished && problem === null && asked?.status !== 'pending' && !restart,
       restart_needed: restart,
       can_restart: restart && (await phone.canRestart()),
       problem: number === undefined ? null : problem,
@@ -257,7 +291,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
         COMPANIES.filter((one) => registry?.get(one.numbers) && registry.get(one.channel)).map(async (one) => ({
           id: one.id,
           title: one.title,
-          about: one.about,
+          about: await aboutOf(slug, line, one),
           cost: registry?.get(one.numbers)?.guide?.cost ?? null,
           keys: await keysOf(slug, line, one),
         })),
@@ -282,20 +316,26 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     by: ChangeBy,
   ): Promise<void> {
     const line = await lineOf(slug);
-    if (line.number !== undefined) throw new PhoneRefusal(`This assistant already has the number ${line.number}.`);
+    // Connected before, and no key typed again: only what hears and speaks the calls is added.
+    const finishing =
+      (await isUnfinished(slug, line, company)) && Object.keys(keys).every((name) => name === SPEECH_KEY);
+    if (line.number !== undefined && !finishing) {
+      throw new PhoneRefusal(`This assistant already has the number ${line.number}.`);
+    }
     if (line.channel !== null && !line.channel.startsWith('channel.phone-')) {
       throw new PhoneRefusal('Calls are connected another way for this assistant. Change that under Settings first.');
     }
     if (company.ownSpeech && line.runtime !== null && line.runtime !== PHONE_PATH_ADAPTERS.voice_runtime) {
       throw new PhoneRefusal(`The voice this assistant uses does not work with ${company.title}. Choose Plivo.`);
     }
-    const asked = await keysOf(slug, line, company);
+    const hearing = await needsSpeech(slug, line, company);
+    const asked = await keysOf(slug, finishing ? line : { ...line, numbers: null }, company);
     const unknown = Object.keys(keys).find((name) => !asked.some((field) => field.name === name));
     if (unknown !== undefined) throw new PhoneRefusal(`${company.title} takes no key named ${unknown}.`);
     const missing = asked.find((field) => field.required && keys[field.name] === undefined);
     if (missing !== undefined) throw new PhoneRefusal(`Type the ${missing.label} first.`);
     const { [SPEECH_KEY]: speech, ...account } = keys;
-    await checkKeys(company.numbers, account);
+    if (!finishing) await checkKeys(company.numbers, account);
     if (speech !== undefined) {
       const listener = services.wizard?.registry.get(SPEECH_ADAPTER);
       const name = listener === undefined ? undefined : keyFieldsOf(listener)[0]?.name;
@@ -317,12 +357,26 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       if (!result.ok) throw new PhoneRefusal(result.reason);
     };
     if (line.runtime === null) await apply(VOICE_RUNTIME_CAPABILITY, String(PHONE_PATH_ADAPTERS.voice_runtime));
-    await apply(NUMBERS_CAPABILITY, company.numbers, {
-      [adapterFieldKey(company.numbers, NUMBER_CHOICE_FIELD)]: 'skip',
-    });
-    await apply(CHANNEL_CAPABILITY, company.channel, {
-      [adapterFieldKey(company.channel, 'same_account_as_number')]: true,
-    });
+    if (!finishing) {
+      await apply(NUMBERS_CAPABILITY, company.numbers, {
+        [adapterFieldKey(company.numbers, NUMBER_CHOICE_FIELD)]: 'skip',
+      });
+      await apply(CHANNEL_CAPABILITY, company.channel, {
+        [adapterFieldKey(company.channel, 'same_account_as_number')]: true,
+      });
+    }
+    if (hearing === 'google') {
+      if (line.stt === null) {
+        await apply('stt', googleStt.id, { [adapterFieldKey(googleStt.id, GOOGLE_TTS_REUSE_FIELD)]: true });
+      }
+      if (line.tts === null) {
+        await apply('tts', TTS_GOOGLE_ID, {
+          [adapterFieldKey(TTS_GOOGLE_ID, 'model')]: GOOGLE_SPEECH_MODELS[0],
+          [adapterFieldKey(TTS_GOOGLE_ID, 'voice')]: GOOGLE_SPEECH_VOICES[0],
+          [adapterFieldKey(TTS_GOOGLE_ID, GOOGLE_TTS_REUSE_FIELD)]: true,
+        });
+      }
+    }
     if (speech !== undefined) await deps.saveKeys(home, slug, company.channel, new Map([[SPEECH_KEY, speech]]));
   }
 

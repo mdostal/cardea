@@ -16,6 +16,7 @@ import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/ph
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
 import type { CallOwners } from '../adapters/channel/phone-twilio/owners.js';
+import { googleStt } from '../adapters/stt/google.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import {
   CARRIER_SPEECH_RUNTIME_ID,
@@ -140,7 +141,8 @@ async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>
 
 /**
  * Who listens and who speaks on a phone call, for its usage record (PANT-2889). Twilio's carrier speech
- * does both on the carrier. On a Plivo line Deepgram listens through the channel, and the receptionist's
+ * does both on the carrier. On a Plivo line Google listens when `stt.google` is set (PANT-3672), otherwise
+ * Deepgram through the channel; and the receptionist's
  * TTS voice speaks when it gives WAV, otherwise the channel's Deepgram voice; Gemini Live hears the
  * caller itself and leaves only its fixed lines to that voice. Asked per call, as the channel chooses
  * its voice per call. The LiveKit worker handles both speech directions itself.
@@ -153,13 +155,17 @@ export async function phoneSpeechAdapters(
   if (channelId === PHONE_TWILIO_ID) return { stt: channelId, tts: channelId };
   if (runtimeId === LIVEKIT_RUNTIME_ID) return { stt: runtimeId, tts: runtimeId };
   let tts = channelId;
+  let stt = channelId;
   try {
     const voice = await deps.runtime.resolver.get(deps.slug, 'tts');
     if (voice.ok && (voice.instance as TtsAdapter).formats.includes('wav')) tts = voice.adapterId;
   } catch {
     // The channel's own speech speaks then.
   }
-  return liveRuntimeKind(runtimeId) !== undefined ? { tts } : { stt: channelId, tts };
+  if (liveRuntimeKind(runtimeId) !== undefined) return { tts };
+  const ears = await deps.runtime.resolver.get(deps.slug, 'stt').catch(() => undefined);
+  if (ears?.ok && ears.adapterId === googleStt.id) stt = googleStt.id;
+  return { stt, tts };
 }
 
 export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>, slug: Slug, channelId: string) {

@@ -10,7 +10,8 @@ import { adapterListening } from './listening.js';
 
 export interface Speech {
   listen(
-    receive: (text: string, last: boolean) => void,
+    /** `quiet`: with `last` false, the words so far once the voice went quiet. */
+    receive: (text: string, last: boolean, quiet?: boolean) => void,
     fail: () => void,
   ): { audio(bytes: Buffer): void; close(): void };
   /** One part of a line as 8 kHz mono mu-law. */
@@ -156,7 +157,7 @@ export function mediaBridge(
         bedUntil = 0;
       });
   };
-  const listener = speech.listen((voicePrompt, last) => {
+  const listener = speech.listen((voicePrompt, last, quiet) => {
     if (closing) return;
     if (interruptible && queued > 0) {
       generation++;
@@ -167,7 +168,7 @@ export function mediaBridge(
       completed?.();
       deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
     }
-    deliver(JSON.stringify({ type: 'prompt', voicePrompt, last }));
+    deliver(JSON.stringify({ type: 'prompt', voicePrompt, last, ...(quiet && !last ? { quiet } : {}) }));
   }, fail);
   socket.onClose(() => {
     stopBed(false);
