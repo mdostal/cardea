@@ -102,6 +102,8 @@ export function callPathOf(call: Pick<StoredCall, 'channelId' | 'runtimeId' | 'm
   // A meeting joined by its dial-in number runs on the phone channel and is a meeting all the same.
   if (call.meetingId !== null) return 'meeting';
   if (call.channelId.startsWith('channel.phone-')) return 'phone';
+  // A call another company's voice agent answered on the receptionist's number (s28-phone-agent).
+  if (call.channelId.startsWith('phone_agent.')) return 'phone';
   if (call.channelId === 'channel.console') return 'terminal';
   if (call.channelId === 'channel.local' && call.runtimeId !== 'text') return 'browser_voice';
   return null;

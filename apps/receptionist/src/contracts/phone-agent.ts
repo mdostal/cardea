@@ -170,6 +170,8 @@ export interface PhoneAgentInstance extends PhoneAgentAdapter {
   setup(): string;
   /** The `ask` and `ended` handlers; present only in the running service. */
   readonly routeHandlers?: { readonly http?: Readonly<Record<string, PublicHttpHandler>> };
+  /** Lets go of what the handlers hold, when the resolver replaces or drops the instance. */
+  dispose?(): Promise<void>;
 }
 
 /** Whether an adapter instance is a phone agent. */

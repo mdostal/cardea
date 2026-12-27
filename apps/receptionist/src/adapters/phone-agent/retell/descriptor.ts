@@ -31,11 +31,14 @@ export const RETELL_ROUTES: readonly RouteTemplate[] = Object.freeze([
   { kind: 'http', method: 'POST', pathSuffix: PHONE_AGENT_ENDED_ROUTE, rawBody: true },
 ] as const);
 
-/** Builds the `ask` and `ended` handlers for one receptionist's adapter, in the running service. */
+/**
+ * Builds the `ask` and `ended` handlers for one receptionist's adapter, in the running service, and what lets go of
+ * what they hold when the instance is replaced.
+ */
 export type PhoneAgentWire = (
   scope: Scope,
   adapter: PhoneAgentAdapter,
-) => Promise<Readonly<Record<string, PublicHttpHandler>>>;
+) => Promise<{ readonly handlers: Readonly<Record<string, PublicHttpHandler>>; dispose?(): Promise<void> }>;
 
 export interface RetellOptions {
   /** Test seam. Production leaves it unset. */
@@ -112,7 +115,7 @@ export function retellDescriptor(
       const parsed = RetellSettingsSchema.parse(settings ?? {});
       const apiKey = await scope.secrets.get(RETELL_API_KEY);
       const adapter = createRetellAdapter({ baseUrl: parsed.base_url, apiKey, fetchImpl: opts.fetchImpl });
-      const http = wire === undefined ? undefined : await wire(scope, adapter);
+      const wired = wire === undefined ? undefined : await wire(scope, adapter);
       return {
         ...adapter,
         options: {
@@ -123,7 +126,8 @@ export function retellDescriptor(
         },
         price: RETELL_PRICE,
         setup: () => RETELL_SETUP,
-        ...(http === undefined ? {} : { routeHandlers: { http } }),
+        ...(wired === undefined ? {} : { routeHandlers: { http: wired.handlers } }),
+        ...(wired?.dispose === undefined ? {} : { dispose: wired.dispose }),
       };
     },
   };
