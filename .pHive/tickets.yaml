@@ -431,6 +431,3 @@ tickets:
   PANT-3556:
     kind: plan
     why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
-  PANT-3557:
-    kind: fix
-    why: "The Knowledge page says when shared facts are only kept, and one approval that names each change switches answering on; proved by apps/receptionist/test/knowledge/facts.test.ts and apps/operator-ui/test/screens/knowledge.test.tsx."
