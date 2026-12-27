@@ -24,7 +24,7 @@ import {
 } from '../operator-call/run.js';
 import { createOperatorCalls, type OperatorCallDeps, type OperatorCalls } from '../operator-call/service.js';
 import { lines, type PhoneEntry } from '../phone/lines.js';
-import { PUBLIC_BASE_URL_KEY, readInstallSetting } from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf } from '../phone/stored.js';
 import { publicRoutePath } from '../public/route-grammar.js';
 import { bookingOf } from '../settings/schema.js';
 import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
@@ -63,6 +63,33 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
     return [...ready.filter((_, i) => inside[i]), ...ready.filter((_, i) => !inside[i])];
   };
 
+  /** The line a role calls from: the one it answers, otherwise the first. */
+  const lineOf = (own: readonly PhoneEntry[], role: string | undefined) =>
+    own.find((one) => one.target === role) ?? own[0];
+  const accountOf = async (role: string) =>
+    lineOf(
+      (await lines(home)).filter((one) => one.channel === PLIVO),
+      role,
+    )?.account;
+
+  /** The role's listener, or without one the listener of the number it calls from, as on any call (PANT-3689). */
+  async function listenerOf(role: string): Promise<{ chosen: boolean; stt?: SttAdapter }> {
+    const runtime = deps.runtime();
+    const from = await speechRoleOf(runtime, role, await accountOf(role), 'stt');
+    if (!(await runtime.choose(from, 'stt'))) return { chosen: false };
+    const stt = await instanceOf<SttAdapter>(runtime.resolver.get(from, 'stt'));
+    return stt === undefined ? { chosen: true } : { chosen: true, stt };
+  }
+
+  /** The role's voice, or without one the voice of the number it calls from. */
+  async function voiceOf(role: string): Promise<TtsAdapter | undefined> {
+    const runtime = deps.runtime();
+    const own = await instanceOf<TtsAdapter>(runtime.speech(role));
+    if (own !== undefined) return own;
+    const from = await speechRoleOf(runtime, role, await accountOf(role), 'tts');
+    return from === role ? undefined : instanceOf<TtsAdapter>(runtime.resolver.get(from, 'tts'));
+  }
+
   /** What this role lacks to hold the call by listener, model and voice, in plain words. */
   async function lacks(role: string, line: PhoneEntry): Promise<string | undefined> {
     const runtime = deps.runtime();
@@ -70,11 +97,12 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
     const key = await runtime.access.secretsFor(line.account, plivo).get(SPEECH_KEY);
     const missing: string[] = [];
     if ((await instanceOf(runtime.resolver.get(role, 'llm'))) === undefined) missing.push('a model');
-    if (await runtime.choose(role, 'stt')) {
-      const stt = await instanceOf<SttAdapter>(runtime.resolver.get(role, 'stt'));
+    const listener = await listenerOf(role);
+    if (listener.chosen) {
+      const { stt } = listener;
       if (stt === undefined || !hearsPhone(stt)) missing.push('a listener (speech to text) that hears a phone line');
     } else if (key === undefined) missing.push('a listener (speech to text)');
-    const tts = await instanceOf<TtsAdapter>(runtime.speech(role));
+    const tts = await voiceOf(role);
     if (key === undefined && (tts === undefined || !speaksOnPhone(tts))) missing.push('a voice (text to speech)');
     return missing.length === 0
       ? undefined
@@ -90,7 +118,7 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
     if (own.length === 0) return { missing: 'Connect a Plivo number first. Cardea calls you from it.' };
     const inside = able[0] !== undefined && (await roleAudienceOf(home, able[0])) === 'inside' ? able[0] : undefined;
     const holder = role ?? inside ?? own[0]?.target ?? undefined;
-    const line = own.find((one) => one.target === holder) ?? own[0];
+    const line = lineOf(own, holder);
     if (holder === undefined || line === undefined) return { missing: 'No receptionist is ready to call you.' };
     const base = (await readInstallSetting(home, PUBLIC_BASE_URL_KEY))?.replace(/\/+$/, '');
     if (!base?.startsWith('https://'))
@@ -177,12 +205,11 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
         runtime: speech,
         // Read when the talk starts, as on any call; without one the line's own speech hears and speaks.
         stt: async () => {
-          if (!(await runtime.choose(role, 'stt'))) return undefined;
-          const stt = await instanceOf<SttAdapter>(runtime.resolver.get(role, 'stt'));
-          if (stt === undefined) throw new Error('stt unavailable');
+          const { chosen, stt } = await listenerOf(role);
+          if (chosen && stt === undefined) throw new Error('stt unavailable');
           return stt;
         },
-        tts: () => instanceOf<TtsAdapter>(runtime.speech(role)),
+        tts: () => voiceOf(role),
         async close() {
           await speech.dispose();
           await receptionist.close();

@@ -39,9 +39,9 @@ it('sends a new address again until Plivo finds it', async () => {
   expect(linked).toEqual([{ app_id: '123' }]);
 });
 
-it('gives up after the pauses and says why', async () => {
+it('after the pauses says that it is tried again', async () => {
   const { numbers, made } = plivo([UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]);
-  await expect(numbers.bind(NUMBER, { voiceUrl: VOICE })).rejects.toThrow('Must be a valid url');
+  await expect(numbers.bind(NUMBER, { voiceUrl: VOICE })).rejects.toThrow('tries again by itself');
   expect(made).toHaveLength(4);
 });
 

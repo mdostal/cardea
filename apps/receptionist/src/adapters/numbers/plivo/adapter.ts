@@ -139,7 +139,13 @@ export function plivoNumbers(
         await sleep(pause);
       }
     }
-    return send();
+    return send().catch((error: unknown) => {
+      if (!isUnknownAddress(error)) throw error;
+      throw new NumbersError(
+        'unavailable',
+        'Plivo cannot find the new address yet. Cardea tries again by itself in a minute.',
+      );
+    });
   }
   return {
     channelId: 'channel.phone-plivo',

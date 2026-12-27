@@ -131,7 +131,13 @@ import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled }
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
+import {
+  PUBLIC_BASE_URL_KEY,
+  readInstallSetting,
+  speechRoleOf,
+  storedPhoneWiring,
+  storedRecorder,
+} from '../phone/stored.js';
 import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
@@ -1822,14 +1828,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       // mixed role speaks in the voice of the assistant this call is recorded with (PANT-3386).
       async tts(contact) {
         const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
-        const resolved = await origin.runtime.speech(scope.id, assistant);
+        const own = await origin.runtime.speech(scope.id, assistant);
+        const role = own.ok ? scope.id : await speechRoleOf(origin.runtime, scope.id, origin.line?.account, 'tts');
+        const resolved = role === scope.id ? own : await origin.runtime.resolver.get(role, 'tts');
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
       },
       // Read for each call too, so a changed listener is used on the next call (PANT-2932).
       // One that is set but cannot be made refuses the call rather than send its audio elsewhere.
       async stt() {
-        if (!(await origin.runtime.choose(scope.id, 'stt'))) return undefined;
-        const resolved = await origin.runtime.resolver.get(scope.id, 'stt');
+        const role = await speechRoleOf(origin.runtime, scope.id, origin.line?.account, 'stt');
+        if (!(await origin.runtime.choose(role, 'stt'))) return undefined;
+        const resolved = await origin.runtime.resolver.get(role, 'stt');
         if (!resolved.ok) throw new Error('stt unavailable');
         return resolved.instance as SttAdapter;
       },
