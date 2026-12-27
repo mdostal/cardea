@@ -758,6 +758,31 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea a2a peers list studio',
     },
   },
+  'phone_agent.publish': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'phone_agent.retell',
+      agent_id: 'agent_example',
+      created: true,
+      number: null,
+      attached: false,
+      monitor: "Cardea's safety monitor cannot step in on calls a phone agent answers.",
+      next: 'cardea phone-agent show studio',
+    },
+  },
+  'phone_agent.remove': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      removed: true,
+      agent_id: 'agent_example',
+      detached: false,
+      deleted: true,
+      left: [],
+      monitor: "Cardea's safety monitor cannot step in on calls a phone agent answers.",
+    },
+  },
   'contacts.identities.link': {
     input: { slug: 'studio', phone: '+15555550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
     output: {

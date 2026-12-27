@@ -213,6 +213,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'No look-ups',
     about: 'The call screen looks nothing up.',
   },
+  'phone_agent.retell': {
+    label: 'Retell voice agent',
+    about:
+      'Retell answers a number you already have there, with instructions Cardea writes from your public facts. Retell records and keeps the call.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about:
@@ -321,6 +326,10 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   memory: { label: 'Memory', about: 'What it remembers about people.', main: true },
   embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
   lookup: { label: 'Look-ups', about: 'Reads the homepage of a company named in a meeting, when you ask.' },
+  phone_agent: {
+    label: 'Hosted voice agent',
+    about: 'Another company answers a number for you, and Cardea keeps the call, the message and the follow-up.',
+  },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },

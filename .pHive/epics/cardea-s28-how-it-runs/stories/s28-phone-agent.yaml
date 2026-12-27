@@ -1,0 +1,32 @@
+id: s28-phone-agent
+epic: cardea-s28-how-it-runs
+title: A voice agent another company runs answers the phone, starting with Retell
+status: done
+ticket: PANT-3630
+decisions:
+- D138
+- D139
+blocks:
+- PANT-3646
+- PANT-3647
+proof:
+- apps/receptionist/test/conformance/phone-agent.test.ts
+- apps/receptionist/test/e2e/phone-agent-retell.test.ts
+description: |
+  Every way of answering a phone is a choice (D138). A receptionist can answer its number with a voice agent another
+  company runs. Cardea writes that agent's instructions from public facts, answers its three questions during the
+  call, and keeps the call, its notes, the message and the follow-up. This story builds the shared part (the
+  `phone_agent` capability and the core in src/phone-agent/) and the first adapter, Retell. The page is PANT-3646 and
+  Plivo is PANT-3647.
+acceptance_criteria:
+- "The `phone_agent` capability is optional with no default, and the core names no provider (contracts/phone-agent.ts, src/phone-agent/)."
+- "The conformance suite passes for Retell against a fake server and for a scripted second adapter (phone-agent.test.ts)."
+- "Unsigned, wrongly signed, old and replayed requests, and another receptionist's agent id, get the fixed 404 and store nothing; a transcript with instructions is kept as data (phone-agent.test.ts)."
+- "The real service publishes, answers signed free_times, ask_for_time and take_message, and keeps one call, one message, one booking request and the call notes from a re-sent call_ended (phone-agent-retell.test.ts)."
+- "A planted memory, a private calendar title and a private knowledge entry appear in nothing sent out (phone-agent-retell.test.ts)."
+- "Choose, publish and remove are approval-required over the API and MCP (approval-surfaces.test.ts)."
+- "Every result, docs/phone.md and the call record say the safety monitor cannot step in."
+- "docs/live-checks.yaml lists phone-agent-retell as not_run."
+boundaries:
+- "Never buys a number; the number must already be in the provider account."
+- "No real key, number or account in the repository; every test runs against a fake Retell server."

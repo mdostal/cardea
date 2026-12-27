@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import type {
   Clock,
+  ContactRef,
   ConversationLimits,
   LlmAdapter,
   LlmError,
@@ -28,7 +29,9 @@ import { createBookingSession, openBookingStore, withDefaultEventType } from '..
 import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
+import { type FinishingConversation, finishCall } from '../calls/finish.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
+import type { StoredTurn } from '../calls/records.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { createElevationFilter, type ElevationFilter } from '../channels/elevation-filter.js';
@@ -52,6 +55,7 @@ import type {
   Chattiness,
   ConversationHost,
   DeskOffer,
+  EndHow,
   FrontDesk,
   MessageRecord,
   OutcomeSink,
@@ -271,8 +275,49 @@ export interface ReceptionistRuntimeDeps {
   trial?: { persona(): TrialPersona };
 }
 
+/**
+ * What a call answered by another company's voice agent writes and reads through this receptionist (PANT-3630,
+ * D139). The call happened elsewhere: nothing here speaks, listens or steers it. It only answers the agent's
+ * three questions and keeps the call once it ended, through the same code as the receptionist's own calls.
+ */
+export interface HostedCalls {
+  /**
+   * Writes the ended call once, through `finishCall`: summary, message, memory, notes and the outcome sink.
+   * The transcript is kept as text only (`transcript_only`).
+   */
+  finish(conversation: FinishingConversation, how: EndHow, call: HostedCallFacts): Promise<CallOutcome>;
+  /**
+   * Up to `max` free times the booking settings and the calendar policy let through: start and end only. Empty
+   * when booking is off, has no meeting type, or the times cannot be read.
+   */
+  freeTimes(signal: AbortSignal, max: number): Promise<readonly { start: string; end?: string }[]>;
+  /**
+   * Holds `start` as a booking request for the operator, through the booking store and `bookingRequested`, as
+   * the receptionist's own calls hold a time for a caller without a confirmed address. Never books outright.
+   */
+  askForTime(
+    contact: ContactRef,
+    request: { start: string; name?: string; note?: string },
+    signal: AbortSignal,
+  ): Promise<{ held: true; start: string; end?: string } | { held: false; why: 'booking_off' | 'not_free' }>;
+}
+
+/** What the call record keeps of a hosted call besides its outcome. */
+export interface HostedCallFacts {
+  startedAt: string;
+  endedAt: string;
+  /** The instructions' hash and the provider's agent, in place of a model and fixed rules this install ran. */
+  rulesHash: string;
+  modelId: string;
+  turns: readonly StoredTurn[];
+  /** No forward target: the agent can only take a message. */
+  messageOnly?: boolean;
+}
+
 export interface ReceptionistRuntime {
   readonly host: HostedConversationHost;
+  /** Calls another company's voice agent answered for this receptionist (PANT-3630). */
+  readonly hosted: HostedCalls;
   /** The receptionist's contact-id salt. */
   readonly salt: string;
   /**
@@ -1301,9 +1346,112 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       ...(takeover === undefined ? {} : { takeover }),
     });
 
+    /** The booking settings and the provider when this receptionist books at all; undefined otherwise. */
+    const bookingSetup = async () => {
+      const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
+      const stored = bookingOf(doc);
+      if (stored.mode === 'off') return undefined;
+      const resolved = await Promise.resolve()
+        .then(() => runtime.resolver.get(slug, BOOKING_CAPABILITY))
+        .catch(() => undefined);
+      if (resolved === undefined || !resolved.ok) return undefined;
+      const adapter = resolved.instance as BookingAdapter;
+      const cfg = withDefaultEventType(stored, adapter);
+      if (!cfg.event_type) return undefined;
+      return { adapter, cfg };
+    };
+    /** The free times a hosted call may hear, through the same booking session and policy as a call here. */
+    const hostedTimes = async (contact: ContactRef, signal: AbortSignal, max: number) => {
+      const setup = await bookingSetup();
+      if (setup === undefined) return undefined;
+      const { adapter, cfg } = setup;
+      const policy = readCalendarPolicy(home, slug)?.policy;
+      const bookingStore = await openBookingStore(store);
+      const session = createBookingSession({
+        adapter,
+        store: bookingStore,
+        settings: cfg,
+        contact,
+        now: () => clock.now(),
+        ...(policy === undefined
+          ? {}
+          : {
+              allowSlots: (slots: readonly BookingSlot[], inner: AbortSignal) =>
+                allowedByPolicy(policy, slots, inner, cfg.notice_hours, cfg.days_ahead),
+            }),
+      });
+      const offered = await session.refreshOffers(signal, max);
+      return { cfg, bookingStore, slots: offered.map((o) => o.slot) };
+    };
+    const hosted: HostedCalls = {
+      async finish(conversation, how, call) {
+        const kept: CallFacts = {
+          ...UNKNOWN_CALL_FACTS,
+          startedAt: call.startedAt,
+          channelId: deps.path.channelId,
+          runtimeId: deps.path.runtimeId,
+          modelId: call.modelId,
+          rulesHash: call.rulesHash,
+          recordingState: 'on',
+          recordingMode: 'transcript_only',
+          turns: call.turns,
+        };
+        const stored = createSqliteOutcomeSink(store, { facts: () => kept, now: () => call.endedAt });
+        const sink: OutcomeSink = {
+          async record(entry) {
+            await stored.record(entry);
+            rememberAfter(entry);
+            await deps.alsoRecord?.record(entry);
+          },
+        };
+        return finishCall(
+          {
+            summary: { llm: await storedModel() },
+            sink,
+            memory,
+            receptionistId: store.receptionistId,
+            newMessageId: () => `m${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
+            now: () => call.endedAt,
+            ...(call.messageOnly === true ? { messageOnly: true } : {}),
+          },
+          conversation,
+          how,
+        );
+      },
+      async freeTimes(signal, max) {
+        const unknown: ContactRef = { contactId: '', assurance: 'claimed' };
+        const found = await hostedTimes(unknown, signal, max).catch(() => undefined);
+        return (found?.slots ?? []).map((slot) => ({
+          start: slot.start,
+          ...(slot.end === undefined ? {} : { end: slot.end }),
+        }));
+      },
+      async askForTime(contact, request, signal) {
+        const found = await hostedTimes(contact, signal, 200);
+        if (found === undefined) return { held: false, why: 'booking_off' };
+        const wanted = Date.parse(request.start);
+        const slot = found.slots.find((s) => Date.parse(s.start) === wanted);
+        if (slot === undefined || Number.isNaN(wanted)) return { held: false, why: 'not_free' };
+        const held = await found.bookingStore.create({
+          contactId: contact.contactId,
+          eventTypeId: slot.eventTypeId,
+          slotStart: slot.start,
+          ...(slot.end === undefined ? {} : { slotEnd: slot.end }),
+          state: 'requested',
+          attendeeName: request.name?.trim() || 'Caller',
+          attendeeTimeZone: found.cfg.time_zone,
+          ...(request.note?.trim() ? { note: request.note.trim() } : {}),
+          now: now(),
+        });
+        deps.live?.bookingRequested?.(slug, held);
+        return { held: true, start: slot.start, ...(slot.end === undefined ? {} : { end: slot.end }) };
+      },
+    };
+
     let lastConfig: ScreeningSetup | undefined;
     return {
       host,
+      hosted,
       salt,
       async screening(call) {
         lastConfig = await screening(call);
