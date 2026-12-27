@@ -179,6 +179,8 @@ export interface TakeoverService extends TakeoverAccess {
   noted(sessionId: string, line: string): boolean;
   /** Whether a line can be spoken outside a model turn on this path. */
   readonly speaks: boolean;
+  /** Whether this path can ring a phone when a caller is put through; a text channel and a meeting cannot. */
+  readonly dials: boolean;
   /** True while the model must not answer: an operator holds the conversation, or it is ending. */
   holds(sessionId: string): boolean;
   /** True for a live session, and for one the operator ended. */
@@ -368,6 +370,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     },
 
     speaks: output.operatorSpeech,
+    dials: output.forwardNow !== undefined && output.meeting === undefined,
     announce: (sessionId, line, after) =>
       inOrder(sessionId, async (state) => {
         needsSpeech();

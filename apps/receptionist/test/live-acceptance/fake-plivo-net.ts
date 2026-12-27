@@ -31,7 +31,7 @@ export function plivoSignature(url: string, params: Record<string, string> | und
 }
 
 /** The kinds of callback the engine sends, named as the recorded fixtures name them. */
-export type CallbackKind = 'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-action' | 'hangup';
+export type CallbackKind = 'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-event' | 'dial-action' | 'hangup';
 
 export interface LegInfo {
   id: string;
@@ -335,6 +335,20 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
           errors.push(`D2 answer: ${error.message}`);
           hangup(answered);
         });
+      // What Plivo's documentation names, in the order Cardea takes for granted; a live probe has to confirm it.
+      const tell = async (event: string) => {
+        if (!node.attrs.callbackUrl || !b) return;
+        const params = callbackParams('dial-event', a, {
+          DialAction: event,
+          DialALegUUID: a.id,
+          DialBLegUUID: b.id,
+          DialBLegStatus: event,
+        });
+        await callback(node.attrs.callbackUrl, params).catch((error: Error) => {
+          errors.push(`dial event: ${error.message}`);
+        });
+      };
+      await tell('answer');
       if (node.attrs.confirmSound) {
         const sound = await callback(node.attrs.confirmSound, callbackParams('confirm', b)).catch((error: Error) => {
           errors.push(`confirmSound: ${error.message}`);
@@ -349,11 +363,13 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
         a.bridged = b;
         b.bridged = a;
         transcript.push({ leg: 'L2', event: 'bridged', text: number });
+        void tell('connected');
         while (a.alive && b.alive && !closed) await sleep(25);
         delete a.bridged;
         delete b.bridged;
       } else status = b.alive ? 'no-answer' : 'busy';
       hangup(b);
+      await tell('hangup');
     }
     if (!node.attrs.action) return;
     const params = callbackParams('dial-action', a, {

@@ -16,7 +16,10 @@
 // runs out or the operator lets go. Then the receptionist says the take-message line and a message-only
 // conversation on the same session takes the message; the call ends as a forward that reached nobody,
 // with that message, as on a failed forward.
-import type { ReplyEvent, Turn } from '@cardea/conversation';
+//
+// Where the caller goes is `handover.ring` (PANT-3653): `phone` leaves the forward as the model decided it, and
+// with `app_then_phone` a wait nobody answered ends the conversation with that forward, so the phone rings.
+import type { ConversationOutcome, ReplyEvent, Turn } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import type { HandoverState, LiveHandover } from './live-handover.js';
 import type { TakeoverService } from './service.js';
@@ -44,8 +47,8 @@ interface Handoff {
   fallback(): Promise<LiveConversation>;
 }
 
-/** Where a handover stands: not begun, waiting for a device, taken by one, or taking a message. */
-type Phase = 'model' | 'fetching' | 'taken' | 'message';
+/** Where a handover stands: not begun, waiting for a device, taken by one, ringing the phone, or taking a message. */
+type Phase = 'model' | 'fetching' | 'taken' | 'phone' | 'message';
 
 function steered(
   inner: LiveConversation,
@@ -67,7 +70,9 @@ function steered(
   let message: LiveConversation | undefined;
   let waiting: unknown;
   let published: HandoverState | undefined;
-  let lines: { fetching: string; message: string } | undefined;
+  let lines: { fetching: string; phone: string; message: string } | undefined;
+  /** Whether the phone rings when no device took the call in time. */
+  let phoneNext = false;
   /** Whether a decided forward was already offered to the handover. */
   let offered = false;
   const current = (): LiveConversation => message ?? inner;
@@ -137,7 +142,9 @@ function steered(
     offered = true;
     const { handover } = handoff;
     try {
-      if (!(await handover.applies())) return undefined;
+      const ring = service.dials ? await handover.ring(decided.targetId) : 'app';
+      if (ring === 'phone' || !(await handover.applies())) return undefined;
+      phoneNext = ring === 'app_then_phone';
       const [said, waitMs] = await Promise.all([handover.lines(), handover.waitMs()]);
       lines = said;
       phase = 'fetching';
@@ -154,10 +161,19 @@ function steered(
     }
   };
 
-  /** Nobody took the conversation in time, or the operator let go of it: a message is taken instead. */
+  /** Nobody took the conversation in time, or the operator let go of it: the phone rings, or a message is taken. */
   const fallBack = async (): Promise<void> => {
     if (handoff === undefined || (phase !== 'fetching' && phase !== 'taken') || finished !== undefined) return;
     if (signal.aborted) return;
+    if (phase === 'fetching' && phoneNext) {
+      // The forward the model decided goes ahead now, with the line that says so.
+      phase = 'phone';
+      disarm();
+      publish('phone');
+      if (lines !== undefined) service.noted(sessionId, lines.phone);
+      end();
+      return;
+    }
     phase = 'message';
     disarm();
     try {
@@ -191,13 +207,18 @@ function steered(
     };
   };
 
+  /** What is decided: nothing while a device is asked or holds the call, then the phone or the message. */
+  const outcome = (): ConversationOutcome | undefined => {
+    if (phase === 'model') return inner.outcome();
+    if (phase === 'message') return message?.outcome();
+    const forward = phase === 'phone' ? inner.outcome() : undefined;
+    return forward === undefined || lines === undefined ? forward : { ...forward, finalLine: lines.phone };
+  };
+
   const unregister = service.register({
     sessionId,
     mode,
-    over: () =>
-      signal.aborted ||
-      finished !== undefined ||
-      (phase === 'model' ? inner.outcome() !== undefined : phase === 'message' && message?.outcome() !== undefined),
+    over: () => signal.aborted || finished !== undefined || outcome() !== undefined,
     turns: () => turns,
     async abortReply() {
       const current = answering;
@@ -228,8 +249,7 @@ function steered(
     handler,
     signal,
     tick: () => current().tick(),
-    // While a device is asked or holds the call nothing is decided; then the message conversation decides.
-    outcome: () => (phase === 'model' ? inner.outcome() : phase === 'message' ? message?.outcome() : undefined),
+    outcome,
     noteInterrupted: (heardText) => current().noteInterrupted?.(heardText),
     noteActivity: () => current().noteActivity?.(),
     // Only while a model answers: a device asked or holding the call decides nothing early.

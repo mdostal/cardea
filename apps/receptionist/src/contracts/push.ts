@@ -38,3 +38,10 @@ export interface PushPort {
   /** Encrypts `payload` for `target` and hands it to its push service. Never rejects. */
   send(target: PushSubscriptionTarget, payload: PushPayload, opts?: { urgent?: boolean }): Promise<PushResult>;
 }
+
+/**
+ * Where a caller the receptionist puts through is taken (`handover.ring`, PANT-3653): the operator's phone, a
+ * signed-in browser that takes notifications, or that browser first and then the phone.
+ */
+export const HANDOVER_RINGS = ['phone', 'app', 'app_then_phone'] as const;
+export type HandoverRing = (typeof HANDOVER_RINGS)[number];
