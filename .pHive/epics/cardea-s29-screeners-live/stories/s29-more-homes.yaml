@@ -1,7 +1,10 @@
 id: s29-more-homes
 epic: cardea-s29-screeners-live
 title: "Two Cardeas on one computer, each with its own service and updates"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/settings/where-two-homes.test.ts
+- apps/receptionist/test/cli/restart.test.ts
 ticket: PANT-3662
 complexity: high
 methodology: bdd

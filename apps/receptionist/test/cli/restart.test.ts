@@ -89,7 +89,9 @@ describe('restart on a new install', () => {
   it('starts again in the window with no agent and no systemd service', async () => {
     const t = setup({ platform: 'linux' });
     await restartOnNewProgram(t.io);
-    expect(t.ran[0]).toContain('systemctl --user show');
+    // The process looks up its own unit first (PANT-3662), then asks whether it is that unit's main process.
+    expect(t.ran[0]).toContain('/cgroup');
+    expect(t.ran[1]).toContain('systemctl --user show');
     expect(t.events).toEqual(['close', 'again', 'exit 3']);
     expect(t.output()).toContain('starts again here');
   });

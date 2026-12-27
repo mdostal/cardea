@@ -48,7 +48,7 @@ import { openSqlite, openStore } from '../store/sqlite.js';
 import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
 import { installStorageSecrets } from './install-storage.js';
-import { DEFAULT_PUBLIC_PORT, type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
+import { defaultPublicPort, type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
 import { adapterSecrets } from './model-key.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRoom } from './seat-memory.js';
 import {
@@ -515,7 +515,7 @@ const voicePortsCheck: Check = ({ home, env }) => {
   const count = Math.max(1, statOrUndefined(home)?.isDirectory() === true ? receptionistDirs(home).length : 0);
   const taken = new Map<number, string>([[listen.operator.port, 'the operator listener (CARDEA_PORT)']]);
   if (listen.public !== undefined) taken.set(listen.public.port, 'the public listener (CARDEA_PUBLIC_PORT)');
-  else taken.set(DEFAULT_PUBLIC_PORT, `the public listener's default port, used once a phone channel is set up`);
+  else taken.set(defaultPublicPort(env), `the public listener's default port, used once a phone channel is set up`);
   const findings: DoctorFinding[] = [];
   try {
     for (let i = 0; i < count; i++) receptionistVoicePorts(ports, i, DEFAULT_SIGNAL_PORT);

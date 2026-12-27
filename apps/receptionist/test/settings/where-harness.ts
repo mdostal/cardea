@@ -40,9 +40,11 @@ export function whereHome(
     local?: FakeHost;
     remote?: FakeHost;
     deps?: Partial<WhereDeps>;
+    /** The home's folder name; another name is another home on the same machine. */
+    folder?: string;
   } = {},
 ): WhereHome {
-  const h = setupHome();
+  const h = setupHome([], opts.folder);
   const local = opts.local ?? fakeHost({ tar: true });
   const remote = opts.remote ?? fakeHost({ where: SERVER });
   const where = createWhereServices({
