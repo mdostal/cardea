@@ -28,27 +28,15 @@ interface LineItemProps {
   partyLabel?: string | undefined;
   /** The assistant's name in place of "Cardea", drawn as text (PANT-3518). */
   receptionistLabel?: string | undefined;
-  quiet?: boolean;
 }
 
-/** Notes on how it decided: for the Live and Talk pages, and only in the way in a talk on a setup page. */
+/** How it decided and what it thought over: for the Live and Talk pages, and in the way in a talk on a setup page. */
 const WORKINGS = new Set(['decision', 'verdict', 'memory', 'thought']);
-const inQuiet = (line: Line) =>
-  line.kind !== 'event' || !WORKINGS.has(line.event) || (line.event === 'thought' && line.answer !== undefined);
+const isSaid = (line: Line) => line.kind !== 'event' || !WORKINGS.has(line.event);
 
-function LineItemView({ line, showTranslation, partyLabel, receptionistLabel, quiet }: LineItemProps) {
+function LineItemView({ line, showTranslation, partyLabel, receptionistLabel }: LineItemProps) {
   if (line.kind === 'event') {
     const shown = line.question ?? line.answer;
-    if (quiet && line.event === 'thought') {
-      return (
-        <li className="event-line" data-seq={line.seq} data-event={line.event}>
-          <details>
-            <summary>It looked something up while you talked</summary>
-            {shown ? <UntrustedText text={shown.text} source="brain" truncated={shown.truncated} inline /> : null}
-          </details>
-        </li>
-      );
-    }
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
         {eventLineText(line)}
@@ -152,7 +140,7 @@ export function LiveTranscript({
   showTranslations?: boolean;
   partyLabel?: string | undefined;
   receptionistLabel?: string | undefined;
-  /** Only what was said: no lines on how it decided, and what it looked up is folded away. */
+  /** Only what was said: no lines on how it decided or what it thought over. */
   quiet?: boolean;
 }) {
   const ref = useRef<HTMLOListElement>(null);
@@ -203,14 +191,13 @@ export function LiveTranscript({
         aria-label="Transcript"
         onScroll={onScroll}
       >
-        {(quiet ? lines.filter(inQuiet) : lines).map((line) => (
+        {(quiet ? lines.filter(isSaid) : lines).map((line) => (
           <LineItem
             key={line.seq}
             line={line}
             showTranslation={showTranslations}
             partyLabel={partyLabel}
             receptionistLabel={receptionistLabel}
-            quiet={quiet}
           />
         ))}
       </ol>

@@ -110,7 +110,7 @@ function Note({
   if (!open) {
     return (
       <button ref={opener} type="button" className="note-words" onClick={() => setOpen(true)}>
-        <UntrustedText text={shown} source="party" truncated={value.truncated} bare />
+        <UntrustedText text={shown} source="party" truncated={value.truncated} said="" bare />
         <span className="note-pen">
           Edit<span className="visually-hidden"> {label}</span>
         </span>

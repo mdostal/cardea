@@ -15,7 +15,7 @@ import { CALENDAR_PATH } from '../../screens/Calendar';
 import { PHONE_PATH } from '../../screens/Settings';
 import { viewOf } from '../view';
 import { copyOf, ROLE_WORDS } from './draft';
-import { RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
+import { NEXT_ONE, RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
 
 export const OFFERS = ['A phone number', 'A calendar', 'Another role', 'More knowledge'] as const;
 const OTHER_KINDS: SetupRoleKind[] = ['sales', 'general-screener', 'internal-assistant'];
@@ -33,9 +33,12 @@ export function ConnectPlace() {
   const copy = async () => {
     setBusy(true);
     try {
-      const shown = await client.call('setup.chat.show', {});
-      if (shown.kind === 'done' && (await copyOf(client, viewOf(shown.data, shown.untrusted), { kind })))
-        go(RECEPTIONIST_PATH);
+      const shown = await client.call('setup.chat.show', state.chat ? { chat_id: state.chat } : {});
+      if (shown.kind !== 'done') return;
+      const next = await copyOf(client, viewOf(shown.data, shown.untrusted), { kind });
+      if (!next) return;
+      change({ ...NEXT_ONE, chat: next.id });
+      go(RECEPTIONIST_PATH);
     } catch (caught) {
       setError(caught instanceof OperationError ? caught.message : 'Cardea could not be reached. Try again.');
     } finally {

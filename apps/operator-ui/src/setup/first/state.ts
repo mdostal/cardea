@@ -37,6 +37,8 @@ export interface FirstState {
   never: string;
   /** What it says first on a call; empty for the usual line. */
   opening: string;
+  /** The setup chat that holds the draft; once everything in it is made it is only found by its id. */
+  chat: string;
   /** The receptionist made on the Talk place. */
   slug: string;
   published: boolean;
@@ -57,6 +59,7 @@ export const EMPTY: FirstState = {
   privately: '',
   never: '',
   opening: '',
+  chat: '',
   slug: '',
   published: false,
   rules: false,
@@ -64,6 +67,15 @@ export const EMPTY: FirstState = {
   waits: {},
   talked: false,
   next: 0,
+};
+
+/** What a next receptionist starts without. The facts of the company are shared, so they are not published twice. */
+export const NEXT_ONE: Pick<FirstState, 'slug' | 'rules' | 'opened' | 'waits' | 'talked'> = {
+  slug: '',
+  rules: false,
+  opened: false,
+  waits: {},
+  talked: false,
 };
 
 export const FIRST_KEY = 'cardea-first-five';

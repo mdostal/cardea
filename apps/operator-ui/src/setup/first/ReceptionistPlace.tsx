@@ -11,9 +11,9 @@ import { UntrustedText } from '../../components/UntrustedText';
 import { OpeningChoice } from '../../customize/OpeningChoice';
 import { Working } from '../../talk/Listening';
 import { type ChatView, viewOf } from '../view';
-import { FIRST_MANNER, FIRST_NAME, suggest } from './draft';
+import { FIRST_MANNER, FIRST_NAME, SECOND_NAME, suggest } from './draft';
 import { FIRST_VOICES, useSpoken } from './speak';
-import { COMPANY_PATH, likeliestCall, TALK_PATH, useFirst } from './state';
+import { COMPANY_PATH, likeliestCall, NEXT_ONE, TALK_PATH, useFirst } from './state';
 
 export const HEAR_IT = 'Hear it';
 
@@ -27,14 +27,36 @@ export function ReceptionistPlace() {
   const [chat, setChat] = useState<ChatView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Opens the draft of a receptionist with something in it; `fresh` for one more. */
+  async function draft(fresh: boolean, live = true) {
+    const opened = await client.call('setup.chat.start', fresh ? { fresh } : {});
+    if (opened.kind !== 'done') return;
+    const view = await suggest(client, viewOf(opened.data, opened.untrusted), {
+      company: state.company,
+      ...(fresh ? { name: SECOND_NAME } : {}),
+    });
+    change({ chat: view.id, ...(view.id === state.chat ? {} : NEXT_ONE) });
+    if (live) setChat(view);
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: the draft is opened, and suggested, once
   useEffect(() => {
     let live = true;
     (async () => {
-      const opened = await client.call('setup.chat.start', {});
-      if (opened.kind !== 'done') return;
-      const view = await suggest(client, viewOf(opened.data, opened.untrusted), { company: state.company });
-      if (live) setChat(view);
+      // Coming back: the draft it was, also once it is made.
+      const held = state.chat
+        ? await client.call('setup.chat.show', { chat_id: state.chat }).catch((caught) => {
+            if (caught instanceof OperationError && caught.code === 'invalid_input') return null;
+            throw caught;
+          })
+        : null;
+      const before = held?.kind === 'done' ? viewOf(held.data, held.untrusted) : null;
+      if (before && before.state !== 'dropped') {
+        const view = await suggest(client, before, { company: state.company });
+        if (live) setChat(view);
+        return;
+      }
+      await draft(false, live);
     })().catch((caught) => live && setError(failure(caught)));
     return () => {
       live = false;
@@ -90,7 +112,12 @@ export function ReceptionistPlace() {
           />
         </label>
         {made ? (
-          <p className="small muted">Already made. Change it later on the Assistants page.</p>
+          <div className="first-actions">
+            <p className="small muted">{name} is made. Change it on the Assistants page.</p>
+            <Button variant="secondary" onClick={() => void draft(true).catch((caught) => setError(failure(caught)))}>
+              Draft another one
+            </Button>
+          </div>
         ) : (
           <OpeningChoice
             value={state.opening}

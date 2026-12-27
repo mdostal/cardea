@@ -52,7 +52,7 @@ describe('S12.01 installable from the operator listener', () => {
     const page = await get(operator, '/ui/');
     expect(page.statusCode).toBe(200);
     const html = page.body;
-    expect(html).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
+    expect(html).toContain('<link rel="manifest" href="/ui/manifest.webmanifest" />');
     expect(html).toContain(`<meta name="theme-color" content="${tokenColour('primary')}" />`);
     // No generated `registerSW.js`: the bundle registers the worker from the app's base (PANT-3321).
     expect(html).not.toContain('registerSW');
@@ -104,14 +104,17 @@ describe('S12.01 installable from the operator listener', () => {
     expect((await get(operator, `/ui/${runtime}.js`)).statusCode).toBe(200);
   });
 
-  it('a deep link finds the manifest and icons it names relatively (PANT-3321)', async () => {
+  it('a deep link names its files from the address of the app, and one it names relatively is found (PANT-3321)', async () => {
     const operator = uiServer(await initialised(), { dist });
     const page = await get(operator, '/ui/settings/setup');
     expect(page.statusCode).toBe(200);
     const href = page.body.match(/<link rel="manifest" href="([^"]+)"/)?.[1] as string;
     const manifestPath = new URL(href, 'https://cardea.example.test/ui/settings/setup').pathname;
-    expect(manifestPath).toBe('/ui/settings/manifest.webmanifest');
-    const manifest = await get(operator, manifestPath);
+    expect(manifestPath).toBe('/ui/manifest.webmanifest');
+    // Both the script and its style, so the worker of an older version finds them among what it kept (PANT-3612).
+    expect(page.body).toMatch(/<script [^>]*src="\/ui\/assets\//);
+    expect(page.body).not.toContain('="./');
+    const manifest = await get(operator, '/ui/settings/manifest.webmanifest');
     expect(manifest.headers['content-type']).toMatch(/^application\/manifest\+json/);
     expect(manifest.headers['cache-control']).toBe('no-cache');
     expect(manifest.body).toBe(readFileSync(join(dist, 'manifest.webmanifest'), 'utf8'));

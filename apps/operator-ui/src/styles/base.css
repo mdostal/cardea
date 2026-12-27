@@ -3950,13 +3950,7 @@ h1 + .btn,
 }
 
 .first-topic {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-}
-
-.first-topic summary {
-  cursor: pointer;
+  margin: 0;
 }
 
 .first-topic summary strong {
@@ -3977,7 +3971,7 @@ h1 + .btn,
 
 .first-facts li > div {
   display: grid;
-  gap: var(--space-1);
+  gap: 0;
   padding-block: var(--space-2);
 }
 

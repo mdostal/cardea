@@ -532,7 +532,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
             <ul className="knowledge-facts">
               {dropped.map((fact) => (
                 <li key={fact.id} className="knowledge-fact">
-                  <UntrustedText bare source="party" text={`${fact.title}: ${fact.body}`} />
+                  <UntrustedText bare said="" source="party" text={`${fact.title}: ${fact.body}`} />
                   <div className="actions">
                     <Button
                       variant="secondary"
@@ -609,19 +609,19 @@ function FactRow({ slug, fact, change, decide }: FactRowProps) {
   return (
     <li className="knowledge-fact" data-fact={id} data-state={state}>
       <p className="knowledge-title">
-        <UntrustedText bare source="party" text={title} />
+        <UntrustedText bare said="" source="party" text={title} />
         {state === 'kept' ? <span className="badge">Kept, not shared yet</span> : null}
         {state === 'shared' ? <span className="badge">{rule ? 'In use' : 'Callers hear this'}</span> : null}
       </p>
-      <UntrustedText bare source="party" text={body} />
+      <UntrustedText bare said="" source="party" text={body} />
       {fact.before !== null ? (
         <p className="small">
-          The page changed. It said: <UntrustedText bare source="party" text={fact.before} />
+          The page changed. It said: <UntrustedText bare said="" source="party" text={fact.before} />
         </p>
       ) : null}
       {fact.heardNow !== null ? (
         <p className="small">
-          Callers still hear: <UntrustedText bare source="party" text={fact.heardNow} />
+          Callers still hear: <UntrustedText bare said="" source="party" text={fact.heardNow} />
         </p>
       ) : null}
       {fact.gone ? <p className="small">Its page does not say this any more.</p> : null}
@@ -686,7 +686,7 @@ function Look({ slug, loaded, change }: { slug: string; loaded: Loaded; change: 
                   </svg>
                 ) : null}
                 <span className="knowledge-source">
-                  <UntrustedText bare source="party" text={value} />
+                  <UntrustedText bare said="" source="party" text={value} />
                 </span>
               </span>
               <div className="actions">

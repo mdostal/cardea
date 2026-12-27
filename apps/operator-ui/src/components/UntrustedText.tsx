@@ -63,7 +63,8 @@ export function UntrustedText({
   const plain = bare && inCard;
   const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text';
   const said = own ?? UNTRUSTED_SAID[source] ?? 'From outside';
-  const spoken = said === '' ? name : label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
+  const spoken =
+    said === '' ? (label ?? '') : label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
   return (
     <span className={plain ? 'untrusted bare' : inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
       {plain ? null : (
@@ -72,7 +73,7 @@ export function UntrustedText({
           {name}
         </span>
       )}
-      <span className="visually-hidden">{spoken}: </span>
+      {spoken === '' ? null : <span className="visually-hidden">{spoken}: </span>}
       {text}
       {truncated ? <span className="muted small"> (shortened)</span> : null}
     </span>

@@ -375,6 +375,47 @@ describe('talk', () => {
     expect(screen.getByRole('link', { name: 'Next: connect it' })).toBeTruthy();
   });
 
+  it('is still there after a reload once it is made, and can be followed by another one', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      FIRST_KEY,
+      JSON.stringify({ ...EMPTY, chat: 'setup-000000000000000001', slug: 'front-desk', opened: true, talked: true }),
+    );
+    const made: Answer['made'] = [{ id: 'r1', what: 'role', slug: 'front-desk', state: 'made', approve: null }];
+    const fresh = { ...chatOf(), chat_id: 'setup-000000000000000002' };
+    const { seen, location } = open('/start/talk', {
+      // Once everything is made no chat is open: only its id finds it.
+      'setup.chat.show': (body) =>
+        body.chat_id === 'setup-000000000000000001'
+          ? chatReply(chatOf(made))
+          : body.chat_id === 'setup-000000000000000002'
+            ? chatReply(fresh, 'Sam')
+            : { status: 400, body: { error: { code: 'invalid_input', message: 'No setup chat is open.' } } },
+      'setup.chat.start': () => chatReply(fresh, 'Sam'),
+    });
+    expect(await screen.findByRole('heading', { name: 'Talk to Ada' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Another assistant' }));
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start/receptionist'));
+    expect(await screen.findByRole('heading', { name: 'How Sam would answer' })).toBeTruthy();
+    expect(seen.find(({ name }) => name === 'setup.chat.start')?.body).toEqual({ fresh: true });
+    expect(JSON.parse(localStorage.getItem(FIRST_KEY) ?? '{}')).toMatchObject({
+      chat: 'setup-000000000000000002',
+      opened: false,
+      talked: false,
+    });
+  });
+
+  it('with no draft at all, says where to begin, never a command', async () => {
+    open('/start/talk', {
+      'setup.chat.show': () => ({
+        status: 400,
+        body: { error: { code: 'invalid_input', message: 'Start one with setup.chat.start' } },
+      }),
+    });
+    expect(await screen.findByRole('link', { name: 'Draft your receptionist first' })).toBeTruthy();
+    expect(screen.queryByText(/setup\.chat/)).toBeNull();
+  });
+
   it('with nothing made yet, offers to make it and asks for nothing', async () => {
     const { own } = open('/start/talk', { 'setup.chat.show': () => chatReply(chatOf()) });
     expect(await screen.findByRole('button', { name: 'Make Ada and talk' })).toBeTruthy();

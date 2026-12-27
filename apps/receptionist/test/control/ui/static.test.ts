@@ -45,6 +45,7 @@ describe('UI.32 the operator UI shell', () => {
     expect(index.statusCode).toBe(200);
     expect(index.headers['content-type']).toMatch(/^text\/html/);
     expect(index.body).toContain('<title>Cardea</title>');
+    expect(index.body).toContain('src="/ui/assets/app.js"');
     expectHeaders(index.headers, '/ui/');
 
     const asset = await server.inject({ method: 'GET', url: '/ui/assets/app.js' });

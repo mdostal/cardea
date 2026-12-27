@@ -7,7 +7,7 @@ import { Link, useLocation } from 'wouter';
 import { type CallResult, OperationError } from '../../api/client';
 import type { SetupChat } from '../../api/operations';
 import { ApproveHere } from '../../app/ApproveHere';
-import { useServices } from '../../app/services';
+import { useSelection, useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { customizeRolePath } from '../../customize/paths';
@@ -16,7 +16,7 @@ import { approvalId } from '../Created';
 import { ModelKeyStep } from '../ModelKeyStep';
 import { type ChatView, viewOf } from '../view';
 import { copyOf, FIRST_NAME } from './draft';
-import { CONNECT_PATH, RECEPTIONIST_PATH, rulesLine, useFirst } from './state';
+import { CONNECT_PATH, NEXT_ONE, RECEPTIONIST_PATH, rulesLine, useFirst } from './state';
 
 export const NOT_LIKE_THAT = 'Not like that';
 export const ANOTHER_VOICE = 'Another voice';
@@ -32,9 +32,11 @@ const failure = (error: unknown) =>
 
 export function TalkPlace() {
   const { client } = useServices();
+  const { select } = useSelection();
   const { state, change } = useFirst();
   const [, go] = useLocation();
   const [chat, setChat] = useState<ChatView | null>(null);
+  const [nobody, setNobody] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [instead, setInstead] = useState('');
@@ -53,15 +55,32 @@ export function TalkPlace() {
       setBusy(false);
     }
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat is opened once; what it holds is written back
   useEffect(() => {
-    void run(() => client.call('setup.chat.show', {}));
-  }, [client, run]);
+    client
+      .call('setup.chat.show', state.chat ? { chat_id: state.chat } : {})
+      .then((res) => {
+        if (res.kind !== 'done') return;
+        const view = viewOf(res.data, res.untrusted);
+        setChat(view);
+        if (view.id !== state.chat) change({ chat: view.id });
+      })
+      .catch((caught) => {
+        // Nothing drafted yet, or the draft is gone: the place says where to begin.
+        if (caught instanceof OperationError && caught.code === 'invalid_input') setNobody(true);
+        else setError(failure(caught));
+      });
+  }, [client]);
 
   const role = chat?.made.find((one) => one.what === 'role' && (one.state === 'made' || one.state === 'partly'));
   const slug = role?.slug ?? '';
   useEffect(() => {
-    if (slug && slug !== state.slug) change({ slug });
-  }, [slug, state.slug, change]);
+    // Another one than before: its rules and first words are still to be asked for.
+    if (!slug || slug === state.slug) return;
+    change({ ...(state.slug ? NEXT_ONE : {}), slug });
+    // The one just made is the one the rest of the app shows next.
+    select(slug);
+  }, [slug, state.slug, change, select]);
 
   /** One more line at the end of the playbook; an approval when the browser asks. */
   const addToPlaybook = useCallback(
@@ -79,7 +98,7 @@ export function TalkPlace() {
 
   // Once it is made: what it should know and the three answers are asked for, once.
   useEffect(() => {
-    if (!slug || asked.current) return;
+    if (!slug || slug !== state.slug || asked.current) return;
     asked.current = true;
     const kept = state.facts.filter((fact) => fact.keep);
     const line = rulesLine(state);
@@ -112,20 +131,22 @@ export function TalkPlace() {
     })().catch((caught) => setError(failure(caught)));
   }, [slug, client, state, change, addToPlaybook]);
 
+  const begin = (
+    <section aria-labelledby="talk-title" className="first-place">
+      <h2 id="talk-title">Talk</h2>
+      <p>
+        There is nobody to talk to yet. <Link href={RECEPTIONIST_PATH}>Draft your receptionist first</Link>.
+      </p>
+    </section>
+  );
+  if (nobody) return begin;
   if (chat === null) {
     return error ? <StatusLine tone="bad">{error}</StatusLine> : <p className="muted">Opening your receptionist...</p>;
   }
   const assistant = chat.assistants[0];
   const name = assistant?.name?.text ?? FIRST_NAME;
   if (!assistant && chat.made.length === 0) {
-    return (
-      <section aria-labelledby="talk-title" className="first-place">
-        <h2 id="talk-title">Talk</h2>
-        <p>
-          There is nobody to talk to yet. <Link href={RECEPTIONIST_PATH}>Draft your receptionist first</Link>.
-        </p>
-      </section>
-    );
+    return begin;
   }
   const waiting = chat.made.filter((one) => one.state === 'waiting' && one.approve);
   const decided = (what: keyof typeof DONE, approved: boolean) =>
@@ -138,7 +159,10 @@ export function TalkPlace() {
   const another = async () => {
     setBusy(true);
     try {
-      if (await copyOf(client, chat, { another: true })) go(RECEPTIONIST_PATH);
+      const next = await copyOf(client, chat, { another: true });
+      if (!next) return;
+      change({ ...NEXT_ONE, chat: next.id });
+      go(RECEPTIONIST_PATH);
     } catch (caught) {
       setError(failure(caught));
     } finally {

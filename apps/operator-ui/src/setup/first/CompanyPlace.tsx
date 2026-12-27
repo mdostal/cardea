@@ -8,7 +8,7 @@ import { OperationError } from '../../api/client';
 import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
-import { UntrustedText } from '../../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../../components/UntrustedText';
 import { DEMO_FILE, DEMO_NAME, DEMO_PAGE } from './demo';
 import { useSpoken } from './speak';
 import { type FirstFact, RECEPTIONIST_PATH, TOPIC_WORDS, topicsSaid, useFirst } from './state';
@@ -351,27 +351,36 @@ export function CompanyPlace() {
           {topicsOf(state.facts).map(({ topic, facts }) => {
             const ticked = facts.filter((fact) => fact.keep).length;
             return (
-              <details key={topic} className="first-topic" open={state.facts.length <= FEW_FACTS}>
+              <details key={topic} className="card first-topic" open={state.facts.length <= FEW_FACTS}>
                 <summary>
                   <strong>{TOPIC_WORDS[topic] ?? topic}</strong>{' '}
                   <span className="small muted">
                     {ticked === facts.length ? ticked : `${ticked} of ${facts.length}`}
                   </span>
                 </summary>
-                <ul className="first-facts">
-                  {facts.map((fact) => (
-                    <li key={fact.key}>
-                      <label className="first-keep">
-                        <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
-                        <span className="sr-only">Keep {fact.title}</span>
-                      </label>
-                      <div>
-                        <UntrustedText source="party" label={fact.title || 'Fact'} said="" text={fact.body} />
-                        <UntrustedText source="party" label="Page" said="" text={pathOf(fact.source)} inline />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <UntrustedCard mark="From what was read">
+                  <ul className="first-facts">
+                    {facts.map((fact) => (
+                      <li key={fact.key}>
+                        <label className="first-keep">
+                          <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
+                          <span className="sr-only">Keep {fact.title}</span>
+                        </label>
+                        <div>
+                          <strong>
+                            <UntrustedText source="party" label="Fact" said="" text={fact.title || 'Fact'} bare />
+                          </strong>
+                          <span>
+                            <UntrustedText source="party" label="What it says" said="" text={fact.body} bare />
+                          </span>
+                          <span className="small muted">
+                            <UntrustedText source="party" label="Page" said="" text={pathOf(fact.source)} bare />
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </UntrustedCard>
                 <button type="button" className="btn btn-quiet" onClick={() => keepAll(topic, ticked === 0)}>
                   {ticked === 0 ? 'Tick all of these' : 'Untick all of these'}
                 </button>
