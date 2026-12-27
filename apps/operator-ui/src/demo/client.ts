@@ -461,6 +461,8 @@ export function createDemoPerson(): PersonClient {
   };
   return {
     addDevice: refuse,
+    installs: async () => ({ shown: false }),
+    addOrganisation: refuse,
     look: refuse,
     approve: refuse,
     refuse,

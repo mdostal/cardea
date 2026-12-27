@@ -21,6 +21,8 @@ export interface Services {
   person: PersonClient;
   session: Session;
   openStream: OpenStream;
+  /** Opens another site's page in this window, for good; tests pass a fake. */
+  leave?(url: string): void;
 }
 
 export interface Selection {

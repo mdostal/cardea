@@ -2876,6 +2876,53 @@ textarea.field {
   padding: var(--space-3);
 }
 
+/* the Cardeas of this computer (PANT-3663): this one's receptionists, then the separate ones, each a plain link */
+.who-menu h2.who-place {
+  color: var(--color-text);
+}
+
+.who-menu > p + section {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.who-menu h3 {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  color: var(--color-muted);
+}
+
+.who-menu button.who-add {
+  width: 100%;
+}
+
+.who-away {
+  overflow-wrap: anywhere;
+}
+
+.who-note,
+.who-made {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+
+.who-made {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.who-command {
+  margin: 0;
+  padding: var(--space-2);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--scale-xs);
+  background: var(--color-raised);
+  border-radius: var(--radius-medium);
+}
+
 .rename {
   display: grid;
   gap: var(--space-2);
