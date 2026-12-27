@@ -4,7 +4,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
-import { CONNECT_PHONE, PhoneLine, RESTART_NOW } from '../../src/screens/PhoneLine';
+import { CONNECT_PHONE, FINISH_PHONE, PhoneLine, RESTART_NOW } from '../../src/screens/PhoneLine';
 import { answering } from '../support/answering';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakePhoneLine, fakeServices, renderApp, renderWithServices } from '../support/render';
@@ -91,6 +91,32 @@ it('says how to restart by hand, retries a number that is not connected, and giv
 
   shown({ inside: true });
   expect(await screen.findByText(/for your team only/)).toBeTruthy();
+});
+
+it('finishes a line that is connected but hears nobody with one press, and asks no key again (PANT-3672)', async () => {
+  const user = userEvent.setup();
+  const sent: [string, string, object][] = [];
+  const about = 'Google hears the calls and speaks the answers, with the Google key you gave already.';
+  const companies = [{ id: 'example', title: 'Example Phone', about, cost: null, keys: [] }];
+  const left = fakePhoneLine({ company: 'Example Phone', unfinished: true, number: NUMBER, companies });
+  renderWithServices(
+    <PhoneLine slug="studio" />,
+    fakeServices({
+      person: {
+        phoneLine: async () => left,
+        connectPhone: async (slug, company, keys) => {
+          sent.push([slug, company, keys]);
+          return fakePhoneLine({ company: 'Example Phone', connected: true, ready: true, number: NUMBER });
+        },
+      },
+    }),
+  );
+  expect(await screen.findByText(about)).toBeTruthy();
+  expect(document.querySelectorAll('input')).toHaveLength(0);
+  expect(screen.queryByText(`${NUMBER_SHOWN} is connected.`)).toBeNull();
+  await user.click(screen.getByRole('button', { name: FINISH_PHONE }));
+  expect(await screen.findByText(`${NUMBER_SHOWN} is connected.`)).toBeTruthy();
+  expect(sent).toEqual([['studio', 'example', {}]]);
 });
 
 it('says a connected number is not answered while answering is off, and switches it on here', async () => {

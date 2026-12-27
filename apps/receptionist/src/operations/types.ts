@@ -208,6 +208,8 @@ export interface SetupBy {
   confirmedVia?: ConfirmedVia;
   /** True when a person approved this very request at the terminal, with its summary in front of them (D41). */
   approved?: boolean;
+  /** True when a person reads setup's lines in the browser (PANT-3649): they name pages, never commands. Words only. */
+  onPage?: boolean;
 }
 
 export interface SetupRequest {

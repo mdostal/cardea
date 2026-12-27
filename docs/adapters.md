@@ -13,7 +13,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
 | `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
-| `stt` | engine | Streaming speech to text. | `stt.deepgram` |
+| `stt` | engine | Streaming speech to text. | `stt.deepgram`, `stt.google` |
 | `tts` | engine | Text to speech, as finished audio or as it is made. | `tts.openai`, `tts.google`, `tts.xai` |
 | `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only), and text channels such as `channel.slack` and `channel.a2a` (see [channels.md](channels.md)) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
@@ -582,6 +582,16 @@ Four `llm` adapters ship in the application, all through the Vercel AI SDK behin
 - Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
 - Loading a local model. A model server on this machine drops a model nobody used for a while and needs seconds to load it again, more than a caller should wait. For an endpoint on a loopback address, Cardea asks for one token on a fixed prompt when `cardea start` runs for a receptionist with a phone, and again as each conversation begins, while the greeting is spoken. Nothing waits for the answer, and nothing of a conversation is in it. An endpoint elsewhere is never asked: the call could cost money and there is nothing to load.
 - Doctor. It checks only that the key is set, with no network call, and says how to fix a missing one.
+
+## Speech in on a phone line: `stt.google`
+
+`stt.google` (PANT-3672) hears a Plivo call with the Google transcription that meetings and the Talk page use, so a receptionist on a Google model needs no Deepgram account.
+
+- **The key.** Its own `API_KEY`, else the one of the receptionist's Google model. `cardea settings wizard <slug> stt` asks whether to copy the model's key. The page **Phone numbers** chooses it by itself when a Google key is there.
+- **The audio.** The line's 8 kHz mu-law goes to Google as 8 kHz PCM. At most ten seconds wait for the socket; more ends the stream with `overflow`.
+- **The phrases.** Google's guesses are interim phrases, so a caller can cut a reply. When the voice goes quiet the words so far come as an interim phrase with `quiet: true`, and the model may start on them. After 400 ms of silence the phrase is final; a short number or an unfinished clause gets 1.2 s more.
+- **Long calls.** Google ends a transcription after ten minutes. After eight, the adapter opens a new one in the next pause.
+- **Failures.** A refused key is `auth`, a used-up quota `rate_limit`, no setup within five seconds `timeout`, and a lost connection `unavailable`. No audio, text, key or message of Google reaches an error or a log.
 
 ## Speech out: `tts.openai`
 

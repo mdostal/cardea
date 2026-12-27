@@ -161,3 +161,24 @@ it('a caller who is gone when the forward fails is not streamed back', async () 
     expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
   });
 });
+
+it('voicemail that took the dial is not a put-through: the caller is asked for a message (PANT-3653)', async () => {
+  await screenedToForward(async ({ post, stream, stored }) => {
+    for (const DialAction of ['answer', 'hangup']) expect((await post('dial', { DialAction })).status).toBe(200);
+    const result = await post('result', { DialStatus: 'completed', CallStatus: 'in-progress' });
+    expect(result.body).toContain('could not take your call just now. I can take a message instead.');
+    await stream(result.body, 1);
+    const calls = await stored(1);
+    expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+  });
+});
+
+it('a forward the operator accepted with 1 is recorded as put through (PANT-3653)', async () => {
+  await screenedToForward(async ({ post, stored }) => {
+    for (const DialAction of ['answer', 'connected', 'hangup'])
+      expect((await post('dial', { DialAction })).status).toBe(200);
+    expect((await post('result', { DialStatus: 'completed', CallStatus: 'in-progress' })).body).toContain('<Hangup/>');
+    const calls = await stored(1);
+    expect(calls[0]?.outcome).toMatchObject({ kind: 'forwarded', reached: 'yes' });
+  });
+});

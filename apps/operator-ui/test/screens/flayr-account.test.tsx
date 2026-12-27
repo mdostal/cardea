@@ -4,7 +4,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { FlayrLinkState, PersonClient } from '../../src/api/person';
-import { FLAYR_POLL_MS } from '../../src/screens/FlayrAccount';
+import { FLAYR_POLL_MS, NOTHING_LINKED } from '../../src/screens/FlayrAccount';
 import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
@@ -68,6 +68,19 @@ it('unlinking from the browser waits for approval', async () => {
   fireEvent.click(within(account).getByRole('button', { name: 'Unlink Flayr' }));
   expect(await within(account).findByText('Unlinking waits for approval on the Approvals screen.')).toBeTruthy();
   expect(calls.map((call) => call.name)).toContain('character.flayr.unlink');
+});
+
+// PANT-3649: unlinking when nothing was linked names the page's button, not the terminal's command.
+it('unlinking with nothing linked names Link Flayr, not a command', async () => {
+  const { client } = createFakeClient({
+    ...handlers(true),
+    'character.flayr.unlink': () => ({ unlinked: false, revoked: false, next: 'cardea character flayr link' }),
+  });
+  renderApp({ path: '/characters', services: fakeServices({ client }) });
+  const account = await screen.findByRole('region', { name: 'Flayr account' });
+  fireEvent.click(within(account).getByRole('button', { name: 'Unlink Flayr' }));
+  expect(await within(account).findByText(NOTHING_LINKED)).toBeTruthy();
+  expect(account.textContent).not.toContain('cardea ');
 });
 
 // PANT-3536: while Flayr cannot start links, a signed-in person pastes a read key on the page.

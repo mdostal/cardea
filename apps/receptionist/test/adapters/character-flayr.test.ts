@@ -14,12 +14,13 @@ it('S9.10 lists two characters by name and installs the selected one', async () 
     source: { adapter: 'character.flayr', source: 'two' },
     manifest: {
       name: 'Example Desk',
-      persona: { tone: 'warm', bio: 'kind. dry' },
+      persona: { tone: 'warm', bio: 'kind' },
       voice: { model: 'example-model', voice: 'first', instructions: 'Calm' },
       palette: { primary: '#123456', accent: '#abcdef' },
       states: { idle: 'idle.png' },
       expressions: ['expression-1.png'],
     },
+    manner: { traits: ['kind'], humor: 'dry' },
   });
   expect(readFileSync(join(h.home, 'secrets.env'), 'utf8')).toContain(KEY);
   expect(JSON.stringify([result, shown, read(), await h.settings('studio'), await h.audit('studio')])).not.toContain(

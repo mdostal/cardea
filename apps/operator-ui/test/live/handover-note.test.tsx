@@ -37,6 +37,17 @@ describe('S12 handover note', () => {
     );
   });
 
+  it('says that the phone rings when nobody took the call here (PANT-3653)', () => {
+    const { services } = renderPanel();
+    const events = live(NO_FIT_MESSAGE).filter((event) => event.seq <= 9);
+    const last = events.at(-1);
+    if (!last) throw new Error('fixture changed');
+    push(services, [...events, handover(last, 50, 'waiting'), handover(last, 51, 'phone')]);
+    expect(document.querySelector('.handover-note')?.textContent).toBe(
+      'Nobody took the call here in time, so your phone is ringing.',
+    );
+  });
+
   it('a taken handover says nothing more', () => {
     const { services } = renderPanel();
     const events = live(NO_FIT_MESSAGE).filter((event) => event.seq <= 9);

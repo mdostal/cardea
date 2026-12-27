@@ -63,16 +63,18 @@ function fileIn(root: string, rel: string): string | undefined {
  * The file to send for `rel`: the file itself; for a screen path one level down or more, a built
  * asset or top-level file (manifest, icons) it names relatively (the bundle is built with base `./`,
  * so a page opened at `/ui/settings/setup` asks for `/ui/settings/manifest.webmanifest`); otherwise
- * `index.html`.
+ * `index.html`. A built asset that is not there is `undefined`: the request gets 404, not the page with 200, so a
+ * browser holding an old version's file name sees it missing (PANT-3649).
  */
-function pick(root: string, rel: string): string {
+function pick(root: string, rel: string): string | undefined {
   const direct = fileIn(root, rel);
   if (direct !== undefined) return direct;
-  const asset = rel.lastIndexOf('assets/');
+  const asset = rel.startsWith('assets/') ? 0 : rel.lastIndexOf('/assets/') + 1;
   if (asset > 0) {
     const nested = fileIn(root, rel.slice(asset));
     if (nested !== undefined) return nested;
   }
+  if (rel.startsWith('assets/') || asset > 0) return undefined;
   const name = rel.slice(rel.lastIndexOf('/') + 1);
   if (name !== rel && !TOP_LEVEL_ONLY.includes(name)) {
     const top = fileIn(root, name);
@@ -108,6 +110,7 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
         if (!built) return reply.type('text/html; charset=utf-8').send(MISSING_PAGE);
         const rel = (request.params as { '*'?: string })['*'] ?? '';
         const file = pick(root, rel);
+        if (file === undefined) return reply.code(404).type('text/plain; charset=utf-8').send('Not found\n');
         // `@fastify/static` writes its own `cache-control` unless told not to.
         if (!(UI_REVALIDATE as readonly string[]).includes(file)) return reply.sendFile(file);
         reply.header('cache-control', 'no-cache');

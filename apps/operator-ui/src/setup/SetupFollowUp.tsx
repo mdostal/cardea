@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FollowUpOffer } from '../api/person';
 import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 
@@ -41,10 +42,13 @@ export function SetupFollowUp({ slug }: { slug: string }) {
     <section className="card stack">
       <h2>Talk again on Google Meet about {nameOf(slug)}</h2>
       {offer.host && !problem && (!offer.booked || offer.link) ? (
-        <p>
-          Keep Cardea running. If {offer.host} cannot join by link yet, set it up at the terminal before the call with{' '}
-          <code>cardea meetings joiners add {offer.host} channel.meet-browser</code>.
-        </p>
+        <>
+          <p>
+            Keep Cardea running. If {offer.host} cannot join by link yet, set that up before the call: no page adds a
+            meeting joiner, on purpose.
+          </p>
+          <AtATerminal command={`cardea meetings joiners add ${offer.host} channel.meet-browser`} />
+        </>
       ) : null}
       {offer.booked ? (
         <StatusLine tone={offer.link ? 'ok' : 'warn'}>

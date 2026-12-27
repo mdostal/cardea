@@ -25,6 +25,7 @@ import { useStep, words } from './step';
 
 export const PHONE_TITLE = 'Phone line';
 export const CONNECT_PHONE = 'Connect';
+export const FINISH_PHONE = 'Finish connecting';
 export const FREE_LINK = 'Use a free link for now';
 export const RESTART_NOW = 'Restart Cardea now';
 /** How often, and how long, the page asks whether Cardea is back after a restart. */
@@ -94,7 +95,40 @@ export function NotAnswering({ slug, facts, changed }: { slug: string; facts: bo
   );
 }
 
-export function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+/** The company is connected and its keys are kept: only what hears the calls is missing. */
+function Finish({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+  const { person } = useServices();
+  const { busy, problem, run } = useStep();
+  const company = line.companies.find((one) => one.title === line.company);
+  if (company === undefined) return null;
+  const finish = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    const keys = takeKeys(event.currentTarget, company.keys);
+    void run(async () => onLine(await person.connectPhone(slug, company.id, keys)));
+  };
+  return (
+    <section className="card" aria-labelledby="phone-finish">
+      <h2 id="phone-finish">One step left</h2>
+      <p>{`${company.title} is connected, but nobody hears the calls yet.`}</p>
+      <p>{company.about}</p>
+      <form className="model-key" onSubmit={finish} autoComplete="off">
+        <KeyBoxes title="" keys={company.keys} disabled={busy} />
+        {company.keys.length > 0 ? <p className="small muted">{KEY_KEPT}</p> : null}
+        {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Finishing...' : FINISH_PHONE}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+export function Company(props: { slug: string; line: State; onLine(line: State): void }) {
+  return props.line.unfinished ? <Finish {...props} /> : <ChooseCompany {...props} />;
+}
+
+function ChooseCompany({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const [id, setId] = useState(line.companies.find((one) => one.title === line.company)?.id ?? line.companies[0]?.id);
   const { busy, problem, run } = useStep();
@@ -307,6 +341,7 @@ export function PhoneLine({ slug }: { slug: string }) {
     if (address?.certificates && address.state !== 'answers' && line.number === null && !skipped) {
       return <AddressFirst address={address} onAddress={setAddress} onSkip={() => setSkipped(true)} />;
     }
+    if (line.unfinished) return <Company {...next} />;
     if (line.number !== null && line.problem !== null) return <Retry {...next} />;
     if (line.restart_needed) return <Restart {...next} />;
     if (line.number !== null) return <Connected slug={slug} number={line.number} />;

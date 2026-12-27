@@ -9,6 +9,7 @@ Every character adapter (such as `character.local` and `character.flayr`) import
 ```text
 my-character/
   character.yaml
+  manner.json        # optional
   idle.png
   speaking.png       # optional
   background.jpg     # optional
@@ -79,6 +80,31 @@ persona:                     # optional
   - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871).
   - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The operator's own answer (`calls.person_answer`) wins over it, and the fixed rule that the receptionist never claims to be a person stays above both (D52, D137).
 
+## `manner.json`: how the character is
+
+An optional file beside `character.yaml` (PANT-3656) that keeps each part of a personality in its own field:
+
+```json
+{
+  "traits": ["curious", "tidy"],
+  "humor": "Dry jokes about rubber ducks. Never explains one.",
+  "treats_people": "Like a neighbour it has known for years.",
+  "catchphrases": ["Quack on, my friend!"],
+  "examples": [{ "said": "Are you busy?", "answer": "Only counting ducks. You go first." }]
+}
+```
+
+- `traits`: at most 16, 300 characters each
+- `humor`, `treats_people`: at most 3,000 characters each
+- `catchphrases`: at most 20, 300 characters each
+- `examples`: at most 10 pairs of what somebody says and how the character answers, 3,000 characters a side
+
+Every part is optional and becomes one plain line: line breaks turn into spaces and control characters go. The file must be a regular file of at most 512 KiB. A part Cardea does not know is left out. A `manner.json` that breaks these rules is refused on import, naming the field; one that is damaged later in the library costs the character its manner and nothing else.
+
+It is a file of its own because `character.yaml` takes no field it does not know: a release from before the manner would read the whole package as no character. Such a release does not look at `manner.json`, so the character keeps its face, tone and voice there. The file travels with the character through import, backup and restore, a move to another machine, and removal.
+
+In a conversation the manner becomes the `Character` part of the operator block, below the fixed rules, at most 1,800 characters with its instructions. When there is more, whole traits, sentences, catchphrases and examples are left out from the end of each part; nothing is cut in half. The part tells the receptionist to keep the manner in every reply, to say a catchphrase at most once in a conversation, to make no joke and say no catchphrase to somebody upset, in trouble or in a hurry or when saying no, never to joke at the other party's expense, and to take examples as examples. A tone or bio typed for an assistant does not remove the manner; where a tone and the manner disagree, the prompt says that the tone wins. The Faces page shows the manner on the face's own page, to read only.
+
 ## Image rules
 
 - **Formats**: PNG, JPEG, and WebP only, verified by their file bytes (magic headers and dimension headers). SVG, HTML, XML, and other formats are refused even if renamed to `.png`.
@@ -88,7 +114,7 @@ persona:                     # optional
 
 ## Trust and precedence rules
 
-- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`, and every part of `manner.json`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
 - Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
 - Changing or removing a receptionist's character requires a person's approval (D41); over the API and MCP it creates a pending approval, decided in the signed-in browser or with `cardea approve <id>`.
 
@@ -242,6 +268,12 @@ Placing a character on a receptionist (`cardea character import`, the setup wiza
 - `licence.live_agent_use` is `false`.
 
 Nothing is copied and any character already on the receptionist stays. `cardea character validate` still reports such a folder as valid, because the format is valid; only placing it is refused. Cardea stores `consent_ref` as the operator's reference and does not check the consent itself. A character with neither block, such as the default Doorway character, is placed as before. `character.show` returns `licence` and `likeness` under `sheet`, with the holder and the consent reference as marked operator data.
+
+## Flayr's personality
+
+The `character.flayr` adapter maps a Flayr personality one to one into `manner.json` (PANT-3656): `traits`, `humor`, `treatsAudience` as `treats_people`, `catchphrases`, and `exampleExchanges` as `examples`. An example of a shape Cardea does not know is skipped; it never fails the import. In `character.yaml`, `tone` is the tone words, `bio` is the character's one-line description (its traits when it has none), `sample_lines` are the sample lines, and `boundaries` are the boundaries and banned phrases.
+
+A character brought in before this keeps what it has until **Refresh from Flayr** (or `cardea character refresh`) is approved; the preview lists `manner` among the changes.
 
 ## Flayr's live-agent pack
 

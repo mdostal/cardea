@@ -58,7 +58,8 @@ export function adapterListening(stt: SttAdapter, voice: Omit<Speech, 'listen'>,
           onPhrase(phrase) {
             if (!open) return;
             if (phrase.text.length > PHRASE_MAX_CHARS) return failOnce('invalid_output');
-            if (phrase.final ? phrase.text.trim() : phrase.text) receive(phrase.text, phrase.final);
+            if (phrase.final ? phrase.text.trim() : phrase.text)
+              receive(phrase.text, phrase.final, phrase.quiet === true);
           },
           onError: (error) => failOnce(kindOf(error)),
         });

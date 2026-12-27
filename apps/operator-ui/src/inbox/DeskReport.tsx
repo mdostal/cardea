@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { OperationOutput } from '../api/operations';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { StatusLine } from '../components/StatusLine';
 import { ROUTE_TEXT } from './text';
 
@@ -76,12 +77,10 @@ export function DeskReport({ slug }: { slug: string }) {
                   Turn off automatic {row.kind} replies for {ROUTE_TEXT[row.route]}
                 </button>
               ) : row.suggest ? (
-                <p>
-                  Eligible for promotion at the terminal.{' '}
-                  <code>
-                    cardea trust promote {slug} {row.route} {row.kind}
-                  </code>
-                </p>
+                <>
+                  <p>Eligible for promotion. Promotion is decided at a terminal on purpose, so no page does it.</p>
+                  <AtATerminal command={`cardea trust promote ${slug} ${row.route} ${row.kind}`} />
+                </>
               ) : (
                 <p>Automatic replies off.</p>
               )}

@@ -10,7 +10,7 @@
 //      service with only `{kind, id}`, and the operator's tap on the notification opens that approval;
 //   5. the operator calls the receptionist and asks for the operator, and leaves the handover notification
 //      unopened; after `handover.wait_seconds` the receptionist offers to take a message and the handover ends
-//      `message_taken`.
+//      `message_taken`. This step needs `handover.ring` set to `app`.
 // It prints each step and ends `live phone path: PASS <commit> <date>`; that output in a pull request is what
 // moves the ledger entry, never this script. It writes nothing to the ledger.
 //
@@ -177,7 +177,10 @@ try {
   say('4. passed: the notification opened that approval');
 
   // 5. An unopened handover push falls back to taking a message.
-  const stored = cardea('settings', 'show', slug).settings.find((row) => row.setting === 'handover.wait_seconds');
+  const settings = cardea('settings', 'show', slug).settings;
+  if (settings.find((row) => row.setting === 'handover.ring')?.value !== 'app')
+    fail(`callers are put through to the phone; first run: cardea settings set ${slug} handover.ring app`);
+  const stored = settings.find((row) => row.setting === 'handover.wait_seconds');
   const waitSeconds = Number(stored?.value ?? 20);
   const before = (await pushes()).length;
   await ask(

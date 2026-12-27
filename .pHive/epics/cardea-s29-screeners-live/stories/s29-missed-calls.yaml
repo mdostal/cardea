@@ -1,0 +1,78 @@
+id: s29-missed-calls
+epic: cardea-s29-screeners-live
+title: "No caller is lost without the operator knowing"
+status: pending
+ticket: PANT-3654
+complexity: high
+methodology: bdd
+depends_on: ["s29-line-stays-up", "s29-put-through"]
+description: |
+  Four kinds of missed caller leave no word today: Cardea was unreachable, the line was busy, the caller hung up after nobody took the put-through, and the caller hung up before saying anything. Show each as a missed call, notify the operator, and let a number have an address the phone company uses when Cardea cannot be reached.
+acceptance_criteria:
+- "Given a caller who hangs up after a failed put-through, then Calls shows a missed call and a notification of its own kind is sent."
+- "Given the phone company lists an incoming call that Cardea never saw, when Cardea is back, then it shows as missed with its time, once."
+- "Given a busy answer, then it shows as missed."
+- "Given an https address for when Cardea cannot be reached, when the number is given its address, then the phone company gets both."
+- "Given a push, then it holds the kind and an id only, never a number or words."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/push/notify.ts
+    purpose: "what sends a push now"
+  - path: apps/receptionist/src/contracts/push.ts
+    purpose: "the kinds of push"
+  - path: apps/receptionist/src/adapters/numbers/plivo/adapter.ts
+    purpose: "bind sends the answer address only"
+  - path: apps/receptionist/src/calls/sqlite-store.ts
+    purpose: "where calls are kept"
+files_to_modify:
+- file: apps/receptionist/src/push/notify.ts
+  change: "what sends a push now"
+- file: apps/receptionist/src/contracts/push.ts
+  change: "the kinds of push"
+- file: apps/receptionist/src/adapters/numbers/plivo/adapter.ts
+  change: "bind sends the answer address only"
+- file: apps/receptionist/src/calls/sqlite-store.ts
+  change: "where calls are kept"
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-missed-calls with."
+risks:
+- severity: medium
+  description: "Reading the phone company's list shows calls from before Cardea was connected."
+  mitigation: "Start from the time the number was connected."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

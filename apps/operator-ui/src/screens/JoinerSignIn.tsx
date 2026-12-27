@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 
 export function JoinerSignIn({ slug }: { slug: string }) {
@@ -94,10 +95,10 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       ) : (
         <>
           <p>
-            To approve one hidden browser session for {slug}, run{' '}
-            <code>cardea ui pair --approve-joiner-sign-in {slug}</code> on the server. The view closes after ten
-            minutes.
+            One hidden browser session for {slug} is approved with a one-time code made on the server, on purpose: no
+            page makes that code. The view closes after ten minutes.
           </p>
+          <AtATerminal command={`cardea ui pair --approve-joiner-sign-in ${slug}`} />
           <label>
             One-time approval code{' '}
             <input

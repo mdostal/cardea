@@ -66,6 +66,7 @@ import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
 import { deepgramListener } from './stt/deepgram.js';
+import { googleListener } from './stt/google-listener.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { cartesiaSpeech } from './tts/cartesia.js';
 import { deepgramSpeech } from './tts/deepgram.js';
@@ -140,6 +141,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiEmbeddings,
   openaiCompatibleEmbeddings,
   deepgramListener,
+  googleListener,
   openaiSpeech,
   xaiSpeech,
   googleSpeech,
