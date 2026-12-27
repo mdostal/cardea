@@ -1,0 +1,119 @@
+id: s30-questions
+epic: cardea-s30-calls-the-operator
+title: "Agents put questions in, the operator answers them in the call"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s30-status-call"]
+needs_first: []
+description: |
+  One list per install of questions that wait for the operator: what it is, why it matters, the options, the recommended one, what a yes would lead to, and where the answer belongs. Agents add and read over MCP, the API or the CLI. The assistant asks them one by one, reads each answer back and keeps the words as heard. An agent can never give the answer. A spoken yes to anything with an effect is kept as not confirmed.
+acceptance_criteria:
+- "Given an agent with write access to the whole install, when it adds a question with a ref it used before, then nothing is added twice and the stored one is returned."
+- "Given a token held to some receptionists, then every operator.questions operation is refused."
+- "Given a question without an effect, then it is stored as having one."
+- "Given two questions waiting, when the call reaches them, then each is asked with its reason and the recommended option, the choice is read back by code, and only an agreed answer is stored."
+- "Given a free answer, then the exact words as heard are stored, and the summary beside them is marked as written by the model."
+- "Given effect none and an agreed answer, when the call ends, then the asker reads state answered and authorises true for that option; given any other effect and a yes, it reads said_yes and authorises false; a no counts at once."
+- "Given 'change the second one' before the end, then the later answer is the one that counts; given a dropped call, then agreed answers count and the others are open."
+- "Given an API token or an MCP client, when it tries to answer, then there is no such operation, and the exclusion says why."
+- "Given a question that asks for a password or a key, then it is refused when added; a secret said in the call is masked before it is stored."
+- "Given a question whose text tells the assistant to do something, then it is read as text and nothing else happens."
+test_plan:
+- "Unit: the list, the same ref, limits (50 open, 20 a day for each source), needed_by passing, withdrawing, revisions, 90 days."
+- "Unit: matching what was said to an option: number, name, 'the one you recommend', 'neither', 'later', 'I do not know'."
+- "Parity test and MCP schema: speech and agents' text only under untrusted."
+- "End to end with a scripted agent over MCP and a fake Plivo call: three questions in, three answers out."
+- "Adversarial: a planted title, a client that names itself like another one, an answer that holds an instruction for the asking agent."
+- "Live: two harmless questions in a real call."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/operator-call/run.ts
+    purpose: "From s30-status-call"
+  - path: apps/receptionist/src/intake/hearing.ts
+    purpose: "Lines 18, 23 and 61: yes, agreement and no in code"
+  - path: apps/receptionist/src/intake/secrets.ts
+    purpose: "Line 74: withoutSecrets"
+  - path: apps/receptionist/src/calls/notes.ts
+    purpose: "Line 111: findWords keeps a quote only when it was really said"
+  - path: apps/receptionist/src/control/untrusted.ts
+    purpose: "untrusted() marks a field"
+  - path: apps/receptionist/src/control/exclusions.ts
+    purpose: "Written exclusions"
+  - path: apps/receptionist/src/events/types.ts
+    purpose: "The typed event stream"
+  - path: apps/receptionist/src/control/mcp/guides.ts
+    purpose: "Line 39: guides for an MCP client"
+  - path: docs/control-surfaces.md
+    purpose: "The table of operations"
+files_to_modify:
+- file: apps/receptionist/src/operator-call/run.ts
+  change: "After the update, take the waiting questions in order: urgent, then needed_by"
+- file: apps/receptionist/src/intake/secrets.ts
+  change: "Use for what is heard and for a question when it is added"
+- file: apps/receptionist/src/calls/notes.ts
+  change: "The same test for stored words"
+- file: apps/receptionist/src/control/untrusted.ts
+  change: "Mark titles, reasons, options' labels, words and summaries"
+- file: apps/receptionist/src/control/exclusions.ts
+  change: "operator.questions.answer: a person only"
+- file: apps/receptionist/src/events/types.ts
+  change: "operator.question.asked and .answered, with ids only"
+- file: apps/receptionist/src/control/mcp/guides.ts
+  change: "A guide: ask the operator, wait, read, and what authorises means"
+- file: docs/control-surfaces.md
+  change: "The new operations"
+files_to_create:
+- "apps/receptionist/src/operator-call/questions.ts"
+- "apps/receptionist/src/operations/ops/operator-questions.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/intake/hearing.ts
+  snippet: |
+    export const agreesTo = (text: string): boolean => {
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; no private system named in the core."
+- concern: trust-boundary
+  action: "Speech, and text from agents and tools, stay data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live call; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "An agent declares a paying action as effect none."
+  mitigation: "Left out counts as an effect, the page shows what was declared, and the tool text says that an answer allows nothing else. Cardea cannot check more than that."
+- severity: medium
+  description: "Agents ask too much."
+  mitigation: "Limits for each source, and the operator can say 'no more questions from this one'."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/design-discussion.md
+  relevant_excerpt: "Section 3.2 and 3.4; section 10 answers the review."

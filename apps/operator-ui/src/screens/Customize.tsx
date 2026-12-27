@@ -28,6 +28,7 @@ import {
 } from '../customize/draft';
 import { FirstWordsPart } from '../customize/FirstWordsPart';
 import { FoldsProvider, useFolds } from '../customize/Fold';
+import { GreetingsPart } from '../customize/GreetingsPart';
 import { PersonaPart, type Starter, useStarters } from '../customize/PersonaPart';
 import { PlayButton } from '../customize/PlayButton';
 import { type CustomizePart, customizePath } from '../customize/paths';
@@ -48,6 +49,7 @@ const PARTS: readonly (readonly [CustomizePart, string])[] = [
   ['voice', 'Voice'],
   ['persona', 'Manner'],
   ['words', 'First words'],
+  ['greetings', 'Greetings'],
   ['character', 'Face'],
   ['thinking', 'How it thinks'],
   ['who', 'Who answers'],
@@ -231,6 +233,24 @@ function Page({
       text: one.line,
     });
   };
+
+  /** Plays any line in the voice chosen on the page. */
+  const hearLine =
+    provider?.ready && voiceForLines
+      ? {
+          at: sampler.at,
+          state: sampler.state,
+          play: (key: string, text: string) =>
+            sampler.play(key, {
+              slug,
+              provider: provider.id,
+              voice: voiceForLines,
+              ...(voiceNow && shown.model ? { model: shown.model } : {}),
+              ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
+              text,
+            }),
+        }
+      : undefined;
 
   const save = async () => {
     setBusy(true);
@@ -432,23 +452,17 @@ function Page({
               slug={slug}
               name={name === 'it' ? 'your assistant' : name}
               inside={role.audience === 'inside'}
-              hear={
-                provider?.ready && voiceForLines
-                  ? {
-                      at: sampler.at,
-                      state: sampler.state,
-                      play: (key, text) =>
-                        sampler.play(key, {
-                          slug,
-                          provider: provider.id,
-                          voice: voiceForLines,
-                          ...(voiceNow && shown.model ? { model: shown.model } : {}),
-                          ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
-                          text,
-                        }),
-                    }
-                  : undefined
-              }
+              hear={hearLine}
+            />
+          )}
+          {copying ? null : (
+            <GreetingsPart
+              assistant={row.slug}
+              slug={slug}
+              name={name === 'it' ? 'your assistant' : name}
+              inside={role.audience === 'inside'}
+              audiences={row.roles.map((one) => one.audience)}
+              hear={hearLine}
             />
           )}
           <CharacterPart

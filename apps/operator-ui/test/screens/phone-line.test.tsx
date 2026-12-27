@@ -112,9 +112,11 @@ it('finishes a line that is connected but hears nobody with one press, and asks 
     }),
   );
   expect(await screen.findByText(about)).toBeTruthy();
-  expect(document.querySelectorAll('input')).toHaveLength(0);
+  // No key is asked for; the call to the operator, lower on the page, has fields of its own (PANT-3665).
+  const finish = screen.getByRole('button', { name: FINISH_PHONE });
+  expect(finish.closest('form')?.querySelectorAll('input')).toHaveLength(0);
   expect(screen.queryByText(`${NUMBER_SHOWN} is connected.`)).toBeNull();
-  await user.click(screen.getByRole('button', { name: FINISH_PHONE }));
+  await user.click(finish);
   expect(await screen.findByText(`${NUMBER_SHOWN} is connected.`)).toBeTruthy();
   expect(sent).toEqual([['studio', 'example', {}]]);
 });

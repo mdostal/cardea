@@ -14,13 +14,13 @@ export interface RouteTemplateShape {
 export const ROUTE_SUFFIX_GRAMMAR = /^[a-z0-9-]{1,32}$/;
 
 /** The most templates one adapter may declare. */
-export const MAX_ROUTE_TEMPLATES = 9;
+export const MAX_ROUTE_TEMPLATES = 11;
 
 const TEMPLATE_KEYS = ['kind', 'method', 'pathSuffix', 'rawBody'];
 
 /**
  * Why a descriptor's `routes` value is refused, or `undefined` when it is well formed. The rules:
- * a list of at most eight templates; each has `kind` `http` or `ws`, `method` `GET` or `POST`
+ * a list of at most `MAX_ROUTE_TEMPLATES` templates; each has `kind` `http` or `ws`, `method` `GET` or `POST`
  * (a `ws` template is always `GET`), a `pathSuffix` of 1 to 32 of `a-z`, `0-9` and `-`, and
  * `rawBody: true` only on a `POST`; no other key; no two templates share kind, method and suffix.
  * The reason never echoes more than the suffix it refuses.

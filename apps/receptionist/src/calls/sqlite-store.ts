@@ -77,6 +77,8 @@ export interface CallFacts {
    * pick is closed when the call is recorded, so that person's next call is a new one.
    */
   assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
+  /** The contact a greeting was picked for (PANT-3657), absent for the usual first words; the pick closes the same way. */
+  greetedContact?: string;
   turns: readonly StoredTurn[];
 }
 
@@ -241,6 +243,10 @@ export async function recordCall(
           use.saidAt ?? null,
         ]);
       }
+    }
+    // The greeting picked for this caller (migration 0073) was for this call: the next one picks another.
+    if (facts.greetedContact !== undefined) {
+      await tx.run('update greeting_picks set open = 0 where contact_id = ?', [facts.greetedContact]);
     }
     // Columns of migration 0056; null for a call that wore no stored assistant.
     if (facts.assistant !== undefined) {
