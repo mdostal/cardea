@@ -2099,6 +2099,15 @@ export interface Operations {
       problem: string | null;
       quick_cost: number | null;
       layered_cost: number | null;
+      talks: {
+        adapter: string;
+        company: string;
+        model: string;
+        wait_ms: number | null;
+        understood: number | null;
+        usual: boolean;
+        cost: number | null;
+      }[];
       choices: {
         adapter: string;
         company: string;
@@ -2349,7 +2358,7 @@ export interface Operations {
   'update.pending': { input: Record<string, never>; output: UpdatePending };
   'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
   'receptionist.backup': { input: { slug: string; to: string }; output: { slug: string; backupDir: string } };
-  // PANT-3529: Settings, "Voices and models": one timed call to a model that runs on this machine.
+  // PANT-3529: Settings, "How it runs": one timed call to a model that runs on this machine.
   'where.model.check': { input: { slug: string }; output: ModelCheck };
 }
 

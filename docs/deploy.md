@@ -32,7 +32,7 @@ How big to go:
 - **Meetings in a browser:** each one needs about 1.3 GB. A 4 GB server holds 2 at once, 8 GB holds 5, 16 GB holds 11 ([install-server.md](install-server.md)). A meeting joined by a hosted bot or by dialling in takes no memory here.
 - Two cores at least, so a call and a meeting never wait on each other.
 
-The server is only one part of the bill. The model, the voice and the phone number are billed by their providers to your keys, the same wherever Cardea runs: see "Voices and models" in the app, or `cardea settings show <slug>`.
+The server is only one part of the bill. The model, the voice and the phone number are billed by their providers to your keys, the same wherever Cardea runs: see "How it runs" in the app, or `cardea settings show <slug>`.
 
 ## 2a. This computer, as a service
 

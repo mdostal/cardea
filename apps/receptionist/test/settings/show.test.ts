@@ -57,6 +57,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'memory.recall_max_chars                   6000',
         'memory.last_call_max_chars                2000',
         'memory.recall_wait_ms                     150',
+        'talk.model                                none',
         'brain.mode                                default',
         'brain.model                               default',
         'brain.timeout_ms                          20000',

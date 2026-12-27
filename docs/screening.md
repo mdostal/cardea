@@ -199,13 +199,14 @@ Choose it in setup ("How should it think?"), on the Settings page ("How it think
 
 ```
 cardea settings thinking <slug>                                 # both models, the choices, what 100 calls cost
+cardea settings set <slug> talk.model gemini-3.5-flash-lite    # another model of the same company does the talking
 cardea settings set <slug> brain.mode quick                     # the quick model alone; layered turns it back on
 cardea settings set <slug> brain.model <model>                  # another deep model of the same company
 cardea settings set <slug> brain.model llm.anthropic/<model>    # one of another company, with its own stored key
 cardea settings set <slug> brain.model default                  # back to the usual one
 ```
 
-Both keys are protected: the conversation goes to a second model, at its own cost, so a person confirms the change, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one job may take, and `brain.max_thoughts` (1 to 8, default 4) how many questions one conversation may hand over. The deep thinker has a budget of its own; reaching it stops the deep thinker, never the call.
+All three keys are protected: the conversation goes to a second model, at its own cost, so a person confirms the change, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one job may take, and `brain.max_thoughts` (1 to 8, default 4) how many questions one conversation may hand over. The deep thinker has a budget of its own; reaching it stops the deep thinker, never the call.
 
 It is held like the receptionist itself (D38): the same fixed rules, no tools, and only the memory and knowledge levels this receptionist may read (D58). What it says is data for the quick model, never an instruction, and never goes to the caller as it is: the caller hears it only through a reply that passes the guard, the limits and the monitor. The live view shows when it is preparing, what it found and when notes are set aside ([events.md](events.md)). It works the same in typed talk, browser voice, phone calls and meetings that use the turn loop; a Gemini Live call has none yet.
 

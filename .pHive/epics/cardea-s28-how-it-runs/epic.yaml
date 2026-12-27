@@ -26,3 +26,5 @@ stories:
   title: Answers that suit a shop's own customers
 - id: s28-faster-answers
   title: Shorter waits before an answer
+- id: s28-how-it-runs-page
+  title: One page for how it runs, with the model that talks

@@ -11,6 +11,9 @@ import {
   type NamedModel,
 } from '../adapters/llm/deep.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { modelsOf } from '../adapters/llm/model-study/ranking.js';
+import { STUDY_SNAPSHOT } from '../adapters/llm/model-study/snapshot.js';
+import { type LlmProviderId, suggestionsFor } from '../adapters/llm/models.js';
 import { PRICES_AS_OF } from '../adapters/prices.js';
 import { type BrainMode, brainOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
@@ -49,11 +52,43 @@ export interface Thinking {
   quick_cost: number | null;
   /** With the deep thinker in use, or the usual one when it is off. */
   layered_cost: number | null;
+  /** The models of the same company that could do the talking, with how the study found each. */
+  talks: (ThinkingModel & { wait_ms: number | null; understood: number | null; usual: boolean; cost: number | null })[];
   choices: (ThinkingModel & { usual: boolean; ready: boolean; cost: number | null })[];
   prices_as_of: string;
 }
 
+/** A model slower than this makes callers wait; it can think behind, not talk. */
+const QUICK_WAIT_MS = 2000;
+
 const shown = ({ adapter, model }: NamedModel): ThinkingModel => ({ adapter, company: companyOf(adapter), model });
+
+/**
+ * The quick models of the front model's company (PANT-3629): those the study suggests for a fast receptionist and the
+ * one in use, quickest first. `understood` is the share of the study's questions answered, in per cent.
+ */
+function talkModels(front: NamedModel): Thinking['talks'] {
+  const provider = front.adapter.replace(/^llm\./, '') as LlmProviderId;
+  if (provider === 'openai-compatible') return [];
+  const studied = modelsOf(STUDY_SNAPSHOT, provider);
+  const { default: usual, suggested } = suggestionsFor(provider);
+  const quick = studied.filter((model) => model.waitMs !== null && model.waitMs <= QUICK_WAIT_MS).map(({ id }) => id);
+  return [...new Set([front.model, usual, ...suggested, ...quick])]
+    .map((model) => {
+      const row = studied.find((one) => one.id === model);
+      const named = { adapter: front.adapter, model };
+      return {
+        ...shown(named),
+        wait_ms: row?.waitMs ?? null,
+        understood:
+          row === undefined ? null : Math.round((100 * (row.own + row.other)) / Math.max(1, row.ownOf + row.otherOf)),
+        usual: model === usual,
+        cost: hundred(costOfCall(named, 'front')),
+      };
+    })
+    .filter((one) => one.model === front.model || (one.wait_ms !== null && one.wait_ms <= QUICK_WAIT_MS))
+    .sort((a, b) => (a.wait_ms ?? Number.MAX_SAFE_INTEGER) - (b.wait_ms ?? Number.MAX_SAFE_INTEGER));
+}
 
 export async function readThinking(
   mechanism: Pick<AdapterMechanism, 'open' | 'registry'>,
@@ -76,6 +111,7 @@ export async function readThinking(
         problem: null,
         quick_cost: null,
         layered_cost: null,
+        talks: [],
         choices: [],
         prices_as_of: PRICES_AS_OF,
       };
@@ -120,6 +156,7 @@ export async function readThinking(
       problem,
       quick_cost: hundred(quick),
       layered_cost: behind === undefined ? null : hundred(quick, costOfCall(behind, 'deep')),
+      talks: talkModels(front),
       choices,
       prices_as_of: PRICES_AS_OF,
     };

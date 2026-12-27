@@ -1,4 +1,4 @@
-// Settings, "Voices and models" (PANT-3529): what each choice changes in plain words (sound, speed, cost, privacy)
+// Settings, "How it runs" (PANT-3529, PANT-3629): who runs the call, then what each choice changes in plain words (sound, speed, cost, privacy)
 // and what runs on this machine, with the receptionist's choice marked. Hearing a voice before switching is
 // CharacterVoices (PANT-2918); a model on this machine can be timed with `where.model.check`. Switching opens the
 // wizard step of that piece. The notes follow ADAPTER_NOTES in apps/receptionist/src/adapters/stack.ts.
@@ -10,12 +10,14 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
+import { ThinkingPart } from '../thinking/ThinkingPart';
 import { CharacterVoices } from './CharacterVoices';
-import { reconfigurePath, SETTINGS_PATH } from './Settings';
+import { reconfigurePath, SETTINGS_PATH, WHERE_PATH } from './Settings';
 
-export const VOICES_TITLE = 'Voices and models';
+export const VOICES_TITLE = 'How it runs';
 export const TIME_MODEL = 'Time my local model';
 export const IN_USE = 'In use';
+export const PLANNED = 'Planned';
 
 interface Choice {
   adapter: string;
@@ -158,6 +160,75 @@ const PIECES: readonly Piece[] = [
   },
 ];
 
+/**
+ * Who runs the call (D138): Cardea does today, and the others keep its memory, rules and notes around a voice agent or
+ * a phone system somebody already has. A planned one says so and cannot be chosen.
+ */
+const RUNNERS: readonly { title: string; planned: boolean; good: string; less: string; hears: string }[] = [
+  {
+    title: 'Cardea',
+    planned: false,
+    good: 'Your facts, rules and memory decide every answer, and each reply is checked before it is spoken.',
+    less: 'Takes 2 to 3 seconds to answer. A quicker model below shortens that.',
+    hears: 'The companies you choose below.',
+  },
+  {
+    title: 'A live voice agent, such as xAI',
+    planned: true,
+    good: 'Answers in under a second and sounds the most natural.',
+    less: 'It is freer with what it says, so it has to pass Cardea’s safety test first.',
+    hears: 'That one company hears the whole call.',
+  },
+  {
+    title: 'An agent you already have',
+    planned: true,
+    good: 'Keep what you built with Plivo, Retell, Vapi or ElevenLabs. Cardea adds memory, notes and follow-up.',
+    less: 'Its own rules apply during the call.',
+    hears: 'The company your agent is with.',
+  },
+  {
+    title: 'Your phone system or call centre',
+    planned: true,
+    good: 'Your lines and people stay as they are. Cardea takes the calls you send it, or takes notes.',
+    less: 'Somebody has to set up the hand-over in that system.',
+    hears: 'Your phone company, then the companies you choose below.',
+  },
+];
+
+function WhoRuns() {
+  return (
+    <section className="card" aria-labelledby="piece-runner">
+      <h2 id="piece-runner">Who runs the call</h2>
+      <p>Whoever runs it, Cardea keeps the memory, the notes and what happens next.</p>
+      <div className="table-scroll choices">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Choice</th>
+              <th scope="col">Good for</th>
+              <th scope="col">Less good</th>
+              <th scope="col">Who hears the call</th>
+            </tr>
+          </thead>
+          <tbody>
+            {RUNNERS.map((one) => (
+              <tr key={one.title} data-current={one.planned ? undefined : 'yes'}>
+                <th scope="row">
+                  {one.title}
+                  {one.planned ? <span className="badge">{PLANNED}</span> : <span className="badge ok">{IN_USE}</span>}
+                </th>
+                <td data-label="Good for">{one.good}</td>
+                <td data-label="Less good">{one.less}</td>
+                <td data-label="Who hears the call">{one.hears}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 const words = (error: unknown) => (error instanceof OperationError ? error.message : 'That did not work. Try again.');
 
 /** The choices of one piece side by side, the one in use first said and marked. */
@@ -258,7 +329,15 @@ export function VoicesAndModels({ slug }: { slug: string }) {
         What each choice changes: the sound, the speed, the cost and who hears the call. Each company bills your own
         key. Only a model and a voice that run on your machine keep the words there.
       </p>
-      <OnThisPage parts={PIECES.map((piece) => [`piece-${piece.capability}`, piece.title] as const)} />
+      <OnThisPage
+        parts={[
+          ['piece-runner', 'Who runs the call'] as const,
+          ...PIECES.map((piece) => [`piece-${piece.capability}`, piece.title] as const),
+          ['piece-where', 'Where it lives'] as const,
+        ]}
+      />
+      <WhoRuns />
+      <ThinkingPart slug={slug} />
       {PIECES.map((piece) => {
         const current = inUse(piece.capability);
         return (
@@ -275,6 +354,13 @@ export function VoicesAndModels({ slug }: { slug: string }) {
           </section>
         );
       })}
+      <section className="card" aria-labelledby="piece-where">
+        <h2 id="piece-where">Where it lives</h2>
+        <p>Cardea and everything it remembers can stay on this machine or move to a server of your own.</p>
+        <Link href={WHERE_PATH} className="btn btn-secondary">
+          Choose where it runs
+        </Link>
+      </section>
       <section className="card" aria-label="Hear a voice before switching">
         <details>
           <summary>

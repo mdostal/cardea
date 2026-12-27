@@ -619,7 +619,7 @@ one machine, not a real meeting's: the live checks above are still `not_run`.
 
 Settings is a short first page with a page for each area (PANT-3612): Bookings (`/settings/bookings`), How it thinks
 (`/settings/thinking`), Connections (`/settings/connections`), Improve for others (`/settings/share`) and Every setting
-(`/settings/all`), beside Your rules, Voices and models, Phone line and Where it runs. Connections opens with "How it
+(`/settings/all`), beside Your rules, How it runs, Phone line and Where it runs. Connections opens with "How it
 fits together": the way a call travels and what each outside service is given, from the adapters chosen. An approval
 shows what it does in one line; where it came from, its id and the terminal command are under Details.
 
