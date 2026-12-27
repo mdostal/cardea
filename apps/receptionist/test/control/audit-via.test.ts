@@ -601,6 +601,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
   },
+  'operator.update.set': {
+    input: { headline: 'The page is up.', done: [], stuck: [], next: [] },
+    output: { set_at: '2026-12-27T12:00:00.000Z' },
+  },
+  'operator.call.start': {
+    input: {},
+    output: { call: 'call-1', state: 'ringing' },
+  },
   'outcomes.add': {
     input: { slug: 'studio', person: 'dit_0123456789abcdef', kind: 'booked' },
     output: { person: 'dit_0123456789abcdef', kind: 'booked', recorded: true, state: 'closed' },
@@ -1846,6 +1854,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
+  'assistants.greetings.set': {
+    input: { assistant: 'front', lines: [{ kind: 'hello', text: 'Hi, {name} here.' }] },
+    output: { slug: 'front', status: 'stored' },
+  },
+  'assistants.greetings.suggest': {
+    input: { assistant: 'front' },
+    output: { assistant: 'front', ideas: [], left_out: 0, in_its_manner: false },
+  },
   'roles.assign': {
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
     output: {

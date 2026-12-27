@@ -1,0 +1,122 @@
+id: s30-when-to-call
+epic: cardea-s30-calls-the-operator
+title: "It calls only when it matters, in the hours it was given"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s30-questions", "s30-yes-on-the-page"]
+needs_first:
+- "s29-missed-calls adds a push kind of its own; merge after it or settle the list of kinds together"
+description: |
+  Cardea decides whether a question is worth a call. First a notice in the app, and on Slack or Telegram where one is connected; a call only for what is urgent or needed before tomorrow's hours and was not answered. Hours, how often, a daily call, trying again, and stopping are settings on one card, and the cost of a call is shown.
+acceptance_criteria:
+- "Given a question, then a push of kind question goes out with the id only, and a notice to an operator_only channel holds a link and no text of the question."
+- "Given an urgent question without an answer for 30 minutes inside the hours, then one call is placed and asks everything that waits."
+- "Given it is outside the hours, then nothing rings and it waits for the morning; with 'urgent until 22:00' on, only urgent ones ring until then."
+- "Given two calls Cardea started today, then no third one, and the notice says so."
+- "Given a put-through going on, a busy time in the connected calendar or a meeting Cardea is in, then the call waits until 5 minutes after it."
+- "Given no answer, then one more try after 20 minutes, then a notice, and quiet until the next day."
+- "Given 'call me in an hour', 'not today' or 'stop calling me', then code keeps it; stop holds until a person switches calls on."
+- "Given a restart or a change to summer time, then no call is placed twice or skipped."
+- "Given a finished call, then the card shows its minutes and about what it cost, with the month of the prices; usage.list has no price."
+test_plan:
+- "A clock test over a whole week, with both changes of summer time."
+- "Claim and crash tests as in the daily brief."
+- "Unit: each reason to wait, alone and together."
+- "Push contract: kind and id only."
+- "Live: one urgent question on the real line, answered after the notice was left alone."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/brief/clock.ts
+    purpose: "Line 70: wallInstant; also localDay and dayBounds"
+  - path: apps/receptionist/src/brief/daily.ts
+    purpose: "Lines 665-748: claim a day once, then send"
+  - path: apps/receptionist/src/contracts/push.ts
+    purpose: "Lines 6-15: the kinds"
+  - path: apps/receptionist/src/push/notify.ts
+    purpose: "What sends a push"
+  - path: apps/receptionist/src/channels/notices.ts
+    purpose: "Lines 88-107: to every operator_only channel"
+  - path: apps/receptionist/src/core/calendar-busy.ts
+    purpose: "Line 15: busy times of a role's calendar"
+  - path: apps/receptionist/src/core/main.ts
+    purpose: "Line 1150: where the daily brief is started"
+  - path: apps/receptionist/src/adapters/prices.ts
+    purpose: "Line 23: Plivo, inbound minutes only"
+  - path: apps/receptionist/src/settings/protected.ts
+    purpose: "Protected settings"
+files_to_modify:
+- file: apps/receptionist/src/brief/clock.ts
+  change: "Use for hours and days"
+- file: apps/receptionist/src/brief/daily.ts
+  change: "The pattern for claiming a call; the daily brief does not change"
+- file: apps/receptionist/src/contracts/push.ts
+  change: "question"
+- file: apps/receptionist/src/push/notify.ts
+  change: "The new kind, opening the Questions page"
+- file: apps/receptionist/src/channels/notices.ts
+  change: "A question notice, link only"
+- file: apps/receptionist/src/core/calendar-busy.ts
+  change: "Ask before a call"
+- file: apps/receptionist/src/core/main.ts
+  change: "Start the call clock beside it"
+- file: apps/receptionist/src/adapters/prices.ts
+  change: "Plivo's outbound minute, dated, from docs/research/carriers.md line 38"
+- file: apps/receptionist/src/settings/protected.ts
+  change: "More hours, more calls and later urgent hours wait for a person; fewer do not"
+files_to_create:
+- "apps/receptionist/src/operator-call/when.ts"
+- "apps/receptionist/src/operator-call/clock.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/contracts/push.ts
+  snippet: |
+    export const PUSH_KINDS = [
+      'approval',
+      'handover',
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; no private system named in the core."
+- concern: trust-boundary
+  action: "Speech, and text from agents and tools, stay data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live call; Cardea sends no usage data home."
+risks:
+- severity: medium
+  description: "The computer sleeps and the call comes hours late."
+  mitigation: "A call is dropped when its reason or its hours have passed; the notice stays."
+- severity: medium
+  description: "Everything is marked urgent."
+  mitigation: "The hours and two a day hold for urgent ones too; the card shows who marks how much."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/design-discussion.md
+  relevant_excerpt: "Section 3.5; section 10 answers the review."

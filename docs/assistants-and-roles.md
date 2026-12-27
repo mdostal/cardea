@@ -47,6 +47,36 @@ cardea assistants set ada --name "Ada" --character default \
 
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
+## Greetings
+
+An assistant can have a list of its own to open with (PANT-3657), so somebody who calls twice does not hear the same sentence twice. On the page: **Customize**, **Greetings**. Each line is of one kind:
+
+| Kind | What it is | When it is said |
+| --- | --- | --- |
+| `hello` | Says the name, so it must contain `{name}`; `{answers_for}` is whom it answers for. | Starts every greeting. |
+| `extra` | One remark more. | After the hello, when there is one to say. |
+| `asks_who` | Asks who is calling. | Last, in a role for people outside. |
+| `offers_help` | Offers help. | Last, in a role for the team. |
+
+```bash
+cardea assistants greetings set ada \
+  --line "hello=Hi, {name} here." --line "hello=Hey, it is {name} at {answers_for}." \
+  --line "extra:off=Lovely to hear a voice." \
+  --line "asks_who=Who am I speaking with?" --line "offers_help=What do you need?"
+cardea assistants greetings show ada
+cardea assistants greetings suggest ada
+```
+
+- **Switches.** `kind:off=text` keeps a line and never says it; `--kind-off <kind>` does that to a whole kind. With no hello on, the usual first words are said (`calls.opening_line`, `meetings.opening_line`).
+- **What a line may not say.** That it is an assistant, an AI, a bot, a machine or a person, or anything that promises something. A line has at most 220 characters and so has the whole greeting; a kind has at most 12 lines. If you want it said first that it is automated, use the opening line under **First words** and leave this list empty: while a greeting is said, the opening line is not. Asked sincerely, it always answers that it is not a person.
+- **One pick for a call.** It is made as the phone answers and kept for that caller until the call is recorded, or for six hours if it never is. What is spoken, the transcript and what the voice model is given are that one line. The next call gets another one as long as the list can give one. Two calls at once from one number share the pick. A withheld number has one for that call only. `contacts forget` erases it and `retention.contacts_days` lets it expire, together with which assistant the caller met.
+- **In a meeting** the pick is made on joining. What is being kept is said right after the hello, and whoever comes later hears only those two.
+- **Suggest some** asks the model of a receptionist that uses the assistant for lines in its manner: the tone you typed, or the character it wears. Lines that break a rule are left out by code, and nothing is kept until you add it and save.
+- **Saving** takes one approval for the whole list. No other change to the assistant touches it, so a new voice, a new face or an older client cannot drop it. Removing the assistant removes it.
+- **Not yet:** typed channels, a hosted phone agent and the talk on the Customize page keep the usual first words.
+
+A character's own note on how it greets (`greeting` in `character.yaml`) is left out of what the model is told on a call that opened with one of these.
+
 ## In the setup wizard
 
 `cardea init`, `cardea receptionist add` and the browser wizard ask the same pages in the same order (PANT-3395):
@@ -168,6 +198,9 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | --- | --- | --- |
 | `assistants.list` | `cardea assistants list` | Every assistant and the roles it holds. |
 | `assistants.set` | `cardea assistants set <assistant>` | Stores or replaces an assistant. |
+| `assistants.greetings.show` | `cardea assistants greetings show <assistant>` | Shows its greetings and what is switched off. |
+| `assistants.greetings.set` | `cardea assistants greetings set <assistant>` | Stores the whole list of greetings; asks for approval. |
+| `assistants.greetings.suggest` | `cardea assistants greetings suggest <assistant>` | Drafts lines in its manner; stores nothing. |
 | `assistants.face` | `cardea assistants face <assistant> <face>` | Chooses how the assistant's face is drawn: `picture`, `2d` or `3d`. |
 | `assistants.remove` | `cardea assistants remove <assistant>` | Removes an assistant that no role uses. |
 | `roles.templates` | `cardea roles templates` | The four ready-made roles. |

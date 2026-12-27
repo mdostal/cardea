@@ -28,6 +28,7 @@ function rig() {
   const greeted: ContactRef[] = [];
   const begun: Begun[] = [];
   const warned: Record<string, unknown>[] = [];
+  const refused: string[] = [];
   const host: ConversationHost = {
     async begin(init) {
       begun.push(init);
@@ -53,7 +54,14 @@ function rig() {
         return 'Welcome to our studio.';
       },
       resolveLine: async () => undefined,
-      log: { warn: (fields: Record<string, unknown>) => warned.push(fields), info() {}, error() {} },
+      log: {
+        warn(fields: Record<string, unknown>, message: string) {
+          warned.push(fields);
+          if (message.startsWith('Plivo stream refused')) refused.push(message);
+        },
+        info() {},
+        error() {},
+      },
       host,
     } as Parameters<typeof plivoChannel>[2],
     { listen: vi.fn(), speak: vi.fn() },
@@ -81,7 +89,11 @@ function rig() {
   };
 
   /** Opens the answered call's stream, as Plivo does, so its conversation begins. */
-  const stream = async (id: string, body: string) => {
+  const stream = async (
+    id: string,
+    body: string,
+    wire: { scheme?: string; headers?: (ticket: string) => unknown } = {},
+  ) => {
     const ticket = body.match(/extraHeaders="([^"]+)"/)?.[1];
     const path = new URL(body.match(/>(wss:[^<]+)/)?.[1] ?? '').pathname;
     let receive: (text: string) => void = () => {};
@@ -104,15 +116,21 @@ function rig() {
       pathSuffix: 'media',
       path,
       query: '',
-      headers: wsHeaders(path),
+      headers: wsHeaders(path, wire.scheme),
     });
     await vi.waitFor(() => expect(receive).not.toBe(undefined));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    receive(JSON.stringify({ event: 'start', start: { callId: id, streamId: randomUUID() }, extra_headers: ticket }));
+    receive(
+      JSON.stringify({
+        event: 'start',
+        start: { callId: id, streamId: randomUUID() },
+        extra_headers: wire.headers?.(ticket ?? '') ?? ticket,
+      }),
+    );
     await vi.waitFor(() => expect(begun.length).toBe(before + 1));
     return begun.at(-1);
   };
-  return { channel, voice, stream, greeted, begun, warned };
+  return { channel, voice, stream, greeted, begun, warned, refused };
 }
 
 const cases: Array<{
@@ -137,6 +155,39 @@ const cases: Array<{
   { name: 'missing', form: {}, assurance: 'claimed', numberCheck: 'unchecked' },
   { name: 'unknown value', form: { StirVerification: 'verified' }, assurance: 'claimed', numberCheck: 'unchecked' },
 ];
+
+// PANT-3689: what Plivo sent on the first real calls, 27 December 2026, where Cardea had refused both.
+describe('Plivo stream as real calls open it (PANT-3689)', () => {
+  it.each([
+    ['http:', (ticket: string) => `{X-PH-${ticket.replace('=', ': ')}}`],
+    ['wss:', (ticket: string) => ticket],
+    ['http:', (ticket: string) => ({ ticket: ticket.replace('ticket=', '') })],
+  ])('takes the %s signature and the ticket in its wrapping', async (scheme, headers) => {
+    const r = rig();
+    try {
+      const { id, response } = await r.voice({});
+      expect(await r.stream(id, String(response?.body), { scheme, headers })).toBeDefined();
+    } finally {
+      await r.channel.dispose();
+    }
+  });
+
+  it.each([
+    ['another signed address', { scheme: 'ftp:' }],
+    ['a ticket cut short', { headers: (ticket: string) => ticket.slice(0, -1) }],
+    ['no ticket', { headers: () => '{}' }],
+  ])('refuses %s', async (_name, wire) => {
+    const r = rig();
+    try {
+      const { id, response } = await r.voice({});
+      await expect(r.stream(id, String(response?.body), wire)).rejects.toThrow();
+      expect(r.begun).toHaveLength(0);
+      expect(r.refused).toHaveLength(1);
+    } finally {
+      await r.channel.dispose();
+    }
+  });
+});
 
 describe('Plivo number check (PANT-3622)', () => {
   it('attests only a verified number from a signed callback, and tells the conversation which check it was', async () => {

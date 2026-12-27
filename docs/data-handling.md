@@ -17,6 +17,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
+| Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 
@@ -73,7 +74,7 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 | --- | --- | --- |
 | `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
-| `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does | every contact you gave another relation, and every contact with no relation stored |
+| `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does; also which greeting and which assistant a caller had last, when that is older than the period | every contact you gave another relation, and every contact with no relation stored |
 
 The card of a caller holds what was worth keeping from their calls, so it outlives the transcripts. To let its lines go with the transcripts they came from:
 

@@ -7,6 +7,7 @@ import type { OperationsClient } from '../../src/api/client';
 import type {
   BookingAccountTried,
   BookingState,
+  OperatorPhone,
   PersonClient,
   PhoneLine,
   PhoneNumbers,
@@ -33,6 +34,22 @@ export function fakeOffer(over: Partial<PhoneOffer> = {}): PhoneOffer {
     calls: true,
     texts: true,
     needs: null,
+    ...over,
+  };
+}
+
+/** The operator's own phone, with nothing confirmed yet (PANT-3665). */
+export function fakeOperatorPhone(over: Partial<OperatorPhone> = {}): OperatorPhone {
+  return {
+    number: null,
+    waiting: null,
+    role: null,
+    roles: ['studio'],
+    agents: true,
+    locked: false,
+    update_at: null,
+    problem: null,
+    last: null,
     ...over,
   };
 }
@@ -132,6 +149,7 @@ export function fakePerson(): PersonClient {
     sameBookingAccount: async () => fakeTried(),
     bookingTimes: async () => ['2030-01-07T15:00:00.000Z', '2030-01-07T16:00:00.000Z'],
     connectBooking: async (receptionist, _tried, { also }) => [receptionist, ...also],
+    operatorPhone: async () => fakeOperatorPhone(),
     phoneLine: async () => fakePhoneLine(),
     connectPhone: async () => fakePhoneLine({ company: 'Example Phone', connected: true }),
     phoneNumbers: async () => fakePhoneNumbers(),

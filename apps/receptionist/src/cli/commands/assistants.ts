@@ -3,6 +3,11 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  assistantsGreetingsSetOperation,
+  assistantsGreetingsShowOperation,
+  assistantsGreetingsSuggestOperation,
+} from '../../operations/ops/assistant-greetings.js';
+import {
   assistantsCompareOperation,
   assistantsFaceOperation,
   assistantsListOperation,
@@ -26,6 +31,15 @@ const weight = (value: string, previous: unknown): Record<string, number> => {
   if (match === null) throw new OperationError(`--weight takes assistant=number, e.g. ada=60; got "${value}".`);
   const known = typeof previous === 'object' && previous !== null ? (previous as Record<string, number>) : {};
   return { ...known, [match[1] as string]: Number(match[2]) };
+};
+
+/** `--line "hello=Hi, {name} here."`, repeatable; `extra:off=…` keeps a line and never says it. The operation checks both. */
+const greeting = (value: string, previous: unknown): unknown[] => {
+  const match = /^\s*(\w+)(:off)?\s*=([\s\S]*)$/.exec(value);
+  if (match === null)
+    throw new OperationError(`--line takes kind=text, e.g. "hello=Hi, {name} here."; got "${value}".`);
+  const line = { kind: match[1], text: match[3], on: match[2] === undefined };
+  return [...(Array.isArray(previous) ? previous : []), line];
 };
 
 const yesNo = (value: string): boolean => {
@@ -90,6 +104,32 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
+
+  const greetings = assistants
+    .command('greetings')
+    .description('What an assistant may open with: lines it varies between, each with a switch.');
+  const assistant = [{ name: 'assistant', field: 'assistant', description: 'the assistant slug' }];
+  registerOperationCommand(greetings, assistantsGreetingsShowOperation, { name: 'show', arguments: assistant });
+  registerOperationCommand(greetings, assistantsGreetingsSetOperation, {
+    name: 'set',
+    arguments: assistant,
+    options: [
+      {
+        flags: '--line <kind=text>',
+        field: 'lines',
+        description:
+          'a line of kind hello, extra, asks_who or offers_help; kind:off=text keeps it and never says it (repeat; together they are the whole list)',
+        parse: greeting,
+      },
+      {
+        flags: '--kind-off <kind>',
+        field: 'off',
+        description: 'a kind whose lines are never said (repeat for more)',
+        parse: repeat,
+      },
+    ],
+  });
+  registerOperationCommand(greetings, assistantsGreetingsSuggestOperation, { name: 'suggest', arguments: assistant });
 
   const roles = program
     .command('roles')

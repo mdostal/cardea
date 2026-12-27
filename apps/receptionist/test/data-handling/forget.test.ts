@@ -30,6 +30,17 @@ describe('contacts.forget (M5.70)', () => {
     await person(r, { id: 'person-b', name: 'Robin Example', phone: OTHER_PHONE });
     const theirs = await call(r, 3, OTHER_PHONE, { message: true, recordingId: 'REother' });
     const otherFile = localRecording(r, 'REother.wav');
+    // The greeting each heard last and the assistant they met (PANT-3657).
+    for (const phone of [PHONE, OTHER_PHONE]) {
+      await r.store.run(
+        `insert into greeting_picks (contact_id, assistant, line, parts_json, picked_at, open) values (?, 'ada', 'Hi.', '{}', 1, 0)`,
+        [r.contactId(phone)],
+      );
+      await r.store.run(
+        `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, 'ada', 1, 'mix', 0)`,
+        [r.contactId(phone)],
+      );
+    }
 
     const { out, err, code, asked } = await r.cli(['contacts', 'forget', 'studio', '--phone', PHONE, '--json']);
     expect(err).toBe('');
@@ -56,6 +67,8 @@ describe('contacts.forget (M5.70)', () => {
     for (const sql of [
       'select 1 from calls where contact_id = ?',
       'select 1 from messages where contact_id = ?',
+      'select 1 from greeting_picks where contact_id = ?',
+      'select 1 from assistant_picks where contact_id = ?',
       'select 1 from kg_node_keys where contact_id = ?',
       'select 1 from adapter_kv where instr(key, ?) > 0',
       'select 1 from audit_log where subject_id = ?',
@@ -74,6 +87,8 @@ describe('contacts.forget (M5.70)', () => {
     expect(await rows(r, 'call_turns')).toBe(2);
     expect(await rows(r, 'call_events')).toBe(1);
     expect(await rows(r, 'messages')).toBe(1);
+    expect(await rows(r, 'greeting_picks')).toBe(1);
+    expect(await rows(r, 'assistant_picks')).toBe(1);
     expect(
       await r.memory.get(`call/${theirs}`, {
         contact: { contactId: r.contactId(OTHER_PHONE), assurance: 'carrier_attested' },

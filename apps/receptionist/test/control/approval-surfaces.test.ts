@@ -54,6 +54,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "assistants.greetings.set",
+          "when": "always",
+        },
+        {
           "operation": "assistants.set",
           "when": "always",
         },
