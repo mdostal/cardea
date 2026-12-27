@@ -2,6 +2,7 @@ id: s30-linked-in-the-call
 epic: cardea-s30-calls-the-operator
 title: "The assistant goes through what waits elsewhere, a few at a time"
 status: pending
+ticket: PANT-3675
 complexity: medium
 methodology: bdd
 depends_on: ["s30-linked-list"]

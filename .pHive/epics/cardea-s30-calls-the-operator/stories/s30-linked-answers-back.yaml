@@ -2,6 +2,7 @@ id: s30-linked-answers-back
 epic: cardea-s30-calls-the-operator
 title: "A tapped answer goes back to its source, once"
 status: pending
+ticket: PANT-3676
 complexity: high
 methodology: bdd
 depends_on: ["s30-linked-list"]

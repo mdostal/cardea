@@ -2,6 +2,7 @@ id: s30-waiting-in-the-update
 epic: cardea-s30-calls-the-operator
 title: "The status call tells the five things that wait elsewhere"
 status: pending
+ticket: PANT-3673
 complexity: low
 methodology: bdd
 first_slice: true

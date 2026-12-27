@@ -2,6 +2,7 @@ id: s30-linked-review-page
 epic: cardea-s30-calls-the-operator
 title: "Messages waiting for a passkey are told in the call and approved on their own page"
 status: pending
+ticket: PANT-3677
 complexity: medium
 methodology: bdd
 depends_on: ["s30-linked-in-the-call"]

@@ -2,6 +2,7 @@ id: s30-linked-list
 epic: cardea-s30-calls-the-operator
 title: "One page shows what waits in other products"
 status: pending
+ticket: PANT-3674
 complexity: high
 methodology: bdd
 depends_on: ["s30-questions", "s30-yes-on-the-page"]
