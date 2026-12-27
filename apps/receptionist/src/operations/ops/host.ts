@@ -26,6 +26,11 @@ import { webName } from './public-address.js';
 
 export { HOST_CAPABILITY } from '../../adapters/planned.js';
 
+/** OVH US (the default provider) is the one rental that installs and so needs a web name. */
+export function rentNeedsAddress(input: { provider?: string }): boolean {
+  return (input.provider ?? OVH) === OVH;
+}
+
 const surfaces = { cli: true, api: true, mcp: true };
 const location = {
   provider: z.enum([OVH, HETZNER, IONOS, VULTR, DIGITALOCEAN]).default(OVH),
