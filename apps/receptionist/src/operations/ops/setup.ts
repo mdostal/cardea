@@ -6,6 +6,7 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
 import type { CommandOptionSpec } from '../commander.js';
+import { readOnPage } from '../context.js';
 import type { OperationContext, OperationSetup, SetupNotes, SetupRequest } from '../types.js';
 
 /** The wizard's answer that keeps no call audio, for a setup nobody was asked about recording in (PANT-3394). */
@@ -94,6 +95,7 @@ export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequ
       // Approving a request from the API or MCP is not reading the review: it does not count as one.
       ...(ctx.confirmedVia !== undefined && ctx.requestedVia === undefined ? { confirmedVia: ctx.confirmedVia } : {}),
       ...(ctx.approvalId === undefined ? {} : { approved: true }),
+      ...(readOnPage(ctx) ? { onPage: true } : {}),
     },
     // An approved request ran without the keys, which were never part of it.
     ...(ctx.approvalId === undefined ? {} : { keysLater: true }),

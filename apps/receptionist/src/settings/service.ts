@@ -39,7 +39,7 @@ import {
 import { isChannel } from '../channels/kind.js';
 import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
-import { PUSH_KINDS } from '../contracts/push.js';
+import { HANDOVER_RINGS, type HandoverRing, PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -216,6 +216,7 @@ import {
   effectiveRepliesHold,
   elevationOf,
   HANDOVER_WAIT_SECONDS,
+  handoverRingOf,
   handoverWaitSecondsOf,
   INTRO_LINKS_MAX,
   INTRO_POST,
@@ -1277,6 +1278,13 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       } satisfies Settable<boolean>,
     ]),
   ),
+  // Where a caller is put through (PANT-3653): the phone, a browser that takes notifications, or both in turn.
+  'handover.ring': {
+    allowed: HANDOVER_RINGS.join(', '),
+    parse: oneOf(HANDOVER_RINGS),
+    read: handoverRingOf,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, ring: value } }),
+  } satisfies Settable<HandoverRing>,
   'handover.wait_seconds': {
     allowed: `a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`,
     parse: (value) => {
@@ -1285,7 +1293,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       return n >= HANDOVER_WAIT_SECONDS.min && n <= HANDOVER_WAIT_SECONDS.max ? n : INVALID;
     },
     read: handoverWaitSecondsOf,
-    write: (document, value) => ({ ...document, handover: { wait_seconds: value } }),
+    write: (document, value) => ({ ...document, handover: { ...document.handover, wait_seconds: value } }),
   } satisfies Settable<number>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
@@ -2287,6 +2295,7 @@ function view(
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
     ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
+    { setting: 'handover.ring', value: handoverRingOf(document) },
     { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
     {
       setting: 'knowledge.levels',

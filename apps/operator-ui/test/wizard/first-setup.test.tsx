@@ -48,9 +48,10 @@ it('unwraps terminal prose, fills the short name and marks optional fields once'
       }}
     />,
   );
-  expect(screen.getByText(/The next steps/).textContent).toBe(
-    'The next steps use cardea talk studio.\nChoose casual.\n- One\n- Two',
-  );
+  // The line with a command is unwrapped whole, then kept closed under "At a terminal" (PANT-3649).
+  expect(screen.getByText(/The next steps/).textContent).toBe('The next steps use cardea talk studio.');
+  expect(screen.getByText(/The next steps/).closest('details.at-a-terminal')).toBeTruthy();
+  expect(screen.getByText(/Choose casual/).textContent).toBe('Choose casual.\n- One\n- Two');
   expect(screen.getByText(/Area code/).textContent).toBe('Area code (optional)');
   expect(screen.queryByText('Plivo account')).toBeNull();
 });

@@ -43,6 +43,7 @@ import {
 } from '../../wizard/steps/core.js';
 import { normalizeRoleAnswers, type RolesOnFile } from '../../wizard/steps/roles.js';
 import { normalizeStackAnswers } from '../../wizard/steps/stack.js';
+import { readOnPage } from '../context.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
 import { slugField } from './fields.js';
@@ -327,8 +328,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     for (const key of Object.keys(input.answers)) {
       const secret = secretFieldOf(secrets, key);
       if (secret !== undefined) {
+        // The page names where it is typed instead; the terminal's form keeps its command (PANT-3649).
         throw new OperationError(
-          `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(commandSlug, secret.capability)}`,
+          readOnPage(ctx)
+            ? `${key} is a protected value; it is never sent with these answers. Type it in the page when you approve the change, on the Approvals page.`
+            : `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(commandSlug, secret.capability)}`,
         );
       }
     }

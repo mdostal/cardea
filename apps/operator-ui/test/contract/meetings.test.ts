@@ -4,9 +4,22 @@ import { describe, expect, it } from 'vitest';
 import { MeetingPlatformSchema } from '../../../receptionist/src/contracts/meeting.ts';
 import { MEETING_STATE_REASONS, MEETING_STATES } from '../../../receptionist/src/events/types.ts';
 import { JOIN_FIXES } from '../../../receptionist/src/meetings/join-fixes.ts';
+import { READY_PIECES } from '../../../receptionist/src/meetings/readiness.ts';
 import { MEETING_STORE_STATES } from '../../../receptionist/src/meetings/store.ts';
 import PROTECTED from '../../../receptionist/src/settings/protected.ts?raw';
-import { FIXES, fixText, PLATFORMS, REASONS, reasonText, STATES, stateText } from '../../src/meetings/text';
+import {
+  FIX_COMMANDS,
+  FIXES,
+  fixCommand,
+  fixText,
+  PLATFORMS,
+  READY_AT_A_TERMINAL,
+  READY_PLACES,
+  REASONS,
+  reasonText,
+  STATES,
+  stateText,
+} from '../../src/meetings/text';
 import { isTerminalOnly, JOINERS, terminalCommands } from '../../src/settings/meetings';
 
 describe('the words of the Meetings screen', () => {
@@ -17,10 +30,20 @@ describe('the words of the Meetings screen', () => {
   });
 
   it("give every join failure Cardea knows the cause of the server's one-line fix", () => {
-    expect(FIXES).toEqual(JOIN_FIXES);
+    // The causes are the server's; the words name the page, and the terminal keeps its own (PANT-3649).
+    expect(Object.keys(FIXES).sort()).toEqual(Object.keys(JOIN_FIXES).sort());
+    expect(Object.keys(FIX_COMMANDS).every((cause) => Object.hasOwn(FIXES, cause))).toBe(true);
+    expect(Object.keys(READY_PLACES).sort()).toEqual([...READY_PIECES].sort());
+    expect([...READY_AT_A_TERMINAL].every((piece) => Object.hasOwn(READY_PLACES, piece))).toBe(true);
     expect(fixText('no_voice', 'front-desk')).toBe(
-      'Choose a voice for the receptionist: run cardea settings wizard front-desk tts.',
+      'Choose a voice for the receptionist: open Settings, then How it runs.',
     );
+    for (const words of [...Object.values(FIXES), ...Object.values(READY_PLACES)]) {
+      expect(words).not.toMatch(/\bcardea [a-z]/);
+      expect(words).not.toMatch(/\brun\b|terminal\b/i);
+    }
+    expect(fixCommand('chrome_missing')).toBe('cardea setup chrome');
+    expect(fixCommand('no_voice')).toBe('');
     expect([fixText('provider_error', 'front-desk'), fixText(null, 'front-desk')]).toEqual(['', '']);
   });
 

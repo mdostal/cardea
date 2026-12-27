@@ -44,9 +44,12 @@ const ANSWERS = {
   bad_request: [400, 'Send a code.'],
   unauthorized: [
     401,
-    'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.',
+    'That code did not work: it was used, it ran out, or a newer one replaced it. On the computer Cardea runs on, open Devices and press Add a device for a new one.',
   ],
-  rate_limited: [429, 'Too many attempts. Wait a minute, then run `cardea ui pair` for a new code.'],
+  rate_limited: [
+    429,
+    'Too many attempts. Wait a minute. Then, on the computer Cardea runs on, open Devices and press Add a device for a new code.',
+  ],
 } as const;
 
 function answer(reply: FastifyReply, code: keyof typeof ANSWERS): FastifyReply {

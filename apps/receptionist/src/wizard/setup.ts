@@ -114,6 +114,9 @@ interface SetupNotes {
   made?: readonly MadeRole[];
 }
 
+/** Where a person in the browser connects a calendar setup left out: the Calendar page, never a command (PANT-3649). */
+export const CALENDAR_ON_THE_PAGE = 'Connect it later on the Calendar page with Connect a calendar.';
+
 function text(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -250,7 +253,9 @@ async function runSetup(
   if (leftEmpty !== undefined) {
     calendar = {
       lines: [
-        `calendar: ${leftEmpty.adapter} not set up: what it needs to sign in was left empty. Set it up at the terminal: cardea settings wizard ${slug} ${CALENDAR_CAPABILITY}`,
+        request.by.onPage === true
+          ? `calendar: ${leftEmpty.adapter} not set up: what it needs to sign in was left empty. ${CALENDAR_ON_THE_PAGE}`
+          : `calendar: ${leftEmpty.adapter} not set up: what it needs to sign in was left empty. Set it up at the terminal: cardea settings wizard ${slug} ${CALENDAR_CAPABILITY}`,
       ],
     };
   }
@@ -317,7 +322,9 @@ async function runSetup(
         } catch (error) {
           where = [
             ...where,
-            `calendar: not set up (${text(error)}); run cardea settings wizard ${slug} ${CALENDAR_CAPABILITY} at the terminal.`,
+            request.by.onPage === true
+              ? `calendar: not set up (${text(error)}). ${CALENDAR_ON_THE_PAGE}`
+              : `calendar: not set up (${text(error)}); run cardea settings wizard ${slug} ${CALENDAR_CAPABILITY} at the terminal.`,
           ];
         }
       }

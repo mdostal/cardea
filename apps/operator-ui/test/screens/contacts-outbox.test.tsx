@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { OutboxProposalRow } from '../../src/api/operations';
+import { HELD_NOW, HOLD_NEW } from '../../src/screens/ContactsOutbox';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
@@ -115,5 +116,36 @@ describe('the Contacts outbox screen', () => {
     });
     renderApp({ path: '/outbox', services: fakeServices({ client: auto.client }) });
     await waitFor(() => expect(screen.getByText(/sends new people to contacts_sink.test on its own/)).toBeTruthy());
+  });
+
+  // PANT-3649: the page holds new people again with its own button, not a terminal command.
+  it('Hold new people for me turns auto-send off with settings.set', async () => {
+    const user = userEvent.setup();
+    let autoSend = true;
+    const { client, calls } = createFakeClient({
+      ...defaultHandlers(),
+      'contacts.outbox.list': () => listed([], { auto_send: autoSend }),
+      'settings.set': () => {
+        autoSend = false;
+        return {
+          receptionist: 'front-desk',
+          setting: 'contacts_sink.auto_send',
+          changed: true,
+          revision: 2,
+          next: '',
+        };
+      },
+    });
+    renderApp({ path: '/outbox', services: fakeServices({ client }) });
+    const line = await screen.findByText(/sends new people to contacts_sink.test on its own/);
+    expect(line.textContent).not.toContain('cardea ');
+    await user.click(screen.getByRole('button', { name: HOLD_NEW }));
+    expect(await screen.findByText(HELD_NOW)).toBeTruthy();
+    expect(calls.find((c) => c.name === 'settings.set')?.input).toEqual({
+      slug: 'front-desk',
+      key: 'contacts_sink.auto_send',
+      value: 'false',
+    });
+    expect(screen.queryByRole('button', { name: HOLD_NEW })).toBeNull();
   });
 });

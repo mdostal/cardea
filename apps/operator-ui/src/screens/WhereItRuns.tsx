@@ -1,13 +1,14 @@
 // Settings, "Where it runs" (PANT-3529): the steps of docs/deploy.md in the browser, from this computer to a
 // server. What Cardea does itself has a button: start at boot, check for a new release, show server prices
 // (OVH US and Vultr, which need no key), and ask to move a receptionist, install an update or back it up. Those
-// three only store a pending approval, approved with `cardea approve <id>` at the terminal. Renting and giving
-// back a server take the provider's keys at the terminal, so the page shows those commands.
+// three only store a pending approval, decided at a terminal on purpose (D41). Renting and giving back a server
+// take the provider's keys, so no page does them; their commands sit under a closed "At a terminal" line (PANT-3649).
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError, type PendingApproval } from '../api/client';
 import type { HostOffer, ServiceKind, UpdateCheck, WhereShown } from '../api/operations';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
@@ -26,7 +27,7 @@ export const ASK_BACKUP = 'Ask for a backup';
 
 const words = (error: unknown) => (error instanceof OperationError ? error.message : 'That did not work. Try again.');
 
-/** The providers whose prices are shown without an account; the others need a key typed at the terminal. */
+/** The providers whose prices are shown without an account; the others need a key, typed at a terminal on purpose. */
 const OPEN_PRICES = [
   { id: 'host.ovh-us', title: 'OVH US (VPS-2)' },
   { id: 'host.vultr', title: 'Vultr' },
@@ -77,12 +78,9 @@ function useStep() {
   return { busy, problem, run };
 }
 
-function Command({ children }: { children: ReactNode }) {
-  return (
-    <pre className="command">
-      <code>{children}</code>
-    </pre>
-  );
+/** A kept command: what no page does here, closed under "At a terminal" (PANT-3649, docs/operator-ui.md). */
+function Command({ children, note }: { children: string; note?: ReactNode }) {
+  return <AtATerminal command={children.split('\n')}>{note}</AtATerminal>;
 }
 
 /** One step of the way to a server, closed until it is wanted: the page is a list to pick from, not a manual. */
@@ -98,18 +96,18 @@ function Step({ id, title, about, children }: { id: string; title: string; about
   );
 }
 
-/** A change asked for from the browser: it waits for the terminal. */
+/** A change asked for from the browser: it is decided at a terminal on purpose. */
 function Waiting({ approval }: { approval: PendingApproval }) {
   return (
     <div className="stack">
       <StatusLine tone="warn">
         {WAITING}: {approval.summary}
       </StatusLine>
-      <p className="small">Approve it at the terminal of the machine that runs Cardea:</p>
-      <Command>cardea approve {approval.id}</Command>
-      <p className="small muted">
-        It is also listed under <Link href={APPROVALS_PATH}>pending approvals</Link>.
+      <p className="small">
+        This change is decided at a terminal on purpose, so no page approves it. It is listed under{' '}
+        <Link href={APPROVALS_PATH}>pending approvals</Link>.
       </p>
+      <Command>{`cardea approve ${approval.id}`}</Command>
     </div>
   );
 }
@@ -142,7 +140,7 @@ function Standing({ shown }: { shown: WhereShown }) {
       {shown.moved ? (
         <>
           <StatusLine tone="warn">This install moved somewhere else and answers nothing here.</StatusLine>
-          <p>To answer here again, stop the other one first, then run:</p>
+          <p>To answer here again, stop the other one first. Answering again is decided at a terminal on purpose.</p>
           <Command>cardea where answer</Command>
         </>
       ) : null}
@@ -151,7 +149,7 @@ function Standing({ shown }: { shown: WhereShown }) {
           <StatusLine tone="warn">
             This is a copy, so it leaves the phone numbers of {shown.held.join(', ')} alone.
           </StatusLine>
-          <p>When the other copy has stopped, run:</p>
+          <p>When the other copy has stopped, it can answer here. That is decided at a terminal on purpose.</p>
           <Command>cardea where answer</Command>
         </>
       ) : null}
@@ -170,8 +168,8 @@ function Standing({ shown }: { shown: WhereShown }) {
       {shown.server ? (
         <>
           <p>
-            This is a server, and this page is not on the internet. On your own computer, keep this running and open{' '}
-            <code>{shown.server.open}</code>:
+            This is a server, and this page is not on the internet. On your own computer, keep a tunnel to it open, then
+            open <code>{shown.server.open}</code>. No page can open the tunnel.
           </p>
           <Command>{shown.server.tunnel}</Command>
         </>
@@ -185,15 +183,16 @@ function MoveAll() {
     <Step id="where-all" title="Move everything at once" about="All receptionists, there or back again.">
       <p>
         All receptionists with their names, knowledge, contacts, numbers and settings, there or back again. Keys stay
-        behind: the other side lists which to paste. This install stops answering when it is packed. On this machine:
+        behind: the other side lists which to paste. This install stops answering when it is packed. Moving an install
+        is decided at a terminal on purpose, so no page does it: pack it on this machine, copy the folder it names to
+        the other machine, and unpack it there.
       </p>
-      <Command>cardea where pack --to &lt;private folder&gt;</Command>
-      <p>Copy the folder it names to the other machine, and there run:</p>
-      <Command>cardea where unpack --from &lt;folder&gt;</Command>
-      <p className="small muted">
-        A server set up with <code>docs/install-server.md</code> takes it with <code>cardea-server unpack</code>. The
-        folder holds callers' data, so delete it on both sides afterwards.
-      </p>
+      <Command
+        note={<p className="small muted">A server set up with docs/install-server.md unpacks with cardea-server.</p>}
+      >
+        {'cardea where pack --to <private folder>\ncardea where unpack --from <folder>\ncardea-server unpack'}
+      </Command>
+      <p className="small muted">The folder holds callers' data, so delete it on both sides afterwards.</p>
     </Step>
   );
 }
@@ -273,9 +272,10 @@ function ThisComputer() {
           ))}
         </fieldset>
         <p className="small muted">
-          On a Mac, keep it running in a terminal instead. If it says your user does not linger, the service runs only
-          while you are logged in; run the one command it names. To stop it: <code>cardea where service remove</code>.
+          A Mac has no service here: keep Cardea open there instead. If it says your user does not linger, the service
+          runs only while you are logged in, and the fix it names is made on that computer. No page removes the service.
         </p>
+        <Command>cardea where service remove</Command>
       </details>
     </section>
   );
@@ -364,23 +364,27 @@ function Prices() {
         )
       ) : null}
       <p>
-        Renting spends money and takes the provider's keys, so it is done at the terminal. For OVH US, which orders,
-        logs in, installs and names the server's web address for you:
+        Renting spends money and takes the provider's keys, so it is decided at a terminal on purpose and no page rents
+        a server. OVH US orders, logs in, installs and names the server's web address for you. For Hetzner, Vultr,
+        DigitalOcean or IONOS, rent it, then move the receptionist to it with Ask to move it.
       </p>
-      <Command>
+      <Command note={<p className="small muted">OVH US:</p>}>
         {
           'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price> --address <web name>\ncardea approve <id>'
         }
       </Command>
-      <p>For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then move the receptionist to it:</p>
-      <Command>
+      <Command
+        note={
+          <p className="small muted">
+            Vultr, and the others alike. Hetzner, DigitalOcean and IONOS need a key even for the quote; Hetzner also
+            needs --ssh-id.
+          </p>
+        }
+      >
         {
           'cardea host quote --provider host.vultr --json\ncardea host rent <slug> --provider host.vultr --region ewr --plan <plan> --monthly-usd <price>\ncardea approve <id>'
         }
       </Command>
-      <p className="small muted">
-        Hetzner, DigitalOcean and IONOS need a key even for the quote; Hetzner also needs <code>--ssh-id</code>.
-      </p>
     </Step>
   );
 }
@@ -423,10 +427,10 @@ function Move({ slug }: { slug: string }) {
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p className="small muted">
-        The copy there leaves the phone number alone until you run <code>cardea where answer</code> on the server. First
-        remove the copy here with <code>cardea receptionist remove {slug}</code>, so the two never answer the same
-        number.
+        The copy there leaves the phone number alone until it is told to answer on the server. First remove the copy
+        here, so the two never answer the same number. Both are decided at a terminal on purpose.
       </p>
+      <Command>{`cardea receptionist remove ${slug}\ncardea where answer`}</Command>
     </Step>
   );
 }
@@ -499,10 +503,10 @@ function Updates({ slug }: { slug: string }) {
       ) : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p className="small muted">
-        To have a server check every hour, or install by itself outside calls and meetings, run on that server{' '}
-        <code>cardea update mode notify</code> or <code>cardea update mode auto</code>. {slug} is updated with the rest
-        of the install.
+        A server can check every hour, or install by itself outside calls and meetings. That is set on the server, at a
+        terminal on purpose. {slug} is updated with the rest of the install.
       </p>
+      <Command>{'cardea update mode notify\ncardea update mode auto'}</Command>
     </Step>
   );
 }
@@ -542,7 +546,10 @@ function Backup({ slug }: { slug: string }) {
       </form>
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
-      <p>Every night, encrypted, off the server (needs restic there), then restore into an empty home:</p>
+      <p>
+        Every night, encrypted, off the server (needs restic there), then restore into an empty home. Backups off the
+        server take the storage's keys, so no page sets them up.
+      </p>
       <Command>
         {'cardea storage connect <repository>\ncardea storage backups\ncardea receptionist restore --from <dir>'}
       </Command>
@@ -556,13 +563,15 @@ function StopPaying({ slug }: { slug: string }) {
       <ol>
         <li>Keep a copy if you may want it back, and copy the folder home.</li>
         <li>
-          Stop the receptionist; it finishes live calls first:{' '}
-          <code>cardea receptionist remove {slug} --backup-to &lt;dir&gt;</code>
+          Stop the receptionist; it finishes live calls first. Removing one is decided at a terminal on purpose.
+          <Command>{`cardea receptionist remove ${slug} --backup-to <dir>`}</Command>
         </li>
         <li>
-          Give back a rented server, approved at the terminal: <code>cardea host release &lt;id&gt;</code> (add{' '}
-          <code>--provider host.vultr</code> and so on). Check the provider's console: billing stops only when the
-          server is gone.
+          Give back a rented server. That takes the provider's keys, so no page does it. Check the provider's console:
+          billing stops only when the server is gone.
+          <Command note={<p className="small muted">Add --provider host.vultr and so on.</p>}>
+            {'cardea host release <id>'}
+          </Command>
         </li>
         <li>Release the phone number in your phone company's console; Cardea does not release numbers.</li>
         <li>Cancel the off-site backup bucket, and delete the model, voice and phone keys at their providers.</li>
@@ -585,9 +594,9 @@ export function WhereItRuns({ slug }: { slug: string }) {
       <Move slug={slug} />
       <MoveAll />
       <Address />
-      <Step id="where-check" title="Check that it answers" about="Three commands and one test call.">
+      <Step id="where-check" title="Check that it answers" about="One test call.">
+        <p>Call the number from another phone. The call shows under Conversations.</p>
         <Command>{`cardea doctor\ncardea status\ncardea try ${slug}`}</Command>
-        <p>Then call the number from another phone. The call shows under Conversations.</p>
       </Step>
       <Updates slug={slug} />
       <Backup slug={slug} />

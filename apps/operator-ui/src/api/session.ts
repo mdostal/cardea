@@ -118,7 +118,8 @@ export function createBrowserSession(storage: BrowserStorage, now: () => number 
 
 export type SignInResult = { ok: true; record: SignedIn } | { ok: false; message: string };
 
-const SIGN_IN_FAILED = 'Signing in did not work. Run `cardea ui pair` for a new code.';
+const SIGN_IN_FAILED =
+  'Signing in did not work. On the computer Cardea runs on, open Devices and press Add a device for a new code.';
 
 /** Whether the page was opened on the computer itself; another device is never asked about. */
 export function onThisComputer(hostname: string): boolean {
@@ -128,6 +129,25 @@ export function onThisComputer(hostname: string): boolean {
 /** Signs in without a code on the computer Cardea runs on (PANT-3561); the server decides whether it may. */
 export function signInHere(input: { installed?: boolean }, doFetch?: typeof fetch): Promise<SignInResult> {
   return postSignIn({ this_computer: true, ...(input.installed === true ? { installed: true } : {}) }, doFetch);
+}
+
+/** How long the page waits for `completeHere` before it opens anyway. */
+const HERE_WAIT_MS = 1500;
+
+/**
+ * On the computer Cardea runs on, brings a session from before a receptionist was made up to date (PANT-3650), so
+ * nothing is refused that a new sign-in would allow. It never fails: the page then opens as it was.
+ */
+export async function completeHere(token: string, doFetch: typeof fetch = (...args) => fetch(...args)): Promise<void> {
+  await doFetch('/api/v1/ui/here', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: '{}',
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(HERE_WAIT_MS),
+  }).catch(() => undefined);
 }
 
 /**

@@ -24,6 +24,11 @@ export class SttError extends Error {
 export interface HeardPhrase {
   text: string;
   final: boolean;
+  /**
+   * With `final: false`, from an adapter that can tell: the voice went quiet and these are the words so far,
+   * while it still decides whether the phrase is over. A reply may be prepared on them; only a final is a turn.
+   */
+  quiet?: boolean;
 }
 
 /** One listening stream asked of an adapter. */

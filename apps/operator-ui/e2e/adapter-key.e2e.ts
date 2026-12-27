@@ -106,7 +106,7 @@ it('a carrier key typed on the finished screen is checked, refused when wrong, a
   await page.locator('#finished-title').waitFor();
   step('set up a receptionist that buys its number; the finished screen opened');
 
-  // The carrier's keys have a form of their own: a sentence and a link from its descriptor, the terminal second.
+  // The carrier's keys have a form of their own: a sentence and a link from its descriptor, the terminal closed under At a terminal.
   const keys = page.getByRole('list', { name: 'Keys still needed' });
   const form = keys.locator('form.adapter-key').first();
   await form.waitFor();
@@ -118,7 +118,12 @@ it('a carrier key typed on the finished screen is checked, refused when wrong, a
     .first()
     .getAttribute('href');
   expect(href).toMatch(/^https:\/\//);
-  expect(await keys.innerText()).toMatch(/Or at a terminal on the machine that runs Cardea:/);
+  // PANT-3649: the terminal command sits closed under "At a terminal", never open on the page.
+  const atTerminal = keys.locator('details.at-a-terminal').first();
+  expect(await atTerminal.locator('summary').innerText()).toMatch(/At a terminal/);
+  expect(await atTerminal.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
+  expect(await atTerminal.textContent()).toMatch(/cardea /);
+  expect(await keys.innerText()).not.toMatch(/cardea /);
   step(`the carrier's form asks for its keys and links to ${new URL(href ?? '').host}`);
 
   // A wrong key: plain words, nothing stored, and the boxes are empty to type it again.

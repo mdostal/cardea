@@ -37,7 +37,7 @@ import type { MeetingRunnerClock } from '../../src/meetings/runner.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
-import { phoneStartHook } from '../../src/phone/start-hook.js';
+import { type PhoneStartHookDeps, phoneStartHook } from '../../src/phone/start-hook.js';
 import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
@@ -211,6 +211,8 @@ export interface FakeInstallOptions {
   talkVoice?: TalkVoiceSeam;
   /** The listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
   talkGoogle?: StartServiceOptions['talkGoogle'];
+  /** Drives the check that keeps the phone line up (PANT-3652). */
+  lineKeeper?: PhoneStartHookDeps['keeper'];
   /** The operator listener's port, in place of any free one (a proxy in front of it needs to know it). */
   operatorPort?: number;
   /** Host names the test resolves to this machine itself; connections to them are not outbound. */
@@ -273,7 +275,13 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.lookupGet === undefined ? {} : { lookupGet: opts.lookupGet }),
     ...(opts.talkVoice === undefined ? {} : { talkVoice: opts.talkVoice }),
     ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),
-    hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
+    hooks: [
+      phoneStartHook({
+        cloudflared: async () => tunnel.provider,
+        // The check of the public address runs only when a test asks for it, and never reaches the network.
+        keeper: { later: () => () => undefined, answers: async () => true, ...opts.lineKeeper },
+      }),
+    ],
     listen: {
       operator: { host: '127.0.0.1', port: opts.operatorPort ?? 0 },
       ...(opts.publicListener === false ? {} : { public: { host: '127.0.0.1', port: 0 } }),

@@ -34,6 +34,16 @@ What it says first (PANT-3609, D136), chosen on the page under **Customize**, **
 
 None of them says "AI assistant", "voice assistant" or "automated assistant" unless you write it. Asked sincerely, it always answers that it is not a person, in your words; a line that hides it is refused, and a recording is always announced. A receptionist that still had the old standard greeting ("Hello, this is the automated assistant for ...") gets the new one by itself; a line you wrote stays. An outbound call that Cardea places still says that it is automated, because the law of many places asks for it on such calls.
 
+## Where a caller is put through
+
+Where a caller goes when the receptionist puts them through (PANT-3653, [phone.md](phone.md#where-a-caller-is-put-through)). On the page: **Your rules**, **Where a caller is put through**.
+
+| Key | Default | What it may be | Protected | What it does |
+|---|---|---|---|---|
+| `handover.ring` | `phone` | `phone`, `app`, `app_then_phone` | no | Rings your phone, asks a signed-in browser with notifications on, or asks the browser and then rings the phone. |
+| `handover.wait_seconds` | 20 | a whole number from 5 to 120 | no | How long the browser is asked before the phone rings or a message is taken. |
+| `push.handover` | `true` | `true`, `false` | no | Whether a browser may be asked at all. Off, the phone rings. |
+
 ## Cover for me
 
 What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.

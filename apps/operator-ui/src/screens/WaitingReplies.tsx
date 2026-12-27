@@ -10,6 +10,7 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
@@ -29,6 +30,8 @@ interface Detail {
   untrusted: Untrusted;
 }
 
+/** No page shows a reply longer than an answer carries yet (PANT-3649); the terminal shows it whole. */
+export const TOO_LONG_HERE = 'This reply is too long to show here in full, and no page shows all of it yet.';
 export function WaitingReplies() {
   const { client } = useServices();
   const { slug } = useSelection();
@@ -91,7 +94,7 @@ export function WaitingReplies() {
         });
         const draft = replyText(res.untrusted);
         setDraftEdit(draft?.truncated ? '' : (draft?.text ?? ''));
-        setNotice(draft?.truncated ? 'Open this reply in the terminal to see the full text.' : null);
+        setNotice(draft?.truncated ? TOO_LONG_HERE : null);
       } catch {
         if (!cancelled) setNotice('Could not load reply details.');
       }
@@ -202,6 +205,9 @@ export function WaitingReplies() {
         </section>
       )}
       {notice && <StatusLine tone="ok">{notice}</StatusLine>}
+      {notice === TOO_LONG_HERE && detail ? (
+        <AtATerminal command={`cardea replies show ${slug} ${detail.reply.id}`} />
+      ) : null}
       {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && loaded.replies.length === 0 && (
