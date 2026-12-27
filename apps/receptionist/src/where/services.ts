@@ -21,6 +21,7 @@ import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
 import { type InstallOnServerInput, type InstallOnServerResult, installOnServer } from './install-on-server.js';
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
+import { type PortFree, portFree } from './port-free.js';
 import {
   cardeaUnitFiles,
   DEFAULT_SERVICE_NAMES,
@@ -124,6 +125,8 @@ export interface WhereDeps {
   /** Whether a key is held here, and pointing the numbers at the public address, for moving a whole install. */
   install?: Pick<WholeInstallDeps, 'holdsKey' | 'repoint' | 'liveCalls' | 'running'>;
   server?(): ServerFacts | undefined;
+  /** Whether a port of this computer is free, for a new home's listeners; default `portFree`. */
+  portFree?: PortFree;
   /** The clock the model check times with; default `performance.now`. */
   now?: () => number;
 }
@@ -158,7 +161,15 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     const mine = Object.values(listenEnv(env))
       .filter((value) => /^\d+$/.test(value))
       .map(Number);
-    return { names: own, listen: ownPorts(files, own, {}, [8752, 8753, ...mine]) };
+    const taken = [8752, 8753, ...mine];
+    // A slot another program of this computer listens on is no use: the service would never answer.
+    for (;;) {
+      const listen = ownPorts(files, own, {}, taken);
+      const ports = [listen.CARDEA_PORT, listen.CARDEA_PUBLIC_DEFAULT_PORT].filter((one) => one !== undefined);
+      const free = await Promise.all(ports.map((one) => (deps.portFree ?? portFree)(Number(one))));
+      if (free.every(Boolean)) return { names: own, listen };
+      taken.push(...ports.map(Number));
+    }
   }
 
   async function layoutFor(home: HomePath, kind: ServiceKind, listen: Record<string, string>): Promise<ServiceLayout> {

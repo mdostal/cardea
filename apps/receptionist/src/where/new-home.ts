@@ -14,6 +14,7 @@ import type { PrepareResult } from '../core/init.js';
 import { type InstallEntry, type InstallsList, installName, localAddress } from '../home/installs-list.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import { SETUP_WIZARD_PATH } from '../operations/interactive/setup-browser.js';
+import { type PortFree, portFree } from './port-free.js';
 import { SECOND_HOME_PORTS } from './service.js';
 import type { WhereServices } from './services.js';
 
@@ -40,6 +41,8 @@ export interface NewHomeDeps {
   prepare(home: HomePath): Promise<PrepareResult>;
   /** The operator address of the new home's service once it answers; `ownRunningService`. */
   answers(home: HomePath): Promise<string | undefined>;
+  /** Whether a port of this computer is free; default `portFree`. */
+  portFree?: PortFree;
   /** Test seam. */
   readyMs?: number;
 }
@@ -71,14 +74,19 @@ function quoted(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-/** The listener settings of a Cardea started by hand: the first slot no listed Cardea and not this one uses. */
-function handPorts(ownPort: number, listed: readonly InstallEntry[]): { port: number; voice: number } {
+/** The listener settings of a Cardea started by hand: the first slot no Cardea and no other program uses. */
+async function handPorts(
+  ownPort: number,
+  listed: readonly InstallEntry[],
+  free: PortFree,
+): Promise<{ port: number; voice: number }> {
   const used = new Set([ownPort, ownPort + 1, 8752, 8753]);
   for (const one of listed) used.add(Number(new URL(one.address).port));
   const { operator, step, voiceBase, voiceStep, slots } = SECOND_HOME_PORTS;
   for (let slot = 1; slot <= slots; slot++) {
     const port = operator + step * slot;
     if (used.has(port) || used.has(port + 1)) continue;
+    if (!(await free(port)) || !(await free(port + 1))) continue;
     return { port, voice: voiceBase + voiceStep * (slot - 1) };
   }
   throw new Error('No free port was left for another Cardea here.');
@@ -118,7 +126,7 @@ export async function addOrganisation(input: string, deps: NewHomeDeps): Promise
     }
     await deps.where.removeService(home).catch(() => undefined);
   }
-  const { port, voice } = handPorts(deps.ownPort, deps.list.read());
+  const { port, voice } = await handPorts(deps.ownPort, deps.list.read(), deps.portFree ?? portFree);
   const address = localAddress(port);
   deps.list.remember({ name, address });
   return {

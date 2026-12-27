@@ -2,6 +2,7 @@
 // its own, and nothing of this install: no receptionist, no token, no listener setting. The service manager is a fake
 // host: nothing reaches this machine's systemd.
 import { readdirSync, readFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { isInitialised, prepareInstance } from '../../src/core/init.js';
@@ -9,6 +10,7 @@ import { localAddress, openInstallsList } from '../../src/home/installs-list.js'
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
 import { addOrganisation, folderSlug, newHomeFolder } from '../../src/where/new-home.js';
+import { type PortFree, probePort } from '../../src/where/port-free.js';
 import { homeTag } from '../../src/where/service.js';
 import { fakeHost } from '../support/fake-host.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
@@ -16,10 +18,16 @@ import { whereHome } from './where-harness.js';
 
 const listOf = (home: HomePath) => openInstallsList({ XDG_CONFIG_HOME: join(dirname(home), 'account-config') }, home);
 
-async function firstHome(service: boolean) {
+async function firstHome(service: boolean, portFree?: PortFree) {
   const local = fakeHost({ tar: true });
   // This process listens on its own settings; a new home must take none of them.
-  const first = whereHome({ local, deps: { env: { CARDEA_PUBLIC_HOST: '0.0.0.0', CARDEA_VOICE_LINK_PORT: '41000' } } });
+  const first = whereHome({
+    local,
+    deps: {
+      env: { CARDEA_PUBLIC_HOST: '0.0.0.0', CARDEA_VOICE_LINK_PORT: '41000' },
+      ...(portFree ? { portFree } : {}),
+    },
+  });
   const made = await first.services.initInstance(
     first.home,
     request({ ...plainAnswers('studio'), 'where.place': 'this-machine', 'where.start_at_boot': service }),
@@ -104,4 +112,32 @@ it('names a free folder from the organisation name and never reuses one', async 
   await addOrganisation('Example Org', deps);
   expect(newHomeFolder(first.home, 'Example Org')).toBe(join(dirname(first.home), 'cardea-example-org-2'));
   await expect(addOrganisation(' \n ', deps)).rejects.toThrow('name');
+});
+
+it('passes over ports another program of this computer listens on', async () => {
+  // 8762 is held by something else, and so is the port after 8772.
+  const portFree: PortFree = async (port) => port !== 8762 && port !== 8773;
+  const { local, first, list } = await firstHome(true, portFree);
+  const deps = { home: first.home, ownPort: 8752, list, prepare: prepareInstance, portFree };
+  const added = await addOrganisation('Example New Org', {
+    ...deps,
+    ...(first.services.where === undefined ? {} : { where: first.services.where }),
+    answers: async () => 'http://127.0.0.1:8782',
+  });
+  expect(added).toMatchObject({ state: 'ready', address: 'http://127.0.0.1:8782/' });
+  const home = join(dirname(first.home), 'cardea-example-new-org') as HomePath;
+  expect(local.files.get(`systemd/user/cardea-${homeTag(home)}.service`)).toContain('CARDEA_PUBLIC_DEFAULT_PORT=8783');
+
+  // With no service of its own, the command names free ports too; 8782 is now a listed Cardea.
+  const byHand = await addOrganisation('Example Third Org', { ...deps, answers: async () => undefined });
+  expect(byHand).toMatchObject({ state: 'terminal', address: 'http://127.0.0.1:8792/' });
+});
+
+it('sees that a port is held, and free again after', async () => {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  expect(await probePort(port)).toBe(false);
+  await new Promise((done) => server.close(done));
+  expect(await probePort(port)).toBe(true);
 });

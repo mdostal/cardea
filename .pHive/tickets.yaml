@@ -455,3 +455,6 @@ tickets:
   PANT-3692:
     kind: fix
     why: "The call to the operator's own phone opens with the assistant's name, the call they asked for and the code, and its talk no longer calls itself an automated assistant; asked sincerely it still says it is not a person, and dispatch keeps its disclosure; proved by apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/operator-call/call.test.ts and apps/receptionist/test/dispatch/calls.test.ts."
+  PANT-3700:
+    kind: fix
+    why: "A Cardea added for another organisation passes over ports another program of the computer already listens on, also in the command shown where there is no service; before, its service got such a port and never answered. Proved by apps/receptionist/test/settings/where-new-org.test.ts."
