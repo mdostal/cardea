@@ -51,6 +51,8 @@ export interface LiveSide {
   pairing?(slug: Slug): Pairing;
   /** The handover push of a receptionist (s12-push); absent, a decided forward goes ahead as before. */
   handover?(slug: Slug): HandoverPush | undefined;
+  /** A phone call stored as missed outside a conversation (PANT-3654): sends its `missed` push, `{kind, id}`. */
+  missed?(slug: Slug, callId: string): void;
   /** The live pictures of this process's conversations, in memory (s20-camera-mirror). */
   readonly media?: LiveMedia;
 }
@@ -58,7 +60,7 @@ export interface LiveSide {
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover' | 'screen'>>;
 
 export function createLiveSide(
-  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'media'>,
+  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'missed' | 'media'>,
 ): LiveSide & {
   readonly services: LiveServices;
   /** The gate every step of the call screen asks before it runs (s24-listening-gate). */

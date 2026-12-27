@@ -29,6 +29,7 @@ import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { readLineAssistant } from '../assistants/store.js';
+import { recordMissedCall } from '../calls/sqlite-store.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { LiveSide } from '../core/live-side.js';
@@ -318,6 +319,23 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       const file = await openReceptionistFile(home, slug);
       try {
         return await recordForwardArrival(file.store, call);
+      } finally {
+        await file.close();
+      }
+    },
+    // A new call answered busy is a missed call in Calls, and the operator is told (PANT-3654).
+    missed: async (call) => {
+      const at = new Date(clock.now()).toISOString();
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const kept = await recordMissedCall(file.store, {
+          ...call,
+          kind: 'busy',
+          startedAt: at,
+          endedAt: at,
+          channelId,
+        });
+        if (kept) deps.live?.missed?.(slug, call.callId);
       } finally {
         await file.close();
       }

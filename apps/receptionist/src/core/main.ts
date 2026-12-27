@@ -803,6 +803,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       return notices?.bookingRequested(slug, request);
     },
     handover: (slug) => pushing?.handover(slug),
+    missed: (slug, callId) => void pushing?.notifier.notify('missed', callId, slug),
     media,
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
