@@ -8,7 +8,17 @@ describe('listedNameOf (PANT-3641)', () => {
     expect(listedNameOf('EXAMPLE STUDIO')).toBe('EXAMPLE STUDIO');
     expect(listedNameOf('  EXAMPLE\r\n\tSTUDIO‮ ')).toBe('EXAMPLE STUDIO');
     expect(listedNameOf('A'.repeat(100))).toBe('A'.repeat(LISTED_NAME_MAX));
-    for (const none of [undefined, null, '', '   ', '+1 (555) 555-0101', '15555550101', 'Unknown', 'UNAVAILABLE', 'n/a']) {
+    for (const none of [
+      undefined,
+      null,
+      '',
+      '   ',
+      '+1 (555) 555-0101',
+      '15555550101',
+      'Unknown',
+      'UNAVAILABLE',
+      'n/a',
+    ]) {
       expect(listedNameOf(none), String(none)).toBeUndefined();
     }
   });

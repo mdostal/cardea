@@ -61,6 +61,7 @@ Each number has a public address of its own (`/hooks/<route-id>/voice`), and the
 cardea numbers list
 cardea numbers assign +14155550100 studio --assistant ada --other bo --label Sales
 cardea numbers release +14155550100
+cardea numbers name-lookup +14155550100 on                 # the phone company bills each call
 cardea numbers search studio                                # near the company
 cardea numbers search studio --town Springfield --state IL
 cardea numbers search studio --area-code 217 --contains HELLO
@@ -70,7 +71,7 @@ cardea numbers buy studio +14155550101
 
 `numbers.search` is a read on the operator API and MCP with the same choices (`area_code`, `town`, `region`, `contains`, `toll_free`). Pass the `more` of an answer back, with the same question, for the next page. Towns are the phone company's own text, so they come in `untrusted`.
 
-`numbers.list`, `numbers.assign` and `numbers.release` are on the operator API and MCP too. There, `assign` and `release` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
+`numbers.list`, `numbers.assign`, `numbers.release` and `numbers.name_lookup` are on the operator API and MCP too. There, `assign`, `release` and `name_lookup` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
 
 ## Plivo setup and acceptance
 
@@ -210,6 +211,24 @@ Each phone call also records what the phone network said of the caller's number.
 | SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
 
 A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
+
+### Listed name (CNAM, PANT-3641)
+
+The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.
+
+The name is outside text from a carrier database. Anyone can register any name, so it is never proof of who is calling:
+
+- It shows to you as "listed as", marked as carrier text: in the live view, on the call card and as `listed_as` in `cardea calls list` and `cardea calls show`. Over the API and MCP it is in `untrusted` and needs `read_sensitive`.
+- It unlocks nothing. Assurance, memory, private facts, putting a caller through and bookings never depend on it.
+- It never reaches the conversation, so the receptionist cannot say it or act on it. A test sends a hostile name through a call and checks that it is in no model request and no spoken line.
+
+| Carrier | Switch on the number | Field read (signed callback only) |
+| --- | --- | --- |
+| Plivo | `cnam_lookup` = `enabled` / `disabled` (Update an Account Phone Number) | `cnam_lookup_result` |
+| Twilio | `VoiceCallerIdLookup` on the incoming phone number | `CallerName` |
+| SignalWire, Telnyx, Bandwidth, Sinch, SIP trunk | none: turning it on is refused | none |
+
+The name is kept on one line and capped at 40 characters. A value that is only the number, or a placeholder such as `UNKNOWN`, is dropped. A forged or unsigned callback is refused before anything in it is read.
 
 ## Turn limits and model cost
 
