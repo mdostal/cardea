@@ -349,7 +349,8 @@
   }
 
   /* "Nothing waits for you" arrives after the last decision instead of standing there */
-  .empty.arrives {
+  .empty.arrives,
+  .home-nothing > h2.arrives {
     animation: motion-arrive var(--motion-calm) var(--motion-out) both;
   }
 
