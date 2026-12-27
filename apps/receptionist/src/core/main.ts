@@ -540,6 +540,7 @@ export function instanceServices(
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     chooseBooking: (home, request) => setup.settingsWizard(home, request),
+    dropGoogle: (home, { slug, capability }, by) => setAdapter(home, { slug, capability, adapter: null }, by),
     phoneLine: {
       additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
       point: (home, e164) => phone.point(home, e164),

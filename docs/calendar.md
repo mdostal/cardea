@@ -130,7 +130,25 @@ The client package is `tsdav`, pinned, behind `apps/receptionist/src/adapters/ca
 
 **The simpler path:** a Google calendar also has a "Secret address in iCal format" in its settings page. `calendar.ics-feed` takes it with no client to create and no permission that can end; invitations can arrive later. Choose `calendar.google` when they have to be seen at once.
 
-### Setting it up
+### In the browser: one sign-in for the whole install
+
+On **Connect your calendar**, choose **Google Calendar**. Cardea asks for a Google client once for the whole install; after that, choosing Google goes straight to Google's own page, with nothing to type.
+
+With no client yet, the page shows these steps, with the exact return address to copy, and offers Cal.com as the quick way (one key, no Google Cloud project):
+
+1. In Google Cloud, create a project (or pick one) and enable "Google Calendar API" ([API library](https://console.developers.google.com/apis/library/calendar-json.googleapis.com)).
+2. Under [Audience](https://console.developers.google.com/auth/audience), choose **Internal** if it is offered. Otherwise choose **External**, then **Publish app** so it says "In production". **Google limits an unverified client:** while it says "Testing", the permission ends after seven days, and because Google has not verified your app it shows a warning when you connect. For your own client that is expected (choose Advanced, then continue).
+3. Under [Clients](https://console.developers.google.com/auth/clients), choose Create client. On the computer Cardea runs on (the page opened at `http://127.0.0.1:<port>`), choose **Desktop app**. Opened at any other address, choose **Web application** and add the return address the page shows, exactly, under **Authorised redirect URIs**. It is `<the page's own address>/api/v1/ui/google/return`, for example `https://cardea.example.com/api/v1/ui/google/return`.
+4. Copy the client id and the client secret into the page. They are kept in the install's secret store and are never shown again.
+
+Then tick the receptionists that should use it and press **Connect Google**. Google asks you to sign in and to allow Cardea to see and edit your calendars. That one consent covers both reading and booking for every receptionist ticked. When Google sends you back, the page names the Google account it connected and the receptionists that now read events from its main calendar and book on a calendar of their own in it ([booking.md](booking.md#google-calendar)). Every booking still waits for your yes. Once connected, ticking another receptionist and pressing **Use Google for these** sets it up without going to Google again.
+
+- **When Google refuses the return address**, Google shows its own `redirect_uri_mismatch` page and does not come back. On another address than 127.0.0.1, the page asks you to confirm that you added the address before it sends you to Google. If Google still did not send you back, the page says so on your next visit, names the exact address and says what to change: add it to a Web application client, or open Cardea at `http://127.0.0.1` on its own computer with a Desktop app client. If Google sends you back but will not trade the answer, the page names the address too.
+- **Remove Google** gives the permission up at Google (revoke) and takes Google away from every receptionist on that client, with their copies of the secret and the permission. If Google cannot be reached, nothing changes. The client stays, so connecting again is one consent.
+- **Who may do it.** Only a signed-in browser session that may write, on a page of this listener. Giving the client and removing need a session that reaches every receptionist; connecting needs each receptionist ticked. The route is `POST /api/v1/ui/google` (`apps/receptionist/src/control/ui/google-route.ts`). It is not an operation, so an API token, the operator token and MCP have no form of it ([browser-approvals.md](browser-approvals.md)). The account name comes from Google and is returned in `untrusted`.
+- **Where things are kept.** The client id, the client secret, the permission and the account name are in the install's secrets (`_install/google.install/…`). Each receptionist connected gets a copy of the client secret and the permission in its own store, as if it had been set up at a terminal, so it reads and books exactly as below.
+
+### Setting it up at a terminal
 
 Cardea ships no Google client, so you create your own, once. `cardea settings wizard <slug> calendar` explains each step when you choose `calendar.google`:
 
@@ -145,7 +163,7 @@ The wizard waits ten minutes. Run it again at any time to give the permission ag
 ### What it does
 
 - **Only reading events.** The permission is `calendar.events.readonly`. It cannot change anything, and it does not list your calendars, which is why the calendar is typed and not chosen from a list. It does cover the events of every calendar of the account; Cardea asks for the chosen one only.
-- **The permission is given on your machine.** The wizard listens on `127.0.0.1`, on a port of the system's choice, for one request, and then stops. The answer is worth nothing without a value that never leaves Cardea (PKCE), and an answer to another request is refused. Nothing but the wizard in a terminal starts this: not the API, MCP, a browser of the operator UI, an approval or `--yes`.
+- **The permission is given on your machine.** The wizard listens on `127.0.0.1`, on a port of the system's choice, for one request, and then stops. The answer is worth nothing without a value that never leaves Cardea (PKCE), and an answer to another request is refused. At a terminal nothing but the wizard starts this: not the API, MCP, an approval or `--yes`. In the browser, only a signed-in person does (above).
 - **The whole window, every time.** Each read asks for the next seven days, page by page. If a later page fails, the read says that it is not whole, so it cancels nothing. A read takes at most 2,000 events.
 - **Same events as the feed:** `uid` and `originalStart` are the ones of the calendar's feed, so changing the adapter keeps held and approved meetings.
 - **Conference details are checked like text.** They go through the same invitation parser: a link to a host that is not a known meeting service is not used, and a number has to be one you allow.

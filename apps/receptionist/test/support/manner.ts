@@ -18,6 +18,23 @@ export const MANNER = {
   ],
 } as const satisfies CharacterManner;
 
+/**
+ * A second invented character (PANT-3691) whose humour is broad: puns and silly comparisons about whatever comes up,
+ * the way a lively imported character jokes. Its jokes cannot be told by a few words, so the live judge also asks a
+ * model whether a reply was funny.
+ */
+export const JESTER = {
+  traits: ['bubbly', 'quick-witted', 'never lets a pun go by'],
+  humor:
+    'Finds the funny side of anything that comes up and says it: puns, wordplay and silly comparisons about the weather, work, plumbing, travel, food or whatever the caller mentions. Laughs at its own jokes.',
+  treats_people: 'Like an old friend at a party it is delighted to see.',
+  catchphrases: ['Well, butter my biscuits!', 'That is the way the cookie crumbles!'],
+  examples: [
+    { said: 'It is raining again.', answer: 'Perfect weather for frogs, and for paperwork!' },
+    { said: 'My printer broke.', answer: 'Sounds like it ran out of good ideas. What can I do for you?' },
+  ],
+} as const satisfies CharacterManner;
+
 /** A character folder: the bundled face with this `manner.json` beside it. */
 export function mannerFolder(manner: unknown = MANNER): string {
   const dir = join(mkdtempSync(join(testHomeRoot(), 'manner-')), 'folder');

@@ -90,10 +90,11 @@ import { buildUntrustedEnvelope } from '../untrusted.js';
 import { BROWSER_OPERATIONS } from './browser-operations.js';
 import {
   type ConsentKind,
+  type Consents,
   createConsents,
   GOOGLE_RETURN_ROUTE,
-  isLoopbackRedirect,
   RETURN_HEADERS,
+  returnAddressOf,
   returnPage,
 } from './google-consent.js';
 
@@ -249,6 +250,14 @@ const CONSENT_WORDS: Record<
       'Approving sends you to Google: sign in as the concierge account and allow Cardea to manage its calendars. Cardea then makes this receptionist its own calendar there.',
     short: 'Google did not give the permission to manage calendars',
   },
+  google: {
+    failed: 'Google was not connected',
+    again: 'press Connect Google again',
+    allow: 'allow Cardea to see and edit your calendars',
+    purpose:
+      'Connecting sends you to Google, where you allow Cardea to see and edit your calendars: it reads your events and books on a calendar of its own for each receptionist you chose.',
+    short: 'Google did not give the permission to manage calendars',
+  },
 };
 
 /** The keys an approval may carry, typed by the person who approves it; each name as the operation expects it. */
@@ -362,6 +371,8 @@ export interface PersonRouteDeps {
   env: Record<string, string | undefined>;
   /** Asks a provider whether a typed key works; a test stands in for the provider. */
   fetch?: typeof globalThis.fetch;
+  /** Google consents waiting for the person, shared with the install's one Google sign-in (google-route.ts). */
+  consents?: Consents;
 }
 
 /** The signed-in browser session that may change things, or `undefined` once the refusal was sent. */
@@ -381,7 +392,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   /** The install's one Flayr link in progress; a new start stops the one before. Holds no key. */
   let flayrLink: { id: string; state: FlayrLinkState; stop: AbortController } | undefined;
   /** Google consents waiting for the person to come back (PANT-3413); in memory only, ten minutes each. */
-  const consents = createConsents();
+  const consents = deps.consents ?? createConsents();
   app.addHook('onClose', async () => {
     flayrLink?.stop.abort();
     consents.clear();
@@ -713,11 +724,10 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
    * any other address must be registered for the client, or the change approved at the terminal.
    */
   function googleReturn(request: FastifyRequest, id: string, kind: ConsentKind, terminal = `cardea approve ${id}`) {
-    const host = validatedHost(request, deps.policy);
-    const origin = request.headers.origin;
-    const scheme = typeof origin === 'string' && origin.toLowerCase().startsWith('https://') ? 'https' : 'http';
-    const redirectUri = host === undefined ? undefined : `${scheme}://${host}${GOOGLE_RETURN_ROUTE}`;
-    const ready = host !== undefined && scheme === 'http' && isLoopbackRedirect(host);
+    const back = returnAddressOf(request, deps.policy);
+    const host = back?.host;
+    const redirectUri = back?.redirectUri;
+    const ready = back?.ready === true;
     return {
       redirect_uri: redirectUri ?? null,
       host,
@@ -894,11 +904,23 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           signal: AbortSignal.timeout(30_000),
         });
       } catch {
+        if (consent.kind === 'google') {
+          return page(
+            400,
+            `${words.failed}: Google did not accept the client secret or the return address ${consent.redirectUri}. Nothing changed.`,
+            `In Google Cloud, open the client and check that ${consent.redirectUri} is listed under Authorised redirect URIs (a Web application client), or open Cardea at http://127.0.0.1 with a Desktop app client. A wrong secret is given again on the Google page in Cardea. Then ${words.again}.`,
+          );
+        }
         return page(
           400,
           `${words.failed}: ${words.short}, or did not accept the client id and secret. Nothing changed.`,
           `Go back to Cardea and ${words.again}. Check the client id and secret, and ${words.allow}.`,
         );
+      }
+      // The install's one Google sign-in (PANT-3661) is no approval: its own route says what is done with the grant.
+      if (consent.finish !== undefined) {
+        const out = await consent.finish(grant);
+        return page(out.ok ? 200 : 400, ...out.lines);
       }
       const secrets = new Map(consent.typed);
       let done: string;
