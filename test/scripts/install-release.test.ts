@@ -63,7 +63,7 @@ async function releasesServer(published: Record<string, Release>, newest?: strin
     }
     if (url.startsWith('/tag/')) return res.writeHead(200).end('release page');
     const m = /^\/download\/v([^/]+)\/cardea-([^/]+)\.tar\.gz(\.sig)?$/.exec(url);
-    const files = m && m[1] === m[2] ? published[m[1]] : undefined;
+    const files = m?.[1] && m[1] === m[2] ? published[m[1]] : undefined;
     if (!files || !m) return res.writeHead(404).end('Not Found');
     res.writeHead(200).end(m[3] ? files.sig : files.archive);
   });
@@ -174,7 +174,7 @@ describe('scripts/install, signed releases', () => {
       const t = setup();
       const signed = release(t.root, '1.1.0', t.keys.privateKey);
       const changed = Buffer.from(signed.archive);
-      changed[changed.length - 1] ^= 0xff;
+      changed.writeUInt8((changed.at(-1) ?? 0) ^ 0xff, changed.length - 1);
       const base = await installedOnce(t, { '1.1.0': { archive: changed, sig: signed.sig } }, '1.1.0');
       const run = await install(t, { CARDEA_INSTALL_RELEASES: base }, '--release-key', t.keyFile);
       expect(run.status).toBe(1);
