@@ -392,7 +392,10 @@ export function ownPorts(
     }
   }
   if (kept.CARDEA_PORT === undefined) {
-    const used = new Set([...taken, ...files.filter((file) => !own.includes(file)).flatMap((file) => portsIn(file.text))]);
+    const used = new Set([
+      ...taken,
+      ...files.filter((file) => !own.includes(file)).flatMap((file) => portsIn(file.text)),
+    ]);
     for (const port of Object.values(env)) if (/^\d+$/.test(port)) used.add(Number(port));
     const { operator, step, voiceBase, voiceStep, slots } = SECOND_HOME_PORTS;
     for (let slot = 1; slot <= slots; slot++) {

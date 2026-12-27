@@ -8,8 +8,8 @@
 // Where this machine runs this install as a user service, the new one gets the same kind of service. Where it does
 // not (macOS, a machine with no user manager, Cardea started in a window), the answer is the command that starts it.
 import { existsSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { PrepareResult } from '../core/init.js';
 import { type InstallEntry, type InstallsList, installName, localAddress } from '../home/installs-list.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
@@ -107,7 +107,8 @@ export async function addOrganisation(input: string, deps: NewHomeDeps): Promise
         deps.list.remember({ name, address });
         const until = Date.now() + (deps.readyMs ?? READY_MS);
         do {
-          if ((await deps.answers(home)) !== undefined) return { state: 'ready', name, address, page: setupPage(address) };
+          if ((await deps.answers(home)) !== undefined)
+            return { state: 'ready', name, address, page: setupPage(address) };
           await sleep(500);
         } while (Date.now() < until);
         return { state: 'slow', name, address, page: setupPage(address) };

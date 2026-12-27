@@ -32,8 +32,13 @@ export interface InstallsRouteDeps {
 }
 
 /** This install as the list keeps it: its first business name, else the name it was listed under. */
-function hereEntry(address: string, brands: readonly string[], listed: readonly InstallEntry[]): InstallEntry | undefined {
-  const name = brands.map(installName).find((one) => one !== undefined) ?? listed.find((one) => one.address === address)?.name;
+function hereEntry(
+  address: string,
+  brands: readonly string[],
+  listed: readonly InstallEntry[],
+): InstallEntry | undefined {
+  const name =
+    brands.map(installName).find((one) => one !== undefined) ?? listed.find((one) => one.address === address)?.name;
   return name === undefined ? undefined : { name, address };
 }
 
@@ -54,14 +59,19 @@ export function registerInstallsRoute(app: FastifyInstance, deps: InstallsRouteD
     if ('add' in parsed.data) {
       const name = installName(parsed.data.add);
       if (name === undefined) return apiError(reply, 'invalid_input', 'Give the organisation a name.');
-      if (deps.add === undefined) return apiError(reply, 'unsupported_surface', 'This Cardea cannot add an organisation.');
+      if (deps.add === undefined)
+        return apiError(reply, 'unsupported_surface', 'This Cardea cannot add an organisation.');
       if (adding) return apiError(reply, 'rate_limited', 'Another organisation is being added. Wait for it first.');
       adding = true;
       try {
         return reply.send({ shown: true, added: await deps.add(name, port) });
       } catch (error) {
         request.log.warn({ err: error }, 'adding an organisation failed');
-        return apiError(reply, 'internal_error', 'The organisation could not be added. Try again, or run `cardea setup prepare` with a new CARDEA_HOME at a terminal.');
+        return apiError(
+          reply,
+          'internal_error',
+          'The organisation could not be added. Try again, or run `cardea setup prepare` with a new CARDEA_HOME at a terminal.',
+        );
       } finally {
         adding = false;
       }

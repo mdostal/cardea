@@ -90,14 +90,13 @@ import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
-import { installName, localAddress, openInstallsList } from '../home/installs-list.js';
-import { ownRunningService } from '../operations/interactive/setup-browser.js';
 import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
+import { installName, localAddress, openInstallsList } from '../home/installs-list.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { characterModelMount } from '../http/character-model.js';
@@ -120,6 +119,7 @@ import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
+import { ownRunningService } from '../operations/interactive/setup-browser.js';
 import type {
   AdapterServices,
   OperationServices,
@@ -181,8 +181,8 @@ import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
 import { localShell } from '../where/host.js';
-import { selfRestart } from '../where/self-restart.js';
 import { addOrganisation } from '../where/new-home.js';
+import { selfRestart } from '../where/self-restart.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';

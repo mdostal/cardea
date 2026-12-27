@@ -155,7 +155,9 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     // Another home than this process's: never the first names (this one may run them without a unit file), and
     // none of this process's ports, which are taken, not copied.
     const own = names.name === DEFAULT_SERVICE_NAMES.name ? serviceNames(`cardea-${homeTag(home)}`) : names;
-    const mine = Object.values(listenEnv(env)).filter((value) => /^\d+$/.test(value)).map(Number);
+    const mine = Object.values(listenEnv(env))
+      .filter((value) => /^\d+$/.test(value))
+      .map(Number);
     return { names: own, listen: ownPorts(files, own, {}, [8752, 8753, ...mine]) };
   }
 
