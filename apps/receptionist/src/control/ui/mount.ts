@@ -4,13 +4,16 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { SignInView } from '../../adapters/index.js';
 import type { StreamingStt } from '../../contracts/meeting.js';
+import { type InstallsList, NO_INSTALLS } from '../../home/installs-list.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
+import type { NewHome } from '../../where/new-home.js';
 import { allowedHostsFrom } from '../guards.js';
 import { registerBookingRoute } from './booking-route.js';
 import { registerDeviceRoute } from './device-route.js';
+import { registerInstallsRoute } from './installs-route.js';
 import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { createConsents, GOOGLE_RETURN_ROUTE } from './google-consent.js';
@@ -22,7 +25,7 @@ import { registerPhoneRoute } from './phone-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
-import { isThisComputer } from './this-computer.js';
+import { isThisComputer, seesThisComputer } from './this-computer.js';
 import { registerVoiceRoute, VOICE_ROUTE, type VoiceRouteDeps } from './voice-route.js';
 
 /** The UI's routes that take no bearer token, each with the reason. */
@@ -75,6 +78,8 @@ export interface OperatorUiOptions {
   voice?: VoiceRouteDeps['leg'];
   /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
   dictation?: (slug: string) => Promise<StreamingStt | undefined>;
+  /** The other Cardeas of this computer and adding one (s29-org-menu); without it the menu shows this install only. */
+  installs?: { list: InstallsList; add?(name: string, ownPort: number): Promise<NewHome> };
   /** Test seams. */
   dist?: string;
   clock?: () => number;
@@ -112,6 +117,17 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         receptionists: everyone,
         address: () => phonePage(opts.home, opts.person.services),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      });
+      registerInstallsRoute(app, {
+        policy,
+        sees: (request, reach, all) => seesThisComputer(request, opts.env, reach, all),
+        receptionists: async () =>
+          (await opts.person.services.listReceptionists(opts.home)).map((one) => ({
+            slug: String(one.slug),
+            brand: one.brand,
+          })),
+        list: opts.installs?.list ?? NO_INSTALLS,
+        ...(opts.installs?.add === undefined ? {} : { add: opts.installs.add }),
       });
       registerBookingRoute(app, {
         home: opts.home,

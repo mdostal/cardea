@@ -65,7 +65,7 @@ export const NO_INSTALLS: InstallsList = { read: () => [], remember: () => {} };
 export function installsFolder(env: Readonly<Record<string, string | undefined>>): string | undefined {
   const xdg = env.XDG_CONFIG_HOME;
   if (xdg !== undefined && isAbsolute(xdg)) return join(xdg, 'cardea');
-  if (env.CARDEA_TEST === '1') return undefined;
+  if (env.CARDEA_TEST === '1' || process.env.CARDEA_TEST === '1') return undefined;
   const home = env.HOME || homedir();
   return home ? join(home, '.config', 'cardea') : undefined;
 }
