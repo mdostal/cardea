@@ -112,6 +112,14 @@ describe('the setup chat', () => {
     expect(within(nova as HTMLElement).getByText(/my guess/)).toBeTruthy();
   });
 
+  it('calls itself Cardea, never an assistant (PANT-3613)', async () => {
+    open({ 'setup.chat.start': () => envelope(base) });
+    const log = await screen.findByRole('log');
+    await within(log).findByText('What should your assistant be called?');
+    expect(log.textContent).toContain('Cardea');
+    expect(log.textContent).not.toMatch(/setup assistant/i);
+  });
+
   it('has the Speak button beside the box, saying who hears the voice (PANT-3517)', async () => {
     Object.defineProperty(window.navigator, 'mediaDevices', {
       configurable: true,

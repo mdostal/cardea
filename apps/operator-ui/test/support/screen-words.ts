@@ -24,7 +24,10 @@ function textsOf(file: string, source: string): ScreenText[] {
   };
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
-    if (ts.isJsxAttribute(node) && ['className', 'autoCapitalize', 'id', 'htmlFor', 'key'].includes(node.name.getText()))
+    if (
+      ts.isJsxAttribute(node) &&
+      ['className', 'autoCapitalize', 'id', 'htmlFor', 'key'].includes(node.name.getText())
+    )
       return;
     if (ts.isJsxText(node)) add(node, node.text);
     else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node, node.text);

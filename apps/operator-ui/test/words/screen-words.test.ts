@@ -17,7 +17,13 @@ describe('one word for each thing on every screen', () => {
   it('catches the old words in a sentence, a label and a built sentence', () => {
     const at = (text: string) => ({ file: 'x.tsx', line: 1, text });
     expect(
-      oldWordsOn([at('Give a character'), at('Persona'), at('Character … '), at('Voice, persona and character'), at('Character:')]),
+      oldWordsOn([
+        at('Give a character'),
+        at('Persona'),
+        at('Character … '),
+        at('Voice, persona and character'),
+        at('Character:'),
+      ]),
     ).toHaveLength(5);
   });
 

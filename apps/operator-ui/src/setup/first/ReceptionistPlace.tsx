@@ -189,9 +189,7 @@ export function ReceptionistPlace() {
         </label>
         <p className="small muted">These guide how it handles a call. It never reads them out.</p>
       </div>
-      <p className="small muted">
-        Later you can give {name} a face, a voice and a manner. Nothing to choose today.
-      </p>
+      <p className="small muted">Later you can give {name} a face, a voice and a manner. Nothing to choose today.</p>
       <Link href={TALK_PATH} className="btn btn-primary">
         Next: talk to {name}
       </Link>

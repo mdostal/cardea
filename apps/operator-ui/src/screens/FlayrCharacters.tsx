@@ -107,8 +107,8 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
       {problem && <p role="alert">{problem}</p>}
       {imported && (
         <p role="status">
-          Imported <UntrustedText inline {...imported} label="Imported face" /> into the library. No assistant
-          wears it until you give it one, which asks for approval.
+          Imported <UntrustedText inline {...imported} label="Imported face" /> into the library. No assistant wears it
+          until you give it one, which asks for approval.
         </p>
       )}
       <Button variant="secondary" disabled={busy !== undefined} onClick={() => setOpen(false)}>

@@ -413,8 +413,8 @@ function GiveCharacter({
         {side('New', next, 'none chosen')}
       </div>
       <p className="muted">
-        The new face applies to calls and meetings that start after the change is approved. One in progress keeps
-        the face it started with.
+        The new face applies to calls and meetings that start after the change is approved. One in progress keeps the
+        face it started with.
       </p>
       {problem && <p role="alert">{problem}</p>}
       {asked ? (
@@ -430,8 +430,8 @@ function GiveCharacter({
         </div>
       ) : !assistant?.stored ? (
         <p className="muted">
-          This assistant's text is too long to send back from here. Give it a face at a terminal with cardea
-          assistants set.
+          This assistant's text is too long to send back from here. Give it a face at a terminal with cardea assistants
+          set.
         </p>
       ) : (
         <div className="row">
@@ -584,9 +584,7 @@ function FacePicker({ wearers }: { wearers: AssistantRow[] }) {
   return (
     <section className="stack" aria-label="Face">
       <h2>Face</h2>
-      <p className="muted">
-        How each assistant wearing this face is drawn on the Talk page and the meeting camera.
-      </p>
+      <p className="muted">How each assistant wearing this face is drawn on the Talk page and the meeting camera.</p>
       {wearers.map((a) => {
         const { face, faces = [] } = chosen[a.slug] ?? a;
         const name = a.name?.text ?? a.slug;

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { prepareInstance } from '../../src/core/init.js';
+import { intakeRules } from '../../src/intake/rules-text.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/settings/install-model.js';
@@ -19,6 +20,7 @@ import {
   READY_LINE,
   SETUP_SECRET_LINE,
 } from '../../src/setup-chat/lines.js';
+import { setupRules } from '../../src/setup-chat/rules-text.js';
 import {
   claimsDone,
   type SetupDecision,
@@ -112,6 +114,14 @@ it('asks the model in a form every provider takes, and holds the answer to its l
 });
 
 describe('the setup chat', () => {
+  it('is Cardea, never an assistant, typed or spoken (PANT-3613)', () => {
+    for (const text of [setupRules().text, intakeRules().text]) {
+      expect(text).toContain('Your name is Cardea.');
+      expect(text).toMatch(/[Nn]ever call yourself an assistant/);
+      expect(text).not.toMatch(/\b(personas?|characters?)\b/i);
+    }
+  });
+
   it('goes from the first words to a draft of two assistants and two roles, one question at a time', async () => {
     const { h, call } = await empty();
     const llm = model([

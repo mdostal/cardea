@@ -246,7 +246,7 @@ export function SetupChat() {
                   <UntrustedText
                     text={line.text}
                     source={line.who === 'you' ? 'operator' : 'assistant'}
-                    label={line.who === 'you' ? 'You' : 'Setup assistant'}
+                    label={line.who === 'you' ? 'You' : 'Cardea'}
                     truncated={line.truncated}
                   />
                 </div>
