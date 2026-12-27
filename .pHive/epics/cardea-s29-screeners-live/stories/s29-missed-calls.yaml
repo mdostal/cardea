@@ -1,7 +1,13 @@
 id: s29-missed-calls
 epic: cardea-s29-screeners-live
 title: "No caller is lost without the operator knowing"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/calls/missed-calls.test.ts
+- apps/receptionist/test/adapters/phone/busy-missed.test.ts
+- apps/receptionist/test/operations/numbers-fallback.test.ts
+- apps/receptionist/test/phone/unseen.test.ts
+- apps/receptionist/test/push/missed-push.test.ts
 ticket: PANT-3654
 complexity: high
 methodology: bdd
