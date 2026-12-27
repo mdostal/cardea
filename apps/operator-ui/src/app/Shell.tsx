@@ -18,6 +18,7 @@ import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
+import { useRise } from './motion';
 import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
 import { RestartNotice } from './RestartNotice';
@@ -51,6 +52,8 @@ function NavItem({ section, active }: { section: Section; active: boolean }) {
   const { path, label, icon, badge: Badge } = section;
   const { count } = useUnread();
   const badge = section.screens.some((screen) => screen.path === BADGED) && count ? count : null;
+  // The count pops once each time it goes up (PANT-3618); the new key replays the pop.
+  const rises = useRise(badge ?? 0, count !== null);
   return (
     <li>
       <Link href={path} aria-current={active ? 'page' : undefined}>
@@ -58,7 +61,7 @@ function NavItem({ section, active }: { section: Section; active: boolean }) {
         <span>{label}</span>
         {Badge ? <Badge /> : null}
         {badge ? (
-          <span className="badge nav-badge" data-unread={badge}>
+          <span key={rises} className={rises ? 'badge nav-badge pop' : 'badge nav-badge'} data-unread={badge}>
             <span aria-hidden="true">{badge}</span>
             <span className="sr-only">, {badge} unread</span>
           </span>

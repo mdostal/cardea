@@ -1,8 +1,10 @@
 // The confirmation of a live control: a sheet from the bottom on a phone, a centred card on a wide
 // screen. It shows the exact text the operation asked to have confirmed, which the client sends back
 // word for word, and two buttons. It is a native modal dialog: focus stays in it, Escape cancels, and
-// focus goes back to the control afterwards.
+// focus goes back to the control afterwards. An answer sends the sheet back the way it came before it goes (PANT-3618),
+// unless less motion was asked for; the answer is given once, however many presses or Escapes come during the way back.
 import { useId, useLayoutEffect, useRef } from 'react';
+import { useLeave } from '../app/motion';
 import { Button, type ButtonVariant } from '../components/Button';
 
 export interface ConfirmSheetProps {
@@ -22,6 +24,13 @@ export function ConfirmSheet({ title, detail, text, action, variant = 'primary',
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const danger = variant === 'danger';
+  const leave = useLeave(ref);
+  const answered = useRef(false);
+  const answer = (accepted: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    leave(() => onAnswer(accepted));
+  };
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -42,11 +51,13 @@ export function ConfirmSheet({ title, detail, text, action, variant = 'primary',
       className="confirm-sheet"
       onCancel={(event) => {
         event.preventDefault();
-        onAnswer(false);
+        answer(false);
       }}
       onClose={() => {
-        // Browsers let a second Escape close the dialog without asking; that is a no as well.
-        if (!ref.current?.open) onAnswer(false);
+        // Browsers let a second Escape close the dialog without asking; that is a no as well, and it goes at once.
+        if (ref.current?.open || answered.current) return;
+        answered.current = true;
+        onAnswer(false);
       }}
     >
       <h2 id={`${id}-title`}>{title}</h2>
@@ -55,10 +66,10 @@ export function ConfirmSheet({ title, detail, text, action, variant = 'primary',
         {text}
       </p>
       <div className="sheet-actions">
-        <Button variant="secondary" data-answer="no" onClick={() => onAnswer(false)}>
+        <Button variant="secondary" data-answer="no" onClick={() => answer(false)}>
           Cancel
         </Button>
-        <Button variant={variant} data-answer="yes" onClick={() => onAnswer(true)}>
+        <Button variant={variant} data-answer="yes" onClick={() => answer(true)}>
           {action}
         </Button>
       </div>

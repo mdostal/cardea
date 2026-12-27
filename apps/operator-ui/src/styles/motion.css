@@ -321,3 +321,103 @@
     }
   }
 }
+
+/* the remaining motion (PANT-3618): lists close up, setup slides, sheets go back, a count pops. All of it is off
+   for a person who asked for less motion; then a decided row, a sheet and a place simply go. */
+
+/* a row that is leaving takes no press anywhere in its list, so a finger can't land on the row moving up under it */
+.approvals:has(> .leaving) {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* a decided approval folds shut and the rows below move up into its place; CLOSE_MS in app/approvals.tsx */
+  .approval.leaving {
+    overflow: clip;
+    animation: motion-close 240ms var(--motion-out) forwards;
+  }
+
+  /* a sheet goes back down the way it came up, and its backdrop fades with it */
+  .confirm-sheet[data-leaving],
+  .nav-sheet[data-leaving] {
+    animation: motion-sheet-back var(--motion-quick) ease-in forwards;
+  }
+
+  .confirm-sheet[data-leaving]::backdrop,
+  .nav-sheet[data-leaving]::backdrop {
+    animation: motion-leave var(--motion-quick) ease-in forwards;
+  }
+
+  /* "Nothing waits for you" arrives after the last decision instead of standing there */
+  .empty.arrives {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* setup moves forward from the right and back from the left; the step just finished gets its check */
+  .first-slide[data-went="forward"] {
+    animation: motion-slide-forward var(--motion-calm) var(--motion-out) both;
+  }
+
+  .first-slide[data-went="back"] {
+    animation: motion-slide-back var(--motion-calm) var(--motion-out) both;
+  }
+
+  .first-step[data-just-done] svg {
+    animation: motion-check var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* a part link glides to its part; "New lines" arrives and the log glides down to them */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .new-lines {
+    animation: motion-fade var(--motion-quick) ease-out both;
+  }
+
+  /* a count in the menu pops when it goes up, never when it goes down or first loads */
+  .nav-badge.pop,
+  .badge.pop {
+    animation: motion-pop var(--motion-calm) var(--motion-out);
+  }
+}
+
+@keyframes motion-close {
+  to {
+    opacity: 0;
+    height: 0;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    border-width: 0;
+  }
+}
+
+@keyframes motion-sheet-back {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes motion-slide-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes motion-slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes motion-pop {
+  40% {
+    scale: 1.25;
+  }
+}
