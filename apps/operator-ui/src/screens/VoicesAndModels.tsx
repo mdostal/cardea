@@ -132,6 +132,14 @@ const PIECES: readonly Piece[] = [
         privacy: 'Google receives the text of each reply.',
         here: false,
       },
+      {
+        adapter: 'tts.xai',
+        title: 'An xAI voice',
+        sound: 'One of xAI’s voices, such as Ara; hear them below.',
+        cost: 'Billed per character spoken.',
+        privacy: 'xAI receives the text of each reply.',
+        here: false,
+      },
     ],
   },
   {

@@ -158,6 +158,7 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'stt.deepgram': 'Cost: billed per minute heard.',
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
+  'tts.xai': 'Cost: billed per character spoken. Speed: starts talking quickly.',
   'memory.builtin': 'Cost: none; runs inside Cardea.',
   'memory.mcp': 'Cost: whatever your memory program costs. Speed: one call to it per lookup.',
   'memory.mnemosyne': 'Cost: none beyond your Mnemosyne server. Speed: one call to it per lookup.',

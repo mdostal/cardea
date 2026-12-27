@@ -69,6 +69,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key.',
   },
   'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
+  'tts.xai': { label: 'xAI voice', about: 'Speaks the replies with an xAI voice such as Ara, using your xAI key.' },
   'tts.google': {
     label: 'Google Gemini voice',
     about: 'Speaks the replies with a Google voice, using your Google key.',

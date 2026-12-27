@@ -49,6 +49,8 @@ export const SPEECH_MINUTE = Object.freeze({
   google: 0.027,
   // developers.openai.com/api/docs/pricing (2026-12-25): gpt-4o-mini-tts, OpenAI's own estimate.
   openai: 0.015,
+  // docs.x.ai/developers/pricing (2026-12-26): $15 per million characters, about 850 characters a spoken minute.
+  xai: 0.013,
 });
 
 /** What Google typically charges a minute of a Gemini Live call, audio in and out. */
