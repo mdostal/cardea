@@ -1,0 +1,24 @@
+name: cardea-s28-how-it-runs
+title: Choose how it runs, and plug in what you already have
+status: in_progress
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s27-ui-overhaul
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D8
+- D17
+- D24
+- D38
+- D41
+- D45
+- D138
+done_when: A person can choose, for each receptionist and on the page, who answers the phone, the model, the voice, the
+  listening and where it lives, and can plug in a voice agent or a phone system they already have.
+stories:
+- id: s28-xai-voices
+  title: xAI voices for replies, with Ara, in Customize

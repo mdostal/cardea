@@ -27,6 +27,7 @@ import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-com
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { GOOGLE_TTS_REUSE_FIELD, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { GEMINI_LIVE_REUSE_FIELD } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
@@ -238,5 +239,6 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
+  [TTS_XAI_ID]: (settings) => ({ ok: true, settings }),
   [BOOKING_GOOGLE_ID]: bookingGoogle,
 });

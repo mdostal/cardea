@@ -51,6 +51,32 @@ export function openaiKeyGuide(field: string): AdapterGuide {
   };
 }
 
+/** An xAI API key, for the speech step that asks for one under `field`. */
+export function xaiKeyGuide(field: string): AdapterGuide {
+  return {
+    provider: 'xAI',
+    cost: 'You buy credit first, and each reply is paid from it by how many characters are spoken. Billed by xAI, not Cardea.',
+    steps: [
+      signUpStep('xai', 'Make an xAI account, or sign in, and buy a little credit under Billing'),
+      { text: 'Under API keys, create a key and copy it (xAI shows it only once)', url: 'https://console.x.ai/' },
+      PASTE,
+    ],
+    values: [
+      {
+        field,
+        where: 'the API key you just created.',
+        looksLike: 'Starts with xai-, then a long run of letters and digits.',
+      },
+    ],
+    checkFields: [field],
+    check: (values, fetch) =>
+      probeKey(
+        { provider: 'xAI', url: 'https://api.x.ai/v1/models', headers: bearer(at(values, field)), redo: 2 },
+        fetch,
+      ),
+  };
+}
+
 export const anthropicKeyGuide: AdapterGuide = {
   provider: 'Anthropic',
   cost: 'You buy credit before the first call (at least $5), and each call is paid from it by how much text it uses. Billed by Anthropic, not Cardea.',

@@ -42,6 +42,7 @@ export const SIGN_UP_LINKS = {
   sinch: { plain: 'https://dashboard.sinch.com/signup' },
   telnyx: { plain: 'https://telnyx.com/sign-up' },
   twilio: { plain: 'https://www.twilio.com/try-twilio' },
+  xai: { plain: 'https://console.x.ai/' },
   vultr: { plain: 'https://www.vultr.com/register/' },
 } as const satisfies Readonly<Record<string, SignUpLink>>;
 
