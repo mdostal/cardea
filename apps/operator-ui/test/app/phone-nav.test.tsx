@@ -67,7 +67,11 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
 
   it('every entry is at most two taps from every screen, and every screen one tab further', async () => {
     const user = userEvent.setup();
-    const { location } = renderApp({ width: PHONE });
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'channels.list': () => ({ channels: [{ adapter: 'channel.gmail', state: 'running' }] }),
+    });
+    const { location } = renderApp({ width: PHONE, services: fakeServices({ client }) });
     let most = 0;
     for (const start of routes) {
       for (const section of sections) {
@@ -86,8 +90,13 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       for (const target of section.screens) {
         act(() => location.navigate(section.path));
         if (section.screens.length > 1) {
-          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
-          await user.click(within(tabs).getByRole('link', { name: named(target.label) }));
+          const kind = section.path === '/calls' && !['/waiting', '/live'].includes(target.path);
+          const tabs = screen.getByRole('navigation', {
+            name: kind ? 'Conversation kinds' : `${section.label} screens`,
+          });
+          await user.click(
+            await within(tabs).findByRole('link', { name: named(target.path === '/calls' ? 'Calls' : target.label) }),
+          );
         }
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(target.label);
         expect(location.history.at(-1)).toBe(target.path);
