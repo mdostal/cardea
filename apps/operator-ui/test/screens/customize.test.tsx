@@ -291,7 +291,7 @@ it('shows three personas with the chosen one among them, then all', async () => 
     screen
       .getAllByRole('button', { name: /^Use Persona/ })
       .map((one) => one.ariaLabel ?? one.getAttribute('aria-label'));
-  const all = await screen.findByRole('button', { name: 'Show all 10 personas' });
+  const all = await screen.findByRole('button', { name: 'Show all 10 manners' });
   expect(shown()).toEqual(['Use Persona 0', 'Use Persona 1', 'Use Persona 7']);
   fireEvent.click(all);
   expect(shown()).toHaveLength(10);

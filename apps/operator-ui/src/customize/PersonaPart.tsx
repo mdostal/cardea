@@ -141,7 +141,7 @@ export function PersonaPart({
         </ul>
         {short ? (
           <Button variant="secondary" className="custom-all" onClick={() => setAll(true)}>
-            Show all {starters.length} personas
+            Show all {starters.length} manners
           </Button>
         ) : null}
         {picked ? (

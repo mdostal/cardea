@@ -1815,8 +1815,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       face_drawn: 'picture',
       faces: [
         { face: 'picture', available: true, reason: null },
-        { face: '2d', available: false, reason: 'the character has no layered 2D art' },
-        { face: '3d', available: false, reason: 'the character has no 3D model' },
+        { face: '2d', available: false, reason: 'the face has no layered 2D art' },
+        { face: '3d', available: false, reason: 'the face has no 3D model' },
       ],
     },
   },

@@ -206,8 +206,8 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
     { face: 'picture' as const, available: true, reason: null },
     layered
       ? { face: '2d' as const, available: true, reason: null }
-      : { face: '2d' as const, available: false, reason: 'the character has no layered 2D art' },
-    { face: '3d' as const, available: false, reason: 'the character has no 3D model' },
+      : { face: '2d' as const, available: false, reason: 'the face has no layered 2D art' },
+    { face: '3d' as const, available: false, reason: 'the face has no 3D model' },
   ];
   const base = handlers();
   type Listed = { kind: 'done'; data: OperationOutput<'assistants.list'>; untrusted: Untrusted };
@@ -229,7 +229,7 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
   const deep = within(group).getByRole('radio', { name: /3D/ }) as HTMLInputElement;
   expect(picture.checked).toBe(true);
   expect(deep.disabled).toBe(true);
-  expect(within(group).getByText(/unavailable: the character has no 3D model/)).toBeTruthy();
+  expect(within(group).getByText(/unavailable: the face has no 3D model/)).toBeTruthy();
 
   fireEvent.click(flat);
   await waitFor(() => expect(flat.checked).toBe(true));

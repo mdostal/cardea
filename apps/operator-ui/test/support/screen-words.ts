@@ -17,9 +17,10 @@ const isKey = (text: string) =>
 function textsOf(file: string, source: string): ScreenText[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: ScreenText[] = [];
-  const add = (node: ts.Node, text: string) => {
+  // Text between JSX tags is always drawn, even one word (" personas" in "Show all {n} personas").
+  const add = (node: ts.Node, text: string, drawn = false) => {
     const trimmed = text.replace(/\s+/g, ' ').trim();
-    if (!trimmed || isKey(trimmed)) return;
+    if (!trimmed || (!drawn && isKey(trimmed))) return;
     found.push({ file, line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1, text: trimmed });
   };
   const visit = (node: ts.Node) => {
@@ -29,7 +30,7 @@ function textsOf(file: string, source: string): ScreenText[] {
       ['className', 'autoCapitalize', 'id', 'htmlFor', 'key'].includes(node.name.getText())
     )
       return;
-    if (ts.isJsxText(node)) add(node, node.text);
+    if (ts.isJsxText(node)) add(node, node.text, true);
     else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node, node.text);
     else if (ts.isTemplateExpression(node)) {
       add(node, [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(' … '));

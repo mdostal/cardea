@@ -179,7 +179,7 @@ describe('loadLiveFace (PANT-3170)', () => {
 
   it('falls back to the test model from the environment, always with a notice', () => {
     const { home, dir } = installWithModel();
-    expect(loadLiveFace(home, 'studio', {})).toEqual({ ok: false, reason: 'the character has no 3D model' });
+    expect(loadLiveFace(home, 'studio', {})).toEqual({ ok: false, reason: 'the face has no 3D model' });
     const test = join(dir, 'test.glb');
     writeFileSync(test, faceModelBytes());
     const load = loadLiveFace(home, 'studio', { [LIVE_FACE_TEST_MODEL_ENV]: test });
