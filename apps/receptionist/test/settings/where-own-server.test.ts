@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { OVH } from '../../src/adapters/host/ovh-us.js';
+import { TotalAboveApproved } from '../../src/contracts/host.js';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { openSystemStore } from '../../src/store/system-store.js';
@@ -304,5 +306,33 @@ describe('PANT-3022 host rental', () => {
     await expect(ovh.host.rent({ ...offer, monthlyUsd: '9.00' }, token)).rejects.toThrow('Offer changed');
     await expect(ovh.host.rent(offer, token)).rejects.toThrow('Checkout total');
     expect(ovh.calls).not.toContain('POST /order/cart/cart/checkout');
+  });
+  it('orders with sales tax up to the approved total and refuses a higher one (PANT-3688)', async () => {
+    const token = Secret.of('sample-access');
+    const taxed = fakeOvh(10.8);
+    const offer = await taxed.host.quote('US-EAST-VA');
+    expect(offer).toEqual({ provider: OVH, plan: 'VPS-2', region: 'US-EAST-VA', monthlyUsd: '10.00' });
+    const refused = await taxed.host.rent(offer, token).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(TotalAboveApproved);
+    expect((refused as TotalAboveApproved).checkout).toEqual({ monthlyUsd: '10.00', taxUsd: '0.80', totalUsd: '10.80' });
+    expect(taxed.spent()).toBe(false);
+    await expect(taxed.host.rent({ ...offer, taxUsd: '0.70', totalUsd: '10.70' }, token)).rejects.toThrow(
+      TotalAboveApproved,
+    );
+    expect(taxed.spent()).toBe(false);
+    await expect(taxed.host.rent({ ...offer, taxUsd: '0.80', totalUsd: '10.80' }, token)).resolves.toEqual({
+      order: 42,
+      service,
+    });
+    expect(taxed.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
+  it('refuses a checkout that asks for a year in advance (PANT-3688)', async () => {
+    const ovh = fakeOvh();
+    ovh.yearly();
+    const offer = await ovh.host.quote('US-WEST-OR');
+    await expect(ovh.host.rent({ ...offer, totalUsd: '200.00' }, Secret.of('sample-access'))).rejects.toThrow(
+      'Checkout price differs',
+    );
+    expect(ovh.spent()).toBe(false);
   });
 });

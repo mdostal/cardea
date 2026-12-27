@@ -164,7 +164,7 @@ export interface CommandSpec {
    * An input field a person types at the terminal when no flag gave it (e.g. a confirmation
    * sentence). Off a terminal the command fails with `missing`, which names the flag to use.
    */
-  ask?: { field: string; question: string; missing: string };
+  ask?: { field: string; question: string; missing: string; when?(input: Record<string, unknown>): boolean };
   /**
    * A flag that repeats the call until `next` returns undefined, printing each result; `next`
    * builds the following input from the last input and output (e.g. `--follow` on events).
@@ -345,7 +345,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         secrets = collected.secrets;
         reviewed = collected.confirmed === true;
       }
-      if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
+      if (spec.ask !== undefined && input[spec.ask.field] === undefined && (spec.ask.when?.(input) ?? true)) {
         if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
         input[spec.ask.field] = await runtime.ask(spec.ask.question);
       }

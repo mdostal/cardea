@@ -14,12 +14,13 @@ import {
 } from '../../adapters/host/ionos.js';
 import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
-import { OrderNotPlaced } from '../../contracts/host.js';
+import { OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
 import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { webName } from './public-address.js';
 
 export { HOST_CAPABILITY } from '../../adapters/planned.js';
 
@@ -29,14 +30,18 @@ const location = {
   region: z.union([z.enum(regions), code, ionosLocation, vultrRegion, doRegion]).default(regions[0]),
 };
 const quoteInput = z.strictObject(location);
+const money = z.string().regex(/^\d{1,5}\.\d{2}$/);
+const cents = (amount: string) => Math.round(Number(amount) * 100);
 const offer = z.strictObject({
   ...location,
   plan: z.union([z.literal('VPS-2'), code, cubePlan, vultrPlan, doSize]).default('VPS-2'),
-  monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
+  monthlyUsd: money,
+  taxUsd: money.optional(),
+  totalUsd: money.optional(),
 });
 const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
 const rentInput = offer
-  .extend({ slug: slugField, sshKey: resourceId.optional() })
+  .extend({ slug: slugField, sshKey: resourceId.optional(), address: webName.optional() })
   .refine(
     (v) =>
       v.provider === HETZNER
@@ -49,6 +54,22 @@ const rentInput = offer
               ? v.sshKey === undefined && doRegion.safeParse(v.region).success && doSize.safeParse(v.plan).success
               : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
     'Check provider, region, plan and SSH key ID.',
+  )
+  // Only OVH US is installed after the order, so only it needs the web name and is told a tax at checkout.
+  .refine((v) => v.provider === OVH || (v.address === undefined && v.taxUsd === undefined && v.totalUsd === undefined), {
+    message: 'Only an OVH US rental takes a web name, a tax and a total.',
+  })
+  .refine((v) => v.provider !== OVH || v.address !== undefined, {
+    message: "Name the web address callers' phone company will use, like calls.example.org: --address <name>",
+    path: ['address'],
+  })
+  .refine(
+    (v) =>
+      v.totalUsd === undefined
+        ? v.taxUsd === undefined
+        : cents(v.totalUsd) === cents(v.monthlyUsd) + cents(v.taxUsd ?? '0.00') ||
+          (v.taxUsd === undefined && cents(v.totalUsd) >= cents(v.monthlyUsd)),
+    { message: 'The total is the monthly price plus the tax.', path: ['totalUsd'] },
   );
 const serviceId = z.union([serviceName, resourceId, datacenterId, instanceId, dropletId]);
 const rentOutput = z.strictObject({
@@ -189,6 +210,18 @@ function unknownOutcome(provider: string, label: string): string {
     provider === HETZNER ? 'a Hetzner server' : provider === IONOS ? 'an IONOS data center' : 'a Vultr instance';
   return `Order ${label} has an unknown outcome. Look for ${where} named ${label} before renting again.`;
 }
+/** OVH told the tax only at checkout: what it asks, and the command that orders at that total (PANT-3688). */
+function aboveApproved(
+  input: z.infer<typeof rentInput>,
+  { monthlyUsd, taxUsd, totalUsd }: TotalAboveApproved['checkout'],
+): string {
+  const again = [
+    `cardea host rent ${input.slug} --region ${input.region} --monthly-usd ${monthlyUsd}`,
+    `--tax-usd ${taxUsd} --total-usd ${totalUsd}`,
+    ...(input.address ? [`--address ${input.address}`] : []),
+  ].join(' ');
+  return `Nothing was bought. OVH US asks USD ${monthlyUsd} a month before tax and USD ${taxUsd} tax: USD ${totalUsd} a month in all, more than you approved. To order at that total, run ${again}`;
+}
 export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   name: 'host.quote',
   description: 'Show current monthly server prices in USD.',
@@ -247,6 +280,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       // Never return a provider response body or transport exception to a caller.
       if (!(error instanceof OrderNotPlaced)) throw new OperationError(unknownOutcome(input.provider, label));
       await rm(pending, { force: true });
+      if (error instanceof TotalAboveApproved) throw new OperationError(aboveApproved(input, error.checkout));
       throw new OperationError(
         error.tell !== undefined
           ? `Nothing was bought. ${error.tell}`

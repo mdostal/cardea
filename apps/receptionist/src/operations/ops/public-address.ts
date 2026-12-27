@@ -38,20 +38,20 @@ export const publicAddressShowOperation: Operation<typeof none, typeof output> =
   handler: (ctx) => publicAddress(ctx).show(ctx.home),
 };
 
-const setInput = z.strictObject({
-  address: z
-    .string()
-    .trim()
-    .min(1, 'type the name, like calls.example.org')
-    .max(300)
-    .superRefine((value, ctx) => {
-      try {
-        originOf(value);
-      } catch (error) {
-        ctx.addIssue({ code: 'custom', message: (error as Error).message });
-      }
-    }),
-});
+/** A name callers' phone company reaches, typed as a person types it (calls.example.org). */
+export const webName = z
+  .string()
+  .trim()
+  .min(1, 'type the name, like calls.example.org')
+  .max(300)
+  .superRefine((value, ctx) => {
+    try {
+      originOf(value);
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: (error as Error).message });
+    }
+  });
+const setInput = z.strictObject({ address: webName });
 
 export const publicAddressSetOperation: Operation<typeof setInput, typeof output> = {
   name: 'public_address.set',
