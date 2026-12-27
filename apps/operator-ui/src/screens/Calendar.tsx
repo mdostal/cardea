@@ -1,6 +1,6 @@
 // Calendar (PANT-3419): today's meetings and the bookings the assistant took, in one place. A booking request
 // that waits for a yes shows here with its count, and on Home; cancelling a booking asks once and says the guest is
-// told. The full meeting list, with joining by hand and chat import, stays under Conversations, Meetings.
+// told. The full meeting list, with joining by hand and chat import, is under Meetings in the menu.
 import { Link } from 'wouter';
 import { useConnections } from '../app/connections';
 import { useSelection } from '../app/services';
