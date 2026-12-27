@@ -247,6 +247,8 @@ export interface CallSummary {
   leave_reason: string | null;
   /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
   vouched_by: 'terminal' | 'channel' | null;
+  /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
+  number_check: 'verified' | 'not_verified' | 'unchecked' | null;
 }
 
 /**

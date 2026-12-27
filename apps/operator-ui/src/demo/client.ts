@@ -159,6 +159,7 @@ function exampleCalls(now: () => number): { calls: CallSummary[]; untrusted: Unt
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
+    number_check: 'verified' as const,
   });
   return {
     calls: [

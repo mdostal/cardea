@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { NUMBER_CHECK_WORDS } from '../live/number-check';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
@@ -380,6 +381,12 @@ export function CallDetail({ id }: { id: string }) {
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
+        {call.number_check ? (
+          <>
+            <dt>Caller number</dt>
+            <dd data-number-check={call.number_check}>{NUMBER_CHECK_WORDS[call.number_check]}</dd>
+          </>
+        ) : null}
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>
