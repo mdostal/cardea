@@ -1,5 +1,6 @@
 import { buildModelInput, createRulesProvider, type LlmAdapter } from '@cardea/conversation';
 import { z } from 'zod';
+import { addItems, ensureItems } from '../calls/action-items.js';
 import type { CallAction, CallNotes } from '../calls/notes.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { Comparison, Notes, NotesSource } from '../contracts/notes-source.js';
@@ -142,7 +143,9 @@ export async function compareWaiting(store: ReceptionistStore, deps: Dependencie
           "update call_comparisons set state='compared',result=? where call_id=? and state='waiting'",
           [JSON.stringify(comparison), id],
         );
-        // What Circleback found and Cardea missed joins Cardea's notes, marked as Circleback's (PANT-3400).
+        // What Circleback found and Cardea missed joins Cardea's notes, marked as Circleback's (PANT-3400). It is
+        // added as item rows after Cardea's own (PANT-3658): the notes are not written back, so a tick set while
+        // the comparison ran stays.
         if (!compared.changes || !notes || circlebackOnly.length === 0) return;
         const added: CallAction[] = circlebackOnly.map((text) => ({
           text: text.slice(0, 240),
@@ -153,10 +156,8 @@ export async function compareWaiting(store: ReceptionistStore, deps: Dependencie
           saidBy: null,
           from: 'circleback',
         }));
-        await tx.run("update call_notes set result = ? where call_id = ? and state = 'written'", [
-          JSON.stringify({ ...notes, actions: [...notes.actions, ...added] } satisfies CallNotes),
-          id,
-        ]);
+        await ensureItems(tx, id);
+        await addItems(tx, id, added);
       });
     } catch {
       if (!deps.signal.aborted) await store.run('update call_comparisons set last_failed=1 where call_id=?', [id]);

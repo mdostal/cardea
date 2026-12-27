@@ -1191,7 +1191,8 @@ export function capabilityScope(
 
 /**
  * The stored values these answers ask to copy from another adapter of the same receptionist: a yes to
- * "copy the model key" given after the model was set up. One that is not stored is left out.
+ * "copy the model key" given after the model was set up. One that is not stored is left out. A key saved once
+ * for the whole install counts, as it does when an adapter runs.
  */
 export async function heldForCopies(
   slug: Slug,
@@ -1200,8 +1201,10 @@ export async function heldForCopies(
   read: (key: SecretKey) => Promise<string | undefined>,
 ): Promise<ReadonlyMap<string, Secret>> {
   const held = new Map<string, Secret>();
+  const stored = async (adapterId: string, name: string) =>
+    (await read(secretKey(slug, adapterId, name))) ?? (await read(secretKey(INSTALL_SCOPE, adapterId, name)));
   if (capability === CALENDAR_CAPABILITY && answers['meetings.hearing'] === 'stt.google') {
-    const key = await read(secretKey(slug, 'llm.google', 'API_KEY'));
+    const key = await stored('llm.google', 'API_KEY');
     if (key) held.set('llm.google.API_KEY', Secret.of(key));
   }
   const chosen = String(answers[adapterChoiceKey(capability)] ?? '');
@@ -1214,7 +1217,7 @@ export async function heldForCopies(
   const translated = ADAPTER_ANSWERS[chosen]?.(own);
   for (const { from } of (translated?.ok && translated.copies) || []) {
     const at = from.lastIndexOf('.');
-    const value = await read(secretKey(slug, from.slice(0, at), from.slice(at + 1)));
+    const value = await stored(from.slice(0, at), from.slice(at + 1));
     if (value !== undefined) held.set(from, Secret.of(value));
   }
   return held;

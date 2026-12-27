@@ -1,0 +1,94 @@
+id: s30-practice
+epic: cardea-s30-calls-the-operator
+title: "Practise the call on the Talk page"
+status: pending
+complexity: low
+methodology: bdd
+depends_on: ["s30-status-call"]
+needs_first:
+- "The questions part needs s30-questions"
+description: |
+  The same conversation without a phone: typed or by voice on the Talk page, with the real update and questions or with an example set. It is the way to hear what the call will be like, and the way to test it while the line is down. Nothing said counts as an answer.
+acceptance_criteria:
+- "Given the Talk page, when Practise the call is pressed, then the same run starts after the code step, says that it is practice, and goes through the update and the questions."
+- "Given a practice, then no question is answered, no follow-up stored and no call counted."
+- "Given no update and no questions, or the example switch, then an example set with no real name is used."
+- "Given a token without read_sensitive, when it starts this talk, then it is refused."
+- "Given a change to the run, then practice and the phone both have it: one module, two ways in."
+test_plan:
+- "Unit: the practice flag reaches the run and stops every write."
+- "The scripted conversation of story 1 runs once through Talk and once through the fake Plivo; both give the same lines."
+- "Browser walk, typed and with the fake microphone, muted."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/core/stored-talk.ts
+    purpose: "Lines 85-95: a talk begins with practice: true"
+  - path: apps/receptionist/src/core/talk-google.ts
+    purpose: "Lines 184 and 223: voice with a named interview"
+  - path: apps/receptionist/src/operations/ops/talk.ts
+    purpose: "Lines 85-128: talk.start with interview"
+  - path: apps/receptionist/src/channels/host.ts
+    purpose: "Line 380: a named talk goes to beginIntake without practice"
+  - path: apps/operator-ui/src/screens/Talk.tsx
+    purpose: "Lines 298-312: TalkWith and interview"
+files_to_modify:
+- file: apps/receptionist/src/core/stored-talk.ts
+  change: "Hand practice to the run"
+- file: apps/receptionist/src/core/talk-google.ts
+  change: "The same"
+- file: apps/receptionist/src/operations/ops/talk.ts
+  change: "operator-call needs read_sensitive"
+- file: apps/receptionist/src/channels/host.ts
+  change: "Pass practice on"
+- file: apps/operator-ui/src/screens/Talk.tsx
+  change: "The button and the example switch"
+files_to_create:
+- "apps/receptionist/src/operator-call/example.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/channels/host.ts
+  snippet: |
+    if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; no private system named in the core."
+- concern: trust-boundary
+  action: "Speech, and text from agents and tools, stay data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live call; Cardea sends no usage data home."
+risks:
+- severity: medium
+  description: "A practice answer is taken for a real one."
+  mitigation: "The write functions are not handed to a practice run at all."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/design-discussion.md
+  relevant_excerpt: "Section 3.7; section 10 answers the review."

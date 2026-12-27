@@ -232,6 +232,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
+      // Reads the time zone of the `booking` block, for the hours agents may ask for a call to the operator (PANT-3665).
+      join('core', 'operator-call.ts'),
       join('core', 'outreach.ts'),
       // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
       join('core', 'pairing-side.ts'),

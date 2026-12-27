@@ -22,6 +22,7 @@ import { SHARED_BEFORE } from './Knowledge';
 import { PublicAddress, usePublicAddress } from './PublicAddress';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 import { useStep, words } from './step';
+import { YourOwnPhone } from './YourOwnPhone';
 
 export const PHONE_TITLE = 'Phone line';
 export const CONNECT_PHONE = 'Connect';
@@ -355,6 +356,7 @@ export function PhoneLine({ slug }: { slug: string }) {
       <h1 id="screen-title">{PHONE_TITLE}</h1>
       <p>People call this number and your assistant answers.</p>
       {step()}
+      <YourOwnPhone />
     </section>
   );
 }

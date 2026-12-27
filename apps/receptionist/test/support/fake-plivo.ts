@@ -5,19 +5,41 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { vi } from 'vitest';
 import { TEST_PUBLIC_URL } from './fake-carrier.js';
+import { loopbackTransport } from './fake-carrier-net.js';
 import { CARRIER_TOKEN, type fakeInstall, NO_PHONE } from './fake-providers.js';
 
 /** The number the fake Plivo account sells, without its plus. */
 export const PLIVO_NUMBER = '14155550103';
 
 /** The V3 signature headers Plivo sends when it opens the media socket at `path`. */
-export function wsHeaders(path: string) {
+/** Plivo signed the stream's address as `http://` on the first real call (27 December 2026); its docs say `wss://`. */
+export function wsHeaders(path: string, scheme = 'http:') {
   return {
     'x-plivo-signature-v3-nonce': 'socket',
     'x-plivo-signature-v3': createHmac('sha256', CARRIER_TOKEN)
-      .update(`${TEST_PUBLIC_URL.replace('https:', 'wss:')}${path}.socket`)
+      .update(`${TEST_PUBLIC_URL.replace('https:', scheme)}${path}.socket`)
       .digest('base64'),
   };
+}
+
+/** One form Plivo posts, signed as V3, to the service listening at `publicUrl`. */
+export function plivoPost(publicUrl: string, path: string, form: Record<string, string>, nonce: string = randomUUID()) {
+  const params = new URLSearchParams(form);
+  params.sort();
+  const signature = createHmac('sha256', CARRIER_TOKEN)
+    .update(`${TEST_PUBLIC_URL + path}?${[...params].flat().join('')}.${nonce}`)
+    .digest('base64');
+  return loopbackTransport(publicUrl).post({
+    path,
+    pathSuffix: path.split('/').at(-1) ?? '',
+    query: '',
+    body: params.toString(),
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      'x-plivo-signature-v3': signature,
+      'x-plivo-signature-v3-nonce': nonce,
+    },
+  });
 }
 
 /** Stubs `fetch` with Plivo's account, number and application API. `loseResponse` loses the purchase's answer. */

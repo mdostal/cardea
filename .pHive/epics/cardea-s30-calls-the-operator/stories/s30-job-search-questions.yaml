@@ -1,0 +1,98 @@
+id: s30-job-search-questions
+epic: cardea-s30-calls-the-operator
+title: "Questions from the job-search tool, answered in the same call"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: ["s30-questions", "s30-yes-on-the-page"]
+needs_first:
+- "Nothing is built in the other tool's repository (D119)"
+description: |
+  An optional adapter that brings questions in from a tool without an agent of its own to do it. The capability is generic, off by default. The first adapter reads the job-search tool's unanswered questions and openings to decide on, and writes an answer back only after a tap, because a saved answer there can put applications back in the queue.
+acceptance_criteria:
+- "Given no adapter chosen, then nothing changes; choosing one waits for a person's approval."
+- "Given the tool has unanswered questions, when the adapter looks, then each is in the list once, with the tool's own id as ref and the postings that wait as the reason."
+- "Given an opening to decide on, then the question is whether to apply, with effect sends, and no recommendation is made up."
+- "Given a spoken answer, then nothing is written to the tool; given the tap, then the answer is written once, in the operator's own words."
+- "Given a confirmed yes to applying, then the opening is put on the tool's queue and its own submit policy decides; the adapter has no way to send an application."
+- "Given a no with a reason, then the opening is set to ignored with that reason, after the tap."
+- "Given a question answered in the tool meanwhile, then it is withdrawn here and not asked."
+- "Given a time-out, an error or an odd reply, then the list stays as it was and doctor says so, with none of the tool's text in a log."
+test_plan:
+- "A fake MCP server with the published tool shapes: list, page, answer, changed, broken."
+- "A test that lists the tools the adapter may call; submit_application is not one of them."
+- "Conformance for questions_source with a second, invented adapter, so the capability stays generic."
+- "Live by the operator's own choice only, first reading alone; until then doctor says not proven live."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/adapters/crm/gigradar.ts
+    purpose: "Lines 19-43: one tool, asked over stdio from a checkout; lines 45-75 the descriptor"
+  - path: apps/receptionist/src/adapters/memory/mcp/client.ts
+    purpose: "connectMcpStdio, the one MCP client"
+  - path: apps/receptionist/test/boundary/mcp-client-single-import.test.ts
+    purpose: "Holds the MCP client to one file"
+  - path: apps/receptionist/src/contracts/crm.ts
+    purpose: "Lines 60-78: time limit, and a bad reply is no answer"
+  - path: docs/adapters.md
+    purpose: "The list of capabilities"
+files_to_modify:
+- file: apps/receptionist/src/contracts/crm.ts
+  change: "The same behaviour"
+- file: docs/adapters.md
+  change: "The new one"
+files_to_create:
+- "apps/receptionist/src/contracts/questions-source.ts"
+- "apps/receptionist/src/adapters/questions-source/none.ts"
+- "apps/receptionist/src/adapters/questions-source/gigradar.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/adapters/crm/gigradar.ts
+  snippet: |
+    const reply = await client.callTool(GIGRADAR_SUGGEST_TOOL, {
+      email: query.email,
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; no private system named in the core."
+- concern: trust-boundary
+  action: "Speech, and text from agents and tools, stay data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live call; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "A saved answer sends applications under an automatic submit policy."
+  mitigation: "Every write counts as an effect and waits for the tap."
+- severity: medium
+  description: "The tool shapes were read from their descriptions, not tried."
+  mitigation: "A fake first, reading only on the first live run."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/design-discussion.md
+  relevant_excerpt: "Section 3.2 and finding H10; section 10 answers the review."

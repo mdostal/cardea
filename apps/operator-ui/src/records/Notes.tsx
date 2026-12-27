@@ -1,5 +1,6 @@
-// A call's notes like a meeting note taker (PANT-3308, s7-call-notes): what was discussed under short
-// topics, and the action items with who owns each. Every line is model-written from caller words, so it
+// A call's notes like a meeting note taker (PANT-3308, s7-call-notes): a summary, the decisions with the
+// words they came from, what was discussed under short topics, and the action items with who owns each, the
+// day each is due when one was named, and a done mark the operator ticks (PANT-3658). Every line is model-written from caller words, so it
 // arrives under `untrusted` and is shown as text only. The operator's own notes from the call screen
 // (s24-own-notes) sit next to them, marked "You", even when there are no notes by topic.
 import { useEffect, useState } from 'react';
@@ -30,6 +31,7 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
   const [result, setResult] = useState<Result>();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const [ticking, setTicking] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -58,6 +60,24 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
   };
   const topics = data.topics ?? [];
   const actions = data.actions ?? [];
+  const decisions = data.decisions ?? [];
+  const summary = text('summary', 'Summary');
+
+  // Ticks one item, or clears its mark; the list shows what the service kept.
+  async function tick(index: number, done: boolean) {
+    setTicking(index);
+    try {
+      const response = await client.call('calls.items.tick', { slug, id, index, undo: !done });
+      if (response.kind !== 'done' || !result) return;
+      const { done: now, done_at } = response.data;
+      const next = (data.actions ?? []).map((item) => (item.index === index ? { ...item, done: now, done_at } : item));
+      setResult({ ...result, data: { ...data, actions: next } });
+    } catch (err) {
+      setSent(err instanceof OperationError && err.message ? err.message : 'The item could not be ticked.');
+    } finally {
+      setTicking(null);
+    }
+  }
 
   // Sends the action items on through the dispatch webhook, where a pipeline can make tickets of them.
   async function send() {
@@ -83,6 +103,26 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
       {data.state === 'failed' ? <p>Notes could not be written. Check the model under Settings, Connections.</p> : null}
       {data.state === 'written' ? (
         <UntrustedCard mark="Written by the model from the call, shown as text">
+          {summary ? <p data-summary="true">{summary}</p> : null}
+          {decisions.length > 0 ? (
+            <>
+              <h3>Decisions</h3>
+              <ul aria-label="Decisions">
+                {decisions.map((_, d) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the notes are written once and never reordered.
+                  <li key={d}>
+                    {text(`decisions[${d}].text`, 'Decision')}
+                    <blockquote className="small">
+                      {text(`decisions[${d}].words`, 'Their words')}
+                      {untrustedAt(untrusted, `decisions[${d}].said_by`)?.text ? (
+                        <> ({text(`decisions[${d}].said_by`, 'Said by')})</>
+                      ) : null}
+                    </blockquote>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           {topics.length === 0 ? <p>No topics were noted.</p> : null}
           {topics.map((topic, t) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the notes are written once and never reordered.
@@ -102,14 +142,29 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
           ) : (
             <ul aria-label="Action items">
               {actions.map((action, a) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: as above.
-                <li key={a} data-owner={action.owner} data-kind={action.kind ?? 'agreed'}>
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+                  key={a}
+                  data-owner={action.owner}
+                  data-kind={action.kind ?? 'agreed'}
+                  data-done={action.done ? 'true' : 'false'}
+                >
+                  {action.index === undefined ? null : (
+                    <input
+                      type="checkbox"
+                      aria-label={`Done: item ${action.index + 1}`}
+                      checked={action.done ?? false}
+                      disabled={ticking !== null}
+                      onChange={(event) => void tick(action.index as number, event.target.checked)}
+                    />
+                  )}{' '}
                   <span className="small">{KINDS[action.kind ?? 'agreed']}:</span>{' '}
                   {text(`actions[${a}].text`, 'Action item')}{' '}
                   <span className="small muted">
                     Owner:{' '}
                     {action.owner === 'someone' ? text(`actions[${a}].owner_name`, 'Owner') : OWNERS[action.owner]}
                     {action.from === 'circleback' ? ' · found by Circleback only' : null}
+                    {action.due ? <> · Due {action.due}</> : null}
                   </span>
                   {untrustedAt(untrusted, `actions[${a}].words`)?.text ? (
                     <blockquote className="small">

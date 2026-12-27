@@ -28,7 +28,7 @@ What it says first (PANT-3609, D136), chosen on the page under **Customize**, **
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
-| `calls.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The first words on a call; `{name}` and `{answers_for}` are filled in. The default says who answers and for whom, and asks who is calling; a role for your own team offers help instead. |
+| `calls.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The first words on a call; `{name}` and `{answers_for}` are filled in. The default says who answers and for whom, and asks who is calling; a role for your own team offers help instead. An assistant with greetings of its own says one of those in its place ([assistants-and-roles.md](assistants-and-roles.md#greetings)). |
 | `calls.person_answer` | `default` | 1 to 300 characters on one line that say it is not a person, or `default` | yes | What it answers when somebody sincerely asks whether it is a real person, on calls and in meetings; `{name}` and `{answers_for}` are filled in. The default: "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?" |
 | `meetings.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The same in a meeting ([meetings.md](meetings.md#settings)). |
 
