@@ -5,6 +5,7 @@
 //
 // Everything a page, a file or a person said is drawn as marked text, never as markup and never as a link.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import {
   type FactGroup,
@@ -23,6 +24,8 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { useFromSetup } from '../setup/BackToSetup';
+import { BACK_TO_SETUP, SETUP_RETURN_PATH } from '../setup/paths';
 import { TheirFacts, useKnower } from '../talk/knows';
 import { TalkWith } from './Talk';
 
@@ -99,8 +102,14 @@ function factsOf({ data, untrusted }: Loaded): Fact[] {
 
 export function Knowledge() {
   const { slug } = useSelection();
+  const fromSetup = useFromSetup();
   return (
     <section className="stack knowledge" aria-labelledby="screen-title">
+      {fromSetup ? (
+        <p className="small">
+          <Link href={SETUP_RETURN_PATH}>{BACK_TO_SETUP}</Link>
+        </p>
+      ) : null}
       <h1 id="screen-title">Knowledge</h1>
       {slug ? (
         <List key={slug} slug={slug} />

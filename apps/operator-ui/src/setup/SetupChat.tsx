@@ -29,6 +29,20 @@ export const LOOK_AGAIN_MS = 4000;
 const failure = (error: unknown): string =>
   error instanceof OperationError ? error.message : 'Cardea could not be reached. Try again.';
 
+/**
+ * The owner's own words in the setup talk (PANT-3617): what they typed, drawn as plain text in their own bubble, not
+ * boxed and labelled as outside text. Still a React text node, never markup.
+ */
+export function OwnWords({ text, truncated = false }: { text: string; truncated?: boolean }) {
+  return (
+    <p className="setup-own">
+      <span className="visually-hidden">You: </span>
+      {text}
+      {truncated ? <span className="muted small"> (shortened)</span> : null}
+    </p>
+  );
+}
+
 /** What happens with one answer besides drawing it. */
 interface Hooks {
   /** Runs at once with the answer, before it is drawn (or passed over as older than one already drawn). */
@@ -243,17 +257,16 @@ export function SetupChat() {
                 // The lines only ever grow, so their place is their identity.
                 // biome-ignore lint/suspicious/noArrayIndexKey: an append-only transcript
                 <div key={index} data-who={line.who}>
-                  <UntrustedText
-                    text={line.text}
-                    source={line.who === 'you' ? 'operator' : 'assistant'}
-                    label={line.who === 'you' ? 'You' : 'Setup assistant'}
-                    truncated={line.truncated}
-                  />
+                  {line.who === 'you' ? (
+                    <OwnWords text={line.text} truncated={line.truncated} />
+                  ) : (
+                    <UntrustedText text={line.text} source="assistant" label="Setup assistant" truncated={line.truncated} />
+                  )}
                 </div>
               ))}
               {sending === null ? null : (
                 <div data-who="you">
-                  <UntrustedText text={sending} source="operator" label="You" />
+                  <OwnWords text={sending} />
                 </div>
               )}
               <div ref={end} className="small muted" role="status">
