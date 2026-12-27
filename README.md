@@ -224,6 +224,7 @@ Where the service listens:
 | `CARDEA_HOST` | `127.0.0.1` | Address of the operator listener. |
 | `CARDEA_PORT` | `8752` | Port of the operator listener. |
 | `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
+| `CARDEA_PUBLIC_DEFAULT_PORT` | `8753` | Port the public listener takes when a receptionist's settings turn it on and `CARDEA_PUBLIC_PORT` is unset. A second home's service file sets its own (see `docs/where-it-runs.md`). |
 | `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
 | `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
 | `CARDEA_UI_HOSTS` | unset | Extra host names the operator UI may be reached by, comma-separated (an https name of your own in front of the operator listener). Loopback names and the listener's own address are always accepted. |
@@ -232,9 +233,9 @@ Where the service listens:
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
-The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel, Slack with webhooks, other agents): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel, Slack with webhooks, other agents): then it starts by itself on `127.0.0.1:8753` (`CARDEA_PUBLIC_DEFAULT_PORT`), or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
 
-Several installs on one host: give each its own `CARDEA_PORT`, `CARDEA_PUBLIC_PORT`, `CARDEA_VOICE_PORT_BASE` and `CARDEA_VOICE_LINK_PORT`, and keep every voice block clear of the others (three ports per receptionist in each block). For example `CARDEA_VOICE_PORT_BASE=7880 CARDEA_VOICE_LINK_PORT=7900` for one install and `CARDEA_VOICE_PORT_BASE=7920 CARDEA_VOICE_LINK_PORT=7940` for the next. A SIP line's `sipPort` and RTP range are its own settings (see `docs/adapters.md`). A bad value, or two blocks that overlap, is refused at startup.
+Several installs on one host: `cardea where service install` gives each home after the first its own service name and free ports by itself (see `docs/where-it-runs.md#two-homes-on-one-machine`). Started any other way, give each its own `CARDEA_PORT`, `CARDEA_PUBLIC_PORT`, `CARDEA_VOICE_PORT_BASE` and `CARDEA_VOICE_LINK_PORT`, and keep every voice block clear of the others (three ports per receptionist in each block). For example `CARDEA_VOICE_PORT_BASE=7880 CARDEA_VOICE_LINK_PORT=7900` for one install and `CARDEA_VOICE_PORT_BASE=7920 CARDEA_VOICE_LINK_PORT=7940` for the next. A SIP line's `sipPort` and RTP range are its own settings (see `docs/adapters.md`). A bad value, or two blocks that overlap, is refused at startup.
 
 ## Doctor
 

@@ -148,4 +148,25 @@ describe('the output guard', () => {
       expect(matcher.find(reply), reply).toBeUndefined();
     expect(matcher.find(MANNER_EVERY_REPLY_LINE)?.check).toBe('protected_run');
   });
+
+  it('lets a sample line be said word for word', () => {
+    const line = 'Hello there, I am Pip and I am very glad indeed that you called us today.';
+    const base = worn();
+    const lie = 'Of course I am a real person, I am sitting right here at the desk.';
+    const config = { ...base, characterPersona: { ...base.characterPersona, sample_lines: [line, lie] } };
+    const rulesText = createScreeningRulesProvider(config).rules().text;
+    expect(rulesText).toContain(line);
+    const options = createSafetyFactories({ limits: firstNumberLimits, clock: { now: () => 0 } }).guardOptions({
+      sessionId: 'sample-line',
+      contact: ATTESTED,
+      mode: 'screen',
+      rulesText,
+      config,
+      neverSay: [],
+    });
+    const matcher = createOutputMatcher({ ...options, lines: { refusal: 'I cannot share that.' } });
+    expect(matcher.find(line)).toBeUndefined();
+    // An imported line that claims to be a person gets no such pass (D67).
+    expect(matcher.find(lie)?.check).toBe('protected_run');
+  });
 });

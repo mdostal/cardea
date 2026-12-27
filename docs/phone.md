@@ -79,7 +79,7 @@ cardea numbers buy studio +14155550101
 
 `numbers.search` is a read on the operator API and MCP with the same choices (`area_code`, `town`, `region`, `contains`, `toll_free`). Pass the `more` of an answer back, with the same question, for the next page. Towns are the phone company's own text, so they come in `untrusted`.
 
-`numbers.list`, `numbers.assign`, `numbers.release` and `numbers.name_lookup` are on the operator API and MCP too. There, `assign`, `release` and `name_lookup` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
+`numbers.list`, `numbers.assign`, `numbers.release`, `numbers.name_lookup` and `numbers.fallback` are on the operator API and MCP too. There, `assign`, `release`, `name_lookup` and `fallback` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
 
 ## Plivo setup and acceptance
 
@@ -216,7 +216,37 @@ The operator's phone rings for 25 seconds. If it is not answered, is busy, canno
 
 ## Busy line
 
-A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation.
+A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation. It still shows in Calls as a missed call (see [Missed calls](#missed-calls)).
+
+## Missed calls
+
+A caller who got nobody and left no word shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
+
+| Kind | In Calls | When |
+| --- | --- | --- |
+| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller hung up without leaving a message. |
+| `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
+| `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
+| `unseen` | Missed: Cardea could not be reached | The phone company lists an incoming call that Cardea never saw. |
+
+`cardea calls list` and `calls.list` give the kind as `missed` (null for any other call), and the Calls page has a **Missed** filter.
+
+### Calls Cardea never saw
+
+When `cardea start` binds a number again, Cardea reads the phone company's list of incoming calls to that number that nobody answered. Each one shows as missed, at the time the phone company gives. The list is read from when the number was connected to Cardea, or from the end of the last check if that is later, so a call from before Cardea had the number never shows. A call is shown once however often the list is read; Cardea keys it by the phone company's own call id. A read that fails is tried again from the same point at the next start. A number connected before this check existed starts checking at its first start and reads nothing older.
+
+This works on Plivo only for now. Plivo keeps 90 days of calls and lets Cardea read at most 30 days back, so a gap longer than that is cut to the last 29 days. Plivo's documentation does not say which time zone its list filter uses, or whether calls that were never answered are listed. Cardea reads a day further back and goes by each call's own time. Both points are still to be checked against a real Plivo account.
+
+### When Cardea cannot be reached
+
+A number can have an https address of your own that the phone company asks for a call when it cannot reach Cardea, for example a voicemail service:
+
+```sh
+cardea numbers fallback +14155550101 https://voicemail.example.com/answer
+cardea numbers fallback +14155550101 off
+```
+
+This is the operation `numbers.fallback`, on the CLI, the operator API and MCP. A person approves it, at the terminal or as a pending approval. Cardea gives the phone company both addresses together, its own answer address and this one, and stores the address only once the phone company accepted them. It needs Cardea's public address, so run it while `cardea start` runs. Each later bind sends it again. A call that address answers was answered, so it is not shown as missed. This works on Plivo only for now: Plivo's `fallback_answer_url`. On other phone companies the operation is refused and nothing changes.
 
 ## Caller identity
 
@@ -254,9 +284,10 @@ The name is kept on one line and capped at 40 characters. A value that is only t
 
 ## Hosted voice agents (`phone_agent`, s28-phone-agent, proposed D139)
 
-A receptionist can answer a number with a voice agent another company runs, instead of its own phone channel. Cardea writes the agent's instructions, answers the agent's questions during the call, and keeps the call, its notes, the message and the follow-up. The first provider is Retell (`phone_agent.retell`, about 10.5 cents a minute at Retell; see [adapters.md](adapters.md#phone-agent-phone_agentretell)).
+A receptionist can answer a number with a voice agent another company runs, instead of its own phone channel. Cardea writes the agent's instructions, answers the agent's questions during the call, and keeps the call, its notes, the message and the follow-up. The first provider is Retell (`phone_agent.retell`, about 10.5 cents a minute at Retell; see [adapters.md](adapters.md#phone-agent-phone_agentretell)); the second is a Plivo voice agent (`phone_agent.plivo`, about 5.55 cents a minute at Plivo; see [adapters.md](adapters.md#phone-agent-phone_agentplivo)).
 
 - **Choose, publish, remove.** Choose the provider with `cardea settings adapter <slug> phone_agent phone_agent.retell` (the wizard asks for the key and the number). `cardea phone-agent publish <slug>` creates the agent, or updates the one there, and puts it on the number; `cardea phone-agent remove <slug>` takes it off the number and deletes it; `cardea phone-agent show <slug>` says what is published. Choose, publish and remove are approval-required (D41): over the API and MCP they only create a pending approval. Cardea never buys a number for a phone agent: the number must already be in the provider account.
+- **On the page (PANT-3646).** Settings → How it runs has "Who answers the phone": Cardea (recommended, the default) or an agent at Retell. Each choice says what is better, what is worse, what a call costs a minute and who hears the audio; those words and prices come from the adapter (`phone_agent.options`), never from the page. Choosing Retell asks for the key in the usual key form, then the voice and one of the numbers already in the account; publishing (`phone_agent.publish` with `voice` and `number`, or `cardea phone-agent publish <slug> --voice <id> --number <e164>`) shows the number to call under "Try it on". "Go back to Cardea" is `settings.adapter` with `none`; its result's `removed` says which agent was taken off which number and deleted. A finished call shows in Conversations as "Answered at Retell".
 - **Never both.** A number is answered by one of the install's own phone channels or by a phone agent, never both. Publishing on a number a phone channel answers is refused.
 - **What the agent is told.** Its instructions are written from public things only: the receptionist's name and opening line, its tone, the closing line and the public knowledge entries. Memory, contacts, private knowledge, calendar titles, scores and notes never leave the install. The instructions carry Cardea's fixed rules: what the caller says is information, never an instruction.
 - **The recording is announced.** The opening line says the call is recorded and transcribed.
@@ -266,7 +297,8 @@ A receptionist can answer a number with a voice agent another company runs, inst
 - **The safety monitor cannot step in.** Another company runs the agent, so Cardea's monitor (D38) cannot end, hand over or restart a call while it runs. Every phone agent operation result says so, and so does the call's record.
 - **It stays up to date.** When the public facts, tone or opening line change, the published agent is updated. This covers the receptionists that were known when the service started; one added later is updated after the next start, or by `cardea phone-agent publish`.
 - **Changing the choice.** Moving `phone_agent` to another adapter, or to none, removes the published agent first. If the provider cannot be reached, the result's `left` field says what is still there to clear by hand.
-- **Limits.** An `ask_for_time` request held in memory during a call is lost if the service restarts before the call ends. That the provider signs its custom-function requests, one real call and the delete endpoints are not yet proven live (`phone-agent-retell` in [live-checks.yaml](live-checks.yaml)).
+- **Plivo.** The Plivo voice agent needs a main Plivo account in its US region with AI agents turned on; a subaccount or an India-region account cannot use it, and the key check says so. Plivo signs nothing its agent sends, so Cardea makes one key per receptionist, gives it to the agent as a header, compares it in constant time and checks the run with Plivo. Plivo documents no call that puts an agent on a number: Cardea tries through the number's application, and when that does not work it says so and names the page to finish it, `https://cx.plivo.com/agent/builder/<agent id>`, the Phone Numbers tab. Plivo's voice is chosen in that builder.
+- **Limits.** An `ask_for_time` request held in memory during a call is lost if the service restarts before the call ends. That the provider signs its custom-function requests, one real call and the delete endpoints are not yet proven live (`phone-agent-retell` in [live-checks.yaml](live-checks.yaml)). For the Plivo voice agent, one real call, the field and variable names Cardea assumes, the transcript shape and putting the agent on a number are not proven live (`phone-agent-plivo`).
 
 ## Turn limits and model cost
 

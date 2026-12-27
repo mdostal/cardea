@@ -480,6 +480,7 @@ export const EVENT_SCHEMAS = {
           ...GUARD_REASONS,
           'caller_hung_up',
           'pitch_kept',
+          'missed',
           'completed',
           'no_fit',
           'forward_failed',

@@ -323,9 +323,10 @@ selected:
 | `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
 | `request` | `/inbox/<request id>` (a booking is held for your yes; the Inbox shows it first with **Approve** and **Turn it down**) |
 | `companion` | `/live/<meeting id>` (the internal assistant wrote you a private note; the push says "New note" and never holds the note) |
+| `missed` | `/calls/<id>` (a caller got nobody: put through and nobody answered, hung up before a word, a busy line, or a call Cardea never saw; see `docs/phone.md`) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`). When a call's notes are written, the operator's own channels also get
+`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`, `push.missed`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the phone rings or the receptionist took a message instead (see `docs/takeover.md`).
 Whether this app is asked at all is `handover.ring`, under Your rules, "Where a caller is put through"; by
@@ -584,7 +585,8 @@ They show only what the operations return.
 
 - **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
   the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
-  ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
+  ended amber) and the duration. A missed call (PANT-3654) says which kind in amber instead of its outcome, for example
+  "Missed: line busy", and the **Missed** filter shows only those. A search box finds a loaded call by name or words; filters narrow by
   outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
   address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
@@ -826,6 +828,17 @@ every setting from `settings.show`, and applying runs the existing operations.
   every time, The assistant takes its own calls, Assign it and tell me): a raise waits for Approve in place, a
   lowering takes effect after its confirmation, and a raise the record supports is offered, never made by Cardea.
   Tests: `test/screens/booking-policy.test.tsx`.
+- **Who answers the phone** (`src/screens/WhoAnswers.tsx`, PANT-3646): on How it runs, a choice between Cardea
+  (recommended, the default) and each phone agent adapter `phone_agent.options` offers. The better and worse sentence,
+  the price a minute and who hears the audio are the adapter's words. Choosing an agent at Retell asks for the adapter
+  (approved in place), then the key in the usual key form with its sign-up link, the voice and one of the numbers
+  already in the account. Before the last button the page says that the agent only gets public facts, that Cardea's
+  safety check cannot step in while the other company runs the call, and that the other company records it.
+  Publishing shows the number to call under "Try it on". "Go back to Cardea" says which agent was taken off which
+  number and deleted. Its calls show in Conversations as "Answered at Retell". Tests:
+  `test/screens/who-answers.test.tsx`; the browser walk `e2e/who-answers.e2e.ts` goes through choosing, the key,
+  publishing, a finished call in Conversations and going back against the fake Retell server, at 1440 px and
+  390 px, once by keyboard alone, with an axe contrast check in light and dark.
 - **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
   model, and a device without them sees the operation's own refusal.
 

@@ -317,6 +317,8 @@ const push = z.strictObject({
   request: flag('push.request').optional(),
   // s18-private-notes: the internal assistant wrote a private note; the push says "new note" only.
   companion: flag('push.companion').optional(),
+  // PANT-3654: a caller was missed (forward failed, busy, never reached Cardea, hung up before a word).
+  missed: flag('push.missed').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */

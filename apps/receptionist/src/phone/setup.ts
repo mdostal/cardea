@@ -17,7 +17,7 @@ import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { type CompanyFact, companyArea } from './company-area.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
-import { addLine, byNumber, importLines, markBound, markNameLookup } from './lines.js';
+import { addLine, byNumber, importLines, markBound, markFallback, markNameLookup, type PhoneEntry } from './lines.js';
 import { lookForNumbers, type NumberLook, type NumberSearch, offerNow } from './look.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { TUNNEL_PROVIDER_KEY, tunnelAddress } from './start-hook.js';
@@ -84,6 +84,11 @@ export interface PhoneSetup {
    * Throws a NumbersError when the phone company offers no way to, or refused.
    */
   nameLookup(home: HomePath, e164: string, on: boolean): Promise<void>;
+  /**
+   * Gives the phone company of `e164` an https address of the operator's own for when Cardea cannot be reached, with
+   * the answer address, or takes it away (null), then notes it (PANT-3654). Throws a NumbersError when it offers none.
+   */
+  fallback(home: HomePath, e164: string, url: string | null): Promise<void>;
 }
 
 /** What a person picks a number from (PANT-3453). */
@@ -112,6 +117,10 @@ export interface NumberBound {
 }
 
 /** Why a number's phone company cannot look up callers' names for Cardea. */
+/** Said where the phone company takes no address for when Cardea cannot be reached (PANT-3654). */
+export const FALLBACK_UNSUPPORTED =
+  'Cardea gives an address for when it cannot be reached to Plivo only so far. Nothing was changed.';
+
 export const NAME_LOOKUP_UNSUPPORTED =
   "Cardea can turn on the caller's registered name only with Plivo or Twilio. Nothing was changed.";
 
@@ -180,25 +189,34 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     },
   });
 
-  const point = async (home: HomePath, e164: string): Promise<boolean> => {
-    const line = await byNumber(home, e164);
-    if (!line?.target || line.channel === 'channel.phone-sip') return false;
+  /** The public address the phone company is given now, or the refusal that keeps this copy from taking numbers. */
+  const addressOf = async (home: HomePath, line: PhoneEntry) => {
     const system = await openSystemStore(home);
     const { install, refusal } = await (async () => {
       const stored = await system.installSettings();
       const account = await system.getReceptionist(line.account);
       return { install: stored, refusal: account === undefined ? undefined : numbersRefusal(stored, account.id) };
     })().finally(() => system.close());
+    // A quick tunnel's stored address is from an earlier start, unless this process holds the tunnel open.
+    const address = install[TUNNEL_PROVIDER_KEY] === 'cloudflared' ? tunnelAddress(home) : install[PUBLIC_BASE_URL_KEY];
+    return { address, refusal };
+  };
+
+  const point = async (home: HomePath, e164: string): Promise<boolean> => {
+    const line = await byNumber(home, e164);
+    if (!line?.target || line.channel === 'channel.phone-sip') return false;
+    const { address, refusal } = await addressOf(home, line);
     if (refusal !== undefined) {
       await markBound(home, line.route, false, refusal);
       return false;
     }
-    // A quick tunnel's stored address is from an earlier start, unless this process holds the tunnel open.
-    const address = install[TUNNEL_PROVIDER_KEY] === 'cloudflared' ? tunnelAddress(home) : install[PUBLIC_BASE_URL_KEY];
     if (address === undefined) return false;
     try {
       await withNumbers(home, line.account, ({ numbers }) =>
-        numbers.bind(line.provider_id, { voiceUrl: voiceWebhookUrl(address, line.route) }),
+        numbers.bind(line.provider_id, {
+          voiceUrl: voiceWebhookUrl(address, line.route),
+          ...(line.fallback_url ? { fallbackUrl: line.fallback_url } : {}),
+        }),
       );
       await markBound(home, line.route, true);
       return true;
@@ -320,6 +338,22 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         await numbers.nameLookup(line.provider_id, on);
       });
       await markNameLookup(home, e164, on);
+    },
+    async fallback(home, e164, url) {
+      const line = await byNumber(home, e164);
+      if (!line?.target) throw new NumbersError('not_found', 'That number is not here; see cardea numbers list.');
+      if (line.channel === 'channel.phone-sip') throw new NumbersError('invalid', FALLBACK_UNSUPPORTED);
+      const { address, refusal } = await addressOf(home, line);
+      if (refusal !== undefined) throw new NumbersError('invalid', refusal);
+      if (address === undefined) {
+        throw new NumbersError('invalid', 'Cardea has no public address yet: run cardea start, then try again.');
+      }
+      // The phone company gets both addresses together; the stored one changes only once it took them.
+      await withNumbers(home, line.account, async ({ numbers }) => {
+        if (numbers.fallback !== true) throw new NumbersError('invalid', FALLBACK_UNSUPPORTED);
+        await numbers.bind(line.provider_id, { voiceUrl: voiceWebhookUrl(address, line.route), fallbackUrl: url });
+      });
+      await markFallback(home, e164, url);
     },
     async carrierOwns(home, slug, e164) {
       return withNumbers(home, slug, async ({ numbers }) => (await numbers.list()).some((n) => n.e164 === e164));

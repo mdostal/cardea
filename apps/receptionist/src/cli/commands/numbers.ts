@@ -1,4 +1,4 @@
-// `cardea numbers list|assign|release|name-lookup|search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
+// `cardea numbers list|assign|release|name-lookup|fallback|search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
 // tunnel operations (s1-wizard-e2e); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -17,7 +17,7 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from '../../operations/ops/numbers.js';
-import { assignLine, listLines, nameLookupLine, releaseLine } from '../../operations/ops/phone-lines.js';
+import { assignLine, fallbackLine, listLines, nameLookupLine, releaseLine } from '../../operations/ops/phone-lines.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };
@@ -33,6 +33,11 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(numbers, nameLookupLine, {
     name: 'name-lookup',
     arguments: [line, { name: 'state', field: 'state', description: 'on or off' }],
+  });
+  // The address the phone company asks when Cardea cannot be reached (PANT-3654).
+  registerOperationCommand(numbers, fallbackLine, {
+    name: 'fallback',
+    arguments: [line, { name: 'address', field: 'address', description: 'an https address of your own, or off' }],
   });
   registerOperationCommand(numbers, assignLine, {
     name: 'assign',

@@ -4,7 +4,12 @@ export interface Offer {
   provider: string;
   plan: string;
   region: string;
+  /** The month-to-month price before tax. Never a price that needs a longer term paid in advance. */
   monthlyUsd: string;
+  /** The tax on it, only when the provider tells it (PANT-3688). */
+  taxUsd?: string;
+  /** The most a month may cost with tax: the order goes through at this total or less and is refused above it. */
+  totalUsd?: string;
 }
 export interface HostAdapter {
   /**
@@ -43,5 +48,15 @@ export class KeyProblem extends OrderNotPlaced {
   declare readonly tell: string;
   constructor(message: string, tell: string) {
     super(message, tell);
+  }
+}
+
+/**
+ * The provider's checkout asks more than the approved total, usually because it adds sales tax that the quote did
+ * not show: nothing was ordered (PANT-3688). `checkout` is what it asks, so the operator can approve that total.
+ */
+export class TotalAboveApproved extends OrderNotPlaced {
+  constructor(readonly checkout: { monthlyUsd: string; taxUsd: string; totalUsd: string }) {
+    super('Checkout total is above the approved amount.');
   }
 }

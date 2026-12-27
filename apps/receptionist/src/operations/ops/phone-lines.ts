@@ -288,3 +288,68 @@ export const nameLookupLine: Operation<typeof nameLookupInput, typeof nameLookup
     };
   },
 };
+
+/** Changes the address one number's phone company uses when Cardea cannot be reached (PANT-3654). */
+export async function changeFallback(
+  ctx: Pick<OperationContext, 'home' | 'services'>,
+  number: string,
+  can: (slug: string) => boolean,
+  url: string | null,
+): Promise<void> {
+  const line = (await phoneNumbersOf(ctx.home, can)).find((one) => one.number === number);
+  if (line === undefined) throw new OperationError('That number is not here; see cardea numbers list.');
+  const fallback = ctx.services.phoneNumbers?.fallback;
+  if (fallback === undefined) {
+    throw new OperationError('This build has no phone path wired; run it from the cardea command on the machine.');
+  }
+  await carrier(() => fallback(ctx.home, number, url));
+}
+
+const fallbackInput = z.strictObject({
+  number: numberField,
+  /** An https address of the operator's own; `off` takes it away. */
+  address: z.union([
+    z.literal('off'),
+    z
+      .string()
+      .max(2000)
+      .url()
+      .refine((value) => value.startsWith('https://'), 'The address must start with https://.'),
+  ]),
+});
+const fallbackOutput = z.strictObject({ number: z.string(), fallback: z.string().nullable(), note: z.string() });
+export const fallbackLine: Operation<typeof fallbackInput, typeof fallbackOutput> = {
+  name: 'numbers.fallback',
+  description:
+    "Give the phone company of a number an https address of your own that it asks for a call when Cardea cannot be reached, or take it away with off. The phone company gets it together with Cardea's own address. A call that address answers is not shown in Calls. Plivo only. A person confirms it: at the terminal, or as a pending approval over the API and MCP.",
+  input: fallbackInput,
+  output: fallbackOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  approvalSummary: ({ number, address }) =>
+    address === 'off'
+      ? `Take away the address for calls to ${number} when Cardea cannot be reached`
+      : `Send calls to ${number} to ${address} when Cardea cannot be reached`,
+  confirm: {
+    required: () => true,
+    describe: ({ number, address }) =>
+      address === 'off'
+        ? `Take away the address the phone company uses for ${number} when Cardea cannot be reached.`
+        : `When Cardea cannot be reached, the phone company asks ${address} what to do with a call to ${number}.`,
+    scriptable: false,
+  },
+  async handler(ctx, { number, address }) {
+    const url = address === 'off' ? null : address;
+    await agreed(ctx, () => changeFallback(ctx, number, (slug) => mayReach(ctx, slug), url));
+    return {
+      number,
+      fallback: url,
+      note:
+        url === null
+          ? 'The phone company has no address for when Cardea cannot be reached now.'
+          : 'A call that address answers is not shown in Calls; one nobody answered is, once Cardea is back.',
+    };
+  },
+};

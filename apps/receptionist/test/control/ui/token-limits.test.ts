@@ -22,7 +22,7 @@ describe('UI.31 ui token limits', () => {
     const secrets = readFileSync(secretsPath(home), 'utf8');
 
     expect(listUiSessions(home)[0]?.scopes).toEqual(['read', 'read_sensitive', 'write']);
-    for (const name of ['token.rotate', 'settings.adapter']) {
+    for (const name of ['token.rotate', 'phone_agent.remove']) {
       const response = await server.inject(call(token, name, { confirm: 'rotate the operator token' }));
       expect(response.statusCode, name).toBe(403);
       expect(response.json().error.code).toBe('approval_required');

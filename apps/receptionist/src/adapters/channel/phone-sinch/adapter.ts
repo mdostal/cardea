@@ -10,6 +10,7 @@ import type { PublicHttpHandler, PublicSocketHandler } from '../../../contracts/
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import {
+  busyMissed,
   type Call,
   callerOf,
   connect,
@@ -196,9 +197,15 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
   async function incoming(event: SinchEvent, urls: { event: string; stream: string }) {
     const id = event.call.sessionId;
     const busy = svaml({ commands: [hangup()] });
-    if (calls.has(id) || full(self)) return busy;
+    if (calls.has(id)) return busy;
     if (!settings.numberE164 || international(event.call.to?.phone?.number) !== settings.numberE164) return refused;
     const from = international(event.call.from?.phone?.number);
+    // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
+    const missed = () => {
+      busyMissed(self, from, id);
+      return busy;
+    };
+    if (full(self)) return missed();
     // The operator's forwarding test of an old line, come back through it (s11-one-phone).
     if (wiring.forwardTestArrived !== undefined) {
       const test = await wiring.forwardTestArrived({ from }).catch(() => false);
@@ -207,15 +214,15 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     let greeting: string | undefined;
     let contact: ContactRef;
     try {
-      if (await wiring.recordingAnnouncement?.()) return busy;
+      if (await wiring.recordingAnnouncement?.()) return missed();
       // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
       contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
     } catch {
-      return busy;
+      return missed();
     }
     const voice = await speechOf(self, contact);
-    if (full(self) || calls.has(id)) return busy;
+    if (full(self) || calls.has(id)) return missed();
     const ticket = randomBytes(24).toString('hex');
     let settle!: Call['settle'];
     const result = new Promise<ForwardResult>((resolve) => {

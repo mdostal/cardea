@@ -214,6 +214,11 @@ export interface PhoneCallDeps {
    */
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   /**
+   * A new call was answered busy and never reached a conversation (PANT-3654): it is stored as a missed call and
+   * the operator is told. Ids only, never the number. Never awaited by the answer; absent, nothing is kept.
+   */
+  missed?(call: { callId: string; contactId: string }): Promise<void>;
+  /**
    * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
    * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
    * and the carrier's assurance only, never the number, and must resolve within its own budget.
@@ -512,6 +517,12 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   // --- voice -----------------------------------------------------------------
 
+  /** A new call answered busy: refused, and kept as a missed call (PANT-3654). */
+  const busyMissed = (callId: string, contactId: string): PublicResponse => {
+    void deps.missed?.({ callId, contactId }).catch((error) => warn(error, 'a busy call was not kept as missed'));
+    return xml(busyAndHangup());
+  };
+
   const voice = async (req: PublicRequest): Promise<PublicResponse> => {
     const auth = await authenticate(req);
     if (auth === undefined) return REFUSED;
@@ -568,13 +579,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       announcement = await deps.recordingAnnouncement?.();
     } catch (error) {
       warn(error, 'a call was refused: the recording choice could not be read');
-      return xml(busyAndHangup());
+      return busyMissed(callSid, contactId);
     }
     const body = await relayTwiml(auth.base, req.routeId, 'screen', contact, announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
-      return xml(busyAndHangup());
+      return busyMissed(callSid, contactId);
     }
     const call = admit(callSid, contact, numberCheck, listedName);
     call.replay = { suffix: PHONE_ROUTES.voice, body };

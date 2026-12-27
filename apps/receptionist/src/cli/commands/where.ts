@@ -2,7 +2,14 @@
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
+import {
+  HOST_CAPABILITY,
+  hostInspect,
+  hostQuote,
+  hostRelease,
+  hostRent,
+  rentNeedsAddress,
+} from '../../operations/ops/host.js';
 import {
   whereAnswerOperation,
   whereModelCheckOperation,
@@ -53,9 +60,26 @@ export function registerCommands(program: Command): void {
       {
         flags: '--monthly-usd <amount>',
         field: 'monthlyUsd',
-        description: 'Monthly price from host quote, including cents',
+        description: 'Monthly price before tax from host quote, including cents',
+      },
+      { flags: '--tax-usd <amount>', field: 'taxUsd', description: 'OVH US: the tax OVH told, including cents' },
+      {
+        flags: '--total-usd <amount>',
+        field: 'totalUsd',
+        description: 'OVH US: the most a month may cost with tax; above it nothing is bought',
+      },
+      {
+        flags: '--address <name>',
+        field: 'address',
+        description: "OVH US: the web name callers' phone company uses, like calls.example.org",
       },
     ],
+    ask: {
+      field: 'address',
+      question: "The web name callers' phone company will use, like calls.example.org: ",
+      missing: "Name the web address callers' phone company will use: --address calls.example.org",
+      when: rentNeedsAddress,
+    },
   });
   registerOperationCommand(host, hostInspect, { name: 'inspect', arguments: [serviceName], options: [provider] });
   registerOperationCommand(host, hostRelease, { name: 'release', arguments: [serviceName], options: [provider] });

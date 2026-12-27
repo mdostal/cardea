@@ -37,6 +37,7 @@ import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { createLineKeeper, type LineKeeper, type LineKeeperDeps } from './line-keeper.js';
 import { byNumber, lines, markBound, type PhoneEntry } from './lines.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
+import { checkUnseen } from './unseen.js';
 
 /** The install setting that names how this install gets its public address. */
 export const TUNNEL_PROVIDER_KEY = 'tunnel.provider';
@@ -161,11 +162,26 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
                 `The phone company of this number is not connected on ${slug} any more.`,
               );
             }
-            await (numbers.instance as NumbersAdapter).bind(line.provider_id, {
+            const adapter = numbers.instance as NumbersAdapter;
+            await adapter.bind(line.provider_id, {
               voiceUrl: voiceWebhookUrl(publicBaseUrl, line.route),
+              ...(line.fallback_url ? { fallbackUrl: line.fallback_url } : {}),
             });
             await markBound(ctx.home, line.route, true);
             log.info({ receptionist: line.target }, 'the phone number is bound to the public address');
+            // Cardea answers again: the calls it never saw meanwhile show as missed (PANT-3654). Not awaited.
+            if (adapter.incomingSince !== undefined) {
+              const receptionist = line.target;
+              void checkUnseen(
+                { home: ctx.home, numbers: adapter, ...(ctx.missed ? { missed: ctx.missed } : {}) },
+                line,
+              ).catch((error) =>
+                log.warn(
+                  { err: error, receptionist },
+                  'the phone company’s list of calls Cardea never saw was not read',
+                ),
+              );
+            }
           } catch (error) {
             all = false;
             const why = error instanceof NumbersError ? error.message : 'The phone company did not take the address.';

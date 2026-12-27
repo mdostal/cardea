@@ -252,6 +252,11 @@ export interface CallSummary {
   vouched_by: 'terminal' | 'channel' | null;
   /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
   number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /**
+   * A phone caller who got nobody and left no word (PANT-3654): put through and not taken, gone before a word,
+   * a busy line, or a call the phone company lists that Cardea never saw. Null: not a missed call.
+   */
+  missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | null;
   /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
   listed_as?: string | null;
 }
@@ -472,6 +477,40 @@ export interface SettingChange {
   changed: boolean;
   revision: number;
   next: string;
+  /** Changing the phone agent: what is still at the provider, for the operator to clear by hand. */
+  left?: string[];
+  /** Going back to Cardea from a phone agent (PANT-3646): what was taken away at the provider. */
+  removed?: { adapter: string; agent_id: string; number: string | null; detached: boolean; deleted: boolean };
+}
+/** Who can answer a receptionist's phone, as `phone_agent.options` says (PANT-3646). Prices come from the adapter. */
+export interface PhoneAgentOptions {
+  receptionist: string;
+  cardea: { runner: string | null; cost: string | null };
+  offers: {
+    adapter: string;
+    title: string;
+    cents_per_minute: number;
+    price_source: string;
+    audio_goes_to: string;
+    better: string;
+    worse: string;
+    sign_up_url: string;
+  }[];
+  adapter: string | null;
+  voice: string | null;
+  number: string | null;
+  voices: { id: string; name: string }[];
+  numbers: { number: string; taken: boolean }[];
+  reason: string | null;
+  monitor: string;
+}
+export interface PhoneAgentShown {
+  receptionist: string;
+  adapter: string | null;
+  published: { adapter: string; agent_id: string; number: string | null; published_at: string } | null;
+  price: { cents_per_minute: number; source: string } | null;
+  setup: string | null;
+  monitor: string;
 }
 /**
  * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
@@ -2198,6 +2237,33 @@ export interface Operations {
   };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
+  'phone_agent.options': { input: { slug: string }; output: PhoneAgentOptions };
+  'phone_agent.show': { input: { slug: string }; output: PhoneAgentShown };
+  'phone_agent.publish': {
+    input: { slug: string; voice?: string; number?: string };
+    output: {
+      receptionist: string;
+      adapter: string;
+      agent_id: string;
+      created: boolean;
+      number: string | null;
+      attached: boolean;
+      monitor: string;
+      next: string;
+    };
+  };
+  'phone_agent.remove': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      removed: boolean;
+      agent_id: string | null;
+      detached: boolean;
+      deleted: boolean;
+      left: string[];
+      monitor: string;
+    };
+  };
   'settings.install.show': {
     input: Record<string, never>;
     output: {
@@ -2531,6 +2597,10 @@ export interface HostOffer {
   region: string;
   plan: string;
   monthlyUsd: string;
+  /** The sales tax a month, when the provider tells it before the order. */
+  taxUsd?: string;
+  /** The price with that tax: the most the order may come to. */
+  totalUsd?: string;
 }
 export interface ModelCheck {
   receptionist: string;

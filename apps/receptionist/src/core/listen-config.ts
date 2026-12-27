@@ -7,6 +7,9 @@
 //   CARDEA_PUBLIC_PORT  public listener port; unset by default. While unset the public listener is off,
 //                       unless a receptionist's settings name a phone channel: it then binds 8753
 //   CARDEA_PUBLIC_HOST  public listener address; default 127.0.0.1; never taken from CARDEA_HOST
+//   CARDEA_PUBLIC_DEFAULT_PORT  the port the public listener takes when a phone channel turns it on and
+//                       CARDEA_PUBLIC_PORT is unset; default 8753. A second home on the machine gets its
+//                       own in its service file (PANT-3662)
 import { isIP } from 'node:net';
 
 export const DEFAULT_HOST = '127.0.0.1';
@@ -91,6 +94,11 @@ export function resolveListenConfig(env: Env): ListenConfig {
   return config;
 }
 
+/** The port the public listener takes when a phone channel turns it on: `CARDEA_PUBLIC_DEFAULT_PORT` or 8753. */
+export function defaultPublicPort(env: Env): number {
+  return readPort(env, 'CARDEA_PUBLIC_DEFAULT_PORT') ?? DEFAULT_PUBLIC_PORT;
+}
+
 /**
  * The same listeners with the public one on its default port, for a home whose receptionists use an
  * adapter that declares routes and whose environment names no public port. It binds loopback unless
@@ -100,7 +108,7 @@ export function withDefaultPublicListener(config: ListenConfig, env: Env): Liste
   if (config.public !== undefined) return config;
   const next: ListenConfig = {
     operator: config.operator,
-    public: { host: readHost(env, 'CARDEA_PUBLIC_HOST'), port: DEFAULT_PUBLIC_PORT },
+    public: { host: readHost(env, 'CARDEA_PUBLIC_HOST'), port: defaultPublicPort(env) },
   };
   assertSeparateListeners(next);
   return next;

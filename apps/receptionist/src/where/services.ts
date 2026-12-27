@@ -2,6 +2,8 @@
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { digitalocean } from '../adapters/host/digitalocean.js';
@@ -15,19 +17,26 @@ import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import type { Slug } from '../store/slug.js';
-import { prepareServer } from './bootstrap.js';
+import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
+import { type InstallOnServerInput, type InstallOnServerResult, installOnServer } from './install-on-server.js';
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import {
+  cardeaUnitFiles,
   installedKind,
   installService,
   listenEnv,
   literalPath,
+  namesAmong,
+  ownPorts,
   removeService,
+  resolveServiceNames,
   ServiceError,
   type ServiceKind,
   type ServiceLayout,
+  type ServiceNames,
   type ServiceView,
+  serviceProblem,
   serviceState,
 } from './service.js';
 import { createWholeInstall, type Standing, type WholeInstallDeps } from './whole-install.js';
@@ -46,7 +55,8 @@ export interface WhereServices {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  prepareServer?(host: string): void;
+  /** Makes a rented server one that answers calls, as scripts/install-server does (where/install-on-server.ts). */
+  installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
   /** Writes and starts the user service that runs this home at boot. */
@@ -75,7 +85,12 @@ export interface WhereDeps {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  prepareServer?(host: string): void;
+  /** Runs a program at the person's terminal; default `terminal`, none under CARDEA_TEST. */
+  terminal?: Run;
+  /** The bytes of scripts/install-server; default the checkout's own. */
+  installer?(): Promise<Uint8Array>;
+  /** Shows each step of the install as it happens; default standard error at a terminal. */
+  say?(line: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
   /** A shell on an SSH host; default `sshShell` over `local`. */
@@ -112,8 +127,17 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   const env = deps.env ?? {};
   const image = `localhost/cardea:${deps.version}`;
 
-  async function layoutFor(home: HomePath, kind: ServiceKind): Promise<ServiceLayout> {
-    const listen = listenEnv(env);
+  /** The home's own names and listener settings: a second home on this machine gets names and ports of its own. */
+  async function ownSetup(home: HomePath): Promise<{ names: ServiceNames; listen: Record<string, string> }> {
+    const files = await cardeaUnitFiles(local);
+    if (files === undefined) {
+      throw new ServiceError(`The Cardea service files on ${local.where} could not be listed, so nothing was written.`);
+    }
+    const names = namesAmong(files, home);
+    return { names, listen: ownPorts(files, names, listenEnv(env)) };
+  }
+
+  async function layoutFor(home: HomePath, kind: ServiceKind, listen: Record<string, string>): Promise<ServiceLayout> {
     if (kind === 'systemd') {
       return {
         home: literalPath(home),
@@ -147,21 +171,25 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
     ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
     ...(deps.digitalocean ? { digitalocean: deps.digitalocean } : testing ? {} : { digitalocean: digitalocean() }),
-    ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
-    async serviceState() {
-      const kind = await installedKind(local);
-      return kind === undefined ? null : serviceState(local, kind);
+    async serviceState(home) {
+      const names = await resolveServiceNames(local, home);
+      const kind = await installedKind(local, names);
+      return kind === undefined ? null : serviceState(local, kind, names);
     },
     async installService(home, kind) {
-      return installService(local, kind, await layoutFor(home, kind));
+      const problem = await serviceProblem(local, kind);
+      if (problem !== undefined) throw new ServiceError(problem);
+      const { names, listen } = await ownSetup(home);
+      return installService(local, kind, await layoutFor(home, kind, listen), names);
     },
-    async removeService() {
-      const removed = await removeService(local);
+    async removeService(home) {
+      const names = await resolveServiceNames(local, home);
+      const removed = await removeService(local, names);
       return {
         removed: removed.removed,
         lines: removed.removed
-          ? [`Stopped and removed the ${removed.kind} user service on this machine.`]
-          : ['There was no Cardea user service on this machine.'],
+          ? [`Stopped and removed the ${removed.kind} user service ${names.unit} on this machine.`]
+          : ['There was no Cardea user service for this home on this machine.'],
       };
     },
     move(home, input) {
@@ -171,6 +199,23 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
         version: deps.version,
         ...(deps.adapters ? { adapters: deps.adapters } : {}),
         packSource: deps.packSource ?? gitArchive(local, deps.root ?? checkoutRoot()),
+      });
+    },
+    installOnServer(home, input) {
+      // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
+      const release = env.CARDEA_SERVER_RELEASE;
+      return installOnServer(home, input, {
+        ssh,
+        local,
+        terminal: deps.terminal ?? (testing ? () => false : terminal),
+        installer: deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
+        ...(release ? { release } : {}),
+        ...(deps.adapters ? { adapters: deps.adapters } : {}),
+        say:
+          deps.say ??
+          ((line) => {
+            if (!testing && process.stderr.isTTY) process.stderr.write(`${line}\n`);
+          }),
       });
     },
     async checkModel(home, slug) {

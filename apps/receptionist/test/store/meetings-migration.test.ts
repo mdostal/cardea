@@ -83,6 +83,8 @@ describe('migration 0011 (J3.28)', () => {
         assistant_from: null,
         number_check: null,
         listed_name: null,
+        missed: null,
+        carrier_call_id: null,
       })),
     );
     expect(await store.all('select * from messages')).toEqual(messages);

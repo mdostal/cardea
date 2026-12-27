@@ -27,6 +27,8 @@ import { readPublished } from './store.js';
 
 /** How long one publish or remove may take at the provider, all requests together. */
 const PROVIDER_BUDGET_MS = 60_000;
+/** How long listing the voices and numbers may take, both together. */
+const LIST_BUDGET_MS = 15_000;
 
 export interface PhoneAgentShown {
   readonly adapter: string | null;
@@ -41,10 +43,23 @@ export interface PhoneAgentShown {
   readonly monitor: string;
 }
 
+/** The voices and numbers in the chosen provider account, for the page that sets the agent up (PANT-3646). */
+export interface PhoneAgentChoices {
+  readonly adapter: string | null;
+  readonly voiceId: string | null;
+  readonly number: string | null;
+  readonly voices: readonly { readonly id: string; readonly name: string }[];
+  readonly numbers: readonly { readonly number: string; readonly taken: boolean }[];
+  /** Why the lists are empty: no phone agent chosen, no key yet, or the provider said no. */
+  readonly reason: string | null;
+}
+
 export type PhoneAgentOutcome<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 export interface PhoneAgentServices {
   show(home: HomePath, slug: Slug): Promise<PhoneAgentShown>;
+  /** The voices and numbers the chosen provider account has. Reads the provider; changes nothing. */
+  choices(home: HomePath, slug: Slug): Promise<PhoneAgentChoices>;
   publish(home: HomePath, slug: Slug): Promise<PhoneAgentOutcome<PublishResult & { adapter: string }>>;
   /** Removes what is published, with the adapter chosen now, or says what is left at the provider. */
   remove(home: HomePath, slug: Slug): Promise<PhoneAgentOutcome<RemoveResult>>;
@@ -164,6 +179,35 @@ export function createPhoneAgentServices(deps: PhoneAgentServicesDeps): PhoneAge
           monitor: MONITOR_CANNOT_STEP_IN,
         };
       });
+    },
+
+    async choices(home, slug) {
+      const none = { voiceId: null, number: null, voices: [], numbers: [] };
+      try {
+        return await withReceptionist(home, slug, async (runtime) => {
+          const chosen = await chosenInstance(runtime, slug);
+          if ('reason' in chosen) return { adapter: null, ...none, reason: chosen.reason };
+          const { instance, adapterId } = chosen;
+          const picked = {
+            adapter: adapterId,
+            voiceId: instance.options.voiceId ?? null,
+            number: instance.options.number ?? null,
+          };
+          const signal = AbortSignal.timeout(LIST_BUDGET_MS);
+          const checked = await instance.check(signal);
+          if (!checked.ok) return { ...none, ...picked, reason: checked.reason };
+          const [voices, numbers] = await Promise.all([instance.voices(signal), instance.numbers(signal)]);
+          const taken = await Promise.all(numbers.map(async (n) => (await byNumber(home, n.number)) !== undefined));
+          return {
+            ...picked,
+            voices: voices.map(({ id, name }) => ({ id, name })),
+            numbers: numbers.map(({ number }, at) => ({ number, taken: taken[at] === true })),
+            reason: null,
+          };
+        });
+      } catch (error) {
+        return { adapter: null, ...none, reason: failed(error).reason };
+      }
     },
 
     async publish(home, slug) {

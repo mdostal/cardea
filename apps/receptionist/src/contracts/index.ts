@@ -38,6 +38,7 @@ export {
   waitLines,
 } from './never-silent.js';
 export {
+  type CarrierCall,
   NUMBERS_SEARCH_CAP,
   type NumberOffer,
   type NumbersAdapter,

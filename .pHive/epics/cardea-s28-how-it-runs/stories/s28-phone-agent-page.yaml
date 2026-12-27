@@ -1,0 +1,31 @@
+id: s28-phone-agent-page
+epic: cardea-s28-how-it-runs
+title: Choose on the page who answers the phone, Cardea or an agent at Retell
+status: done
+ticket: PANT-3646
+decisions:
+- D41
+- D110
+- D138
+- D139
+blocked_by:
+- PANT-3630
+proof:
+- apps/operator-ui/e2e/who-answers.e2e.ts
+- apps/operator-ui/test/screens/who-answers.test.tsx
+- apps/receptionist/test/e2e/phone-agent-page.test.ts
+description: |
+  On How it runs, "Who answers the phone" offers Cardea (recommended, the default) or an agent at Retell. Each choice
+  says what is better, what is worse, the price a minute and who receives the audio, all from the adapter
+  (`phone_agent.options`). Choosing Retell asks for the key, the voice and one of the numbers already in the account;
+  publishing shows the number to call. Going back to Cardea takes the agent off the number and says what was removed.
+acceptance_criteria:
+- "A browser test walks through choose, publish, a finished call in Conversations and going back (who-answers.e2e.ts)."
+- "It runs against the fake Retell server, at 1440 px and 390 px, and keyboard-only, with an axe contrast check in light and dark (who-answers.e2e.ts)."
+- "Before the last button the page says the agent only gets public facts, the safety check cannot step in and the other company records the call (who-answers.test.tsx, who-answers.e2e.ts)."
+- "Prices and who hears the audio come from the adapter, not the page (phone-agent-page.test.ts, who-answers.test.tsx)."
+- "A finished call shows in Conversations as \"Answered at Retell\" (who-answers.e2e.ts)."
+boundaries:
+- "Never buys a number; the number must already be in the provider account."
+- "No real key, number or account in the repository; every test runs against a fake Retell server."
+- "phone_agent.remove stays at the terminal; going back is settings.adapter with none, approved in place."

@@ -21,6 +21,7 @@ export const REASONS: Record<string, string> = {
   caller_ended: 'caller ended',
   caller_hung_up: 'caller hung up',
   pitch_kept: 'pitch kept and closed',
+  missed: 'missed',
   forward_failed: 'forward failed',
   operator_unavailable: 'operator unavailable',
   carrier_failed: 'the carrier did not record',
@@ -170,6 +171,8 @@ export const CHANNEL_NAMES: Record<string, string> = {
   'channel.linkedin-paste': 'LinkedIn',
   'channel.dm-bridge': 'Direct message',
   'channel.note': 'Note',
+  // A call a phone agent at another company answered and Cardea kept afterwards (PANT-3646).
+  'phone_agent.retell': 'Answered at Retell',
 };
 
 /** The plain name of a channel id, or null when it is not a known one ("channel.imap:work" reads as "Email"). */

@@ -17,7 +17,7 @@ import { Failed, Loading } from '../components/Loading';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
 import { channelText, clock } from '../live/text';
-import { channelName, outcomeWords } from '../records/plain';
+import { channelName, missedWords, outcomeWords } from '../records/plain';
 import { duration, isToday, MAX_PAGE, OUTCOME_FILTERS, outcomeTone, PAGE, when, whenInList } from '../records/text';
 import { CallDetail } from './CallDetail';
 
@@ -101,10 +101,17 @@ const OUTCOME_ICONS = { ok: CheckIcon, info: InfoIcon, warn: PauseIcon };
 /** One call as Home and the call list show it: who, what about, then when, where and how it ended. */
 export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
   const { call, name, about } = row;
-  const tone = outcomeTone(call.outcome);
+  const missed = missedWords(call.missed);
+  const tone = missed ? 'warn' : outcomeTone(call.outcome);
   const Icon = OUTCOME_ICONS[tone];
   return (
-    <li className="call-row" data-call={call.id} data-outcome={call.outcome.kind} {...rowProps()}>
+    <li
+      className="call-row"
+      data-call={call.id}
+      data-outcome={call.outcome.kind}
+      {...(call.missed ? { 'data-missed': call.missed } : {})}
+      {...rowProps()}
+    >
       <Link href={`/calls/${encodeURIComponent(call.id)}`}>
         <strong className="call-who">
           {name?.text ? (
@@ -125,7 +132,7 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
           <span>{channelName(call)}</span>
           <span className={`badge ${tone}`}>
             <Icon />
-            {outcomeWords(call.outcome)}
+            {missed || outcomeWords(call.outcome)}
           </span>
           <span className="duration">{duration(call.started_at, call.ended_at)}</span>
         </span>
@@ -137,7 +144,7 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
 const ended =
   (kind: string) =>
   ({ call }: ListedCall): boolean =>
-    call.outcome.kind === kind;
+    kind === 'missed' ? Boolean(call.missed) : call.outcome.kind === kind;
 
 export const CALLS_MARK = 'In the caller’s own words';
 

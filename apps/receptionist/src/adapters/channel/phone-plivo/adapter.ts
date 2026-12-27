@@ -175,6 +175,17 @@ export async function callerOf(
   });
   return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
 }
+/**
+ * Keeps a new call on `desk` that was answered busy as a missed call (PANT-3654), by its caller's contact id and
+ * never the number. Not awaited by the answer; a failure is logged without anything about the call.
+ */
+export function busyMissed(desk: Desk, from: string, callId: string): void {
+  const { wiring } = desk;
+  if (wiring.missed === undefined) return;
+  void callerOf(desk, from, callId)
+    .then(({ contactId }) => wiring.missed?.({ callId, contactId }))
+    .catch(() => wiring.log?.warn({}, 'a busy call was not kept as missed'));
+}
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
 export async function speechOf(desk: Desk, contact?: ContactRef): Promise<Speech> {
   const { wiring } = desk;
@@ -554,9 +565,15 @@ export function plivoChannel(
       current.timer = setTimeout(() => void current.finish(failedForward(current)), 60000);
       return streamXml(current, base, req.routeId, hook, verbs);
     }
-    if (current || full(self)) return busy;
+    if (current) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
+    // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
+    const missed = (on: Desk = self) => {
+      busyMissed(on, from, id);
+      return busy;
+    };
+    if (full(self)) return missed();
     // The operator's forwarding test of an old line, come back through it (s11-one-phone).
     if (wiring.forwardTestArrived !== undefined) {
       const forwardedFrom = params.get('ForwardedFrom');
@@ -575,7 +592,7 @@ export function plivoChannel(
       const digit = params.get('Digits') ?? '';
       selected = /^\d$/.test(digit) ? settings.menu[digit] : undefined;
     } else if (!selected && Object.keys(settings.menu).length) {
-      if (menus.size >= 100) return busy;
+      if (menus.size >= 100) return missed();
       menus.set(id, { from, expires: now + 60000 });
       const prompt = Object.entries(settings.menu)
         .map(([digit, slug]) => `Press ${digit} for ${slug}.`)
@@ -588,7 +605,7 @@ export function plivoChannel(
     if (selected && selected !== slugId) {
       const instance = await wiring.resolveLine(selected);
       const other = instance && desks.get(instance);
-      if (!other || other.settings.acceptFrom !== slugId) return busy;
+      if (!other || other.settings.acceptFrom !== slugId) return missed();
       desk = other;
     }
     let greeting: string | undefined;
@@ -599,16 +616,16 @@ export function plivoChannel(
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
-      if (await desk.wiring.recordingAnnouncement?.()) return busy;
+      if (await desk.wiring.recordingAnnouncement?.()) return missed(desk);
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
       contact = await callerOf(desk, from, id, numberCheck);
       greeting = await desk.wiring.openingLine('screen', contact);
     } catch {
-      return busy;
+      return missed(desk);
     }
     const voice = await hearingOf(desk, contact);
-    if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
+    if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return missed(desk);
     const call = hold({
       id,
       from,

@@ -37,6 +37,22 @@ export function outcomeWords(outcome: CallOutcome): string {
   }
 }
 
+/** A missed call's kind in words (PANT-3654); empty for a call that is not missed. */
+export function missedWords(missed: CallSummary['missed']): string {
+  switch (missed) {
+    case 'forward_failed':
+      return 'Missed: put through, nobody answered';
+    case 'silent':
+      return 'Missed: hung up before a word';
+    case 'busy':
+      return 'Missed: line busy';
+    case 'unseen':
+      return 'Missed: Cardea could not be reached';
+    default:
+      return '';
+  }
+}
+
 /** The recording state in words. */
 export function recordingWords(state: CallSummary['recording_state']): string {
   return { on: 'Recorded', off: 'Not recorded', stopped: 'Recording stopped part way' }[state] ?? 'Not known';

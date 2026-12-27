@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AdapterDescriptor, AdapterGuide, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { type HostAdapter, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
+import { type HostAdapter, KeyProblem, OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
 import { signUpStep } from '../sign-up-links.js';
 
 export const OVH = 'host.ovh-us';
@@ -128,6 +128,9 @@ const REDO = {
 } as const;
 
 const id = z.number().int().positive();
+const usd = z.object({ currencyCode: z.literal('USD'), value: z.number().nonnegative().max(100000) });
+/** Whole cents, so 10.1 and "10.10" compare equal. */
+const cents = (amount: number | string) => Math.round(Number(amount) * 100);
 const catalog = z.object({
   locale: z.object({ currencyCode: z.literal('USD'), subsidiary: z.literal('US') }),
   plans: z.array(z.object({ planCode: z.string() }).passthrough()),
@@ -140,6 +143,8 @@ const plan = z.object({
       intervalUnit: z.string(),
       mode: z.string(),
       price: z.number().int(),
+      /** OVH US leaves this at 0: sales tax depends on the account's address and shows at checkout. */
+      tax: z.number().int().nonnegative().optional(),
       commitment: z.number(),
       capacities: z.array(z.string()),
     }),
@@ -205,8 +210,12 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
       !product.configurations.some((c) => c.name === 'vps_datacenter' && c.values.includes(region))
     )
       throw new Error('OVH US has no matching monthly VPS-2 offer.');
-    // Catalog amounts are hundred-millionths of a currency unit.
-    return { provider: OVH, plan: 'VPS-2', region, monthlyUsd: (rate.price / 100000000).toFixed(2) };
+    // Catalog amounts are hundred-millionths of a currency unit. Only the month-to-month price, with no commitment.
+    const monthlyUsd = (rate.price / 100000000).toFixed(2);
+    if (!rate.tax || rate.tax % 1000000 !== 0) return { provider: OVH, plan: 'VPS-2', region, monthlyUsd };
+    const taxUsd = (rate.tax / 100000000).toFixed(2);
+    const totalUsd = ((rate.price + rate.tax) / 100000000).toFixed(2);
+    return { provider: OVH, plan: 'VPS-2', region, monthlyUsd, taxUsd, totalUsd };
   }
   /**
    * Before anything is ordered or changed: the keys are OVH's, still valid, allow every call `need` makes, and
@@ -278,11 +287,19 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
         await request(`${cart}/item/${itemId}/configuration`, token, { label, value });
       }
       const checkout = `${cart}/checkout`;
-      const preview = z
-        .object({ prices: z.object({ withTax: z.object({ currencyCode: z.literal('USD'), value: z.number() }) }) })
+      const { prices } = z
+        .object({ prices: z.object({ withoutTax: usd, tax: usd, withTax: usd }) })
         .parse(await request(checkout, token));
-      if (preview.prices.withTax.value !== Number(offer.monthlyUsd))
-        throw new OrderNotPlaced('Checkout total differs from the approved amount.');
+      // Before tax it is the quoted month: a price for a longer term paid in advance never gets this far.
+      if (cents(prices.withoutTax.value) !== cents(offer.monthlyUsd))
+        throw new OrderNotPlaced('Checkout price differs from the approved amount.');
+      // Sales tax shows only here. Up to the approved total the order goes through; above it nothing is bought.
+      if (cents(prices.withTax.value) > cents(offer.totalUsd ?? offer.monthlyUsd))
+        throw new TotalAboveApproved({
+          monthlyUsd: offer.monthlyUsd,
+          taxUsd: (cents(prices.tax.value) / 100).toFixed(2),
+          totalUsd: (cents(prices.withTax.value) / 100).toFixed(2),
+        });
       const { orderId: order } = z
         .object({ orderId: id })
         .parse(await request(checkout, token, { autoPayWithPreferredPaymentMethod: true }));

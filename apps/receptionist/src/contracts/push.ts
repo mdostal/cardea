@@ -12,6 +12,7 @@ export const PUSH_KINDS = [
   'cover',
   'request',
   'companion',
+  'missed',
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
