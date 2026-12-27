@@ -112,7 +112,9 @@ export async function faceNames(check: ApprovalCheck | undefined): Promise<(id: 
   if (check === undefined) return unworn;
   try {
     const { assistants } = await readAssistantsIfAny(check.home);
-    const worn = new Map(receptionistSlugs(check.home).map((slug) => [slug, receptionistCharacterId(check.home, slug)]));
+    const worn = new Map(
+      receptionistSlugs(check.home).map((slug) => [slug, receptionistCharacterId(check.home, slug)]),
+    );
     const desks = (id: string) => [...worn].filter(([, on]) => on === id).map(([slug]) => slug);
     const nameOfDesk = await receptionistNames(check, [...worn.keys()]);
     return (id) => {

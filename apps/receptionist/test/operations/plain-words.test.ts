@@ -134,7 +134,12 @@ describe('faces in approvals', () => {
 
   async function robinWearing(): Promise<SettingsHome> {
     const h = await withRobin();
-    const added = importIntoLibrary(h.home, defaultCharacterDir(), { adapter: 'character.local', source: 'test' }, { id: FACE });
+    const added = importIntoLibrary(
+      h.home,
+      defaultCharacterDir(),
+      { adapter: 'character.local', source: 'test' },
+      { id: FACE },
+    );
     expect(added.ok).toBe(true);
     await writeAssistant(h.home, { slug: 'robin', name: 'Robin', personality: { tone: 'warm' }, character: FACE });
     return h;
