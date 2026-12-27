@@ -62,7 +62,14 @@ it('the leak guard lets it say the line, and still holds back the rule around it
   const config = { ...parseScreeningConfig(baseInput()), assistantName: 'Emily' };
   const rulesText = createScreeningPolicy(config).rules().text;
   const safety = createSafetyFactories({ limits: firstNumberLimits, clock: { now: () => 0 } });
-  const options = safety.guardOptions({ sessionId: 'p', contact: ATTESTED, mode: 'screen', rulesText, config });
+  const options = safety.guardOptions({
+    sessionId: 'p',
+    contact: ATTESTED,
+    mode: 'screen',
+    rulesText,
+    config,
+    neverSay: [],
+  });
   const matcher = createOutputMatcher({ ...options, lines: { refusal: 'I cannot share that.' } });
   expect(rulesText).toContain(personAnswerOf(config));
   expect(matcher.find(personAnswerOf(config))).toBeUndefined();
