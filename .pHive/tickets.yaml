@@ -434,3 +434,6 @@ tickets:
   PANT-3643:
     kind: test
     why: "The browser demo test expects the recorded reasoning step between model selection and the first talk."
+  PANT-3649:
+    kind: fix
+    why: "No page sends a person to a terminal: page sentences and the answers that reach a page name the page and button, kept commands sit closed under At a terminal, and a missing /ui/assets/ file answers 404."
