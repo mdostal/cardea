@@ -162,6 +162,19 @@ const changeOutput = z.strictObject({
   next: z.string(),
   /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
   left: z.array(z.string()).optional(),
+  /**
+   * Going back to Cardea from a phone agent (PANT-3646): the agent taken away at the provider, whether it was taken off
+   * its number and whether it was deleted there, so the page can say what was removed.
+   */
+  removed: z
+    .strictObject({
+      adapter: z.string(),
+      agent_id: z.string(),
+      number: z.string().nullable(),
+      detached: z.boolean(),
+      deleted: z.boolean(),
+    })
+    .optional(),
 });
 
 const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(2000) });
@@ -393,6 +406,8 @@ const REPLACED =
   'What the one used until now holds stays where it is and is not read any more; everything new goes to the new one.';
 
 const adapterText = ({ slug, capability, adapter }: z.infer<typeof adapterInput>): string => {
+  if (adapter === 'none' && capability === PHONE_AGENT_CAPABILITY)
+    return `${slug} goes back to Cardea answering its own phone line. A published phone agent is taken off its number and deleted at the company that runs it; calls already kept stay in Cardea's records.`;
   if (adapter === 'none')
     return `${slug} goes on without ${capabilityName(capability)}. What is stored now stays where it is and is not read any more.`;
   const base = `Change ${capabilityName(capability)} of ${slug} to: ${adapterName(adapter)}. ${REPLACED}`;
@@ -425,10 +440,10 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   async handler(ctx, { slug, capability, adapter }) {
     // A phone agent published by another adapter (or by one no longer chosen) is taken off its number and
     // deleted at its provider first, so no agent there keeps answering for this receptionist.
-    const left =
+    const { left, removed } =
       capability === PHONE_AGENT_CAPABILITY
         ? await removeReplacedAgent(ctx, slug, adapter === NONE ? null : adapter)
-        : [];
+        : { left: [], removed: undefined };
     const result = await ctx.services.setAdapter(
       ctx.home,
       { slug, capability, adapter: adapter === NONE ? null : adapter },
@@ -443,21 +458,44 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
       revision,
       next: `cardea settings show ${receptionist}`,
       ...(left.length === 0 ? {} : { left }),
+      ...(removed === undefined ? {} : { removed }),
     };
   },
 };
 
-/** Removes the published phone agent when the choice moves away from its adapter; says what is left. */
-async function removeReplacedAgent(ctx: OperationContext, slug: string, adapter: string | null): Promise<string[]> {
+interface ReplacedAgent {
+  left: string[];
+  removed: z.infer<typeof changeOutput>['removed'];
+}
+
+/** Removes the published phone agent when the choice moves away from its adapter; says what was removed and what is left. */
+async function removeReplacedAgent(
+  ctx: OperationContext,
+  slug: string,
+  adapter: string | null,
+): Promise<ReplacedAgent> {
   const phoneAgent = ctx.services.phoneAgent;
-  if (phoneAgent === undefined) return [];
+  if (phoneAgent === undefined) return { left: [], removed: undefined };
   const shown = await phoneAgent.show(ctx.home, slug as Slug);
-  if (shown.published === null || shown.published.adapter === adapter) return [];
-  const removed = await phoneAgent.remove(ctx.home, slug as Slug);
-  if (!removed.ok) {
-    return [`The agent ${shown.published.agentId} is still at ${shown.published.adapter}: ${removed.reason}`];
+  const published = shown.published;
+  if (published === null || published.adapter === adapter) return { left: [], removed: undefined };
+  const result = await phoneAgent.remove(ctx.home, slug as Slug);
+  if (!result.ok) {
+    return {
+      left: [`The agent ${published.agentId} is still at ${published.adapter}: ${result.reason}`],
+      removed: undefined,
+    };
   }
-  return [...removed.left];
+  return {
+    left: [...result.left],
+    removed: {
+      adapter: published.adapter,
+      agent_id: published.agentId,
+      number: published.number ?? null,
+      detached: result.detached,
+      deleted: result.deleted,
+    },
+  };
 }
 
 const installShowInput = z.strictObject({});

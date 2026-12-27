@@ -428,10 +428,11 @@ With the ask step (s24-ask-cardea) the operator asks Cardea about the call: `scr
 A voice agent another company runs (s28-phone-agent, [phone.md](phone.md#hosted-voice-agents-phone_agent-s28-phone-agent-proposed-d139)). Choosing its provider is `settings.adapter` with capability `phone_agent`.
 
 - `phone_agent.show` (`cardea phone-agent show <slug>`; `read`) says which adapter is chosen, the number and what is published (adapter, agent id, number, when). No key is ever returned.
-- `phone_agent.publish` (`cardea phone-agent publish <slug>`; `approval_required`, with `confirm`) writes the instructions from public facts only, creates or updates the agent and puts it on the number. It returns `adapter`, `agent_id`, `created`, `number`, `attached` and `monitor`.
+- `phone_agent.options` (`cardea phone-agent options <slug>`; `read`) lists the phone agent adapters with their facts (price a minute, who hears the audio, what is better and worse, where to sign up) and, when a key is held, the voices and the numbers already in the account. It never buys a number and never returns a key.
+- `phone_agent.publish` (`cardea phone-agent publish <slug> [--voice <id>] [--number <e164>]`; `approval_required`, with `confirm`) writes the instructions from public facts only, creates or updates the agent and puts it on the number. Optional `voice` and `number` choose the voice and one of the account's numbers. It returns `adapter`, `agent_id`, `created`, `number`, `attached` and `monitor`.
 - `phone_agent.remove` (`cardea phone-agent remove <slug>`; `approval_required`, with `confirm`) takes the agent off its number and deletes it at the provider. It returns what is `left` there when the provider could not be asked.
 - Every result carries `monitor`: Cardea's safety monitor (D38) cannot step in on these calls.
-- `settings.adapter` on `phone_agent` removes a published agent of another adapter first; its result has a `left` field when something is still at the provider.
+- `settings.adapter` on `phone_agent` removes a published agent of another adapter first; its result says what was `removed` (agent id, number, whether it was deleted) and has a `left` field when something is still at the provider.
 
 ## Daily brief
 

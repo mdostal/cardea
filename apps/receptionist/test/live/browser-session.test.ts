@@ -184,7 +184,6 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check': { slug: SLUG, capability: 'secrets' },
       'scenario.apply': { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
       'setup.apply': { slug: SLUG, answers: {} },
-      'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
       'doctor.run': {},
       'setup.chrome': {},
       'token.rotate': { confirm: 'rotate the operator token' },
@@ -349,10 +348,8 @@ describe('a browser signed in with a pairing code', () => {
       'outcomes.list',
       'outreach.mark',
       'outreach.unmark',
-      // The phone agent page is PANT-3646; until then the browser cannot publish or remove one.
-      'phone_agent.publish',
+      // Going back to Cardea on the page is `settings.adapter` with `none` (PANT-3646).
       'phone_agent.remove',
-      'phone_agent.show',
       'policy.import',
       'policy.show',
       'quarantine.list',
@@ -366,7 +363,6 @@ describe('a browser signed in with a pairing code', () => {
       'room_sound.set',
       'room_sound.show',
       'scenario.apply',
-      'settings.adapter',
       'setup.apply',
       'setup.chrome',
       'setup.overview',

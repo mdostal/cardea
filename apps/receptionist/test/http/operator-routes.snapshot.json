@@ -253,6 +253,7 @@
   { "method": "POST", "url": "/api/v1/operations/outcomes.list" },
   { "method": "POST", "url": "/api/v1/operations/outreach.mark" },
   { "method": "POST", "url": "/api/v1/operations/outreach.unmark" },
+  { "method": "POST", "url": "/api/v1/operations/phone_agent.options" },
   { "method": "POST", "url": "/api/v1/operations/phone_agent.publish" },
   { "method": "POST", "url": "/api/v1/operations/phone_agent.remove" },
   { "method": "POST", "url": "/api/v1/operations/phone_agent.show" },

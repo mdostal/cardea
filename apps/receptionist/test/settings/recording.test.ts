@@ -285,6 +285,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
+      // The phone agent page (PANT-3646) reads the chosen phone agent's settings and voice runtime, and keeps the voice
+      // and number chosen there.
+      join('operations', 'ops', 'phone-agent.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
       // The call screen's lookup (s24-research) reads `screen.spend_cents` only, for the call's spend.

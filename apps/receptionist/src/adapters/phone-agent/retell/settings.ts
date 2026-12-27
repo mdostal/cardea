@@ -5,11 +5,12 @@
 // create-agent, update-retell-llm, update-agent, update-phone-number, get-call, delete-agent, delete-retell-llm,
 // list-voices, list-phone-numbers, and the secure webhook page. What the adapter relies on is noted where it is used.
 import { z } from 'zod';
-import type { PhoneAgentPrice } from '../../../contracts/phone-agent.js';
+import type { PhoneAgentFacts, PhoneAgentPrice } from '../../../contracts/phone-agent.js';
 
 export const RETELL_ID = 'phone_agent.retell';
 export const RETELL_API_KEY = 'API_KEY';
 export const RETELL_DEFAULT_BASE_URL = 'https://api.retellai.com';
+export const RETELL_SIGN_UP_URL = 'https://dashboard.retellai.com';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -55,3 +56,13 @@ export const RETELL_SETUP = [
   'You need an account there with a number in it. From its dashboard, copy an API key that has the webhook badge: Cardea checks every request with it.',
   'Cardea must be running with its public address, so the agent can reach it.',
 ].join('\n');
+
+/** What the page that offers this agent beside Cardea's own answering says about it (PANT-3646). */
+export const RETELL_FACTS: PhoneAgentFacts = Object.freeze({
+  price: RETELL_PRICE,
+  audioGoesTo: 'Retell AI hears every call and keeps its transcript.',
+  better: 'Its voice agent answers quickly and needs nothing running on this computer while a call goes on.',
+  worse:
+    "It knows only the receptionist's public facts, Cardea's safety check cannot step in while it runs the call, and Retell AI records it.",
+  signUpUrl: RETELL_SIGN_UP_URL,
+});
