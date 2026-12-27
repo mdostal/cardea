@@ -104,7 +104,7 @@ const COUNTED = 50;
 
 /** The last seven days, oldest first, with how many conversations each had. */
 type Day = { day: string; count: number };
-type Recent = { rows: readonly ListedCall[]; today: number; week: readonly Day[] } | null;
+type Recent = { firstPhone: string | null; rows: readonly ListedCall[]; today: number; week: readonly Day[] } | null;
 
 function weekOf(rows: readonly ListedCall[], now = new Date()): Day[] {
   return Array.from({ length: 7 }, (_, i) => {
@@ -125,11 +125,12 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
   useEffect(() => {
     let live = true;
     setFailed(false);
-    client.call('calls.list', { slug, limit: COUNTED }).then(
+    client.call('calls.list', { slug, limit: COUNTED, include_first_phone: true }).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
         const rows = withWords(result.data.calls, result.untrusted);
         setRecent({
+          firstPhone: result.data.first_phone_id ?? null,
           rows: rows.slice(0, LAST_CALLS),
           today: rows.filter(({ call }) => isToday(call.started_at)).length,
           week: weekOf(rows),
@@ -145,7 +146,33 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
 }
 
 /** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
-function Headline({ slug }: { slug: string }) {
+const seenHere = new Set<string>();
+
+function FirstCall({ slug, id, name }: { slug: string; id: string; name: string }) {
+  const key = `cardea.first-call.${slug}`;
+  const [show] = useState(() => {
+    try {
+      return !localStorage.getItem(key);
+    } catch {
+      return !seenHere.has(key);
+    }
+  });
+  useEffect(() => {
+    if (!show) return;
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      seenHere.add(key);
+    }
+  }, [key, show]);
+  return show ? (
+    <p>
+      {name} took its first call. <Link href={`/calls/${encodeURIComponent(id)}`}>Read the call</Link>
+    </p>
+  ) : null;
+}
+
+function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | null | undefined }) {
   const connections = useConnections(slug);
   const assistant = useAssistantName(slug);
   const nameOf = useNameOf();
@@ -154,23 +181,27 @@ function Headline({ slug }: { slug: string }) {
   // While it still has to be taught or given a calendar, that is the thing to do; the list below leads there.
   const ready = (connections?.facts ?? 0) > 0 && connections?.has('booking') === true;
   return (
-    <div className="home-head state-answering" data-on={on === undefined ? undefined : on ? 'yes' : 'no'}>
-      <h1 id="screen-title">
-        {on === undefined ? (
-          'Home'
-        ) : (
-          <>
-            <span className="visually-hidden">Home. </span>
-            {on ? `${name} is answering` : `${name} is not answering people yet`}
-          </>
+    <>
+      {' '}
+      <div className="home-head state-answering" data-on={on === undefined ? undefined : on ? 'yes' : 'no'}>
+        <h1 id="screen-title">
+          {on === undefined ? (
+            'Home'
+          ) : (
+            <>
+              <span className="visually-hidden">Home. </span>
+              {on ? `${name} is answering` : `${name} is not answering people yet`}
+            </>
+          )}
+        </h1>
+        {on === undefined ? null : (
+          <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : ready ? 'btn btn-primary' : 'btn btn-secondary'}>
+            {on ? 'Change' : 'Switch answering on'}
+          </Link>
         )}
-      </h1>
-      {on === undefined ? null : (
-        <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : ready ? 'btn btn-primary' : 'btn btn-secondary'}>
-          {on ? 'Change' : 'Switch answering on'}
-        </Link>
-      )}
-    </div>
+      </div>
+      {firstPhone ? <FirstCall slug={slug} id={firstPhone} name={name} /> : null}
+    </>
   );
 }
 
@@ -259,7 +290,7 @@ function HomeOf({ slug }: { slug: string }) {
   const calls = useRecent(slug);
   return (
     <>
-      <Headline slug={slug} />
+      <Headline slug={slug} firstPhone={calls.recent?.firstPhone} />
       <StateStrip slug={slug} recent={calls.recent} />
       <div className="home-columns">
         <div>

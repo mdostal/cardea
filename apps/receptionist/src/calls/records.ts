@@ -165,6 +165,7 @@ export interface CallRecordsAccess {
     at: string,
     audit: { actor: AuditActor },
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
+  firstPhoneId(): Promise<string | null>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
   /** The people behind the calls, messages and booking requests, newest first (PANT-3425). */
   listPeople?(opts: { limit: number; offset: number; search?: string }): Promise<{

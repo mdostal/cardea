@@ -76,8 +76,9 @@ function base(call: StoredCall) {
   };
 }
 
-const listInput = z.strictObject({ slug: slugField, limit: limitField });
+const listInput = z.strictObject({ slug: slugField, limit: limitField, include_first_phone: z.boolean().optional() });
 const listOutput = z.strictObject({
+  first_phone_id: z.string().nullable().optional(),
   calls: z.array(
     z.strictObject({
       ...callFields,
@@ -113,10 +114,11 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, limit }) {
+  async handler(ctx, { slug, limit, include_first_phone }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const sensitive = maySeeSensitive(ctx);
     return {
+      ...(include_first_phone ? { first_phone_id: await records.firstPhoneId() } : {}),
       calls: (await records.listCalls({ limit })).map((call) => ({
         ...base(call),
         caller_name: sensitive ? (call.callerName ?? null) : null,
