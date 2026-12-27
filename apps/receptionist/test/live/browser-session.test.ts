@@ -344,6 +344,10 @@ describe('a browser signed in with a pairing code', () => {
       'outcomes.list',
       'outreach.mark',
       'outreach.unmark',
+      // The phone agent page is PANT-3646; until then the browser cannot publish or remove one.
+      'phone_agent.publish',
+      'phone_agent.remove',
+      'phone_agent.show',
       'policy.import',
       'policy.show',
       'quarantine.list',

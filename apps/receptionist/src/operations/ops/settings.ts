@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
+import { PHONE_AGENT_CAPABILITY } from '../../contracts/phone-agent.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import {
   isCoverOn,
@@ -159,6 +160,8 @@ const changeOutput = z.strictObject({
   changed: z.boolean(),
   revision: z.number(),
   next: z.string(),
+  /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
+  left: z.array(z.string()).optional(),
 });
 
 const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(2000) });
@@ -420,6 +423,12 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
     scriptable: true,
   },
   async handler(ctx, { slug, capability, adapter }) {
+    // A phone agent published by another adapter (or by one no longer chosen) is taken off its number and
+    // deleted at its provider first, so no agent there keeps answering for this receptionist.
+    const left =
+      capability === PHONE_AGENT_CAPABILITY
+        ? await removeReplacedAgent(ctx, slug, adapter === NONE ? null : adapter)
+        : [];
     const result = await ctx.services.setAdapter(
       ctx.home,
       { slug, capability, adapter: adapter === NONE ? null : adapter },
@@ -427,9 +436,29 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
     );
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, setting, changed, revision } = result;
-    return { receptionist, setting, changed, revision, next: `cardea settings show ${receptionist}` };
+    return {
+      receptionist,
+      setting,
+      changed,
+      revision,
+      next: `cardea settings show ${receptionist}`,
+      ...(left.length === 0 ? {} : { left }),
+    };
   },
 };
+
+/** Removes the published phone agent when the choice moves away from its adapter; says what is left. */
+async function removeReplacedAgent(ctx: OperationContext, slug: string, adapter: string | null): Promise<string[]> {
+  const phoneAgent = ctx.services.phoneAgent;
+  if (phoneAgent === undefined) return [];
+  const shown = await phoneAgent.show(ctx.home, slug as Slug);
+  if (shown.published === null || shown.published.adapter === adapter) return [];
+  const removed = await phoneAgent.remove(ctx.home, slug as Slug);
+  if (!removed.ok) {
+    return [`The agent ${shown.published.agentId} is still at ${shown.published.adapter}: ${removed.reason}`];
+  }
+  return [...removed.left];
+}
 
 const installShowInput = z.strictObject({});
 

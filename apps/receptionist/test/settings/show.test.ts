@@ -216,6 +216,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'contacts_sink   -               -',
         'crm             -               -',
         'lookup          -               -',
+        'phone_agent     -               -',
         'host            -               -',
         '',
       ].join('\n'),

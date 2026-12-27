@@ -28,6 +28,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex`, `contacts_sink.gigradar` |
 | `crm` | application | Read-only: a pipeline the operator already keeps suggests a rating and an outcome for each booking and mail thread, as one capped source of the value rating. Skipping this step selects `crm.none`, which asks nothing. See [CRM](#crm-crm). | `crm.none`, `crm.gigradar` |
+| `phone_agent` | application | A voice agent another company runs on a number, with Cardea writing its instructions and answering its questions (see [phone.md](phone.md#hosted-voice-agents-phone_agent-s28-phone-agent-proposed-d139)). Optional, no default. | `phone_agent.retell` |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
@@ -229,7 +230,7 @@ for (const greeter of [plainGreeter, politeGreeter]) {
 - Do not run the tests of a suite concurrently: instances are tracked against the running test.
 - Write the suite against the capability's contract, not against one provider. Run it against a fake as well as the real adapter, so the suite is proven before a second provider exists.
 
-The suites today: `contacts_sink`, `storage`, `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `tts` (`ttsConformance`, run on every `tts` adapter: `tts.openai`, `tts.google`, `tts.elevenlabs`, `tts.deepgram`, `tts.cartesia` and `tts.openai-compatible`), `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
+The suites today: `contacts_sink`, `storage`, `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `tts` (`ttsConformance`, run on every `tts` adapter: `tts.openai`, `tts.google`, `tts.elevenlabs`, `tts.deepgram`, `tts.cartesia` and `tts.openai-compatible`), `phone_agent` (`apps/receptionist/test/conformance/phone-agent.suite.ts`, run on `phone_agent.retell` against a fake Retell server and on a scripted second adapter), `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
 
 ## Conversation safety
 
@@ -731,3 +732,13 @@ Joins a meeting by its link through a hosted service, Recall.ai (j3-hosted-bot-j
 - **Trust.** The service's codes are matched against a fixed list and everything else it writes is dropped. A speaker's name is an untrusted label of at most 120 characters, an utterance is at most 4,000; an address or anything else about a participant is not read.
 - **Retries.** A create request is tried four times at most, with one idempotency key. A bot that may exist without an answer is found by the meeting's mark on it and taken out.
 - **Contract suite.** `apps/receptionist/test/conformance/meeting-join.suite.ts`, over `apps/receptionist/test/support/fake-hosted-bot.ts`. Not yet run against the real service.
+
+## Phone agent: `phone_agent.retell`
+
+The contract is `apps/receptionist/src/contracts/phone-agent.ts`; the core that writes the instructions and answers the questions is `apps/receptionist/src/phone-agent/` and names no provider. An adapter can check its key, list voices and numbers, publish, attach a number, remove, verify a request and parse one into a question or an ended call. Everything about the provider stays in the adapter (`apps/receptionist/src/adapters/phone-agent/retell/`).
+
+- **Secret.** One, the Retell API key (`<scope>/phone_agent.retell/API_KEY`). It authenticates calls to Retell (Bearer) and is the key Retell signs its requests with.
+- **Settings.** `base_url` (default `https://api.retellai.com`; `http` only to a loopback address, for tests), `voice_id`, `number` (E.164, already in the Retell account), `max_call_minutes` (default 10) and `retention_days` (default 30).
+- **Publish.** `POST /create-retell-llm` (prompt, opening line and the three custom tools, `timeout_ms` 8000, `max_retry` 0) then `POST /create-agent` with the ended webhook; later publishes use `PATCH /update-retell-llm/{id}` and `PATCH /update-agent/{id}`. The number is attached with `PATCH /update-phone-number/{number}` (`inbound_agents`). A number is never bought.
+- **Routes.** `ask` and `ended`, both `rawBody`, under each receptionist's opaque route id on the public listener. `X-Retell-Signature: v=<ms>,d=<hex>` is HMAC-SHA256 over the body and the timestamp, keyed with the API key; a request more than five minutes off is refused. `call_ended` is `{event, call}`; a missing end is fetched once with `GET /v2/get-call/{id}`.
+- **Remove.** Detaches the number and deletes the agent and the LLM. The delete endpoints are assumed from Retell's naming and are not yet proven live.

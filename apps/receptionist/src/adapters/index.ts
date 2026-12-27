@@ -59,6 +59,7 @@ import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
@@ -118,6 +119,9 @@ export { MEET_BROWSER_ID, meetBrowserDescriptor };
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
 export const meetHostedUnwired = meetHostedDescriptor();
 
+/** The Retell phone agent as the list holds it: it publishes and removes, but serves no routes until wired. */
+export const retellUnwired = retellDescriptor();
+
 /**
  * Every adapter of this build, in the order `adapters list` shows them. `secrets.local`
  * is always in use; the others are used by a receptionist once they are chosen for it in setup or
@@ -159,6 +163,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   phoneSipDescriptor(),
   carrierSpeechDescriptor,
   livekitUnwired,
+  retellUnwired,
   geminiLiveDescriptor,
   xaiLiveDescriptor,
   translationLlmDescriptor,
