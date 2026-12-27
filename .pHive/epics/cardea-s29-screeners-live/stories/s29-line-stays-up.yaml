@@ -1,7 +1,10 @@
 id: s29-line-stays-up
 epic: cardea-s29-screeners-live
 title: "The phone line repairs itself and says when it cannot"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/phone/line-keeper.test.ts
+- apps/operator-ui/test/screens/home-first-screen.test.tsx
 ticket: PANT-3652
 complexity: high
 methodology: bdd

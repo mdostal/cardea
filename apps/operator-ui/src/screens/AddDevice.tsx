@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { NewDevice } from '../api/person';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { PrivateAddress } from './PrivateAddress';
@@ -76,10 +77,15 @@ export function AddDevice({ onClose }: { onClose(): void }) {
           <PrivateAddress onSet={() => void add()} />
         </>
       ) : (
-        <p>
-          Add devices in the browser on the computer that runs Cardea, or run <code>cardea ui pair</code> there. A
-          device that signed in with a code cannot add more devices.
-        </p>
+        <>
+          <p>
+            Add devices in the browser on the computer that runs Cardea: open Devices there and press Add a device. A
+            device that signed in with a code cannot add more devices.
+          </p>
+          <AtATerminal command="cardea ui pair">
+            <p className="small muted">On that computer, when it has no browser.</p>
+          </AtATerminal>
+        </>
       )}
       <div className="actions">
         <Button variant="secondary" onClick={close}>

@@ -142,7 +142,7 @@ describe('UI.34 sign in', () => {
     const user = userEvent.setup();
     const { session, local, storage } = storages();
     const message =
-      'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.';
+      'That code did not work: it was used, it ran out, or a newer one replaced it. On the computer Cardea runs on, open Devices and press Add a device for a new one.';
     const fetch = vi.fn(async () => Response.json({ error: { code: 'unauthorized', message } }, { status: 401 }));
     renderSignedOut(storage, fetch);
     await user.type(screen.getByLabelText('Pairing code'), 'WXYZ-2345');

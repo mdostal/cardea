@@ -184,6 +184,43 @@ technical details of a call (channel and adapter ids, the runtime text, models, 
 A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
 page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
 
+### No page sends a person to a terminal (PANT-3649)
+
+Nobody needs a terminal to use Cardea (D133, D135; browser approvals in D110). A sentence on a page, an operation's
+answer that reaches the page, a wizard help line and an error name the page and button that does the same thing,
+never `cardea <command>`, "in the terminal" or another program's command. Where a one-time code is needed, the
+sentence points to **Add a device** on the Devices page of the computer Cardea runs on. The CLI keeps its own
+wording: an operation called from a page (`via: api`, or an approval that came from the API, see `readOnPage` in
+`operations/context.ts`) answers with the page's form, and the same operation at the terminal or over MCP keeps
+its command. A wizard step's help reads whole at the terminal; on the page its lines with a command, or that say a
+change is made at a terminal, sit closed under **At a terminal** (`pageHelp` in `src/wizard/StepForm.tsx`). The
+wizard's `review` is the terminal's text; the page shows `review_sections`.
+
+A command stays on a page only where no page can do it yet, or where the change is decided at a terminal on
+purpose ([browser-approvals.md](browser-approvals.md)). Nothing about what is allowed changes. Such a command sits
+under a closed **At a terminal** line (`src/components/AtATerminal.tsx`), after a sentence that says which of the
+two it is. The kept cases:
+
+- `cardea approve <id>`: a change decided at a terminal on purpose (ApproveHere, the Approvals details, Where it
+  runs, a setup note that waits for one).
+- `cardea ui pair`: the first device, before any device is signed in to make a code on the Devices page.
+- `cardea mcp`, `claude mcp add`, `command -v cardea`: With your AI; the AI's own program adds the server.
+- `cardea doctor`, `status`, `try`, `start`, `talk`: checks and the service beside the page that does the same.
+- Where it runs: `cardea where answer|pack|unpack|service`, `cardea-server unpack`, `cardea host
+  quote|rent|release`, `cardea receptionist remove|restore`, `cardea storage connect|backups`, `cardea update
+  mode`: moving, renting, removing, backups and updates are decided at a terminal on purpose.
+- `cardea receptionist list`: the names of the receptionists, which the finished page does not show yet.
+- `cardea settings wizard|set|rules`: a key typed for an adapter, a protected setting (D41), Gmail autonomy and
+  never-say rules no page changes yet.
+- `cardea meetings joiners`, `setup chrome`, `channels connect`, `trust promote`, `replies show`, `assistants
+  set`: meeting joiners, Chrome, channels, trust promotion, held replies and an own-words manner.
+- `cardea setup model`: a protected value's command, closed beside the box that takes the key on the page.
+
+`test/build/no-terminal-commands.test.ts` builds the page, reads its text and the wizard script the demo replays,
+and fails on a command that is not on this list, or on a kept case no page shows any more. A request for a missing
+file under `/ui/assets/` answers 404; any other unknown `/ui/` address still opens the app
+(`apps/receptionist/test/control/ui/static.test.ts`).
+
 ## Install it
 
 `public/manifest.webmanifest` names the app Cardea, with `start_url` and `scope` `/ui/`, `display:

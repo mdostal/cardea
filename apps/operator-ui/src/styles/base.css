@@ -1088,6 +1088,19 @@ textarea.field {
   flex: 1 1 auto;
 }
 
+/* A kept terminal command, closed under one line (PANT-3649). */
+.at-a-terminal {
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.at-a-terminal summary {
+  cursor: pointer;
+}
+
+.at-a-terminal p {
+  margin: var(--space-1) 0 0;
+}
+
 .pending-notice {
   flex-wrap: wrap;
   margin-bottom: var(--space-3);

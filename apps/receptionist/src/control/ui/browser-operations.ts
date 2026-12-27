@@ -378,7 +378,7 @@ export function browserRefusal(op: AnyOperation, input: unknown): string | undef
 
 /** The fixed refusal of a protected value; it never repeats the value or the key. */
 export const NO_SECRETS_FROM_A_BROWSER =
-  'A protected value is never sent from a browser. Type it at a terminal on the machine that runs Cardea.';
+  'A protected value is never sent with these answers, and nothing was saved. Type it in the page when you approve the change, on the Approvals page.';
 
 /**
  * True when a setup answers document holds a protected value, inline or as the path of a file that

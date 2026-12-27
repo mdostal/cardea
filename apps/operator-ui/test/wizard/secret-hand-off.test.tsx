@@ -16,7 +16,7 @@ afterEach(() => {
 async function toConnect(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByRole('textbox', { name: /Short name/ }), 'front-desk');
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  return screen.findByRole('region', { name: 'Access value: needs the terminal' });
+  return screen.findByRole('region', { name: 'Access value: not typed here' });
 }
 
 describe('UI.77 secret hand-off', () => {
@@ -40,8 +40,9 @@ describe('UI.77 secret hand-off', () => {
     expect(within(box).queryAllByRole('textbox')).toHaveLength(0);
     expect(box.querySelectorAll('input, textarea, [contenteditable]')).toHaveLength(0);
     expect(box.textContent).toContain(SECRET_NOTE);
-    expect(SECRET_NOTE).toBe('Secrets are typed at a terminal, never in a browser');
-    expect(box.querySelector('pre code')?.textContent).toBe(COMMAND);
+    expect(SECRET_NOTE).toBe('No page in setup takes this secret yet; a browser never shows one');
+    expect(box.querySelector('details.at-a-terminal')?.hasAttribute('open')).toBe(false);
+    expect(box.querySelector('details code')?.textContent).toBe(COMMAND);
     expect(within(box).getByText(/Not set yet/)).toBeTruthy();
     // The ordinary field of the same step is still an input.
     expect(screen.getByRole('textbox', { name: /Account name/ })).toBeTruthy();

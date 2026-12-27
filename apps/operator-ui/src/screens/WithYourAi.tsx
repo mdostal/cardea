@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { whenInList } from '../records/text';
 
@@ -103,17 +104,21 @@ export function WithYourAi() {
 
       <section className="card" aria-labelledby="ai-connect">
         <h2 id="ai-connect">Connect it, read-only first</h2>
-        <p>In Claude Code, run this line in a terminal on this computer:</p>
-        <CopyLines label="the line for Claude Code" text={CLAUDE_CODE_LINE} />
         <p>
           In Claude Desktop, or another assistant that takes a list of MCP servers, add this to its MCP settings and
-          start it again:
+          start it again. If it cannot find <code>cardea</code>, put the full path of the program there instead.
         </p>
         <CopyLines label="the lines for Claude Desktop" text={DESKTOP_CONFIG} />
-        <p className="small muted">
-          If it cannot find <code>cardea</code>, put the full path there instead: <code>command -v cardea</code> in a
-          terminal prints it.
-        </p>
+        <AtATerminal>
+          <p className="small muted">
+            Claude Code takes its servers at a terminal on this computer, so no page adds it there. The last line prints
+            the full path of the program.
+          </p>
+          <CopyLines label="the line for Claude Code" text={CLAUDE_CODE_LINE} />
+          <p className="small">
+            <code>command -v cardea</code>
+          </p>
+        </AtATerminal>
       </section>
 
       <section className="card" aria-labelledby="ai-may">

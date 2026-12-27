@@ -248,7 +248,11 @@ it('only the signed-in browser starts it; from another address the page says wha
   expect(view.terminal).toBe(`cardea approve ${pending.id}`);
   const refused = await remotePost({ id: pending.id, decision: 'approve', keys }, headers);
   expect(refused.statusCode).toBe(400);
-  expect(refused.json().error.message).toContain(`cardea approve ${pending.id}`);
+  // The page's words name the page, never a command; the command stays in `terminal`, shown closed (PANT-3649).
+  expect(refused.json().error.message).toContain(
+    'Or open Cardea at http://127.0.0.1 on the computer it runs on and approve it there.',
+  );
+  expect(refused.json().error.message).not.toContain('cardea ');
   const registered = await remotePost({ id: pending.id, decision: 'approve', keys, registered: true }, headers);
   expect(registered.statusCode, registered.body).toBe(200);
   expect(new URL(registered.json().consent_url).searchParams.get('redirect_uri')).toBe(

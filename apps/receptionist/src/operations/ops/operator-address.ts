@@ -10,6 +10,7 @@ import {
   OperatorAddressError,
 } from '../../operator-address/port.js';
 import type { OperatorAddressService } from '../../operator-address/service.js';
+import { readOnPage } from '../context.js';
 import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 
@@ -93,7 +94,9 @@ export const operatorAddressSetOperation: Operation<typeof setInput, typeof setO
       );
       return { provider: outcome.provider, url: outcome.url ?? null, lines: outcome.lines };
     } catch (error) {
-      if (error instanceof OperatorAddressError) throw new OperationError(error.message);
+      // The page gets its own words where the terminal's name a command (PANT-3649).
+      if (error instanceof OperatorAddressError)
+        throw new OperationError(readOnPage(ctx) && error.page !== undefined ? error.page : error.message);
       throw error;
     }
   },

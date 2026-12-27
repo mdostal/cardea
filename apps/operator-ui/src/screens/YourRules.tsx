@@ -17,6 +17,7 @@ import { type CallResult, type Confirm, OperationError, type PendingApproval } f
 import type { OperationOutput, RuleScenario, SettingsView, Untrusted } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
@@ -770,10 +771,10 @@ function RulesOf({ slug }: { slug: string }) {
         />
         <h3>Never say</h3>
         {neverSay === null ? (
-          <p className="small muted">
-            This list needs a session that may read the answer rules. At the terminal:{' '}
-            <code>{`cardea settings rules set ${slug} answers --never_say_add "<phrase>"`}</code>
-          </p>
+          <>
+            <p className="small muted">This list needs a session that may read the answer rules.</p>
+            <AtATerminal command={`cardea settings rules set ${slug} answers --never_say_add "<phrase>"`} />
+          </>
         ) : (
           <ListRule
             name="answers.never_say"
