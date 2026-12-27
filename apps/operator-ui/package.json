@@ -16,7 +16,7 @@
     "dev": "node scripts/tokens.mjs && vite",
     "test": "node scripts/tokens.mjs && vitest run --config ../../vitest.config.ts --project operator-ui",
     "ui:e2e": "node e2e/smoke.spec.ts",
-    "ui:e2e:service": "vitest run --config e2e/vitest.config.ts e2e/real-service.e2e.ts e2e/open-here.e2e.ts e2e/pwa-install.e2e.ts e2e/adapter-key.e2e.ts e2e/thinking.e2e.ts e2e/gmail-connect.e2e.ts e2e/google-calendar-connect.e2e.ts e2e/calendar-connect.e2e.ts e2e/talk-voice.e2e.ts e2e/spoken-setup.e2e.ts e2e/customize.e2e.ts e2e/live-face.e2e.ts e2e/live-face-interrupt.e2e.ts",
+    "ui:e2e:service": "vitest run --config e2e/vitest.config.ts e2e/real-service.e2e.ts e2e/open-here.e2e.ts e2e/pwa-install.e2e.ts e2e/adapter-key.e2e.ts e2e/thinking.e2e.ts e2e/gmail-connect.e2e.ts e2e/google-calendar-connect.e2e.ts e2e/calendar-connect.e2e.ts e2e/talk-voice.e2e.ts e2e/spoken-setup.e2e.ts e2e/customize.e2e.ts e2e/home-layout.e2e.ts e2e/live-face.e2e.ts e2e/live-face-interrupt.e2e.ts",
     "ui:e2e:phone": "node e2e/run-phone-path.mjs",
     "ui:e2e:face": "vitest run --config e2e/vitest.config.ts e2e/live-face.e2e.ts e2e/live-face-interrupt.e2e.ts",
     "ui:e2e:demo": "node e2e/demo.spec.ts",
