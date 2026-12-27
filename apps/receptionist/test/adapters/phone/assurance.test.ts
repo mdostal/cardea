@@ -10,15 +10,21 @@ import { FAKE_CALLER } from '../../support/fake-relay.js';
 import { createStubHost } from '../../support/stub-host.js';
 import { phoneRig, TEST_SALT } from './helpers.js';
 
-const cases: Array<{ name: string; stirVerstat: string | undefined; assurance: 'carrier_attested' | 'claimed' }> = [
-  { name: 'verified', stirVerstat: VERIFIED_ATTESTATION, assurance: 'carrier_attested' },
-  { name: 'partial attestation', stirVerstat: 'TN-Validation-Passed-B', assurance: 'claimed' },
-  { name: 'gateway attestation', stirVerstat: 'TN-Validation-Passed-C', assurance: 'claimed' },
-  { name: 'failed', stirVerstat: 'TN-Validation-Failed-A', assurance: 'claimed' },
-  { name: 'not validated', stirVerstat: 'No-TN-Validation', assurance: 'claimed' },
-  { name: 'diverted', stirVerstat: 'TN-Validation-Passed-A-Diverted', assurance: 'claimed' },
-  { name: 'wrong case', stirVerstat: 'tn-validation-passed-a', assurance: 'claimed' },
-  { name: 'absent', stirVerstat: undefined, assurance: 'claimed' },
+const cases: Array<{
+  name: string;
+  stirVerstat: string | undefined;
+  assurance: 'carrier_attested' | 'claimed';
+  numberCheck: 'verified' | 'not_verified' | 'unchecked';
+}> = [
+  { name: 'verified', stirVerstat: VERIFIED_ATTESTATION, assurance: 'carrier_attested', numberCheck: 'verified' },
+  { name: 'partial attestation', stirVerstat: 'TN-Validation-Passed-B', assurance: 'claimed', numberCheck: 'not_verified' },
+  { name: 'gateway attestation', stirVerstat: 'TN-Validation-Passed-C', assurance: 'claimed', numberCheck: 'not_verified' },
+  { name: 'failed', stirVerstat: 'TN-Validation-Failed-A', assurance: 'claimed', numberCheck: 'not_verified' },
+  { name: 'not validated', stirVerstat: 'No-TN-Validation', assurance: 'claimed', numberCheck: 'not_verified' },
+  { name: 'diverted', stirVerstat: 'TN-Validation-Passed-A-Diverted', assurance: 'claimed', numberCheck: 'not_verified' },
+  // A value Cardea does not know is counted and could not be checked (PANT-3622).
+  { name: 'wrong case', stirVerstat: 'tn-validation-passed-a', assurance: 'claimed', numberCheck: 'unchecked' },
+  { name: 'absent', stirVerstat: undefined, assurance: 'claimed', numberCheck: 'unchecked' },
 ];
 
 describe('phone channel assurance (S1.99)', () => {
@@ -34,6 +40,7 @@ describe('phone channel assurance (S1.99)', () => {
       await eventually(() => host.sessions.length === index + 1);
       const contact = host.sessions[index]?.init.contact;
       expect(contact, c.name).toEqual({ contactId: expectedId, assurance: c.assurance });
+      expect(host.sessions[index]?.init.numberCheck, c.name).toBe(c.numberCheck);
     }
 
     // A request with a verified attestation but another token's signature builds no contact at all.
