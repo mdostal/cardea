@@ -833,7 +833,11 @@ export function YourRules() {
       <p className="small">
         <Link href="/settings">Back to Settings</Link>
       </p>
-      {slug ? <RulesOf key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
+      {slug ? (
+        <RulesOf key={slug} slug={slug} />
+      ) : (
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+      )}
     </section>
   );
 }

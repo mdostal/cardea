@@ -510,6 +510,16 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         return { readAt: at, changed: true };
       });
     },
+    async firstPhoneId() {
+      // Same path as callPathOf: meetings can dial in over a phone carrier too.
+      const row = await store.get<{ id: string }>(
+        `select id from calls
+        where meeting_id is null and channel_id glob 'channel.phone-*'
+        order by ended_at, id limit 1`,
+        [],
+      );
+      return row?.id ?? null;
+    },
     async listCalls({ limit }) {
       const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
       return rows.map(toStoredCall);

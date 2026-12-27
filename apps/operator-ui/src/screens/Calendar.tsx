@@ -56,7 +56,7 @@ export function Calendar() {
           <BookingsSection slug={slug} />
         </>
       ) : (
-        <EmptyState title="No receptionist selected" />
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
       )}
     </section>
   );

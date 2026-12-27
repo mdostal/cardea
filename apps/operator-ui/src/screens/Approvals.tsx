@@ -331,7 +331,7 @@ export function Approvals({ title = 'Approvals' }: { title?: string }) {
       </h2>
       {rows.length === 0 ? (
         nothing ? (
-          <EmptyState title="Nothing waits for approval" />
+          <EmptyState complete title="Nothing waits for approval" />
         ) : null
       ) : (
         <ul className="approvals">

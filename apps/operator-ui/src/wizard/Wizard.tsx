@@ -528,6 +528,7 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
             : {
                 finished: (next: string | null) => (
                   <Finished
+                    company={text(answers.brand)}
                     slug={text(answers.slug)}
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}

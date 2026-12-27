@@ -205,8 +205,8 @@ export function WaitingReplies() {
       {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && loaded.replies.length === 0 && (
-        <EmptyState title="No waiting replies">
-          <p>All held replies have been handled.</p>
+        <EmptyState complete title="No waiting replies">
+          All held replies have been handled.
         </EmptyState>
       )}
 
