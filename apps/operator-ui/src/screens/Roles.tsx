@@ -90,7 +90,7 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
     audience: role.audience,
     default_assistant: draft.defaultAssistant,
     allowed,
-    pick: draft.pick,
+    pick: draft.pick === 'one' ? 'one' : 'mix',
     keep_per_contact: draft.keepPerContact,
   };
   if (draft.pick === 'one') return { input };

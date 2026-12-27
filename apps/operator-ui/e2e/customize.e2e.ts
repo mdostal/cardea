@@ -1,11 +1,12 @@
 // Customize it (PANT-3532), in a signed-in browser against the real service: from Home to the page, a second speech
 // provider gets its key there, a voice is heard with one press, a persona and a character are picked, the talk on
 // the same page speaks in the chosen voice before anything is saved, one approval saves it all, the Talk page uses
-// it afterwards, and a copy takes the role with "Swap now". Google's and OpenAI's speech services are stand-ins
+// it afterwards, and a copy is put on the role, then weekly turns started, on the Assistants page, where Customize's one line
+// about who answers leads (PANT-3614). Google's and OpenAI's speech services are stand-ins
 // that write down what they were asked; the providers, voices and personas are the real lists of this build.
 //
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
-//   CARDEA_UI_E2E_SHOTS=<folder> also leaves screenshots, light and dark, at 1280 and 390 px.
+//   CARDEA_UI_E2E_SHOTS=<folder> also leaves screenshots, light and dark, at 1440 and 390 px.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -141,8 +142,8 @@ async function signIn(): Promise<Page> {
 
 /** Light and dark, wide and phone; the page is left as it was. Nothing may scroll sideways. */
 async function shoot(page: Page, name: string, at?: string) {
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.waitForTimeout(300);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (wide > 0)
@@ -314,6 +315,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
     .poll(async () => (await job())?.mix, { timeout: 30_000, interval: 2000 })
     .toMatchObject({ turn: 'week', keep_per_contact: false });
   await form.locator('[data-turns]').waitFor();
+  await shoot(page, 'roles-turns', 'form');
   step('two assistants take turns, a week each');
 
   expect(phone.h.logged()).not.toContain(OPENAI_KEY);
