@@ -3,7 +3,7 @@
 // the newest draft, and what the operator can do now. What came from outside (sender, subject, preview,
 // thread id) and what the model wrote (the draft) reach the screen only through `UntrustedText` or a
 // textarea's value, never as markup. The screen runs every action as an operation.
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { Confirm } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -68,14 +68,21 @@ export function InboxCard({
   const subject = text('subject');
   const preview = text('preview');
   const draft = text('reply.edited_text') ?? text('reply.draft_text');
-  const [edit, setEdit] = useState(draft?.text ?? '');
-  useEffect(() => setEdit(draft?.text ?? ''), [draft?.text]);
+  const drafted = draft?.text ?? '';
+  const [edit, setEdit] = useState(drafted);
+  // A new draft fills the box while drawing, never in an effect: an effect also runs once just after
+  // the card appears, and wiped an edit made in between.
+  const [filledFrom, setFilledFrom] = useState(drafted);
+  if (filledFrom !== drafted) {
+    setFilledFrom(drafted);
+    setEdit(drafted);
+  }
 
   const reply = row.reply;
   const waiting = reply?.state === 'held';
   const fromCardea = reply?.sent_from === 'cardea';
   const quarantined = row.lane === 'quarantined';
-  const changed = edit.trim() !== (draft?.text ?? '').trim();
+  const changed = edit.trim() !== drafted.trim();
 
   return (
     <li

@@ -1,6 +1,6 @@
 // Who answers (PANT-3532): make a copy with another voice, put another assistant on a role now, or let several take
 // turns, a week each. Every change of a role is `roles.assign` and waits for the person's yes on this page.
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import type { RoleAssignInput, RolePairing } from '../api/operations';
@@ -54,9 +54,14 @@ export function WhoPart({
   const [asked, setAsked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // What is stored changed under the page (an approval): start again from it.
+  // What is stored changed under the page (an approval): start again from it. Done while drawing, so
+  // a tick made just as the page appears is not undone.
   const stored = JSON.stringify(running);
-  useEffect(() => setTicked(JSON.parse(stored) as string[]), [stored]);
+  const [tickedFrom, setTickedFrom] = useState(stored);
+  if (tickedFrom !== stored) {
+    setTickedFrom(stored);
+    setTicked(running);
+  }
 
   const input = assignmentOf(role, ticked, weekly);
   const crossings = wallCrossings(input, roles);
