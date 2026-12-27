@@ -452,3 +452,6 @@ tickets:
   PANT-3690:
     kind: fix
     why: "A face brought in from Flayr introduces itself with one of its sample lines; the output guard now knows they may be said, so the caller no longer hears a refusal, proved by apps/receptionist/test/screening/character-part.test.ts. The Faces page lists every library face with who wears it, also one that no receptionist's own assistant wears, proved by apps/operator-ui/test/screens/characters.test.tsx."
+  PANT-3692:
+    kind: fix
+    why: "The call to the operator's own phone opens with the assistant's name, the call they asked for and the code, and its talk no longer calls itself an automated assistant; asked sincerely it still says it is not a person, and dispatch keeps its disclosure; proved by apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/operator-call/call.test.ts and apps/receptionist/test/dispatch/calls.test.ts."
