@@ -22,6 +22,11 @@ export interface PhoneSettingsPort {
    * caller, it is the setup of the assistant that answers this call (PANT-3386).
    */
   screening(contact?: ContactRef): Promise<ScreeningSetup>;
+  /**
+   * The same setup as a new call is answered, with the greeting picked for it (PANT-3657). Asked once for a call, by
+   * the desk that answers it; absent, `screening` gives the greeting.
+   */
+  answering?(contact: ContactRef): Promise<ScreeningSetup>;
 }
 
 export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
@@ -54,8 +59,12 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     contactSalt: () => settings.contactSalt(),
     forwardTargets: forwardTargetsFrom(() => settings.screening()),
     async openingLine(mode, contact) {
-      const setup = await settings.screening(contact);
-      if (mode === 'message_only') return forwardFailedLine(setup);
+      if (mode === 'message_only') return forwardFailedLine(await settings.screening(contact));
+      // Picked also when the runtime says it later: the conversation then finds this call's pick.
+      const setup =
+        contact === undefined || settings.answering === undefined
+          ? await settings.screening(contact)
+          : await settings.answering(contact);
       return deps.greet === false ? undefined : renderGreeting(setup.greeting, setup.receptionistName);
     },
     ...(recordingHooks === undefined ? {} : { recordingAnnouncement: () => recordingHooks.announcement() }),

@@ -1,0 +1,101 @@
+id: s30-yes-on-the-page
+epic: cardea-s30-calls-the-operator
+title: "What was said yes to is confirmed with a tap on the phone"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: ["s30-questions"]
+needs_first: []
+description: |
+  A page Questions shows what waits, and first what the operator said yes to in a call. Each item shows the words as heard, who asks, and what will happen. A tap by the signed-in person makes it count. Open questions can be answered there by typing, so a call is never the only way.
+acceptance_criteria:
+- "Given a yes to something with an effect, when the signed-in person taps Confirm, then the asker reads confirmed and authorises true, with the time."
+- "Given an API token, the operator token, MCP or the setup chat, when it tries to confirm, then it is refused."
+- "Given several, when Confirm all is pressed, then only those shown are confirmed, each with a record of its own, and items about money or sending are left out: each of them takes its own tap."
+- "Given a question changed or withdrawn after the yes, then the tap says so and does not confirm it."
+- "Given three days without a tap, then the yes has run out, and the asker and the page say so."
+- "Given an open question, when it is answered on the page, then it is as good as a tap, and the assistant does not ask it again."
+- "Given 'approve that change' in a call about a pending Cardea approval, then the assistant says that it waits on the page, and nothing is approved."
+- "Given text from an agent or from speech, then the page shows it as text."
+test_plan:
+- "Unit: the route refuses every caller but a signed-in browser of this origin."
+- "Unit: revision and time limit; two taps at once."
+- "Component tests and a browser walk at phone width, from the notice to the tap."
+- "Contract test: browser-access lists each operation the page calls."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/control/ui/person-route.ts
+    purpose: "Line 368 signedInPerson; line 380 no double decisions"
+  - path: apps/receptionist/src/control/ui/browser-operations.ts
+    purpose: "Line 21: the list of what a browser may call"
+  - path: apps/operator-ui/src/app/routes.tsx
+    purpose: "Line 56: sections; approvals sit under Home"
+  - path: apps/operator-ui/src/screens/Approvals.tsx
+    purpose: "How several approvals are shown and confirmed"
+  - path: apps/operator-ui/test/contract/browser-access.test.ts
+    purpose: "Each browser operation has a screen"
+files_to_modify:
+- file: apps/receptionist/src/control/ui/person-route.ts
+  change: "A route for confirming and for answering"
+- file: apps/receptionist/src/control/ui/browser-operations.ts
+  change: "operator.questions.list and .show"
+- file: apps/operator-ui/src/app/routes.tsx
+  change: "Questions under Home, with the waiting count"
+- file: apps/operator-ui/src/screens/Approvals.tsx
+  change: "The model for the page; the two lists stay apart"
+- file: apps/operator-ui/test/contract/browser-access.test.ts
+  change: "Extend"
+files_to_create:
+- "apps/operator-ui/src/screens/Questions.tsx"
+- "apps/receptionist/src/control/ui/operator-questions-route.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/control/ui/person-route.ts
+  snippet: |
+    if (caller?.kind === 'ui' && caller.scopes.includes('write') && isSameOrigin(request, policy)) return caller;
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; no private system named in the core."
+- concern: trust-boundary
+  action: "Speech, and text from agents and tools, stay data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live call; Cardea sends no usage data home."
+risks:
+- severity: medium
+  description: "Tapping becomes a habit and nobody reads."
+  mitigation: "The effect is the largest word on the item, and money and sending are never inside Confirm all."
+- severity: low
+  description: "Two lists, approvals and questions, confuse."
+  mitigation: "Both under Home, each with one sentence on what it is."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/design-discussion.md
+  relevant_excerpt: "Section 3.4; section 10 answers the review."

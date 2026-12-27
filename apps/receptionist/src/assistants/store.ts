@@ -14,6 +14,7 @@ import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import { DEFAULT_FACE, FACES, type Face, faceOptions } from './face.js';
+import { type Greetings, storedGreetings } from './greetings.js';
 import {
   type Assistant,
   type AssistantFrom,
@@ -311,6 +312,7 @@ export function removeAssistant(home: HomePath, slug: string): Promise<void> {
     }
     await store.run('delete from assistants where slug = ?', [slug]);
     await store.run('delete from assistant_faces where slug = ?', [slug]);
+    await store.run('delete from assistant_greetings where slug = ?', [slug]);
   });
 }
 
@@ -394,6 +396,49 @@ export function writeFace(home: HomePath, slug: string, face: Face, now = Date.n
       [slug, face, now],
     );
     return found;
+  });
+}
+
+/** The stored greetings of one assistant (PANT-3657) with its name; `greetings` is undefined when none are stored. */
+export function readGreetings(
+  home: HomePath,
+  slug: string,
+): Promise<{ assistant: Assistant | undefined; greetings: Greetings | undefined }> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve({ assistant: undefined, greetings: undefined });
+  return withRegistry(home, async (store) => ({
+    assistant: (await state(home, store)).assistants.find((a) => a.slug === slug),
+    greetings: await greetingsIn(store, slug),
+  }));
+}
+
+/** The greetings one assistant picks from as it answers, without reading who it is. */
+export function readGreetingList(home: HomePath, slug: string): Promise<Greetings | undefined> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(undefined);
+  return withRegistry(home, (store) => greetingsIn(store, slug));
+}
+
+async function greetingsIn(store: Store, slug: string): Promise<Greetings | undefined> {
+  const row = await store.get<{ greetings_json: string }>(
+    'select greetings_json from assistant_greetings where slug = ?',
+    [slug],
+  );
+  return row === undefined ? undefined : storedGreetings(row.greetings_json);
+}
+
+/** Stores the whole list of assistant `slug` (stored or derived); an empty one with every kind on takes it away. */
+export function writeGreetings(home: HomePath, slug: string, greetings: Greetings, now = Date.now()): Promise<void> {
+  return withRegistry(home, async (store) => {
+    if (!(await state(home, store)).assistants.some((a) => a.slug === slug))
+      throw new AssistantsError('unknown_assistant', `There is no assistant ${slug}.`);
+    if (greetings.lines.length === 0 && greetings.off.length === 0) {
+      await store.run('delete from assistant_greetings where slug = ?', [slug]);
+      return;
+    }
+    await store.run(
+      `insert into assistant_greetings (slug, greetings_json, updated_at) values (?, ?, ?)
+       on conflict (slug) do update set greetings_json = excluded.greetings_json, updated_at = excluded.updated_at`,
+      [slug, JSON.stringify(greetings), now],
+    );
   });
 }
 

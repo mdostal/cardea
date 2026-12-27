@@ -34,7 +34,9 @@ describe('which ended calls are missed', () => {
     expect(missedCall(ended({ outcome: 'message_taken', why: 'forward_failed', messageId: 'm-1' }))).toBe(false);
     expect(missedCall(ended({ outcome: 'ended', why: 'caller_hung_up', turns: 3 }))).toBe(false);
     expect(missedCall(ended({ outcome: 'ended', why: 'completed', turns: 0 }))).toBe(false);
-    expect(missedCall(ended({ outcome: 'ended', why: 'caller_hung_up', turns: 0 }, 'channel.meet-browser'))).toBe(false);
+    expect(missedCall(ended({ outcome: 'ended', why: 'caller_hung_up', turns: 0 }, 'channel.meet-browser'))).toBe(
+      false,
+    );
   });
 });
 

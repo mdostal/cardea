@@ -931,3 +931,18 @@ checks:
     evidence: null
     claims:
       - Retell
+  - id: operator-call-status
+    tickets: [PANT-3665]
+    where: docs/phone.md (Cardea calls you); apps/receptionist/test/operator-call/call.test.ts (fake Plivo only)
+    title: A real call from Cardea to the operator's own phone, with the code and a talk about the update
+    criterion: >-
+      On a real Plivo number, `node scripts/live-operator-call.mjs --place-the-call --log <service log>` passes in its
+      three cases. Answered: the fixed line is heard, the four keys are taken, the media stream opens on the outgoing
+      call, the update is heard and a question is answered. Not answered: the call ends as not_answered. Voicemail: no
+      word of the update is said. The record names the fields Plivo sent (RequestUUID, CallUUID, From, To, Digits)
+      and holds no number.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - calls you and tells you how the work goes

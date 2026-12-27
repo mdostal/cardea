@@ -13,6 +13,7 @@ import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
 import type { LiveMedia } from '../live-media/index.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
+import type { OperatorCallPort } from '../operator-call/leg.js';
 import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
 import type { ScreenGate } from '../screen/gate.js';
@@ -53,6 +54,8 @@ export interface LiveSide {
   handover?(slug: Slug): HandoverPush | undefined;
   /** A phone call stored as missed outside a conversation (PANT-3654): sends its `missed` push, `{kind, id}`. */
   missed?(slug: Slug, callId: string): void;
+  /** The calls Cardea places to the operator (PANT-3665); their answers arrive on the phone channel's routes. */
+  operatorCall?(): OperatorCallPort;
   /** The live pictures of this process's conversations, in memory (s20-camera-mirror). */
   readonly media?: LiveMedia;
 }
@@ -60,7 +63,10 @@ export interface LiveSide {
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover' | 'screen'>>;
 
 export function createLiveSide(
-  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'missed' | 'media'>,
+  deps: Pick<
+    LiveSide,
+    'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'missed' | 'media' | 'operatorCall'
+  >,
 ): LiveSide & {
   readonly services: LiveServices;
   /** The gate every step of the call screen asks before it runs (s24-listening-gate). */

@@ -156,6 +156,31 @@ it('greets and speaks every call of a mixed role as the assistant the call is re
       }
       // Both assistants answered some of the twelve callers.
       expect([...greeted].sort()).toEqual(['Ada', 'Bo']);
+
+      // PANT-3657: with greetings of their own, one caller hears another one each time, and it is the line the
+      // transcript of that call begins with.
+      for (const one of ['ada', 'bo'])
+        await ok([
+          ...['assistants', 'greetings', 'set', one, '--line', 'hello=Hi, {name} here.'],
+          ...['--line', 'hello=Hey, it is {name}.', '--line', 'asks_who=Who is calling?', '--line', 'extra:off=Off.'],
+        ]);
+      const openings: string[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        // The adapter speaks sentence by sentence.
+        const first = (await placeCall('14155551999'))
+          .slice(0, 2)
+          .map((line) => line.text)
+          .join(' ');
+        expect(first).toMatch(/^(Hi, (Ada|Bo) here\.|Hey, it is (Ada|Bo)\.) Who is calling\?$/);
+        expect(first).not.toBe(openings.at(-1));
+        openings.push(first);
+        const known = new Set(seen);
+        expect(await recorded()).toHaveLength(1);
+        const id = [...seen].find((one) => !known.has(one)) ?? '';
+        expect(await store.get('select text from call_turns where call_id = ? order by idx limit 1', [id])).toEqual({
+          text: first,
+        });
+      }
     } finally {
       await stores.closeAll();
       await system.close();

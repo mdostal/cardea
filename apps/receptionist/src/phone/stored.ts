@@ -141,6 +141,21 @@ async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>
 }
 
 /**
+ * Who gives a call its listener or its voice: the receptionist that answers, or, when it has none of its own, the
+ * one the number was set up with (PANT-3689). A number handed to another receptionist is still heard and spoken by
+ * what the operator chose for that number; without this the new one hears nothing and every call ends at once.
+ */
+export async function speechRoleOf(
+  runtime: Pick<HomeRuntime, 'choose'>,
+  slug: string,
+  account: string | undefined,
+  capability: 'stt' | 'tts',
+): Promise<string> {
+  if (account === undefined || account === slug || (await runtime.choose(slug, capability))) return slug;
+  return (await runtime.choose(account, capability)) ? account : slug;
+}
+
+/**
  * Who listens and who speaks on a phone call, for its usage record (PANT-2889). Twilio's carrier speech
  * does both on the carrier. On a Plivo line Google listens when `stt.google` is set (PANT-3672), otherwise
  * Deepgram through the channel; and the receptionist's
@@ -149,22 +164,25 @@ async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>
  * its voice per call. The LiveKit worker handles both speech directions itself.
  */
 export async function phoneSpeechAdapters(
-  deps: { slug: Slug; runtime: Pick<HomeRuntime, 'resolver'> },
+  deps: { slug: Slug; runtime: Pick<HomeRuntime, 'resolver' | 'choose'>; account?: Slug },
   channelId: string,
   runtimeId: string,
 ): Promise<SpeechAdapters> {
+  const { runtime, slug, account } = deps;
   if (channelId === PHONE_TWILIO_ID) return { stt: channelId, tts: channelId };
   if (runtimeId === LIVEKIT_RUNTIME_ID) return { stt: runtimeId, tts: runtimeId };
   let tts = channelId;
   let stt = channelId;
   try {
-    const voice = await deps.runtime.resolver.get(deps.slug, 'tts');
+    const voice = await runtime.resolver.get(await speechRoleOf(runtime, slug, account, 'tts'), 'tts');
     if (voice.ok && (voice.instance as TtsAdapter).formats.includes('wav')) tts = voice.adapterId;
   } catch {
     // The channel's own speech speaks then.
   }
   if (liveRuntimeKind(runtimeId) !== undefined) return { tts };
-  const ears = await deps.runtime.resolver.get(deps.slug, 'stt').catch(() => undefined);
+  const ears = await speechRoleOf(runtime, slug, account, 'stt')
+    .then((role) => runtime.resolver.get(role, 'stt'))
+    .catch(() => undefined);
   if (ears?.ok && ears.adapterId === googleStt.id) stt = googleStt.id;
   return { stt, tts };
 }
@@ -255,13 +273,16 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       channelId,
       runtimeId: speechRuntime.runtimeId,
       runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
+      // The carrier's first question picks the greeting (`answering` below), before the conversation begins.
+      answeredBefore: true,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode, contact) => {
         if (mode === 'message_only') return forwardFailedLine(await receptionist.screening(callOf(contact)));
         return raw || speech.greetingMode === 'welcome' ? line : undefined;
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
-      speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
+      speech: () =>
+        phoneSpeechAdapters({ slug, runtime, account: deps.line?.account }, channelId, speechRuntime.runtimeId),
       // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
       assistant: async () => {
         const line = await lineNow();
@@ -286,6 +307,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
         contactSalt: async () => receptionist.salt,
         screening: (contact) => receptionist.screening(callOf(contact)),
+        answering: (contact) => receptionist.answering({ contactId: contact.contactId }),
       },
       runtime: speechRuntime,
       recording: receptionist.recording,

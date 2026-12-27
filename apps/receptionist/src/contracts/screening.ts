@@ -199,6 +199,11 @@ export interface ScreeningConfig {
   questions: readonly { id: string; ask: string; required: boolean }[];
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
+  /**
+   * True when `greeting` was picked from the assistant's own list (PANT-3657). The character's note on how it greets
+   * is then left out of the rules: the greeting was said already, and a note about it invites a second one.
+   */
+  greetingPicked?: boolean;
   /** The operator's own answer to a sincere "are you a person?"; it always says that it is not one (PANT-3621). */
   personAnswer?: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };

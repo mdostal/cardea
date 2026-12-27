@@ -45,7 +45,18 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     settingsVersion: 1,
     settingsSchema,
     routes: [
-      ...['voice', 'menu', 'action', 'result', 'confirm', 'dial', 'outbound', 'screen'].map((pathSuffix) => ({
+      ...[
+        'voice',
+        'menu',
+        'action',
+        'result',
+        'confirm',
+        'dial',
+        'outbound',
+        'screen',
+        'operator',
+        'operator-code',
+      ].map((pathSuffix) => ({
         kind: 'http' as const,
         method: 'POST' as const,
         pathSuffix,
