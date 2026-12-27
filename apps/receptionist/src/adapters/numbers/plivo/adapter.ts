@@ -251,5 +251,11 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
       });
       await request(path, z.unknown(), { app_id: created.app_id });
     },
+    // Update an Account Phone Number takes `cnam_lookup` (`enabled` or `disabled`, US numbers only); the voice
+    // callbacks of the number then carry `cnam_lookup_result` (PANT-3641).
+    async nameLookup(numberId, on) {
+      if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
+      await request(`Number/${numberId}/`, z.unknown(), { cnam_lookup: on ? 'enabled' : 'disabled' });
+    },
   };
 }

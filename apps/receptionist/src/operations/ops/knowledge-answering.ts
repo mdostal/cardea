@@ -4,7 +4,7 @@
 // Every change is named in the approval before a person decides.
 
 import { accountRulesOf } from '../../answers/account-rules.js';
-import { ANSWER_SOURCES } from '../../answers/rules.js';
+import { ANSWER_SOURCES, DEFAULT_ANSWER_RULES } from '../../answers/rules.js';
 import { PERSONA_CAPS } from '../../settings/persona.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
@@ -23,6 +23,11 @@ export interface FactReader {
   /** Its type can answer questions at all. */
   canAnswer: boolean;
   answering: boolean;
+  /**
+   * The three switches answering needs (PANT-3557): whether answer rules that name a kind are written, the level and
+   * `may_respond`. Undefined when they cannot be read.
+   */
+  switches?: { rules: boolean; level: string; mayRespond: boolean };
   /** Why it cannot use the facts, in fixed words; undefined when it can. */
   whyNot?: string;
   /** The levels it is granted; undefined while it reads its own public facts only. */
@@ -49,6 +54,15 @@ export async function factReader({ home, services }: ApprovalCheck, slug: Slug):
     reads: levels?.includes(PUBLIC) === true,
     canAnswer: behaviourOf(document.type).knowledge !== 'none',
     answering: rules.ok && rules.answering,
+    ...(rules.ok
+      ? {
+          switches: {
+            rules: rules.answers !== null && rules.answers.sources.length > 0,
+            level: String(rules.level),
+            mayRespond: rules.may_respond === true,
+          },
+        }
+      : {}),
     ...(whyNot === undefined ? {} : { whyNot }),
     levels,
     playbook: document.persona?.playbook ?? '',
@@ -69,8 +83,27 @@ export function readerChanges(reader: FactReader, answering: boolean, name: stri
     ...(answering && !reader.answering
       ? [
           `Answering is switched on for ${name}: it answers questions from public facts, on calls, in meetings and in its connected channels.`,
+          ...switchChanges(reader, name),
         ]
       : []),
+  ];
+}
+
+const SOURCE_NAMES: Readonly<Record<string, string>> = { faq: 'FAQs', offer: 'offers', info: 'info' };
+const inWords = (items: readonly string[]): string =>
+  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
+/**
+ * Each switch that switching on answering changes, one line each (PANT-3557): a receptionist made by an older version
+ * may have public facts with no answer rules, the level basic and `may_respond` off, and the approval names all three.
+ */
+function switchChanges({ switches }: FactReader, name: string): string[] {
+  if (switches === undefined) return [];
+  const sources = inWords(DEFAULT_ANSWER_RULES.sources.map((source) => SOURCE_NAMES[source] ?? source));
+  return [
+    ...(switches.rules ? [] : [`Answer rules for ${name}: it answers from public ${sources}.`]),
+    ...(switches.level === 'responding' ? [] : [`Level for ${name}: ${switches.level} to responding.`]),
+    ...(switches.mayRespond ? [] : [`May respond for ${name}: off to on.`]),
   ];
 }
 

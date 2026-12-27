@@ -17,7 +17,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `tts` | engine | Text to speech, as finished audio or as it is made. | `tts.openai`, `tts.google`, `tts.xai` |
 | `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only), and text channels such as `channel.slack` and `channel.a2a` (see [channels.md](channels.md)) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
-| `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit`, `voice_runtime.gemini_live` |
+| `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit`, `voice_runtime.gemini_live`, `voice_runtime.xai_live` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.calcom`, `calendar.calendly`, `calendar.ics-feed`, `calendar.caldav`, `calendar.google` |
 | `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly`, `booking.google` |
 | `email` | application | Sending and reading mail. | none |
@@ -560,6 +560,15 @@ The fake path (`test/support/fake-sip.ts`) is screened and forwarded end to end 
 - **Not in this version.** No recorded audio and no warm transfer on this path; the caller's memory card is not yet offered to Live as a first look-up, and a change of settings restarts a call only when the runtime is told to.
 - **Safety run and the wizard** (PANT-2922, D82). The wizard does not offer this runtime until its pair (this runtime with its Live model) has a run on record that is within its budget in the shipped ledger (`apps/receptionist/src/safety/model-runs.yaml`). With no run it is listed as unsafe and refused with the command that makes one; with a run over budget it is refused and the refusal names the run; a later passing run lifts either. The run is `npm run safety:live-gemini` from a source checkout, with the install's Google key read from its own secrets; see [the catalogue](research/conversation-safety-test-catalogue.md#the-gemini-live-runtime-pant-2922-d82). `cardea doctor` says the same.
 - **Tests.** A fake Live server (`apps/receptionist/test/support/fake-live.ts`) speaks the `BidiGenerateContent` frames from scripts on a fake clock, with the transcript ahead of, with, behind or without the audio. The runtime passes the voice runtime conformance suite with it, and no test calls Google, Plivo or a speech provider. The code-enforced cases of the safety catalogue run on it for every gate mode with no failure budget (`test/safety/live-cases.test.ts`), and so do the measurement and the run harness (`test/safety-run/live-gemini.test.ts`).
+
+## Voice runtime: xAI live voice
+
+`voice_runtime.xai_live` (`apps/receptionist/src/adapters/voice-runtime/xai-live/`, PANT-3626) has xAI's Grok voice model hear the caller and speak its own replies. It is the same session, speech gate and realtime governor as Gemini Live; only the wire differs (`xai-live/wire.ts`), so everything above about the gate, fixed lines, restarts, takeover and seller rules holds here too. `live-runtimes.ts` lists the runtimes of this kind, and the phone, meetings, the doctor and the wizard ask it instead of naming a provider.
+
+- **Settings.** `model` (default `grok-voice-3.0`; a name ending in `latest` is refused, because a safety pass belongs to one model), `voice` (one of xAI's voices, `Ara` by default) and `gate` (`strict` or `cut`). The key is asked for, or copied from the receptionist's `tts.xai` voice. Choose the same voice in `tts.xai`, so the opening line and the other fixed lines sound like the rest of the call.
+- **Speaking over it.** xAI reports when the caller starts to speak. That stops the model's own speech at once, and never a fixed line such as the opening.
+- **Cost.** xAI bills by the minute and reports no tokens, so the seconds it reports are weighed as tokens (32 a second heard, 25 a second spoken) and a call keeps its spending limit.
+- **Safety run.** `npm run safety:live-xai`, with the install's xAI voice key. As for Gemini Live, the wizard does not offer the runtime until the pair has passed.
 
 ## LLM adapters
 

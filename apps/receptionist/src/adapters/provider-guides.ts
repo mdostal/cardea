@@ -5,7 +5,7 @@
 // guides beside their descriptors.
 import type { AdapterGuide, GuideFetch, GuideStep, GuideValue } from '@cardea/conversation';
 import { basic, probeKey } from './guide-probe.js';
-import { carrierPriceLine, deepgramPriceLine, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from './prices.js';
+import { carrierPriceLine, deepgramPriceLine, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd, XAI_LIVE_PRICE } from './prices.js';
 import { signUpStep } from './sign-up-links.js';
 
 const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
@@ -140,6 +140,8 @@ export function googleKeyGuide(field: string, cost?: string): AdapterGuide {
       ),
   };
 }
+
+export const xaiLiveCost = `About ${usd(XAI_LIVE_PRICE.minute)} a minute of call (typical price as of ${PRICES_AS_OF}), paid from credit you buy first. Billed by xAI, not Cardea.`;
 
 export const geminiLiveCost = `About ${usd(GEMINI_LIVE_PRICE.minute)} a minute of call, audio in and out, once past the free tier (typical price as of ${PRICES_AS_OF}). Billed by Google, not Cardea.`;
 

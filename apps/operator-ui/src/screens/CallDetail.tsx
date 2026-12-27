@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { NUMBER_CHECK_WORDS } from '../live/number-check';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
@@ -245,6 +246,8 @@ export function CallDetail({ id }: { id: string }) {
   // The name from the call itself, else from the message it left (an older service).
   const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
+  // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
+  const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
 
@@ -274,6 +277,11 @@ export function CallDetail({ id }: { id: string }) {
             source="party"
             truncated={caller.number.truncated}
           />
+        </section>
+      ) : null}
+      {listed?.text ? (
+        <section className="call-caller" aria-label="Listed as" data-listed-as="true">
+          <UntrustedText inline label="Listed as" text={listed.text} source="carrier" truncated={listed.truncated} />
         </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
@@ -380,6 +388,12 @@ export function CallDetail({ id }: { id: string }) {
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
+        {call.number_check ? (
+          <>
+            <dt>Caller number</dt>
+            <dd data-number-check={call.number_check}>{NUMBER_CHECK_WORDS[call.number_check]}</dd>
+          </>
+        ) : null}
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>

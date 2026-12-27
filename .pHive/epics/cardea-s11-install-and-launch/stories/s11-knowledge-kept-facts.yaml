@@ -1,0 +1,21 @@
+id: s11-knowledge-kept-facts
+epic: cardea-s11-install-and-launch
+title: "Knowledge switches answering on for facts already kept"
+status: done
+ticket: PANT-3557
+proof:
+- apps/operator-ui/test/screens/knowledge.test.tsx
+- apps/receptionist/test/knowledge/facts.test.ts
+depends_on:
+- s11-answers-from-shared
+- s8-knowledge-screen
+description: |
+  In the 0.1.0-dev.26 setup walk the Knowledge screen listed an older receptionist's approved public facts under
+  "Already heard" and offered no way to switch answering on. Facts that are public but that callers cannot hear yet are
+  now called kept, with a note that callers hear them once answering is on, and the screen offers one approval that
+  names each change it makes: the answer rules, the level and whether it may respond. Split from PANT-3553, which
+  delivers the Settings half.
+acceptance_criteria:
+- "On a receptionist whose answering is off, Knowledge offers one approval that names each change: answer rules, level, may respond (knowledge.test.tsx)."
+- "Public facts that callers cannot hear yet are not labelled \"Already heard\"; the screen says they are kept until answering is on (knowledge.test.tsx)."
+- "An older receptionist with public facts, no answer rules and level basic is covered end to end, and a shared fact is heard once answering is on (knowledge.test.tsx, facts.test.ts)."

@@ -1,9 +1,9 @@
 // Held booking requests (PANT-3416): a time the assistant offered and the person picked, waiting for the
-// operator's yes. They show as a count on Home in the menu, on Home and under Approvals, so nobody misses one.
+// operator's yes. They count in `useWaiting` (app/waiting.tsx), shown on Home in the menu, on Home and in Conversations.
 // Both read `booking.list` for the selected receptionist and follow each other through one window event.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BookingRow, Untrusted } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { MAX_PAGE } from '../records/text';
 
 /** Sent after a booking is approved, turned down or created anywhere in the app, so every count follows. */
@@ -118,18 +118,4 @@ export function useHeldRequests(slug: string | null | undefined): HeldRequests {
     (booking) => booking.state === 'booked' && Date.parse(booking.slot_start) > Date.now(),
   ).length;
   return { held, ahead, untrusted: state?.untrusted ?? {}, loaded: state !== null, reload };
-}
-
-/** The count on Home in the menu; nothing when no request waits. */
-export function MeetingsBadge() {
-  const { slug } = useSelection();
-  const { held } = useHeldRequests(slug);
-  if (held.length === 0) return null;
-  const label = held.length === 1 ? '1 booking waits for your yes' : `${held.length} bookings wait for your yes`;
-  return (
-    <span className="badge nav-badge warn" data-testid="meetings-badge" title={label}>
-      <span aria-hidden="true">{held.length}</span>
-      <span className="visually-hidden">{label}</span>
-    </span>
-  );
 }

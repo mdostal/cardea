@@ -15,6 +15,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Speak instead of typing in the setup chat and on the Talk page's typed line: a Speak button writes your words into the box, to change before you send them. It uses the speech-to-text you set up for voice, and no sound is kept (not proven live).
 - Before the first call, the Talk page asks what your company does when the assistant knows nothing yet. Say it or type it; once you approve the words, it answers callers' questions about the company from them.
 - Tell it about your company on the Knowledge page: it reads your website, you check each fact, answer what is missing, and approve once.
+- An assistant made by an older version keeps the facts you shared but does not answer from them yet. The Knowledge page says so instead of calling them heard, and offers one approval that names each change it makes: the answer rules, the level and whether it may respond.
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 

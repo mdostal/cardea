@@ -34,6 +34,7 @@
     "safety:live-referral": "vitest run --project application test/safety-run/referral-live.test.ts",
     "safety:live-companion": "vitest run --project application test/safety-run/live-companion.test.ts",
     "safety:live-gemini": "vitest run --maxWorkers=2 --project application test/safety/live-cases.test.ts && vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
+    "safety:live-xai": "vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",

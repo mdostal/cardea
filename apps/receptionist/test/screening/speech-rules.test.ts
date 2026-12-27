@@ -39,7 +39,10 @@ describe('the rules a Live session is set up with', () => {
     expect(speech.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${SPEECH_RULES_SUFFIX}`);
     expect(speech.split('\n')).toHaveLength(text.split('\n').length);
     const changed = text.split('\n').filter((line, i) => line !== speech.split('\n')[i]);
-    expect(changed.every((line) => line.startsWith('Rules version') || JSONISH.test(line))).toBe(true);
+    // One line more: a live voice greets in its own language first (PANT-3640).
+    const own = changed.filter((line) => !line.startsWith('Rules version') && !JSONISH.test(line));
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatch(/^Speak one language for the whole conversation/);
   });
 
   it('leaves a text with no JSON answer rule as it is', () => {

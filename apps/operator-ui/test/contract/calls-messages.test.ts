@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { untrustedPaths } from '../../../receptionist/src/control/untrusted.ts';
 import INDEX from '../../../receptionist/src/operations/index.ts?raw';
+import { BOOKING_OPERATIONS, bookingListOperation } from '../../../receptionist/src/operations/ops/booking.ts';
 import {
   callsCompareOperation,
   callsListOperation,
@@ -58,7 +59,7 @@ const SCREEN_OPERATIONS = {
   messagesShowOperation,
   messagesMarkReadOperation,
 };
-const operations = createOperationRegistry(Object.values(SCREEN_OPERATIONS));
+const operations = createOperationRegistry([...Object.values(SCREEN_OPERATIONS), bookingListOperation]);
 
 /** The operations these screens call. `calls.events` is checked only once the server registers it. */
 const USED = [
@@ -71,6 +72,7 @@ const USED = [
   'messages.list',
   'messages.show',
   'messages.mark_read',
+  'booking.list',
 ] as const;
 const PENDING = ['calls.events'] as const;
 
@@ -148,6 +150,7 @@ function recordingHandlers(log: Exchange[]): Handlers {
         ),
       ),
     'calls.list': () => done({ calls: ROWS }),
+    'booking.list': () => done({ bookings: [], cannot_book: null }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
     'calls.reviews': () => done({ reviews: [] }),
     'calls.score': () => done({ call_id: 'c-0001', score: null, review: null, other_notes: null }),
@@ -245,6 +248,10 @@ describe('UI.67 calls and messages contract', () => {
     const listed = INDEX.slice(INDEX.indexOf('ALL_OPERATIONS'));
     for (const id of Object.keys(SCREEN_OPERATIONS))
       expect(listed, `${id} is in the registry index`).toContain(`  ${id},`);
+    // `booking.list`, read for the count of what waits at the top of Conversations (PANT-3615), is listed through
+    // its group.
+    expect(listed, 'BOOKING_OPERATIONS is in the registry index').toContain('  ...BOOKING_OPERATIONS,');
+    expect(BOOKING_OPERATIONS).toContain(bookingListOperation);
 
     const log = await exercise();
     expect(new Set(log.map((e) => e.name))).toEqual(new Set(USED));

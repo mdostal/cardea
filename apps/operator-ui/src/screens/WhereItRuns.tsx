@@ -310,7 +310,7 @@ function Choose() {
         Rough ranges from the providers' public price pages, checked 2026-12-25. Cardea reads the live price when it
         quotes and again before it orders, and stops if it changed. Phone calls fit in 2 GB; each meeting in a browser
         needs about 1.3 GB more. The model, the voice and the phone number are billed to your own keys wherever Cardea
-        runs: see <Link href={VOICES_PATH}>Voices and models</Link>.
+        runs: see <Link href={VOICES_PATH}>How it runs</Link>.
       </p>
     </Step>
   );

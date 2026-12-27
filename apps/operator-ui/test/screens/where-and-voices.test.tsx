@@ -1,9 +1,9 @@
-// PANT-3529: Settings, "Where it runs" and "Voices and models". The buttons call the operations the browser may use;
+// PANT-3529: Settings, "Where it runs" and "How it runs". The buttons call the operations the browser may use;
 // a move, an update or a backup only asks, and the approval is given at the terminal.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { IN_USE, TIME_MODEL, VoicesAndModels } from '../../src/screens/VoicesAndModels';
+import { IN_USE, PLANNED, TIME_MODEL, VoicesAndModels } from '../../src/screens/VoicesAndModels';
 import { ASK_MOVE, START_AT_BOOT, WHERE_TITLE, WhereItRuns } from '../../src/screens/WhereItRuns';
 import { WAITING } from '../../src/wizard/Review';
 import { fakeServices } from '../support/render';
@@ -56,7 +56,7 @@ describe('Where it runs', () => {
   });
 });
 
-describe('Voices and models', () => {
+describe('How it runs', () => {
   it('marks the choice in use, times a local model and offers a sample', async () => {
     const user = userEvent.setup();
     const { client, seen } = clientOver({
@@ -80,7 +80,11 @@ describe('Voices and models', () => {
       'character.voices': () => ok({ provider: null, voices: [], providers: [] }),
     });
     const { container } = renderScreen(<VoicesAndModels slug={SLUG} />, { services: fakeServices({ client }) });
-    await screen.findByText(new RegExp(IN_USE));
+    const model = await screen.findByRole('rowheader', { name: /A model on your own computer/ });
+    await waitFor(() => expect(model.textContent).toContain(IN_USE));
+    // Who runs the call: Cardea does; the others are named as planned (PANT-3629).
+    expect(screen.getByRole('rowheader', { name: /^Cardea/ }).textContent).toContain(IN_USE);
+    expect(screen.getAllByText(PLANNED)).toHaveLength(3);
     expect(screen.getByRole('rowheader', { name: /A model on your own computer/ }).textContent).toContain(IN_USE);
     // Every choice says what it costs and who hears it.
     expect(container.querySelectorAll('td[data-label]').length).toBeGreaterThan(0);

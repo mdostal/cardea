@@ -55,7 +55,7 @@ const PLACES: readonly Place[] = [
       [BOOKINGS_PATH, 'Bookings', 'ask me first book at once points'],
       [THINKING_PATH, 'How it thinks', 'model quick deep'],
       [CONNECTIONS_PATH, 'Connections', 'phone calendar model email slack'],
-      [VOICES_PATH, 'Voices and models', 'speech cost speed'],
+      [VOICES_PATH, 'How it runs', 'voices models speech cost speed'],
       [WHERE_PATH, 'Where it runs', 'server host backup update address'],
       [SHARE_PATH, 'Improve for others', 'share'],
       [EVERY_PATH, 'Every setting', 'advanced raw technical'],

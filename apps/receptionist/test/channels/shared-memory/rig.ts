@@ -301,6 +301,8 @@ export async function sharedMemoryRig(
         number?: string;
         assurance?: ContactRef['assurance'];
         channelSessionRef?: string;
+        /** The name the phone company lists for the number (CNAM, PANT-3641), as the phone channel reads it. */
+        listedName?: string;
         resolveContact?: (contactId: string) => string | Promise<string>;
       } = {},
     ) {
@@ -316,6 +318,7 @@ export async function sharedMemoryRig(
       const conversation = await noting(name, 'phone', rt.phone.host).begin({
         channelSessionRef,
         contact,
+        ...(opts.listedName === undefined ? {} : { listedName: opts.listedName }),
       });
       const say = async (text: string): Promise<string> => {
         let said = '';

@@ -33,6 +33,7 @@ import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/ru
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { LOCAL_SPEECH } from '../adapters/voice-runtime/livekit/speech-server.js';
+import { XAI_LIVE_REUSE_FIELD, XAI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/xai-live/descriptor.js';
 
 /** The answers key of the key an OpenAI model was given. */
 const OPENAI_MODEL_KEY = `llm.openai.${LLM_KEY_SECRET}`;
@@ -136,6 +137,13 @@ const geminiLive: AdapterAnswers = ({ [GEMINI_LIVE_REUSE_FIELD]: reuse, ...own }
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
 });
 
+/** xAI's live voice asks whether to copy the xAI voice's key. */
+const xaiLive: AdapterAnswers = ({ [XAI_LIVE_REUSE_FIELD]: reuse, ...own }) => ({
+  ok: true,
+  settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
+  ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: `${TTS_XAI_ID}.${LLM_KEY_SECRET}` }] } : {}),
+});
+
 const embeddings =
   (providerId: EmbeddingsProviderId): AdapterAnswers =>
   (own) => {
@@ -237,6 +245,7 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,
+  [XAI_LIVE_RUNTIME_ID]: xaiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
   [TTS_XAI_ID]: (settings) => ({ ok: true, settings }),

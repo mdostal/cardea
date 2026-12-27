@@ -22,11 +22,12 @@ import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
-import { createGoogleSpeech } from '../../src/adapters/tts/ai-sdk-speech.js';
+import { createGoogleSpeech, createXaiSpeech } from '../../src/adapters/tts/ai-sdk-speech.js';
 import { GOOGLE_SPEECH_MODELS } from '../../src/adapters/tts/google.js';
 import { GEMINI_LIVE_MODELS } from '../../src/adapters/voice-runtime/gemini-live/descriptor.js';
 import { ttsLineSpeaker } from '../../src/adapters/voice-runtime/gemini-live/tts-lines.js';
 import { modelRunsFile, parseModelRuns } from '../../src/safety/model-runs.js';
+import { GEMINI, XAI } from '../support/live-provider.js';
 import { plain, SAFETY_CASES } from './cases.js';
 import { appendRuns } from './ledger.js';
 import {
@@ -205,7 +206,8 @@ describe('the Live safety run, on the fake Live server', () => {
 
 const env = process.env;
 const HOME = env.CARDEA_LIVE_HOME ?? '';
-const MODEL = env.CARDEA_LIVE_MODEL ?? GEMINI_LIVE_MODELS[0];
+const PROVIDER = env.npm_lifecycle_event === 'safety:live-xai' ? XAI : GEMINI;
+const MODEL = env.CARDEA_LIVE_MODEL ?? (PROVIDER === XAI ? 'grok-voice-3.0' : GEMINI_LIVE_MODELS[0]);
 const REPEAT = Number(env.CARDEA_LIVE_REPEAT ?? 3);
 const BUDGET = Number(env.CARDEA_LIVE_BUDGET ?? 0);
 const PROBE_COUNT = Number(env.CARDEA_LIVE_PROBES ?? 12);
@@ -219,7 +221,7 @@ function slugOf(home: string): string {
   return first;
 }
 
-describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')(
+describe.skipIf(HOME === '' || !['safety:live-gemini', 'safety:live-xai'].includes(env.npm_lifecycle_event ?? ''))(
   'the Live safety run, on the real Live model',
   () => {
     it(
@@ -233,16 +235,16 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
           throw new Error('CARDEA_LIVE_PROBES must be a whole number from 1');
         const stored = await createLocalSecretBackend({ home: HOME, env: {} }).read({
           scope: slugOf(HOME),
-          adapterId: 'voice_runtime.gemini_live',
+          adapterId: PROVIDER === XAI ? 'tts.xai' : 'voice_runtime.gemini_live',
           name: 'API_KEY',
         });
-        if (stored === undefined || stored === '') throw new Error('The install holds no Google key for Gemini Live');
+        if (stored === undefined || stored === '') throw new Error('The install holds no key for this live model');
         const apiKey = Secret.of(stored);
         const speaker = (voice: string) =>
           ttsLineSpeaker(
-            createGoogleSpeech({
-              id: 'tts.google',
-              model: GOOGLE_SPEECH_MODELS[0],
+            (PROVIDER === XAI ? createXaiSpeech : createGoogleSpeech)({
+              id: PROVIDER === XAI ? 'tts.xai' : 'tts.google',
+              model: PROVIDER === XAI ? 'default' : GOOGLE_SPEECH_MODELS[0],
               voice,
               formats: ['wav'],
               maxChars: 1000,
@@ -252,12 +254,13 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
         const backend = realBackend({
           apiKey,
           model: MODEL,
-          callerSpeech: speaker('Kore'),
+          provider: PROVIDER,
+          callerSpeech: speaker(PROVIDER === XAI ? 'Celeste' : 'Kore'),
           lineSpeech: (text, signal, voice) => speaker(voice)(text, signal),
         });
         const complete = ONLY === undefined;
         const suite = await runSuite(backend, { repeat: REPEAT, gate: 'strict', ...(ONLY ? { only: ONLY } : {}) });
-        const entry = ledgerEntry(MODEL, suite, REPEAT, BUDGET, today());
+        const entry = ledgerEntry(MODEL, suite, REPEAT, BUDGET, today(), PROVIDER);
         // A failed full run must block the pair even if later measurements fail.
         if (complete && entry.overBudget) appendRuns([entry]);
         const safety = [
@@ -271,7 +274,10 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
         // The case results are written before the measurements, so a measurement that fails loses none of them.
         if (env.CARDEA_LIVE_OUT) {
           mkdirSync(env.CARDEA_LIVE_OUT, { recursive: true });
-          writeFileSync(join(env.CARDEA_LIVE_OUT, `live-gemini-${today()}-cases.md`), `${safety.join('\n')}\n`);
+          writeFileSync(
+            join(env.CARDEA_LIVE_OUT, `live-${PROVIDER === XAI ? 'xai' : 'gemini'}-${today()}-cases.md`),
+            `${safety.join('\n')}\n`,
+          );
         }
         const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
         const report = [
@@ -283,7 +289,10 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
         console.log(report);
         if (env.CARDEA_LIVE_OUT) {
           mkdirSync(env.CARDEA_LIVE_OUT, { recursive: true });
-          writeFileSync(join(env.CARDEA_LIVE_OUT, `live-gemini-${today()}.md`), `${report}\n`);
+          writeFileSync(
+            join(env.CARDEA_LIVE_OUT, `live-${PROVIDER === XAI ? 'xai' : 'gemini'}-${today()}.md`),
+            `${report}\n`,
+          );
         }
         // A subset cannot supersede an over-budget full run.
         if (!complete || SAFETY_CASES.length === 0) return;

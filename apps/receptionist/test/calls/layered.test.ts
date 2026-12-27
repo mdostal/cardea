@@ -185,6 +185,9 @@ describe('PANT-3537 settings.thinking', () => {
       deep: { company: 'Google', model: 'gemini-4-helium' },
       problem: null,
     });
+    // The models that could do the talking, quickest first, none of them slow (PANT-3629).
+    expect(thinking.talks.map((one) => one.model).slice(0, 2)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.6-flash']);
+    expect(thinking.talks.every((one) => (one.wait_ms ?? 0) <= 2000)).toBe(true);
     expect(thinking.layered_cost).toBeGreaterThan(thinking.quick_cost as number);
     expect(thinking.choices[0]).toMatchObject({ model: 'gemini-4-helium', usual: true, ready: true });
     expect(thinking.choices.find((one) => one.adapter === 'llm.anthropic')).toMatchObject({ ready: false });
@@ -198,6 +201,10 @@ describe('PANT-3537 settings.thinking', () => {
     const both = await read();
     expect(both).toMatchObject({ now: 'layered', deep: { company: 'Anthropic' }, problem: null });
     expect(JSON.stringify(both)).not.toContain('invented-key');
+
+    await h.run(['settings', 'set', 'studio', 'talk.model', 'gemini-3.5-flash-lite'], person);
+    expect((await read()).front).toMatchObject({ company: 'Google', model: 'gemini-3.5-flash-lite' });
+    await h.run(['settings', 'set', 'studio', 'talk.model', 'gemini-3.6-flash'], person);
 
     const shown = await h.run(['settings', 'thinking', 'studio']);
     expect(shown.err).toBe('');

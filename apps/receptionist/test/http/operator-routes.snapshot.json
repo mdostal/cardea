@@ -236,6 +236,7 @@
   { "method": "POST", "url": "/api/v1/operations/numbers.existing.retire" },
   { "method": "POST", "url": "/api/v1/operations/numbers.existing.verify" },
   { "method": "POST", "url": "/api/v1/operations/numbers.list" },
+  { "method": "POST", "url": "/api/v1/operations/numbers.name_lookup" },
   { "method": "POST", "url": "/api/v1/operations/numbers.release" },
   { "method": "POST", "url": "/api/v1/operations/numbers.search" },
   { "method": "POST", "url": "/api/v1/operations/operator_address.get" },

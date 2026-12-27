@@ -21,9 +21,9 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
-import { GEMINI_LIVE_MODELS } from '../../adapters/voice-runtime/gemini-live/descriptor.js';
+import { liveRuntimeKind } from '../../adapters/voice-runtime/live-runtimes.js';
 import { EMBEDDINGS_CAPABILITY } from '../../contracts/embeddings.js';
-import { GEMINI_LIVE_RUNTIME, unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
+import { unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
@@ -253,9 +253,10 @@ export function safetyRunConflict(llm: string, answers: Answers): string | undef
  * pair with its own model (the `model` answer of the adapter, else its default) is missing or over budget.
  */
 export function runtimeRunConflict(adapter: string, answers: Answers): string | undefined {
-  if (adapter !== GEMINI_LIVE_RUNTIME) return undefined;
+  const kind = liveRuntimeKind(adapter);
+  if (kind === undefined) return undefined;
   const given = ownAnswers(adapter, answers).model;
-  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : GEMINI_LIVE_MODELS[0];
+  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : kind.defaultModel;
   return unsafeRuntimeReason(adapter, model);
 }
 

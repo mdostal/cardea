@@ -323,6 +323,52 @@ it('facts shared without answering are put to use later by one approval (PANT-35
   expect(await heard(SLUG)).toHaveLength(1);
 });
 
+/** A receptionist made by an older version: no answer rules, the level basic and `may_respond` off. */
+async function older(slug: string) {
+  const file = await openReceptionistFile(h.home, toSlug(slug));
+  try {
+    await file.store.transaction(async (tx) => {
+      const { document } = await readSettings(tx);
+      const { answers: _, ...rules } = document.response_rules as Record<string, unknown>;
+      await writeSettings(tx, {
+        ...document,
+        level: 'basic',
+        response_rules: { ...rules, may_respond: false },
+      } as never);
+    });
+  } finally {
+    await file.close();
+  }
+}
+
+it('an older receptionist with public facts is asked once to answer, each switch named (PANT-3557)', async () => {
+  h = await calendarHome();
+  await call('knowledge.facts.add', { group: 'company', title: 'Parking', body: 'Behind the shop.' });
+  const first = await call(
+    'knowledge.facts.share',
+    { list: (await list()).data.list, others: [], answering: false },
+    202,
+  );
+  await approveAt(first.pending_approval.id);
+  await older(SLUG);
+  // The list names the receptionist by its slug and the approval by its name; each switch reads the same.
+  const switches = [
+    ['Answer rules', 'it answers from public FAQs, offers and info.'],
+    ['Level', 'basic to responding.'],
+    ['May respond', 'off to on.'],
+  ];
+  const lines = switches.map(([what, change]) => `${what} for ${SLUG}: ${change}`);
+  const own = (await list()).data.receptionists[0];
+  expect(own).toMatchObject({ slug: SLUG, answering: false });
+  expect(own.changes_answering).toEqual(expect.arrayContaining(lines));
+
+  const asked = await call('knowledge.facts.share', { list: 'shared', others: [], answering: true }, 202);
+  const shown = await approveAt(asked.pending_approval.id);
+  for (const [what, change] of switches) expect(shown).toContain(`${what} for Example Studio: ${change}`);
+  expect((await list()).data.receptionists[0]).toMatchObject({ slug: SLUG, answering: true, changes_answering: [] });
+  expect(await settings(SLUG)).toMatchObject({ level: 'responding', response_rules: { may_respond: true } });
+});
+
 it('a drafted list that was replaced is outdated too, and approving one switches on whatever answering needs', async () => {
   h = await calendarHome();
   expect((await h.run(['settings', 'set', SLUG, 'type', 'incoming-calls'], { confirm: true })).err).toBe('');

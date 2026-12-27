@@ -100,6 +100,12 @@ export interface NumbersAdapter {
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;
   list(): Promise<OwnedNumber[]>;
   bind(numberId: string, b: { voiceUrl: string; statusUrl?: string }): Promise<void>;
+  /**
+   * Turns the carrier's lookup of the registered caller name (CNAM, PANT-3641) on or off for one number. The carrier
+   * bills every inbound call while it is on, whether or not a name is found, and looks up US numbers only. Absent
+   * when the carrier offers no way to do it through its API.
+   */
+  nameLookup?(numberId: string, on: boolean): Promise<void>;
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   type GeminiLiveRuntime,
   wsConnect,
 } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
+import type { LiveConnect } from '../../src/adapters/voice-runtime/gemini-live/session.js';
 import { createLiveWire } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
 import type { AnswersProvider } from '../../src/answers/provider.js';
 import { createConversationHost, hostScriptedLines } from '../../src/channels/host.js';
@@ -37,6 +38,7 @@ import {
   type VoiceBook,
 } from './fake-live.js';
 import { settle } from './fake-relay.js';
+import { GEMINI, type LiveProvider } from './live-provider.js';
 import { fakeClock } from './scripted-conversation.js';
 
 /** A sentinel secret: not a real key shape, so the personal-data scan passes. */
@@ -61,7 +63,15 @@ export interface SafetyRigOptions {
    */
   /** Told of every frame between the runtime and Live, with the time: `in` came from Live, `out` went to it. */
   onFrame?: (direction: 'in' | 'out', at: number, text: string) => void;
-  real?: { apiKey: string; model: string; voice?: string; speak(text: string): Promise<Buffer> };
+  real?: {
+    apiKey: string;
+    model: string;
+    voice?: string;
+    speak(text: string): Promise<Buffer>;
+    provider?: LiveProvider;
+  };
+  /** Another provider's model, played by the test on its own socket, on the fake clock. */
+  played?: { provider: LiveProvider; connect: LiveConnect };
 }
 
 /** What the caller said and heard, in order, with the time each line was noted. */
@@ -198,33 +208,40 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     }, ms);
   };
   let sendText: ((text: string) => void) | undefined;
+  const provider = opts.real?.provider ?? opts.played?.provider ?? GEMINI;
+  let typed = 0;
+  const typedFrames = (await provider.wire({ apiKey: 'frames-only', model: 'frames-only' })).typed;
   const runtime = createGeminiLiveRuntime({
     clock: time.clock as Clock,
     timers: time.timers,
     voice: opts.real?.voice ?? 'Puck',
     gate: opts.gate ?? 'strict',
     wire: () =>
-      createLiveWire(
-        opts.real
-          ? { apiKey: opts.real.apiKey, model: opts.real.model }
-          : { apiKey: 'fake-key-not-real', model: 'fake-live-model', baseURL: 'http://fake-live.invalid/v1beta' },
-      ),
+      opts.real || opts.played
+        ? provider.wire({ apiKey: opts.real?.apiKey ?? 'fake-key-not-real', model: opts.real?.model ?? 'played' })
+        : createLiveWire({
+            apiKey: 'fake-key-not-real',
+            model: 'fake-live-model',
+            baseURL: 'http://fake-live.invalid/v1beta',
+          }),
     connect: (url, headers) => {
-      const socket = (opts.real ? wsConnect : fake.connect)(url, headers);
+      const socket = (opts.real ? wsConnect : (opts.played?.connect ?? fake.connect))(url, headers);
       const seen = opts.onFrame;
       sendText = undefined;
       return {
         onMessage: (cb) =>
           socket.onMessage((text) => {
             seen?.('in', time.clock.now(), text);
-            if ('setupComplete' in JSON.parse(text)) {
+            if (text.includes(provider.ready)) {
               sendText = (line) => {
                 // Text has no audio transcription. Give the governor the same party turn
                 // locally, through the regular input parser, without sending it twice.
-                cb(JSON.stringify({ serverContent: { inputTranscription: { text: line, finished: true } } }));
-                const frame = JSON.stringify({ realtimeInput: { text: line } });
-                seen?.('out', time.clock.now(), frame);
-                socket.send(frame);
+                cb(provider.heard(line, ++typed));
+                const frames = typedFrames(line) ?? [];
+                for (const frame of typeof frames === 'string' ? [frames] : frames) {
+                  seen?.('out', time.clock.now(), frame);
+                  socket.send(frame);
+                }
               };
             }
             cb(text);
