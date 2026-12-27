@@ -81,6 +81,8 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
 export function meetingPurposeLine(names: MeetingNames, asks: boolean, stance: Stance = 'meeting'): string {
+  // Just take notes (PANT-3660): the announcement said who it is and that it takes notes, and that is all it says.
+  if (stance === 'notes') return '';
   const { extra, question } = names.greeting ?? {};
   if (extra !== undefined || question !== undefined) {
     // The picked question takes the place of the usual one; everything else about the purpose stays as it is.
@@ -130,7 +132,10 @@ function purposeLine(
   return `${here}${sounds}. ${why} ${asks ? ask : quiet}`;
 }
 
-/** The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. */
+/**
+ * The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. Taking notes only,
+ * the announcement alone.
+ */
 export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
   return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`.trim();
 }
