@@ -68,6 +68,8 @@ const DESCRIPTOR_FIELDS = new Set([
   'create',
   // A speech adapter's documented voices (PANT-2918, adapters/tts/voices.ts).
   'voices',
+  // A speech provider's list of the account's own voices (PANT-3533, adapters/tts/voices.ts).
+  'accountVoices',
   // How to get the provider's keys, step by step, with a live check (PANT-3360, wizard-types.ts).
   'guide',
   'usdPerMinute',
