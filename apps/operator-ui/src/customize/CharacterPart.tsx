@@ -79,8 +79,8 @@ const messageOf = (error: unknown) =>
   error instanceof OperationError ? error.message : 'That did not work. Try again.';
 
 const BRING_IN = {
-  title: 'Bring this character in?',
-  detail: 'It joins the characters on this install. No caller sees it until you save.',
+  title: 'Bring this face in?',
+  detail: 'It joins the faces on this install. No caller sees it until you save.',
   action: 'Bring it in',
 } as const;
 
@@ -181,17 +181,17 @@ export function CharacterPart({
   return (
     <Fold
       part="character"
-      title="Character"
+      title="Face"
       now={library?.find((one) => one.id === character)?.name ?? (character ? undefined : 'none')}
     >
       <section className="custom-part" aria-labelledby="character-title">
         <header>
-          <h2 id="character-title">Character</h2>
-          <p className="muted">Its face on this page and on a meeting's camera. It works just as well with none.</p>
+          <h2 id="character-title">Face</h2>
+          <p className="muted">How it looks on this page and on a meeting's camera. It works just as well with none.</p>
         </header>
-        {!library ? <Loading what="characters" /> : null}
+        {!library ? <Loading what="faces" /> : null}
         <ul className="custom-characters">
-          {card('none', '', 'No character', 'Only the voice', <Initial name={name} />)}
+          {card('none', '', 'No face', 'Only the voice', <Initial name={name} />)}
           {library?.map((one) =>
             card(
               one.id,
@@ -247,20 +247,20 @@ export function CharacterPart({
         {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
         {open === 'flayr' ? (
           <div className="custom-open">
-            {flayr === undefined && !problem ? <Loading what="your Flayr characters" /> : null}
+            {flayr === undefined && !problem ? <Loading what="your Flayr faces" /> : null}
             {flayr === 'unlinked' ? (
               <>
                 <FlayrAccount />
                 <Button variant="quiet" onClick={() => void seeFlayr()}>
-                  I linked it, show my characters
+                  I linked it, show my faces
                 </Button>
               </>
             ) : null}
             {Array.isArray(flayr) ? (
               flayr.length === 0 ? (
-                <p>This Flayr account has no characters yet.</p>
+                <p>This Flayr account has no faces yet.</p>
               ) : (
-                <ul className="custom-characters" aria-label="Your Flayr characters">
+                <ul className="custom-characters" aria-label="Your Flayr faces">
                   {flayr.map((one) => (
                     <li key={one.id}>
                       <button
@@ -311,7 +311,7 @@ export function CharacterPart({
             {asked ? (
               <ApproveHere
                 id={asked}
-                label="character folder"
+                label="face folder"
                 onApproved={(data) => {
                   setAsked(null);
                   setOpen(null);

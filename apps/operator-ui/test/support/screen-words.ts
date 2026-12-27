@@ -11,7 +11,8 @@ export interface ScreenText {
   text: string;
 }
 
-const isKey = (text: string) => !/\s/.test(text.trim()) && (/^[a-z]/.test(text.trim()) || /[./_:\\-]/.test(text));
+const isKey = (text: string) =>
+  !/\s/.test(text.trim()) && (/^[a-z]/.test(text.trim()) || /[./_\\-]|:(?!$)/.test(text.trim()));
 
 function textsOf(file: string, source: string): ScreenText[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -48,3 +49,17 @@ export function screenTexts(root: string): ScreenText[] {
 
 /** "Persona" and "character" said of a part of an assistant: the screens say "manner" and "face" (s27-words). */
 export const OLD_WORDS = /\b(personas?|characters?)\b/i;
+
+/**
+ * A template that builds a path, a lookup or a key, not a sentence: `/characters/${id}`, `characters[${i}].name`,
+ * `${slug}-character`, `persona:${id}`. Its pieces are joined with " … " where the values go.
+ */
+export const builtKey = (text: string) =>
+  /^(… )?\//.test(text) || /\[ … \]/.test(text) || /^… -\w+$/.test(text) || /^[a-z]+: …$/.test(text);
+
+/** "Characters" that counts the length of a text ("500 characters at most") is about letters, not an assistant. */
+export const lengthCount = (text: string) => text.replace(/(\d+|…) characters\b/gi, '');
+
+/** The screen texts that still call a part of an assistant a persona or a character. */
+export const oldWordsOn = (texts: readonly ScreenText[]) =>
+  texts.filter((one) => !builtKey(one.text) && OLD_WORDS.test(lengthCount(one.text)));

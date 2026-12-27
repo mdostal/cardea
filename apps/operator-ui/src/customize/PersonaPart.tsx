@@ -94,16 +94,16 @@ export function PersonaPart({
   const shown = short ? starters.filter((one) => one.id === picked?.id || others?.includes(one)) : starters;
   const blank = !draft.tone.trim() && !draft.bio.trim();
   return (
-    <Fold part="persona" title="Persona" now={picked?.title ?? (blank ? 'none yet' : 'your own words')}>
+    <Fold part="persona" title="Manner" now={picked?.title ?? (blank ? 'none yet' : 'your own words')}>
       <section className="custom-part" aria-labelledby="persona-title">
         <header>
-          <h2 id="persona-title">Persona</h2>
+          <h2 id="persona-title">Manner</h2>
           <p className="muted">
             How it comes across. Start from one of these and change any word, or write your own. What it may do stays
             the same.
           </p>
         </header>
-        {!starters ? <Loading what="personas" /> : null}
+        {!starters ? <Loading what="manners" /> : null}
         <ul className="custom-personas">
           {shown?.map((one) => (
             <li

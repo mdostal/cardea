@@ -50,7 +50,7 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
         );
       },
       (error) => {
-        if (!controller.signal.aborted) setProblem(messageOf(error, 'Could not read the Flayr characters. Try again.'));
+        if (!controller.signal.aborted) setProblem(messageOf(error, 'Could not read the Flayr faces. Try again.'));
       },
     );
     return () => controller.abort();
@@ -66,8 +66,8 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
         { flayr: id },
         {
           confirm: ask({
-            title: 'Import this character?',
-            detail: 'It joins the characters on this install. No assistant wears it yet.',
+            title: 'Import this face?',
+            detail: 'It joins the faces on this install. No assistant wears it yet.',
             action: 'Import it',
           }),
         },
@@ -75,7 +75,7 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
       if (result.kind === 'done') setImported(outside(result.untrusted, 'name', result.data.name));
     } catch (error) {
       if (!(error instanceof OperationError && error.code === 'confirm_declined'))
-        setProblem(messageOf(error, 'Could not import the character. Try again.'));
+        setProblem(messageOf(error, 'Could not import the face. Try again.'));
     } finally {
       setBusy(undefined);
     }
@@ -90,13 +90,13 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
   return (
     <section className="stack" aria-label="Add from Flayr">
       <h3>Add from Flayr</h3>
-      {!characters && !problem && <p role="status">Loading Flayr characters…</p>}
-      {characters?.length === 0 && <p className="muted">This Flayr account has no characters yet.</p>}
+      {!characters && !problem && <p role="status">Loading Flayr faces…</p>}
+      {characters?.length === 0 && <p className="muted">This Flayr account has no faces yet.</p>}
       <ul className="character-grid">
         {characters?.map((one) => (
           <li className="character-card stack" key={one.id}>
             <FlayrStill id={one.id} name={one.name.text} />
-            <UntrustedText inline {...one.name} label="Flayr character" />
+            <UntrustedText inline {...one.name} label="Flayr face" />
             <Button disabled={busy !== undefined} onClick={() => void pick(one.id)}>
               {busy === one.id ? 'Importing…' : 'Import'}
             </Button>
@@ -107,7 +107,7 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
       {problem && <p role="alert">{problem}</p>}
       {imported && (
         <p role="status">
-          Imported <UntrustedText inline {...imported} label="Imported character" /> into the library. No assistant
+          Imported <UntrustedText inline {...imported} label="Imported face" /> into the library. No assistant
           wears it until you give it one, which asks for approval.
         </p>
       )}
@@ -160,7 +160,7 @@ export function RefreshFromFlayr({ id, name }: { id: string; name: string }) {
       if (result.kind === 'done')
         setChanges({ data: result.data, preview: outside(result.untrusted, 'preview', result.data.preview) });
     } catch (error) {
-      setProblem(messageOf(error, 'Could not read the character from Flayr. Try again.'));
+      setProblem(messageOf(error, 'Could not read the face from Flayr. Try again.'));
     } finally {
       setBusy(false);
     }

@@ -84,11 +84,11 @@ describe('a character with a model, where it cannot be drawn', () => {
         <CharacterPanel slug="front-desk" state="speaking" />
       </ServicesProvider>,
     );
-    expect(await screen.findByAltText('Character idle')).toBeTruthy();
+    expect(await screen.findByAltText('Face idle')).toBeTruthy();
     // This test's page has no WebGL, so the face gives up and takes its canvas away.
     await waitFor(() => expect(container.querySelector('canvas')).toBeNull(), { timeout: 10_000 });
     expect(asked).toEqual(['front-desk']);
-    expect(screen.getByAltText('Character idle')).toBeTruthy();
+    expect(screen.getByAltText('Face idle')).toBeTruthy();
     expect(container.querySelector('.character-panel')?.getAttribute('data-source')).toBe('drawing');
     expect(screen.getByText(/3D face cannot be drawn here/)).toBeTruthy();
   });

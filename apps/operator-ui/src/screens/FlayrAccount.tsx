@@ -25,7 +25,7 @@ export const FLAYR_KEYS_PAGE = 'https://flayr.social/developers';
 /** Cardea's words for a Flayr that has no device link yet; the key field opens with them. */
 const CANNOT_LINK = 'Flayr cannot start links yet. Paste a read key instead.';
 
-const connected = (characters: number) => `Connected, ${characters} character${characters === 1 ? '' : 's'}`;
+const connected = (characters: number) => `Connected, ${characters} face${characters === 1 ? '' : 's'}`;
 
 const messageOf = (error: unknown) =>
   error instanceof OperationError ? error.message : 'That did not work. Try again.';
@@ -166,8 +166,8 @@ export function FlayrAccount() {
       <h2>Flayr account</h2>
       <p className="muted">
         {linked
-          ? 'Linked. Cardea reads characters from this Flayr account; the key stays on the machine that runs Cardea.'
-          : 'Link a Flayr account to import its characters. Cardea gets a read-only key and keeps it to itself.'}
+          ? 'Linked. Cardea reads faces from this Flayr account; the key stays on the machine that runs Cardea.'
+          : 'Link a Flayr account to import its faces. Cardea gets a read-only key and keeps it to itself.'}
       </p>
       {link ? (
         <div className="stack">
@@ -231,7 +231,7 @@ export function FlayrAccount() {
               {wide ? (
                 <div className="stack" role="alert">
                   <p>
-                    Flayr says this key can do more than read ({wide.join(', ')}). Cardea only reads characters with it.
+                    Flayr says this key can do more than read ({wide.join(', ')}). Cardea only reads faces with it.
                   </p>
                   <Button disabled={busy} onClick={() => void giveKey(true)}>
                     Use this key anyway

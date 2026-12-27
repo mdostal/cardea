@@ -80,15 +80,15 @@ function Editor({ slug, onChanged }: { slug: string; onChanged(): void }) {
     }
   }
   if (error)
-    return <p role="alert">Could not load or update the character. Check pending approvals and reload images.</p>;
-  if (!gallery) return <p role="status">Loading character…</p>;
+    return <p role="alert">Could not load or update the face. Check pending approvals and reload images.</p>;
+  if (!gallery) return <p role="status">Loading face…</p>;
   if (!gallery.states.length)
-    return <EmptyState title="No character installed">Bring one in under Assistants, Characters.</EmptyState>;
+    return <EmptyState title="No face installed">Bring one in under Assistants, Faces.</EmptyState>;
   return (
     <div className="stack">
       {gallery.profile && (
-        <article className="character-card stack" aria-label="Character profile">
-          <h2>Open-character profile</h2>
+        <article className="character-card stack" aria-label="Face profile">
+          <h2>Face profile</h2>
           <p className="muted">
             {gallery.profile.ai_labeled ? 'AI-labeled' : ''} · {gallery.profile.age}
             {gallery.layers ? ` · 2D layers (${gallery.profile.mouthShapes.length} mouth shapes)` : ''}

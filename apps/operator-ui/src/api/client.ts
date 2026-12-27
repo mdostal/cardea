@@ -110,7 +110,7 @@ const MESSAGES: Record<string, string> = {
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',
   bad_response: 'The operator listener sent an answer the UI does not understand.',
-  no_model: 'This character has no 3D model.',
+  no_model: 'This face has no 3D model.',
   model_refused: 'The 3D model was refused: it names a file or address outside itself, or it is not glTF 2.0.',
   no_audio: 'This call has no recording: only its transcript was kept.',
   carrier_not_configured: 'The carrier is not set up, so the recording cannot be fetched.',

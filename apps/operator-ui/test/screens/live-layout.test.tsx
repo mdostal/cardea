@@ -55,7 +55,7 @@ it('S20.40 with camera, room and voice available, all three sit beside the trans
   expect(column.parentElement?.className).toBe('conversation-body');
   expect(column.nextElementSibling?.querySelector('[aria-label="Transcript"]')).not.toBeNull();
   expect(await within(column).findByAltText('The meeting now')).toBeTruthy();
-  expect(await within(column).findByAltText('Character on camera now')).toBeTruthy();
+  expect(await within(column).findByAltText('Face on camera now')).toBeTruthy();
   expect(within(column).getByRole('button', { name: 'Listen' })).toBeTruthy();
   expect(within(column).getByRole('meter', { name: 'Voice level' })).toBeTruthy();
   expect(within(column).queryByText(NOT_AVAILABLE)).toBeNull();

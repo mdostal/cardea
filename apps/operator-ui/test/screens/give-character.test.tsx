@@ -95,12 +95,12 @@ it('S20.72 shows both characters with the meeting name, and confirming asks for 
 
   const ada = await screen.findByRole('article', { name: 'Assistant ada' });
   fireEvent.click(await within(ada).findByRole('button', { name: 'Change' }));
-  const chooser = await screen.findByRole('region', { name: 'Give a character' });
+  const chooser = await screen.findByRole('region', { name: 'Give a face' });
 
   const now = within(chooser).getByRole('article', { name: 'Now' });
   const next = within(chooser).getByRole('article', { name: 'New' });
-  expect(within(now).getByText('Character: Juniper')).toBeTruthy();
-  expect(within(next).getByText('Character: Robin')).toBeTruthy();
+  expect(within(now).getByText('Face: Juniper')).toBeTruthy();
+  expect(within(next).getByText('Face: Robin')).toBeTruthy();
   for (const side of [now, next]) {
     expect(within(side).getByText('Ada from Example Desk')).toBeTruthy();
     expect(await within(side).findByText('Hello, this is Ada with Example Desk.')).toBeTruthy();
@@ -129,18 +129,18 @@ it('S20.72 shows both characters with the meeting name, and confirming asks for 
   expect(within(chooser).getByText('cardea approve apr-give-1')).toBeTruthy();
   expect(await within(chooser).findByRole('button', { name: /Approve/ })).toBeTruthy();
   // Nothing changed yet: the card still shows the character Ada wears.
-  expect(within(ada).getByText('Character: front-desk')).toBeTruthy();
+  expect(within(ada).getByText('Face: front-desk')).toBeTruthy();
 });
 
 it('"Wear this" opens the chooser with that character, for the assistant picked', async () => {
   const { client } = createFakeClient(handlers());
   renderApp({ path: '/characters', services: fakeServices({ client }) });
 
-  const lobby = await screen.findByRole('article', { name: 'Character lobby' });
+  const lobby = await screen.findByRole('article', { name: 'Face lobby' });
   fireEvent.click(within(lobby).getByRole('button', { name: 'Wear this' }));
-  const chooser = await screen.findByRole('region', { name: 'Give a character' });
+  const chooser = await screen.findByRole('region', { name: 'Give a face' });
   expect((within(chooser).getByRole('radio', { name: 'Robin' }) as HTMLInputElement).checked).toBe(true);
-  expect(within(within(chooser).getByRole('article', { name: 'New' })).getByText('Character: Robin')).toBeTruthy();
+  expect(within(within(chooser).getByRole('article', { name: 'New' })).getByText('Face: Robin')).toBeTruthy();
   expect((within(chooser).getByRole('combobox', { name: 'Assistant' }) as HTMLSelectElement).value).toBe('ada');
 });
 
@@ -150,7 +150,7 @@ it('does not send back a field that came cut short', async () => {
 
   const ada = await screen.findByRole('article', { name: 'Assistant ada' });
   fireEvent.click(await within(ada).findByRole('button', { name: 'Change' }));
-  const chooser = await screen.findByRole('region', { name: 'Give a character' });
+  const chooser = await screen.findByRole('region', { name: 'Give a face' });
   expect(within(chooser).getByText(/too long to send back from here/)).toBeTruthy();
   expect(within(chooser).queryByRole('button', { name: 'Ask for approval' })).toBeNull();
   expect(calls.some((call) => call.name === 'assistants.set')).toBe(false);
