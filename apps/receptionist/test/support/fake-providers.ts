@@ -205,6 +205,8 @@ export interface FakeInstallOptions {
   pushFetch?: typeof fetch;
   /** How keys typed at setup or in the browser are checked with their provider. */
   keyCheckFetch?: typeof fetch;
+  /** How the phone agent adapters reach their fake provider (PANT-3646). */
+  phoneAgentFetch?: typeof fetch;
   /** How the call screen's default lookup reads a homepage: the fake fetcher (s24-rehearsal). */
   lookupGet?: CliSeams['lookupGet'];
   /** The Talk page's voice legs, as if the receptionists' local voice ran (PANT-3415). */
@@ -270,6 +272,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
     ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
     ...(opts.keyCheckFetch === undefined ? {} : { keyCheckFetch: opts.keyCheckFetch }),
+    ...(opts.phoneAgentFetch === undefined ? {} : { phoneAgentFetch: opts.phoneAgentFetch }),
     ...(opts.lookupGet === undefined ? {} : { lookupGet: opts.lookupGet }),
     ...(opts.talkVoice === undefined ? {} : { talkVoice: opts.talkVoice }),
     ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),

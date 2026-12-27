@@ -1683,6 +1683,8 @@ export interface AdapterMechanismOptions {
    * default settings chooser still applies, but the phone channel is not wired.
    */
   stored?: StoredSettingsAccess;
+  /** Test seam: how a phone agent adapter reaches its provider, in place of the network (PANT-3646). */
+  phoneAgentFetch?: typeof fetch;
 }
 
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
@@ -1987,7 +1989,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...(opts.logger ? { warn: (message: string) => opts.logger?.warn(message) } : {}),
     });
     return { handlers: phoneAgentCalls.handlers(receptionist, adapter), dispose: receptionist.close };
-  });
+  }, opts.phoneAgentFetch === undefined ? {} : { fetchImpl: opts.phoneAgentFetch });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],

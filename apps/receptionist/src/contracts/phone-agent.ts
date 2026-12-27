@@ -153,6 +153,32 @@ export interface PhoneAgentPrice {
   readonly source: string;
 }
 
+/**
+ * What a phone agent adapter says about itself before it is chosen or has a key (PANT-3646): the page that offers
+ * it beside Cardea's own answering reads these, so prices and who hears the calls come from the adapter.
+ */
+export interface PhoneAgentFacts {
+  readonly price: PhoneAgentPrice;
+  /** Who receives the callers' audio, in a few plain words. */
+  readonly audioGoesTo: string;
+  /** One plain sentence each: what is better and what is worse than Cardea answering itself. */
+  readonly better: string;
+  readonly worse: string;
+  /** Where the operator signs up or signs in. */
+  readonly signUpUrl: string;
+}
+
+/** A phone agent descriptor carries its facts beside the usual descriptor fields. */
+export function phoneAgentFactsOf(descriptor: unknown): PhoneAgentFacts | undefined {
+  if (typeof descriptor !== 'object' || descriptor === null) return undefined;
+  const facts = (descriptor as { phoneAgentFacts?: unknown }).phoneAgentFacts;
+  if (typeof facts !== 'object' || facts === null) return undefined;
+  const f = facts as Partial<PhoneAgentFacts>;
+  return typeof f.audioGoesTo === 'string' && typeof f.price?.centsPerMinute === 'number'
+    ? (facts as PhoneAgentFacts)
+    : undefined;
+}
+
 /** The settings every phone agent adapter has, read from its own settings. */
 export interface PhoneAgentOptions {
   readonly voiceId?: string;
