@@ -183,6 +183,26 @@ it('S7.01 stores a late match once and shows both sides', async () => {
   expect(JSON.parse(cli.out)).toMatchObject({ state: 'compared' });
 });
 
+it('PANT-3658 keeps a tick set while the notes are compared', async () => {
+  const t = await setup();
+  await t.finish();
+  t.set([]);
+  await t.run(end);
+  // The operator ticks Cardea's item while the judge is still answering.
+  const judge = t.model.generate;
+  t.model.generate = (async (req) => {
+    if (req.input.rules.text !== NOTES_RULES_TEXT) await t.records.tickActionItem?.(id, 0, true, '2026-01-02T00:00:00.000Z');
+    return judge(req);
+  }) as typeof judge;
+  t.set([meeting]);
+  await t.run(end + 60000);
+  expect(await t.read()).toMatchObject({ state: 'compared' });
+  expect((await t.records.actionItems?.(id))?.map((item) => [item.index, item.from, item.doneAt])).toEqual([
+    [0, 'cardea', '2026-01-02T00:00:00.000Z'],
+    [1, 'circleback', null],
+  ]);
+});
+
 it('S7.02 requires both overlap and time and stops at the hour', async () => {
   const t = await setup();
   await t.finish();
