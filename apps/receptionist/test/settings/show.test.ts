@@ -83,6 +83,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'text.sessions_per_contact_day             10',
         'text.sessions_per_day                     200',
         'calls.opening_line                        default',
+        'calls.person_answer                       default',
         'meetings.auto_join                        anyone',
         'meetings.trusted_organisers               none',
         'meetings.select                           attendee',

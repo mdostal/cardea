@@ -310,7 +310,7 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
                 Call it now
               </a>
               <p className="small muted">
-                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations.${answers ? '' : ' If nobody answers, switch answering on under Settings.'}`}
+                {`${install.who(entry.assistant)} greets you, says it is not a person when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations.${answers ? '' : ' If nobody answers, switch answering on under Settings.'}`}
               </p>
             </div>
           ) : null}

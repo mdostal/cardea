@@ -57,7 +57,7 @@ export function MeetingCompanion({ slug, id }: { slug: string; id: string }) {
       const confirm = ask({
         title: 'Have your assistant stay in with you?',
         detail:
-          'Once you are in the meeting it stays, says once that it is an AI assistant listening, and says nothing else.',
+          'Once you are in the meeting it stays, says once that it is an automated note-taker, and says nothing else.',
         action: 'Keep it in',
       });
       const input = { slug, id, companion, ...(series ? { series } : {}) };

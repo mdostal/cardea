@@ -40,7 +40,7 @@ it('starts on the plain line, never on "automated assistant"', async () => {
   const first = part.getByRole('radio', { name: 'Hello, this is Emily with Example Studio. Who am I speaking with?' });
   expect(first).toHaveProperty('checked', true);
   expect(part.getByRole('checkbox')).toHaveProperty('checked', false);
-  for (const where of ['calls', 'meetings'] as const) {
+  for (const where of ['calls', 'meetings', 'asked'] as const) {
     for (const inside of [true, false]) {
       for (const line of readyLines(where, inside)) expect(line).not.toMatch(/automated|\bAI\b/);
     }
@@ -84,4 +84,22 @@ it('puts the sentence in and takes it out again', () => {
   );
   expect(withAutomated(withAutomated(line, true), false)).toBe(line);
   expect(withAutomated('Hello', true)).toBe('Hello. I am an automated assistant.');
+});
+
+it('answers "are you a real person?" in the operator\'s words (PANT-3621)', async () => {
+  const asked = show('default');
+  const group = await screen.findByRole('group', { name: 'If somebody asks whether it is a real person' });
+  const part = within(group.parentElement as HTMLElement);
+  expect(part.getByRole('radio', { name: /^No, I'm not a person\. I'm Emily/ })).toHaveProperty('checked', true);
+  expect(part.queryByRole('checkbox')).toBeNull();
+  fireEvent.click(part.getByRole('radio', { name: 'My own words' }));
+  fireEvent.change(part.getByRole('textbox'), { target: { value: 'Not a person, but nearly as charming.' } });
+  fireEvent.click(part.getByRole('button', { name: 'Use this answer' }));
+  await waitFor(() =>
+    expect(asked[0]).toEqual({
+      slug: 'studio',
+      key: 'calls.person_answer',
+      value: 'Not a person, but nearly as charming.',
+    }),
+  );
 });

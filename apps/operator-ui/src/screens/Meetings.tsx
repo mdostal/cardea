@@ -74,7 +74,7 @@ function useClock(): number {
 
 const LET_IN = {
   title: 'Let Cardea join this meeting?',
-  detail: 'It goes in at the start and says that it is an AI assistant. Other meetings of a series stay held.',
+  detail: 'It goes in at the start and says its opening line. Other meetings of a series stay held.',
   action: 'Approve',
 } as const;
 const KEEP_OUT = {

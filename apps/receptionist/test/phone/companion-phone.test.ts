@@ -162,7 +162,7 @@ describe('S18.91: the caller hears the notice first, and notes reach the operato
     const [say, start] = call.answer?.twiml?.children ?? [];
     expect(say?.text).toBe(companionNoticeLine(ASSISTANT));
     expect(say?.text).toBe(
-      `An AI assistant, ${ASSISTANT}, will listen to this call and take private notes for the person you called.`,
+      `An automated note-taker, ${ASSISTANT}, will listen to this call and take private notes for the person you called.`,
     );
     const transcription = start && findAll(start, 'Transcription')[0];
     expect(transcription?.attrs).toMatchObject({ track: 'both_tracks' });

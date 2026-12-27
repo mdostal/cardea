@@ -60,7 +60,7 @@ export const NOTICE_NAME_MAX = 40;
 /** What the caller hears before the operator is connected. Fixed template; only the assistant's name varies. */
 export function companionNoticeLine(name: string | undefined): string {
   const said = spokenFact(name, NOTICE_NAME_MAX);
-  return `An AI assistant${said === undefined ? '' : `, ${said},`} will listen to this call and take private notes for the person you called.`;
+  return `An automated note-taker${said === undefined ? '' : `, ${said},`} will listen to this call and take private notes for the person you called.`;
 }
 
 /** The call a companion would sit in. */

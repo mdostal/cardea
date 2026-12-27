@@ -37,7 +37,7 @@ export function handJoinConfirmation(slug: string, way: HandWay | undefined): st
   const link = way?.link === undefined ? undefined : `a ${PLATFORM_NAMES[way.platform]} link`;
   const by = [link, number].filter((part) => part !== undefined).join(' or ');
   const cost = number === undefined ? '' : ' Calling a number costs money.';
-  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It says it is an AI assistant.${cost}`;
+  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}`;
 }
 
 /** `way` without a number the receptionist may not call, and the policy's reason when nothing is left. */
