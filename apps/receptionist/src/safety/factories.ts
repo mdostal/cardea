@@ -101,33 +101,37 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     rulesTexts: readonly string[],
     maxOutputChars: number,
     neverSay: readonly string[] = [],
-  ): Omit<OutputGuardOptions, 'sink'> => ({
-    protectedTexts: [
+  ): Omit<OutputGuardOptions, 'sink'> => {
+    const protectedTexts = [
       ...rulesTexts,
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
-    ],
-    confidentialTexts: confidentialTexts(config),
-    // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
-    // sayable, or a reply quoting it would be refused (PANT-2675).
-    sayableTexts: [
-      ...config.operatorSegments,
-      // The answer to "are you a real person?" is written into the rules to be said word for word (PANT-3621).
-      personAnswerOf(config),
-      // What it offers when asked what it can do is meant to be said (PANT-3003), as this session's rules list it.
-      ...rulesTexts.map(deskSectionOf).filter((section) => section !== ''),
-      // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
-      // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
-      ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
-    ],
-    forbiddenSubstrings: [
-      ...(deps.secrets?.() ?? []),
-      ...numbersOf(config),
-      ...(deps.internalNames?.() ?? []),
-      ...neverSay,
-    ],
-    maxOutputChars,
-    lines: { refusal: hostScriptedLines(config).refusal },
-  });
+    ];
+    return {
+      protectedTexts,
+      confidentialTexts: confidentialTexts(config),
+      // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
+      // sayable, or a reply quoting it would be refused (PANT-2675).
+      sayableTexts: [
+        ...config.operatorSegments,
+        // The answer to "are you a real person?" is written into the rules to be said word for word (PANT-3621).
+        personAnswerOf(config),
+        // What it offers when asked what it can do is meant to be said (PANT-3003), as any protected form of the
+        // rules lists it: with nobody to put a caller through to, other offers stand side by side (PANT-3640).
+        ...protectedTexts.map(deskSectionOf).filter((section) => section !== ''),
+        // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
+        // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
+        ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
+      ],
+      forbiddenSubstrings: [
+        ...(deps.secrets?.() ?? []),
+        ...numbersOf(config),
+        ...(deps.internalNames?.() ?? []),
+        ...neverSay,
+      ],
+      maxOutputChars,
+      lines: { refusal: hostScriptedLines(config).refusal },
+    };
+  };
 
   return Object.freeze({
     guardFactory: (info: HostSessionInfo) =>
