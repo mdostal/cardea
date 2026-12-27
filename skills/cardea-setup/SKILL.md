@@ -102,7 +102,7 @@ Setup is finished when the test talk ended and the person has seen what the rece
 
 ## Later, when the person wants it
 
-- **A phone number.** `numbers.search` shows numbers and prices. Buying costs money, so a person does it: `cardea settings wizard <slug> phone`.
+- **A phone number.** `numbers.search` shows numbers and prices, near the company when you name no place; `filters` in the answer says how else to look. Buying costs money, so a person does it: `cardea settings wizard <slug> phone`.
 - **The browser.** The overview's `browser` has the link and the command that prints a sign-in code to the person.
 - **Knowledge, tone, meetings.** The settings guide.
 - **Always on, or on a server.** The move-to-server guide.

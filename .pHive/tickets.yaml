@@ -416,3 +416,18 @@ tickets:
   PANT-3514:
     kind: chore
     why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
+  PANT-3515:
+    kind: fix
+    why: "The setup plan's ticks, menus, Add and Take out show at once, are sent one at a time in order from what is on screen, and go back with a message when a save fails; leaving a text box by clicking a button saves the text and lands the click; proved by apps/operator-ui/test/setup/setup-chat.test.tsx."
+  PANT-3516:
+    kind: fix
+    why: "A setup chat message that says what the assistants should do fills the empty job of each role it fits, also on a plan typed by hand, and never replaces a hand-typed job; code, not the model, says what changed in the plan or that nothing changed and where to write it; outreach, lookup, funnels and social media go under For later beside the plan in the person's words; proved by apps/receptionist/test/setup-chat/setup-chat.test.ts and apps/receptionist/test/setup-chat/heard.test.ts."
+  PANT-3539:
+    kind: plan
+    why: "Planned the library of calls and meetings (notes, one-pagers, recordings) with files destinations per kind of file, a copy ledger, and deleting that reaches every copy, in cardea-s25-library, and proposed D130."
+  PANT-3525:
+    kind: test
+    why: "apps/operator-ui/e2e/spoken-setup.e2e.ts proves the PANT-3518 journey from spoken setup through approval to a call without typing."
+  PANT-3556:
+    kind: plan
+    why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."

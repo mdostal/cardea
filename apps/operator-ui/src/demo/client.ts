@@ -6,6 +6,7 @@
 // The rest is example data and scripted replies. Nothing leaves the page: no key, no network.
 import type { CallOptions, CallResult, OperationsClient } from '../api/client';
 import { OperationError } from '../api/client';
+import type { StreamEvent } from '../api/events';
 import type {
   CallSummary,
   MessageRecord,
@@ -158,6 +159,7 @@ function exampleCalls(now: () => number): { calls: CallSummary[]; untrusted: Unt
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
+    number_check: 'verified' as const,
   });
   return {
     calls: [
@@ -228,6 +230,8 @@ export interface DemoClient extends OperationsClient {
   /** Whether the visitor chose something the scripted path does not take (the banner says so). */
   offScript(): boolean;
   subscribe(listener: () => void): () => void;
+  /** The scripted talk's events (PANT-3518): what was said so far, then each new line, as the live stream sends them. */
+  stream(options: { session?: string; onEvent(event: StreamEvent): void }): { close(): void };
 }
 
 export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
@@ -236,11 +240,30 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   const delayMs = options.delayMs ?? 0;
   const receptionists: ReceptionistSummary[] = [];
   const brands = new Map<string, string>();
+  /** What the visitor called one here (PANT-3519). */
+  const names = new Map<string, string>();
   const readMessages = new Set<string>();
   const listeners = new Set<() => void>();
   let off = false;
   let tries = 0;
   const tryBrand = new Map<string, string>();
+  // The scripted talk on a call card: each session's events so far and who is listening to them.
+  const talks = new Map<string, { events: StreamEvent[]; listeners: Set<(event: StreamEvent) => void> }>();
+  let seq = 0;
+  const emit = (sessionId: string, type: string, data: Record<string, unknown>, text?: UntrustedText) => {
+    const talk = talks.get(sessionId);
+    if (!talk) return;
+    const event: StreamEvent = {
+      seq: ++seq,
+      type,
+      sessionId,
+      at: new Date(now()).toISOString(),
+      data,
+      untrusted: text ? { text } : {},
+    };
+    talk.events.push(event);
+    for (const listener of talk.listeners) listener(event);
+  };
 
   /** Each choice and yes/no answer of the scripted path: the visitor choosing otherwise is off the script. */
   const decisions = new Map<string, string | boolean>();
@@ -274,8 +297,21 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'settings.wizard':
         return { data: { receptionist: input.slug, next: `cardea settings show ${input.slug}` } };
       case 'receptionist.list':
-        return { data: { receptionists: [...receptionists] } };
+        return {
+          data: { receptionists: receptionists.map((one) => ({ ...one, named: names.has(one.slug) })) },
+          untrusted: Object.fromEntries(
+            receptionists.flatMap(({ slug }, index) => [
+              [`receptionists[${index}].brand`, untrusted(brands.get(slug) ?? 'Example Studio', 'operator')],
+              [`receptionists[${index}].name`, untrusted(names.get(slug) ?? 'Front desk', 'operator')],
+            ]),
+          ),
+        };
+      case 'receptionist.rename':
+        if (input.name) names.set(input.slug, String(input.name));
+        else names.delete(input.slug);
+        return { data: { slug: input.slug, named: names.has(input.slug) } };
       case 'approvals.list':
+      case 'approvals.ran_out':
         return { data: { approvals: [] } };
       case 'calls.list':
         if (receptionists.length === 0) return { data: { calls: [] } };
@@ -319,6 +355,36 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       }
       case 'try.end':
         return { data: { session_id: input.session_id, to_keep: [] } };
+      // The call card (PANT-3518): voice needs Cardea installed, so the demo talks by typing only.
+      case 'talk.voice':
+        return { data: { configured: false } };
+      case 'knowledge.list':
+        return { data: { count: 1 } };
+      case 'knowledge.add':
+        return { data: { entry: { id: 'demo-knowledge', public: true }, answering: true } };
+      case 'talk.start': {
+        tries += 1;
+        const sessionId = `demo-talk-${tries}`;
+        const brand = brands.get(input.slug) ?? 'Example Studio';
+        tryBrand.set(sessionId, brand);
+        talks.set(sessionId, { events: [], listeners: new Set() });
+        emit(sessionId, 'session.started', { controls: [] });
+        emit(sessionId, 'reply.spoken', {}, untrusted(`Hello, ${brand}, how can I help?`));
+        return { data: { session_id: sessionId } };
+      }
+      case 'talk.say': {
+        const sessionId = String(input.session_id);
+        const text = String(input.text ?? '');
+        emit(sessionId, 'turn.heard', {}, untrusted(text, 'party'));
+        const replies = tryReplies(tryBrand.get(sessionId) ?? 'Example Studio', text);
+        for (const reply of replies) emit(sessionId, 'reply.spoken', {}, untrusted(reply));
+        const ended = replies.at(-1)?.endsWith('Goodbye!') ?? false;
+        if (ended) emit(sessionId, 'session.ended', { outcome: 'ended' });
+        return { data: { session_id: sessionId, outcome: ended ? { kind: 'ended', why: 'goodbye' } : null } };
+      }
+      case 'talk.end':
+        emit(String(input.session_id), 'session.ended', { outcome: 'ended' });
+        return { data: { session_id: input.session_id, outcome: { kind: 'ended', why: 'ended_by_operator' } } };
       default:
         throw new OperationError('unsupported_surface', 'Not in the demo: this needs Cardea installed.', 400);
     }
@@ -330,11 +396,22 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    stream({ session, onEvent }) {
+      const talk = session === undefined ? undefined : talks.get(session);
+      if (!talk) return { close() {} };
+      for (const event of talk.events) onEvent(event);
+      talk.listeners.add(onEvent);
+      return {
+        close() {
+          talk.listeners.delete(onEvent);
+        },
+      };
+    },
     async characterImage() {
       throw new OperationError('unsupported_surface', 'Not in the demo.', 400);
     },
     async characterModel() {
-      throw new OperationError('no_model', 'The demo characters have no 3D model.', 404);
+      throw new OperationError('no_model', 'The demo faces have no 3D model.', 404);
     },
     async recording() {
       throw new OperationError('no_audio', 'The demo calls have no recordings.', 404);
@@ -368,20 +445,33 @@ export function createDemoPerson(): PersonClient {
     throw new OperationError('unsupported_surface', 'The demo takes no approvals and no keys.', 0);
   };
   return {
+    addDevice: refuse,
     look: refuse,
     approve: refuse,
     refuse,
+    approveAll: refuse,
+    askAgain: refuse,
     providers: refuse,
     giveModel: refuse,
     startFlayrLink: refuse,
     flayrLinkState: refuse,
+    giveFlayrKey: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
     removeSetupHelper: refuse,
     setupFollowUp: async () => ({ available: false }),
+    booking: refuse,
+    tryBookingAccount: refuse,
+    sameBookingAccount: refuse,
+    bookingTimes: refuse,
+    connectBooking: refuse,
     phoneLine: refuse,
     connectPhone: refuse,
     phoneNumbers: refuse,
+    answerPhoneNumber: refuse,
+    letPhoneNumberGo: refuse,
+    lookUpNames: refuse,
+    reconnectPhoneNumber: refuse,
     takePhoneNumber: refuse,
     buyPhoneNumber: refuse,
     restart: refuse,

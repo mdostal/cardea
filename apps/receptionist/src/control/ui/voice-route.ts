@@ -10,12 +10,17 @@
 // `ui` session with the write scope for that receptionist starts one. An API token, the operator
 // token and MCP cannot. One conversation per socket and one per browser session; nothing the
 // browser sent is logged or repeated.
+
 import websocket from '@fastify/websocket';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { TalkLeg } from '../../adapters/voice-runtime/livekit/phone.js';
+import { triedAssistantInput, triedAssistantOf } from '../../assistants/tried.js';
+import type { TriedAssistant } from '../../contracts/channel.js';
+import { type ConversationEventBus, emitSafely } from '../../events/index.js';
 import { INTAKE_NAME } from '../../intake/store.js';
 import { isSameOrigin, type OriginPolicy } from '../guards.js';
+import { replyDelay } from './reply-delay.js';
 
 export const VOICE_ROUTE = '/api/v1/ui/voice';
 
@@ -33,7 +38,11 @@ const SEND_BUFFER_BYTES = 32_000;
 
 /** What the browser is told, as `{ t }` text messages; binary messages are audio both ways. */
 export type VoiceNotice =
-  { t: 'session'; id: string } | { t: 'ended' } | { t: 'refused' } | { t: 'busy' } | { t: 'unavailable' };
+  | { t: 'session'; id: string }
+  | { t: 'ended'; reason?: 'timeout' }
+  | { t: 'refused' }
+  | { t: 'busy' }
+  | { t: 'unavailable' };
 
 export interface VoiceSession {
   id: string;
@@ -41,12 +50,20 @@ export interface VoiceSession {
   receptionists: readonly string[];
 }
 
+export interface VoiceLegOptions {
+  /** The setup interview to hold in place of a call (PANT-3461). */
+  interview?: string;
+  /** Answers as this assistant, as the Customize page has it and not saved (PANT-3532). */
+  trying?: TriedAssistant;
+}
+
 export interface VoiceRouteDeps {
+  bus?: ConversationEventBus;
   policy: OriginPolicy;
   /** The browser session a token belongs to; undefined for anything else. */
   readSession(presented: string): Promise<VoiceSession | undefined>;
-  /** A new voice leg for the receptionist, while its local voice runs. */
-  leg(slug: string, interview?: string): TalkLeg | undefined;
+  /** A new voice leg for the receptionist: while its voice runs, and in the voice of an unsaved assistant if named. */
+  leg(slug: string, opts: VoiceLegOptions): TalkLeg | undefined | Promise<TalkLeg | undefined>;
   /** Test seams. */
   limits?: { helloMs?: number; maxMs?: number; pickupMs?: number };
 }
@@ -58,16 +75,20 @@ interface Hello {
   receptionist: string;
   /** The setup interview to hold in place of a call (PANT-3461). */
   interview?: string;
+  trying?: TriedAssistant;
 }
 
 function parseHello(data: unknown): Hello | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
-  const { t, token, receptionist, interview } = data as Record<string, unknown>;
+  const { t, token, receptionist, interview, trying: tried } = data as Record<string, unknown>;
   if (t !== 'start' || typeof token !== 'string' || typeof receptionist !== 'string') return undefined;
   if (token.length === 0 || token.length > 512 || !SLUG.test(receptionist)) return undefined;
-  if (interview === undefined) return { token, receptionist };
+  const parsed = tried === undefined ? undefined : triedAssistantInput.safeParse(tried);
+  if (parsed?.success === false) return undefined;
+  const trying = parsed === undefined ? {} : { trying: triedAssistantOf(parsed.data) };
+  if (interview === undefined) return { token, receptionist, ...trying };
   if (typeof interview !== 'string' || !INTAKE_NAME.test(interview)) return undefined;
-  return { token, receptionist, interview };
+  return { token, receptionist, interview, ...trying };
 }
 
 export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): void {
@@ -107,6 +128,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
     const controller = new AbortController();
     const { signal } = controller;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let timing: ReturnType<typeof replyDelay> | undefined;
     let leg: TalkLeg | undefined;
     let sessionId: string | undefined;
     const notify = (notice: VoiceNotice) => {
@@ -157,6 +179,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
         if (bytes + data.byteLength > QUEUE_BYTES) return;
         const pcm = new Int16Array(data.byteLength / 2);
         Buffer.from(pcm.buffer).set(data);
+        timing?.input(pcm);
         queued.push(pcm);
         bytes += data.byteLength;
         void pump();
@@ -186,16 +209,34 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       if (talking.has(session.id)) return stop({ t: 'busy' }, 1008);
       sessionId = session.id;
       talking.add(session.id);
-      leg = deps.leg(hello.receptionist, hello.interview);
+      const opened = await deps.leg(hello.receptionist, {
+        ...(hello.interview === undefined ? {} : { interview: hello.interview }),
+        ...(hello.trying === undefined ? {} : { trying: hello.trying }),
+      });
+      // The page may have gone while the voice was being chosen.
+      if (signal.aborted) return opened?.cancel();
+      leg = opened;
       if (!leg) return stop({ t: 'unavailable' });
       for (const timer of timers.splice(0)) clearTimeout(timer);
-      timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
+      timers.push(setTimeout(() => stop({ t: 'ended', reason: 'timeout' }), maxMs));
       const pickup = setTimeout(() => stop({ t: 'unavailable' }), pickupMs);
       timers.push(pickup);
       // A conversation that never started was not ended: the page is told voice is not available.
       let joined = false;
       void leg.ended.then(() => stop({ t: joined ? 'ended' : 'unavailable' }));
       void leg.session.then((id) => {
+        if (signal.aborted) return;
+        const bus = deps.bus;
+        const ref = bus?.session(id);
+        if (bus && ref && ref.scopeId === hello.receptionist) {
+          timing = replyDelay((turn, ms) =>
+            emitSafely(bus, { ...ref, type: 'runtime.signal', data: { signal: 'reply_delay', turn, ms } }),
+          );
+          const unsubscribe = bus.subscribe({ scopeId: ref.scopeId, sessionId: id }, (event) => {
+            if (event.type === 'turn.heard') timing?.heard(event.data.turn);
+          });
+          signal.addEventListener('abort', unsubscribe, { once: true });
+        }
         joined = true;
         clearTimeout(pickup);
         notify({ t: 'session', id });
@@ -206,6 +247,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
           // A slow link drops the assistant's audio rather than letting it fall behind.
           if (socket.bufferedAmount > SEND_BUFFER_BYTES) return;
           socket.send(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength), { binary: true });
+          timing?.output(pcm);
         },
         signal,
         () => stop({ t: 'ended' }),

@@ -158,8 +158,16 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always: it makes entries public",
         },
         {
+          "operation": "knowledge.facts.share",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.import",
           "when": "public or level assigned, except dry runs",
+        },
+        {
+          "operation": "knowledge.publish",
+          "when": "always: callers may hear the facts",
         },
         {
           "operation": "knowledge.update",
@@ -206,6 +214,18 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "numbers.assign",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.name_lookup",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.release",
+          "when": "always",
+        },
+        {
           "operation": "operator_address.set",
           "when": "always",
         },
@@ -215,6 +235,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "policy.import",
+          "when": "always",
+        },
+        {
+          "operation": "public_address.set",
           "when": "always",
         },
         {
@@ -338,11 +362,23 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "where.answer",
+          "when": "always",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },
         {
+          "operation": "where.pack",
+          "when": "always",
+        },
+        {
           "operation": "where.receive",
+          "when": "always",
+        },
+        {
+          "operation": "where.unpack",
           "when": "always",
         },
       ]

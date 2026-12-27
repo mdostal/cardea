@@ -1,0 +1,44 @@
+id: s27-proof
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3620
+title: 'Keyboard only and a screen reader over the main paths, written down'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: [s27-who-answers, s27-conversations, s27-setup-return, s27-motion, s27-moments]
+description: >-
+  Setup, a typed talk, one approval, one booking decision and switching answering on, once with the keyboard only and once with a screen reader; then one more round of the 30 judges.
+acceptance_criteria:
+- 'Given the five paths, when walked with the keyboard only, then each is finished and the focus is always visible'
+- 'Given a screen reader, when the same paths are walked, then each page change, question, error and result is spoken once'
+- 'Given the judges, when they score again, then no group is below its score in the last pass'
+files_to_modify:
+- file: docs/research
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: true
+  name: judge_mean_overall
+  direction: up
+  unit: points of 10
+  baseline: the last pass in docs/research/ariadne-judge.md
+  target: no group lower, the mean higher
+  window: one pass
+  source: {kind: manual, ref: docs/research/ariadne-judge.md}
+  verify_at: integrate
+  owner: tester

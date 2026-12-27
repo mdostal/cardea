@@ -22,6 +22,19 @@ describe('application hooks of the turn loop', () => {
     expect(seen[0]).toEqual(['I am Alex']);
   });
 
+  it('replaces the recorded company when the caller corrects a readback', async () => {
+    const conversation = await start({
+      llm: scriptedLlm([
+        { ...say('Did I hear Example Studio?'), facts: { company: 'Example Studio' } },
+        { ...say('Thanks.'), facts: { company: 'Dorset Technologies' } },
+      ]),
+    });
+    expect(replies(await turn(conversation, 'I am with Example Studio.'))).toEqual(['Did I hear Example Studio?']);
+    expect(conversation.state().facts.company).toBe('Example Studio');
+    expect(replies(await turn(conversation, 'No, Dorset Technologies.'))).toEqual(['Thanks.']);
+    expect(conversation.state().facts.company).toBe('Dorset Technologies');
+  });
+
   it('adds the progress notice as a system notice, built from the state before the turn', async () => {
     const llm = scriptedLlm([{ ...say('One.'), facts: { name: 'Alex' } }, say('Two.')]);
     const conversation = await start({ llm, progressNotice: (s) => `answered: ${Object.keys(s.facts).join() || '-'}` });

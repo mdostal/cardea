@@ -59,7 +59,7 @@ npm run videos -w @cardea/operator-ui -- --out <folder outside the repository>
 
 This writes two videos, as `.webm` and, with ffmpeg on the PATH, `.mp4`:
 
-- `setup-browser`: `cardea setup browser` on a new, empty home, signed in with the code it prints,
+- `setup-browser`: `cardea setup browser` on a new, empty home, opened on the same computer without a code,
   and the real browser wizard walked to the finished screen. With `CARDEA_VIDEO_KEY_FILE` naming a
   file that holds a key for the suggested model, the key is then entered (it shows as dots) and a
   short test talk is held with the real model.
@@ -75,3 +75,9 @@ instead of the built one, for example `node_modules/.bin/tsx apps/receptionist/s
 
 Make the videos again for each release and attach them to it (see
 [updates.md](updates.md#verified-releases)).
+
+## Interview videos
+
+Short unscripted interviews with the receptionists (meet each one, a pushy seller, setting up by
+talking) are planned in [launch-videos.md](launch-videos.md), with the rules that keep them to what
+the release really does.

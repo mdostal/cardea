@@ -41,7 +41,7 @@ export function ConnectionList({ adapters }: { adapters: readonly Row[] }) {
   const more = named.filter((row) => !row.main);
   return (
     <section className="card settings-group" aria-label="Connections">
-      <h2>Connections</h2>
+      <h2>Connected</h2>
       <Rows rows={connected} />
       {open.length > 0 ? (
         <>

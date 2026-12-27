@@ -6,20 +6,22 @@ import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { Button } from '../components/Button';
 import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
+import { ApartList } from '../screens/WhatItDoes';
+import { RULES_PATH } from '../screens/YourRules';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
-import { TryIt } from './TryIt';
+import { CallCard } from '../talk/CallCard';
 
 export const FINISHED_TITLE = 'Ready to talk';
 export const KEYS_TITLE = 'Made. It still needs a key';
 export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
-export const TALK_LABEL = 'Start a test talk';
 /** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
 export const TALK_NEEDS_KEY = 'Enter the key first';
 
 /** The sections the page offers to connect first, right after the test talk (PANT-3459), in that order. */
-const CONNECT_FIRST: readonly ConnectPart[] = ['phone', 'integrations'];
+const CONNECT_FIRST: readonly ConnectPart[] = ['integrations', 'phone'];
 
 /**
  * The sections a setup left for later, by their skip question: skipped, or deferred by talking first (which defers
@@ -112,7 +114,6 @@ export function Finished({
 }: FinishedProps) {
   const { person } = useServices();
   const { select } = useSelection();
-  const [talking, setTalking] = useState(slug);
   const [modelReady, setModelReady] = useState(false);
   // The other keys given here, by their command (one command per receptionist and adapter).
   const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
@@ -137,8 +138,6 @@ export function Finished({
   // Until the model key is given there is nobody to talk to (PANT-3411). While the provider list is on its way, any
   // missing key may be the model's, so the talk waits for the answer.
   const modelKeyMissing = !modelReady && (checked === undefined ? keys.length > 0 : checked !== null);
-  const talkName =
-    made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
   const otherKeys = keys
     .filter((key) => key.adapter !== modelAdapter)
     .filter((key, at, all) => all.findIndex((one) => one.command === key.command) === at);
@@ -160,6 +159,7 @@ export function Finished({
           ))}
         </ul>
       ) : null}
+      <ApartList />
       {modelSkipped ? (
         <p>
           <Link href="/settings/reconfigure/llm" onClick={() => select(slug)}>
@@ -202,28 +202,27 @@ export function Finished({
           </ul>
         </>
       ) : null}
-      {made.length > 1 && !modelSkipped ? (
-        <fieldset>
-          <legend>Who do you want to talk to?</legend>
-          {made.map((one) => (
-            <label key={one.slug} className="opt">
-              <input type="radio" name="talk-to" checked={talking === one.slug} onChange={() => setTalking(one.slug)} />
-              <span className="opt-text">
-                <span>{one.assistants[0] === undefined ? one.role : `${one.assistants[0]}, ${one.role}`}</span>
-              </span>
-            </label>
+      {modelSkipped ? null : modelKeyMissing ? (
+        <p className="call-start">
+          <Button className="btn-call" disabled>
+            {TALK_NEEDS_KEY}
+          </Button>
+        </p>
+      ) : (
+        // Each assistant made here is somebody to call (PANT-3518), not a text box.
+        <section className="call-cards" aria-label="Call your assistants">
+          {(made.length > 0 ? made : [{ slug, role: '', assistants: assistant ? [assistant] : [] }]).map((one) => (
+            <CallCard
+              key={one.slug}
+              slug={one.slug}
+              name={
+                one.assistants[0] ?? (one.slug === slug ? assistant : undefined) ?? (one.role || 'Your receptionist')
+              }
+              does={one.role || undefined}
+            />
           ))}
-        </fieldset>
-      ) : null}
-      {!modelSkipped ? (
-        <TryIt
-          key={talking}
-          slug={talking}
-          startLabel={TALK_LABEL}
-          name={talkName}
-          disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
-        />
-      ) : null}
+        </section>
+      )}
       {connect.length > 0 ? (
         <ul className="finished-connect" aria-label="Next">
           {connect.map((part) => (
@@ -252,6 +251,15 @@ export function Finished({
           </ul>
         </>
       ) : null}
+      <h3>Your rules</h3>
+      <p>
+        {/* PANT-3530: who always gets through, who never does, sellers, partners and how things reach you. */}
+        <Link href={RULES_PATH} onClick={() => select(slug)}>
+          Your rules
+        </Link>{' '}
+        sets who always gets through, who never does, what sellers hear and how calls reach you. It starts with sensible
+        defaults.
+      </p>
       <h3>Useful commands</h3>
       <p>
         For a terminal on this computer. <code>{slug}</code> is the short name to use.

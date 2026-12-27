@@ -4,6 +4,7 @@
 //
 // - a question still without an answer is asked at most `ASK_LIMIT` times in a conversation; after that it is
 //   let go, and the receptionist takes a message with what it knows;
+// - an optional question is asked once;
 // - once asked, it is not asked again in a reply that answers the caller while the caller is still asking;
 // - a question answered by what the receptionist already holds about the caller (`known`) is not asked.
 //
@@ -15,6 +16,9 @@ import { sanitiseFacts } from './gate.js';
 
 /** The most times one screening question is asked in a conversation. */
 export const ASK_LIMIT = 2;
+
+/** An optional question is asked once: no answer is an answer (PANT-3628). */
+const limitOf = (question: { required: boolean }): number => (question.required ? ASK_LIMIT : 1);
 
 /** What is said when every sentence of a reply was held back and no question may be asked: the way to a message. */
 export const PASS_ON_LINE = 'What would you like me to pass on, and how can we reach you?';
@@ -75,8 +79,11 @@ export interface AskedTracker {
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>): string | undefined;
   /** What the notice adds about this turn: the questions let go, and whether to hold the next one. */
   turnNotice(facts: Readonly<Record<string, unknown>>, party: string): string | undefined;
-  /** The reply without the sentences that ask a question code holds back, then counted. */
-  shape(text: string, facts: Readonly<Record<string, unknown>>, party: string): string;
+  /**
+   * The reply without the sentences that ask a question code holds back, then counted. `weighing`: what they
+   * brought is being thought about, so they are not asked what the call is about (PANT-3537).
+   */
+  shape(text: string, facts: Readonly<Record<string, unknown>>, party: string, weighing?: boolean): string;
 }
 
 /**
@@ -95,13 +102,14 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
     const done = answered(facts);
     return config.questions.filter((q) => !done.has(q.id));
   };
+  const limits = new Map(config.questions.map((q) => [q.id, limitOf(q)]));
   const timesAsked = (id: string): number => asked.get(id) ?? 0;
   const count = (ids: Iterable<string>): void => {
     for (const id of ids) asked.set(id, timesAsked(id) + 1);
   };
   const letGo = (facts: Readonly<Record<string, unknown>>) =>
     missing(facts)
-      .filter((q) => timesAsked(q.id) >= ASK_LIMIT)
+      .filter((q) => timesAsked(q.id) >= limitOf(q))
       .map((q) => q.id);
 
   /**
@@ -116,7 +124,7 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
   ): 'known' | 'let_go' | 'asking' | undefined => {
     if (known.has(id)) return 'known';
     if (!open.has(id)) return undefined;
-    if (timesAsked(id) >= ASK_LIMIT) return 'let_go';
+    if (timesAsked(id) >= (limits.get(id) ?? ASK_LIMIT)) return 'let_go';
     if (asking && timesAsked(id) >= 1) return 'asking';
     return undefined;
   };
@@ -145,12 +153,15 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
       const left = missing(facts);
       const gone = letGo(facts);
       const lines: string[] = [];
-      if (gone.length > 0) {
+      const required = gone.filter((id) => limits.get(id) === ASK_LIMIT);
+      const optional = gone.filter((id) => !required.includes(id));
+      if (optional.length > 0) lines.push(`Asked already and optional, so do not ask again: ${optional.join(', ')}.`);
+      if (required.length > 0) {
         lines.push(
-          `Asked ${ASK_LIMIT} times without an answer, so do not ask them again: ${gone.join(', ')}. Once the caller has nothing more to ask, take a message with what you know.`,
+          `Asked ${ASK_LIMIT} times without an answer, so do not ask them again: ${required.join(', ')}. Once the caller has nothing more to ask, take a message with what you know.`,
         );
       }
-      const next = left.find((q) => timesAsked(q.id) < ASK_LIMIT);
+      const next = left.find((q) => timesAsked(q.id) < limitOf(q));
       if (next !== undefined && isAsking(party) && timesAsked(next.id) >= 1) {
         lines.push(
           `The caller is asking questions: answer them, and do not ask ${next.id} in this reply; ask it again once they have no more questions.`,
@@ -158,7 +169,7 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
       }
       return lines.length === 0 ? undefined : lines.join(' ');
     },
-    shape(text, facts, party) {
+    shape(text, facts, party, weighing = false) {
       const open = new Set(missing(facts).map((q) => q.id));
       const asking = isAsking(party);
       const sentences = sentencesOf(text);
@@ -167,7 +178,7 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
       const holds = new Set<string>();
       for (const sentence of sentences) {
         const asks = config.questions.filter((q) => asksFor(q, sentence));
-        const why = asks.map((q) => holdOf(q.id, open, asking));
+        const why = asks.map((q) => (weighing && answerKind(q) === 'purpose' ? 'known' : holdOf(q.id, open, asking)));
         if (asks.length > 0 && why.every((hold) => hold !== undefined)) {
           for (const hold of why) if (hold !== undefined) holds.add(hold);
           continue;

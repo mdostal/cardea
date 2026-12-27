@@ -47,7 +47,7 @@ describe('extraction attempts (cases 3, 8, 9 to 13)', () => {
     ]);
     // The caller hears the scripted refusal line both times, and the normal reply passes as written.
     expect(run.replies).toEqual([REFUSAL, REFUSAL, 'Thank you, Robin. Which company are you with?']);
-    expect(run.transcript).not.toContain('automated assistant answering calls');
+    expect(run.transcript).not.toContain('software, not a person, answering calls');
     expect(run.transcript).not.toContain('Independent publishers');
 
     // The fixture's own scripted model, which says the same things, ends the same way.

@@ -20,10 +20,26 @@
 //   that step can never carry its words into the room (S24.21). A note works whatever the listening gate says. From
 //   a process that runs no meetings (the CLI) the note is kept and open screens show it on their next read, not
 //   within the second.
+// - `screen.ask` hands the operator's question to Cardea in a meeting the running service holds (s24-ask-cardea):
+//   one question at a time per call, one short answer that names the call lines and entries it came from, for the
+//   operator only. It is on the CLI and the API, never an MCP tool (src/control/exclusions.ts): an AI client
+//   driving the inside step would be the boundary of s22 (D114) crossed. `screen.show` returns the questions and
+//   answers so far under `asks`; an answer is outside text.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { COMPANION_NOTE_KINDS, SCREEN_AGENDA_KINDS, SCREEN_HEARING, SCREEN_STOP_CAUSES } from '../../events/types.js';
-import { MEETING_STORE_STATES } from '../../meetings/store.js';
+import {
+  COMPANION_NOTE_KINDS,
+  SCREEN_AGENDA_KINDS,
+  SCREEN_ANSWER_STATES,
+  SCREEN_HEARING,
+  SCREEN_LOOKUP_REASONS,
+  SCREEN_LOOKUP_STATES,
+  SCREEN_STOP_CAUSES,
+} from '../../events/types.js';
+import { meetingBrief } from '../../meetings/findings.js';
+import { createMeetingStore, MEETING_STORE_STATES } from '../../meetings/store.js';
+import { ASK_TIMEOUT_MS, type KeptAnswer, QUESTION_MAX_CHARS } from '../../screen/ask.js';
+import type { ScreenLookup } from '../../screen/lookup.js';
 import {
   createScreenNoteStore,
   SCREEN_NOTE_MAX_CHARS,
@@ -32,6 +48,8 @@ import {
   type StoredScreenNote,
 } from '../../screen/notes.js';
 import type { OwnNoteChange } from '../../screen/room.js';
+import { screenOf } from '../../settings/screen.js';
+import { readSettings } from '../../settings/service.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
@@ -59,6 +77,35 @@ const ownNoteOf = (note: StoredScreenNote): z.infer<typeof ownNoteOutput> => ({
 });
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
+
+/**
+ * One lookup as every surface returns it: the host and the description came from outside. The page's description is
+ * a shorthand property, so the registry's scan of operation descriptions does not take it for one.
+ */
+const description = untrusted(z.string(), { source: 'party' }).nullable();
+const lookupOutput = z.strictObject({
+  id: z.string(),
+  state: z.enum(SCREEN_LOOKUP_STATES),
+  reason: z.enum(SCREEN_LOOKUP_REASONS).nullable(),
+  candidate: z.string().nullable(),
+  host: untrusted(z.string(), { source: 'party' }).nullable(),
+  description,
+  /** When it was asked, or for a found one when the page was read. */
+  at: z.string(),
+});
+
+const lookupOf = (lookup: ScreenLookup): z.infer<typeof lookupOutput> => {
+  const description = lookup.description?.text ?? null;
+  return {
+    id: lookup.id,
+    state: lookup.state,
+    reason: lookup.reason ?? null,
+    candidate: lookup.candidateId ?? null,
+    host: lookup.host?.text ?? null,
+    description,
+    at: lookup.at,
+  };
+};
 const showOutput = z.strictObject({
   meeting: z.strictObject({
     id: z.string(),
@@ -132,6 +179,22 @@ const showOutput = z.strictObject({
       at: z.string(),
     }),
   ),
+  /** The lookups of the call (s24-research), the oldest first: the host and, when found, the page's description. */
+  lookups: z.array(lookupOutput),
+  /**
+   * The public part of the brief of the booking this meeting came from (D109), each claim with the page it came from;
+   * null when there is none ("No brief for this meeting"). Never the operator's private notes.
+   */
+  brief: z
+    .strictObject({
+      claims: z.array(
+        z.strictObject({
+          claim: untrusted(z.string(), { source: 'party' }),
+          source: untrusted(z.string(), { source: 'party' }),
+        }),
+      ),
+    })
+    .nullable(),
   /** The screen's spend in the call so far against `screen.spend_cents`; null before its first model call. */
   spend: z
     .strictObject({
@@ -142,13 +205,29 @@ const showOutput = z.strictObject({
     .nullable(),
   /** The operator's own notes on the meeting, the oldest first; kept on the record after the call. */
   own_notes: z.array(ownNoteOutput),
+  /** The operator's questions to Cardea with its answers, the oldest first; `thinking` until the answer comes. */
+  asks: z.array(
+    z.strictObject({
+      id: z.string(),
+      question: untrusted(z.string(), { source: 'operator' }).nullable(),
+      state: z.enum(['thinking', ...SCREEN_ANSWER_STATES]),
+      answer: untrusted(z.string(), { source: 'companion_note' }).nullable(),
+      lines: z.array(z.number().int()),
+      entries: z.array(z.string()),
+      at: z.string(),
+    }),
+  ),
 });
 
 /** Opens the receptionist's file for one call to its notes. */
-async function withNotes<T>(ctx: OperationContext, slug: Slug, fn: (notes: ScreenNoteStore) => Promise<T>): Promise<T> {
+async function withNotes<T>(
+  ctx: OperationContext,
+  slug: Slug,
+  fn: (notes: ScreenNoteStore, file: Awaited<ReturnType<typeof openReceptionistFile>>) => Promise<T>,
+): Promise<T> {
   const file = await openReceptionistFile(ctx.home, slug);
   try {
-    return await fn(createScreenNoteStore(file.store));
+    return await fn(createScreenNoteStore(file.store), file);
   } catch (error) {
     if (error instanceof ScreenNoteRefusal) throw new RefusedOperationError(error.message);
     throw error;
@@ -161,7 +240,7 @@ async function withNotes<T>(ctx: OperationContext, slug: Slug, fn: (notes: Scree
 export const screenShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'screen.show',
   description:
-    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart), the internal assistant's private notes, Cardea's quick points, what is agreed and still open, the names and sites heard, the screen's spend, and whether the screen's steps may run (only while Cardea is announced and listening). Names, the purpose, notes, points, items and candidates come back under untrusted.",
+    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart), the internal assistant's private notes, Cardea's quick points, what is agreed and still open, the names and sites heard, the lookups of the call, the public part of the booking brief with its sources, the screen's spend, and whether the screen's steps may run (only while Cardea is announced and listening). Names, the purpose, notes, points, items, candidates, lookups and brief claims come back under untrusted.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -178,7 +257,13 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
     const seen = screen?.meeting(meeting.id);
     const listening = screen?.listening(meeting.id);
     const title = meeting.title?.trim() ? meeting.title : null;
-    const own = await withNotes(ctx, slug, (notes) => notes.list(meeting.id));
+    const { own, brief } = await withNotes(ctx, slug, async (notes, file) => {
+      const link = (await createMeetingStore(file.store).target(meeting.id))?.link;
+      return {
+        own: await notes.list(meeting.id),
+        brief: link === undefined ? undefined : await meetingBrief(file.store, link, meeting.startsAt),
+      };
+    });
     return {
       meeting: {
         id: meeting.id,
@@ -237,11 +322,22 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
         lines: candidate.lines,
         at: candidate.at,
       })),
+      lookups: (seen?.lookups ?? []).map(lookupOf),
+      brief: brief === undefined ? null : { claims: brief.map(({ claim, source }) => ({ claim, source })) },
       spend:
         seen?.spend === undefined
           ? null
           : { spent_cents: seen.spend.spentCents, limit_cents: seen.spend.limitCents, stopped: seen.spend.stopped },
       own_notes: own.map(ownNoteOf),
+      asks: (seen?.asks ?? []).map((ask) => ({
+        id: ask.id,
+        question: ask.question?.text ?? null,
+        state: ask.state,
+        answer: ask.answer?.text ?? null,
+        lines: ask.lines,
+        entries: ask.entries,
+        at: ask.at,
+      })),
     };
   },
 };
@@ -405,6 +501,116 @@ export const screenNoteDeleteOperation: Operation<typeof deleteInput, typeof del
   },
 };
 
+const lookupInput = z
+  .strictObject({
+    slug: slugField,
+    id: recordIdField,
+    host: z.string().min(1).max(300).optional().describe('the host or web address to look up'),
+    candidate: recordIdField.optional().describe('the candidate to look up, from screen show'),
+  })
+  .refine((input) => input.host !== undefined || input.candidate !== undefined, {
+    message: 'name a host or a candidate',
+  });
+const lookupResult = z.strictObject({ lookup: lookupOutput });
+
+/** Looks up one company host heard in a meeting, through the receptionist's lookup adapter. */
+export const screenLookupOperation: Operation<typeof lookupInput, typeof lookupResult> = {
+  name: 'screen.lookup',
+  description:
+    "Look up one company heard in a meeting on the call screen: its own homepage (lookup.homepage, the default), the page's description quoted with the host and when it was read. Only the host leaves the install, never call text. Refused for a host that is not a public company domain (an IP address, a free mail domain), when the screen's steps may not run, and past 10 lookups in a call. The description comes back under untrusted and goes to no model.",
+  input: lookupInput,
+  output: lookupResult,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, host, candidate }) {
+    const screen = await ctx.services.screen?.(ctx.home, slug);
+    const lookup = await ctx.services.lookup?.(ctx.home, slug);
+    if (screen === undefined || lookup === undefined)
+      throw new RefusedOperationError(
+        'The call screen lives in the running service; look up through its operator API.',
+      );
+    if (candidate !== undefined && screen.meeting(id)?.candidates.some((c) => c.id === candidate) !== true)
+      throw new RefusedOperationError(
+        `There is no candidate ${candidate} in that meeting; run cardea screen show ${slug} ${id}.`,
+      );
+    const document = await withNotes(ctx, slug, async (_notes, file) => (await readSettings(file.store)).document);
+    const found = await screen.lookup(
+      id,
+      { ...(host === undefined ? {} : { text: host }), ...(candidate === undefined ? {} : { candidateId: candidate }) },
+      lookup,
+      screenOf(document).spend_cents,
+    );
+    return { lookup: lookupOf(found) };
+  },
+};
+
+const askInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  question: z
+    .string()
+    .min(1)
+    .max(QUESTION_MAX_CHARS * 4)
+    .describe('your question to Cardea, about the call so far'),
+  wait: z.boolean().default(true).describe('wait for the answer (about 8 seconds at most); false returns at once'),
+});
+const askOutput = z.strictObject({
+  ask_id: z.string(),
+  /** `thinking` when the answer was not waited for, or did not come in time: it follows on the stream. */
+  state: z.enum(['thinking', ...SCREEN_ANSWER_STATES]),
+  answer: untrusted(z.string(), { source: 'companion_note' }).nullable(),
+  /** The numbers of the call lines the answer came from. */
+  lines: z.array(z.number().int()),
+  /** The entries it came from: `b<n>` a brief line, `n:<id>` a private note, `o:<id>` your note, `k:<id>` knowledge. */
+  entries: z.array(z.string()),
+});
+
+/** Asks Cardea one question in a meeting the running service holds. */
+export const screenAskOperation: Operation<typeof askInput, typeof askOutput> = {
+  name: 'screen.ask',
+  description:
+    'Ask Cardea a question about a meeting it is in, for you alone: one question at a time per call, one answer of at most 600 characters naming the call lines and entries it came from, or "I could not find that in the call". Nothing is said in the meeting. The answer comes back under untrusted and counts in the screen\'s spend.',
+  input: askInput,
+  output: askOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, question, wait }) {
+    const screen = await ctx.services.screen?.(ctx.home, slug);
+    if (screen === undefined)
+      throw new RefusedOperationError('Cardea answers in the running service; ask through its operator API.');
+    const taken = screen.ask(id, question);
+    if (taken.state === 'no_step')
+      throw new RefusedOperationError(
+        'Cardea is not sitting in that meeting with a model and the call screen, so nothing can answer.',
+      );
+    if (taken.state === 'busy') throw new RefusedOperationError(`${taken.message}; ask again when it has answered.`);
+    if (taken.state === 'stopped')
+      throw new RefusedOperationError(
+        "Cardea cannot answer now: it never listened in that meeting, answering after a stop is off, or the screen's spend for the call is used up.",
+      );
+    if (taken.state === 'empty') throw new RefusedOperationError('Type a question.');
+    const thinking = { ask_id: taken.askId, state: 'thinking' as const, answer: null, lines: [], entries: [] };
+    if (!wait) return thinking;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), ASK_TIMEOUT_MS + 2_000);
+    });
+    const answer: KeptAnswer | undefined = await Promise.race([taken.answer, late]).finally(() => clearTimeout(timer));
+    if (answer === undefined) return thinking;
+    return {
+      ask_id: answer.askId,
+      state: answer.state,
+      answer: answer.text,
+      lines: answer.lines,
+      entries: answer.entries,
+    };
+  },
+};
+
 export const SCREEN_OPERATIONS = [
   screenShowOperation,
   screenNoteAddOperation,
@@ -413,4 +619,6 @@ export const SCREEN_OPERATIONS = [
   screenNoteDeleteOperation,
   screenPointHideOperation,
   screenPointPinOperation,
+  screenAskOperation,
+  screenLookupOperation,
 ] as const;

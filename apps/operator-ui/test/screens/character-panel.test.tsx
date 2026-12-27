@@ -61,7 +61,7 @@ it('S20.04 a phone call has no camera, and the panel shows the drawing "Drawn fr
   const call = started('phone-call', 0);
   push(services, [call, media(call, 1, false)]);
 
-  expect((await screen.findByAltText('Character idle')).getAttribute('src')).toBe(preview('idle'));
+  expect((await screen.findByAltText('Face idle')).getAttribute('src')).toBe(preview('idle'));
   expect(screen.getByText('Drawn from its state')).toBeTruthy();
   expect(screen.queryByText('On camera now')).toBeNull();
   // Without a camera the live route is never asked.
@@ -75,7 +75,7 @@ it('a meeting with a camera shows the latest copy "On camera now", and the drawi
   const meeting = started('meeting-one', 0, { id: 'channel.meet-browser', kind: 'live' });
   push(services, [meeting, media(meeting, 1, true)]);
 
-  const live = await screen.findByAltText('Character on camera now');
+  const live = await screen.findByAltText('Face on camera now');
   expect(live.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
   expect(screen.getByText('On camera now')).toBeTruthy();
   expect(screen.queryByText('Drawn from its state')).toBeNull();
@@ -85,7 +85,7 @@ it('a meeting with a camera shows the latest copy "On camera now", and the drawi
 
   push(services, [ended(meeting, 2)]);
   await screen.findByText('Drawn from its state');
-  expect(screen.queryByAltText('Character on camera now')).toBeNull();
+  expect(screen.queryByAltText('Face on camera now')).toBeNull();
 });
 
 it('a camera without a copy yet still shows the drawing', async () => {

@@ -9,6 +9,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const person = {
   phone: z
@@ -90,6 +91,9 @@ const forgetOutput = z.strictObject({
   notes: z.array(z.string()),
 });
 
+const forgetText = (input: z.infer<typeof forgetInput>): string =>
+  `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages${input.email === undefined ? ' and recordings' : ', recordings and the meetings they organised'}. It cannot be undone.`;
+
 export const contactsForgetOperation: Operation<typeof forgetInput, typeof forgetOutput> = {
   name: 'contacts.forget',
   description:
@@ -101,11 +105,11 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(forgetText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: (input) =>
-      `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages${input.email === undefined ? ' and recordings' : ', recordings and the meetings they organised'}. It cannot be undone.`,
+    describe: forgetText,
     preview: (ctx, input) =>
       withData(ctx, input.slug, async (data) => {
         const found = await data.count(refOf(input));
@@ -162,6 +166,9 @@ const exportOutput = z.strictObject({
   notes: z.array(z.string()),
 });
 
+const exportText = (input: z.infer<typeof exportInput>): string =>
+  `Write ${named(input as PersonRef) === 1 ? `what ${input.slug} holds about one person` : `everything ${input.slug} knows, with the names and numbers of contacts,`} to the file ${input.to}.`;
+
 export const memoryExportOperation: Operation<typeof exportInput, typeof exportOutput> = {
   name: 'memory.export',
   description:
@@ -173,12 +180,12 @@ export const memoryExportOperation: Operation<typeof exportInput, typeof exportO
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(exportText),
   confirm: {
     // At the terminal the person typed the file themselves; an approval shows them where it would go.
     required: () => false,
     scriptable: true,
-    describe: (input) =>
-      `Write ${named(input as PersonRef) === 1 ? 'what is stored about one person' : 'the whole knowledge, with the names and numbers of contacts,'} of ${input.slug} to ${input.to}.`,
+    describe: exportText,
   },
   async handler(ctx, input) {
     const one = named(input as PersonRef) === 1;

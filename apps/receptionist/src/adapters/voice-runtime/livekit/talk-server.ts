@@ -35,6 +35,8 @@ export interface TalkServerOptions {
   join(room: string): Promise<TalkJoin>;
   clock?: { now(): number };
   ttlMs?: number;
+  /** The loopback port to listen on (PANT-3634); a free one when absent. */
+  port?: number;
 }
 
 export interface TalkServer {
@@ -147,7 +149,7 @@ export async function startTalkServer(opts: TalkServerOptions): Promise<TalkServ
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen({ host: '127.0.0.1', port: 0 }, () => resolve());
+    server.listen({ host: '127.0.0.1', port: opts.port ?? 0 }, () => resolve());
   });
   port = (server.address() as AddressInfo).port;
 

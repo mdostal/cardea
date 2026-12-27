@@ -124,7 +124,12 @@ export function createRealtimeGovernor(
   const allowed = new Set(cfg.allowedTargets.map((target) => target.id));
   // Live can skip look_up entirely. Only grant exceptions for entries returned on this turn.
   let publicTexts: readonly string[] = [];
-  const matcher = createOutputMatcher({ ...cfg.guard, sayable: () => publicTexts, lines: { refusal: lines.refusal } });
+  const matcher = createOutputMatcher({
+    ...cfg.guard,
+    sayable: () => publicTexts,
+    partySaid: () => history.filter((line) => line.role === 'party').map((line) => line.text),
+    lines: { refusal: lines.refusal },
+  });
   const session = new AbortController();
 
   const startedAt = cfg.clock.now();
@@ -573,7 +578,7 @@ export function createRealtimeGovernor(
           askedBeforeMessage = true;
           let ask: string | undefined;
           try {
-            ask = cfg.askBeforeMessage(state(), passed.message);
+            ask = cfg.askBeforeMessage(state(), passed.message, latestWords);
           } catch {
             ask = undefined;
           }

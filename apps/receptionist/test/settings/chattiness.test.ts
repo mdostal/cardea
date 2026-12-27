@@ -15,9 +15,9 @@ import { operations } from '../../src/operations/index.js';
 import {
   CHATTINESS_RULES_SUFFIX,
   FILLERS_RULES_SUFFIX,
+  HEAR_OUT_RULES_SUFFIX,
   mannerText,
   RULES_VERSION,
-  SELLERS_RULES_SUFFIX,
 } from '../../src/screening/index.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import { chattinessSettingOf, parseSettingsDocument } from '../../src/settings/schema.js';
@@ -101,8 +101,8 @@ describe('PANT-2720 settings: chattiness', () => {
         },
       });
       expect(set.code, `${value}: ${set.err}`).toBe(0);
-      expect(asked[0], value).toMatch(/how much this receptionist chats/);
-      expect(asked[0], value).toMatch(/fixed conversation rules/);
+      expect(asked[0], value).toMatch(/how much studio chats with callers/);
+      expect(asked[0], value).toMatch(/never what it may do/);
       expect(await stored(h), value).toBe(value);
       expect((await h.run(['settings', 'show', 'studio'])).out).toMatch(new RegExp(`^chattiness\\s+${value}$`, 'm'));
     }
@@ -173,13 +173,13 @@ describe('PANT-2720 settings: chattiness', () => {
 
     const normal = await rulesOfACall();
     // A call is spoken, so fillers are on by default (PANT-3003); they add their own suffix after the chattiness.
-    expect(normal).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
+    expect(normal).toContain(`Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
     for (const line of mannerText('normal', true)) expect(normal).toContain(line);
 
     expect((await h.run(['settings', 'set', 'studio', 'chattiness', 'chatty'], person)).code).toBe(0);
     const chatty = await rulesOfACall();
     expect(chatty).toContain(
-      `Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${CHATTINESS_RULES_SUFFIX.chatty}${FILLERS_RULES_SUFFIX}\n`,
+      `Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${CHATTINESS_RULES_SUFFIX.chatty}${FILLERS_RULES_SUFFIX}\n`,
     );
     for (const line of mannerText('chatty', true)) expect(chatty).toContain(line);
     expect(chatty).not.toBe(normal);

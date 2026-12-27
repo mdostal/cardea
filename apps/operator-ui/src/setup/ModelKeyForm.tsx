@@ -110,6 +110,17 @@ export function ModelKeyForm({ adapter, onReady }: ModelKeyFormProps) {
           />
         </label>
       ))}
+      {provider?.keys
+        .filter((key) => key.link !== undefined)
+        .map((key) => (
+          <p key={`${provider.adapter}-${key.name}-link`} className="small">
+            No key yet?{' '}
+            <a href={key.link} target="_blank" rel="noopener noreferrer">
+              Make one at {provider.title}
+            </a>{' '}
+            (opens a new tab), then paste it here.
+          </p>
+        ))}
       <p id={`${base}-note`} className="small muted">
         The key is kept on the machine Cardea runs on. It is never shown again, here or anywhere.
       </p>

@@ -21,6 +21,7 @@ import type {
   OperationContext,
 } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
@@ -70,6 +71,9 @@ const tokenCommand = (slug: string) => (id: string) => `cardea a2a peers token $
 
 const addInput = z.strictObject({ slug: slugField, label: labelField });
 
+const addText = ({ slug, label }: z.infer<typeof addInput>): string =>
+  `Let the agent ${JSON.stringify(label)} talk to ${slug}, once you make its token. It is held to the same rules as a caller.`;
+
 /** Lets one more agent talk to a receptionist, once it has a token. */
 export const a2aPeersAddOperation: Operation<typeof addInput, typeof changeOutput> = {
   name: 'a2a.peers.add',
@@ -82,10 +86,10 @@ export const a2aPeersAddOperation: Operation<typeof addInput, typeof changeOutpu
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(addText),
   confirm: {
     required: () => true,
-    describe: ({ slug, label }) =>
-      `Let the agent ${JSON.stringify(label)} talk to ${slug} over A2A, once you make its token. It is held to the same rules as a caller.`,
+    describe: addText,
     scriptable: false,
   },
   async handler(ctx, { slug, label }) {
@@ -100,6 +104,9 @@ export const a2aPeersAddOperation: Operation<typeof addInput, typeof changeOutpu
 
 const peerInput = z.strictObject({ slug: slugField, peer: peerField });
 
+const rotateText = ({ slug, peer }: z.infer<typeof peerInput>): string =>
+  `Take away the token the agent ${peer} reaches ${slug} with. Its next request is refused, until you make a new token and give it to the agent.`;
+
 /** Takes a peer's token away, so a new one can be made. */
 export const a2aPeersRotateOperation: Operation<typeof peerInput, typeof changeOutput> = {
   name: 'a2a.peers.rotate',
@@ -112,10 +119,10 @@ export const a2aPeersRotateOperation: Operation<typeof peerInput, typeof changeO
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(rotateText),
   confirm: {
     required: () => true,
-    describe: ({ slug, peer }) =>
-      `Take the token of ${peer} on ${slug} away. Its next request is refused, until you make a new token and give it to the agent.`,
+    describe: rotateText,
     scriptable: false,
   },
   async handler(ctx, { slug, peer }) {

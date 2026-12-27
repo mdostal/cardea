@@ -62,7 +62,7 @@ describe('C4.22 channels.audience', () => {
     expect(await audienceOf(h)).toBe('guests');
     const narrowed = await h.api('channels.audience', {
       ...narrow,
-      confirm: `Narrow ${CHAT} on studio to the operator only: guests who write to it are no longer answered.`,
+      confirm: `Keep ${CHAT} on studio to yourself: guests who write to it are no longer answered.`,
     });
     expect(narrowed.statusCode).toBe(200);
     expect(await audienceOf(h)).toBe('operator_only');

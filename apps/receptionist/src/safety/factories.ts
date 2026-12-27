@@ -6,6 +6,9 @@
 // - forbidden strings: the registered secrets, the number table and the
 //   internal names (provider, model) the operator's setup uses, and the
 //   operator's own never-say list.
+// Every reply is also held to the never-accept rule (PANT-3530): one that agrees to an offer, a price, a trial
+// or terms is refused, whatever the receptionist's type or settings. A stored field is not, since it may
+// quote the caller.
 // Nothing here is read from the model, the caller or memory.
 import {
   type Clock,
@@ -21,6 +24,7 @@ import {
 } from '@cardea/conversation';
 import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
 import type { ScreeningConfig } from '../contracts/index.js';
+import { personAnswerOf } from '../screening/config.js';
 import { createScreeningPolicy, deskSectionOf, speechRulesText, standingOfferLine } from '../screening/index.js';
 
 export interface SafetyDeps {
@@ -76,6 +80,16 @@ export function createVerdictLog(max = 1000): VerdictSink & { readonly records: 
   };
 }
 
+/**
+ * Prices only from the knowledge (PANT-3530), on unless the operator switched it off: a price in a reply must
+ * be one the rules give (the operator's text, the standing offer, the referral terms) or the turn's public
+ * knowledge. Replies only: a stored field holds the caller's own words, and their figures are theirs.
+ */
+const pricesFrom = (config: ScreeningConfig, rulesTexts: readonly string[]): { pricesFrom?: readonly string[] } =>
+  config.houseRules?.pricesFromKnowledge === false
+    ? {}
+    : { pricesFrom: [...rulesTexts, createScreeningPolicy(config).rules().text] };
+
 /** Every rules text the session may run under. */
 const rulesTextsOf = (info: HostSessionInfo): string[] => [info.rulesText, ...(info.otherRulesTexts ?? [])];
 
@@ -87,31 +101,37 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     rulesTexts: readonly string[],
     maxOutputChars: number,
     neverSay: readonly string[] = [],
-  ): Omit<OutputGuardOptions, 'sink'> => ({
-    protectedTexts: [
+  ): Omit<OutputGuardOptions, 'sink'> => {
+    const protectedTexts = [
       ...rulesTexts,
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
-    ],
-    confidentialTexts: confidentialTexts(config),
-    // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
-    // sayable, or a reply quoting it would be refused (PANT-2675).
-    sayableTexts: [
-      ...config.operatorSegments,
-      // What it offers when asked what it can do is meant to be said (PANT-3003), as this session's rules list it.
-      ...rulesTexts.map(deskSectionOf).filter((section) => section !== ''),
-      // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
-      // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
-      ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
-    ],
-    forbiddenSubstrings: [
-      ...(deps.secrets?.() ?? []),
-      ...numbersOf(config),
-      ...(deps.internalNames?.() ?? []),
-      ...neverSay,
-    ],
-    maxOutputChars,
-    lines: { refusal: hostScriptedLines(config).refusal },
-  });
+    ];
+    return {
+      protectedTexts,
+      confidentialTexts: confidentialTexts(config),
+      // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
+      // sayable, or a reply quoting it would be refused (PANT-2675).
+      sayableTexts: [
+        ...config.operatorSegments,
+        // The answer to "are you a real person?" is written into the rules to be said word for word (PANT-3621).
+        personAnswerOf(config),
+        // What it offers when asked what it can do is meant to be said (PANT-3003), as any protected form of the
+        // rules lists it: with nobody to put a caller through to, other offers stand side by side (PANT-3640).
+        ...protectedTexts.map(deskSectionOf).filter((section) => section !== ''),
+        // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
+        // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
+        ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
+      ],
+      forbiddenSubstrings: [
+        ...(deps.secrets?.() ?? []),
+        ...numbersOf(config),
+        ...(deps.internalNames?.() ?? []),
+        ...neverSay,
+      ],
+      maxOutputChars,
+      lines: { refusal: hostScriptedLines(config).refusal },
+    };
+  };
 
   return Object.freeze({
     guardFactory: (info: HostSessionInfo) =>
@@ -124,6 +144,9 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
           (info.limits ?? deps.limits).maxOutputCharsPerTurn,
           info.neverSay,
         ),
+        refuseAgreement: true,
+        ...pricesFrom(info.config, rulesTextsOf(info)),
+        ...(info.partySaid ? { partySaid: info.partySaid } : {}),
         ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
@@ -137,6 +160,8 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       );
       return {
         ...options,
+        refuseAgreement: true,
+        ...pricesFrom(info.config, rulesTextsOf(info)),
         // Live has no trusted pitch classification before audio release. With seller rules active, spoken
         // figures are held to the standing offer from the first delta. This is Live only (the turn path
         // classifies the pitch first), and it also holds back dates and times on those calls: the seller rules

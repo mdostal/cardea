@@ -21,6 +21,8 @@ import {
   TTS_OPENAI_COMPATIBLE_ID,
 } from '../../adapters/tts/openai-compatible.js';
 import { listsAccountVoices, type TtsVoice, voicesOf } from '../../adapters/tts/voices.js';
+import { TTS_XAI_ID, xaiSpeech } from '../../adapters/tts/xai.js';
+import { CHARACTER_CAPS } from '../../character/format.js';
 import { meetingSpeakingName } from '../../character/meeting-name.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../character/store.js';
 import { formatVoiceInstructions, ttsAdapterIdForProvider } from '../../character/voice.js';
@@ -40,10 +42,8 @@ const BUILT_IN: Readonly<Record<string, AdapterDescriptor<string>>> = Object.fre
   [TTS_DEEPGRAM_ID]: deepgramSpeech,
   [TTS_CARTESIA_ID]: cartesiaSpeech,
   [TTS_OPENAI_COMPATIBLE_ID]: openaiCompatibleSpeech,
+  [TTS_XAI_ID]: xaiSpeech,
 });
-
-/** The providers a call may name, as the refusal says them. */
-const PROVIDER_NAMES = 'google, openai, elevenlabs, deepgram, cartesia or openai-compatible';
 
 /** The largest sample answer: a 300-character line of WAV, base64 in a data URL, with room to spare. */
 const SAMPLE_OUTPUT_BYTE_CAP = 4 * 1024 * 1024;
@@ -52,8 +52,8 @@ const providerField = z
   .string()
   .trim()
   .min(1)
-  .max(32)
-  .regex(/^[a-z][a-z0-9.-]*$/i, `provider must be ${PROVIDER_NAMES}`);
+  .max(48)
+  .regex(/^[a-z][a-z0-9.-]*$/i, 'provider must be a speech adapter id such as tts.google');
 const voiceField = z
   .string()
   .trim()
@@ -83,7 +83,9 @@ function listingProviders(ctx: OperationContext): string[] {
 function adapterFor(provider: string | undefined, characterProvider: string | undefined): string {
   if (provider !== undefined) {
     const id = ttsAdapterIdForProvider(provider);
-    if (id === undefined) throw new RefusedOperationError(`Unknown speech provider. Use ${PROVIDER_NAMES}.`);
+    if (id === undefined) {
+      throw new RefusedOperationError('Unknown speech provider. voices.providers lists the ones of this build.');
+    }
     return id;
   }
   return ttsAdapterIdForProvider(characterProvider) ?? TTS_GOOGLE_ID;
@@ -115,7 +117,7 @@ const voicesOutput = z.strictObject({
       current: z.boolean(),
       /** An account's voice as the provider describes it; all null for a documented one. */
       label: fromProvider(),
-      description: fromProvider(),
+      about: fromProvider(),
       language: fromProvider(),
       tags: untrusted(z.array(z.string()), { source: 'provider' }).nullable(),
       preview: fromProvider(),
@@ -180,7 +182,7 @@ export const characterVoicesOperation: Operation<typeof voicesInput, typeof voic
         note: account ? null : (v.description ?? null),
         current: current !== undefined && v.name.toLowerCase() === current,
         label: account ? (v.label ?? null) : null,
-        description: account ? (v.description ?? null) : null,
+        about: account ? (v.description ?? null) : null,
         language: account ? (v.language ?? null) : null,
         tags: account && v.tags !== undefined && v.tags.length > 0 ? [...v.tags] : null,
         preview: account ? (v.preview ?? null) : null,
@@ -198,6 +200,8 @@ const sampleInput = z.strictObject({
   voice: voiceField,
   provider: providerField.optional(),
   model: modelField.optional(),
+  /** How the voice speaks, for a style not saved yet; '' for none. Absent uses the character's own. */
+  instructions: z.string().trim().max(CHARACTER_CAPS.voiceInstructions).optional(),
   /** What to say; the receptionist's opening line when left out. A longer one is refused. */
   text: z
     .string()
@@ -264,14 +268,14 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
   scopes: ['write'],
   mutates: true,
   outputByteCap: SAMPLE_OUTPUT_BYTE_CAP,
-  async handler(ctx, { slug, voice, provider, model, text, audio }) {
+  async handler(ctx, { slug, voice, provider, model, instructions: style, text, audio }) {
     const installed = readInstalledCharacter(ctx.home, slug);
     const character = installed?.manifest.voice;
     const adapterId = adapterFor(provider, character?.provider);
     const descriptor = registryOf(ctx)(adapterId);
     if (descriptor === undefined) throw new RefusedOperationError('This build has no such speech adapter.');
     const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
-    const instructions = own ? formatVoiceInstructions(character?.instructions) : undefined;
+    const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
     const wanted = model ?? (own ? character?.model : undefined);
     // A speech server's address is the receptionist's stored one; the speaker adds it (PANT-3533).
     const schema =

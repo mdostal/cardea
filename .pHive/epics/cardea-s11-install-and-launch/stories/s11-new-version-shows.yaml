@@ -1,0 +1,17 @@
+id: s11-new-version-shows
+epic: cardea-s11-install-and-launch
+title: "After an update the browser shows the new version"
+status: done
+ticket: PANT-3554
+proof:
+- apps/operator-ui/test/app/register-sw.test.ts
+- apps/operator-ui/test/pwa/service-worker.test.ts
+- apps/operator-ui/public/update-sw.js
+description: |
+  The browser went on showing the old app after an update, also after a reload, until every window was closed. A new
+  version now takes over at once and tells the open windows. One nobody touched loads again by itself, one in use
+  offers to, and one from a version before this is loaded again by the worker.
+acceptance_criteria:
+- "A page nobody touched loads the new version by itself (register-sw.test.ts)."
+- "A page in use is not reloaded and says that Cardea was updated (register-sw.test.ts)."
+- "The worker takes over at once and still caches the shell only (service-worker.test.ts)."

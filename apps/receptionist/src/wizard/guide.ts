@@ -12,9 +12,14 @@ export function guideStepId(adapter: AdapterDescriptor<string>): string | undefi
   return (keyed ?? adapter.wizardSteps[0])?.id;
 }
 
-/** One step as a numbered line, with its page after a colon so a terminal and the browser both show it whole. */
+/**
+ * One step as a numbered line, with its page after a colon so a terminal and the browser both show it whole. A
+ * referral link carries its disclosure right after it (PANT-3528).
+ */
 export function guideStepLine(step: GuideStep, number: number): string {
-  return step.url === undefined ? `${number}. ${step.text}` : `${number}. ${step.text}: ${step.url}`;
+  if (step.url === undefined) return `${number}. ${step.text}`;
+  const line = `${number}. ${step.text}: ${step.url}`;
+  return step.disclosure === undefined ? line : `${line} (${step.disclosure})`;
 }
 
 /** The guide as lines: the cost first, then the steps, then which value goes in which box. */

@@ -104,6 +104,7 @@ import {
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
 import { quieted, TALK_FIRST_STEP, talksFirst } from './steps/talk-first.js';
+import { thinkingStep } from './steps/thinking.js';
 import { modelSteps, preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
@@ -974,6 +975,9 @@ function resolve(
     numberSection(section, choice.title);
     return section;
   };
+  // How it thinks comes with the model it is about (PANT-3537).
+  const thinking = thinkingStep(answers);
+  if (thinking !== undefined) sections.model.push(coreStep(thinking));
   const model = SETUP_CHOICES.filter((choice) => choice.id === 'model').flatMap(sectionOf);
   const choices = SETUP_CHOICES.filter((choice) => choice.id !== 'model').flatMap(sectionOf);
   // The fifth choice, after the four (D75): the recommended set unless each piece is chosen by hand.

@@ -13,6 +13,7 @@ import { pushKindOn } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import { parseSlug } from '../store/slug.js';
+import { storedDeliversNow } from './delivery.js';
 import { createPushNotifier, type PushNotifier, type PushNotifierDeps } from './notify.js';
 import { vapidSubject } from './vapid.js';
 
@@ -78,6 +79,7 @@ export function startPushService(opts: PushServiceOptions): PushService {
     home: opts.home,
     push,
     kindOn: (slug, kind) => storedKindOn(opts.home, slug, kind),
+    deliversNow: (slug, kind, id) => storedDeliversNow(opts.home, slug, kind, id),
     warn: opts.warn,
   });
   const unfollow = notifier.follow(opts.bus);

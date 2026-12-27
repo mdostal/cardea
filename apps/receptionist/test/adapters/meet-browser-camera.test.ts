@@ -314,7 +314,7 @@ describe('Google Meet live face camera (PANT-3170)', () => {
     const camera = loadMeetCamera(h, 'studio', '3d', (r) => reasons.push(r), {});
     expect(camera?.liveFace).toBeUndefined();
     expect(camera?.states.idle).toBeDefined();
-    expect(reasons).toEqual(['the character has no 3D model']);
+    expect(reasons).toEqual(['the face has no 3D model']);
     // The test model stands in, and says so on the camera.
     writeFileSync(join(dir, 'test.glb'), faceModelBytes());
     const test = loadMeetCamera(h, 'studio', '3d', () => {}, {

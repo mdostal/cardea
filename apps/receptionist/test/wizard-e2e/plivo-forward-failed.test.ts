@@ -31,6 +31,7 @@ const TAKES_MESSAGE: TurnDecision = {
 
 interface CallRow {
   outcome: { kind: string; why?: string; reached?: string };
+  number_check: string | null;
 }
 
 /** A started Plivo install, one call screened up to its forward, and the dial Cardea answers with. */
@@ -111,7 +112,8 @@ async function screenedToForward(run: (call: Awaited<ReturnType<typeof setUp>>) 
         d.action?.type === 'forward' ? { ...d, action: { ...d.action, targetId: 'operator' } } : d,
       ),
     );
-    const answer = await post('voice');
+    // The network did not verify the number: the call is still screened, and the record says so (PANT-3622).
+    const answer = await post('voice', { StirVerification: 'Not Verified' });
     const ticket = await stream(answer.body, CALLER_LINES.length);
     const dial = await post('action');
     expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
@@ -138,6 +140,7 @@ it('an unanswered forward tells the caller, takes a message and lists it (S11.16
     const calls = await stored(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+    expect(calls[0]?.number_check).toBe('not_verified');
     const messages = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages as {
       caller_name: string | null;
     }[];

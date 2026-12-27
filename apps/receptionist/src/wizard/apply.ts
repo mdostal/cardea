@@ -46,12 +46,13 @@ import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import type { Assistant } from '../assistants/model.js';
 import { ROLE_WAYS } from '../assistants/role-ways.js';
-import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
+import { removeAssistant, removePairing, writeAssistant, writeJob, writePairing } from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { receptionistCharacterId } from '../character/library.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
+import { SELLER_HANDLING_DEFAULT, SELLER_HANDLINGS } from '../contracts/index.js';
 import {
   addProblem,
   createReceptionist,
@@ -154,9 +155,10 @@ import {
   wallRefusal,
 } from './steps/roles.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
-import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, SELLERS_HANDLING_KEY, screeningBlock, sellersHandlingOf } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
+import { THINKING_KEY } from './steps/thinking.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
 export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets' | 'at-pairing';
@@ -474,6 +476,17 @@ export function planSetup(
     );
   }
 
+  // Sellers and would-be partners (PANT-3540): heard out by default, which stores nothing; another way is the
+  // protected `sellers.handling` (D41), taken from the terminal only.
+  const sellersHandling = sellersHandlingOf(answers);
+  if (sellersHandling === undefined)
+    return refused(`${SELLERS_HANDLING_KEY} must be one of ${SELLER_HANDLINGS.join(', ')}.`);
+  if (sellersHandling !== SELLER_HANDLING_DEFAULT && by?.via !== 'cli') {
+    return refused(
+      `what to do with sellers is confirmed at the terminal: leave ${SELLERS_HANDLING_KEY} out here and run cardea settings set ${slug.slug} ${SELLERS_HANDLING_KEY} ${sellersHandling} afterwards.`,
+    );
+  }
+
   // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
   // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
   const contextAsks = contextAsksOfAnswers(answers);
@@ -568,7 +581,7 @@ export function planSetup(
     return refused('Choose a SIP trunk for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
     if (by?.via !== 'cli' || by.confirmedVia !== 'prompt')
-      return refused('Choose your Flayr character in the interactive terminal.');
+      return refused('Choose your Flayr face in the interactive terminal.');
     const adapter = registry.get(FLAYR);
     if (!adapter) return refused('Flayr is unavailable.');
     const setup = adapterSetup(
@@ -668,6 +681,7 @@ export function planSetup(
       type: type as TypeId,
       choices: {
         ...(enableBrain ? { brainModel } : {}),
+        ...(answers[THINKING_KEY] === 'quick' || brainModel === 'off' ? { quickOnly: true } : {}),
         booking: bookingChoice(answers),
         ...(recording ? { recording } : {}),
         adapters,
@@ -684,6 +698,7 @@ export function planSetup(
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
         ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
+        ...(sellersHandling === SELLER_HANDLING_DEFAULT ? {} : { sellers: { handling: sellersHandling } }),
         role: {
           audience: role.audience,
           ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
@@ -705,7 +720,7 @@ export function planSetup(
 
 /** The answers every role of a run shares: the model, recording, how it sounds, and who the assistants are. */
 const SHARED_ANSWERS =
-  /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|persona\.sound$|type$|brand$)/;
+  /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|brain\.mode$|persona\.sound$|type$|brand$)/;
 
 /**
  * The input of one role besides the main one (PANT-3395): the same business, assistants, model and recording
@@ -939,7 +954,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       }
       await faults?.hit('after-secrets');
       if (input.answers[CHARACTER_MODE_KEY] === FLAYR) {
-        stage = 'importing the Flayr character';
+        stage = 'importing the Flayr face';
         const key = input.secrets.get(adapterFieldKey(FLAYR, FLAYR_KEY));
         if (!key) throw new Error('Missing Flayr key.');
         const prepared = await createFlayrAdapter(key).prepareFolder({
@@ -964,7 +979,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
 
     if (planned.characterImport !== undefined) {
       const fromDefault = planned.characterImport.from === 'default';
-      stage = fromDefault ? 'importing the default character' : 'importing the character folder';
+      stage = fromDefault ? 'importing the default face' : 'importing the face folder';
       const folder =
         planned.characterImport.from === 'folder' ? resolve(planned.characterImport.folder) : defaultCharacterDir();
       const result = importCharacterFromFolder(home, slug, folder, {
@@ -998,6 +1013,11 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       await faults?.hit('at-pairing', role.slug);
       await writePairing(home, pairingOf(role));
       paired.push(role.slug);
+    }
+    // What each one does, for the name the operator sees (PANT-3519). Answers that name no role leave it out. It is
+    // only a label: a failure leaves the usual name to the short name's ending and does not undo the setup.
+    if (input.answers[ROLES_KEY] !== undefined) {
+      for (const role of roles) await writeJob(home, role.slug, role.template).catch(() => undefined);
     }
 
     stage = 'storing the install storage choice';

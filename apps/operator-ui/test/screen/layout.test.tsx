@@ -21,7 +21,8 @@ describe('the layout (S24.04)', () => {
     expect(main().dataset.layout).toBe('three-columns');
     expect(panels()).toEqual(['notes', 'overview', 'research', 'cardea']);
     expect(tabs()).toEqual([]);
-    for (const el of main().querySelectorAll('[data-panel]'))
+    // What fills by itself is announced; your own notes are not read back to you while you type.
+    for (const el of main().querySelectorAll('[data-panel]:not([data-panel="notes"])'))
       expect(el.querySelector('[aria-live="polite"]')).not.toBeNull();
     expect(screen.getByText('Private: do not share')).toBeTruthy();
   });

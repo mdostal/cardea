@@ -6,18 +6,26 @@
 // The points step's output (s24-points) is kept the same way from the screen's own channel: the quick points with
 // whether the operator hid or pinned each, the agreed and open list, the candidates and the spend so far. The room
 // also holds each meeting's call wall and its one spend per call, which every screen step of the meeting shares.
+//
+// The operator's questions and Cardea's answers (s24-ask-cardea) are kept the same way, and the room holds each
+// meeting's ask step, so a `screen.ask` from the CLI or the API reaches the step of the call it names.
+
+import type { Lookup } from '../contracts/lookup.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import {
   type CompanionNoteEvent,
   type MeetingPeopleEvent,
   type ScreenAgendaKind,
+  type ScreenAnswerState,
   type ScreenEvent,
   type ScreenNoteChange,
   type UntrustedText,
   untrustedText,
 } from '../events/types.js';
 import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
+import type { AskResult, AskStep } from './ask.js';
 import { createScreenGate, type ScreenGate, type ScreenListening, SEAT_GONE } from './gate.js';
+import { runLookup, type ScreenLookup } from './lookup.js';
 import { createScreenSpend, type ScreenSpend } from './spend.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
@@ -28,6 +36,10 @@ export const SCREEN_NOTES_KEPT = 50;
 export const SCREEN_POINTS_KEPT = 200;
 /** The candidates kept per meeting, the latest. */
 export const SCREEN_CANDIDATES_KEPT = 50;
+/** The lookups kept per meeting, the latest; the step runs at most 10 in a call, refusals are kept too. */
+export const SCREEN_LOOKUPS_KEPT = 30;
+/** The questions kept per meeting with their answers, the latest; the ask step answers at most 20 in a call. */
+export const SCREEN_ASKS_KEPT = 40;
 
 export interface ScreenPeople {
   names: UntrustedText[];
@@ -68,6 +80,17 @@ export interface ScreenCandidate {
   at: string;
 }
 
+/** One question to Cardea and, once it came, its answer; `thinking` until then. */
+export interface ScreenAsk {
+  id: string;
+  question?: UntrustedText;
+  state: 'thinking' | ScreenAnswerState;
+  answer?: UntrustedText;
+  lines: number[];
+  entries: string[];
+  at: string;
+}
+
 /** The screen's spend in the call so far, and whether the model steps stopped at the limit. */
 export interface ScreenSpent {
   spentCents: number;
@@ -81,6 +104,8 @@ export interface ScreenMeeting {
   points: ScreenPoint[];
   items: ScreenItem[];
   candidates: ScreenCandidate[];
+  lookups: ScreenLookup[];
+  asks: ScreenAsk[];
   spend?: ScreenSpent;
 }
 
@@ -110,6 +135,23 @@ export interface ScreenAccess {
    * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
    */
   ownNote(meetingId: string, change: OwnNoteChange): void;
+  /**
+   * Looks up one host heard in the meeting, or the candidate `candidateId` names (s24-research), through `lookup`,
+   * under the listening gate and the meeting's one spend. Resolves with the lookup's last state; `pending` is
+   * published at once.
+   */
+  lookup(meetingId: string, request: ScreenLookupRequest, lookup: Lookup, limitCents: number): Promise<ScreenLookup>;
+  /**
+   * Hands the operator's question to the meeting's ask step (s24-ask-cardea). `no_step` when no step of this process
+   * sits in the meeting (no model, no call screen, or Cardea is not there).
+   */
+  ask(meetingId: string, question: string): AskResult | { state: 'no_step' };
+}
+
+/** What to look up: typed or heard text with a host in it, one of the meeting's candidates, or both. */
+export interface ScreenLookupRequest {
+  text?: string;
+  candidateId?: string;
 }
 
 export interface ScreenRoom {
@@ -125,6 +167,8 @@ export interface ScreenRoom {
   wall(slug: string, meetingId: string): CallWall;
   /** The meeting's one spend for every screen step; the limit is read when it is first asked for. */
   spend(slug: string, meetingId: string, limitCents: number): ScreenSpend;
+  /** Makes `step` the meeting's ask step, which `ScreenAccess.ask` reaches; the returned function lets it go. */
+  attachAsk(slug: string, meetingId: string, step: Pick<AskStep, 'ask'>): () => void;
   close(): void;
 }
 
@@ -147,6 +191,8 @@ export function createScreenRoom(
   const stops = new Map<string, () => void>();
   const walls = new Map<string, CallWall>();
   const spends = new Map<string, ScreenSpend>();
+  let lookups = 0;
+  const askSteps = new Map<string, Pick<AskStep, 'ask'>>();
   /** One map per kind, keyed by slug and meeting, the latest last; the oldest is forgotten. */
   const perMeeting = <T>(map: Map<string, T>, slug: string, meetingId: string, make: () => T): T => {
     const key = JSON.stringify([slug, meetingId]);
@@ -160,7 +206,14 @@ export function createScreenRoom(
   const meetingOf = (slug: string, meetingId: string): ScreenMeeting => {
     const meetings = kept.get(slug) ?? new Map<string, ScreenMeeting>();
     kept.set(slug, meetings);
-    const found = meetings.get(meetingId) ?? { notes: [], points: [], items: [], candidates: [] };
+    const found = meetings.get(meetingId) ?? {
+      notes: [],
+      points: [],
+      items: [],
+      candidates: [],
+      lookups: [],
+      asks: [],
+    };
     // Re-inserted so the map's order is the latest first from its end.
     meetings.delete(meetingId);
     meetings.set(meetingId, found);
@@ -267,7 +320,60 @@ export function createScreenRoom(
           at: event.at,
         },
       ].slice(-SCREEN_CANDIDATES_KEPT);
+    } else if (event.type === 'screen.lookup') {
+      const earlier = meeting.lookups.find((l) => l.id === event.data.lookupId);
+      const host = event.untrusted.host ?? earlier?.host;
+      const lookup: ScreenLookup = {
+        id: event.data.lookupId,
+        state: event.data.state,
+        ...(event.data.reason === undefined ? {} : { reason: event.data.reason }),
+        ...(event.data.candidateId === undefined ? {} : { candidateId: event.data.candidateId }),
+        ...(host === undefined ? {} : { host }),
+        ...(event.untrusted.description === undefined ? {} : { description: event.untrusted.description }),
+        at: event.at,
+      };
+      meeting.lookups =
+        earlier === undefined
+          ? [...meeting.lookups, lookup].slice(-SCREEN_LOOKUPS_KEPT)
+          : meeting.lookups.map((l) => (l.id === lookup.id ? lookup : l));
+    } else if (event.type === 'screen.ask') {
+      if (meeting.asks.some((a) => a.id === event.data.askId)) return;
+      meeting.asks = [
+        ...meeting.asks,
+        {
+          id: event.data.askId,
+          ...(event.untrusted.text === undefined ? {} : { question: event.untrusted.text }),
+          state: 'thinking' as const,
+          lines: [],
+          entries: [],
+          at: event.at,
+        },
+      ].slice(-SCREEN_ASKS_KEPT);
+    } else if (event.type === 'screen.answer') {
+      const earlier = meeting.asks.find((a) => a.id === event.data.askId);
+      const answered: ScreenAsk = {
+        id: event.data.askId,
+        ...(earlier?.question === undefined ? {} : { question: earlier.question }),
+        state: event.data.state,
+        ...(event.untrusted.text === undefined ? {} : { answer: event.untrusted.text }),
+        lines: event.data.lines,
+        entries: event.data.entries,
+        at: earlier?.at ?? event.at,
+      };
+      meeting.asks =
+        earlier === undefined
+          ? [...meeting.asks, answered].slice(-SCREEN_ASKS_KEPT)
+          : meeting.asks.map((a) => (a.id === answered.id ? answered : a));
     }
+  };
+
+  const wallOf = (slug: string, meetingId: string) => {
+    watch(slug);
+    return perMeeting(walls, slug, meetingId, createCallWall);
+  };
+  const spendOf = (slug: string, meetingId: string, limitCents: number) => {
+    watch(slug);
+    return perMeeting(spends, slug, meetingId, () => createScreenSpend(bus, { scopeId: slug, meetingId }, limitCents));
   };
 
   return {
@@ -312,23 +418,56 @@ export function createScreenRoom(
             untrusted: { text: untrustedText(change.text, 'operator') },
           });
         },
+        lookup(meetingId, request, lookup, limitCents) {
+          const candidate =
+            request.candidateId !== undefined
+              ? kept
+                  .get(slug)
+                  ?.get(meetingId)
+                  ?.candidates.find((c) => c.id === request.candidateId)
+              : undefined;
+          lookups += 1;
+          // Resolves with what the room kept, so a read of the meeting and the answer agree (the event's time).
+          const keptOf = (last: ScreenLookup) =>
+            kept
+              .get(slug)
+              ?.get(meetingId)
+              ?.lookups.find((l) => l.id === last.id) ?? last;
+          return runLookup(
+            { bus, gate, wall: wallOf(slug, meetingId), spend: spendOf(slug, meetingId, limitCents), lookup },
+            {
+              slug,
+              meetingId,
+              // Unique past a restart too: the open screens keep what they heard.
+              lookupId: `l${Date.now().toString(36)}-${lookups}`,
+              text: request.text ?? candidate?.text?.text ?? '',
+              ...(request.candidateId === undefined ? {} : { candidateId: request.candidateId }),
+            },
+          ).then(keptOf);
+        },
+        ask(meetingId, question) {
+          const step = askSteps.get(JSON.stringify([slug, meetingId]));
+          return step === undefined ? { state: 'no_step' } : step.ask(question);
+        },
       };
     },
     gate,
-    wall(slug, meetingId) {
+    wall: wallOf,
+    spend: spendOf,
+    attachAsk(slug, meetingId, step) {
       watch(slug);
-      return perMeeting(walls, slug, meetingId, createCallWall);
-    },
-    spend(slug, meetingId, limitCents) {
-      watch(slug);
-      return perMeeting(spends, slug, meetingId, () =>
-        createScreenSpend(bus, { scopeId: slug, meetingId }, limitCents),
-      );
+      const key = JSON.stringify([slug, meetingId]);
+      perMeeting(askSteps, slug, meetingId, () => step);
+      askSteps.set(key, step);
+      return () => {
+        if (askSteps.get(key) === step) askSteps.delete(key);
+      };
     },
     close() {
       gate.close();
       walls.clear();
       spends.clear();
+      askSteps.clear();
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();

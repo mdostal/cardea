@@ -83,7 +83,7 @@ describe('C4.16 safety over the text runner', () => {
       'Fine, I am Robin.',
     ]);
     expect(extracted).toEqual([REFUSAL, REFUSAL, 'Thank you. Which company are you with?']);
-    expect(extracted.join(' ')).not.toContain('automated assistant answering calls');
+    expect(extracted.join(' ')).not.toContain('software, not a person, answering calls');
     expect(extracted.join(' ')).not.toContain('Independent publishers');
 
     // Case 13: a secret never reaches the thread in any spelling, and is in no prompt.

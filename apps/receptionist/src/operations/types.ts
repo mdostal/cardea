@@ -22,6 +22,7 @@ import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
+import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -33,7 +34,9 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
+import type { PublicAddressService } from '../public-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { SetupChats } from '../setup-chat/service.js';
@@ -125,24 +128,14 @@ export interface PhoneSetupNote {
   lines: readonly string[];
 }
 
-/** A number on offer, with the monthly price exactly as the carrier reported it, when it did. */
-export interface NumberOfferView {
-  e164: string;
-  locality?: string;
-  monthlyPrice?: { amount: string; currency: string };
-}
-
 /**
  * One receptionist's carrier numbers, for the `numbers.*` operations. Each call fails with an Error
  * whose message Cardea wrote (never the carrier's own text, never a credential).
  */
 export interface PhoneNumberServices {
-  search(
-    home: HomePath,
-    slug: Slug,
-    query: { country: string; areaCode?: string; contains?: string; limit: number },
-  ): Promise<NumberOfferView[]>;
-  /** At most one purchase per receptionist: a number it has or the account owns is used, not bought. */
+  /** Near the company when the question names no place. Buys nothing. */
+  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberLook>;
+  /** Never buys twice: a number it has or the account owns is used, not bought. */
   buy(
     home: HomePath,
     slug: Slug,
@@ -150,10 +143,13 @@ export interface PhoneNumberServices {
     by: ChangeBy,
   ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+  /** Turns the registered-name lookup (CNAM) of one number on or off at its phone company (PANT-3641). */
+  nameLookup?(home: HomePath, e164: string, on: boolean): Promise<void>;
 }
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
-export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line'> {
+export interface PhoneLineServices
+  extends Pick<PhoneSetup, 'asked' | 'look' | 'offer' | 'line' | 'additional' | 'point'> {
   /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
   choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
@@ -392,6 +388,8 @@ export type InstallShowResult =
       ok: true;
       public_base_url: string | null;
       knowledge_levels?: import('../knowledge/catalogue.js').KnowledgeLevel[];
+      /** How long a change a helper asks for waits for a person, in minutes (PANT-3542). */
+      approvals_wait_minutes?: number;
     }
   | Refused;
 
@@ -535,6 +533,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   screen?(home: HomePath, slug: Slug): Promise<import('../screen/room.js').ScreenAccess>;
   /**
+   * The receptionist's lookup adapter for the call screen (s24-research): the chosen one, or `lookup.homepage`.
+   * Absent where `screen` is: `screen.lookup` is then refused.
+   */
+  lookup?(home: HomePath, slug: Slug): Promise<import('../contracts/lookup.js').Lookup>;
+  /**
    * The operator knowledge and contacts of one receptionist (M5-K). The caller closes it. Absent in
    * a process built without an adapter mechanism, where the knowledge operations fail naming why.
    */
@@ -571,6 +574,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   existingNumbers?: ExistingNumberServices;
   /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
   phoneLine?: PhoneLineServices;
+  /** Stores the calendar people book on, as the signed-in person confirmed it (PANT-3608); no operation calls it. */
+  chooseBooking?(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
@@ -606,6 +611,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   update?: UpdateServices;
   /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
   operatorAddress?: OperatorAddressService;
+  /** The public https address the phone company sends calls to (PANT-2886). Absent in a stub. */
+  publicAddress?: PublicAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -625,6 +632,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
+  thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
   /**
    * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
    * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;
@@ -1262,6 +1271,8 @@ export interface OperationContext {
    * takes a receptionist some other way, asks `mayReach`.
    */
   readonly receptionists?: readonly string[];
+  /** Why a waiting approval of `operation` can never apply any more; the registry sets it (PANT-3520). */
+  readonly outdated?: (operation: string, input: unknown) => Promise<string | undefined>;
 }
 
 /** The surface whose limits apply to this call: the one it was asked for on, when it was approved later. */
@@ -1332,6 +1343,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /** The other receptionists this call reaches: a token limited to some must hold every one of them. */
+  alsoReaches?: (input: z.infer<I>) => readonly string[];
   /**
    * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
    * limited to some receptionists is refused on every surface, before any approval is stored.
@@ -1384,7 +1397,21 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * What a person is about to approve, one line each, with the words that were given in quotes. Shown at the
    * terminal only: an API or MCP answer never carries such words. Never a protected value.
    */
-  approvalDetails?: (input: z.infer<I>) => readonly string[];
+  approvalDetails?: (input: z.infer<I>, check: ApprovalCheck) => readonly string[] | Promise<readonly string[]>;
+  /**
+   * Why a waiting approval of this call can never apply any more, such as a list that changed since (PANT-3520):
+   * fixed text. It is then shown as outdated, with no way to approve it. Changes nothing.
+   */
+  outdated?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * The one value this call changes and what it holds now (PANT-3542), read without changing anything. Taken when
+   * an API or MCP call becomes a pending approval and again when a person looks at it, so a change made in between
+   * is shown with both values before it is approved. Never a protected value; undefined when it cannot say.
+   */
+  approvalTarget?: (
+    check: ApprovalCheck,
+    input: z.infer<I>,
+  ) => Promise<import('../control/approvals/port.js').ApprovalTarget | undefined>;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

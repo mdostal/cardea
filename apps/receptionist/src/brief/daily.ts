@@ -14,19 +14,22 @@
 // Outside text (caller names, message summaries, research claims, meeting titles) is in the brief only when
 // `include_text` is on, as plain lines without control characters, under a heading that marks it as data. It is
 // kept apart from the rest (`outside`) so an API or MCP client gets it only as a marked untrusted field.
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readBrief } from '../booking/brief.js';
 import { connectionKey } from '../channels/connection.js';
+import { HEARD_OUT_OUTCOMES } from '../contacts-outbox/heard-out.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import { deskBacklogWindow } from '../desk/backlog.js';
 import type { HomePath } from '../home/resolve.js';
 import { plainLine } from '../knowledge/page-lines.js';
 import { readSettings } from '../settings/service.js';
+import { INSTALL_DIR, INSTALL_MEMORY_APPLICATION_ID, INSTALL_MEMORY_DB } from '../store/install-memory-store.js';
 import { migrate } from '../store/migrate.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import { parseSlug, type Slug } from '../store/slug.js';
-import { openStore, type Store } from '../store/sqlite.js';
+import { openStore, openStoreForReading, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import { dayBounds, isTimeZone, localDay, localTime, shiftDay, wallInstant } from './clock.js';
 
@@ -203,6 +206,11 @@ export interface ReceptionistBrief {
     bookings: Record<string, number>;
   };
   failed: { meetings: number; bookings: number };
+  /**
+   * Sellers and would-be partners heard out (PANT-3540) whose draft contact waits for the operator. Their asks for
+   * a one-page summary are among the held replies.
+   */
+  heardOut: { sellers: number; partners: number };
   /** Outside text, one plain line each; empty unless `include_text` is on. */
   outside: string[];
 }
@@ -341,8 +349,61 @@ async function receptionistBrief(
       bookings: Object.fromEntries(bookings.map((b) => [b.state, b.n])),
     },
     failed: { meetings: failed?.meetings ?? 0, bookings: failed?.bookings ?? 0 },
+    heardOut: { sellers: 0, partners: 0 },
     outside,
   };
+}
+
+interface HeardOutRow {
+  name?: string;
+  org?: string;
+  summary?: string;
+  outcome: string;
+}
+
+/**
+ * The heard-out draft contacts that wait, per receptionist id, from the contacts outbox in the install's memory
+ * file; read only, and none when that file is not there yet.
+ */
+async function heardOutWaiting(home: HomePath, ids: readonly string[]): Promise<Map<string, HeardOutRow[]>> {
+  const found = new Map<string, HeardOutRow[]>();
+  const path = join(home, INSTALL_DIR, INSTALL_MEMORY_DB);
+  if (ids.length === 0 || !existsSync(path)) return found;
+  const db = await openStoreForReading(path, { applicationId: INSTALL_MEMORY_APPLICATION_ID });
+  try {
+    const rows = await db.all<{ receptionist_id: string; proposal_json: string }>(
+      `select receptionist_id, proposal_json from contacts_outbox
+         where state = 'waiting' and receptionist_id in (select value from json_each(?))
+         order by created_at, id limit 2000`,
+      [JSON.stringify(ids)],
+    );
+    for (const row of rows) {
+      try {
+        const p = JSON.parse(row.proposal_json) as {
+          trusted?: { outcome?: unknown };
+          untrusted?: { name?: unknown; org?: unknown; summary?: unknown };
+        };
+        const outcome = p.trusted?.outcome;
+        if (typeof outcome !== 'string' || !(HEARD_OUT_OUTCOMES as readonly string[]).includes(outcome)) continue;
+        const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
+        const list = found.get(row.receptionist_id) ?? [];
+        list.push({
+          outcome,
+          ...(text(p.untrusted?.name) === undefined ? {} : { name: text(p.untrusted?.name) as string }),
+          ...(text(p.untrusted?.org) === undefined ? {} : { org: text(p.untrusted?.org) as string }),
+          ...(text(p.untrusted?.summary) === undefined ? {} : { summary: text(p.untrusted?.summary) as string }),
+        });
+        found.set(row.receptionist_id, list);
+      } catch {
+        // A damaged row is left out, as the outbox itself does.
+      }
+    }
+  } catch {
+    // An install memory file from before the outbox: nothing heard out to report.
+  } finally {
+    await db.close();
+  }
+  return found;
 }
 
 const emptySection = (slugValue: string): ReceptionistBrief => ({
@@ -352,6 +413,7 @@ const emptySection = (slugValue: string): ReceptionistBrief => ({
   waiting: { heldReplies: 0, quarantined: 0, heldMeetings: 0, unreadMessages: 0 },
   yesterday: { calls: { forwarded: 0, message_taken: 0, ended: 0 }, messages: 0, bookings: {} },
   failed: { meetings: 0, bookings: 0 },
+  heardOut: { sellers: 0, partners: 0 },
   outside: [],
 });
 
@@ -364,20 +426,34 @@ export async function collectDailyBrief(
 ): Promise<DailyBrief> {
   const day = localDay(now, config.zone);
   const window = { today: dayBounds(day, config.zone), yesterday: dayBounds(shiftDay(day, -1), config.zone) };
-  const { slugs, lastBriefFailed } = await withBriefStore(home, async (store) => ({
+  const { slugs, ids, lastBriefFailed } = await withBriefStore(home, async (store) => ({
     slugs: await receptionistSlugs(store),
+    ids: new Map(
+      (
+        await store.all<{ id: string; slug: string }>("select id, slug from receptionists where state <> 'removing'")
+      ).map((r) => [r.slug, r.id]),
+    ),
     lastBriefFailed:
       (await store.get<{ state: string }>('select state from daily_brief_days where day = ?', [shiftDay(day, -1)]))
         ?.state === 'failed',
   }));
+  const heard = await heardOutWaiting(home, [...ids.values()]).catch(() => new Map<string, HeardOutRow[]>());
   const receptionists: ReceptionistBrief[] = [];
   for (const s of slugs) {
     try {
-      receptionists.push(
-        await readReceptionistFile(home, s, (db) =>
-          receptionistBrief(db, s, window, config.zone, config.includeText, base),
-        ),
+      const section = await readReceptionistFile(home, s, (db) =>
+        receptionistBrief(db, s, window, config.zone, config.includeText, base),
       );
+      const id = ids.get(s);
+      for (const row of (id === undefined ? undefined : heard.get(id)) ?? []) {
+        if (row.outcome === 'seller') section.heardOut.sellers += 1;
+        else section.heardOut.partners += 1;
+        if (!config.includeText || section.outside.length >= OUTSIDE_LINES) continue;
+        const who = [row.name, row.org].filter((v) => v !== undefined).join(', ');
+        const line = briefLine(`${who === '' ? 'someone' : who}: ${(row.summary ?? '').split('\n').join(' ')}`);
+        section.outside.push(`Heard out (${row.outcome}): ${line}`);
+      }
+      receptionists.push(section);
     } catch {
       receptionists.push(emptySection(s));
     }
@@ -423,7 +499,9 @@ export function isEmptyBrief(brief: DailyBrief): boolean {
       r.yesterday.messages === 0 &&
       Object.keys(r.yesterday.bookings).length === 0 &&
       r.failed.meetings === 0 &&
-      r.failed.bookings === 0,
+      r.failed.bookings === 0 &&
+      r.heardOut.sellers === 0 &&
+      r.heardOut.partners === 0,
   );
 }
 
@@ -472,6 +550,10 @@ export function renderDailyBrief(brief: DailyBrief): { subject: string; body: st
     lines.push(
       `  Waiting: ${w.heldReplies} held reply(ies), ${w.quarantined} quarantined, ${w.heldMeetings} meeting(s) to accept, ${w.unreadMessages} unread message(s).`,
     );
+    if (r.heardOut.sellers || r.heardOut.partners)
+      lines.push(
+        `  Heard out: ${r.heardOut.sellers} seller(s) and ${r.heardOut.partners} would-be partner(s) on file as draft contacts; an ask for one page waits among the held replies.`,
+      );
     const c = r.yesterday.calls;
     const bookings = Object.entries(r.yesterday.bookings).map(([state, n]) => `${state} ${n}`);
     lines.push(

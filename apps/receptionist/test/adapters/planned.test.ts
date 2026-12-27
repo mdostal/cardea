@@ -34,6 +34,8 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const TICKETS: Readonly<Record<string, string>> = {
   'host.netcup': 'PANT-3028',
   'host.contabo': 'PANT-3030',
+  // s24-research: searching the web for a company is planned.
+  'lookup.search': 'PANT-3341',
 };
 
 interface ListRow {

@@ -15,11 +15,22 @@ export const CALENDAR_PATH = '/calendar';
 /** Without a booking calendar nobody can book: say so where the operator looks for bookings (PANT-3424). */
 function ConnectCalendar({ slug }: { slug: string }) {
   const connections = useConnections(slug);
-  if (!connections || connections.has('booking')) return null;
+  if (!connections) return null;
+  if (connections.has('booking')) {
+    return (
+      <p className="small">
+        People book you on {connections.adapterLabel('booking') ?? 'your calendar'}.{' '}
+        <Link href={reconfigurePath('booking')}>Change what callers can book</Link>
+      </p>
+    );
+  }
   return (
     <section className="card callout" aria-labelledby="calendar-connect">
       <h2 id="calendar-connect">No calendar connected yet</h2>
-      <p>Connect one and your assistant offers your free times to callers. A picked time waits for your yes.</p>
+      <p>
+        Connect Cal.com, Calendly or Google Calendar and your assistant offers your free times to callers. A picked time
+        waits for your yes.
+      </p>
       <Link href={reconfigurePath('booking')} className="btn btn-primary">
         Connect a calendar
       </Link>

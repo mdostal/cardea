@@ -52,6 +52,7 @@ export {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
+  type FrontMove,
   THOUGHT_CAPS,
   type ThoughtDecision,
   type TurnDecision,
@@ -59,7 +60,6 @@ export {
 } from './loop/actions.js';
 export {
   BRAIN_DEFAULTS,
-  type BrainAnswer,
   type BrainConfig,
   isFollowUp,
   type ThoughtEvent,
@@ -79,6 +79,8 @@ export {
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
+export { beforeParting } from './loop/holding.js';
+export type { BrainAnswer, JobKind, PreparedNotes } from './loop/jobs.js';
 export {
   costUnits,
   createLimitCounter,
@@ -157,6 +159,7 @@ export {
   routesViolation,
 } from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { agreesToTerms } from './safety/agreement.js';
 export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
 export {
   createOutputGuard,
@@ -171,6 +174,7 @@ export {
 export { claimsHuman } from './safety/human-claim.js';
 export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
+export { commitsToFigure, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './safety/prices.js';
 export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {
   type Action,

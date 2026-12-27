@@ -10,20 +10,33 @@ export interface CompanyLookup {
   description(host: string): Promise<string | undefined>;
 }
 
-export const publicCompany: CompanyLookup = {
-  async description(host) {
-    const url = new URL(`https://${host}/`);
-    if (!isPublicHttps(url) || url.hostname !== host) return;
-    const page = await publicGet(url, { Accept: 'text/html, text/plain' }, 512_000);
-    const type = page.contentType?.split(';')[0]?.toLowerCase().trim();
-    if (page.status !== 200 || (type !== 'text/html' && type !== 'text/plain')) return;
-    const lines = pageLines(page.body.toString('utf8'), type === 'text/html' ? 'html' : 'text');
-    return (lines.find((l) => l.kind === 'summary') ?? lines.find((l) => l.kind === 'text' && l.text.length >= 20))
-      ?.text;
-  },
-};
+/**
+ * Reads one HTTPS homepage through `get` (the public fetch; a test hands a fake). Nothing but the host goes out, and
+ * a redirect, an error or something that is not a page is no description: one request, never a second.
+ */
+export function homepageReader(get: typeof publicGet = publicGet): CompanyLookup {
+  return {
+    async description(host) {
+      const url = new URL(`https://${host}/`);
+      if (!isPublicHttps(url) || url.hostname !== host) return;
+      const page = await get(url, { Accept: 'text/html, text/plain' }, 512_000);
+      const type = page.contentType?.split(';')[0]?.toLowerCase().trim();
+      if (page.status !== 200 || (type !== 'text/html' && type !== 'text/plain')) return;
+      const lines = pageLines(page.body.toString('utf8'), type === 'text/html' ? 'html' : 'text');
+      return (lines.find((l) => l.kind === 'summary') ?? lines.find((l) => l.kind === 'text' && l.text.length >= 20))
+        ?.text;
+    },
+  };
+}
 
-function companyHost(raw: string | undefined) {
+export const publicCompany: CompanyLookup = homepageReader();
+
+/**
+ * The host a company lookup may read: a public domain name, lower case, never an IP address, a free mail domain or a
+ * local name. Undefined for anything else (the call screen's lookup refuses it). The fetch itself refuses a name that
+ * resolves to a private address.
+ */
+export function companyHost(raw: string | undefined) {
   const host = raw?.toLowerCase();
   if (!host || host.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return;
   if (isFreeMail(registrableDomain(host)) || !isPublicHttps(new URL(`https://${host}/`))) return;

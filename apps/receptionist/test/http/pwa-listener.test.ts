@@ -54,7 +54,7 @@ async function expectInstallable(origin: string): Promise<void> {
   expect(page.status).toBe(200);
   expect(page.headers.get('cache-control')).toBe('no-cache');
   const href = (await page.text()).match(/<link rel="manifest" href="([^"]+)"/)?.[1];
-  expect(href).toBe('./manifest.webmanifest');
+  expect(href).toBe('/ui/manifest.webmanifest');
   const manifestUrl = new URL(href as string, `${origin}/ui/`);
   expect(manifestUrl.pathname).toBe('/ui/manifest.webmanifest');
 

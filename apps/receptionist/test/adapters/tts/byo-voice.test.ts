@@ -26,7 +26,7 @@ function scopeWith(key: string | undefined = KEY): Scope {
   return {
     scopeId: 'studio',
     secrets: {
-      get: async () => (key === undefined ? undefined : new Secret(key)),
+      get: async () => (key === undefined ? undefined : Secret.of(key)),
       has: async () => key !== undefined,
     },
   } as unknown as Scope;
@@ -80,8 +80,12 @@ function provider(opts: { status?: number; slow?: { chunks: number; firstMs: num
     if (opts.status !== undefined) return new Response(`refused ${KEY}`, { status: opts.status });
     const want = wantOf(String(url), body);
     const samples = tone(2400);
-    const whole =
-      want === 'mp3' ? AUDIO.mp3 : want === 'wav' ? new Uint8Array(writeWav(samples, 24_000)) : bytesOf(samples);
+    const whole: Uint8Array =
+      want === 'mp3'
+        ? (AUDIO.mp3 as Uint8Array)
+        : want === 'wav'
+          ? new Uint8Array(writeWav(samples, 24_000))
+          : bytesOf(samples);
     if (opts.slow === undefined) return new Response(whole);
     const { chunks, firstMs, restMs } = opts.slow;
     const size = Math.ceil(whole.length / chunks);

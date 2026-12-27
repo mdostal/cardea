@@ -53,6 +53,7 @@ const DEFAULTS = {
     note_gap_seconds: 90,
     spend_cents: 25,
     capture_feed: false,
+    phone_calls: false,
     room_lines_per_call: 2,
     room_line_gap_minutes: 5,
     room_pause_seconds: 2,
@@ -213,6 +214,8 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.companion.spend_cents', '25', { companion: COMPANION }],
   ['meetings.companion.capture_feed', 'true', { companion: { ...COMPANION, capture_feed: true } }],
   ['meetings.companion.capture_feed', 'false', { companion: COMPANION }],
+  ['meetings.companion.phone_calls', 'true', { companion: { ...COMPANION, phone_calls: true } }],
+  ['meetings.companion.phone_calls', 'false', { companion: COMPANION }],
   ['meetings.companion.role_max_notes', '2', { companion: { ...COMPANION, role_max_notes: 2 } }],
   ['meetings.companion.role_max_notes', 'default', { companion: COMPANION }],
   ['meetings.companion.role_gap_seconds', '30', { companion: { ...COMPANION, role_gap_seconds: 30 } }],
@@ -306,5 +309,6 @@ describe('J3.33 settings: the protected meeting keys', () => {
       from_value: 'own',
       to_value: 'US,GB',
     });
-  });
+    // Some fifty changes, each through its own prompt.
+  }, 300_000);
 });

@@ -101,7 +101,7 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
       <h2>Voices</h2>
       <p className="muted">
         Hear a voice say the opening line before choosing it. A new sample uses your own speech key and credits; playing
-        it again comes from the cache. To choose a voice, set it in the character or run{' '}
+        it again comes from the cache. To choose a voice, set it in the face or run{' '}
         <code>cardea settings wizard {slug} tts</code>.
       </p>
       {list && list.providers.length > 1 && (
@@ -190,7 +190,7 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
                 <strong>{voice.name}</strong>
                 {voice.note ? <span className="muted"> · {voice.note}</span> : null}
                 <ProviderText at={untrustedAt(outside, `voices[${index}].label`)} />
-                <ProviderText at={untrustedAt(outside, `voices[${index}].description`)} />
+                <ProviderText at={untrustedAt(outside, `voices[${index}].about`)} />
                 <ProviderText at={untrustedAt(outside, `voices[${index}].language`)} />
                 {voice.current ? <span className="muted"> · current</span> : null}
               </span>

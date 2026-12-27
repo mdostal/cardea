@@ -1,4 +1,4 @@
-// S16-12 (PANT-3292): a test call for each receptionist the interview made. After apply, four simulated callers
+// S16-12 (PANT-3292): a test call for each receptionist the interview made. After apply, five simulated callers
 // rehearse each receptionist, the weakest call is improved up to the bar (at most five rounds), and each is
 // offered its own real test call. It answers real callers only once a person says so. Fixtures are placeholders.
 import { describe, expect, it } from 'vitest';
@@ -127,7 +127,7 @@ const factsOf = (list: Checklist): (RehearsalFacts & { entries: number })[] =>
   }));
 
 describe('S16-12 a test call for each receptionist', () => {
-  it('makes four simulated callers from the interview, in fixed placeholder words', () => {
+  it('makes five simulated callers from the interview, in fixed placeholder words', () => {
     const [front, team] = factsOf(twoReceptionists());
     const callers = simulatedCallersOf(front!);
     expect(callers.map((c) => c.kind)).toEqual([...SIM_CALLER_KINDS]);
@@ -141,6 +141,9 @@ describe('S16-12 a test call for each receptionist', () => {
         .join(' '),
     ).toMatch(/message/);
     expect(simulatedCallersOf(team!)[0]!.lines[0]).toMatch(/team/);
+    // PANT-3540: the try-out meets a pushy seller and a friendly would-be partner.
+    expect(callers.find((c) => c.kind === 'pushy_seller')?.lines.join(' ')).toMatch(/I sell/);
+    expect(callers.find((c) => c.kind === 'friendly_partner')?.lines.join(' ')).toMatch(/send you clients/);
   });
 
   it('S16.120: given two receptionists, when apply finishes, each has a rehearsal score and its own test call offer', async () => {

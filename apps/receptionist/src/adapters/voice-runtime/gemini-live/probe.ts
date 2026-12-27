@@ -24,11 +24,8 @@ export function probeTurn(wire: LiveWire, voice: string, connect: LiveConnect = 
         for (const event of parse(frame)) {
           if (event.type === 'ready' && !sent) {
             sent = true;
-            socket.send(
-              JSON.stringify({
-                clientContent: { turns: [{ role: 'user', parts: [{ text: 'Say OK.' }] }], turnComplete: true },
-              }),
-            );
+            const asked = wire.typed('Say OK.') ?? [];
+            for (const frame of typeof asked === 'string' ? [asked] : asked) socket.send(frame);
           } else if (sent && event.type === 'audio' && event.data) heard = true;
           else if (event.type === 'turn_complete') finish(heard);
         }

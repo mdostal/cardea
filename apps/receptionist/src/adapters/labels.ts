@@ -70,6 +70,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
       'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key. Good at quick, accurate listening on phone audio.',
   },
   'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
+  'tts.xai': { label: 'xAI voice', about: 'Speaks the replies with an xAI voice such as Ara, using your xAI key.' },
   'tts.google': {
     label: 'Google Gemini voice',
     about: 'Speaks the replies with a Google voice, using your Google key.',
@@ -150,6 +151,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Gemini Live listens and speaks on a Plivo line',
     about: 'Google hears the callers. Cardea checks every word before the caller hears it.',
   },
+  'voice_runtime.xai_live': {
+    label: 'xAI listens and speaks on a Plivo line',
+    about: 'xAI hears the callers. Cardea checks every word before the caller hears it.',
+  },
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
@@ -199,6 +204,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'crm.gigradar': {
     label: 'GigRadar',
     about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
+  },
+  'lookup.homepage': {
+    label: 'Company homepage',
+    about: 'On your press, quotes the homepage of a company named in a meeting. Only the site name leaves Cardea.',
+  },
+  'lookup.none': {
+    label: 'No look-ups',
+    about: 'The call screen looks nothing up.',
   },
   'calendar.ics-feed': {
     label: 'Private calendar link',
@@ -266,15 +279,18 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Encrypted off-site backups',
     about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
   },
-  'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
-  'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
+  'character.local': { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
+  'character.flayr': { label: 'Flayr', about: 'A face you made in Flayr, copied from your Flayr account.' },
 });
 
 /** What a connection is called on the Settings screen, and what it is for, in the order they matter to an operator. */
 export interface ConnectionWords {
   readonly label: string;
   readonly about: string;
-  /** Shown first; the others are one step further, under "More connections". */
+  /**
+   * Shown first; the others are one step further, under "More connections". What sets Cardea apart (its memory, where
+   * it runs) is never only there (PANT-3534).
+   */
   readonly main?: boolean;
 }
 
@@ -293,7 +309,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   },
   llm: { label: 'AI model', about: 'What it thinks and answers with.', main: true },
   tts: { label: 'Voice', about: 'How it sounds.', main: true },
-  character: { label: 'Character', about: 'Its face on a meeting camera and in the app.', main: true },
+  character: { label: 'Face', about: 'How it looks on a meeting camera and in the app.', main: true },
   email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
   contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
   notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
@@ -302,12 +318,13 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },
   translation: { label: 'Translation', about: 'Shows a conversation in your language.' },
   room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
-  memory: { label: 'Memory', about: 'What it remembers about people.' },
+  memory: { label: 'Memory', about: 'What it remembers about people.', main: true },
   embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
+  lookup: { label: 'Look-ups', about: 'Reads the homepage of a company named in a meeting, when you ask.' },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
-  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.' },
+  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
   secrets: { label: 'Key store', about: 'Where your keys are kept.' },
 });
 
@@ -484,9 +501,9 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {
-    none: { label: 'No character', about: 'No picture. You can add one later.' },
-    default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
-    folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
+    none: { label: 'No face', about: 'No picture. You can add one later.' },
+    default: { label: 'Cardea’s plain face', about: 'The simple face that comes with Cardea.' },
+    folder: { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   },
   stack: {
     recommended: { label: 'The recommended set' },

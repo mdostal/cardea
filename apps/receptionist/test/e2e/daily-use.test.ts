@@ -77,6 +77,7 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
       CARDEA_HOME: home,
       CARDEA_TEST_PACK: pack,
       CARDEA_MCP_HTTP: '1',
+      CARDEA_UI_SIGN_IN: 'code',
       CARDEA_PORT: String(await freePort()),
       CARDEA_PUBLIC_PORT: String(await freePort()),
     };

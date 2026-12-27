@@ -6,9 +6,11 @@ import {
   SipSettingsSchema,
   sipChannel,
 } from '../adapters/channel/phone-sip/descriptor.js';
+import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 import {
   type LiveKitSettings,
   LiveKitSettingsSchema,
+  OPENAI_VOICES,
   speechKeyOf,
 } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
@@ -19,16 +21,24 @@ import {
   speechServerReachable,
   unreachableSpeech,
 } from '../adapters/voice-runtime/livekit/speech-server.js';
+import { roleAudienceOf } from '../assistants/audience.js';
+import { assistantPresence } from '../assistants/presence.js';
 import { readLineAssistant } from '../assistants/store.js';
+import { triedVoice } from '../assistants/tried.js';
 import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
+import type { CharacterVoice } from '../character/format.js';
+import { ttsAdapterIdForProvider } from '../character/voice.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { forwardTargetsFrom } from '../phone/forward-targets.js';
+import { byRoute, importLines, lines, markBound, recordCall } from '../phone/lines.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
 import type { StartHook } from './start-hooks.js';
+import { receptionistVoicePorts } from './voice-ports.js';
 
 type VoiceDeps = Pick<
   ReceptionistRuntimeDeps,
@@ -85,6 +95,41 @@ export async function storedVoiceSettings(
 function ownSpeechServer(raw: unknown): string | undefined {
   const parsed = LiveKitSettingsSchema.safeParse(raw ?? {});
   return parsed.success ? speechServerOf(parsed.data) : undefined;
+}
+
+/** The voice the local pair speaks for `spec`, or undefined when its speech provider does not have it. */
+export function pairVoiceOf(spec: CharacterVoice | undefined, provider: LiveKitSettings['tts']['provider']) {
+  if (!spec?.voice) return undefined;
+  // Never redirect a private speech server to a cloud provider or send it another provider's voice.
+  if (
+    spec.provider !== undefined &&
+    spec.provider !== provider &&
+    !(provider === 'openai' && ttsAdapterIdForProvider(spec.provider) === TTS_OPENAI_ID)
+  )
+    return undefined;
+  if (provider === 'openai' && !OPENAI_VOICES.some((v) => v === spec.voice)) return undefined;
+  return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
+}
+
+/** The room voice of a stored assistant by its slug, or of one being tried and not saved (PANT-3532). */
+export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider: LiveKitSettings['tts']['provider']) {
+  return async (assistant: string | TriedAssistant) =>
+    pairVoiceOf(
+      typeof assistant === 'string'
+        ? (await assistantPresence(home, slug, assistant))?.voice
+        : triedVoice(home, assistant),
+      provider,
+    );
+}
+
+/** What the local pair of a receptionist speaks with, for choosing where a conversation is held (PANT-3532). */
+export async function storedPairSpeech(
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+): Promise<{ provider: LiveKitSettings['tts']['provider']; ownServer: boolean } | undefined> {
+  const raw = await storedVoiceSettings(deps);
+  const parsed = raw === undefined ? undefined : LiveKitSettingsSchema.safeParse(raw.settings ?? {});
+  if (parsed?.success !== true) return undefined;
+  return { provider: parsed.data.tts.provider, ownServer: speechServerOf(parsed.data) !== undefined };
 }
 
 function speechServerOf(settings: LiveKitSettings): string | undefined {
@@ -154,6 +199,7 @@ export async function openStoredVoice(
     serverBinary,
     speechKey,
     salt: opened.salt,
+    roomVoice: browserRoomVoice(home, slug, settings.tts.provider),
     host: {
       async begin(init) {
         const current = await runtime.access.receptionist(slug);
@@ -185,22 +231,48 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
   const password = (await secrets.get(SIP_PASSWORD))?.reveal();
   if (!username || !password) throw new Error(`Set up the SIP trunk credentials for ${slug} in the setup wizard.`);
   const channel = sipChannel(settings, username, password, slug);
-  const opened = await openReceptionistRuntime({
-    ...deps,
-    path: {
-      channelId: PHONE_SIP_ID,
-      audience: 'guests',
-      runtimeId,
-      runtimeAudioRecording: false,
-      // The assistant the line names, read per call (PANT-3337, D108).
-      assistant: () => readLineAssistant(home, slug),
-    },
-    limits: firstNumberLimits,
-    extraSecrets: speechKey ? [speechKey, password] : [password],
-  });
+  await importLines(home);
+  const trunkLines = async () =>
+    (await lines(home)).filter(
+      (l) => l.account === slug && l.channel === PHONE_SIP_ID && settings.numbers.includes(l.number),
+    );
+  const openFor = (target: Slug, route?: string) =>
+    openReceptionistRuntime({
+      ...deps,
+      slug: target,
+      path: {
+        channelId: PHONE_SIP_ID,
+        audience: 'guests',
+        runtimeId,
+        runtimeAudioRecording: false,
+        assistant: async () => {
+          const line = route ? await byRoute(home, route) : undefined;
+          return line?.assistant
+            ? { defaultAssistant: line.assistant, allowed: JSON.parse(line.allowed) as string[] }
+            : readLineAssistant(home, target);
+        },
+      },
+      limits: firstNumberLimits,
+      extraSecrets: speechKey ? [speechKey, password] : [password],
+    });
+  const destinations = new Map<string, ReturnType<typeof openFor>>();
+  const opened = await openFor(slug);
+  for (const line of await trunkLines()) await markBound(home, line.route, true);
   let labels = new Map<string, string>();
   return {
     sip: {
+      async destination(number) {
+        const line = (await trunkLines()).find((l) => l.number === number);
+        if (!line?.target || (await roleAudienceOf(home, line.target)) === 'inside')
+          throw new Error('No public SIP destination');
+        const key = JSON.stringify([line.route, line.target]);
+        const pending = destinations.get(key) ?? openFor(line.target, line.route);
+        destinations.set(key, pending);
+        const current = await pending;
+        await recordCall(home, line.route);
+        labels = new Map((await current.screening()).forwardTargets.map(({ id, label }) => [id, label]));
+        return { salt: current.salt, host: current.host, targets: forwardTargetsFrom(() => current.screening()) };
+      },
       line: channel.line,
       bridge: channel.bridge,
       salt: opened.salt,
@@ -215,6 +287,8 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
     } satisfies NonNullable<VoiceReceptionist['sip']>,
     close: async () => {
       await channel.line.close();
+      for (const line of await trunkLines()) await markBound(home, line.route, false);
+      for (const pending of destinations.values()) await (await pending).close();
       await opened.close();
     },
   };
@@ -223,7 +297,10 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
 export interface VoiceOptions {
   announce?(slug: string, link: string): void;
   workerScript?: string;
+  /** livekit-server's first signalling port (CARDEA_VOICE_PORT_BASE); 7880 when absent. */
   basePort?: number;
+  /** The first worker link port (CARDEA_VOICE_LINK_PORT); the system picks every one when absent. */
+  linkPort?: number;
 }
 
 /** A failed voice setup must not take down another receptionist or the phone listener. */
@@ -234,6 +311,14 @@ export function storedVoiceHook(
   opts: VoiceOptions = {},
 ): StartHook {
   const stops: Array<() => Promise<void>> = [];
+  const portsFor = (index: number) => {
+    const blocks = {
+      ...(opts.basePort === undefined ? {} : { basePort: opts.basePort }),
+      ...(opts.linkPort === undefined ? {} : { linkPort: opts.linkPort }),
+    };
+    const ports = receptionistVoicePorts(blocks, index, DEFAULT_SIGNAL_PORT);
+    return { basePort: ports.signal, ...(ports.link === undefined ? {} : { linkPort: ports.link }) };
+  };
   return {
     name: LIVEKIT_START_HOOK,
     async start(ctx) {
@@ -242,7 +327,8 @@ export function storedVoiceHook(
           const desk = await open(slug);
           if (!desk) continue;
           const hook = livekitStartHook({
-            basePort: (opts.basePort ?? DEFAULT_SIGNAL_PORT) + 3 * stops.length,
+            // The receptionists that started take the first blocks; a failed one leaves its ports to the next.
+            ...portsFor(stops.length),
             receptionists: async () => [desk],
             announce(name, link) {
               opts.announce?.(name, link);

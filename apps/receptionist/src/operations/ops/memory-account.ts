@@ -10,6 +10,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 async function withAccountMemory<T>(
   ctx: OperationContext,
@@ -45,6 +46,9 @@ const setOutput = z.strictObject({
   key: z.string(),
 });
 
+const setText = (input: z.infer<typeof setInput>): string =>
+  `Store "${input.key}" for one caller, so ${input.slug} can use it.`;
+
 export const memoryAccountSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'memory.account.set',
   description:
@@ -57,9 +61,10 @@ export const memoryAccountSetOperation: Operation<typeof setInput, typeof setOut
   mutates: true,
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'writes a per-caller account record',
+  approvalSummary: byName(setText),
   confirm: {
     required: () => true,
-    describe: (input) => `Set account key "${input.key}" for a caller on ${input.slug}.`,
+    describe: setText,
     scriptable: false,
   },
   async handler(ctx, input) {
@@ -144,6 +149,9 @@ const importOutput = z.strictObject({
   skipped: skippedOutput,
 });
 
+const importText = (input: z.infer<typeof importInput>): string =>
+  `Bring in the caller records of the file ${input.file.name}, so ${input.slug} can use them.`;
+
 export const memoryAccountImportOperation: Operation<typeof importInput, typeof importOutput> = {
   name: 'memory.account.import',
   description:
@@ -156,9 +164,10 @@ export const memoryAccountImportOperation: Operation<typeof importInput, typeof 
   mutates: true,
   approvalRequiredWhen: (input) => !input.dry_run,
   approvalRequiredWhenLabel: 'dry_run is false (writes account records)',
+  approvalSummary: byName(importText),
   confirm: {
     required: (input) => !input.dry_run,
-    describe: (input) => `Import account records from ${input.file.name} into ${input.slug}.`,
+    describe: importText,
     scriptable: false,
   },
   async handler(ctx, input) {

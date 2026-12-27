@@ -115,8 +115,9 @@ describe('PANT-3419 Home', () => {
     expect(within(waiting).queryByText('Nothing waits for you')).toBeNull();
     // Home's menu entry carries the counts.
     const home = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Home/ });
-    await waitFor(() => expect(within(home).getByTestId('approvals-badge')).toBeTruthy());
-    expect(within(home).getByTestId('meetings-badge').textContent).toContain('1 booking waits for your yes');
+    await waitFor(() => expect(within(home).getByTestId('waiting-badge')).toBeTruthy());
+    const badge = within(home).getByTestId('waiting-badge');
+    await waitFor(() => expect(badge.textContent).toContain('1 waiting for approval, 1 booking waits for your yes'));
   });
 
   it('says so when nothing waits', async () => {
@@ -140,7 +141,7 @@ describe('PANT-3419 Home', () => {
     );
     renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
     const strip = await screen.findByRole('list', { name: 'Right now' });
-    await waitFor(() => expect(strip.textContent).toContain('Not answering people yet'));
+    expect(await screen.findByRole('heading', { level: 1, name: /is not answering people yet/ })).toBeTruthy();
     await waitFor(() => expect(strip.textContent).toMatch(/1 conversation today/));
     await waitFor(() => expect(strip.textContent).toMatch(/1 booked ahead/));
     const waiting = screen.getByRole('region', { name: 'Waiting for you' });

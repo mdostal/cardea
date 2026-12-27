@@ -9,8 +9,10 @@ import {
   type LiveConversation,
   type MessageAfterForward,
   NEVER_SILENT_LINES,
+  type NumberCheck,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
+import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
@@ -18,6 +20,7 @@ import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
+import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
@@ -80,6 +83,10 @@ export interface Call {
   from: string;
   /** The caller, known as the call is answered, so its greeting, voice and conversation are one assistant's. */
   contact: ContactRef;
+  /** What the phone network said of the caller's number; absent, it could not be checked (PANT-3622). */
+  numberCheck?: NumberCheck;
+  /** The name the number is listed under, from the signed callback of a number with the lookup on (PANT-3641). */
+  listedName?: string;
   desk: Desk;
   owner: Desk;
   /** Who speaks this call: the receptionist's speech adapter or the channel's own voice. */
@@ -121,14 +128,23 @@ export function failed(call: Call) {
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
-/** The caller of a new call on `desk`, as the contact its conversation and its pick of assistant are kept for. */
-export async function callerOf(desk: Desk, from: string, callId: string): Promise<ContactRef> {
+/**
+ * The caller of a new call on `desk`, as the contact its conversation and its pick of assistant are kept for.
+ * `numberCheck` is what the carrier said of the number on the signed callback; only `verified` attests it.
+ */
+export async function callerOf(
+  desk: Desk,
+  from: string,
+  callId: string,
+  numberCheck: NumberCheck = 'unchecked',
+): Promise<ContactRef> {
   const { wiring } = desk;
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
     from,
     signatureValid: true,
     stirVerstat: undefined,
+    numberCheck,
     callSid: callId,
   });
   return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
@@ -204,7 +220,13 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   }
   const { mode, contact } = call;
   if (!socket.isOpen()) return call.finish(mode === 'screen' ? { by: 'caller_hung_up' } : failedForward(call));
-  const live = await host.begin({ channelSessionRef: id, contact, mode });
+  const live = await host.begin({
+    channelSessionRef: id,
+    contact,
+    mode,
+    numberCheck: call.numberCheck ?? 'unchecked',
+    ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
+  });
   if (!socket.isOpen() || call.phase !== 'talking') return abandon(call, live);
   if (mode === 'screen') call.live = live;
   else call.fallback = live;
@@ -492,11 +514,16 @@ export function plivoChannel(
     }
     let greeting: string | undefined;
     let contact: ContactRef;
+    // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
+    // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
+    const numberCheck = dialect ? 'unchecked' : plivoNumberCheck(params.get('StirVerification'), wiring.log);
+    // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
+    const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
       if (await desk.wiring.recordingAnnouncement?.()) return busy;
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
-      contact = await callerOf(desk, from, id);
+      contact = await callerOf(desk, from, id, numberCheck);
       greeting = await desk.wiring.openingLine('screen', contact);
     } catch {
       return busy;
@@ -513,6 +540,8 @@ export function plivoChannel(
       id,
       from,
       contact,
+      numberCheck,
+      ...(listedName === undefined ? {} : { listedName }),
       desk,
       owner: self,
       speech: voice,

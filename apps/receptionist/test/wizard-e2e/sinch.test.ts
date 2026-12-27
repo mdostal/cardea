@@ -48,9 +48,9 @@ it('refuses an unconfirmed rent, pages owned numbers and points the service at t
   const numbers = sinchNumbers(SINCH_KEYS, fake.fetch);
   await expect(numbers.buy(SINCH_NUMBER, { e164: '+14155550199' })).rejects.toMatchObject({ kind: 'confirmation' });
   expect(fake.calls).toEqual([]);
-  for (const offer of (await numbers.search({ country: 'US', limit: 3 })).map((o) => o.e164))
+  for (const offer of (await numbers.search({ country: 'US', limit: 3 })).offers.map((o) => o.e164))
     await numbers.buy(offer, { e164: offer });
-  expect(await numbers.search({ country: 'US', limit: 3 })).toEqual([]);
+  expect(await numbers.search({ country: 'US', limit: 3 })).toEqual({ offers: [] });
   const url = 'https://cardea.example.com/hooks/abc/voice';
   for (let n = 0; n < 2; n++) await numbers.bind(SINCH_NUMBER, { voiceUrl: url });
   const patched = fake.calls.filter((c) => c.startsWith('PATCH'));
@@ -63,7 +63,7 @@ it('refuses an unconfirmed rent, pages owned numbers and points the service at t
   expect(owned.every((o) => o.boundTo === url)).toBe(true);
   // A search never shows a price Sinch did not give.
   expect(
-    (await sinchNumbers(SINCH_KEYS, sinchServer().fetch).search({ country: 'US', limit: 1 }))[0],
+    (await sinchNumbers(SINCH_KEYS, sinchServer().fetch).search({ country: 'US', limit: 1 })).offers[0],
   ).not.toHaveProperty('monthlyPrice');
   await expect(sinchNumbers({ ...SINCH_KEYS, keySecret: 'wrong' }, fake.fetch).connect()).rejects.toMatchObject({
     kind: 'auth',

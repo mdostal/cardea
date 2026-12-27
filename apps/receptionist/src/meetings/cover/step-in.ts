@@ -26,7 +26,7 @@ export const COVER_ROOM_STOP = 'room_stop';
 
 /** The first words once it hosts. No reason for the lateness, and no promise that the operator comes. */
 export function coverOpeningLine(receptionistName: string, spoken: string): string {
-  return `Hi, I'm ${receptionistName}, ${spoken}'s AI assistant. ${spoken} is running late, so we can go ahead and get started.`;
+  return `Hi, I'm ${receptionistName}, ${spoken}'s assistant. ${spoken} is running late, so we can go ahead and get started.`;
 }
 
 /** All it says to "stop hosting": an acknowledgement, then notes only. */

@@ -250,7 +250,7 @@ describe('PANT-3166 first setup', () => {
     expect(stepOf(custom, 'llm.google.model')?.fields[0]?.silent).toBeUndefined();
     expect(stepOf(answers, 'screening')?.fields.some((f) => f.name === 'brain.model')).toBe(false);
     expect(stepOf(custom, 'screening')?.fields.find((f) => f.name === 'brain.model')?.label).toBe(
-      'Name of the second model (optional)',
+      'Name of the deep thinker (optional)',
     );
   });
 });

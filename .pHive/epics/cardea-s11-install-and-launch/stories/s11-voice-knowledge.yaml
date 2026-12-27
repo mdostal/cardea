@@ -1,0 +1,16 @@
+id: s11-voice-knowledge
+epic: cardea-s11-install-and-launch
+title: "Say what the company does before the first call"
+ticket: PANT-3524
+status: done
+proof:
+- apps/operator-ui/test/talk/call-card.test.tsx
+- apps/operator-ui/test/components/dictation-button.test.tsx
+complexity: medium
+methodology: classic
+depends_on: [s21-voice-first-setup]
+description: |
+  WHAT. An assistant with nothing stored asks what the company does; the answer is stored after a person approves it, and the next call uses it.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: An assistant with nothing stored asks what the company does; the answer is stored after a person approves it, and the next call uses it. Test: `call-card.test.tsx`"

@@ -18,12 +18,14 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     const level = await h.run(['settings', 'set', 'studio', 'level', 'responding']);
     expect(level.code).toBe(1);
     expect(level.err).toBe(
-      'error: Raise the level to responding: the receptionist can then be allowed to talk with callers. ' +
-        'Receptionist: studio. Re-run with --yes to confirm.\n',
+      'error: Allow studio to talk with callers, once answering is switched on too. ' +
+        'Re-run with --yes to confirm.\n',
     );
     const respond = await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true']);
     expect(respond.code).toBe(1);
-    expect(respond.err).toMatch(/^error: Let the receptionist respond to callers on its own\. .*--yes does not apply/);
+    expect(respond.err).toMatch(
+      /^error: Switch answering on for studio: it then talks with callers on its own\. .*--yes does not apply/,
+    );
     // A person who says no at the prompt.
     const declined = await h.run(['settings', 'set', 'studio', 'level', 'responding'], { confirm: async () => false });
     expect(declined.err).toBe('error: Cancelled; nothing changed.\n');
@@ -56,9 +58,7 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
       },
     });
     expect(prompted.code).toBe(0);
-    expect(asked).toEqual([
-      'Raise the level to responding: the receptionist can then be allowed to talk with callers. Receptionist: studio.',
-    ]);
+    expect(asked).toEqual(['Allow studio to talk with callers, once answering is switched on too.']);
     expect(
       (await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true'], { confirm: async () => true }))
         .code,
@@ -90,10 +90,10 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     expect((await document(h)).adapters.memory).toEqual({ id: 'memory.builtin', settings: {} });
     const before = await snapshot(h);
     const statement =
-      'Change the memory adapter of studio to memory.other: the data of the adapter in use until now stays at rest ' +
-      'where it is and is not read, and the new adapter receives all writes from now on. After this swap, new call ' +
-      "summaries per contact, contacts, and account records will be stored in memory.other (outside Cardea's own " +
-      "database), while public knowledge and call records stay in Cardea's database.";
+      'Change the memory of studio to: memory.other. What the one used until now holds stays where it is and is not ' +
+      'read any more; everything new goes to the new one. From then on, what it remembers about callers, contacts and ' +
+      "account records is stored there, outside Cardea's own database; public knowledge and call records stay in " +
+      "Cardea's.";
 
     // Without a confirmation nothing changes.
     const refused = await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.other']);

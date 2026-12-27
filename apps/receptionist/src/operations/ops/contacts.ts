@@ -9,7 +9,7 @@ import { CONTACT_KINDS, type Contact, type ContactRef, LINK_RELATIONS } from '..
 import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
-import { withKnowledge } from './knowledge.js';
+import { withKnowledge } from './knowledge-access.js';
 
 export const emailField = z.string().trim().toLowerCase().email().max(254);
 export const phoneField = z

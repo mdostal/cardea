@@ -61,7 +61,7 @@ const fake = {
       { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
     ]
       // A turn on a receptionist with seller limits also says whether the caller is pitching.
-      .flatMap((one) => [one, { ...one, pitch: false }])
+      .flatMap((one) => [one, { ...one, pitch: false }, { ...one, brings: 'work' }])
       .find((one) => req.schema.safeParse(one).success);
     return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
   },
@@ -136,7 +136,8 @@ describe('the memory bench (M6.40)', () => {
       reply_ms: expect.any(Number),
       brain_ms: expect.any(Number),
       delegated: count,
-      tokens: { brain: { calls: count }, questions: { calls: 2 * count } },
+      // Each question: the answer handed over, and notes for the talk before and after it (D134).
+      tokens: { brain: { calls: 3 * count }, questions: { calls: 2 * count } },
     });
     expect(readFileSync(join(out, 'results.md'), 'utf8')).toContain('Front + brain');
   });

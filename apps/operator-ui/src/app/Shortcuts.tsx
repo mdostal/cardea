@@ -98,6 +98,12 @@ function List({ onClose }: { onClose(): void }) {
         </div>
         <div>
           <dt>
+            <kbd>Ctrl</kbd> <kbd>K</kbd>
+          </dt>
+          <dd>Find a page or switch receptionist</dd>
+        </div>
+        <div>
+          <dt>
             <kbd>/</kbd>
           </dt>
           <dd>Search</dd>

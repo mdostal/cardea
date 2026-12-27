@@ -8,13 +8,18 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
-import { SETUP_PATH } from '../screens/Settings';
+import { MenuIcon } from '../components/icons';
+import { addAnotherPath } from '../screens/setup-paths';
+import { useReceptionists } from './receptionists';
 import { type Section, sectionMatches } from './routes';
+import { useSelection } from './services';
 
 function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { parser } = useRouter();
   const [location] = useLocation();
+  const { slug } = useSelection();
+  const own = useReceptionists().list?.find((one) => one.slug === slug);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -54,6 +59,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
             return (
               <li key={section.path}>
                 <Link href={section.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
+                  <MenuIcon name={section.icon} />
                   {section.label}
                   {Badge ? <Badge /> : null}
                 </Link>
@@ -62,8 +68,8 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
           })}
           {/* Keep setup two presses away, as it is through Settings on desktop. */}
           <li>
-            <Link href={SETUP_PATH} onClick={onClose}>
-              Set up another receptionist
+            <Link href={addAnotherPath(own?.organisation ? own.slug : undefined)} onClick={onClose}>
+              Add another receptionist
             </Link>
           </li>
         </ul>
@@ -95,7 +101,8 @@ export function MoreItem({ items }: { items: readonly Section[] }) {
         data-current={current ? 'true' : undefined}
         onClick={() => setOpen(true)}
       >
-        More
+        <MenuIcon name="more" />
+        <span>More</span>
       </button>
       {open ? createPortal(<Sheet id={sheet} items={items} onClose={() => setOpen(false)} />, document.body) : null}
     </li>

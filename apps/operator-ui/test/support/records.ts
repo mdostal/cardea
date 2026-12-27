@@ -25,6 +25,7 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
+    number_check: null,
   };
 }
 

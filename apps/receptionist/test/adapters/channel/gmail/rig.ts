@@ -27,6 +27,8 @@ export async function mailRig(
     triage?: (store: Store, connection: string) => MailTriage;
     /** Told of each message that arrives in a thread (PANT-2939). */
     dispatch?: ChannelContext['dispatch'];
+    /** Told of each message's sender and text, for a mailed one-page summary (PANT-3540). */
+    onePager?: ChannelContext['onePager'];
   } = {},
 ) {
   const channelId = 'channel.gmail';
@@ -53,6 +55,7 @@ export async function mailRig(
       ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
       ...(opts.outbound === undefined ? {} : { outbound: opts.outbound }),
       ...(opts.dispatch === undefined ? {} : { dispatch: opts.dispatch }),
+      ...(opts.onePager === undefined ? {} : { onePager: opts.onePager }),
     },
     { fetchImpl: fake.fetchImpl },
     time.wait,

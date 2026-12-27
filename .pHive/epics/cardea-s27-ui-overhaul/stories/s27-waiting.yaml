@@ -1,0 +1,41 @@
+id: s27-waiting
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3615
+title: 'One count of what waits, from one place'
+status: done
+proof:
+- apps/operator-ui/test/screens/waiting.test.tsx
+complexity: low
+methodology: bdd
+depends_on: []
+description: >-
+  Home, the menu and Conversations each count what waits. One hook gives the list and the number.
+acceptance_criteria:
+- 'Given two approvals and one held booking, when Home, the menu and Conversations are read, then all three say 3'
+- 'Given one is decided, when a moment passes, then all three say 2 without a reload'
+files_to_modify:
+- file: apps/operator-ui/src/app/approvals.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/screens/Home.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/inbox
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

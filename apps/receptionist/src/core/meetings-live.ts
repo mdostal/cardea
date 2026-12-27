@@ -9,7 +9,8 @@
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
-import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -33,7 +34,7 @@ import { machineTimeZone } from '../meetings/chat/time.js';
 import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
 import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
 import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
-import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
+import { insideKnowledge, noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
 import { createOutsideStep, outsideReader } from '../meetings/companion/outside.js';
 import { collectCompanion } from '../meetings/companion/record.js';
 import { type CompanionReplies, createCompanionReplies } from '../meetings/companion/replies.js';
@@ -79,8 +80,11 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { type AskStep, roomAskStep } from '../screen/ask.js';
+import { lookupHost } from '../screen/lookup.js';
+import { createScreenNoteStore } from '../screen/notes.js';
 import { ownNotesToWall } from '../screen/notes-wall.js';
-import { type PointsStep, roomPointsStep } from '../screen/points.js';
+import { type KeptCandidate, type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
@@ -94,6 +98,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
+import { lookupOf } from './lookup.js';
 import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
@@ -144,10 +149,11 @@ export interface LiveMeetingsDeps {
    */
   roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
   /**
-   * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points step
-   * runs under. Without it the points step does not run; sitting in goes on all the same.
+   * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points and ask
+   * steps run under, the s18 notes the ask step reads, and where `screen.ask` finds the meeting's ask step
+   * (s24-ask-cardea). Without it neither step runs; sitting in goes on all the same.
    */
-  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend'>;
+  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -823,7 +829,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             terminate: (sessionId, reasonCode) => run.output.terminate(sessionId, reasonCode),
             meeting: {
               ...meetingTakeoverLines(names),
-              leaving: meetingLeavingLine(receptionistName, names.openingLine !== undefined),
+              leaving: meetingLeavingLine(receptionistName),
             },
           },
         });
@@ -962,7 +968,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         : {
             async duplex() {
               const resolved = await runtime.resolver.get(slug, 'voice_runtime');
-              if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
+              if (!resolved.ok || liveRuntimeKind(resolved.adapterId) === undefined)
                 throw new Error('Meeting voice runtime unavailable');
               speech = resolved.instance as GeminiLiveRuntime;
               return meetingDuplex(speech, () => clock.now());
@@ -1173,13 +1179,61 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     if (room === undefined) return undefined;
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
+    const screen = screenOf(document);
+    // `screen.lookup.auto` (s24-research, off by default): every candidate host is looked up once, within the cap.
+    const looked = new Set<string>();
+    const lookUp = (candidate: KeptCandidate) => {
+      const host = lookupHost(candidate.text);
+      if (host === undefined || looked.has(host)) return;
+      looked.add(host);
+      void lookupOf(deps.runtime().resolver, held.slug)
+        .then((lookup) =>
+          room.access(held.slug).lookup(id, { text: host, candidateId: candidate.id }, lookup, screen.spend_cents),
+        )
+        .catch((error: unknown) => deps.warn(held.slug, error, 'a lookup of the call screen failed'));
+    };
     return roomPointsStep(room, live.bus, {
       slug: held.slug,
       meetingId: id,
       llm: model.instance as LlmAdapter,
       timers: clock,
-      limitCents: screenOf(document).spend_cents,
+      limitCents: screen.spend_cents,
       agenda: () => deps.coverAgenda?.(held.slug, id) ?? [],
+      ...(screen.lookup_auto ? { candidate: lookUp } : {}),
+    });
+  };
+
+  /**
+   * The call screen's ask step for a meeting the assistant sits in (s24-ask-cardea): the operator's questions reach
+   * it through the screen room. It reads the call, the brief, the s18 notes, the operator's own notes and the inside
+   * levels granted for the operator alone, under the screen's one spend per call. Without a model or the screen room
+   * it does not run.
+   */
+  const askStepFor = async (
+    held: Live,
+    id: string,
+    document: Parameters<typeof screenOf>[0],
+  ): Promise<AskStep | undefined> => {
+    const room = deps.screen;
+    if (room === undefined) return undefined;
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    if (!model.ok) return undefined;
+    const search = levelSearchFor(held.store, 'operator_only');
+    return roomAskStep(room, live.bus, {
+      slug: held.slug,
+      meetingId: id,
+      llm: model.instance as LlmAdapter,
+      limitCents: screenOf(document).spend_cents,
+      afterStop: screenOf(document).ask_after_stop,
+      sources: {
+        brief: () => held.brief(),
+        notes: () =>
+          (room.access(held.slug).meeting(id)?.notes ?? []).flatMap((note) =>
+            note.note === undefined ? [] : [{ id: note.id, text: note.note.text }],
+          ),
+        ownNotes: () => createScreenNoteStore(held.store).list(id),
+        knowledge: (question) => insideKnowledge(search, question),
+      },
     });
   };
 
@@ -1252,8 +1306,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       deps.warn(held.slug, error, 'the points step could not start; the assistant sits in without it');
       return undefined;
     });
+    const ask = await askStepFor(held, id, document).catch((error: unknown) => {
+      deps.warn(held.slug, error, 'the ask step could not start; the assistant sits in without it');
+      return undefined;
+    });
     const hearing =
-      step === undefined && points === undefined
+      step === undefined && points === undefined && ask === undefined
         ? undefined
         : {
             hear(line: { text: string }) {
@@ -1262,10 +1320,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               if (speakUp === undefined) wall?.heard(line.text);
               step?.hear(line);
               points?.hear(line);
+              ask?.hear(line);
             },
             stop() {
               step?.stop();
               points?.stop();
+              // The operator may still ask about what was heard before (proposed D125 (1)).
+              ask?.stopHearing();
             },
           };
     const replies = repliesFor(held, id, held_?.secrets, speakUp?.speakUp);
@@ -1285,6 +1346,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     });
     if (!sat) {
       points?.stop();
+      ask?.stop();
       listeningStopped(held.slug, id, 'way_in_cannot_sit_in');
       return false;
     }
@@ -1296,6 +1358,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       void held.finished.then(() => step.stop());
     }
     if (points !== undefined) void held.finished.then(() => points.stop());
+    // After the call the step hears nothing more, yet still answers from what it heard, while the gate allows it.
+    if (ask !== undefined) void held.finished.then(() => ask.stopHearing());
     if (speakUp !== undefined) {
       held.speakUp = speakUp.speakUp;
       // Held asks reach the outside step; "stay quiet" stops it and drops what waits.

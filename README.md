@@ -2,6 +2,15 @@
 
 Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
 
+## What sets it apart
+
+- **Remembers callers.** It knows who called before and what about, and that memory stays in your install.
+- **Answers from what you checked.** It learns from a page or a file you give it (`cardea knowledge draft`), and you check the list before it uses any of it.
+- **Sits in your meetings.** It joins the meetings it is invited to, with its own face and voice, and takes notes.
+- **Follows your rules.** You decide who gets through, whether it books on its own or asks you first, and what sellers hear.
+- **Run by you.** It runs on your own computer or server. Switching answering on, keys and other important changes wait for your yes.
+- **Works with your AI.** Claude or another assistant can work with it over MCP (`cardea mcp`, read-only by default) or the operator API; an important change it asks for waits for a person. In the app: Settings, Works with your AI. Details in [`docs/control-surfaces.md`](docs/control-surfaces.md#mcp-server).
+
 ## Install in five minutes
 
 You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
@@ -9,13 +18,13 @@ You need a Mac or Linux computer and an internet connection. A tablet or phone i
 1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste this line and press Enter. It is the only thing you type there:
 
 ```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash -s -- --browser
+curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
 ```
 
 2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
-3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
+3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.
 
-You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
+You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept.
 
 Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
 
@@ -147,7 +156,7 @@ cardea init                                      # asks: slug, brand, blurb, the
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio   # exists, changes nothing
 cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
-cardea receptionist list                         # studio, personal: slug, brand, state
+cardea receptionist list                         # studio, personal: slug, brand, name, state
 cardea settings show studio                      # type, level, recording choice, the adapter of each capability
 cardea settings wizard studio memory             # reconfigure one capability through its adapter's wizard steps
 cardea doctor                                    # offline check of the home, modes, ports and adapters
@@ -170,7 +179,7 @@ A protected value (a provider key, for example) is typed at the wizard's masked 
 
 `init` prints the resolved home, what it created, what already existed, the capabilities that have no adapter yet, anything the check after setup found wrong, and one next command; it never prints the operator token. Without `CARDEA_HOME` or `--home` the home is the one the installed user service runs on, else `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
-**Setup wizard: terminal or browser.** The setup wizard walks one plan with two front ends: the terminal one (the interactive prompt, or `--answers <file>` for a scripted run) and the browser one in the operator UI, under Settings, "Set up another receptionist" (`/ui/settings/setup`), or "Reconfigure" next to a capability. On a new install, `cardea setup browser` does the first setup in the browser: it prepares the home (registry and operator token, no receptionist), starts Cardea and prints the wizard address with a pairing code; the browser lands on the wizard until the first receptionist exists. Both read the same steps, fields and checks; `cardea wizard next --answers <file>` prints the next step for a set of answers, the call the browser makes. The model's key is given in the browser or at a terminal; for any other secret the browser shows the exact command and a tick once the value is set. An approval-required change made in the browser waits until the signed-in person approves it there, or at a terminal. Details in `docs/operator-ui.md`, "Setup wizard and settings".
+**Setup wizard: terminal or browser.** The setup wizard walks one plan with two front ends: the terminal one (the interactive prompt, or `--answers <file>` for a scripted run) and the browser one in the operator UI, under Settings, "Add another receptionist" (`/ui/settings/setup`), or "Reconfigure" next to a capability. On a new install, `cardea setup browser` does the first setup in the browser: it prepares the home (registry and operator token, no receptionist), starts Cardea and prints the wizard address with a pairing code; the browser lands on the wizard until the first receptionist exists. Both read the same steps, fields and checks; `cardea wizard next --answers <file>` prints the next step for a set of answers, the call the browser makes. The model's key is given in the browser or at a terminal; for any other secret the browser shows the exact command and a tick once the value is set. An approval-required change made in the browser waits until the signed-in person approves it there, or at a terminal. Details in `docs/operator-ui.md`, "Setup wizard and settings".
 
 If `init` or `receptionist add` is interrupted, run the same command again; that is the recovery path. A half-built work directory (`receptionists/.tmp-<slug>-<random>`) left by the interrupted run is removed, and the removal is recorded in the install audit. If the run got as far as the receptionist's own directory but not its registry entry, the next run of that slug adopts the directory instead of building a new one and says so: `recovered: receptionist` from `init`, `recovered: true` from `receptionist add`. "Recovered" means the receptionist keeps the id, brand and blurb it was built with; nothing is created twice and the answers of the second run are not applied. One kind of directory is never adopted: one left by a run that still had protected values to store. It holds a `setup.pending` file and none of its values was stored, so the next run removes it, records the removal in the install audit and builds the receptionist again from its own answers. A directory is adopted, or removed in that way, only when it provably belongs to this instance: its database carries this instance's id and a receptionist id no other receptionist uses, everything in it is owned by the current user, directories are `0700` and files `0600`, and it holds no symlink. Any other directory in the way, including a receptionist directory copied from another instance, is refused with its path and the reason, and is never deleted or changed: move it aside or choose another slug.
 
@@ -218,10 +227,14 @@ Where the service listens:
 | `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
 | `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
 | `CARDEA_UI_HOSTS` | unset | Extra host names the operator UI may be reached by, comma-separated (an https name of your own in front of the operator listener). Loopback names and the listener's own address are always accepted. |
+| `CARDEA_VOICE_PORT_BASE` | `7880` | First port of local voice's LiveKit server. Receptionist *i* (in start order, from 0) signals on base + 3 × *i* and carries media on the next two ports (TCP, then UDP). |
+| `CARDEA_VOICE_LINK_PORT` | unset | First port for the rest of local voice. Receptionist *i* puts its worker link on link + 3 × *i*, its talk page on the next port and the worker's health server on the one after. While it is unset the system picks each of these ports. |
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
 The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel, Slack with webhooks, other agents): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+
+Several installs on one host: give each its own `CARDEA_PORT`, `CARDEA_PUBLIC_PORT`, `CARDEA_VOICE_PORT_BASE` and `CARDEA_VOICE_LINK_PORT`, and keep every voice block clear of the others (three ports per receptionist in each block). For example `CARDEA_VOICE_PORT_BASE=7880 CARDEA_VOICE_LINK_PORT=7900` for one install and `CARDEA_VOICE_PORT_BASE=7920 CARDEA_VOICE_LINK_PORT=7940` for the next. A SIP line's `sipPort` and RTP range are its own settings (see `docs/adapters.md`). A bad value, or two blocks that overlap, is refused at startup.
 
 ## Doctor
 
@@ -242,11 +255,11 @@ cardea doctor --json                             # the same as a JSON array; exi
 
 What it checks: the Node version; that this Node's SQLite has FTS5 (a `warn` without it) and enforces foreign keys; that the home exists, is initialised, is writable and is outside any git work tree; the modes of every `.db`, `.db-wal`, `.db-shm` and `secrets.env` in the home and in each receptionist directory; that the operator port (and the public port, when the public listener is on) is free; that every registry entry has its directory and every receptionist directory has its registry entry; the listener settings; whether the repository hooks are installed when Cardea runs from a checkout; and each receptionist's adapter checks.
 
-Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
+Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. A local voice port (from `CARDEA_VOICE_PORT_BASE` or `CARDEA_VOICE_LINK_PORT`, for every receptionist) that is also the operator port, the public port (`8753` while `CARDEA_PUBLIC_PORT` is unset) or another voice port is a `fail` naming the variable. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
 
 ## Where it runs
 
-Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
+Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md), and [docs/deploy.md](docs/deploy.md) for the step-by-step guide from this computer to a server.
 
 `cardea update check` shows whether a newer release is out and `cardea update apply` installs it: only a signed release, built beside the running one, with the databases backed up and put back along with the code if a migration or the health check fails. `cardea update mode auto` (approved at the terminal) installs new releases by itself, never during a call or just before a meeting. See [docs/updates.md](docs/updates.md).
 
@@ -324,7 +337,7 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 Choose browser voice in `cardea setup`. Run `cardea start` and open the one-time link it prints for your receptionist on this machine. The operator live view shows the session, caller turns and replies. Keep the link private. With the service stopped, `cardea talk <slug> --voice` starts a standalone session using the same stored receptionist. Ctrl-C stops the page and its LiveKit server and worker.
 
-- **Local access.** The page and LiveKit listen on loopback. The first server uses ports 7880–7882 for signalling and media. Each additional server uses the next three ports.
+- **Local access.** The page and LiveKit listen on loopback. The first server uses ports 7880–7882 for signalling and media. Each additional server uses the next three ports. `CARDEA_VOICE_PORT_BASE` moves them (see the service section).
 - **Speech and privacy.** The wizard stores the speech key and voice for each receptionist. OpenAI transcribes your speech and speaks replies. Cardea keeps the transcript and outcome without recording audio. A forward is simulated and dials no one.
 - **Server installation.** On Linux the first launch can download the pinned server and verify its SHA-256. To use an installed server, give the wizard its absolute path. This is required on macOS.
 
@@ -405,7 +418,9 @@ Claude Code, Codex or any other MCP client can set Cardea up and run it, from an
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.
 
-**Sign in.** A browser signs in with a one-time pairing code from the terminal of the machine running Cardea:
+**Open it.** On the computer that runs Cardea, open `http://127.0.0.1:8752/ui/`: it opens signed in, with no code. That holds for a browser on the same computer and account, reached without a proxy. Set `CARDEA_UI_SIGN_IN=code` to ask for a code there too, for example on a computer several people share.
+
+**Another device.** A browser anywhere else signs in with a one-time code. In the browser on the computer that runs Cardea, open **Devices** and press **Add a device**: it shows the address to open, its QR code and the code. Or at a terminal there:
 
 ```sh
 cardea ui pair                                     # every receptionist

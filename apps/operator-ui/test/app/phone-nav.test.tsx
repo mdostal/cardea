@@ -2,7 +2,7 @@
 // Approvals sat off its right edge with nothing to show there was more (found by the Ariadne judge, PANT-2703). Now
 // the bar holds the screens where the daily flows start and More opens a sheet with the rest: every screen is at most
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
-// PANT-3419: the menu has seven entries; the bar holds Home, Talk, Conversations and Calendar, More the other three,
+// PANT-3419: the menu has eight entries; the bar holds Home, Talk, Conversations and Calendar, More the other four,
 // and a screen under an entry with several is one tab further.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,7 +16,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
-const MORE = ['Contacts', 'Assistants', 'Settings'];
+const MORE = ['Contacts', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>
@@ -31,7 +31,7 @@ function barItems(): HTMLElement[] {
 }
 
 /** The visible label of a bar item, without its count. */
-const label = (item: HTMLElement) => item.childNodes[0]?.textContent ?? '';
+const label = (item: HTMLElement) => item.querySelector(':scope > span:not(.badge)')?.textContent ?? '';
 
 /**
  * Goes to a screen the way a person on the phone would, and returns the taps it took: the link in the bar, or More
@@ -114,7 +114,7 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       within(sheet)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([...MORE, 'Set up another receptionist']);
+    ).toEqual([...MORE, 'Add another receptionist']);
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -176,9 +176,9 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     await waitFor(() =>
       expect(within(mainNav()).getByRole('link', { name: /^Conversations\W*2 unread$/ })).toBeTruthy(),
     );
-    await waitFor(() => expect(within(mainNav()).getByTestId('approvals-badge').textContent).toContain('1'));
+    await waitFor(() => expect(within(mainNav()).getByTestId('waiting-badge').textContent).toContain('1'));
     const bar = barItems();
-    expect(bar.some((item) => item.contains(screen.getByTestId('approvals-badge')))).toBe(true);
+    expect(bar.some((item) => item.contains(screen.getByTestId('waiting-badge')))).toBe(true);
     expect(bar.some((item) => item.querySelector('.nav-badge[data-unread="2"]'))).toBe(true);
   });
 
@@ -208,7 +208,8 @@ describe('PANT-2739 the navigation from 900 px', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(sections.map((section) => section.label));
-    expect(sections.length).toBeLessThanOrEqual(7);
+    // Nine with Knowledge (PANT-3520) and Phone numbers (PANT-3521), both needed before a first call; add no tenth.
+    expect(sections.length).toBeLessThanOrEqual(9);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

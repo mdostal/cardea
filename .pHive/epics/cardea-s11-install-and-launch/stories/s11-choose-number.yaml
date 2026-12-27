@@ -1,0 +1,26 @@
+id: s11-choose-number
+epic: cardea-s11-install-and-launch
+title: "Choose a phone number: near the company, by town, digits or toll free"
+status: done
+ticket: PANT-3544
+proof:
+- apps/receptionist/test/control/ui/choose-number.test.ts
+- apps/receptionist/test/phone/look.test.ts
+- apps/receptionist/test/adapters/numbers/filters.test.ts
+- apps/operator-ui/test/screens/choose-number.test.tsx
+- docs/phone.md
+description: |
+  The search for a number asked for a country and an area code only. It now opens near the company, from its own
+  public phone number or address, and narrows down by area code, town and state, digits or a word, and toll free,
+  as far as the connected phone company can. It shows twenty at a time with prices and demands, offers places
+  nearby when there are none, and buys several picked numbers one by one. The command line, the API and MCP use
+  the same search. No database change.
+acceptance_criteria:
+- "The search starts at the area code of the company's public phone number, else its town and state, else the country, and says why (look.test.ts, choose-number.test.tsx)."
+- "Each phone company declares its filters; each declared one is sent under its documented name and the others are refused without a request (filters.test.ts)."
+- "Only the filters of the connected company are on the page (choose-number.test.tsx)."
+- "Up to twenty numbers, nearest first, and Show more adds the next ones, each once (look.test.ts, choose-number.test.ts)."
+- "A place with none offers area codes nearby where the company has some (look.test.ts, choose-number.test.ts)."
+- "A number that is gone says so, shows the list again and buys nothing by itself (choose-number.test.ts, choose-number.test.tsx)."
+- "Two picked numbers are bought one after the other, each after its own confirmation (choose-number.test.ts, choose-number.test.tsx)."
+- "The command line, the API and MCP search the same way, and an AI client cannot buy (choose-number.test.ts)."

@@ -27,7 +27,11 @@ export async function freePorts(count = 3): Promise<number> {
 
 export interface Event {
   role: 'server' | 'worker';
+  room?: string;
   start?: boolean;
+  /** A port the fake could not take. */
+  busy?: number;
+  code?: string;
   term?: boolean;
   args?: string[];
   env?: string[];
@@ -53,10 +57,25 @@ export async function until(check: () => boolean, ms = 10_000): Promise<void> {
   }
 }
 
-/** A wrapper the glue runs as the server binary or the node binary: it hands node the fake, the role and the room. */
-export function wrapper(dir: string, role: 'server' | 'worker', file: string, room: string): string {
+/**
+ * A wrapper the glue runs as the server binary or the node binary: it hands node the fake, the role and the
+ * room (several, comma-separated). `joinDelayMs` holds the worker's jobs back, for a line that serves after
+ * the pair is up; `hangUp` closes each job's link once its turn is answered.
+ */
+export function wrapper(
+  dir: string,
+  role: 'server' | 'worker',
+  file: string,
+  room: string,
+  opts: { joinDelayMs?: number; hangUp?: boolean } = {},
+): string {
   const path = join(dir, `${role}.sh`);
-  writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" ${role} "${file}" "${room}" "$@"\n`);
+  const delay = opts.joinDelayMs === undefined ? '' : `CARDEA_FAKE_JOIN_DELAY_MS=${opts.joinDelayMs} `;
+  const hangUp = opts.hangUp ? 'CARDEA_FAKE_HANG_UP=1 ' : '';
+  writeFileSync(
+    path,
+    `#!/bin/sh\n${delay}${hangUp}exec "${process.execPath}" "${FAKE}" ${role} "${file}" "${room}" "$@"\n`,
+  );
   chmodSync(path, 0o755);
   return path;
 }

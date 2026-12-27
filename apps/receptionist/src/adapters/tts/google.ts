@@ -11,10 +11,11 @@ import type {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
+import { SPEECH_MINUTE } from '../prices.js';
 import { googleKeyGuide } from '../provider-guides.js';
 import { createGoogleSpeech } from './ai-sdk-speech.js';
 import { WHERE_THIS_VOICE_SPEAKS } from './byo-voice.js';
-import type { TtsVoice, TtsVoiceList } from './voices.js';
+import type { TtsCost, TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_GOOGLE_ID = 'tts.google';
 
@@ -158,7 +159,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.freeze({
+export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList & TtsCost = Object.freeze({
   descriptorVersion: 1,
   id: TTS_GOOGLE_ID,
   capability: 'tts',
@@ -166,6 +167,7 @@ export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.free
   summary: 'Speaks replies with a Google Gemini voice (WAV output) and your own key.',
   firstParty: true,
   settingsVersion: 1,
+  usdPerMinute: SPEECH_MINUTE.google,
   settingsSchema: GoogleSpeechSettingsSchema,
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'Google API key used to speak this receptionist’s replies', required: true },

@@ -73,6 +73,7 @@ export const storageBackupOperation: Operation<typeof backupInput, typeof backup
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: () => 'Back up every receptionist now, as every night. Keys are never in a backup.',
   async handler(ctx) {
     let result: Awaited<ReturnType<StorageServices['backupNow']>>;
     try {
@@ -111,7 +112,7 @@ export const storageConnectOperation: Operation<typeof connectInput, typeof conn
   confirm: {
     required: () => true,
     describe: ({ repository }) =>
-      `Send encrypted nightly backups to ${repository}: you type its password (and bucket keys) next, at this terminal.`,
+      `Send an encrypted backup to ${repository} every night. You type its password and keys next.`,
     scriptable: false,
   },
   terminalSecrets: ({ repository }, services) => services.storage?.secretFields(repository) ?? [],

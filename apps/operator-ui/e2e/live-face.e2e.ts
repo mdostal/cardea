@@ -14,6 +14,9 @@ import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 import { TALK_BY_VOICE, VOICE_LISTENING } from '../src/screens/Talk';
 
+/** The large call button: "Call <name>" once the assistant's name is known (PANT-3518), else "Talk by voice". */
+const CALL = new RegExp(`^(Call .+|${TALK_BY_VOICE})$`);
+
 let say: ((pcm: Int16Array) => void) | undefined;
 const leg = (): TalkLeg => ({
   session: Promise.resolve('local-face-e2e'),
@@ -96,7 +99,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   // A new install draws every assistant as its picture: Talk shows the still, not the model.
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
   const resting = page.locator('.talk-rest .character-panel');
-  await resting.getByAltText('Character idle').waitFor();
+  await resting.getByAltText('Face idle').waitFor();
   expect(await resting.getAttribute('data-face')).toBe('picture');
   expect(await resting.locator('canvas').count()).toBe(0);
 
@@ -104,7 +107,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/characters/${SLUG}`);
   const faces = page.getByRole('region', { name: 'Face' });
   expect(await faces.getByRole('radio', { name: '2D' }).isDisabled()).toBe(true);
-  await faces.getByText(/unavailable: the character has no layered 2D art/).waitFor();
+  await faces.getByText(/unavailable: the face has no layered 2D art/).waitFor();
   // The controlled radio changes only after the server saves the choice.
   const model = faces.getByRole('radio', { name: '3D' });
   await model.click();
@@ -113,7 +116,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.locator('.talk-rest .character-panel canvas[data-drawn="true"]').waitFor();
   expect(await page.locator('.talk-rest .character-panel').getAttribute('data-face')).toBe('3d');
 
-  await page.getByRole('button', { name: TALK_BY_VOICE }).click();
+  await page.getByRole('button', { name: CALL }).click();
   await page.getByText(VOICE_LISTENING).waitFor();
   const face = page.locator('.character-panel canvas[data-drawn="true"]');
   await face.waitFor();

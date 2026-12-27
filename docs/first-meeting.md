@@ -54,7 +54,7 @@ cardea meetings list studio
 cardea meetings approve studio <meeting-id>
 ```
 
-Half a minute before the start the receptionist phones in. It says that it is an AI assistant and for whom, asks what the meeting is about, and puts you through or takes a message, as on a call. The audio is not recorded unless you turn that on for meetings.
+Half a minute before the start the receptionist phones in. It says its opening line (who it is and for whom; you choose it under Customize, First words), asks what the meeting is about, and puts you through or takes a message, as on a call. The audio is not recorded unless you turn that on for meetings.
 
 ## 5. See what came of it
 

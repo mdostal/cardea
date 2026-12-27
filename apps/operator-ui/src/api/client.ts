@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'forbidden'
   | 'confirm_required'
   | 'invalid_input'
+  | 'gone'
   | 'rate_limited'
   | 'unsupported_surface'
   | 'internal_error'
@@ -55,7 +56,8 @@ export interface CallOptions {
 }
 
 export interface OperationsClient {
-  characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
+  /** An image of a receptionist's own character, or of a library character by its id. */
+  characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string>;
   /**
    * A character's 3D model (PANT-3421) from the operator listener's model route, as one self-contained GLB;
    * `ref` is a library id or a receptionist slug. Needs `read`. Kept in memory only, never cached.
@@ -103,12 +105,12 @@ interface ErrorBody {
 }
 
 const MESSAGES: Record<string, string> = {
-  unauthorized: 'Signed out. Sign in again with a pairing code from the terminal.',
+  unauthorized: 'Signed out. Sign in again.',
   forbidden: 'This session is not allowed to do that.',
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',
   bad_response: 'The operator listener sent an answer the UI does not understand.',
-  no_model: 'This character has no 3D model.',
+  no_model: 'This face has no 3D model.',
   model_refused: 'The 3D model was refused: it names a file or address outside itself, or it is not glTF 2.0.',
   no_audio: 'This call has no recording: only its transcript was kept.',
   carrier_not_configured: 'The carrier is not set up, so the recording cannot be fetched.',
@@ -208,8 +210,13 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     throw new OperationError(code, message(code, serverMessage || code), response.status);
   }
 
-  async function characterImage(slug: string, image: string, signal: AbortSignal): Promise<string> {
-    const response = await send('character.gallery', { slug, image }, signal, 'image/*');
+  async function characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string> {
+    const response = await send(
+      'character.gallery',
+      { ...(typeof of === 'string' ? { slug: of } : of), image },
+      signal,
+      'image/*',
+    );
     if (response.status === 401) signOut(401);
     const type = response.headers.get('content-type');
     if (!response.ok || !type || !/^image\/(png|jpeg|webp)$/.test(type))

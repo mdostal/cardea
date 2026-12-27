@@ -7,17 +7,19 @@ import { ModelKeyForm } from './ModelKeyForm';
 export interface ModelKeyStepProps {
   model: SetupChat['model'];
   busy: boolean;
+  /** The plan is on the same page and can be filled in without a model. */
+  planBelow?: boolean;
   onCheck(): void;
 }
 
 export const MODEL_TITLE = 'First, a model for your assistant to think with';
 
-export function ModelKeyStep({ model, busy, onCheck }: ModelKeyStepProps) {
+export function ModelKeyStep({ model, busy, planBelow = false, onCheck }: ModelKeyStepProps) {
   return (
     <section className="card" aria-labelledby="model-step-title">
       <h2 id="model-step-title">{MODEL_TITLE}</h2>
       {model.problem ? <StatusLine tone="bad">{model.problem}</StatusLine> : null}
-      <p>Pick a model and paste its key. You make the key on that company's own site.</p>
+      <p>Pick a model and paste its key.</p>
       <ModelKeyForm onReady={onCheck} />
       <details>
         <summary className="small">Do it at a terminal instead</summary>
@@ -28,7 +30,7 @@ export function ModelKeyStep({ model, busy, onCheck }: ModelKeyStepProps) {
           </Button>
         </p>
       </details>
-      <p className="small muted">You can already fill in the plan by hand.</p>
+      {planBelow ? <p className="small muted">You can already fill in the plan by hand.</p> : null}
     </section>
   );
 }

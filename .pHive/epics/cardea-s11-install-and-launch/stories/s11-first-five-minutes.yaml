@@ -1,0 +1,29 @@
+id: s11-first-five-minutes
+epic: cardea-s11-install-and-launch
+title: The first five minutes, one page with four places
+ticket: PANT-3527
+status: done
+proof:
+- apps/operator-ui/test/setup/first-five.test.tsx
+- apps/operator-ui/test/setup/setup-chat.test.tsx
+- apps/operator-ui/test/app/shell.test.tsx
+complexity: high
+methodology: classic
+depends_on: [s11-setup-by-talking]
+description: |
+  WHAT. The start page of a new install becomes one page with four places, each at its own address: Your company (`/start/company`), Your receptionist (`/start/receptionist`), Talk (`/start/talk`) and Connect (`/start/connect`). `/start` opens the place last used.
+  1. The start is one field, the web address, or "I have no website", plus "Talk to Cardea", which reads the site page by page with `knowledge.scan` and says how many facts it found and their topics while the facts appear with their page. "Try a demo company" works with one press.
+  2. One suggested receptionist is drafted with `setup.chat.start` and `setup.chat.edit`; "Hear it" plays how it would answer the likeliest caller. Three direct questions: emergencies, private matters, what never to say.
+  3. Talk makes it with `setup.chat.finish` and lets you talk on the same page. The kept facts (`knowledge.publish`) and the three answers and every "Not like that" (`settings.set persona.playbook`) are approvals decided on the page (D110). "Another voice" and "Another assistant" sit beside the talk.
+  4. Connect offers a phone number, a calendar, another role (copied) and more knowledge, one at a time.
+  5. Nothing plays before a press; keyboard, typing and tapping do everything; motion only when the person has not asked for less.
+  The long interview moves to `/start/interview`; the setup chat and the wizard stay as small links.
+  WHY. The operator asked for an install that has done its homework in the first five minutes.
+  OUT OF SCOPE. The scripted browser walk under five minutes, the design review, the polish audit, the simulated panel and the video (follow-ups on dragon); characters.
+  PROCESS (D43, D44). Branch `pant-3527-first-five-minutes` from `dev`; one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'F.1: Given a new install, When /start opens, Then it goes to the place last used, and each place has its own address. Test: `first-five.test.tsx`, `shell.test.tsx`'
+- 'F.2: Given a web address, When "Talk to Cardea" is pressed, Then the site is read page by page and only counts and topics are spoken; read text stays marked data. Test: `first-five.test.tsx`'
+- 'F.3: Given no website or no speech, Then every step still works by typing and tapping, and nothing plays before a press. Test: `first-five.test.tsx`'
+- 'F.4: Given a draft, When it is made, Then knowledge and playbook changes wait for an approval on the page. Test: `first-five.test.tsx`'
+- 'F.5: Given the Connect place, Then one next step is offered at a time. Test: `first-five.test.tsx`'

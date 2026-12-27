@@ -15,6 +15,7 @@ import { TRIAGE_SIGNALS } from '../../triage/types.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 import { callerText, limitField, recordIdField } from './records.js';
 import { connectionField, threadField } from './threads.js';
 
@@ -113,6 +114,9 @@ export const quarantineShowOperation: Operation<typeof idInput, typeof showOutpu
 
 const releaseOutput = z.strictObject({ id: z.string(), state: z.literal('released') });
 
+const releaseText = ({ slug, id }: z.infer<typeof idInput>): string =>
+  `Let a message through that was held back from ${slug} as suspicious (${id}). Its conversation is sorted again; a sender who is not verified still cannot reach you directly or book.`;
+
 export const quarantineReleaseOperation: Operation<typeof idInput, typeof releaseOutput> = {
   name: 'quarantine.release',
   description: 'Release a quarantined message after terminal approval; its thread is triaged again without quarantine.',
@@ -123,11 +127,11 @@ export const quarantineReleaseOperation: Operation<typeof idInput, typeof releas
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: byName(releaseText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, id }) =>
-      `Release quarantined message ${id} of ${slug}. Its thread is triaged again without quarantine; an unverified sender still cannot be escalated or booked.`,
+    describe: releaseText,
   },
   async handler(ctx, { slug, id }) {
     const result = await withStore(ctx.home, slug, (store) => releaseQuarantined(store, id, ctx.actor));

@@ -54,11 +54,11 @@ describe('UI.62 call list', () => {
 
     // The outcome filter narrows the rows, and "today" drops the old call.
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Outcome' }), 'message_taken');
+    await user.click(screen.getByRole('button', { name: /^Message taken / }));
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001', 'c-0005']);
     await user.selectOptions(screen.getByRole('combobox', { name: 'When' }), 'today');
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001']);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Outcome' }), 'all');
+    await user.click(screen.getByRole('button', { name: /^All / }));
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0002', 'c-0004', 'c-0001', 'c-0003']);
 
     // A call in progress is pinned on top with the accent dot, and opens the live panel.
@@ -75,6 +75,22 @@ describe('UI.62 call list', () => {
     // A row opens its call.
     await user.click(within(rows()[0] as HTMLElement).getByRole('link'));
     expect(location.history.at(-1)).toBe('/calls/c-0002');
+  });
+
+  it('keeps the filters and the order in the address, and opens with them (PANT-3612)', async () => {
+    const { client } = createFakeClient({ ...defaultHandlers(), 'calls.list': () => ({ calls: CALLS }) });
+    const { location } = renderScreen(<Calls now={() => NOW} />, {
+      services: fakeServices({ client }),
+      path: '/calls?outcome=message_taken&sort=longest',
+    });
+    await waitFor(() => expect(rows().map((row) => row.dataset.call)).toEqual(['c-0005', 'c-0001']));
+    expect(screen.getByRole('status').textContent).toBe('2 of 5 conversations');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^All / }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'When' }), 'week');
+    expect(location.history.at(-1)).toContain('when=week');
+    expect(location.history.at(-1)).not.toContain('outcome');
+    expect(rows()[0]?.dataset.call).toBe('c-0003');
   });
 
   it('load more asks for a longer page', async () => {

@@ -27,9 +27,12 @@ import {
   type NewConversationEvent,
   type NewMeetingStateEvent,
   type ScreenAgendaEvent,
+  type ScreenAnswerEvent,
+  type ScreenAskEvent,
   type ScreenCandidateEvent,
   type ScreenEvent,
   ScreenEventSchema,
+  type ScreenLookupEvent,
   type ScreenNoteEvent,
   type ScreenPointEvent,
   type ScreenStateEvent,
@@ -95,14 +98,18 @@ export interface ConversationEventBus {
   /**
    * The call screen's operator-only channel: where its steps stand (`screen.state`, s24-listening-gate), the
    * operator's own notes (`screen.note`, s24-own-notes) and what its points step wrote (`screen.point`,
-   * `screen.agenda`, `screen.candidate`, s24-points). To the operator's stream only, never to `subscribe` or
-   * `subscribeAll`. Returns the published event. Throws only on an invalid event.
+   * `screen.agenda`, `screen.candidate`, s24-points), its lookups (`screen.lookup`, s24-research) and the operator's
+   * questions with Cardea's answers (`screen.ask`, `screen.answer`, s24-ask-cardea). To the operator's stream only,
+   * never to `subscribe` or `subscribeAll`. Returns the published event. Throws only on an invalid event.
    */
   publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;
   publishScreen(event: Omit<ScreenNoteEvent, 'seq' | 'at'>): ScreenNoteEvent;
   publishScreen(event: Omit<ScreenPointEvent, 'seq' | 'at'>): ScreenPointEvent;
   publishScreen(event: Omit<ScreenAgendaEvent, 'seq' | 'at'>): ScreenAgendaEvent;
   publishScreen(event: Omit<ScreenCandidateEvent, 'seq' | 'at'>): ScreenCandidateEvent;
+  publishScreen(event: Omit<ScreenLookupEvent, 'seq' | 'at'>): ScreenLookupEvent;
+  publishScreen(event: Omit<ScreenAskEvent, 'seq' | 'at'>): ScreenAskEvent;
+  publishScreen(event: Omit<ScreenAnswerEvent, 'seq' | 'at'>): ScreenAnswerEvent;
   publishScreen(event: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): ScreenEvent;
   subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenEvent) => unknown): () => void;
   stats(): EventBusStats;

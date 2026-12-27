@@ -2,10 +2,10 @@
 // for the preview on the Characters screen (PANT-3380). A contract test keeps these in step with the server.
 
 /** The default opening line template (`meetings.opening_line` is `default`). */
-export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, the AI assistant for {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name} with {answers_for}.';
 
 /** The default line when the name is only the company's: the company is said once (PANT-3285). */
-const NAMELESS_OPENING_LINE = 'Hello, this is the AI assistant for {answers_for}.';
+const NAMELESS_OPENING_LINE = 'Hello, this is the assistant for {answers_for}.';
 
 const tidy = (name: string): string => name.replace(/\s+/g, ' ').trim().toLowerCase();
 

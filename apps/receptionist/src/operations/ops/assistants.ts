@@ -53,6 +53,7 @@ import {
   checkAllowed,
   checkPairing,
   readAssistants,
+  readAssistantsIfAny,
   readFaces,
   removeAssistant,
   wornCharacter,
@@ -64,11 +65,13 @@ import {
 import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
+import { byNumber, lines } from '../../phone/lines.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
-import { mayReach, type Operation, type OperationContext } from '../types.js';
+import { type ApprovalCheck, mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { assistantNames, faceNames, listed, nameInText, receptionistNames, voiceCompany } from './plain-words.js';
 import { recordIdField } from './records.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
@@ -190,6 +193,44 @@ const setInput = z.strictObject({
 });
 const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored', 'removed']) });
 
+type SetInput = z.infer<typeof setInput>;
+
+/** `Voice: Nova, from OpenAI`. */
+function voiceLine({ voice, voice_provider }: SetInput): string[] {
+  if (voice === undefined && voice_provider === undefined) return [];
+  // Providers write some of their voices small (`alloy`); a name reads better with a capital.
+  const name = voice === undefined ? 'its usual one' : nameInText(voice).replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+  return [`Voice: ${name}${voice_provider === undefined ? '' : `, from ${voiceCompany(voice_provider)}`}`];
+}
+
+/** Who it is and what changes about it: `Felix: new voice, manner and face`. */
+async function setSummary(input: SetInput, check?: ApprovalCheck): Promise<string> {
+  const name = nameInText(input.name);
+  const { assistants } =
+    check === undefined ? { assistants: [] } : await readAssistantsIfAny(check.home).catch(() => ({ assistants: [] }));
+  const now = assistants.find((one) => one.slug === input.assistant);
+  if (now === undefined) return `Create the assistant ${name}`;
+  const parts: readonly (readonly [string, unknown, unknown])[] = [
+    [
+      'voice',
+      [now.voice?.provider, now.voice?.model, now.voice?.voice, now.voice?.instructions],
+      [input.voice_provider, input.voice_model, input.voice, input.voice_instructions],
+    ],
+    ['manner', [now.personality.tone, now.personality.bio], [input.tone, input.bio]],
+    ['face', now.character ? [now.character] : [], input.character === undefined ? [] : [input.character]],
+    ['name in meetings', [now.meetingName], [input.meeting_name]],
+  ];
+  const changed = parts.filter(([, before, after]) => JSON.stringify(before) !== JSON.stringify(after));
+  const cleared = changed.filter(([, , after]) => (after as unknown[]).every((one) => one === undefined));
+  const fresh = changed.filter((one) => !cleared.includes(one)).map(([what]) => what);
+  const words = [
+    ...(now.name === input.name ? [] : [`new name, it was ${nameInText(now.name)}`]),
+    ...(fresh.length === 0 ? [] : [`new ${listed(fresh)}`]),
+    ...(cleared.length === 0 ? [] : [`no ${listed(cleared.map(([what]) => what))} of its own any more`]),
+  ];
+  return `${name}: ${words.length === 0 ? 'nothing changes' : words.join('; ')}`;
+}
+
 export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
   name: 'assistants.set',
   description:
@@ -204,21 +245,21 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
   scopes: ['admin'],
   mutates: true,
   // Everything the assistant will be once stored, so whoever approves sees more than the part that was asked about.
-  approvalDetails: (input) => [
-    `Name: "${input.name}"`,
-    `Character: ${input.character ?? 'none'}`,
-    `Meeting name: ${input.meeting_name === undefined ? `"${input.name} (AI assistant)"` : `"${input.meeting_name}"`}`,
-    ...(input.tone === undefined ? [] : [`Tone: "${input.tone}"`]),
-    ...(input.bio === undefined ? [] : [`Bio: "${input.bio}"`]),
-    ...(input.voice === undefined ? [] : [`Voice: "${input.voice}"`]),
-    ...(input.voice_provider === undefined ? [] : [`Voice provider: "${input.voice_provider}"`]),
-    ...(input.voice_model === undefined ? [] : [`Voice model: "${input.voice_model}"`]),
-    ...(input.voice_instructions === undefined ? [] : [`Speaking style: "${input.voice_instructions}"`]),
+  approvalSummary: setSummary,
+  approvalDetails: async (input, check) => [
+    `Name: ${nameInText(input.name)}`,
+    `Face: ${input.character === undefined ? 'none' : (await faceNames(check))(input.character)}`,
+    `Name in meetings: ${input.meeting_name === undefined ? `"${input.name} (AI assistant)"` : `"${input.meeting_name}"`}`,
+    ...(input.tone === undefined ? [] : [`Manner: "${input.tone}"`]),
+    ...(input.bio === undefined ? [] : [`About it: "${input.bio}"`]),
+    ...voiceLine(input),
+    ...(input.voice_model === undefined ? [] : [`Speech model: ${nameInText(input.voice_model)}`]),
+    ...(input.voice_instructions === undefined ? [] : [`Way of speaking: "${input.voice_instructions}"`]),
   ],
   confirm: {
     required: () => true,
-    describe: ({ assistant, name, character }) =>
-      `Store assistant ${assistant}, heard as "${name}", ${character === undefined ? 'wearing no character' : `wearing character ${character}`}.`,
+    describe: ({ assistant, name }) =>
+      `Save the assistant ${nameInText(name)} (${assistant}): its name, manner, voice and face become exactly what you gave.`,
     scriptable: false,
   },
   async handler(ctx, input) {
@@ -257,6 +298,7 @@ export const assistantsRemoveOperation: Operation<typeof removeInput, typeof cha
   installWide: true,
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: async ({ assistant }, check) => `Remove the assistant ${(await assistantNames(check))(assistant)}`,
   confirm: { required: () => true, describe: ({ assistant }) => `Remove assistant ${assistant}.`, scriptable: true },
   async handler(ctx, { assistant }) {
     requireInstallAuthority(ctx, 'assistants.remove');
@@ -336,7 +378,14 @@ const pairingOut = z.strictObject({
   /** `one`: the default answers. `mix`: picked by weight for each call (PANT-3359). */
   pick: z.enum(['one', 'mix']),
   /** The mix: each assistant's weight, and whether a person meets the same one again. Null with `one`. */
-  mix: z.strictObject({ weights: z.record(z.string(), z.number().int()), keep_per_contact: z.boolean() }).nullable(),
+  mix: z
+    .strictObject({
+      weights: z.record(z.string(), z.number().int()),
+      keep_per_contact: z.boolean(),
+      /** `call`: picked by chance for each call. `week`: each has its week, in turn (PANT-3532). */
+      turn: z.enum(['call', 'week']),
+    })
+    .nullable(),
 });
 
 function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
@@ -347,7 +396,10 @@ function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
     allowed: p.allowed,
     derived: p.derived,
     pick: p.mix === undefined ? 'one' : 'mix',
-    mix: p.mix === undefined ? null : { weights: p.mix.weights, keep_per_contact: p.mix.keepPerContact },
+    mix:
+      p.mix === undefined
+        ? null
+        : { weights: p.mix.weights, keep_per_contact: p.mix.keepPerContact, turn: p.mix.turn ?? 'call' },
   };
 }
 
@@ -385,6 +437,8 @@ const pairInput = z.strictObject({
   weights: z.record(assistantSlugField, z.number().int().min(1).max(ASSISTANT_CAPS.weight)).optional(),
   /** With `mix`, whether a person meets the same assistant again (default true); false picks anew each call. */
   keep_per_contact: z.boolean().default(true),
+  /** With `mix`: `call` picks for each call; `week` gives each its week in turn, as many weeks as its weight. */
+  turn: z.enum(['call', 'week']).default('call'),
 });
 const pairOutput = z.strictObject({
   status: z.literal('stored'),
@@ -399,7 +453,7 @@ function mixOf(input: PairInput): RoleMix | undefined {
   if (input.pick !== 'mix') return undefined;
   const everyone = [input.default_assistant, ...input.allowed.filter((a) => a !== input.default_assistant)];
   const weights = input.weights ?? Object.fromEntries(everyone.map((a) => [a, 1]));
-  return { weights, keepPerContact: input.keep_per_contact };
+  return { weights, keepPerContact: input.keep_per_contact, ...(input.turn === 'week' ? { turn: 'week' } : {}) };
 }
 
 function nextPairing(input: PairInput): Omit<RolePairing, 'derived'> {
@@ -423,7 +477,13 @@ async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> 
 /** Why the role cannot be made inside now: it can still be reached from outside (PANT-3339). Null otherwise. */
 async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<string | null> {
   if (input.audience !== 'inside') return null;
-  const line = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  const registered = await lines(ctx.home);
+  const stored = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  // The number in its settings may answer for another receptionist by now, or for nobody (PANT-3521).
+  const own = stored?.e164 === undefined ? undefined : await byNumber(ctx.home, stored.e164);
+  const line = {
+    e164: registered.find((l) => l.target === input.role)?.number ?? (own === undefined ? stored?.e164 : undefined),
+  };
   const channels = await ctx.services.channels?.list(ctx.home, input.role);
   const guestChannels =
     channels?.ok === true ? channels.channels.filter((c) => c.audience === 'guests').map((c) => c.adapter) : [];
@@ -433,24 +493,28 @@ async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<s
   });
 }
 
-function assignSummary(input: PairInput): string {
+function assignSummary(
+  input: PairInput,
+  roleName: (slug: string) => string = (slug) => slug,
+  nameOf: (slug: string) => string = (slug) => slug,
+): string {
   const others = (input.allowed ?? []).filter((a) => a !== input.default_assistant);
   const mix = input.pick === 'mix' ? mixOf(input) : undefined;
   const mixed =
     mix === undefined
       ? ''
-      : ` Mix by weight (${Object.entries(mix.weights)
-          .map(([a, w]) => `${a} ${w}`)
+      : ` They take turns by weight (${Object.entries(mix.weights)
+          .map(([a, w]) => `${nameOf(a)} ${w}`)
           .join(
             ', ',
-          )}), ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
-  return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.${mixed}`;
+          )})${mix.turn === 'week' ? ', a week each in turn' : ''}, ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
+  return `Have ${nameOf(input.default_assistant)} answer for ${roleName(input.role)}, ${input.audience === 'inside' ? 'for your own people' : 'for people outside'}${others.length === 0 ? '' : `; ${listed(others.map(nameOf))} may answer there too`}.${mixed}`;
 }
 
 export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput> = {
   name: ROLES_ASSIGN,
   description:
-    "Set one role's audience (outside or inside), its default assistant, the other assistants it allows and how it picks: `one` (the default answers) or `mix` (each call is given one of them by weight, 1 to 100, before the first word; with keep_per_contact the same person meets the same assistant again). An assistant named by the line, invitation or desk rule still wins. The role's knowledge, rules and permissions are the same whoever answers. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
+    "Set one role's audience (outside or inside), its default assistant, the other assistants it allows and how it picks: `one` (the default answers) or `mix` (each call is given one of them by weight, 1 to 100, before the first word; with keep_per_contact the same person meets the same assistant again; with turn week each has its week in turn). An assistant named by the line, invitation or desk rule still wins. The role's knowledge, rules and permissions are the same whoever answers. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
   input: pairInput,
   output: pairOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -463,6 +527,8 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
     return (await crossingsOf(check.home, pairInput.parse(input))).length > 0;
   },
   approvalRequiredWhenLabel: 'an assistant would hold both an outside and an inside role',
+  approvalSummary: async (input, check) =>
+    assignSummary(input, await receptionistNames(check, [input.role]), await assistantNames(check)),
   confirm: {
     required: () => true,
     describe: assignSummary,

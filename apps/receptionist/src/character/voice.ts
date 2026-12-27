@@ -11,6 +11,7 @@ import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
+import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
@@ -61,7 +62,12 @@ export function ttsAdapterIdForProvider(provider: string | undefined): string | 
   const normalized = provider.trim().toLowerCase();
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
-  return BRING_YOUR_OWN_VOICE.find((id) => normalized === id || normalized === id.slice('tts.'.length));
+  if (normalized === 'xai') return TTS_XAI_ID;
+  const own = BRING_YOUR_OWN_VOICE.find((id) => normalized === id.slice('tts.'.length));
+  if (own !== undefined) return own;
+  // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
+  if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
+  return undefined;
 }
 
 /**

@@ -23,6 +23,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'brief.daily.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
   'assistants.remove': { assistant: 'front' },
   'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
+  'numbers.assign': { number: '+14155550100', receptionist: 'studio' },
+  'numbers.release': { number: '+14155550100' },
+  'numbers.name_lookup': { number: '+14155550100', state: 'on' },
   'numbers.assistant': { slug: 'studio', assistant: 'front' },
   'meetings.assistant': { slug: 'studio', id: 'meeting-1', assistant: 'front' },
   'meetings.research': { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
@@ -73,6 +76,10 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'knowledge.publish': {
+    review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
+  },
+  'knowledge.facts.share': { slug: 'studio', list: '0123456789abcdef', others: [], answering: true },
   'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
@@ -215,6 +222,10 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'assistants.set') return { slug: 'front', status: 'stored' };
       if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
+      if (op.name === 'numbers.assign')
+        return { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] };
+      if (op.name === 'numbers.release') return { number: '+14155550100', note: 'ok' };
+      if (op.name === 'numbers.name_lookup') return { number: '+14155550100', name_lookup: true, note: 'ok' };
       if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
       if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
       if (op.name === 'meetings.research')
@@ -322,6 +333,7 @@ function makeRecordingRegistry(op: AnyOperation) {
           name: 'Two',
           adapter: 'character.flayr',
           source: 'two',
+          credit: null,
           fallbacks: [],
           next: 'cardea character list',
         };
@@ -332,6 +344,16 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.improve.undo')
         return { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'knowledge.publish') return { added: 1 };
+      if (op.name === 'knowledge.facts.share') {
+        return {
+          receptionist: 'studio',
+          shared: 1,
+          rules: 0,
+          receptionists: [],
+          next: 'cardea knowledge public studio',
+        };
+      }
       if (op.name === 'knowledge.approve') {
         return {
           receptionist: 'studio',

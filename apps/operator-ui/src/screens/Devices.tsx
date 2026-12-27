@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { UiSessionSummary } from '../api/operations';
 import type { BrowserSession } from '../api/session';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -16,6 +17,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { askPermission } from '../notify/permission';
 import { keyBytes, pushUnavailable, subscriptionInput } from '../notify/push';
+import { AddDevice } from './AddDevice';
 
 export const DEVICES_PATH = '/devices';
 
@@ -26,6 +28,7 @@ function day(iso: string): string {
 
 export function Devices() {
   const { client, session } = useServices();
+  const nameOf = useNameOf();
   const [sessions, setSessions] = useState<readonly UiSessionSummary[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const own = (session as Partial<BrowserSession>).id?.() ?? null;
@@ -102,9 +105,9 @@ export function Devices() {
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Devices</h1>
       <p className="muted">
-        The browsers and phones signed in to this Cardea. Sign one out and it is refused on its next request. Add one
-        with <code>cardea ui pair</code> at the terminal.
+        The browsers and phones signed in to this Cardea. Sign one out and it is refused on its next request.
       </p>
+      <AddDevice onClose={() => void load()} />
       {failure ? <StatusLine tone="bad">{failure}</StatusLine> : null}
       {sessions === null ? null : sessions.length === 0 ? (
         <EmptyState title="No browsers signed in" />
@@ -122,7 +125,7 @@ export function Devices() {
               <p className="small">
                 {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
-              <p className="small">Receptionists: {s.receptionists.join(', ') || 'none'}</p>
+              <p className="small">Receptionists: {s.receptionists.map(nameOf).join(', ') || 'none'}</p>
               {s.id === own ? (
                 <Button variant="secondary" disabled={pushBusy} onClick={() => setPush(!s.push)}>
                   {s.push ? 'Turn push off' : 'Turn push on'}

@@ -13,6 +13,7 @@ import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { houseRulesBlock } from './house-rules.js';
 
 export {
   ACCOUNT_LABEL,
@@ -27,11 +28,14 @@ import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
   CHATTINESS,
   type Chattiness,
+  SELLER_HANDLING_DEFAULT,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
 import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
@@ -61,11 +65,13 @@ export {
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 };
 
 export const SETTINGS_VERSION = 1;
@@ -353,9 +359,12 @@ const memory = z.strictObject({
 });
 
 /**
- * The background brain (PANT-2904): a second, slower model on the same llm adapter that thinks while
- * the conversation goes on. Off until `model` is set; the numbers are the brain's own budget.
+ * The background brain (PANT-2904, PANT-3537): a second, stronger model that thinks while the quick one
+ * talks. `mode` is the operator's choice: `layered` or `quick`; without one it is on when the provider has a
+ * stronger model than the front one (adapters/llm/deep.ts). The numbers are the brain's own budget.
  */
+export const BRAIN_MODES = ['layered', 'quick'] as const;
+export type BrainMode = (typeof BRAIN_MODES)[number];
 export const BRAIN_LIMITS = {
   timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
   max_thoughts: { default: 4, min: 1, max: 8 },
@@ -373,17 +382,19 @@ const brainNumber = (key: BrainKey) => {
 };
 
 const brain = z.strictObject({
+  mode: z.enum(BRAIN_MODES).optional(),
   model: z
     .string()
     .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
-    .regex(BRAIN_MODEL_PATTERN, "brain.model must be a model name of the receptionist's llm provider")
+    .regex(BRAIN_MODEL_PATTERN, 'brain.model must be a model name, or llm.<adapter>/<model>')
     .optional(),
   timeout_ms: brainNumber('timeout_ms'),
   max_thoughts: brainNumber('max_thoughts'),
 });
 
-/** The brain as a document has it: the model, or undefined while it is off, and each number or its default. */
+/** The brain as a document has it: the choices, undefined where nobody chose, and each number or its default. */
 export interface BrainSettings {
+  mode: BrainMode | undefined;
   model: string | undefined;
   timeout_ms: number;
   max_thoughts: number;
@@ -392,6 +403,7 @@ export interface BrainSettings {
 export function brainOf(document: object): BrainSettings {
   const stored = (document as { brain?: Partial<BrainSettings> }).brain;
   return {
+    mode: BRAIN_MODES.find((mode) => mode === stored?.mode),
     model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
     timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
     max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
@@ -698,6 +710,7 @@ const meetings = z.strictObject({
       room_line_gap_minutes: companionNumber('room_line_gap_minutes', COMPANION_ROOM_LINE_GAP_MINUTES),
       room_pause_seconds: companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
       capture_feed: flag('meetings.companion.capture_feed').optional(),
+      phone_calls: flag('meetings.companion.phone_calls').optional(),
       role_max_notes: companionNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
       role_gap_seconds: companionNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
       role_spend_cents: companionNumber('role_spend_cents', COMPANION_SPEND_CENTS),
@@ -783,6 +796,9 @@ const sellers = z.strictObject({
       SELLERS_KEEP_LIMIT.max,
       `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
     )
+    .optional(),
+  handling: z
+    .enum(SELLER_HANDLINGS, { error: () => `sellers.handling must be one of ${SELLER_HANDLINGS.join(', ')}` })
     .optional(),
 });
 
@@ -874,6 +890,8 @@ export const settingsDocument = z.strictObject({
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
+  /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
+  house_rules: houseRulesBlock.optional(),
   speech: speech.optional(),
   room_sound: roomSound.optional(),
   /**
@@ -1079,6 +1097,11 @@ export interface MeetingSettings {
     /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
     capture_feed: boolean;
     /**
+     * The inside assistant also sits in on phone calls Cardea put through to the operator (s18-phone-sit-in, opt-in),
+     * on carriers whose listening proof passed only; the caller hears a notice first.
+     */
+    phone_calls: boolean;
+    /**
      * The internal role's own inside step limits (PANT-3493): read only on the internal role, where each one set
      * overrides the meeting receptionist's value; undefined when not set.
      */
@@ -1169,6 +1192,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       room_line_gap_minutes: stored.companion?.room_line_gap_minutes ?? COMPANION_ROOM_LINE_GAP_MINUTES.default,
       room_pause_seconds: stored.companion?.room_pause_seconds ?? COMPANION_ROOM_PAUSE_SECONDS.default,
       capture_feed: stored.companion?.capture_feed ?? false,
+      phone_calls: stored.companion?.phone_calls ?? false,
       ...(stored.companion?.role_max_notes === undefined ? {} : { role_max_notes: stored.companion.role_max_notes }),
       ...(stored.companion?.role_gap_seconds === undefined
         ? {}
@@ -1232,6 +1256,8 @@ export interface SellersSettings {
   signs: readonly string[];
   standing_offer?: string;
   keep_limit: number;
+  /** Hear them out and ask for one page by default (PANT-3540). */
+  handling: SellerHandling;
 }
 
 /** The seller-handling settings of a document, each stored value or its default. */
@@ -1242,6 +1268,7 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
     signs: stored.signs ?? SELLERS_DEFAULT_SIGNS,
     ...(offer ? { standing_offer: offer } : {}),
     keep_limit: stored.keep_limit ?? SELLERS_KEEP_LIMIT.default,
+    handling: stored.handling ?? SELLER_HANDLING_DEFAULT,
   };
 }
 

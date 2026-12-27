@@ -4,19 +4,38 @@
 // a credential.
 
 import {
-  NUMBERS_SEARCH_CAP,
+  type NumberFilters,
+  type NumberNeed,
   type NumberOffer,
   type NumbersAdapter,
   NumbersError,
   type OwnedNumber,
   type PurchaseConfirmation,
 } from '../../../contracts/numbers.js';
+import { hasAreaCodes, regionOfNumber } from '../../../phone/area-codes.js';
+import { checkedQuery, pageBySize } from '../search.js';
 import type { TwilioIncomingRecord, TwilioNumbersClient, TwilioPricingRecord } from './client.js';
 
 const E164 = /^\+[1-9]\d{1,14}$/;
-const COUNTRY = /^[A-Z]{2}$/;
-const AREA_CODE = /^\d{2,5}$/;
-const CONTAINS = /^[0-9A-Za-z*+]{1,16}$/;
+const NEEDS: Readonly<Record<string, NumberNeed>> = {
+  any: 'address',
+  local: 'address_in_country',
+  foreign: 'address_abroad',
+};
+
+// GET .../AvailablePhoneNumbers/{cc}/Local and /TollFree, read on 25 December 2026 at
+// https://www.twilio.com/docs/phone-numbers/api/availablephonenumberlocal-resource and
+// https://www.twilio.com/docs/phone-numbers/api/availablephonenumber-tollfree-resource:
+// Contains (2 to 16 characters) and InLocality in any country; AreaCode and InRegion "only phone numbers in the US
+// and Canada"; PageSize at most 1000. The answer names the address a number requires (addressRequirements).
+export const twilioFilters = (country: string): NumberFilters => ({
+  areaCode: hasAreaCodes(country),
+  town: true,
+  region: hasAreaCodes(country),
+  townNeedsRegion: false,
+  digits: true,
+  tollFree: true,
+});
 
 /** What `connect` tells the wizard about a trial account before it offers to buy. */
 export const TRIAL_NOTICE =
@@ -28,15 +47,22 @@ function owned(record: TwilioIncomingRecord): OwnedNumber {
   return out;
 }
 
-/** The local-number monthly price, when the pricing resource gave one. */
-function localPrice(pricing: TwilioPricingRecord | undefined): NumberOffer['monthlyPrice'] {
-  const row = pricing?.prices.find((p) => p.numberType.toLowerCase() === 'local');
+/** The monthly price of a local or toll free number, when the pricing resource gave one. */
+function priceFor(pricing: TwilioPricingRecord | undefined, type: 'local' | 'toll free'): NumberOffer['monthlyPrice'] {
+  const row = pricing?.prices.find((p) => p.numberType.toLowerCase() === type);
   const amount = row?.currentPrice ?? row?.basePrice;
   if (pricing === undefined || amount === undefined) return undefined;
   return { amount, currency: pricing.priceUnit.toUpperCase() };
 }
 
-export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter {
+/** `company` is another carrier that speaks Twilio's API, with its own filters and its own limit on one search. */
+export function createTwilioNumbers(
+  client: TwilioNumbersClient,
+  company: { name: string; filters(country: string): NumberFilters; most?: number } = {
+    name: 'Twilio',
+    filters: twilioFilters,
+  },
+): NumbersAdapter {
   return {
     async connect() {
       const account = await client.fetchAccount();
@@ -45,25 +71,56 @@ export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter
       return { accountLabel: `${name} (${trial ? 'trial' : 'full'})`, trial };
     },
 
-    async search(q) {
-      const country = q.country.toUpperCase();
-      if (!COUNTRY.test(country))
-        throw new NumbersError('invalid', 'The country must be a two-letter ISO code, like US.');
-      if (q.areaCode !== undefined && !AREA_CODE.test(q.areaCode)) {
-        throw new NumbersError('invalid', 'The area code must be 2 to 5 digits.');
-      }
-      if (q.contains !== undefined && !CONTAINS.test(q.contains)) {
-        throw new NumbersError('invalid', 'The pattern may hold only digits, letters and *.');
-      }
-      const limit = Math.max(1, Math.min(Math.floor(q.limit) || 1, NUMBERS_SEARCH_CAP));
-      const rows = await client.searchLocal(country, {
-        voiceEnabled: true,
-        limit,
-        ...(q.areaCode === undefined ? {} : { areaCode: Number(q.areaCode) }),
-        ...(q.contains === undefined ? {} : { contains: q.contains }),
-      });
-      const offers = rows.filter((row) => row.voice && E164.test(row.phoneNumber)).slice(0, limit);
-      if (offers.length === 0) return [];
+    filters: company.filters,
+
+    async search(query) {
+      const q = checkedQuery(company.name, company.filters, query);
+      const { country, tollFree } = q;
+      const contains = q.exact ?? q.digits;
+      // One digit is too short for the company's own pattern, so it is looked for in the answer.
+      const own = contains === undefined || contains.length >= 2;
+      const page = await pageBySize(
+        q,
+        async (limit) => {
+          const rows = await client
+            .searchNumbers(country, {
+              limit,
+              ...(tollFree ? { tollFree } : {}),
+              ...(q.areaCode === undefined ? {} : { areaCode: Number(q.areaCode) }),
+              ...(q.town === undefined ? {} : { inLocality: q.town }),
+              ...(q.region === undefined ? {} : { inRegion: q.region }),
+              ...(contains === undefined || !own ? {} : { contains }),
+            })
+            .catch((error: unknown) => {
+              // A country without toll free numbers has no such list at all.
+              if (tollFree && error instanceof NumbersError && error.kind === 'not_found') return [];
+              throw error;
+            });
+          return rows
+            .filter((row) => row.voice && E164.test(row.phoneNumber))
+            .map((row): NumberOffer => {
+              const region = tollFree
+                ? undefined
+                : row.region && /^[A-Z]{2}$/.test(row.region)
+                  ? row.region
+                  : regionOfNumber(row.phoneNumber);
+              const needs = row.addressRequirements && NEEDS[row.addressRequirements];
+              return {
+                offerId: row.phoneNumber,
+                e164: row.phoneNumber,
+                capabilities: { voice: true, ...(row.sms === undefined ? {} : { sms: row.sms }) },
+                ...(row.locality ? { locality: row.locality } : {}),
+                ...(region ? { region } : {}),
+                ...(needs ? { needs } : {}),
+              };
+            });
+        },
+        {
+          ...(company.most === undefined ? {} : { most: company.most }),
+          keep: own ? undefined : (offer) => offer.e164.slice(1).includes(contains),
+        },
+      );
+      if (page.offers.length === 0) return page;
       // Pricing is optional: some accounts and countries give none, and the wizard then says the price
       // is shown by the carrier at purchase.
       let pricing: TwilioPricingRecord | undefined;
@@ -73,13 +130,9 @@ export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter
         if (error instanceof NumbersError && error.kind === 'auth') throw error;
         pricing = undefined;
       }
-      const monthlyPrice = localPrice(pricing);
-      return offers.map((row) => {
-        const offer: NumberOffer = { offerId: row.phoneNumber, e164: row.phoneNumber, capabilities: { voice: true } };
-        if (row.locality) offer.locality = row.locality;
-        if (monthlyPrice) offer.monthlyPrice = { ...monthlyPrice };
-        return offer;
-      });
+      const monthlyPrice = priceFor(pricing, tollFree ? 'toll free' : 'local');
+      if (monthlyPrice) for (const offer of page.offers) offer.monthlyPrice = { ...monthlyPrice };
+      return page;
     },
 
     async buy(offerId: string, confirm: PurchaseConfirmation) {
@@ -112,5 +165,12 @@ export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter
         ...(b.statusUrl === undefined ? {} : { statusCallback: b.statusUrl, statusCallbackMethod: 'POST' as const }),
       });
     },
+
+    // `VoiceCallerIdLookup` makes the voice webhook carry `CallerName` (PANT-3641); only Twilio's own client has it.
+    ...(client.setCallerIdLookup === undefined
+      ? {}
+      : {
+          nameLookup: (numberId: string, on: boolean) => client.setCallerIdLookup?.(numberId, on) ?? Promise.resolve(),
+        }),
   };
 }

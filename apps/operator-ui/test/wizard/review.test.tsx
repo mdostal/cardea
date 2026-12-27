@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { settingsWizardOperation } from '../../../receptionist/src/operations/ops/settings.ts';
 import type { Confirm } from '../../src/api/client';
-import { FINISHED_TITLE, finishedCommands, TALK_LABEL } from '../../src/wizard/Finished';
+import { FINISHED_TITLE, finishedCommands } from '../../src/wizard/Finished';
 import { APPROVALS_PATH, Review, WAITING } from '../../src/wizard/Review';
 import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
@@ -102,7 +102,7 @@ describe('a new receptionist', () => {
       'cardea doctor',
       'cardea settings wizard front-desk',
     ]);
-    expect(screen.getByRole('button', { name: TALK_LABEL })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Call your assistants' })).toBeTruthy();
 
     // One transactional apply: no second write a retry could repeat, and no protected value in it.
     const writes = seen.filter((request) => ['receptionist.add', 'settings.wizard'].includes(request.name));
@@ -176,4 +176,24 @@ describe('one capability', () => {
     expect(sent).toMatchObject({ slug: 'front-desk', capability: 'llm', tone: 'plain' });
     expect(settingsWizardOperation.input.safeParse(sent).success).toBe(true);
   });
+});
+
+it('a settings change says that it is saved, or that nothing changed, with a way on (PANT-3608)', async () => {
+  const user = userEvent.setup();
+  for (const changed of [true, false]) {
+    const { client } = clientOver({ 'settings.wizard': () => ok({ receptionist: 'front-desk', changed }) });
+    const rendered = renderScreen(
+      <Review
+        cards={[{ title: 'Model', lines: LINES }]}
+        label="Apply"
+        apply={(confirm) => client.call('settings.wizard', { slug: 'front-desk', capability: 'llm' }, { confirm })}
+        after={(is) => <p>{is ? 'Saved. It is in use now.' : 'Nothing changed.'}</p>}
+      />,
+      { services: fakeServices({ client }) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(changed ? 'Saved. It is in use now.' : 'Nothing changed.')).toBeTruthy();
+    expect(screen.queryByText(/Applied\./)).toBeNull();
+    rendered.unmount();
+  }
 });

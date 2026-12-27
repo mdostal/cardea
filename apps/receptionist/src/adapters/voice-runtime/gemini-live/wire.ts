@@ -48,12 +48,17 @@ export type LiveEvent =
   | { type: 'heard'; itemId: string; text: string }
   /** The caller spoke over the reply; Live stopped generating it. */
   | { type: 'interrupted' }
+  /** The caller began to speak; a barge-in only when something is playing (xAI, PANT-3626). */
+  | { type: 'speech_started' }
   | { type: 'turn_complete'; responseId: string }
   | { type: 'function_call'; responseId: string; callId: string; name: string; arguments: string }
   | { type: 'function_cancelled'; callIds: readonly string[] }
   | { type: 'usage'; usage: RealtimeUsage }
   /** The server will close the session soon. */
   | { type: 'go_away' };
+
+/** What one message to a live model takes: a frame, a few in order, or nothing. */
+export type LiveFrames = string | readonly string[] | undefined;
 
 /** One Live connection's frames, for one session. */
 export interface LiveWire {
@@ -66,13 +71,15 @@ export interface LiveWire {
   /** A model-role turn: a line spoken outside Live (TTS), so Live's history matches what was said. */
   said(line: string): string;
   /** The history a reopened session starts from, with no turn complete: Live waits for the caller. */
-  history(lines: readonly LiveHistoryLine[]): string | undefined;
+  history(lines: readonly LiveHistoryLine[]): LiveFrames;
   /**
    * The application's notice (the screening progress, by question id), with no turn complete. It is a
    * labelled data block, as the text model gets a `system_notice` part; it never holds caller text.
    */
   notice(text: string): string;
-  functionResult(callId: string, name: string, result: unknown): Promise<string>;
+  /** Words the other party typed or a caption gave, which want an answer. */
+  typed(text: string): LiveFrames;
+  functionResult(callId: string, name: string, result: unknown): Promise<LiveFrames>;
   /** A parser for one session's server frames; it keeps the SDK's turn state. */
   parser(): (frame: string) => LiveEvent[];
 }
@@ -224,6 +231,7 @@ export async function createLiveWire(opts: LiveWireOptions): Promise<LiveWire> {
       JSON.stringify({
         clientContent: { turns: [{ role: 'user', parts: [{ text: noticeBlock(text) }] }], turnComplete: false },
       }),
+    typed: (text: string) => JSON.stringify({ realtimeInput: { text } }),
     async functionResult(callId: string, name: string, result: unknown): Promise<string> {
       const serialized = await model.serializeClientEvent({
         type: 'conversation-item-create',

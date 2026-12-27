@@ -1,0 +1,32 @@
+id: s11-server-install
+epic: cardea-s11-install-and-launch
+title: "From an empty Debian server to a receptionist that answers a call"
+ticket: PANT-2886
+status: done
+proof:
+- scripts/server-rehearsal.mjs
+- apps/receptionist/test/public/outside.test.ts
+- apps/receptionist/test/public-address/service.test.ts
+- apps/receptionist/test/public-address/install-server.test.ts
+- apps/receptionist/test/lifecycle/install-pack.test.ts
+- apps/operator-ui/test/screens/public-address.test.tsx
+complexity: high
+methodology: classic
+depends_on: [s11-deploy-guide, s11-self-update, s11-one-line-install]
+description: |
+  WHAT. One command on an empty Debian 12 or 13 server installs Cardea as its own user, Caddy with automatic
+  certificates in front of the public listener only, and a firewall (`scripts/install-server`). The operator page
+  stays on loopback and is reached through an SSH tunnel, or WireGuard. The page asks for the public address, names
+  the DNS record and checks it. A whole install moves over and back with `cardea where pack`, `unpack` and `answer`;
+  keys never travel and only one copy answers a number.
+  NOT HERE. A desktop session or a seat for meetings in a browser.
+  LEFT. One real rented server, one real domain and one real phone call; the containers use a certificate authority
+  and a phone company of their own.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: One command turns an empty Debian 12 or 13 server into one that answers a call; running it again changes nothing; an uninstall keeps the data unless told otherwise. Proof: `scripts/server-rehearsal.mjs` (opt-in)."
+- "A.2: Downloads are pinned and checked, and an unsigned release installs nothing. Test: `install-server.test.ts`; `scripts/server-rehearsal.mjs`."
+- "A.3: From outside only the phone company's routes answer, also with forged Host and X-Forwarded headers. Test: `outside.test.ts`; `scripts/server-rehearsal.mjs`."
+- "A.4: The page asks for the public address, names the DNS record, checks it, and shows whether it answers. Test: `service.test.ts`, `public-address.test.tsx`."
+- "A.5: A whole install moves to another machine and back without a key in the folder, the page names the keys to paste, and only one copy answers a number. Test: `install-pack.test.ts`; `scripts/server-rehearsal.mjs`."
+- "A.6: A server updates from the signed feed like a computer. Proof: `scripts/server-rehearsal.mjs`."

@@ -26,9 +26,15 @@ interface LineItemProps {
   showTranslation: boolean;
   /** Who the other party is, when it is not a caller. */
   partyLabel?: string | undefined;
+  /** The assistant's name in place of "Cardea", drawn as text (PANT-3518). */
+  receptionistLabel?: string | undefined;
 }
 
-function LineItemView({ line, showTranslation, partyLabel }: LineItemProps) {
+/** How it decided and what it thought over: for the Live and Talk pages, and in the way in a talk on a setup page. */
+const WORKINGS = new Set(['decision', 'verdict', 'memory', 'thought']);
+const isSaid = (line: Line) => line.kind !== 'event' || !WORKINGS.has(line.event);
+
+function LineItemView({ line, showTranslation, partyLabel, receptionistLabel }: LineItemProps) {
   if (line.kind === 'event') {
     const shown = line.question ?? line.answer;
     return (
@@ -48,7 +54,13 @@ function LineItemView({ line, showTranslation, partyLabel }: LineItemProps) {
   if (line.kind === 'party') {
     return (
       <li className="party" data-seq={line.seq}>
-        <UntrustedText text={line.text.text} source="party" truncated={line.text.truncated} label={partyLabel} />
+        <UntrustedText
+          text={line.text.text}
+          source="party"
+          truncated={line.text.truncated}
+          label={partyLabel}
+          said={partyLabel === 'You' ? '' : undefined}
+        />
         <NotStored stored={line.stored} />
         <Translation line={line} show={showTranslation} />
       </li>
@@ -56,7 +68,7 @@ function LineItemView({ line, showTranslation, partyLabel }: LineItemProps) {
   }
   return (
     <li className={line.kind === 'operator' ? 'cardea operator' : 'cardea'} data-seq={line.seq}>
-      <span className="who">{line.kind === 'operator' ? 'Operator' : 'Cardea'}</span>
+      <span className="who">{line.kind === 'operator' ? 'Operator' : (receptionistLabel ?? 'Cardea')}</span>
       <span className="said">{line.text.text}</span>
       <NotStored stored={line.stored} />
       <Translation line={line} show={showTranslation} />
@@ -68,6 +80,7 @@ function LineItemView({ line, showTranslation, partyLabel }: LineItemProps) {
 function sameLine(a: LineItemProps, b: LineItemProps): boolean {
   const x = a.line;
   const y = b.line;
+  if (a.partyLabel !== b.partyLabel || a.receptionistLabel !== b.receptionistLabel) return false;
   if (x.seq !== y.seq || x.kind !== y.kind) return false;
   if (x.kind === 'event' || y.kind === 'event') {
     return x.kind === 'event' && y.kind === 'event' && eventLineText(x) === eventLineText(y);
@@ -116,11 +129,19 @@ export function LiveTranscript({
   lines,
   showTranslations = true,
   partyLabel,
+  receptionistLabel,
+  announce = true,
+  quiet = false,
 }: {
   lines: readonly Line[];
+  /** Off while one speaks with it aloud: a screen reader reading each line would talk over the receptionist. */
+  announce?: boolean;
   /** Whether lines show their translations; the panel's switch sets it. */
   showTranslations?: boolean;
   partyLabel?: string | undefined;
+  receptionistLabel?: string | undefined;
+  /** Only what was said: no lines on how it decided or what it thought over. */
+  quiet?: boolean;
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -166,12 +187,18 @@ export function LiveTranscript({
         ref={ref}
         className="transcript live-log"
         role="log"
-        aria-live="polite"
+        aria-live={announce ? 'polite' : 'off'}
         aria-label="Transcript"
         onScroll={onScroll}
       >
-        {lines.map((line) => (
-          <LineItem key={line.seq} line={line} showTranslation={showTranslations} partyLabel={partyLabel} />
+        {(quiet ? lines.filter(isSaid) : lines).map((line) => (
+          <LineItem
+            key={line.seq}
+            line={line}
+            showTranslation={showTranslations}
+            partyLabel={partyLabel}
+            receptionistLabel={receptionistLabel}
+          />
         ))}
       </ol>
       {unseen ? (

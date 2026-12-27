@@ -6,6 +6,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 async function withCards<T>(
   ctx: OperationContext,
@@ -41,6 +42,9 @@ const buildOutput = z.strictObject({
   failed: count,
 });
 
+const buildText = (input: z.infer<typeof buildInput>): string =>
+  `Have the AI model of ${input.slug} read its stored calls that are not summed up yet, and write what it remembers about each caller.`;
+
 export const memoryCardsBuildOperation: Operation<typeof buildInput, typeof buildOutput> = {
   name: 'memory.cards.build',
   description:
@@ -53,10 +57,10 @@ export const memoryCardsBuildOperation: Operation<typeof buildInput, typeof buil
   mutates: true,
   approvalRequiredWhen: (input) => !input.dry_run,
   approvalRequiredWhenLabel: 'dry_run is false (sends stored calls to the model)',
+  approvalSummary: byName(buildText),
   confirm: {
     required: (input) => !input.dry_run,
-    describe: (input) =>
-      `Send the stored calls of ${input.slug} that are on no card yet to its model, and write the cards.`,
+    describe: buildText,
     preview: (ctx, input) =>
       withCards(ctx, input.slug, async (cards) => {
         const calls = (await cards.missing()).length;

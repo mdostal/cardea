@@ -5,9 +5,11 @@
 // recorded. It may run again: what is there is left alone, and only what is missing is made or asked for.
 import { type Assistant, ROLE_TEMPLATES, type RolePairing, wallCrossings, wallWarning } from '../assistants/model.js';
 import { readAssistants, writeAssistant, writePairing } from '../assistants/store.js';
+import { suggestVoices, voiceProviderFor } from '../assistants/voice-suggest.js';
 import { isApprovalRequired } from '../control/approvals/gate.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import { extendUiSession } from '../home/token.js';
+import { nameInText, voiceCompany } from '../operations/ops/plain-words.js';
 import { receptionistAddOperation } from '../operations/ops/receptionist.js';
 import { NOT_RECORDED, setupRequest } from '../operations/ops/setup.js';
 import { OperationError, RefusedOperationError } from '../operations/registry.js';
@@ -251,19 +253,38 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
     });
   }
 
-  for (const one of draft.assistants) {
+  // Each assistant gets a voice of its own, suggested from its manner, so no two sound the same (PANT-3518).
+  const known = (await readAssistants(ctx.home)).assistants;
+  const ours = new Set(draft.assistants.map((one) => slugOf(one.id)));
+  const voices = suggestVoices(
+    voiceProviderFor(choice.adapter),
+    draft.assistants.map((one) => ({ manner: one.manner?.value })),
+    known.filter((other) => !ours.has(other.slug)).flatMap((other) => other.voice?.voice ?? []),
+  );
+  const pending = new Set(
+    await withApprovalsStore(ctx.home, async (store) => (await store.listPending()).map(({ id }) => id)),
+  );
+  for (const [at, one] of draft.assistants.entries()) {
     const state = before.get(one.id)?.state;
     if (state === 'waiting') continue;
     const stored = (await readAssistants(ctx.home)).assistants.find((known) => known.slug === slugOf(one.id));
-    if (stored !== undefined && !stored.derived && wears(stored, one)) continue;
+    const asked = made[one.id]?.approval;
+    if (asked !== undefined && pending.has(asked)) continue;
+    // A voice is offered once: one a person turned down is not asked for again.
+    const voiced = stored?.voice?.voice !== undefined || asked !== undefined;
+    if (stored !== undefined && !stored.derived && wears(stored, one) && voiced) continue;
+    const suggested = voices[at];
+    const voice =
+      voiced || suggested === undefined ? {} : { voice_provider: suggested.provider, voice: suggested.voice };
     const wanted = manner(one);
-    // Its role is still waiting and it has no manner of its own: approving the role makes it.
-    if (Object.keys(wanted).length === 0 && draft.roles.some((role) => role.assistants[0] === one.id)) continue;
+    // Its role is still waiting and nothing of its own is asked for: approving the role makes it.
+    const own = Object.keys(wanted).length > 0 || voice.voice !== undefined;
+    if (!own && draft.roles.some((role) => role.assistants[0] === one.id)) continue;
     await request(one.id, {
       operation: 'assistants.set',
       slug: null,
-      input: { assistant: slugOf(one.id), name: nameOf(one.id), ...wanted },
-      summary: `Store assistant ${slugOf(one.id)}, heard as "${nameOf(one.id)}"${wanted.tone === undefined ? '' : `, manner: ${wanted.tone}`}${wanted.bio === undefined ? '' : `, character: ${wanted.bio}`}.`,
+      input: { assistant: slugOf(one.id), name: nameOf(one.id), ...wanted, ...voice },
+      summary: soundsLike(nameOf(one.id), wanted, voice),
     });
   }
 
@@ -278,4 +299,20 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   return (await updateChat(ctx.home, given.id, (chat) => {
     if (allMade(chat.draft, states)) chat.state = 'done';
   })) as SetupChat;
+}
+
+/** `Robin: how it sounds. Voice: Nova, from OpenAI. Manner: "Warm and brief."` */
+function soundsLike(
+  name: string,
+  wanted: { tone?: string | undefined; bio?: string | undefined },
+  voice: { voice?: string | undefined; voice_provider?: string | undefined },
+): string {
+  const parts = [`${nameInText(name)}: how it sounds.`];
+  if (voice.voice !== undefined && voice.voice_provider !== undefined) {
+    const label = `${voice.voice.charAt(0).toUpperCase()}${voice.voice.slice(1)}`;
+    parts.push(`Voice: ${label}, from ${voiceCompany(voice.voice_provider)}.`);
+  }
+  if (wanted.tone !== undefined) parts.push(`Manner: ${JSON.stringify(wanted.tone)}.`);
+  if (wanted.bio !== undefined) parts.push(`About it: ${JSON.stringify(wanted.bio)}.`);
+  return parts.join(' ');
 }

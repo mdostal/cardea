@@ -9,8 +9,8 @@
 // comes back.
 //
 // No turn-detector model: its licence (LiveKit Model License) allows use only
-// with LiveKit Agents and it is not vendored into this MIT repository; plain
-// voice-activity endpointing is used instead.
+// with LiveKit Agents and it is not vendored into this MIT repository; a trailing
+// conjunction extends the voice activity detector’s pause up to its configured maximum.
 //
 // Read at build time (2026-12-12) from @livekit/agents 1.12.0: the pipeline
 // calls `Agent.llmNode` only when the session has an `llm.LLM` instance, so
@@ -44,6 +44,7 @@ import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
 import { AudioFrame } from '@livekit/rtc-node';
 import type { StreamingStt } from '../../../contracts/meeting.js';
+import { unfinishedClause } from '../../unfinished-clause.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
 import { LOCAL_SPEECH } from './speech-server.js';
@@ -80,6 +81,12 @@ export function readWorkerEnv(env: NodeJS.ProcessEnv): WorkerEnv {
       ? { speechServer: { baseUrl: env.CARDEA_SPEECH_BASE_URL, key: env.CARDEA_SPEECH_KEY ?? '' } }
       : {}),
   };
+}
+
+/** The worker's health server port: `CARDEA_VOICE_WORKER_PORT` when the service set one, else 0 (a free one). */
+export function workerHealthPort(env: NodeJS.ProcessEnv): number {
+  const port = Number(env.CARDEA_VOICE_WORKER_PORT ?? '0');
+  return Number.isInteger(port) && port > 0 && port <= 65_535 ? port : 0;
 }
 
 /**
@@ -190,11 +197,20 @@ export default defineAgent({
     const link = await connectLink({ port: env.linkPort, key: env.linkKey, room: ctx.room.name ?? '' });
     const replies = new Replies(link);
 
+    const speech = sessionSpeech(env);
     const session = new voice.AgentSession({
       vad: ctx.proc.userData.vad as VAD,
-      ...sessionSpeech(env),
+      ...speech,
       llm: new EngineOnlyLlm(),
-      turnDetection: 'vad',
+      // llmNode commits a real engine turn. Never invoke it on tentative speech.
+      preemptiveGeneration: false,
+      turnDetection: {
+        model: 'unfinished-clause',
+        provider: 'cardea',
+        supportsLanguage: async () => true,
+        unlikelyThreshold: async () => 0.5,
+        predictEndOfTurn: async (context: llm.ChatContext) => (unfinishedClause(lastUserText(context)) ? 0 : 1),
+      },
       voiceOptions: { minEndpointingDelay: env.endpointingDelayMs, maxEndpointingDelay: env.endpointingDelayMs * 4 },
     });
 
@@ -239,6 +255,12 @@ export default defineAgent({
 
     link.onMessage((message) => {
       switch (message.t) {
+        case 'voice':
+          speech.tts.updateOptions({
+            voice: message.voice as openai.TTSOptions['voice'],
+            ...(message.model && { model: message.model }),
+          });
+          return;
         case 'chunk':
         case 'turn_done':
           replies.onMessage(message);
@@ -277,7 +299,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       apiKey: process.env.LIVEKIT_API_KEY,
       apiSecret: process.env.LIVEKIT_API_SECRET,
       host: '127.0.0.1',
-      port: 0,
+      // The worker's health server: the port the service picked for it (PANT-3634), or a free one.
+      port: workerHealthPort(process.env),
       numIdleProcesses: 1,
     }),
   );

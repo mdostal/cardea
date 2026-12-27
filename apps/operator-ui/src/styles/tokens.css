@@ -22,7 +22,7 @@
   --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  --scale-xs: 12px;
+  --scale-xs: 13px;
   --scale-sm: 14px;
   --scale-base: 16px;
   --scale-lg: 18px;
@@ -31,7 +31,7 @@
   --scale-3xl: 30px;
   --scale-4xl: 38px;
   --scale-5xl: 48px;
-  --role-caption: 12px;
+  --role-caption: 13px;
   --role-small: 14px;
   --role-body: 16px;
   --role-lead: 18px;
@@ -60,6 +60,9 @@
   --radius-medium: 8px;
   --radius-large: 14px;
   --radius-full: 9999px;
+  --motion-quick: 120ms;
+  --motion-calm: 220ms;
+  --motion-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --touch: 44px;
 }
 

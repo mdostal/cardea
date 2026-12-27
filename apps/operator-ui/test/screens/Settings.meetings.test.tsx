@@ -70,7 +70,7 @@ describe('J3.117 the meeting settings', () => {
       <Route path="/settings/:page?/:capability?">
         <Settings />
       </Route>,
-      { services: fakeServices({ client }), path: '/settings' },
+      { services: fakeServices({ client }), path: '/settings/all' },
     );
     const row = (name: string) => container.querySelector(`[data-setting="${name}"]`) as HTMLElement;
     await openEverySetting(container);

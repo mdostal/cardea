@@ -11,6 +11,7 @@ import { openAccountMemory } from '../../src/core/account-memory.js';
 import { coreServices, createReceptionist, initInstance } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
 import { receptionistStatus } from '../../src/core/status.js';
+import { readThinking } from '../../src/core/thinking.js';
 import { rotateOperatorToken } from '../../src/core/token.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
@@ -125,6 +126,7 @@ export async function settingsHome(options: SettingsHomeOptions = {}): Promise<S
           ...mechanism.services,
           ...service,
           accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
+          thinking: (home, slug) => readThinking(mechanism, home, slug),
           ...options.services?.(),
         },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },

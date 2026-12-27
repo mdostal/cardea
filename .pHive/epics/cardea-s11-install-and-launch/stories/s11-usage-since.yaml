@@ -1,0 +1,19 @@
+id: s11-usage-since
+epic: cardea-s11-install-and-launch
+title: "usage.list reads further back: ended_after and a next cursor"
+status: done
+ticket: PANT-3635
+proof:
+- apps/receptionist/test/events-store/usage.test.ts
+description: |
+  Found while building a wrapper's metering (PANT-3037): `usage.list` returned only the newest
+  500 finished calls, so a wrapper that bills by month could not ask for everything that ended
+  since its last read. `usage.list` now takes `ended_after` (an ISO time; calls that ended after
+  it) and `cursor`, and answers with `next`, the cursor of the next, older page, or null on the
+  last page. The same on the CLI (`--ended-after`, `--cursor`), the operator API and MCP. Facts
+  only, as before: no prices or plans (D8). Docs: docs/usage.md, docs/control-surfaces.md.
+acceptance_criteria:
+- "`cardea usage list <slug> --ended-after <time>` and the API and MCP equivalents return every finished call that ended after it, paged with `next`."
+- "A cursor names one place in the order (end time, then call id), so paging returns each call once, ties included."
+- "A cursor usage.list did not hand out is refused."
+- "The parity test passes; docs/usage.md shows it."

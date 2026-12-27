@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createOperationsClient } from './api/client';
 import { openEventStream } from './api/events';
 import { createPersonClient } from './api/person';
-import { createBrowserSession, createMemorySession, type Session } from './api/session';
+import { createBrowserSession, createMemorySession, onThisComputer, type Session } from './api/session';
 import { App } from './app/App';
 import { createReachability } from './app/reachability';
 import { registerServiceWorker } from './app/service-worker';
@@ -47,7 +47,12 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App services={services} base={base} reachability={reachability} />
+      <App
+        services={services}
+        base={base}
+        reachability={reachability}
+        thisComputer={onThisComputer(window.location.hostname)}
+      />
     </StrictMode>,
   );
 }

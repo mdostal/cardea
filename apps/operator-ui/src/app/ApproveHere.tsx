@@ -1,11 +1,12 @@
 // Decides one waiting change where the person meets it (D110): what will change, then Approve or Turn it down. Each
-// change takes its own click. What is decided at a terminal only shows the command instead, and so does a change
+// change takes its own click. One that can no longer succeed says so and can only be removed (PANT-3520). What is decided at a terminal only shows the command instead, and so does a change
 // this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
 // in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
 // Connecting Gmail (PANT-3413), or choosing Google as the read or booking calendar (PANT-3414), takes the client
 // secret here, then sends the person to Google's consent page in this browser; Cardea applies the change when Google
 // sends them back. Away from http://127.0.0.1 the page says what
 // to register with Google first, and offers the terminal command as the other way.
+// A change whose target was changed since it was asked (PANT-3542) shows both values; Approve then says they were seen.
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
@@ -31,6 +32,9 @@ export interface ApproveHereProps {
 }
 
 type State = 'open' | 'busy' | 'approved' | 'refused';
+
+/** More lines than this scroll in a box of their own, so the buttons and the page below stay in reach. */
+const LONG_LIST = 8;
 
 const leaveForGoogle = (url: string) => window.location.assign(url);
 
@@ -61,15 +65,27 @@ export function ApproveHere({
     };
   }, [person, id]);
 
+  // The change is decided here, so the notice above the page that points to the approvals would only say it twice.
+  const dismiss = approvals?.dismiss;
+  const noticed = approvals?.notices.some((one) => one.id === id) ?? false;
+  useEffect(() => {
+    if (noticed) dismiss?.(id);
+  }, [noticed, dismiss, id]);
+
   const keys = change?.keys ?? [];
   const google = change?.google_consent;
+  const long = (change?.details.length ?? 0) > LONG_LIST;
   const decide = async (yes: boolean, typed?: Record<string, string>) => {
     setState('busy');
     setProblem(null);
     try {
       let data: unknown;
       if (yes) {
-        const approved = await person.approve(id, typed, registered ? { registered: true } : undefined);
+        const options = {
+          ...(registered ? { registered: true } : {}),
+          ...(change?.changed === undefined ? {} : { changedSeen: true }),
+        };
+        const approved = await person.approve(id, typed, Object.keys(options).length > 0 ? options : undefined);
         if (approved.consent_url !== undefined) {
           // Nothing is applied yet: Google asks the person, then sends them back to Cardea, which applies it.
           goTo(approved.consent_url);
@@ -80,6 +96,8 @@ export function ApproveHere({
         await person.refuse(id);
       }
       setState(yes ? 'approved' : 'refused');
+      // The row stays for a moment, so the answer can be read before the list closes up.
+      approvals?.decided(id);
       approvals?.dismiss(id);
       approvals?.refresh();
       if (yes) onApproved?.(data);
@@ -87,6 +105,8 @@ export function ApproveHere({
     } catch (error) {
       setState('open');
       setProblem(error instanceof OperationError ? error.message : 'That did not work. Try again.');
+      // It may have changed meanwhile: read it again, so both values show before the next Approve.
+      if (yes) person.look(id).then(setChange, () => {});
     }
   };
 
@@ -96,21 +116,63 @@ export function ApproveHere({
     void decide(true, takeKeys(event.currentTarget, keys));
   };
 
-  if (state === 'approved') return <StatusLine tone="ok">Approved. It is in place now.</StatusLine>;
+  if (state === 'approved') {
+    return (
+      <div className="just-approved">
+        <StatusLine tone="ok">Approved. It is in place now.</StatusLine>
+      </div>
+    );
+  }
   if (state === 'refused') return <StatusLine tone="info">Turned down. Nothing changed.</StatusLine>;
   const named = label === undefined ? {} : { yes: `Approve: ${label}`, no: `Turn it down: ${label}` };
   return (
     <div className="approve-here" data-approval={id}>
       {change && !brief ? <p>{change.summary}</p> : null}
       {change && change.details.length > 0 ? (
-        <ul className="small" aria-label="What changes">
-          {change.details.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <>
+          {long ? (
+            <p className="small muted">All {change.details.length} lines are in this box. Scroll to read them.</p>
+          ) : null}
+          <ul
+            className={long ? 'small long-changes' : 'small'}
+            aria-label="What changes"
+            {...(long ? { tabIndex: 0 } : {})}
+          >
+            {change.details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {change?.changed ? (
+        <div className="approval-changed" data-testid="approval-changed">
+          <StatusLine tone="warn">Changed since this was asked. Look at both values before you approve.</StatusLine>
+          <dl className="small">
+            <dt>{change.changed.name} when asked</dt>
+            <dd>
+              <code>{change.changed.before ?? 'not set'}</code>
+            </dd>
+            <dt>{change.changed.name} now</dt>
+            <dd>
+              <code>{change.changed.now ?? 'not set'}</code>
+            </dd>
+          </dl>
+        </div>
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
-      {change && !change.terminal_only ? (
+      {change?.outdated !== undefined ? (
+        <>
+          <StatusLine tone="warn">{change.outdated}</StatusLine>
+          <Button
+            variant="secondary"
+            disabled={state === 'busy'}
+            aria-label={label === undefined ? undefined : `Remove: ${label}`}
+            onClick={() => void decide(false)}
+          >
+            Remove it
+          </Button>
+        </>
+      ) : change && !change.terminal_only ? (
         <form className="approve-buttons" onSubmit={approveWithKeys} autoComplete="off">
           {keys.length > 0 ? (
             <div className="model-key">

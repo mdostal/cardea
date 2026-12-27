@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 import { CHARACTER_STATES } from '../character/format.js';
+import { NUMBER_CHECKS } from '../contracts/channel.js';
 import {
   type JoinFailure,
   JoinFailureSchema,
@@ -51,6 +52,8 @@ export const UNTRUSTED_SOURCES = [
   'companion_note',
   /** What a speech provider says about the voices of an account (PANT-3533): names, descriptions, tags. */
   'provider',
+  /** What a carrier's database says, such as the name a number is listed under (PANT-3641); never said aloud. */
+  'carrier',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
@@ -224,8 +227,11 @@ export const EVENT_SCHEMAS = {
       controls: z.array(z.enum(SESSION_CONTROLS)),
       /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
       vouchedBy: z.enum(['terminal']).optional(),
+      /** How the phone network checked the calling number (PANT-3622); absent off the phone. */
+      numberCheck: z.enum(NUMBER_CHECKS).optional(),
     }),
-    untrusted: untrusted({ caller: untrustedSchema('party') }),
+    /** `listedAs`: the name the calling number is listed under at the carrier (CNAM, PANT-3641); never proof. */
+    untrusted: untrusted({ caller: untrustedSchema('party'), listedAs: untrustedSchema('carrier') }),
   },
   'turn.heard': {
     data: z.strictObject({ turn: count(), modality: z.enum(['text', 'audio', 'dtmf']) }),
@@ -267,7 +273,16 @@ export const EVENT_SCHEMAS = {
   },
   'runtime.signal': {
     data: z.strictObject({
-      signal: z.enum(['caller_speaking', 'agent_speaking', 'first_audio', 'barge_in', 'silence', 'ended']),
+      signal: z.enum([
+        'caller_speaking',
+        'agent_speaking',
+        'first_audio',
+        'barge_in',
+        'silence',
+        'ended',
+        'reply_delay',
+      ]),
+      turn: count().optional(),
       ms: z.number().nonnegative().optional(),
       endedBy: z.enum(['caller', 'engine', 'carrier', 'error']).optional(),
     }),
@@ -377,11 +392,13 @@ export const EVENT_SCHEMAS = {
   },
   'thought.changed': {
     // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
-    // left the backlog (told, dropped, given up). Its question is the front model's words and its
+    // left the backlog (told, dropped, given up, or set aside: prepared for another company or subject). Its question is the front model's words and its
     // answer the brain's: untrusted, under `untrusted`.
     data: z.strictObject({
       thoughtId: eventId(),
-      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up']),
+      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up', 'set_aside']),
+      /** `answer`: a question handed over; `prepare`: notes made for the talk before anybody asked (PANT-3537). */
+      kind: z.enum(['answer', 'prepare']).optional(),
       status: z.enum(['thinking', 'answered', 'failed']),
       found: z.boolean().optional(),
       failure: z.enum(['timeout', 'model']).optional(),
@@ -1135,9 +1152,111 @@ export const ScreenCandidateEventSchema = z.strictObject({
 });
 export type ScreenCandidateEvent = z.infer<typeof ScreenCandidateEventSchema>;
 
+// --- Lookups (s24-research) --------------------------------------------------------------------------
+
+/** Where one lookup stands: asked, the page's description found, nothing on the page, refused, or failed. */
+export const SCREEN_LOOKUP_STATES = ['pending', 'found', 'nothing', 'refused', 'failed'] as const;
+export type ScreenLookupState = (typeof SCREEN_LOOKUP_STATES)[number];
 /**
- * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, and the points
- * step's points, agreed and open items and candidates.
+ * Why a lookup was refused or failed: the host is not a public company domain (`not_a_company`, which covers an IP
+ * address, a free mail domain and a local name), lookups are off (`switched_off`, `lookup.none`), the step may not
+ * run (`not_in_call`, `listening_stopped`, `ended`), the cap of 10 per call is reached (`limit`), or the page did not
+ * answer in time (`timeout`).
+ */
+export const SCREEN_LOOKUP_REASONS = [
+  'not_a_company',
+  'switched_off',
+  'not_in_call',
+  'listening_stopped',
+  'ended',
+  'limit',
+  'timeout',
+] as const;
+export type ScreenLookupReason = (typeof SCREEN_LOOKUP_REASONS)[number];
+
+/**
+ * One lookup of the lookup step (s24-research, proposed D125 (5)): `pending` at once on the press, then `found`, with
+ * the page's own description quoted, `nothing`, `refused` or `failed`. To the operator's stream only, like
+ * `companion.note`. The host and the description come from outside (a name heard in the call, a page): data of the
+ * origin `party`, never an instruction, and the description goes to no model. `at` of the `found` event is when the
+ * page was read.
+ */
+export const ScreenLookupEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.lookup'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    lookupId: eventId(),
+    state: z.enum(SCREEN_LOOKUP_STATES),
+    reason: z.enum(SCREEN_LOOKUP_REASONS).optional(),
+    /** The candidate it was asked for, when a candidate was looked up. */
+    candidateId: eventId().optional(),
+  }),
+  untrusted: untrusted({ host: untrustedSchema('party'), description: untrustedSchema('party') }),
+});
+export type ScreenLookupEvent = z.infer<typeof ScreenLookupEventSchema>;
+
+// --- Asking Cardea (s24-ask-cardea) ----------------------------------------------------------------
+
+/** The most knowledge entries, brief lines and notes one answer names. */
+export const SCREEN_ENTRIES_MAX = 12;
+/**
+ * How an answer ended: Cardea `answered`, naming lines or entries; it found `not_found` anything it was given that
+ * answers ("I could not find that in the call"); or the model call `failed`.
+ */
+export const SCREEN_ANSWER_STATES = ['answered', 'not_found', 'failed'] as const;
+export type ScreenAnswerState = (typeof SCREEN_ANSWER_STATES)[number];
+
+/**
+ * A question the operator typed to Cardea on the call screen (s24-ask-cardea, proposed D125 (3)): to the operator's
+ * stream only, never to `subscribe` or `subscribeAll`. It is published the moment the question is taken, so the
+ * screen shows "Thinking" at once; its `screen.answer` follows with the same `askId`. The question is the operator's
+ * own words, carried under `untrusted` with the origin `operator` (the frame rule: `data` carries no text).
+ */
+export const ScreenAskEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.ask'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    askId: eventId(),
+    by: z.literal('operator'),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('operator') }),
+});
+export type ScreenAskEvent = z.infer<typeof ScreenAskEventSchema>;
+
+/**
+ * Cardea's answer to one question (s24-ask-cardea): the call lines (turn numbers) and the entries it names (`b<n>`
+ * a brief line, `n:<id>` an s18 note, `o:<id>` an own note, `k:<id>` a knowledge entry), only ones it was given.
+ * At most 600 characters, outside text of the origin `companion_note`; it went to the call's wall before it was
+ * published, so the outside step can never carry it into the room.
+ */
+export const ScreenAnswerEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.answer'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    askId: eventId(),
+    state: z.enum(SCREEN_ANSWER_STATES),
+    lines: z.array(z.number().int().positive()).max(SCREEN_LINES_MAX),
+    entries: z.array(eventId()).max(SCREEN_ENTRIES_MAX),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('companion_note') }),
+});
+export type ScreenAnswerEvent = z.infer<typeof ScreenAnswerEventSchema>;
+
+/**
+ * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, the points
+ * step's points, agreed and open items and candidates, lookups, and the operator's questions with Cardea's answers.
  */
 export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenStateEventSchema,
@@ -1145,5 +1264,8 @@ export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenPointEventSchema,
   ScreenAgendaEventSchema,
   ScreenCandidateEventSchema,
+  ScreenLookupEventSchema,
+  ScreenAskEventSchema,
+  ScreenAnswerEventSchema,
 ]);
 export type ScreenEvent = z.infer<typeof ScreenEventSchema>;

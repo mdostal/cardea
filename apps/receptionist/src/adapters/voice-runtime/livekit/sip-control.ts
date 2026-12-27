@@ -55,7 +55,8 @@ export function livekitSipControl(httpUrl: string, apiKey: string, apiSecret: st
       );
       if (!found) return undefined;
       const number = found.attributes[CALLER_NUMBER];
-      return { identity: found.identity, ...(number ? { number } : {}) };
+      const called = found.attributes['sip.trunkPhoneNumber'];
+      return { identity: found.identity, ...(called ? { called } : {}), ...(number ? { number } : {}) };
     },
     async refer(room, identity, e164) {
       await sip.transferSipParticipant(room, identity, `tel:${e164}`);

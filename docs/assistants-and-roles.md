@@ -1,6 +1,6 @@
 # Assistants and roles
 
-An **assistant** is who answers: the name callers hear, a manner (tone and a short bio) and, optionally, the installed character of one of your receptionists (look, voice, manner). An install has one list of assistants.
+An **assistant** is who answers: the name callers hear, a voice, a manner (tone and a short bio) and, optionally, a face: the installed character of one of your receptionists (look, voice, manner). An install has one list of assistants. A **receptionist** is the desk it answers at (its numbers, rules and knowledge), and a **role** is what the assistant does there. Screens say "manner" and "face"; commands and stored fields keep `persona` and `character`.
 
 A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108). Callers still hear whom the role answers for: "Hello, this is Ada, the automated assistant for Example Studio." A greeting you wrote yourself stays as written.
 
@@ -39,11 +39,11 @@ cardea assistants set ada --name "Ada" --character default \
   --voice-instructions "calm and unhurried" --meeting-name "Ada from Example Studio"
 ```
 
-- **Voice**: the assistant's own voice (`--voice-provider`, `--voice-model`, `--voice`, `--voice-instructions`) replaces the role's speech settings on calls and in meetings. Without one, it speaks with the voice of the character it wears; with neither, the role's speech settings stand.
+- **Voice**: the assistant's own voice (`--voice-provider`, `--voice-model`, `--voice`, `--voice-instructions`) replaces the role's speech settings on calls and in meetings. Without one, it speaks with the voice of the face it wears; with neither, the role's speech settings stand.
 - **Meeting name**: a meeting shows `--meeting-name`; without one it shows the assistant's name followed by "(AI assistant)". The assistant speaks by its own name. A paired role's `meetings.display_name` is not used.
-- **Look**: the character it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no character shows no character camera. On the Characters screen, **Change** on an assistant or **Wear this** on a character shows the assistant's meeting name and opening line with the current and the new character side by side; confirming asks for the change, which waits for `cardea approve` (or Approve in the page). Calls and meetings that start after the approval wear the new character; one in progress keeps its own.
+- **Look**: the face it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no face shows no face on camera. On the Characters screen, **Change** on an assistant or **Wear this** on a face shows the assistant's meeting name and opening line with the current and the new face side by side; confirming asks for the change, which waits for `cardea approve` (or Approve in the page). Calls and meetings that start after the approval wear the new face; one in progress keeps its own.
 
-- **Face (PANT-3429)**: how the character is drawn on the Talk page and the meeting camera, one choice per assistant: `picture` (the still picture of each state, the default), `2d` (the character's layered 2D art) or `3d` (its 3D model). Set it with `cardea assistants face <assistant> <picture|2d|3d>`, or under **Face** on the character's page. A face the character has no files for cannot be chosen and says why ("the character has no 3D model"); `cardea assistants list` shows each assistant's choice, what is drawn and what each face needs. A face that cannot be drawn when it is shown, or that drops below the frame limit, falls back without holding up the call: 3D to 2D when the character has 2D art, then to the picture. An install that already had receptionists before this setting keeps its look: an assistant whose character has a 3D model starts on `3d`, one with only layered art on `2d`.
+- **Face (PANT-3429)**: how the face is drawn on the Talk page and the meeting camera, one choice per assistant: `picture` (the still picture of each state, the default), `2d` (the character's layered 2D art) or `3d` (its 3D model). Set it with `cardea assistants face <assistant> <picture|2d|3d>`, or under **Face** on the face's page. A face the character has no files for cannot be chosen and says why ("the character has no 3D model"); `cardea assistants list` shows each assistant's choice, what is drawn and what each face needs. A face that cannot be drawn when it is shown, or that drops below the frame limit, falls back without holding up the call: 3D to 2D when the character has 2D art, then to the picture. An install that already had receptionists before this setting keeps its look: an assistant whose character has a 3D model starts on `3d`, one with only layered art on `2d`.
 
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
@@ -51,13 +51,13 @@ So one assistant on two roles sounds the same and shows the same name on both. T
 
 `cardea init`, `cardea receptionist add` and the browser wizard ask the same pages in the same order (PANT-3395):
 
-1. **Who answers?** The assistant's name and manner. Tick **Add another assistant** for more, up to six in one run. A manner is one of four ready ones or your own words. When a receptionist already has a character, you can give the assistant the same look and voice.
+1. **Who answers?** The assistant's name and manner. Tick **Add another assistant** for more, up to six in one run. A manner is one of four ready ones or your own words. When a receptionist already has a face, you can give the assistant the same look and voice.
 2. **What should they do?** Tick one or more roles: front desk, call screener, sales, team assistant.
 3. **Who do they answer for?** Your business or personal name, and the short name used in commands and files.
 4. **What may each one know?** Tick boxes for each role. A role for people outside is offered public information only. With nothing ticked, a role knows only what you write for that role.
 5. **Who does what?** One row for each role and one tick for each assistant. Several assistants may do one role; one of them is marked as the usual one. With one assistant there is nothing to choose, so the page is not shown.
 6. **The AI model**, then **Talk to it first?** Say yes to make everything now and have a test talk. Right after it, on the next page, you connect your phone and your calendar; the rest keep their defaults and are listed on the last page with the command that sets each one up. Recording is still asked, because it has no default.
-7. Phone, where it runs, calendar and other tools, and character. Each can be skipped.
+7. Phone, where it runs, calendar and other tools, and face. Each can be skipped.
 
 ### Several roles in one run
 
@@ -110,6 +110,7 @@ cardea roles assign front --audience outside --default ada --allow bo \
 - Every assistant with a weight must be on the role's list (the default or `--allow`). Weights are whole numbers from 1 to 100; without `--weight` the default and every allowed assistant weigh the same.
 - The pick is made in code before the first word and stays for the call. An assistant named by what brought the call (the line, the invitation or the desk rule) still wins.
 - A person who called before meets the same assistant again (kept per contact and role) while it is still in the mix. `--keep no` picks by weight on every call. An unknown caller is picked by weight.
+- `--turn week` gives each assistant whole weeks in place of single calls, in turn and from Monday, as many weeks as its weight. Use it with `--keep no`. The usual is `--turn call`. On the page it is **Take turns, a week each** (see [customize.md](customize.md)).
 - Knowledge, rules and permissions stay the role's, whichever assistant answers, and the walls stay in code. A mix that would put one assistant on both sides of the wall gets the same warning and needs a person at the terminal.
 - A meeting gets its assistant when it is booked (when the calendar sync first stores it), by the same rules as a call: an assistant the operator named for the meeting wins, the person who booked it meets the assistant they met before (when the role keeps a person's assistant), anyone else gets one by weight. The pick is stored on the meeting (`meetings assistant` replaces it with a named one), so the invitation's assistant, the name shown and spoken in the room and the call record are the same one, and `assistants compare` counts the meeting with the mix. A meeting stored before its role had a mix, or joined by hand, gets its pick when it is joined and keeps it. Because a mix shares one voice and one look, the voice in the room matches the picked assistant too.
 - The assistants in a mix may differ in name, voice and look. A call's pick is made as the carrier answers, before the first line, so the greeting and the speech voice are the picked assistant's, the same one the call is recorded with. Twilio lines speak in the carrier's own voice, so only the name changes there; a Gemini Live or LiveKit runtime keeps the role's voice. Meetings answer with the role's default until the pick is made at booking.
@@ -153,7 +154,7 @@ An inside role is never given a public line (PANT-3339):
 - a role is not made inside while it has a phone number or serves guests on a text channel: `cardea roles assign <role> --audience inside` names what is in the way;
 - at start, a number stored for an inside role is not pointed at the public address.
 
-A conversation with an inside role counts as verified inside only on a path that only the operator talks to (the operator's own console). On any other path, such as a number bound before, a guest channel or a try-it page, the role reads only what a guest may hear: no private, judgement or per-contact knowledge level and no account values, as for an outside persona. An unknown caller who reaches an inside role gets nothing internal.
+A conversation with an inside role counts as verified inside only on a path that only the operator talks to (the operator's own console). On any other path, such as a number bound before, a guest channel or a try-it page, the role reads only what a guest may hear: no private, judgement or per-contact knowledge level and no account values, as for an outside role. An unknown caller who reaches an inside role gets nothing internal.
 
 Storing an assistant is confirmed by a person in the same way, because callers hear its name and manner.
 
@@ -174,6 +175,7 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | `roles.assign` | `cardea roles assign <role>` | Sets a role's audience, default assistant, allowed list and pick (one or a weighted mix). |
 | `assistants.compare` | `cardea assistants compare [role]` | How each assistant of a role does on its calls. |
 | `numbers.assistant` | `cardea numbers assistant <role>` | Names the assistant for calls on the role's line, or `--clear` it. |
+| `numbers.assign` | `cardea numbers assign <number> <role> [--assistant <assistant>] [--other <assistant>] [--label <text>]` | Says which role and which of its assistants answer one number, for a role with several ([phone.md](phone.md#phone-numbers)). |
 | `meetings.assistant` | `cardea meetings assistant <role> <id>` | Names the assistant for one meeting, or `--clear` it. |
 
 Each operation is also available on the operator API and on MCP (D27).

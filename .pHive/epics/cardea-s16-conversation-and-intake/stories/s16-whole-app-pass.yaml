@@ -1,0 +1,20 @@
+id: s16-whole-app-pass
+epic: cardea-s16-conversation-and-intake
+title: "The whole operator app is measured, cleaned up and measured again, three times"
+status: done
+ticket: PANT-3612
+proof:
+- apps/operator-ui/test/app/go-to.test.tsx
+- apps/operator-ui/test/screens/settings-setup-link.test.tsx
+- apps/operator-ui/e2e/spoken-setup.e2e.ts
+description: |
+  Settings was one page five thousand pixels long, Home gave everything the same weight, and buttons that could not be
+  pressed looked broken. The app went through three passes of the Ariadne judge (docs/research/ariadne-judge.md):
+  pictures, contrast, width and measures of every screen, and thirty personas scoring them.
+acceptance_criteria:
+- "Settings opens on the name, the answering switch and links; every other area has a page and an address of its own (settings-setup-link.test.tsx, settings.test.tsx)."
+- "Ctrl K finds any page, any part of Settings or another receptionist by a few letters, and changes nothing (go-to.test.tsx)."
+- "Setting up shows no menu; an install with no receptionist opens the start page (shell.test.tsx)."
+- "Voice that is set up but not running is one press on the Talk page, and words where Cardea cannot restart itself (talk.test.tsx)."
+- "An approval says what changes in plain words; its technical name and the terminal command are under Details (approvals.test.tsx)."
+- "No screen fails WCAG 2 AA contrast or scrolls sideways, light and dark, desktop and phone (scripts/research/ariadne-judge --screens-only)."

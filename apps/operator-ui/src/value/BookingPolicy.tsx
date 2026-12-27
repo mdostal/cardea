@@ -13,12 +13,12 @@ import type {
   AutonomyLevel,
   Operations,
   PolicyPair,
-  RequestKind,
   RolePairing,
   ValuePolicy,
   Weekday,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -178,14 +178,15 @@ export function policyOf(draft: Draft, view: PolicyView): { policy: ValuePolicy 
   };
 }
 
-const pairText = (p: PolicyPair | undefined) =>
-  p === undefined ? "the booking's own receptionist" : `${p.role}, ${p.assistant ?? 'its default assistant'}`;
+type NameOf = (slug: string) => string;
+const pairText = (p: PolicyPair | undefined, nameOf: NameOf) =>
+  p === undefined ? "the booking's own receptionist" : `${nameOf(p.role)}, ${p.assistant ?? 'its default assistant'}`;
 const noLimit = (n: number | null) => (n === null ? 'no limit' : String(n));
 const blockText = (b: ValuePolicy['limits']['blocks'][number]) =>
   `${b.days.map((d) => DAY_TEXT[d]).join(', ')} ${b.from}-${b.to}`;
 
 /** What saving `next` would change against the policy in force, one plain line each. */
-export function changesOf(view: PolicyView, next: ValuePolicy): string[] {
+export function changesOf(view: PolicyView, next: ValuePolicy, nameOf: NameOf = (slug) => slug): string[] {
   const now = view.policy;
   const lines: string[] = [];
   const from = (p: ValuePolicy, outcome: string) => p.bands.find((b) => b.outcome === outcome)?.from;
@@ -215,7 +216,7 @@ export function changesOf(view: PolicyView, next: ValuePolicy): string[] {
   for (const outcome of ['together', 'assistant'] as const) {
     if (JSON.stringify(now.assign[outcome] ?? null) !== JSON.stringify(next.assign[outcome] ?? null)) {
       lines.push(
-        `${outcome === 'together' ? 'Together' : 'Assistant'} calls go to ${pairText(next.assign[outcome])} (now ${pairText(now.assign[outcome])}).`,
+        `${outcome === 'together' ? 'Together' : 'Assistant'} calls go to ${pairText(next.assign[outcome], nameOf)} (now ${pairText(now.assign[outcome], nameOf)}).`,
       );
     }
   }
@@ -249,6 +250,7 @@ export function WhoTakesABooking({ slug }: { slug: string }) {
 
 function PolicyPart() {
   const { client } = useServices();
+  const nameOf = useNameOf();
   const [view, setView] = useState<PolicyView | null>(null);
   const [unreadable, setUnreadable] = useState(false);
   const [roles, setRoles] = useState<RolePairing[]>([]);
@@ -284,7 +286,7 @@ function PolicyPart() {
   if (view === null || draft === null) return <p className="small muted">Reading who takes a booking...</p>;
 
   const built = policyOf(draft, view);
-  const changes = 'policy' in built ? changesOf(view, built.policy) : [];
+  const changes = 'policy' in built ? changesOf(view, built.policy, nameOf) : [];
   const edit = (change: Partial<Draft>) => {
     setDraft({ ...draft, ...change });
     setNotice(null);
@@ -428,16 +430,16 @@ function PolicyPart() {
           </ul>
         </div>
       ) : null}
-      <div className="actions">
-        <Button disabled={busy || waiting !== null || changes.length === 0} onClick={() => void save()}>
-          Ask for approval
-        </Button>
-        {changes.length > 0 ? (
+      {changes.length > 0 ? (
+        <div className="actions">
+          <Button disabled={busy || waiting !== null} onClick={() => void save()}>
+            Ask for approval
+          </Button>
           <Button variant="secondary" disabled={busy} onClick={() => edit(draftOf(view))}>
             Undo my changes
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
       {problem ? (
         <div className="actions">
@@ -489,6 +491,7 @@ function PairPicker({
   onChange(pair: PairDraft): void;
 }) {
   const id = useId();
+  const nameOf = useNameOf();
   const known = roles.some((r) => r.role === pair.role);
   const role = roles.find((r) => r.role === pair.role);
   const allowed = role?.allowed ?? (pair.assistant === '' ? [] : [pair.assistant]);
@@ -504,10 +507,10 @@ function PairPicker({
         onChange={(e) => onChange({ role: e.target.value, assistant: '' })}
       >
         <option value="">The booking's own receptionist</option>
-        {pair.role !== '' && !known ? <option value={pair.role}>{pair.role}</option> : null}
+        {pair.role !== '' && !known ? <option value={pair.role}>{nameOf(pair.role)}</option> : null}
         {roles.map((r) => (
           <option key={r.role} value={r.role}>
-            {r.role}
+            {nameOf(r.role)}
           </option>
         ))}
       </select>
@@ -733,57 +736,71 @@ function AutonomyPart({ slug }: { slug: string }) {
 
   return (
     <div className="autonomy" data-slug={slug}>
-      <h3>How far Cardea assigns on its own</h3>
-      <p className="small muted">
-        Per kind of request to this receptionist. Raising a level waits for a signed-in person to approve it here;
-        lowering one takes effect once you confirm it. Cardea never raises a level itself.
-      </p>
-      {unreadable ? <StatusLine tone="bad">Could not read how far Cardea assigns on its own.</StatusLine> : null}
-      {view === null ? null : (
-        <ul className="settings">
-          {view.kinds.map((k) => {
-            const level = chosen[k.kind] ?? k.level;
-            const select = `${id}-${k.kind}`;
-            return (
-              <li key={k.kind} className="setting" data-kind={k.kind} data-level={k.level}>
-                <div className="setting-h">
-                  <label className="setting-name" htmlFor={select}>
-                    {KIND_TEXT[k.kind]}
-                  </label>
-                  <span className="setting-value" data-value>
-                    {LEVEL_TEXT[k.level]}
-                  </span>
-                </div>
-                <div className="setting-edit">
-                  <select
-                    id={select}
-                    className="field"
-                    value={level}
-                    aria-describedby={`${select}-w`}
-                    onChange={(e) => setChosen({ ...chosen, [k.kind]: e.target.value as AutonomyLevel })}
-                  >
-                    {LEVEL_ORDER.map((l) => (
-                      <option key={l} value={l}>
-                        {LEVEL_TEXT[l]}
-                        {l === 'assistant_calls' ? ' (default)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <ConfirmButton
-                    label={`Set ${KIND_TEXT[k.kind].toLowerCase()}`}
-                    variant="secondary"
-                    disabled={level === k.level || waiting !== null}
-                    run={(confirm) => set(k.kind, level, confirm)}
-                  />
-                </div>
-                <p id={`${select}-w`} className="small muted">
-                  {what(level)}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <details open={(view?.raises.length ?? 0) > 0 || undefined}>
+        <summary>
+          <h3>How far Cardea assigns on its own</h3>
+          {view === null ? null : (
+            <span className="small muted">
+              {' '}
+              {view.kinds.every((k) => k.level === 'assistant_calls')
+                ? `The default for all ${view.kinds.length} kinds of request`
+                : `Set for ${view.kinds.filter((k) => k.level !== 'assistant_calls').length} of ${view.kinds.length} kinds of request`}
+            </span>
+          )}
+        </summary>
+        <p className="small muted">
+          Per kind of request to this receptionist. Raising a level waits for a signed-in person to approve it here;
+          lowering one takes effect once you confirm it. Cardea never raises a level itself.
+        </p>
+        {unreadable ? <StatusLine tone="bad">Could not read how far Cardea assigns on its own.</StatusLine> : null}
+        {view === null ? null : (
+          <ul className="settings autonomy-kinds">
+            {view.kinds.map((k) => {
+              const level = chosen[k.kind] ?? k.level;
+              const select = `${id}-${k.kind}`;
+              return (
+                <li key={k.kind} className="setting" data-kind={k.kind} data-level={k.level}>
+                  <div className="setting-h">
+                    <label className="setting-name" htmlFor={select}>
+                      {KIND_TEXT[k.kind]}
+                    </label>
+                  </div>
+                  <div className="setting-edit">
+                    <select
+                      id={select}
+                      className="field"
+                      value={level}
+                      aria-describedby={level === k.level ? undefined : `${select}-w`}
+                      onChange={(e) => setChosen({ ...chosen, [k.kind]: e.target.value as AutonomyLevel })}
+                    >
+                      {LEVEL_ORDER.map((l) => (
+                        <option key={l} value={l}>
+                          {LEVEL_TEXT[l]}
+                          {l === 'assistant_calls' ? ' (default)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {level === k.level ? null : (
+                      <ConfirmButton
+                        short="Change it"
+                        label={`Set ${KIND_TEXT[k.kind].toLowerCase()}`}
+                        variant="secondary"
+                        disabled={waiting !== null}
+                        run={(confirm) => set(k.kind, level, confirm)}
+                      />
+                    )}
+                  </div>
+                  {level === k.level ? null : (
+                    <p id={`${select}-w`} className="small muted">
+                      Now: <span data-value>{LEVEL_TEXT[k.level]}</span>. {what(level)}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </details>
       {view?.raises.map((r) => (
         <div key={r.kind} className="raise" data-raise={r.kind}>
           <p className="small">

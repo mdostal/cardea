@@ -11,6 +11,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
+import { useAsk } from '../meetings/useAsk';
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof OperationError ? error.message : fallback);
 
@@ -24,9 +25,11 @@ function outside(untrusted: Record<string, UntrustedValue>, path: string, value:
 }
 
 /** The linked account's characters with their stills; picking one imports it into the library. */
-export function AddFromFlayr() {
+/** `opened` shows the list at once, as right after a key was pasted (PANT-3536). */
+export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
   const { client } = useServices();
-  const [open, setOpen] = useState(false);
+  const { ask, sheet } = useAsk();
+  const [open, setOpen] = useState(opened);
   const [characters, setCharacters] = useState<{ id: string; name: UntrustedValue }[]>();
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
@@ -47,7 +50,7 @@ export function AddFromFlayr() {
         );
       },
       (error) => {
-        if (!controller.signal.aborted) setProblem(messageOf(error, 'Could not read the Flayr characters. Try again.'));
+        if (!controller.signal.aborted) setProblem(messageOf(error, 'Could not read the Flayr faces. Try again.'));
       },
     );
     return () => controller.abort();
@@ -58,10 +61,21 @@ export function AddFromFlayr() {
     setProblem(undefined);
     setImported(undefined);
     try {
-      const result = await client.call('character.import', { flayr: id });
+      const result = await client.call(
+        'character.import',
+        { flayr: id },
+        {
+          confirm: ask({
+            title: 'Import this face?',
+            detail: 'It joins the faces on this install. No assistant wears it yet.',
+            action: 'Import it',
+          }),
+        },
+      );
       if (result.kind === 'done') setImported(outside(result.untrusted, 'name', result.data.name));
     } catch (error) {
-      setProblem(messageOf(error, 'Could not import the character. Try again.'));
+      if (!(error instanceof OperationError && error.code === 'confirm_declined'))
+        setProblem(messageOf(error, 'Could not import the face. Try again.'));
     } finally {
       setBusy(undefined);
     }
@@ -76,24 +90,25 @@ export function AddFromFlayr() {
   return (
     <section className="stack" aria-label="Add from Flayr">
       <h3>Add from Flayr</h3>
-      {!characters && !problem && <p role="status">Loading Flayr characters…</p>}
-      {characters?.length === 0 && <p className="muted">This Flayr account has no characters yet.</p>}
+      {!characters && !problem && <p role="status">Loading Flayr faces…</p>}
+      {characters?.length === 0 && <p className="muted">This Flayr account has no faces yet.</p>}
       <ul className="character-grid">
         {characters?.map((one) => (
           <li className="character-card stack" key={one.id}>
             <FlayrStill id={one.id} name={one.name.text} />
-            <UntrustedText inline {...one.name} label="Flayr character" />
+            <UntrustedText inline {...one.name} label="Flayr face" />
             <Button disabled={busy !== undefined} onClick={() => void pick(one.id)}>
               {busy === one.id ? 'Importing…' : 'Import'}
             </Button>
           </li>
         ))}
       </ul>
+      {sheet}
       {problem && <p role="alert">{problem}</p>}
       {imported && (
         <p role="status">
-          Imported <UntrustedText inline {...imported} label="Imported character" /> into the library. No assistant
-          wears it until you give it one, which asks for approval.
+          Imported <UntrustedText inline {...imported} label="Imported face" /> into the library. No assistant wears it
+          until you give it one, which asks for approval.
         </p>
       )}
       <Button variant="secondary" disabled={busy !== undefined} onClick={() => setOpen(false)}>
@@ -104,7 +119,7 @@ export function AddFromFlayr() {
 }
 
 /** A Flayr character's hero picture, as the receptionist checked and sent it. */
-function FlayrStill({ id, name }: { id: string; name: string }) {
+export function FlayrStill({ id, name }: { id: string; name: string }) {
   const { client } = useServices();
   const [src, setSrc] = useState<string | null>();
   useEffect(() => {
@@ -145,7 +160,7 @@ export function RefreshFromFlayr({ id, name }: { id: string; name: string }) {
       if (result.kind === 'done')
         setChanges({ data: result.data, preview: outside(result.untrusted, 'preview', result.data.preview) });
     } catch (error) {
-      setProblem(messageOf(error, 'Could not read the character from Flayr. Try again.'));
+      setProblem(messageOf(error, 'Could not read the face from Flayr. Try again.'));
     } finally {
       setBusy(false);
     }

@@ -12,7 +12,7 @@ done_when: >-
   operator step, whoever sent it (D50; the daily and length limits stay, and `meetings.auto_join: listed` holds every
   invitation whose organiser is not on the trusted list for the operator's approval). It joins by dial-in first, then through a local browser bot, then through a hosted bot service, all three
   behind one meeting-join contract that is frozen after they pass one conformance suite. On joining it says the opening line
-  and joins under the name the operator wrote (D52; by default it says it is an AI assistant and why it is there, and
+  and joins under the name the operator wrote (D52; by default it says who it is and for whom, and
   asked sincerely whether it is a person it always says it is not), screens as on a call, forwards or takes a message, follows the recording rules, and
   leaves by fixed rules. Three calendar adapters (feed address, CalDAV, Google) pass one read-only suite (this epic wrote to no
   calendar; later work does: booking.create with Google invites, PANT-2718, and per-receptionist secondary calendars,

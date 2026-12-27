@@ -2,6 +2,77 @@
 
 The setup wizard offers Plivo (the default for new lines) and Twilio. Both use the same screening rules and configured forwarding targets.
 
+## Phone numbers
+
+**Phone numbers** in the main menu (under **More** on a phone) lists every number of the install: its label, the receptionist it reaches, the assistant who answers, the phone company, whether calls arrive and when somebody last called. Home shows a card for it while there is no number.
+
+**Get a number** takes three steps:
+
+1. **The phone company.** One that is connected already is offered again, and its keys are not asked for again. They stay on the server, inside this install. The first time, you type the keys.
+2. **The number.** Take one the account already has, or [choose a new one](#choosing-a-number). You see the price before you press **Buy**. If the connection drops while buying, look at the account's own numbers before you try again.
+3. **Who answers it.** Choose the receptionist, the assistant who answers, and a label for your own list. Where the receptionist mixes assistants, choose which of them take turns on this number; their weights stay as they are.
+
+One receptionist can have several numbers, and one number reaches exactly one receptionist. A receptionist for your team only is not offered, because anybody can call a phone number.
+
+On each number:
+
+- **Change who answers** changes the assistant or the label, or moves the number to another receptionist. After a move the new receptionist answers every call from then on. A move or a release is refused while the receptionist is on a call, so nobody is cut off; the terminal command runs outside the service and cannot see live calls.
+- **Call it now** says what to expect. It is there while calls arrive.
+- **Try again** is there when the phone company could not be told where to send the calls. It buys nothing.
+- **Let it go** stops Cardea answering. **The phone company keeps charging until you cancel the number there.** You can take the number back here while you still have it there.
+
+Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
+
+### Choosing a number
+
+Looking is free. The list opens near your company and says why. Cardea reads the area code of the public phone number you gave the receptionist, or else the town and state of its public address, or else shows the whole country. It uses only what is stored for the receptionist, never where your browser is. You can change every box.
+
+You can look by area code, town and state, digits or a word (HELLO is 43556 on the phone keys), and local or toll free. The page shows only what your phone company can search by:
+
+| Phone company | Area code | Town | State | Digits or a word | Toll free |
+|---|---|---|---|---|---|
+| Plivo | yes | yes | yes, US and Canada | yes | yes |
+| Twilio | US and Canada | yes | US and Canada | yes | yes |
+| Telnyx | yes | yes | US and Canada | yes | yes |
+| Bandwidth (US only) | yes | with its state | yes | 4 to 7 digits | yes |
+| Sinch | yes | no | no | yes | no |
+| SignalWire | US and Canada | US and Canada, with its state | US and Canada | yes | yes |
+
+A SIP trunk has no search: buy its numbers in the company's portal.
+
+Each row shows the number, its town and state, the monthly and one-off price, whether calls and texts work, and any address or papers the company demands. A company that does not say one of these gets no guess. The list has up to 20 numbers, the nearest first, and **Show more** adds the next ones. Plivo finds digits in the middle of a number only by going through its list, so a rare word can take several presses.
+
+When a place has none, Cardea asks the company about the area codes around it and offers those that have some. You can pick several numbers. Each is bought on its own, after you confirm its price. When somebody else took a number meanwhile, the page says so and shows the list again. Nothing was charged, and Cardea never buys another by itself.
+
+### What belongs to whom
+
+A number stays on the phone company account it was bought with, and that account belongs to the receptionist it was connected for. A move changes who answers, not the account. So:
+
+- One receptionist has one phone company account. To use a second company, connect it for another receptionist and move the number.
+- A receptionist whose account holds numbers that others answer cannot be removed until those numbers are let go.
+- Calls the receptionist makes itself, such as [dialling into a meeting](meetings.md#joining-by-phone), use its own account. A receptionist that only has numbers moved to it cannot make them.
+- Numbers on a SIP trunk are listed and assigned here, but bought and pointed at the trunk in the company's portal.
+
+Each number has a public address of its own (`/hooks/<route-id>/voice`), and the company's signature is checked with the keys of the account. Bandwidth and Sinch ring one address for all numbers of an account, so there Cardea finds the receptionist by the called number, after the check with that same account's keys. An install from before this page keeps its number and its address.
+
+### At the terminal, over the API and MCP
+
+```sh
+cardea numbers list
+cardea numbers assign +14155550100 studio --assistant ada --other bo --label Sales
+cardea numbers release +14155550100
+cardea numbers name-lookup +14155550100 on                 # the phone company bills each call
+cardea numbers search studio                                # near the company
+cardea numbers search studio --town Springfield --state IL
+cardea numbers search studio --area-code 217 --contains HELLO
+cardea numbers search studio --toll-free
+cardea numbers buy studio +14155550101
+```
+
+`numbers.search` is a read on the operator API and MCP with the same choices (`area_code`, `town`, `region`, `contains`, `toll_free`). Pass the `more` of an answer back, with the same question, for the next page. Towns are the phone company's own text, so they come in `untrusted`.
+
+`numbers.list`, `numbers.assign`, `numbers.release` and `numbers.name_lookup` are on the operator API and MCP too. There, `assign`, `release` and `name_lookup` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
+
 ## Plivo setup and acceptance
 
 1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
@@ -11,7 +82,7 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
 
-For dedicated lines, repeat setup for each receptionist with its own number. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
+For dedicated lines, give each receptionist its own number under **Phone numbers**, or repeat setup for each. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
 
 ### Who hears a Plivo call
 
@@ -52,7 +123,7 @@ Choose phone and then Bandwidth; the wizard pairs `numbers.bandwidth` with `chan
 
 1. The account step asks for the Bandwidth account ID, an API client ID and secret (OAuth2 client credentials with the Numbers and Voice roles), and the sub-account and location numbers are ordered into. It searches US numbers by area code, orders them into that location and binds them. You type the number back to confirm an order.
 2. Bandwidth does not publish its US number prices; they are quoted on request. The wizard says so and shows no price next to a number. Bidirectional streaming is $0.004 a minute.
-3. Binding creates or reuses one Voice-V2 application named Cardea and points the location at it, so every number in that location rings the same receptionist.
+3. Binding creates or reuses one Voice-V2 application named Cardea and points the location at it, so every number in that location rings one address. Cardea then finds the receptionist by the called number (see [Phone numbers](#phone-numbers)).
 4. The calls step asks for a Deepgram key. Bandwidth signs nothing, so Cardea sets HTTP Basic credentials on the application and on every verb it returns, and refuses any callback without them. The password is derived from the client secret, which the calls step copies from the account step. The media stream connects with a one-use call ticket as its password.
 
 The call is screened, forwarded and whispered just like a Plivo call. Audio is PCMU at 8 kHz. Bandwidth's stream has no playback marks, so Cardea times the audio it sends to know when a line has finished.
@@ -90,6 +161,29 @@ The name and reason are what the caller told the receptionist, cleaned of markup
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
 
+## Your assistant on a call you took
+
+When the operator takes a forwarded call, Cardea's inside assistant can sit in on it, the same way it sits in on a meeting ([meetings.md](meetings.md)): it listens and writes private notes for the operator only. It never speaks on the call, to the caller or to the operator.
+
+It is offered only on a carrier where a live call proved that Cardea keeps listening after it puts the call through. A carrier with no passing proof gets no assistant on its calls, whatever the setting says. Where each carrier stands:
+
+| Carrier | How it would listen | Built | Proven live |
+| --- | --- | --- | --- |
+| Twilio | `<Start><Transcription>` on the caller's call before the forward, both sides, lines posted to a signed address | yes | not yet (`companion-phone-twilio` in [live-checks.yaml](live-checks.yaml)) |
+| Plivo | a stream started before the forward (candidate, not checked against current documentation) | no | no |
+| Telnyx | TeXML transcription started before the forward (candidate) | no | no |
+
+So today the assistant sits in on no phone call. The running receptionist does not wire it in yet; that follows once a proof passes.
+
+When a carrier's proof has passed and the setting is on:
+
+- The caller hears, before the operator's phone rings: "An automated note-taker, *name*, will listen to this call and take private notes for the person you called." Only the assistant's name varies, read aloud and capped in length.
+- It needs the whisper (`whisperAccept`, above): the assistant starts hearing only once the operator presses 1, so nothing said while the phone rings, and nothing from a declined forward, reaches it.
+- Both sides are heard as "Caller:" and "Operator:" lines. Only final lines count. The notes go to the operator's private destination, like meeting notes.
+- When the call ends or the forward fails, the assistant stops.
+
+The setting `meetings.companion.phone_calls` (off by default, approval-required) turns it on. It also needs an inside assistant set up for meetings. The defaults are proposed in D131 and are not yet an operator decision.
+
 ## Existing numbers
 
 Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number> --from <your phone>` opens a three-minute test: call the old line from the phone you named (not from the old line itself). When the forward works, the call comes back to the receptionist, which says "Forwarding test received" and hangs up, and the line counts as forwarded; `cardea numbers existing list <slug>` shows the result. Cardea places no call for the test: its only outbound call is the meeting dial-in. Where the carrier reports the number that forwarded the call (`ForwardedFrom` on Twilio and Plivo), it must be the old line. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
@@ -105,6 +199,36 @@ A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at m
 ## Caller identity
 
 Every caller is a `claimed` contact unless the carrier itself reports that the calling number was verified at the highest level (`StirVerstat` = `TN-Validation-Passed-A`) on a signature-checked request; then the contact is `carrier_attested`. Many calls carry no such report, and those stay `claimed`. Memory is only kept for contacts above `claimed`.
+
+### Number check (PANT-3622)
+
+Each phone call also records what the phone network said of the caller's number. The live view and the call card show it as one of three lines, and `cardea calls list` gives it as `number_check`. Only a verified number is `carrier_attested`. A number that is not verified never unlocks memory, private facts, being put through as a known contact or a booking change by its number alone. Not verified alone never refuses a caller.
+
+| Carrier | Field read (signed callback only) | Number verified by the phone network (`verified`) | Number not verified: it could be spoofed (`not_verified`) | Could not be checked (`unchecked`) |
+| --- | --- | --- | --- | --- |
+| Twilio | `StirVerstat` | `TN-Validation-Passed-A` | every other documented value: partial attestation (B, C), failures, `No-TN-Validation`, diverted or passed-through calls | absent, or a value Cardea does not know |
+| Plivo | `StirVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
+| SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
+
+A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
+
+### Listed name (CNAM, PANT-3641)
+
+The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.
+
+The name is outside text from a carrier database. Anyone can register any name, so it is never proof of who is calling:
+
+- It shows to you as "listed as", marked as carrier text: in the live view, on the call card and as `listed_as` in `cardea calls list` and `cardea calls show`. Over the API and MCP it is in `untrusted` and needs `read_sensitive`.
+- It unlocks nothing. Assurance, memory, private facts, putting a caller through and bookings never depend on it.
+- It never reaches the conversation, so the receptionist cannot say it or act on it. A test sends a hostile name through a call and checks that it is in no model request and no spoken line.
+
+| Carrier | Switch on the number | Field read (signed callback only) |
+| --- | --- | --- |
+| Plivo | `cnam_lookup` = `enabled` / `disabled` (Update an Account Phone Number) | `cnam_lookup_result` |
+| Twilio | `VoiceCallerIdLookup` on the incoming phone number | `CallerName` |
+| SignalWire, Telnyx, Bandwidth, Sinch, SIP trunk | none: turning it on is refused | none |
+
+The name is kept on one line and capped at 40 characters. A value that is only the number, or a placeholder such as `UNKNOWN`, is dropped. A forged or unsigned callback is refused before anything in it is read.
 
 ## Turn limits and model cost
 

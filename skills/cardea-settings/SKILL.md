@@ -45,7 +45,8 @@ Knowledge that stays private to the receptionist's operator:
 | The person wants | Ask for it with |
 |---|---|
 | Callers hear a fact | `knowledge.add` with `public` true |
-| Many facts from their web page | `knowledge.draft`, then `knowledge.approve` with the draft's id |
+| Facts from their website | `knowledge.site.read`, then `knowledge.facts.list` until reading ends; show the person each fact, `knowledge.facts.choose`, then `knowledge.facts.share` with the `list` it names |
+| Many facts from one page or file | `knowledge.draft`, then `knowledge.approve` with the draft's id |
 | It answers questions from its knowledge | `settings.set` with `level` as `responding`, then `response_rules.may_respond` as `true` |
 | What it offers, and its purpose | `settings.set` with `persona.offers.add` or `persona.purpose` |
 | More or less small talk | `settings.set` with `chattiness` |

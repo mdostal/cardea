@@ -33,7 +33,7 @@ async function advance(ms: number) {
 }
 
 const rows = () => screen.queryAllByRole('listitem').filter((item) => item.dataset.approvalId);
-const badge = () => screen.queryByTestId('approvals-badge');
+const badge = () => screen.queryByTestId('waiting-badge');
 
 afterEach(() => {
   vi.useRealTimers();
@@ -115,7 +115,7 @@ describe('UI.81 approvals list', () => {
     renderApp({ path: '/live', services: fakeServices({ client: fake.client }) });
     await settle();
     const link = screen.getByRole('link', { name: /^Home/ });
-    expect(within(link).getByTestId('approvals-badge').textContent).toContain('1');
+    expect(within(link).getByTestId('waiting-badge').textContent).toContain('1');
   });
 });
 
@@ -184,5 +184,74 @@ describe('UI.85 outside text in a summary', () => {
     expect(within(block).getByText('Described change')).toBeTruthy();
     expect(row.querySelector('img, b, script')).toBeNull();
     expect((window as unknown as { hit?: number }).hit).toBeUndefined();
+  });
+});
+
+describe('PANT-3542 approve together and Ran out', () => {
+  it('approves the ticked requests of one helper in one go and asks again for one that ran out', async () => {
+    const user = userEvent.setup();
+    const asked = (id: string, summary: string): PendingApprovalEntry => ({
+      id,
+      summary,
+      surface: 'api',
+      expires_at: new Date(Date.now() + 20 * 60 * 60_000).toISOString(),
+      operation: 'settings.set',
+      asked_by: 'token:tok_helper',
+    });
+    const fake = createFakeClient({
+      ...defaultHandlers(),
+      'approvals.list': () => ({
+        kind: 'done',
+        data: {
+          approvals: [asked('apr-0011', 'Change the display name'), asked('apr-0012', 'Change the opening line')],
+        },
+        untrusted: {},
+      }),
+      'approvals.ran_out': () => ({
+        kind: 'done',
+        data: {
+          approvals: [
+            {
+              id: 'apr-0010',
+              operation: 'settings.set',
+              summary: 'Change the recording default',
+              surface: 'mcp',
+              asked_by: 'mcp:tok_other',
+              ran_out_at: new Date(Date.now() - 60 * 60_000).toISOString(),
+              kept_until: new Date(Date.now() + 29 * 24 * 60 * 60_000).toISOString(),
+            },
+          ],
+        },
+        untrusted: {},
+      }),
+    });
+    const approveAll = vi.fn(async (ids: readonly string[]) => ({
+      approved: ids.length,
+      results: ids.map((id) => ({ id, ok: true })),
+    }));
+    const askAgain = vi.fn(async () => ({
+      asked_again: true as const,
+      id: 'apr-0013',
+      summary: 'Change the recording default',
+      expires_at: new Date().toISOString(),
+    }));
+    renderApp({
+      path: '/approvals',
+      services: fakeServices({ client: fake.client, person: { approveAll, askAgain } }),
+    });
+
+    const together = (await screen.findByText(/Asked by the helper with API token tok_helper/)).closest('form');
+    expect(together).toBeTruthy();
+    const boxes = within(together as HTMLElement).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) await user.click(box);
+    await user.click(within(together as HTMLElement).getByRole('button', { name: 'Approve 2 ticked' }));
+    expect(approveAll).toHaveBeenCalledWith(['apr-0011', 'apr-0012']);
+    expect(await within(together as HTMLElement).findByText(/Approved 2/)).toBeTruthy();
+
+    expect(screen.getByRole('heading', { level: 2, name: /Ran out/ }).textContent).toContain('(1)');
+    await user.click(screen.getByRole('button', { name: 'Ask again: settings.set' }));
+    expect(askAgain).toHaveBeenCalledWith('apr-0010');
+    expect(await screen.findByText(/Asked again/)).toBeTruthy();
   });
 });

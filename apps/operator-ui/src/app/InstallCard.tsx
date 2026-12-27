@@ -40,29 +40,36 @@ export function InstallCard() {
 
   return (
     <section className="card install-card" aria-labelledby="install-card-title" data-device={device}>
-      <h2 id="install-card-title">Add the Cardea app</h2>
-      {secure ? (
-        <>
-          <p>Cardea opens in a window of its own, straight from this install. No app store is involved.</p>
-          <p>{STEPS[device]}</p>
-          {phone ? null : (
-            <p className="small muted">
-              On a phone, open Cardea at the https address you set up for this install, then add it to the home screen.
-            </p>
-          )}
-        </>
-      ) : (
-        <p>
-          {phone
-            ? 'Installing on a phone needs an https address of your own in front of the operator listener.'
-            : 'Installing needs a secure address: open Cardea at 127.0.0.1 or localhost on this computer.'}{' '}
-          Everything else works as it is.
+      <details>
+        <summary>
+          <h2 id="install-card-title">Add the Cardea app</h2>
+        </summary>
+        {secure ? (
+          <>
+            <p>Cardea opens in a window of its own, straight from this install. No app store is involved.</p>
+            <p>{STEPS[device]}</p>
+            {phone ? null : (
+              <p className="small muted">
+                On a phone, open Cardea at the https address you set up for this install, then add it to the home
+                screen.
+              </p>
+            )}
+          </>
+        ) : (
+          <p>
+            {phone
+              ? 'Installing on a phone needs an https address of your own in front of the operator listener.'
+              : 'Installing needs a secure address: open Cardea at 127.0.0.1 or localhost on this computer.'}{' '}
+            Everything else works as it is.
+          </p>
+        )}
+        <p className="small">
+          <Link href={INSTALL_PATH}>All the steps</Link>
         </p>
-      )}
+      </details>
       <div className="actions">
         {secure && offer ? <Button onClick={() => install(offer)}>Add the Cardea app</Button> : null}
-        <Link href={INSTALL_PATH}>All the steps</Link>
-        <Button variant="secondary" onClick={notNow}>
+        <Button variant="quiet" onClick={notNow}>
           Not now
         </Button>
       </div>

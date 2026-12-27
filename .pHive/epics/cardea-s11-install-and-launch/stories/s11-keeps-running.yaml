@@ -1,0 +1,14 @@
+id: s11-keeps-running
+epic: cardea-s11-install-and-launch
+title: "Cardea keeps running after the install window is closed"
+status: done
+ticket: PANT-3604
+proof:
+- apps/receptionist/test/cli/setup-browser.test.ts
+description: |
+  After an install Cardea ran in the installer's own window and stopped with it. On Linux the installer now runs it as
+  the user service of `cardea where service install`. On macOS a launchd agent does it (PANT-3605).
+acceptance_criteria:
+- "On a machine without a Cardea service the installer adds one, waits until it answers and opens the page (setup-browser.test.ts)."
+- "A service that is already there, of whatever home, is never changed (setup-browser.test.ts)."
+- "When the service cannot be added or does not come up, it is taken away and Cardea runs in the window (setup-browser.test.ts)."

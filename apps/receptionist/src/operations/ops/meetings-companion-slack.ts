@@ -28,6 +28,7 @@ import {
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 /** The name the code is typed under at the terminal. */
 export const NOTE_CODE_FIELD = 'CODE';
@@ -57,6 +58,9 @@ const setOutput = z.strictObject({
   next: z.string(),
 });
 
+const setText = ({ slug }: z.infer<typeof setInput>): string =>
+  `Send a code to that Slack direct message. Once you type it back, the private meeting notes of ${slug} go there.`;
+
 /** Names the Slack DM private notes go to and sends the code to it. */
 export const meetingsCompanionSlackSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'meetings.companion.slack.set',
@@ -71,10 +75,10 @@ export const meetingsCompanionSlackSetOperation: Operation<typeof setInput, type
   mutates: true,
   // A channel or a group is refused before a person is asked to approve sending anything (PANT-3505).
   refuse: ({ destination }) => destinationRefusal(destination)?.reason,
+  approvalSummary: byName(setText),
   confirm: {
     required: () => true,
-    describe: ({ slug }) =>
-      `Send a code to that Slack direct message so ${slug}'s private meeting notes can go there once you type it back.`,
+    describe: setText,
     scriptable: false,
   },
   async handler(ctx, { slug, destination }) {
@@ -107,6 +111,10 @@ export const meetingsCompanionSlackVerifyOperation: Operation<typeof slugInput, 
   terminalSecrets: () => [
     { name: NOTE_CODE_FIELD, label: 'The six-digit code Cardea sent to the Slack direct message', required: true },
   ],
+  approvalSummary: byName(
+    ({ slug }: z.infer<typeof slugInput>) =>
+      `Send the private meeting notes of ${slug} to your Slack direct message, once you type the code from it.`,
+  ),
   async handler(ctx, { slug }) {
     const code = ctx.secrets?.get(NOTE_CODE_FIELD)?.reveal();
     if (code === undefined || code === '') {

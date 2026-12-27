@@ -31,6 +31,7 @@ import { newOpaqueId } from '../log/audit.js';
 import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
+import { holdNumbers } from '../settings/standing.js';
 import { listMigrations, migrate } from '../store/migrate.js';
 import {
   openReceptionistStore,
@@ -378,6 +379,7 @@ export async function restoreReceptionist(
     let published: string | undefined;
     let renamed = false;
     let registered = false;
+    let held = false;
     try {
       const dstDb = join(workDirCheck.dir, RECEPTIONIST_DB);
       copyFileSync(srcDb, dstDb);
@@ -408,6 +410,7 @@ export async function restoreReceptionist(
         const instanceId = recovery?.instanceId ?? sys.instanceId;
         const original = manifest.installMemory && !input.asSlug ? await originalDeskId(store, instanceId) : undefined;
         const newReceptionistId = original ?? newOpaqueId();
+        const knownHere = (await sys.listSystemAudit()).some((row) => row.receptionistId === newReceptionistId);
         await store.transaction(async (tx) => {
           await tx.run(
             "insert into meta (key, value) values ('receptionist_id', ?) on conflict (key) do update set value = excluded.value",
@@ -441,6 +444,11 @@ export async function restoreReceptionist(
         });
         registered = true;
         await sys.setReceptionistState(newReceptionistId, 'blocked', RESTORED_PENDING_DOCTOR);
+        // Where the copy came from may still answer its number (PANT-2886); one removed here before cannot.
+        if (!knownHere && (await hasNumber(store))) {
+          held = true;
+          await holdNumbers(sys, newReceptionistId, input.via);
+        }
       } finally {
         await store.close();
       }
@@ -450,7 +458,9 @@ export async function restoreReceptionist(
         slug,
         state: 'blocked',
         requiredSecrets: manifest.requiredSecrets,
-        next: `cardea doctor`,
+        next: held
+          ? 'cardea doctor; then, once no other copy answers its phone number, cardea where answer'
+          : 'cardea doctor',
       };
     } catch (error) {
       if (!registered && published) rmSync(published, { force: true });
@@ -460,6 +470,14 @@ export async function restoreReceptionist(
   } finally {
     await sys.close();
   }
+}
+
+/** Whether a restored receptionist holds a phone number. */
+async function hasNumber(store: Parameters<typeof readSettings>[0]): Promise<boolean> {
+  const { adapters } = (await readSettings(store)).document;
+  const numbers = adapters.numbers?.settings as { e164?: unknown } | undefined;
+  const channel = adapters.channel?.settings as { numberE164?: unknown } | undefined;
+  return Boolean(numbers?.e164 ?? channel?.numberE164);
 }
 
 /** Copies the library character a receptionist's own assistant wears into `<backup>/character/`. */

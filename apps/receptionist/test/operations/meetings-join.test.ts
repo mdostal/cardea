@@ -40,7 +40,7 @@ describe('meetings.join (J3.36)', () => {
     expect(asked.body.error.message).toContain('by a Zoom link');
     expect(JSON.stringify(asked.body)).not.toContain(MARKER);
     const call = await service.call('meetings.join', { slug: SLUG, way_in: `${NUMBER},,${DIGITS}` });
-    expect(call.body.error.message).toContain(`by the number ${NUMBER}. It says it is an AI assistant. Calling`);
+    expect(call.body.error.message).toContain(`by the number ${NUMBER}. It never claims to be a person. Calling`);
     expect(JSON.stringify(call.body)).not.toContain(DIGITS);
     expect(h.link.joinCalls + h.dial.joinCalls).toBe(0);
 

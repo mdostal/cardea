@@ -64,8 +64,8 @@ describe('acceptance:agent (PANT-3396)', () => {
   it('an MCP client takes an empty home to a finished test talk, and a person approves and types the key', async () => {
     const model = track(
       await responsesModelServer(MODEL_KEY, [
-        { say: 'Hello Riley. What is the call about?', action: null, facts: { name: 'Riley Sample' }, pitch: false },
-        { say: 'That sounds like a good fit.', action: null, facts: { reason: 'a design project' }, pitch: false },
+        { say: 'Hello Riley. What is the call about?', action: null, facts: { name: 'Riley Sample' }, brings: 'work' },
+        { say: 'That sounds like a good fit.', action: null, facts: { reason: 'a design project' }, brings: 'work' },
       ]),
     );
     const root = scratchDir('cardea-agent-');
@@ -195,7 +195,7 @@ describe('acceptance:agent (PANT-3396)', () => {
     ]);
     expect(approved.code, approved.screen).toBe(0);
     // The person read what they approved, with the answer that made it wait for them.
-    expect(approved.screen).toContain('Createthereceptionist"ExampleStudio"(studio)');
+    expect(approved.screen).toContain('CreateEmilyforExampleStudio');
     expect(approved.screen).toContain('"Emily"isdescribedas"Warmandalittledry"');
 
     // 5. The receptionist exists and lacks its key: a person types it, at the masked prompt.

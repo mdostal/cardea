@@ -8,6 +8,7 @@ import {
   updateCheckOperation,
   updateMigrateOperation,
   updateModeOperation,
+  updatePendingOperation,
   updateQuietOperation,
   updateSourceOperation,
   updateWindowOperation,
@@ -37,6 +38,7 @@ export function registerCommands(program: Command): void {
     arguments: [{ name: 'source', field: 'source', description: 'github:<owner>/<repo> or folder:<absolute path>' }],
   });
   registerOperationCommand(update, updateQuietOperation, { name: 'quiet' });
+  registerOperationCommand(update, updatePendingOperation, { name: 'pending' });
   registerOperationCommand(update, updateMigrateOperation, { name: 'migrate' });
   registerOperationCommand(update, updateAutoOperation, { name: 'auto' });
 }

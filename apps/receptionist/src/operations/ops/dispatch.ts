@@ -48,6 +48,7 @@ import { dispatchSettings } from '../dispatch-settings.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, connectionName } from './plain-words.js';
 import { limitField } from './records.js';
 
 function withEngine<T>(
@@ -137,6 +138,20 @@ const submitOutput = z.strictObject({
   next: z.string(),
 });
 
+const peopleOf = (list: z.infer<typeof dispatchList>) =>
+  `${list.people.length} ${list.people.length === 1 ? 'person' : 'people'}`;
+
+/** What proves this is the list that was read: the hash of all of it for calls, of the wording for drafts. */
+const listCode = (list: z.infer<typeof dispatchList>): string =>
+  list.channel === 'call'
+    ? `List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
+    : `Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`;
+
+const submitText = ({ slug, list }: z.infer<typeof submitInput>): string =>
+  list.channel === 'call'
+    ? `Let ${slug} call ${peopleOf(list)} from ${list.source}. Each call is paid, and calling starts as soon as Cardea runs.`
+    : `Have ${slug} write to ${peopleOf(list)} from ${list.source}, ${list.channel === 'email' ? 'by email' : `on ${list.channel === 'linkedin' ? 'LinkedIn' : list.channel}`}${list.connection === undefined ? '' : ` through ${connectionName(list.connection)}`}. Each message waits for your approval first; nothing is sent now.`;
+
 export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submitOutput> = {
   name: 'dispatch.submit',
   description:
@@ -148,14 +163,12 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(submitText),
+  approvalDetails: ({ list }) => [listCode(list)],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, list }) =>
-      list.channel === 'call'
-        ? `Authorize paid Plivo calls from ${slug} to ${list.people.length} people from ${list.source} as soon as the service runs. List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
-        : `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
-          `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
+    describe: (input) => `${submitText(input)} ${listCode(input.list)}`,
   },
   async handler(ctx, { slug, list }) {
     return withEngine(ctx, slug, async (engine) => {
@@ -609,6 +622,9 @@ const setHookInput = z.strictObject({
 });
 const setHookOutput = z.strictObject({ url: z.string(), next: z.string() });
 
+const webhookText = ({ slug, url }: z.infer<typeof setHookInput>): string =>
+  `Tell ${new URL(url).origin} what becomes of everyone ${slug} writes to or calls (who replied, booked, opted out, and notes). Each message is signed with a new secret you are shown once.`;
+
 export const dispatchWebhookSetOperation: Operation<typeof setHookInput, typeof setHookOutput> = {
   name: 'dispatch.webhook.set',
   description:
@@ -620,11 +636,11 @@ export const dispatchWebhookSetOperation: Operation<typeof setHookInput, typeof 
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(webhookText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, url }) =>
-      `Send every outcome of ${slug}'s dispatches (who replied, booked, opted out, and notes) to ${new URL(url).origin}, signed with a new secret you will be shown once.`,
+    describe: webhookText,
   },
   async handler(ctx, { slug, url }) {
     const file = await openReceptionistFile(ctx.home, slug);

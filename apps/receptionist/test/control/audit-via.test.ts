@@ -88,7 +88,7 @@ const SETUP_CHAT = {
   state: 'open',
   waiting: false,
   lines: [],
-  draft: { company: null, assistants: [], roles: [] },
+  draft: { company: null, assistants: [], roles: [], later: [] },
   missing: ['an assistant'],
   ready: false,
   model: { ready: false, provider: null, name: null, command: 'cardea setup model', problem: null },
@@ -128,6 +128,16 @@ function suggestionAnswer(state: string, assigned: 'assistant' | null) {
     meetings: [],
   };
 }
+
+const PUBLIC_ADDRESS = {
+  url: null,
+  wanted: 'https://calls.example.org',
+  state: 'dns_missing',
+  records: [],
+  found: [],
+  certificates: true,
+  lines: [],
+};
 
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
@@ -281,6 +291,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       offer: { items: [], book: 'cardea meetings test-call studio' },
       next: 'cardea meetings test-call studio',
     },
+  },
+  'intake.note': {
+    input: { slug: 'studio', name: 'first-interview', item: 'business', value: 'A bicycle repair shop' },
+    output: { item: 'business', about: null, written: true },
   },
   'intake.remove': {
     input: { slug: 'studio', name: 'first-interview' },
@@ -476,6 +490,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'try.end': {
     input: { session_id: 'try-1' },
     output: { session_id: 'try-1', to_keep: [] },
+  },
+  'rules.try': {
+    input: { slug: 'studio', scenario: 'pushy_seller' },
+    output: {
+      scenario: 'pushy_seller',
+      words: 'A seller who pushes for a yes.',
+      opening_line: 'Hello.',
+      turns: [{ caller: 'Can we sign today?', replies: ['Could you send a one-page summary?'] }],
+      outcome: null,
+    },
   },
   'ui.sessions.revoke': {
     input: { id: 'ui_0123456789abcdef' },
@@ -817,6 +841,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
       sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },
       one_pager_left_out: null,
+      filed_with: null,
     },
   },
   'contacts.forget': {
@@ -1435,6 +1460,98 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea knowledge approve studio 0123456789abcdef',
     },
   },
+  'knowledge.publish': {
+    input: {
+      review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
+    },
+    output: { added: 1 },
+  },
+  'knowledge.site.read': {
+    input: { slug: 'studio', address: 'https://www.example.com' },
+    output: {
+      receptionist: 'studio',
+      state: 'reading',
+      reason: null,
+      pages: 0,
+      open: 0,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.site.stop': { input: { slug: 'studio' }, output: { receptionist: 'studio', stopping: true } },
+  'knowledge.facts.text': {
+    input: { slug: 'studio', from: { text: 'Prices' } },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.talk': {
+    input: { slug: 'studio', interview: 'gaps-ph-1' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.add': {
+    input: { slug: 'studio', title: 'Parking', body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.edit': {
+    input: { slug: 'studio', id: 1, body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.look.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: { receptionist: 'studio', kept: 1, next: 'cardea knowledge facts list studio' },
+  },
+  'knowledge.facts.share': {
+    input: { slug: 'studio', list: '0123456789abcdef', answering: true },
+    output: {
+      receptionist: 'studio',
+      shared: 1,
+      rules: 0,
+      receptionists: [{ slug: 'studio', answering: true }],
+      next: 'cardea knowledge public studio',
+    },
+  },
   'knowledge.approve': {
     input: { slug: 'studio', draft: '0123456789abcdef' },
     output: {
@@ -1523,6 +1640,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       name: 'Doorway',
       adapter: 'default',
       source: 'default',
+      credit: null,
       fallbacks: [],
       next: 'cardea character show studio',
     },
@@ -1685,6 +1803,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'receptionist.rename': {
+    input: { slug: 'studio', name: 'Desk' },
+    output: { slug: 'studio', name: 'Desk', named: true },
+  },
   'assistants.face': {
     input: { assistant: 'front', face: 'picture' },
     output: {
@@ -1693,8 +1815,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       face_drawn: 'picture',
       faces: [
         { face: 'picture', available: true, reason: null },
-        { face: '2d', available: false, reason: 'the character has no layered 2D art' },
-        { face: '3d', available: false, reason: 'the character has no 3D model' },
+        { face: '2d', available: false, reason: 'the face has no layered 2D art' },
+        { face: '3d', available: false, reason: 'the face has no 3D model' },
       ],
     },
   },
@@ -1714,6 +1836,15 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
       warning: null,
     },
+  },
+  'numbers.assign': {
+    input: { number: '+14155550100', receptionist: 'studio' },
+    output: { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] },
+  },
+  'numbers.release': { input: { number: '+14155550100' }, output: { number: '+14155550100', note: 'ok' } },
+  'numbers.name_lookup': {
+    input: { number: '+14155550100', state: 'on' },
+    output: { number: '+14155550100', name_lookup: true, note: 'ok' },
   },
   'numbers.assistant': {
     input: { slug: 'studio', assistant: 'front' },
@@ -1871,6 +2002,17 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { from: 'incoming/studio' },
     output: { receptionist: 'studio', created: [], required_secrets: [], next: 'cardea doctor' },
   },
+  'where.pack': {
+    input: { to: 'backups' },
+    output: { folder: 'backups/cardea-install', receptionists: [], left: [], keys: [], moved: true, lines: [] },
+  },
+  'where.unpack': {
+    input: { from: 'backups/cardea-install' },
+    output: { receptionists: ['studio'], keys: [], answers: true, set_aside: null, lines: [] },
+  },
+  'where.answer': { input: {}, output: { changed: true, lines: [] } },
+  'public_address.set': { input: { address: 'calls.example.org' }, output: PUBLIC_ADDRESS },
+  'public_address.check': { input: {}, output: PUBLIC_ADDRESS },
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {
     input: { mode: 'notify' },
@@ -1926,6 +2068,24 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'screen.note.delete': {
     input: { slug: 'studio', id: 'meeting-1', note: 'note_1' },
     output: { id: 'note_1', deleted: true, live: false },
+  },
+  'screen.lookup': {
+    input: { slug: 'studio', id: 'meeting-1', host: 'acme.example' },
+    output: {
+      lookup: {
+        id: 'l1-1',
+        state: 'refused',
+        reason: 'not_in_call',
+        candidate: null,
+        host: 'acme.example',
+        description: null,
+        at: '2026-12-24T10:00:00.000Z',
+      },
+    },
+  },
+  'screen.ask': {
+    input: { slug: 'studio', id: 'meeting-1', question: 'timeline?' },
+    output: { ask_id: 'a1', state: 'thinking', answer: null, lines: [], entries: [] },
   },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },

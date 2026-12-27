@@ -47,20 +47,23 @@ import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
-import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import { livekitRuntimeDescriptor, speechKeyOf } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { readFace } from '../assistants/store.js';
+import { triedVoice } from '../assistants/tried.js';
+import { homepageReader } from '../booking/brief.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import type { CharacterVoice } from '../character/format.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
-import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import {
@@ -73,6 +76,7 @@ import {
   withCharacterVoice,
   writeMeetingBotEnvFile,
 } from '../character/voice.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import type { Crm } from '../contracts/crm.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { NotesSource } from '../contracts/notes-source.js';
@@ -107,6 +111,7 @@ import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
@@ -119,25 +124,29 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
+import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
-import { createPhoneSetup } from '../phone/setup.js';
+import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { createPublicAddress } from '../public-address/service.js';
+import { certificateGate } from '../public-address/tls-gate.js';
 import { type PushService, startPushService } from '../push/service.js';
 import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
+import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
+import { publicAddressStore } from '../settings/public-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
-import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -145,12 +154,15 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { heldNumbers, movedAway } from '../settings/standing.js';
 import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
+import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
 import { localShell } from '../where/host.js';
 import { selfRestart } from '../where/self-restart.js';
@@ -175,6 +187,7 @@ import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
+import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -200,6 +213,7 @@ import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
+import { lookupOf } from './lookup.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
@@ -215,6 +229,7 @@ import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
+import { loadSignUpChoice } from './sign-up-choice.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { chromeWarnings } from './start-warnings.js';
 import { receptionistStatus } from './status.js';
@@ -223,23 +238,31 @@ import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import {
   openStoredVoice,
+  storedPairSpeech,
   storedVoiceHeardBy,
   storedVoiceHook,
+  storedVoiceSettings,
   type VoiceOptions,
   voiceMissing,
 } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
+import { talkVoiceRoute } from './talk-route.js';
+import { readThinking } from './thinking.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
-import { openAccountVoices, openSampleSpeaker } from './voice-sample.js';
+import { resolveVoicePorts } from './voice-ports.js';
+import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
 export interface StartServiceOptions {
   /** The instance home; it must already hold an instance (`cardea init`). */
   home: HomePath;
-  /** Where `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT` and `CARDEA_PUBLIC_HOST` are read from. */
+  /**
+   * Where `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT`, `CARDEA_PUBLIC_HOST` and the voice ports
+   * (`CARDEA_VOICE_PORT_BASE`, `CARDEA_VOICE_LINK_PORT`) are read from.
+   */
   env?: Env;
   logger?: Logger;
   /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
@@ -261,16 +284,25 @@ export interface StartServiceOptions {
   pushFetch?: typeof fetch;
   /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
   keyCheckFetch?: typeof fetch;
+  /** Test seam: how the default lookup reads a homepage (s24-research), in place of the network: the fake fetcher. */
+  lookupGet?: typeof publicGet;
   /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
   /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
   talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
+  /**
+   * Restarts this process on the program scripts/install put in its place; given, the service watches for
+   * one and calls it once nothing is live (PANT-3605). Only the process owner (`cardea start`) gives it.
+   */
+  restartForUpdate?: () => Promise<void>;
 }
 
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
 export interface TalkVoiceSeam {
   ready: readonly string[];
-  leg(slug: string): TalkLeg | undefined;
+  leg(slug: string, trying?: TriedAssistant): TalkLeg | undefined;
+  /** The pair's speech-to-text alone, for speaking into a text box (PANT-3517). */
+  listening?(slug: string): Promise<StreamingStt | undefined>;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -288,6 +320,8 @@ export interface StartedService {
   readonly listeners: Listeners;
   /** The process's conversation event bus and live journal; the event stream follows them. */
   readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
+  /** The call screen's room on that bus (s24-rehearsal drives its steps with stand-in models). */
+  readonly screen: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
   /** Every ready receptionist's connected text channels as they stand now. */
   channels(): { slug: string; channels: ConnectedChannelView[] }[];
   close(): Promise<void>;
@@ -332,9 +366,33 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
     sellers: {
       signs: settings.signs,
       keepLimit: settings.keep_limit,
+      handling: settings.handling,
       ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
     },
   };
+}
+
+/** A call to one number: the account that holds it brings the channel and its keys, the target everything else. */
+interface RoutedLine {
+  account: Slug;
+  target: Slug;
+  channel: string;
+  number: string;
+  route: string;
+}
+/** Per open home: the numbers that ring somebody other than by their account's own settings, by scope id. */
+const routesByRuntime = new WeakMap<HomeRuntime, Map<string, RoutedLine>>();
+
+/** Points the numbers of the install at its public address: all of them, or those the phone company did not take yet. */
+async function repointNumbers(home: HomePath, phone: PhoneSetup, which: 'all' | 'unconnected') {
+  let connected = 0;
+  let refused = 0;
+  for (const line of await lines(home)) {
+    if (which === 'unconnected' && line.bound === 1) continue;
+    if (await phone.point(home, line.number)) connected += 1;
+    else refused += 1;
+  }
+  return { connected, refused };
 }
 
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
@@ -360,6 +418,7 @@ export function instanceServices(
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
+    facts: async (home, slug) => (await publicKnowledge(home, slug)).list(),
     open: mechanism.open,
     async patchAdapter(home, { slug, capability, patch }, by) {
       const chooser = createSettingsChooser(home);
@@ -386,7 +445,22 @@ export function instanceServices(
     },
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
-  const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  const where = createWhereServices({
+    open: mechanism.open,
+    adapters: mechanism.registry,
+    env,
+    version,
+    install: {
+      holdsKey: (home, key) => secretHeld(home, env, key),
+      repoint: (home) => repointNumbers(home, phone, 'all'),
+    },
+  });
+  // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
+  const publicAddress = createPublicAddress({
+    store: publicAddressStore,
+    server: () => where.server(),
+    repoint: (home, which) => repointNumbers(home, phone, which),
+  });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
   const update = createUpdateServices({ version, env });
   // The trusted https address a phone reaches the operator listener on (D92).
@@ -417,6 +491,7 @@ export function instanceServices(
     where,
     update,
     operatorAddress,
+    publicAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -432,17 +507,31 @@ export function instanceServices(
     },
     phoneNumbers: {
       search: (home, slug, query) => phone.search(home, slug, query),
-      buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
+      async buy(home, slug, wanted, by) {
+        const { e164 } = await phone.line(home, slug);
+        if (e164 === undefined || e164 === wanted.e164) return phone.buy(home, slug, wanted, by);
+        const known = await byNumber(home, wanted.e164);
+        if (known?.target === slug) return { e164: wanted.e164, how: 'kept' };
+        const offer = await phone.offer(home, slug, wanted.country, wanted.e164);
+        const { how } = await phone.additional(home, slug, wanted.e164, offer);
+        const price = how === 'bought' ? offer?.monthlyPrice : undefined;
+        return { e164: wanted.e164, how, ...(price === undefined ? {} : { monthlyPrice: { ...price } }) };
+      },
       bind: (home, slug) => phone.bind(home, slug),
+      nameLookup: (home, e164, on) => phone.nameLookup(home, e164, on),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
+    chooseBooking: (home, request) => setup.settingsWizard(home, request),
     phoneLine: {
+      additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
+      point: (home, e164) => phone.point(home, e164),
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
+      offer: (home, slug, country, e164) => phone.offer(home, slug, country, e164),
       line: (home, slug) => phone.line(home, slug),
       finish: (home, slug, by, intent) => phone.finish(home, slug, by, intent),
       ...selfRestart(localShell(env)),
@@ -479,6 +568,7 @@ export function instanceServices(
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     speechVoices: (home, slug, adapterId) => openAccountVoices(mechanism, home, slug, adapterId),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    thinking: (home, slug) => readThinking(mechanism, home, slug),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
@@ -636,8 +726,12 @@ export function routedAdapters(registry: Registry): RoutedAdapter[] {
 export async function startService(opts: StartServiceOptions): Promise<StartedService> {
   const { home } = opts;
   if (!isInitialised(home)) throw new Error(notInitialised(home));
+  // The setup guides the browser shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+  await loadSignUpChoice(home);
   const env = opts.env ?? process.env;
   const requested = opts.config ?? resolveListenConfig(env);
+  // Refused here, before anything listens, like a bad listener port; the voice hook uses them later.
+  const voicePorts = resolveVoicePorts(env);
   const logger = opts.logger ?? createLogger();
   const mechanism = opts.mechanism ?? createAdapterMechanism({ env, logger });
 
@@ -690,6 +784,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // The push service starts further down; a call only asks for a handover once it is running.
   let pushing: PushService | undefined;
   let noteDelivery: NoteDelivery | undefined;
+  // The call screen's default lookup reads homepages through the network, or the fake fetcher a test hands in.
+  const lookupCompany = opts.lookupGet === undefined ? undefined : homepageReader(opts.lookupGet);
   const live = createLiveSide({
     bus,
     journal,
@@ -720,14 +816,37 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           registry: mechanism.registry,
           settings: mechanism.stored,
           live,
+          openVoice: (slug, voice) => openTalkVoice(mechanism, home, slug, voice),
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
           ...opts.talkGoogle,
         });
+  // Which of the two holds a conversation, so the voice chosen for the assistant is the one heard (PANT-3532).
+  const voiceRoute = (slug: Slug, voice?: CharacterVoice) =>
+    talkVoiceRoute(
+      {
+        pairRuns: (one) => voiceReady.has(one),
+        pairSpeech: async (one) =>
+          mechanism.stored === undefined
+            ? undefined
+            : storedPairSpeech({
+                home,
+                slug: one,
+                runtime: openedHome(),
+                registry: mechanism.registry,
+                settings: mechanism.stored,
+              }),
+        ...(talkGoogle === undefined ? {} : { google: talkGoogle }),
+        storedVoice: async (one) => (await pairedPresence(home, one))?.voice,
+      },
+      slug,
+      voice,
+    );
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
           voiceReady,
+          voiceRoute,
           ...(talkGoogle === undefined ? {} : { googleReady: talkGoogle.ready }),
           voiceMissing: (slug) =>
             voiceMissing({
@@ -876,6 +995,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     linkedin: liveLinkedin,
     desk: deskService(mechanism, liveLinkedin),
     ...live.services,
+    // The call screen's lookups (s24-research) through the receptionist's chosen adapter, on the shared home.
+    lookup: (_home, slug) => lookupOf(openedHome().resolver, slug, lookupCompany),
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
     meetingFallback: fallback,
@@ -1068,6 +1189,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   let listeners: Listeners;
   let stopHooks: () => Promise<void>;
   let closing: Promise<void> | undefined;
+  let installWatch: InstallWatch | undefined;
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
@@ -1078,9 +1200,33 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       const open = openedHome();
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
+      await importLines(home);
+      await clearBound(home);
+      const registryStore = bindingStore;
       mount = createMount({
         adapters: routed,
-        resolveBinding: (routeId) => bindings.resolveBinding(routeId),
+        async resolveBinding(routeId) {
+          // An install that moved somewhere else answers nothing here (PANT-2886).
+          const standing = await registryStore.installSettings();
+          if (movedAway(standing) !== undefined) return undefined;
+          const line = await registryStore.phoneRoute(routeId);
+          if (!line) return bindings.resolveBinding(routeId);
+          if (!line.target) return undefined;
+          const account = await registryStore.getReceptionist(line.account);
+          if (account === undefined || heldNumbers(standing).has(account.id)) return undefined;
+          const own = (await open.choose(line.account, 'channel'))?.settings as { numberE164?: string } | undefined;
+          // An account's own first number is answered by its channel as it stands, with its meetings and dial-ins.
+          if (line.target === line.account && own?.numberE164 === line.number) {
+            return { scopeId: line.account, adapterId: line.channel };
+          }
+          const scopeId = `phone:${routeId}:${line.target}`;
+          routesByRuntime.get(open)?.set(scopeId, { ...line, target: line.target, route: routeId });
+          return { scopeId, adapterId: line.channel };
+        },
+        async routeFor(routeId, pathSuffix, body) {
+          const number = pathSuffix === 'voice' ? calledNumber(body) : undefined;
+          return number === undefined ? undefined : routeOfCalled(home, routeId, number);
+        },
         // Asked on every request and never kept, so a settings revision serves the next request. A
         // connected text channel answers its own routes while it runs; once it stops or is
         // disconnected its binding names an adapter the resolver does not return, and is refused.
@@ -1125,6 +1271,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          bus,
           person: {
             ops: operations,
             services,
@@ -1141,14 +1288,28 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
           // one on its Google key (PANT-3420).
           // A setup interview is held on the Google key (PANT-3461).
-          voice: (slug, interview) =>
-            interview !== undefined || !voiceReady.has(slug)
-              ? talkGoogle?.leg(slug as Slug, interview)
-              : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
+          voice: async (name, how) => {
+            const slug = name as Slug;
+            if (how.interview !== undefined) return talkGoogle?.leg(slug, how);
+            const { trying } = how;
+            const voice = trying === undefined ? undefined : triedVoice(home, trying);
+            const route = await voiceRoute(slug, voice);
+            if (route === 'pair')
+              return opts.talkVoice?.leg(slug, trying) ?? phoneRooms(openedHome(), slug).server?.talk?.(trying);
+            return route === 'google' ? talkGoogle?.leg(slug, how) : undefined;
+          },
+          // Speaking into a text box (PANT-3517): the speech-to-text Talk by voice would use, in the same order, so the
+          // page's "who hears it" line from talk.voice holds for it too.
+          dictation: async (slug) =>
+            (await voiceRoute(slug as Slug)) === 'pair'
+              ? ((await opts.talkVoice?.listening?.(slug)) ??
+                mechanism.voiceSpeech(home, openedHome(), slug as Slug).catch(() => undefined))
+              : talkGoogle?.listening(slug as Slug).catch(() => undefined),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
+        certificateGate: certificateGate(home, publicAddressStore.read),
         liveMedia: liveMediaMount({ media }),
         characterModels: characterModelMount({ home }),
         ...(services.recordingPlayback === undefined
@@ -1179,7 +1340,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 warn: (error, message) => warnFor(slug, error, message),
               }),
             voiceReady,
-            opts.voice,
+            { ...voicePorts, ...opts.voice },
           ),
         );
       }
@@ -1201,12 +1362,37 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
+    // A program scripts/install puts in place is picked up once nothing is live (PANT-3605).
+    const restartForUpdate = opts.restartForUpdate;
+    installWatch =
+      restartForUpdate === undefined
+        ? undefined
+        : watchNewInstall({
+            home,
+            running: version,
+            async live() {
+              // Every receptionist of the home, also one the browser made after the start.
+              const registry = await openSystemStore(home);
+              let slugs: string[];
+              try {
+                slugs = (await registry.listReceptionists()).map((row) => row.slug);
+              } finally {
+                await registry.close();
+              }
+              let calls = 0;
+              for (const slug of slugs) calls += (await live.services.liveCalls(home, slug as Slug)).list().length;
+              return { calls, meetings: (await meetingFacts(home, Date.now())).meetingsInProgress };
+            },
+            restart: restartForUpdate,
+            warn: (message, error) => logger.warn({ err: error }, message),
+          });
     // Where a CLI command on this home finds this service (the removal of a receptionist on a call).
     try {
       writeRunFile(home, {
         pid: process.pid,
         operatorUrl: urlOf(listeners.operator),
         ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
+        ...(installWatch === undefined ? {} : { restartsOnInstall: true }),
       });
     } catch (error) {
       logger.warn({ err: error }, 'the run file could not be written; a removal will not wait for live calls');
@@ -1257,8 +1443,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     work: (slug) =>
-      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
+        // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
+        const { replies } = services;
+        if (replies !== undefined)
+          await autoSendCallOnePagers(store, (id) => replies.approve(home, slug as Slug, id)).catch((error: unknown) =>
+            logger.warn({ err: error }, 'a one-pager email was not sent by itself'),
+          );
       }),
     log: logger,
   });
@@ -1349,10 +1541,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     warnings,
     listeners,
     events: { bus, journal },
+    screen: live.screenRoom,
     channels: () => connected?.views() ?? [],
     // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
       closing ??= (async () => {
+        installWatch?.stop();
         removeRunFile(home, process.pid);
         capture.closeAll();
         streams.dispose();
@@ -1494,6 +1688,11 @@ export interface AdapterMechanism {
   doctor(home: HomePath, probeModel?: boolean): Promise<AdapterFinding[]>;
   /** A receptionist's streaming speech adapter, for local capture; undefined when it has none. */
   captureSpeech(runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
+  /**
+   * The speech-to-text of a receptionist's browser voice pair (OpenAI with its key, or a speech server of your own),
+   * alone, for speaking into a text box (PANT-3517); undefined when it has none.
+   */
+  voiceSpeech(home: HomePath, runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
 }
 
 /**
@@ -1505,7 +1704,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const env = opts.env ?? process.env;
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
-  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
+  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide; line?: RoutedLine }>();
   /** Per open home: which of a receptionist's phone channels has a call, across a settings change. */
   const callOwners = new WeakMap<HomeRuntime, Map<string, CallOwners>>();
   const ownersOf = (runtime: HomeRuntime, slug: string): CallOwners => {
@@ -1552,6 +1751,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       settings: stored,
       owners: ownersOf(origin.runtime, scope.id),
+      ...(origin.line ? { line: origin.line } : {}),
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
@@ -1625,20 +1825,13 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        const config = await settingsConfigSource({
-          readSettings: async () => document as unknown as ScreeningSettingsDocument,
-        }).load();
-        const paired = await pairedPresence(home, scope.id);
-        return googleListening(key, [
-          paired?.name ?? meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
-          row.brand,
-        ]);
+        return googleListening(key);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;
       if (!runtime) return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
-      if (choice?.adapterId === GEMINI_LIVE_RUNTIME_ID) return 'realtime';
+      if (liveRuntimeKind(choice?.adapterId) !== undefined) return 'realtime';
       if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
@@ -1771,7 +1964,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         ...(await desk('Sinch')(scope)),
         // The Sinch account comes from the receptionist's numbers adapter: one key for both.
         async sinch() {
-          const resolved = await made.get(scope)?.runtime.resolver.get(scope.id, 'numbers');
+          const origin = made.get(scope);
+          const resolved = await origin?.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
           return resolved?.ok && resolved.adapterId === 'numbers.sinch'
             ? (resolved.instance as SinchNumbers)
             : undefined;
@@ -1817,13 +2011,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
     // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
     // the instance of a call in another. A voice scope uses its role's settings and secrets.
+    const routes = new Map<string, RoutedLine>();
     const resolver = createResolver({
       registry,
-      choose: (scopeId, capability) =>
-        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
+      async choose(scopeId, capability) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability);
+        const source = await choose(line.account, capability);
+        if (source?.adapterId !== line.channel) return null;
+        return { ...source, settings: { ...(source.settings as object), numberE164: line.number } };
+      },
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: (scopeId, adapter) =>
-        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      async scopeFor(scopeId, adapter) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter);
+        // Only the channel's credentials follow the account. Storage, speech and screening belong to the destination.
+        const target = await access.scopeFor(line.target, adapter);
+        const source = await access.scopeFor(line.account, adapter);
+        const scope = { ...target, secrets: source.secrets };
+        made.set(scope, { home, runtime, line, ...(liveSide ? { live: liveSide } : {}) });
+        return scope;
+      },
       onSelect: (scopeId, capability, sessionId, adapterId) => {
         if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
       },
@@ -1862,6 +2072,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         await access.close();
       },
     };
+    routesByRuntime.set(runtime, routes);
     return runtime;
   };
 
@@ -1889,6 +2100,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (!key && speechKey.required) return;
       const { meetingSpeech } = await opts.loadMeetingSpeech();
       return meetingSpeech(key, choice.settings);
+    },
+    // The same settings and key as Talk by voice's local pair, whichever block holds them.
+    async voiceSpeech(home, runtime, slug) {
+      if (!opts.loadMeetingSpeech || stored === undefined || process.env.CARDEA_TEST === '1') return;
+      const raw = await storedVoiceSettings({ home, slug, runtime, registry, settings: stored });
+      if (raw === undefined) return;
+      const descriptor = livekitRuntimeDescriptor();
+      const speechKey = speechKeyOf(raw.settings);
+      const key = await runtime.access.secretsFor(slug, descriptor).get(speechKey.name);
+      if (!key && speechKey.required) return;
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, raw.settings);
     },
   };
 }

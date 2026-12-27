@@ -95,11 +95,13 @@ describe('giving a character to an assistant from the browser (PANT-3380)', () =
       payload: { id, decision: 'show' },
     });
     expect(looked.json()).toEqual({
-      summary: expect.stringContaining(`wearing character ${example}`),
-      details: ['Name: "Ada"', `Character: ${example}`, 'Meeting name: "Ada (AI assistant)"'],
+      summary: 'Ada: new face',
+      details: ['Name: Ada', 'Face: the face Example Studio wears', 'Name in meetings: "Ada (AI assistant)"'],
       terminal_only: false,
       // Giving a character takes no key (PANT-3412).
       keys: [],
+      // Asked in the browser, so the person sees who asked (PANT-3542).
+      asked_by: 'ui',
     });
 
     // A session paired for one receptionist does not hold the install: it may not even ask.

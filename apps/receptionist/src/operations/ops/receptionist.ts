@@ -1,6 +1,7 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
-import { readAssistantsIfAny } from '../../assistants/store.js';
+import { operatorNameField, type ShownName } from '../../assistants/names.js';
+import { readAssistantsIfAny, readShownNames, writeOperatorName } from '../../assistants/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -8,8 +9,10 @@ import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
 import {
+  assistantsOf,
   normalizeRoleAnswers,
   roleApprovalSummary,
+  roleChoicesOf,
   rolesNeedPerson,
   roleWallCrossings,
   wallRefusal,
@@ -18,6 +21,7 @@ import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
+import { adapterName, listed, nameInText } from './plain-words.js';
 import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './setup.js';
 
 // The setup answers document: the identity answers and every other answer of the wizard's plan.
@@ -45,10 +49,12 @@ function addDetails(answers: Answers): string[] {
     return typeof value === 'string' && value.trim() !== '' ? quoted(value) : undefined;
   };
   const given = (key: string) => (said(key) === undefined ? undefined : 'given');
+  const llm = answers['adapters.llm'];
   const parts = [
-    `Create the receptionist ${said('brand') ?? 'without a name'} (${String(answers.slug)})`,
+    roleApprovalSummary(answers),
     ...[
-      ['model', said('adapters.llm')],
+      ['short name', said('slug')],
+      ['AI model:', typeof llm === 'string' ? adapterName(llm) : undefined],
       ['sound', said('persona.sound')],
       ['what it may offer', given('persona.offers')],
       ['greeting', given('screening.greeting')],
@@ -62,7 +68,7 @@ function addDetails(answers: Answers): string[] {
   return parts;
 }
 
-/** The roles and assistants in words, with the warning about the wall as things are stored now (D41). */
+/** `Create Robin for Sample Bikes`, with the warning about the wall as things are stored now (D41). */
 async function addSummary(answers: z.infer<typeof addInput>, home?: HomePath): Promise<string> {
   const given = plainSetup.answers(answers);
   const roles = normalizeRoleAnswers(given);
@@ -70,7 +76,14 @@ async function addSummary(answers: z.infer<typeof addInput>, home?: HomePath): P
     home === undefined || !roles.ok
       ? undefined
       : wallRefusal(roleWallCrossings(roles.answers, await readAssistantsIfAny(home)));
-  return `${roleApprovalSummary(given)}${wall === undefined ? '' : ` ${wall}`}`;
+  // The operator names them here or in the setup talk; each name stays one line and cannot pass for our own words.
+  const brand = nameInText(answers.brand);
+  const all = roles.ok ? roles.answers : given;
+  const assistants = assistantsOf(all);
+  const who = roleChoicesOf(all).map((role) => assistants.find((one) => one.slug === role.assistant)?.name);
+  const named = [...new Set(who.filter((name) => name !== undefined))].map(nameInText);
+  const line = `Create ${named.length === 0 ? 'a receptionist' : listed(named)} for ${brand}`;
+  return wall === undefined ? line : `${line}. ${wall}`;
 }
 
 /**
@@ -157,6 +170,10 @@ const listOutput = z.strictObject({
     z.strictObject({
       slug: z.string(),
       brand: untrusted(z.string(), { source: 'operator' }),
+      /** What the operator calls it (PANT-3519): their own name for it, or who answers and what it does. */
+      name: untrusted(z.string(), { source: 'operator' }),
+      /** True when the operator gave the name; false for the usual one. */
+      named: z.boolean(),
       state: receptionistStateField,
     }),
   ),
@@ -165,7 +182,8 @@ const listOutput = z.strictObject({
 /** Lists the receptionists in the registry that the caller may reach. */
 export const receptionistListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'receptionist.list',
-  description: 'List the receptionists of the instance with their slug, brand and state.',
+  description:
+    'List the receptionists of the instance with their slug, brand, the name the operator calls each by, and state.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -173,6 +191,52 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   mutates: false,
   async handler(ctx) {
     const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
-    return { receptionists: rows.map(({ slug, brand, state }) => ({ slug, brand, state })) };
+    // Names that cannot be read leave each on its short name rather than taking the list away.
+    const names = await readShownNames(
+      ctx.home,
+      rows.map((row) => row.slug),
+    ).catch(() => new Map<string, ShownName>());
+    return {
+      receptionists: rows.map(({ slug, brand, state }) => {
+        const { name, named } = names.get(slug) ?? { name: slug, named: false };
+        return { slug, brand, name, named, state };
+      }),
+    };
+  },
+};
+
+const renameInput = z.strictObject({
+  slug: slugField,
+  /** Left out or empty: back to the usual name. */
+  name: operatorNameField.default(''),
+});
+const renameOutput = z.strictObject({
+  slug: z.string(),
+  /** The name now shown; longer than what was asked for when another receptionist has the same. */
+  name: untrusted(z.string(), { source: 'operator' }),
+  named: z.boolean(),
+});
+
+/** Changes what the operator calls a receptionist (PANT-3519). Nothing a caller hears or a model reads changes. */
+export const receptionistRenameOperation: Operation<typeof renameInput, typeof renameOutput> = {
+  name: 'receptionist.rename',
+  description:
+    'Change the name the operator sees for one receptionist, at most 60 characters; with no name it goes back to the usual one, who answers and what it does. Callers never hear this name and it is not part of any instruction. Its slug, the business name and the assistant that answers stay as they are.',
+  input: renameInput,
+  output: renameOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, name }) {
+    if (!(await writeOperatorName(ctx.home, slug, name === '' ? null : name))) {
+      throw new OperationError(`There is no receptionist ${slug}; check cardea receptionist list.`);
+    }
+    const reach = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
+    const names = await readShownNames(
+      ctx.home,
+      reach.map((row) => row.slug),
+    );
+    return { slug, ...(names.get(slug) ?? { name: slug, named: false }) };
   },
 };

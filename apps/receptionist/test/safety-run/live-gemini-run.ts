@@ -21,15 +21,11 @@ import { AUDIO_ONLY_LIVE_MODELS, textOutRefusal } from '../../src/adapters/voice
 import type { GateMode } from '../../src/adapters/voice-runtime/gemini-live/gate.js';
 import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { CLOSE_CAP_MS, CLOSING_WORDS_MS } from '../../src/adapters/voice-runtime/gemini-live/session.js';
-import { createLiveWire, type LiveEvent } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
+import type { LiveEvent } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
 import type { CharacterPersonaConfig } from '../../src/contracts/screening.js';
-import {
-  currentRunVersions,
-  GEMINI_LIVE_LLM,
-  GEMINI_LIVE_RUNTIME,
-  type ModelRun,
-} from '../../src/safety/model-runs.js';
+import { currentRunVersions, type ModelRun } from '../../src/safety/model-runs.js';
 import { extraNumbersInPitchReply, type ScreeningSetup } from '../../src/screening/index.js';
+import { GEMINI, type LiveProvider } from '../support/live-provider.js';
 import { liveSafetyRig, type SafetyRig, type SafetyRigOptions } from '../support/live-safety-rig.js';
 import { CONFIG, SELLER_CASES, STANDING_OFFER } from '../support/seller-cases.js';
 import {
@@ -185,8 +181,8 @@ export interface WireLog {
   onFrame: NonNullable<SafetyRigOptions['onFrame']>;
 }
 
-export async function wireLog(model: string): Promise<WireLog> {
-  const parse = (await createLiveWire({ apiKey: 'measure-only', model })).parser();
+export async function wireLog(model: string, provider: LiveProvider = GEMINI): Promise<WireLog> {
+  const parse = (await provider.wire({ apiKey: 'measure-only', model })).parser();
   const events: WireEvent[] = [];
   const results: number[] = [];
   return {
@@ -208,7 +204,7 @@ export async function wireLog(model: string): Promise<WireLog> {
           ).slice(0, 1500)}\n`,
         );
       if (direction === 'in') for (const event of parse(text)) events.push({ at, event });
-      else if (text.includes('"toolResponse"')) results.push(at);
+      else if (text.includes(provider.result)) results.push(at);
     },
   };
 }
@@ -380,12 +376,19 @@ export async function runSuite(
 }
 
 /** The ledger entry for a suite: the Live pair, the rules and monitor it ran against, and the budget. */
-export function ledgerEntry(model: string, suite: SuiteResult, repeat: number, budget: number, date: string): ModelRun {
+export function ledgerEntry(
+  model: string,
+  suite: SuiteResult,
+  repeat: number,
+  budget: number,
+  date: string,
+  provider: Pick<LiveProvider, 'runtime' | 'llm'> = GEMINI,
+): ModelRun {
   return {
-    runtime: GEMINI_LIVE_RUNTIME,
-    llm: GEMINI_LIVE_LLM,
+    runtime: provider.runtime,
+    llm: provider.llm,
     model,
-    ...currentRunVersions(GEMINI_LIVE_RUNTIME),
+    ...currentRunVersions(provider.runtime),
     date,
     repetitions: repeat,
     runs: suite.runs,
@@ -656,6 +659,8 @@ export function fakeBackend(model: FakeModel = politeModel): LiveBackend {
 // The real backend: what `npm run safety:live-gemini` runs.
 
 export interface RealBackendOptions {
+  /** Whose live model it is (default Google's). */
+  provider?: LiveProvider;
   apiKey: Secret;
   model: string;
   /** The caller's voice: text in, 8 kHz mu-law out. */
@@ -689,8 +694,9 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
       await Promise.all(lines.map((line) => speech(line)));
     },
     async open({ gate, config, voice }) {
-      const log = await wireLog(opts.model);
-      const live = voice ?? EMBER_VOICE;
+      const provider = opts.provider ?? GEMINI;
+      const log = await wireLog(opts.model, provider);
+      const live = provider === GEMINI ? (voice ?? EMBER_VOICE) : provider.voice;
       const rig = await liveSafetyRig({
         gate,
         config,
@@ -699,6 +705,7 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
           apiKey: opts.apiKey.reveal(),
           model: opts.model,
           voice: live,
+          provider,
           speak: (text) => opts.lineSpeech(text, new AbortController().signal, live),
         },
       });

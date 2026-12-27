@@ -7,6 +7,7 @@
 // voice worker hears that and stops, and this side keeps only a short lead of its audio queued so the
 // stop is heard at once.
 
+import type { TriedAssistant } from '../api/operations';
 import type { PlayedSound } from '../live/face-motion';
 
 export const VOICE_PATH = '/api/v1/ui/voice';
@@ -19,7 +20,7 @@ const MAX_LEAD_S = 0.4;
 /** What the server tells the page; `failed` is this side's own (no microphone, the socket broke). */
 export type VoiceNotice =
   | { t: 'session'; id: string }
-  | { t: 'ended' }
+  | { t: 'ended'; reason?: 'timeout' }
   | { t: 'refused' }
   | { t: 'busy' }
   | { t: 'unavailable' }
@@ -30,6 +31,8 @@ export interface VoiceOptions {
   token: string;
   /** Holds this setup interview instead of a test call (PANT-3461). */
   interview?: string;
+  /** Answers as this assistant, which is not saved (PANT-3532). */
+  trying?: TriedAssistant;
   onNotice(notice: VoiceNotice): void;
 }
 
@@ -38,6 +41,10 @@ export interface VoiceHandle {
   end(): void;
   /** The newest moment of the assistant's voice as it is heard now, for its face; undefined before there is any. */
   sound(): PlayedSound | undefined;
+  /** Whether the assistant can be heard now; its last word was played when this turns false. */
+  talking(): boolean;
+  /** How loud the person speaks now, 0 to 1, for the sign that shows it hears them. */
+  level(): number;
 }
 
 /** True where the browser lets a page use the microphone: https, or this computer's own address. */
@@ -66,7 +73,7 @@ export function toPcm16(input: Float32Array, from: number, to: number = VOICE_RA
   return out;
 }
 
-export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): VoiceHandle {
+export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOptions): VoiceHandle {
   let done = false;
   let socket: WebSocket | undefined;
   let stream: MediaStream | undefined;
@@ -74,6 +81,8 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
   let nextAt = 0;
   let heard: AnalyserNode | undefined;
   let samples: Float32Array<ArrayBuffer> | undefined;
+  let mine: AnalyserNode | undefined;
+  let loud: Float32Array<ArrayBuffer> | undefined;
   const playing = new Set<AudioBufferSourceNode>();
 
   const release = () => {
@@ -131,6 +140,10 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
     heard.fftSize = rate > 24000 ? 2048 : 1024;
     heard.connect(context.destination);
     const input = context.createMediaStreamSource(stream);
+    // How loud the person is, for the sign that shows it hears them. Nothing of it is kept.
+    mine = context.createAnalyser();
+    mine.fftSize = 512;
+    input.connect(mine);
     const processor = context.createScriptProcessor(1024, 1, 1);
     const mute = context.createGain();
     mute.gain.value = 0;
@@ -155,7 +168,15 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
       held = joined.slice(at);
     };
     socket.onopen = () =>
-      socket?.send(JSON.stringify({ t: 'start', token, receptionist: slug, ...(interview ? { interview } : {}) }));
+      socket?.send(
+        JSON.stringify({
+          t: 'start',
+          token,
+          receptionist: slug,
+          ...(interview ? { interview } : {}),
+          ...(trying ? { trying } : {}),
+        }),
+      );
     socket.onmessage = (event: MessageEvent) => {
       if (done) return;
       if (event.data instanceof ArrayBuffer) return play(event.data);
@@ -169,10 +190,10 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
         live = true;
         onNotice({ t: 'session', id: notice.id });
       } else if (notice.t === 'ended' || notice.t === 'refused' || notice.t === 'busy' || notice.t === 'unavailable') {
-        finish({ t: notice.t });
+        finish(notice.t === 'ended' ? notice : { t: notice.t });
       }
     };
-    socket.onclose = () => finish(live ? { t: 'ended' } : { t: 'failed', why: 'connection' });
+    socket.onclose = () => finish({ t: 'failed', why: 'connection' });
   })();
 
   return {
@@ -180,6 +201,15 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
       if (done) return;
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'end' }));
       finish({ t: 'ended' });
+    },
+    talking: () => !done && playing.size > 0,
+    level() {
+      if (done || !mine) return 0;
+      loud ??= new Float32Array(mine.fftSize);
+      mine.getFloatTimeDomainData(loud);
+      let sum = 0;
+      for (const sample of loud) sum += sample * sample;
+      return Math.min(1, Math.sqrt(sum / loud.length) * 8);
     },
     sound() {
       if (done || !heard || !context) return undefined;

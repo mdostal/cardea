@@ -1,7 +1,7 @@
 id: s18-rehearsal
 epic: cardea-s18-inside-assistant-on-calls
 title: 'The scripted call of the ticket, then one real Meet check'
-status: pending
+status: done   # built 2026-12-26 (PANT-3355) with stand-ins; scripted call in three runs with figures, docs/companion.md, proposed D129; not proven live (companion-rehearsal)
 complexity: medium
 methodology: bdd
 depends_on:
@@ -46,3 +46,5 @@ references:
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
 - docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
+proof:
+- apps/receptionist/test/e2e/companion-call.test.ts

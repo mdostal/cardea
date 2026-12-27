@@ -1,0 +1,37 @@
+id: s11-sign-up-links
+epic: cardea-s11-install-and-launch
+title: "Sign-up links from one table: plain pages, a disclosure beside any referral link, and an install's own choice"
+status: done
+ticket: PANT-3528
+proof:
+- apps/receptionist/test/adapters/sign-up-links.test.ts
+- apps/receptionist/test/settings/install.test.ts
+complexity: small
+methodology: tdd
+description: |
+  WHAT. Every page setup sends someone to for making a provider account comes from one table,
+  `apps/receptionist/src/adapters/sign-up-links.ts` (22 providers, plain pages only, because no referral
+  programme has been joined yet). Guide steps use `signUpStep(provider, text)`. When a link is a referral
+  link, the terminal and browser guides show the disclosure sentence beside it. Two install settings, set
+  through `settings.install.set` (CLI, API and MCP, D27): `sign_up.referrals on|off` and `sign_up.links`
+  (the install's own page per provider, shown with no disclosure). WHY. Cardea's makers may later join
+  referral programmes; a person must see when a link is one, an install must be able to switch them off,
+  and a referral must never change which provider is suggested.
+
+  IN SCOPE.
+  - The table, `signUpStep`, the disclosure sentence and the two install settings.
+  - `docs/sign-up-links.md`: how it works, and the programmes for the operator to join.
+
+  OUT OF SCOPE. Joining any programme (the operator's step). Referral codes.
+acceptance_criteria:
+- 'Given the sign-up table, When the source is scanned, Then no sign-up page appears outside the table and every entry is a plain https page with no referral code. Test: `apps/receptionist/test/adapters/sign-up-links.test.ts`'
+- 'Given a referral link, When a guide shows it, Then the disclosure sentence sits beside it; a plain link has none. Test: `apps/receptionist/test/adapters/sign-up-links.test.ts`'
+- 'Given `sign_up.referrals off` or an install page in `sign_up.links`, When a guide step is shown, Then it shows the plain or the install page with no disclosure. Test: `apps/receptionist/test/adapters/sign-up-links.test.ts`, `apps/receptionist/test/settings/install.test.ts`'
+- 'Given the code that orders or recommends providers, When its imports are checked, Then none of it reads the table. Test: `apps/receptionist/test/adapters/sign-up-links.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/sign-up-links.ts
+  - packages/conversation/src/wizard-types.ts
+references:
+- docs/sign-up-links.md
+- docs/settings.md

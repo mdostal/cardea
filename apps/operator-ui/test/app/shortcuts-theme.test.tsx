@@ -46,7 +46,7 @@ describe('keyboard shortcuts', () => {
     expect(document.activeElement).toBe(box);
     await user.keyboard('gh?');
     expect(box.value).toBe('gh?');
-    expect(location.history.at(-1)).toBe('/calls');
+    expect(location.history.at(-1)).toBe('/calls?q=gh%3F');
   });
 
   it('are listed under "?", and can be switched off there', async () => {

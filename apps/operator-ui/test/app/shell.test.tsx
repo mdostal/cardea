@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { routes, sections } from '../../src/app/routes';
@@ -6,8 +6,20 @@ import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
-/** The menu: seven entries (PANT-3419). */
-const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Assistants', 'Settings'];
+/** The menu: nine entries (PANT-3419, PANT-3520, PANT-3521). */
+const LABELS = [
+  'Home',
+  'Talk',
+  'Conversations',
+  'Calendar',
+  'Contacts',
+  'Knowledge',
+  'Assistants',
+  'Phone numbers',
+  'Settings',
+];
+
+const chosen = () => document.querySelector<HTMLElement>('.who > summary');
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -23,7 +35,8 @@ describe('UI.24 shell layout', () => {
     expect(shell.classList.contains('wide')).toBe(false);
     // The navigation sits at the bottom, after the screen.
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
-    expect(children).toEqual(['header', 'main', 'nav']);
+    // First the link that skips the frame for a keyboard.
+    expect(children).toEqual(['a', 'header', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
     // On a phone the bar holds the first four entries, and More the rest (PANT-2739, test/app/phone-nav).
     expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
@@ -40,7 +53,12 @@ describe('UI.24 shell layout', () => {
     const wideShell = wide.container.firstElementChild as HTMLElement;
     expect(wideShell.dataset.layout).toBe('two-pane');
     expect(wideShell.classList.contains('wide')).toBe(true);
-    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual(['header', 'aside', 'main']);
+    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      'a',
+      'header',
+      'aside',
+      'main',
+    ]);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);
@@ -85,8 +103,7 @@ describe('UI.24 shell layout', () => {
     try {
       window.location.hash = `#${target}/bk_example`;
       renderApp({ path: '/meetings' });
-      const select = await screen.findByRole('combobox', { name: 'Receptionist' });
-      await waitFor(() => expect((select as HTMLSelectElement).value).toBe(selected));
+      await waitFor(() => expect(chosen()?.dataset.receptionist).toBe(selected));
     } finally {
       window.location.hash = previous;
     }
@@ -96,15 +113,11 @@ describe('UI.24 shell layout', () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderApp();
-    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
-    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('front-desk'));
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['front-desk', 'studio']);
-    await user.selectOptions(select, 'studio');
-    expect((select as HTMLSelectElement).value).toBe('studio');
+    await waitFor(() => expect(chosen()?.dataset.receptionist).toBe('front-desk'));
+    await user.click(chosen() as HTMLElement);
+    const menu = await screen.findByRole('region', { name: 'Receptionists' });
+    await user.click(within(menu).getByRole('button', { name: 'studio' }));
+    expect(chosen()?.dataset.receptionist).toBe('studio');
 
     await user.click(screen.getByRole('button', { name: 'Pop out the live view' }));
     expect(open).toHaveBeenCalledWith('/live', POPOUT_NAME, POPOUT_FEATURES);
@@ -114,19 +127,20 @@ describe('UI.24 shell layout', () => {
   });
 
   it('a new install with no receptionist opens the start page, and its name appears once one exists', async () => {
-    const user = userEvent.setup();
+    const _user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
-    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
+    await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
+    expect(chosen()).toBeNull();
+
+    // Setting up has no menu to wander off into.
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 
     // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
-    await user.click(screen.getByRole('link', { name: 'Home' }));
-    // One receptionist: its name shows, with nothing to choose.
+    act(() => location.navigate('/home'));
     expect(await screen.findByText('studio')).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
     expect(location.history.at(-1)).toBe('/home');
   });
 });

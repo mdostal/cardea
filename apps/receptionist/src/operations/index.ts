@@ -3,6 +3,7 @@ import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
+import { assignLine, listLines, nameLookupLine, releaseLine } from './ops/phone-lines.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
@@ -16,7 +17,7 @@ import { VALUE_OPERATIONS } from './ops/value.js';
 
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
-import { approvalsListOperation } from './ops/approvals.js';
+import { approvalsListOperation, approvalsRanOutOperation } from './ops/approvals.js';
 import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { BRIEF_OPERATIONS } from './ops/brief.js';
@@ -59,6 +60,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
+import { CUSTOMIZE_OPERATIONS } from './ops/customize.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { DESK_OPERATIONS } from './ops/desk.js';
 import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
@@ -74,6 +76,7 @@ import {
   intakeApplyOperation,
   intakeDraftOperation,
   intakeListOperation,
+  intakeNoteOperation,
   intakeRemoveOperation,
   intakeReviewOperation,
   intakeShowOperation,
@@ -82,6 +85,8 @@ import {
 import { intakeRehearseOperation, intakeTestCallsOperation } from './ops/intake-test-calls.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
+import { KNOWLEDGE_FACTS_OPERATIONS } from './ops/knowledge-facts.js';
+import { KNOWLEDGE_SCAN_OPERATIONS } from './ops/knowledge-scan.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -113,7 +118,12 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
-import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
+import {
+  receptionistAddOperation,
+  receptionistListOperation,
+  receptionistRenameOperation,
+} from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
@@ -125,6 +135,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsWizardOperation,
 } from './ops/settings.js';
 import { SETUP_CHAT_OPERATIONS } from './ops/setup-chat.js';
@@ -145,6 +156,7 @@ import { UPDATE_OPERATIONS } from './ops/update.js';
 import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
+import { YOUR_RULES_OPERATIONS } from './ops/your-rules.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -154,6 +166,7 @@ export const ALL_OPERATIONS = [
   ...SETUP_CHAT_OPERATIONS,
   setupTalkStartOperation,
   receptionistListOperation,
+  receptionistRenameOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
@@ -162,6 +175,7 @@ export const ALL_OPERATIONS = [
   adaptersShowOperation,
   adaptersCheckOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsSetOperation,
   settingsAdapterOperation,
   settingsWizardOperation,
@@ -180,6 +194,7 @@ export const ALL_OPERATIONS = [
   setupChromeOperation,
   tokenRotateOperation,
   approvalsListOperation,
+  approvalsRanOutOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
@@ -198,6 +213,7 @@ export const ALL_OPERATIONS = [
   intakeDraftOperation,
   intakeReviewOperation,
   intakeApplyOperation,
+  intakeNoteOperation,
   intakeRemoveOperation,
   intakeWaysOperation,
   intakeRehearseOperation,
@@ -232,6 +248,10 @@ export const ALL_OPERATIONS = [
   wizardNextOperation,
   wizardStackOperation,
   numbersSearchOperation,
+  assignLine,
+  listLines,
+  releaseLine,
+  nameLookupLine,
   numbersBuyOperation,
   numbersBindOperation,
   existingNumbersListOperation,
@@ -246,8 +266,11 @@ export const ALL_OPERATIONS = [
   tryStartOperation,
   trySayOperation,
   tryEndOperation,
+  ...YOUR_RULES_OPERATIONS,
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
+  ...KNOWLEDGE_FACTS_OPERATIONS,
+  ...KNOWLEDGE_SCAN_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
   ...CONTACTS_CARD_OPERATIONS,
@@ -299,8 +322,10 @@ export const ALL_OPERATIONS = [
   ...WHERE_OPERATIONS,
   ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
+  ...PUBLIC_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  ...CUSTOMIZE_OPERATIONS,
   meetingsResearchOperation,
 ] as const;
 

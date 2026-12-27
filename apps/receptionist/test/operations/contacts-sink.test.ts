@@ -8,8 +8,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { fileHeardOut, proposalFromHeardOut } from '../../src/contacts-outbox/heard-out.js';
 import { operations } from '../../src/operations/index.js';
+import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { INJECTION } from '../conformance/contacts-sink.suite.js';
+import { slug } from '../store/fixtures.js';
 import { MEMORY_ID, sinkHome } from '../support/contacts-sink-home.js';
 
 const PROPOSE = [
@@ -216,5 +219,59 @@ describe('contacts_sink operations (D81, PANT-2880)', () => {
     expect(h.mcp.operations.map((op) => op.name)).toEqual(
       expect.arrayContaining(['contacts.sink.show', 'contacts.sink.propose']),
     );
+  });
+});
+
+describe('a one-pager from a seller heard out earlier (PANT-3540)', () => {
+  it('is filed onto their record in three lines, even with no contact book chosen', async () => {
+    const h = await sinkHome();
+    const opened = await openReceptionistFile(h.home, slug('studio'));
+    try {
+      const db = opened.store.installMemory;
+      if (db === undefined) throw new Error('no install memory');
+      const proposal = proposalFromHeardOut({
+        heard: { kind: 'seller', name: 'Sam Example', company: 'Example Leads', email: 'sam@example.com' },
+        kind: 'call',
+        ref: 'call-1',
+        contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa',
+        salt: 'salt-example',
+        receptionist: 'studio',
+        at: '2026-12-18T10:00:00.000Z',
+      });
+      if (proposal === undefined) throw new Error('no proposal');
+      await fileHeardOut(db, { receptionistId: opened.store.receptionistId, proposal, at: proposal.source.at });
+    } finally {
+      await opened.close();
+    }
+    const file = join(scratch, 'seller-page.md');
+    writeFileSync(
+      file,
+      'Example Leads sends studios a weekly list of new clients.\nIt costs $400 per month, with a 12-month minimum term.\n',
+    );
+    const run = await h.run(
+      [
+        'contacts',
+        'sink',
+        'propose',
+        'studio',
+        '--name',
+        'Sam',
+        '--email',
+        'sam@example.com',
+        '--one-pager',
+        file,
+        '--json',
+      ],
+      h.person,
+    );
+    expect(run.err).toBe('');
+    const filed = JSON.parse(run.out);
+    expect(filed).toMatchObject({ status: 'updated', filed_with: 'seller' });
+    expect(filed.sent.summary).toContain(
+      'One page received:\nWhat: Example Leads sends studios a weekly list of new clients.\nCost: It costs $400 per month, with a 12-month minimum term.\nRed flags: a long or minimum term.',
+    );
+    const listed = JSON.parse((await h.run(['contacts', 'outbox', 'list', 'studio', '--json'])).out);
+    expect(listed.proposals).toHaveLength(1);
+    expect(h.book.held?.()).toEqual([]);
   });
 });

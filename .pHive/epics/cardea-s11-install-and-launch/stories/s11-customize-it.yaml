@@ -1,0 +1,30 @@
+id: s11-customize-it
+epic: cardea-s11-install-and-launch
+title: "Customize it: voice, persona and character of each assistant, heard at once"
+ticket: PANT-3532
+status: done
+proof:
+- apps/operator-ui/e2e/customize.e2e.ts
+- apps/operator-ui/test/screens/customize.test.tsx
+- apps/receptionist/test/assistants/customize.test.ts
+- apps/receptionist/test/core/talk-route.test.ts
+complexity: high
+methodology: classic
+depends_on: [s11-first-five-minutes]
+description: |
+  WHAT. One page per assistant, `/roles/<assistant>/customize`, for its voice, persona and character, with a talk beside them that uses what is on the page before it is saved.
+  1. Voice: every speech adapter of the build (`voices.providers`), its voices (`character.voices`), each with Play; a filter by the provider's words; the key entered there; any voice id, the model and the speaking style under "More".
+  2. Persona: ten starters as data files in one folder (`docs/persona-format.md`), the operator's own in `<home>/personas/`; every field stays free text.
+  3. Character: none, the library, the bundled one, Flayr or a folder, side by side.
+  4. Who answers: a copy with another voice, "Swap now", and turns by the week as a setting of the existing mix.
+  5. One approval for the page, decided on it (D110). `talk.start` and `talk.voice` take an assistant to try.
+  "Customize it" is one optional entry after "Talk to it" on Home and on the start page's Connect place.
+  WHY. The operator found the choice of a voice the biggest gap of the setup.
+  OUT OF SCOPE. New speech providers (PANT-3533) and the gallery of characters (PANT-3535).
+  PROCESS (D43, D44). Branch `pant-3532-customize` from `dev`; one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'C.1: Given a new install, When another provider gets its key on the page and a voice is chosen, Then Play speaks it, and the talk on the page and later on the Talk page speak it. Test: `customize.e2e.ts`'
+- 'C.2: Given the starters, Then the ten are offered, the operator''s own files come first, and a file with any other field is left out with a reason. Test: `customize.test.ts`'
+- 'C.3: Given changes on the page, When Save is pressed, Then one approval holds every stored field and nothing changes before it. Test: `customize.test.tsx`, `customize.e2e.ts`'
+- 'C.4: Given several assistants, Then one can be swapped in, and turns by the week change on Monday. Test: `customize.test.ts`, `customize.e2e.ts`'
+- 'C.5: Given an unsaved voice that cannot be spoken in the browser, Then the page says so and no other voice is used. Test: `talk-route.test.ts`'

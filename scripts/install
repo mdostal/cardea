@@ -6,13 +6,15 @@
 # It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
 # against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
 # Cardea source as an archive, builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
-# starts the setup wizard (with --browser: starts Cardea and prints the sign-in code of the setup wizard
-# in the browser, PANT-3320). Run it again to update; your receptionists and keys are kept, because they
-# live in the instance home, never in the program folder. Nothing is installed system-wide and no
+# opens the setup in your browser (PANT-3603; with --terminal: runs the setup wizard in the terminal). Run it
+# again to update; your receptionists and keys are kept, because they live in the instance home, never in the
+# program folder. A Cardea that runs restarts on the new version once no call is live and no meeting is in
+# progress; until then the page says what it waits for (PANT-3605). Cardea keeps running after the window
+# closes: as a user service on Linux, as a launchd agent on macOS. Nothing is installed system-wide and no
 # administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
 #
-# Options: --ref <branch or tag> (default main), --dir <program folder>, --browser, --no-setup, --no-path,
-# --help.
+# Options: --ref <branch or tag> (default main), --dir <program folder>, --terminal, --no-setup, --no-path,
+# --no-service (on macOS: no launchd agent), --help. --browser still works and changes nothing.
 # Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where the `cardea` command
 # goes), CARDEA_INSTALL_SOURCE (a local folder or archive URL instead of the GitHub archive).
 #
@@ -24,6 +26,9 @@ NODE_MIN_MINOR=15
 REPO_ARCHIVE=https://github.com/mdostal/cardea/archive
 NODE_DIST=https://nodejs.org/dist/latest-v24.x
 LAUNCHER_MARK='# cardea launcher written by scripts/install'
+AGENT_LABEL=local.cardea
+# How long a running Cardea has to restart on the new version before the installer stops waiting.
+RESTART_WAIT_S=${CARDEA_INSTALL_RESTART_WAIT_S:-40}
 
 say() { printf 'cardea install: %s\n' "$*"; }
 fail() {
@@ -32,9 +37,9 @@ fail() {
 }
 
 usage() {
-  sed -n '2,18p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
+  sed -n '2,21p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
     true
-  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--browser] [--no-setup] [--no-path]\n'
+  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--terminal] [--no-setup] [--no-path] [--no-service]\n'
 }
 
 node_is_new_enough() {
@@ -152,18 +157,184 @@ add_to_path() {
   fi
 }
 
+# The instance home, as `cardea` finds it without --home (home/resolve.ts): CARDEA_HOME, the home of the
+# systemd user unit Cardea wrote, then cardea under the XDG data directory.
+instance_home() {
+  local unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/cardea.service" written
+  if [ -n "${CARDEA_HOME:-}" ]; then
+    printf '%s\n' "$CARDEA_HOME"
+    return
+  fi
+  if [ -f "$unit" ] && head -n 1 "$unit" | grep -q '^# Written by Cardea'; then
+    written=$(sed -n 's/^Environment=CARDEA_HOME=\([^[:space:]]*\)$/\1/p' "$unit" | head -n 1)
+    if [ -n "$written" ]; then
+      written=${written//%%/$'\001'}
+      written=${written//%h/$HOME}
+      printf '%s\n' "${written//$'\001'/%}"
+      return
+    fi
+  fi
+  printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/cardea"
+}
+
+# "<pid> <1 when it restarts on a new install by itself, else 0>" of the Cardea that runs on the home, or
+# nothing when none runs (home/run-file.ts).
+running_service() {
+  node -e '
+    const fs = require("node:fs");
+    try {
+      const run = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+      process.kill(run.pid, 0);
+      let extra = {};
+      try { extra = JSON.parse(fs.readFileSync(process.argv[2], "utf8")); } catch {}
+      console.log(run.pid + " " + (extra.pid === run.pid && extra.restarts_on_install === true ? 1 : 0));
+    } catch {}
+  ' "$1/service.json" "$1/service-extra.json" 2>/dev/null || true
+}
+
+# The reason in restart-pending.json when the Cardea with pid $2 waits for something, else nothing.
+restart_reason() {
+  node -e '
+    const fs = require("node:fs");
+    try {
+      const pending = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+      if (pending.pid === Number(process.argv[2]) && pending.reason) console.log(pending.reason);
+    } catch {}
+  ' "$1/restart-pending.json" "$2" 2>/dev/null || true
+}
+
+# Waits for the Cardea with pid $2 on home $1 to restart on the new program, and says how it went.
+await_restart() {
+  local home=$1 pid=$2 bin=$3 waited=0 now reason
+  say 'Cardea is running; it restarts on the new version once no call is live'
+  while [ "$waited" -lt "$RESTART_WAIT_S" ]; do
+    now=$(running_service "$home")
+    if [ -n "$now" ] && [ "${now%% *}" != "$pid" ]; then
+      say "Cardea restarted on $("$bin/cardea" --version)"
+      return 0
+    fi
+    reason=$(restart_reason "$home" "$pid")
+    if [ -n "$reason" ]; then
+      say "Cardea keeps the old version for now: $reason. It restarts by itself when that ends; the page says so meanwhile."
+      return 0
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  say "Cardea has not restarted yet; it does so by itself once nothing is live. \"$bin/cardea update pending\" says what it waits for."
+}
+
+launchctl_cmd() { ${CARDEA_INSTALL_LAUNCHCTL:-launchctl} "$@"; }
+
+agent_file() { printf '%s\n' "$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"; }
+
+xml_escape() {
+  local text=${1//&/&amp;}
+  text=${text//</&lt;}
+  printf '%s' "${text//>/&gt;}"
+}
+
+# The launchd agent that runs `cardea start` while the user is signed in, also once this window closes.
+# A failed exit is restarted, which is how Cardea restarts on a new install (cli/restart.ts); a clean
+# stop stays stopped. `launchctl bootout gui/$(id -u)/local.cardea` stops it.
+write_agent() {
+  local bin=$1 node_bin=$2 file logs="$HOME/Library/Logs/Cardea"
+  file=$(agent_file)
+  mkdir -p "$(dirname "$file")" "$logs"
+  {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+    printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    printf '<!-- Written by scripts/install (PANT-3605): keeps Cardea running. -->\n'
+    printf '<plist version="1.0">\n<dict>\n'
+    printf '  <key>Label</key><string>%s</string>\n' "$AGENT_LABEL"
+    printf '  <key>ProgramArguments</key>\n  <array>\n    <string>%s</string>\n    <string>start</string>\n  </array>\n' "$(xml_escape "$bin/cardea")"
+    printf '  <key>EnvironmentVariables</key>\n  <dict>\n'
+    printf '    <key>CARDEA_SUPERVISOR</key><string>launchd</string>\n'
+    printf '    <key>PATH</key><string>%s</string>\n' "$(xml_escape "$node_bin:$bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")"
+    if [ -n "${CARDEA_HOME:-}" ]; then
+      printf '    <key>CARDEA_HOME</key><string>%s</string>\n' "$(xml_escape "$CARDEA_HOME")"
+    fi
+    printf '  </dict>\n'
+    printf '  <key>WorkingDirectory</key><string>%s</string>\n' "$(xml_escape "$HOME")"
+    printf '  <key>RunAtLoad</key><true/>\n'
+    printf '  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key><false/>\n  </dict>\n'
+    printf '  <key>StandardOutPath</key><string>%s</string>\n' "$(xml_escape "$logs/cardea.log")"
+    printf '  <key>StandardErrorPath</key><string>%s</string>\n' "$(xml_escape "$logs/cardea.log")"
+    printf '</dict>\n</plist>\n'
+  } >"$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
+# Starts the agent (again, with the plist just written) and waits for Cardea to answer on home $1.
+start_agent() {
+  local home=$1 domain waited=0
+  domain="gui/$(id -u)"
+  launchctl_cmd bootout "$domain/$AGENT_LABEL" >/dev/null 2>&1 || true
+  if ! launchctl_cmd bootstrap "$domain" "$(agent_file)" >/dev/null 2>&1; then
+    say "the launchd agent did not start; run \"cardea start\" to start Cardea in a window"
+    return 1
+  fi
+  while [ "$waited" -lt 30 ] && [ -z "$(running_service "$home")" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [ -z "$(running_service "$home")" ]; then
+    say "the launchd agent started, but Cardea has not answered yet; its log is in $HOME/Library/Logs/Cardea/cardea.log"
+    return 1
+  fi
+  say "Cardea runs in the background and keeps running after this window closes (log: $HOME/Library/Logs/Cardea/cardea.log)"
+}
+
+# A Cardea from before PANT-3605 does not restart by itself: restart it here when nothing is live.
+restart_old_service() {
+  local home=$1 pid=$2 bin=$3 os=$4 service=$5 quiet main_pid waited=0
+  quiet=$("$bin/cardea" update quiet --json 2>/dev/null | node -e '
+    let text = "";
+    process.stdin.on("data", (c) => (text += c)).on("end", () => {
+      try {
+        const q = JSON.parse(text);
+        console.log(q.quiet === true || (q.liveCalls === 0 && q.meetingsInProgress === 0) ? "yes" : q.reason || "a call is live");
+      } catch { console.log("what is live could not be read"); }
+    });
+  ' 2>/dev/null || true)
+  if [ "$quiet" != yes ]; then
+    say "Cardea keeps the old version for now: ${quiet:-what is live could not be read}. Run this install line again once it is over."
+    return 0
+  fi
+  if [ "$os" = Linux ] && command -v systemctl >/dev/null 2>&1; then
+    main_pid=$(systemctl --user show --property=MainPID --value cardea.service 2>/dev/null || true)
+    if [ "$main_pid" = "$pid" ]; then
+      systemctl --user restart cardea.service && say "Cardea restarted on $("$bin/cardea" --version)"
+      return 0
+    fi
+  fi
+  kill -TERM "$pid" 2>/dev/null || true
+  while [ "$waited" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [ "$os" = Darwin ] && [ "$service" = 1 ]; then
+    start_agent "$home" || true
+  else
+    nohup "$bin/cardea" start >>"$home/cardea.log" 2>&1 </dev/null &
+    say "Cardea restarted on $("$bin/cardea" --version) in the background; its log is in $home/cardea.log"
+  fi
+}
+
 main() {
   local ref=${CARDEA_INSTALL_REF:-main}
   local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
   local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
-  local setup=1 path=1
+  local setup=browser path=1 service=1 os home running
   while [ $# -gt 0 ]; do
     case "$1" in
     --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
     --dir) [ $# -ge 2 ] || fail '--dir needs a folder'; dir=$2; shift 2 ;;
     --browser) setup=browser; shift ;;
+    --terminal) setup=terminal; shift ;;
     --no-setup) setup=0; shift ;;
     --no-path) path=0; shift ;;
+    --no-service) service=0; shift ;;
     -h | --help) usage; return 0 ;;
     *) usage >&2; exit 2 ;;
     esac
@@ -173,6 +344,8 @@ main() {
   command -v curl >/dev/null 2>&1 || fail 'needs curl, which is missing on this computer'
   command -v tar >/dev/null 2>&1 || fail 'needs tar, which is missing on this computer'
   platform >/dev/null
+  os=${CARDEA_INSTALL_UNAME_S:-$(uname -s)}
+  [ "$os" = Darwin ] || service=0
   if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
     fail "$bin/cardea exists and was not written by this installer; move it aside and run the command again"
   fi
@@ -194,6 +367,10 @@ main() {
   say 'building Cardea (a few minutes the first time)'
   (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
     fail 'the build failed; the previous install, if any, is unchanged'
+  # A running Cardea sees this stamp change and restarts on the new program (update/new-install.ts).
+  printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ref" "$$" "$RANDOM" >"$work/app/.cardea-install"
+  home=$(instance_home)
+  running=$(running_service "$home")
   rm -rf "$dir/app.old"
   if [ -d "$dir/app" ]; then mv "$dir/app" "$dir/app.old"; fi
   mv "$work/app" "$dir/app"
@@ -203,16 +380,36 @@ main() {
   if [ "$path" = 1 ]; then add_to_path "$bin"; fi
   say "installed: $("$bin/cardea" --version)"
   say "the cardea command is $bin/cardea"
+  if [ "$service" = 1 ]; then write_agent "$bin" "$node_bin"; fi
+
+  if [ -n "$running" ]; then
+    if [ "${running#* }" = 1 ]; then
+      await_restart "$home" "${running%% *}" "$bin"
+    else
+      restart_old_service "$home" "${running%% *}" "$bin" "$os" "$service"
+    fi
+    return 0
+  fi
 
   if [ "$setup" = browser ] && (: </dev/tty) 2>/dev/null; then
-    say 'starting Cardea for the setup wizard in your browser'
-    "$bin/cardea" setup browser </dev/tty || fail "setup stopped; run \"$bin/cardea setup browser\" to go on"
-  elif [ "$setup" = 1 ] && (: </dev/tty) 2>/dev/null; then
+    say 'starting Cardea and opening it in your browser'
+    if [ "$service" = 1 ] && "$bin/cardea" setup prepare >/dev/null; then
+      # macOS: runs in the background from the start; setup browser then only opens the page.
+      start_agent "$home" || true
+    fi
+    "$bin/cardea" setup browser --open </dev/tty || fail "setup stopped; run \"$bin/cardea setup browser\" to go on"
+  elif [ "$setup" = terminal ] && (: </dev/tty) 2>/dev/null; then
     say 'starting the setup wizard'
     "$bin/cardea" setup </dev/tty || fail "setup stopped; run \"$bin/cardea setup\" to go on"
-    say "done. Start Cardea with: $bin/cardea start"
+    if [ "$service" = 1 ] && [ -f "$home/instance.db" ]; then
+      start_agent "$home" || say "done. Start Cardea with: $bin/cardea start"
+    else
+      say "done. Start Cardea with: $bin/cardea start"
+    fi
+  elif [ "$service" = 1 ] && [ -f "$home/instance.db" ]; then
+    start_agent "$home" || true
   else
-    say "next: run \"$bin/cardea setup\" to set up your receptionist, or \"$bin/cardea setup browser\" to set it up in your browser"
+    say "next: run \"$bin/cardea setup browser\" to set it up in your browser, or \"$bin/cardea setup\" to set it up in the terminal"
   fi
 }
 

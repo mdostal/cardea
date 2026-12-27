@@ -10,6 +10,7 @@ import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import type { ConversationHost } from '../contracts/index.js';
 import { buildUntrustedEnvelope, untrustedPaths } from '../control/untrusted.js';
+import { loadSignUpChoice } from '../core/sign-up-choice.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -319,6 +320,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         flag: opts.home ?? self.optsWithGlobals<{ home?: string }>().home,
         env: runtime.env,
       });
+      // The guides a setup step shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+      await loadSignUpChoice(home);
       let secrets: ReadonlyMap<string, Secret> | undefined;
       let reviewed = false;
       if (operation.setup !== undefined && opts.answers !== undefined) {
@@ -417,6 +420,7 @@ export function registerProcessCommand(
     if (runtime === undefined) throw new Error('registerProcessCommand: bindCliRuntime was not called on the program');
     try {
       const home = resolveHome({ flag: self.opts<{ home?: string }>().home, env: runtime.env });
+      await loadSignUpChoice(home);
       await run({ runtime, home });
     } catch (error) {
       runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));

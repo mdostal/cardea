@@ -10,9 +10,29 @@ Most keys are described with the feature they belong to: the meeting keys in [me
 
 Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-brief.md](daily-brief.md)). Choosing the destination and `include_text` are protected; time, zone, `missed` and `empty` are not.
 
+## Approval wait
+
+Install-wide, not per receptionist: `approvals.wait_minutes`, set with `cardea settings install set approvals.wait_minutes <minutes>` (PANT-3542). How long a change an API token, MCP or the setup chat asked for waits for a person before it runs out: 1440 (a day) by default, from 15 to 10080 (7 days). It is read when a request is made, so a change applies to new requests only. A sign-in code and a passphrase keep their own short life. Changing it is protected like every install setting; a helper cannot lengthen a request it already made. A request that ran out is listed for 30 days and can be asked again by a person ([browser-approvals.md](browser-approvals.md)).
+
 ## Improve for others
 
 Install-wide, not per receptionist: `share.improve_for_others`, set with `cardea share set on|off` ([improve-for-others.md](improve-for-others.md)). Off on a new install. Switching it on is protected (a person at a terminal, or one click in a signed-in browser); switching it off is not, and deletes every share not approved.
+
+## Sign-up links
+
+Install-wide, not per receptionist: `sign_up.referrals` (`on` or `off`) and `sign_up.links` (the install's own sign-up page per provider), set with `cardea settings install set` ([sign-up-links.md](sign-up-links.md)).
+
+## First words
+
+What it says first (PANT-3609, D136), chosen on the page under **Customize**, **First words**, where each line can be heard before it is used.
+
+| Key | Default | What it may be | Protected | What it does |
+|---|---|---|---|---|
+| `calls.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The first words on a call; `{name}` and `{answers_for}` are filled in. The default says who answers and for whom, and asks who is calling; a role for your own team offers help instead. |
+| `calls.person_answer` | `default` | 1 to 300 characters on one line that say it is not a person, or `default` | yes | What it answers when somebody sincerely asks whether it is a real person, on calls and in meetings; `{name}` and `{answers_for}` are filled in. The default: "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?" |
+| `meetings.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The same in a meeting ([meetings.md](meetings.md#settings)). |
+
+None of them says "AI assistant", "voice assistant" or "automated assistant" unless you write it. Asked sincerely, it always answers that it is not a person, in your words; a line that hides it is refused, and a recording is always announced. A receptionist that still had the old standard greeting ("Hello, this is the automated assistant for ...") gets the new one by itself; a line you wrote stays. An outbound call that Cardea places still says that it is automated, because the law of many places asks for it on such calls.
 
 ## Cover for me
 
@@ -54,6 +74,9 @@ The internal assistant that stays in a meeting with you (s18, [meetings.md](meet
 | `meetings.companion.role_gap_seconds` | `default` | 30 to 600, or `default` | yes | The internal role's own gap between notes, overriding `meetings.companion.note_gap_seconds`. Read only on the internal role. |
 | `meetings.companion.role_spend_cents` | `default` | 5 to 200 (cents), or `default` | yes | The internal role's own spend per call, overriding `meetings.companion.spend_cents`. Read only on the internal role. |
 | `screen.spend_cents` | `40` | 5 to 300 (cents) | yes | What the [call screen](operator-ui.md#call-screen)'s model steps (points, ask, lookup) may spend together in one call ($0.40; $0.05 to $3.00), counted with the same internal estimate as the inside step and separate from `meetings.companion.spend_cents`. At the limit every model step stops for the rest of the call; your own notes keep working. Proposed default (proposed D125, s24-points). |
+| `screen.ask_after_stop` | `true` | `true`, `false` | no | Whether the [call screen](operator-ui.md#call-screen)'s ask step still answers from the lines heard before "stop recording" or "leave" (it hears nothing new either way). `false`: a stop ends the ask step too. Proposed default (proposed D125 (1), s24-ask-cardea). |
+| `screen.lookup.auto` | `false` | `true` or `false` | no | Whether the [call screen](operator-ui.md#call-screen) looks up every company host somebody says in the meeting on its own, once per host. Off: nothing is looked up until you press Look up on a name or site heard (`screen.lookup`). Either way only the host leaves the install, at most 10 lookups run in a call, and the description found is quoted and goes to no model. Proposed default (proposed D125 (5), s24-research). |
 | `meetings.companion.capture_feed` | `false` | `true`, `false` | yes | Local capture (Linux) also feeds the inside step. Capture keeps its own confirmation and notice (D97). Off by default; proposed (D121). |
+| `meetings.companion.phone_calls` | `false` | `true`, `false` | yes | The inside assistant also sits in on a phone call Cardea put through to you, with private notes only, never speaking. The caller hears that an assistant is listening before your phone rings. Offered only on a carrier whose listening proof passed on a live call: none has yet, so today this changes nothing ([phone.md](phone.md#your-assistant-on-a-call-you-took)). Needs the whisper on. Off by default; proposed (D131). |
 
 The audit records each change with its value before and after.

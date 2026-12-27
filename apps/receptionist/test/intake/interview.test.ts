@@ -250,7 +250,7 @@ describe('the setup interview', () => {
       slug: 'team-line',
       answers: {
         brand: 'Sample Bikes',
-        blurb: 'help the team on the road. a three-person bicycle repair shop',
+        blurb: 'Help the team on the road. A three-person bicycle repair shop',
         type: 'internal-call-centre',
         'persona.sound': 'casual',
       },
@@ -387,9 +387,15 @@ describe('the setup interview', () => {
 });
 
 describe('what code decides', () => {
-  const session = (steps: readonly Step[], clock = { now: () => 0 }) => {
+  const session = (steps: readonly Step[], clock = { now: () => 0 }, interviewName = 'first-interview') => {
     const llm = model(steps);
-    const made = createIntakeSession({ checklist: emptyChecklist(), resumed: false, clock, save: async () => {} });
+    const made = createIntakeSession({
+      interviewName,
+      checklist: emptyChecklist(),
+      resumed: false,
+      clock,
+      save: async () => {},
+    });
     const wrapped = made.model(llm);
     const opening = made.opening();
     const turn = async (text: string) => {
@@ -419,6 +425,20 @@ describe('what code decides', () => {
     };
     return { made, turn, llm, opening };
   };
+
+  it('asks only missing knowledge questions and keeps private answers separate', async () => {
+    const { turn, opening, made } = session([], undefined, 'gaps-rhn-1');
+    expect(opening).toBe('Who may be put through to you?');
+    expect((await turn('Only staff.')).say).toBe('When are you open?');
+    expect((await turn('Open weekdays.')).say).toBe('What must it never say?');
+    expect((await turn('Personal details.')).action).toMatchObject({ type: 'end' });
+    expect(made.checklist().company).toMatchObject({
+      hand_over: { value: 'Only staff.' },
+      hours: { value: 'Open weekdays.' },
+      never_say: { value: 'Personal details.' },
+    });
+    expect(made.checklist().company.may_say).toBeUndefined();
+  });
 
   it('asks one question at a time and never for a password', async () => {
     const { turn } = session([

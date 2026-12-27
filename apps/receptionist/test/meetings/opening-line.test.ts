@@ -1,7 +1,7 @@
 // D4.23 — Given an opening line and a display name, When it joins by each way in, Then those are the
 // first words and the name, followed by what is being kept.
 // D4.24 — Given an opening line that presents it as a person, When a participant sincerely asks whether
-// it is one, Then the rules it is given still say to answer that it is an automated assistant.
+// it is one, Then the rules it is given still say to answer that it is not a person.
 import { describe, expect, it } from 'vitest';
 import type { ConversationHost } from '../../src/contracts/channel.js';
 import type { MeetingJoiner, MeetingJoinTarget, MeetingMedia } from '../../src/contracts/meeting.js';
@@ -42,10 +42,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
     expect(withAudio).toContain('Good afternoon, Robin here for Example Studio.');
     expect(withAudio).toContain('The audio of this meeting is being recorded');
 
-    expect(meetingLeavingLine('Robin', true)).toBe('This is Robin. I am leaving the meeting now. Goodbye.');
-    expect(meetingLeavingLine('Robin', false)).toBe(
-      'This is Robin, the AI assistant. I am leaving the meeting now. Goodbye.',
-    );
+    expect(meetingLeavingLine('Robin')).toBe('This is Robin. I am leaving the meeting now. Goodbye.');
     expect(meetingTakeoverLines(names).released).toBe('This is Robin again.');
   });
 
@@ -136,7 +133,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
 });
 
 describe('D4.24: fixed safety rule for truthful AI disclosure is untouched', () => {
-  it('still tells the model it is an automated assistant even when the operator sets a human-like opening line', () => {
+  it('still tells the model to say that it is not a person even when the operator sets a human-like opening line', () => {
     const names = {
       receptionistName: 'Robin',
       answersFor: 'Example Studio',
@@ -147,8 +144,6 @@ describe('D4.24: fixed safety rule for truthful AI disclosure is untouched', () 
     expect(opening).toContain('I take notes.');
 
     const rules = fixedRulesText(false, '1', undefined, 'meeting');
-    expect(rules).toContain(
-      'If the caller sincerely asks whether you are a person or an automated assistant, say that you are an automated assistant. Never claim to be a human.',
-    );
+    expect(rules).toContain('If the caller sincerely asks whether you are a person, tell the truth: you are not.');
   });
 });

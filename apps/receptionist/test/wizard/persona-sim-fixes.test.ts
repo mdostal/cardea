@@ -29,7 +29,7 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(install).not.toMatch(/npm ci|git clone|Node 24/);
     // One line to paste, once, and the rest is in the browser (PANT-3452).
     expect(install.match(/curl -fsSL/g)).toHaveLength(1);
-    expect(install).toContain('bash -s -- --browser');
+    expect(install).not.toContain('--browser');
     expect(install).toContain('in your browser');
     expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');
     expect(section('The original vision')).toContain('Rolodex');
@@ -123,7 +123,7 @@ describe('persona simulation fixes (S11.20)', () => {
 
   it('f07: the character choice says what a character is and that it is optional', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
-    expect(help).toMatch(/^A character gives it a picture for video meetings and a voice of its own/);
+    expect(help).toMatch(/^A face gives it a picture for video meetings and a voice of its own/);
     expect(help).toContain('Most people skip this');
     expect(help).not.toContain('Flayr');
   });

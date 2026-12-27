@@ -143,9 +143,7 @@ describe('R0.15 settings: the safety block and the rules hash (B5.24)', () => {
     // A person who says no: nothing changes.
     const no = person(false);
     expect((await h.run(argv, no)).err).toBe('error: Cancelled; nothing changed.\n');
-    expect(no.asked).toEqual([
-      'Change the fixed conversation rules (the safety block); the rules hash changes. Receptionist: studio.',
-    ]);
+    expect(no.asked).toEqual(['For studio: change the fixed rules of every conversation, which no caller can change.']);
     expect(await snapshot(h)).toEqual(before);
 
     // The service refuses it on its own too, unless a person confirmed it at the CLI prompt.

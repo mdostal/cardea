@@ -36,7 +36,7 @@ describe('phone channel signatures (S1.93)', () => {
     expect(valid.answer.status).toBe(200);
     const relay = valid.relayNode;
     expect(relay?.attrs.url).toBe(`wss://cardea.example.com/ws/${TEST_ROUTE_ID}/relay`);
-    expect(relay?.attrs.welcomeGreeting).toMatch(/automated assistant for Example Studio/);
+    expect(relay?.attrs.welcomeGreeting).toMatch(/you have reached Example Studio/);
     expect(valid.relayParameters).toEqual({ mode: 'screen' });
     expect(valid.answer.twiml && findAll(valid.answer.twiml, 'Connect')[0]?.attrs.action).toBe(
       `${TEST_PUBLIC_URL}/hooks/${TEST_ROUTE_ID}/action`,
@@ -49,7 +49,7 @@ describe('phone channel signatures (S1.93)', () => {
   it('every other webhook fails closed too', async () => {
     const { carrier, channel } = phoneRig({ host: createStubHost({ replies: ['Hello.'] }) });
     const call = await carrier.call();
-    for (const suffix of ['action', 'whisper', 'dial-result']) {
+    for (const suffix of ['action', 'whisper', 'dial-result', 'companion']) {
       const params = { CallSid: call.callSid, Digits: '1', DialCallStatus: 'completed', HandoffData: '{}' };
       expect(await carrier.post(suffix, params, { signature: null })).toMatchObject({ status: 403, body: '' });
       expect(await carrier.post(suffix, params, { token: OTHER_AUTH_TOKEN })).toMatchObject({ status: 403, body: '' });

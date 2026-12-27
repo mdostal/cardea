@@ -86,6 +86,26 @@ describe('a browser signed in with a pairing code', () => {
     expect((await browser.call('ui.sessions.list')).body.data.sessions[0].id).toBe(browser.id);
   });
 
+  it('only counts knowledge for the paired receptionist without disclosing entries (PANT-3518)', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p, '--receptionist', SLUG);
+    const input = { slug: SLUG };
+    expect((await browser.call('knowledge.list', input)).body.data).toEqual({ count: 0 });
+    const added = await p.confirmed('knowledge.add', {
+      ...input,
+      kind: 'info',
+      title: 'Workshop hours',
+      body: 'We open at nine.',
+    });
+    expect(added.status).toBe(200);
+    const listed = await browser.call('knowledge.list', input);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ data: { count: 1 }, untrusted: {} });
+    expect((await browser.call('knowledge.list', { ...input, public: false })).status).toBe(400);
+    expect((await browser.call('knowledge.list', { slug: OTHER_SLUG })).status).toBe(403);
+    expect((await p.api('knowledge.list', input)).body.data.entries).toHaveLength(1);
+  });
+
   it('follows the event stream of a live call and steers the call', async () => {
     const p = await service();
     const { call, relay, id, input } = await liveCall(p);
@@ -157,7 +177,6 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
-      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -165,13 +184,15 @@ describe('a browser signed in with a pairing code', () => {
       'scenario.apply': { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
       'setup.apply': { slug: SLUG, answers: {} },
       'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
-      'status.get': {},
       'doctor.run': {},
       'setup.chrome': {},
       'token.rotate': { confirm: 'rotate the operator token' },
       'trust.promote': { slug: SLUG, route: 'request_context_first', kind: 'text' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
+      'where.pack': { to: '/nonexistent' },
+      'where.unpack': { from: '/nonexistent' },
+      'where.answer': {},
       'operator_address.get': {},
       'operator_address.set': { provider: 'none' },
       'host.quote': {},
@@ -189,9 +210,12 @@ describe('a browser signed in with a pairing code', () => {
       'update.window': { minutes: 30 },
       'update.source': { source: 'github:example/cardea' },
       'update.quiet': {},
+      'update.pending': {},
       'update.migrate': {},
       'update.auto': {},
     };
+    // The call card reads the signed-in receptionist's knowledge to show an empty-state hint.
+    expect((await browser.call('knowledge.list', { slug: SLUG })).status).toBe(200);
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
       'a2a.peers.add',
@@ -219,8 +243,8 @@ describe('a browser signed in with a pairing code', () => {
       'channels.connect',
       'channels.disconnect',
       'channels.list',
-      'character.list',
       'character.remove',
+      'character.starters',
       'character.validate',
       'contacts.add',
       'contacts.find',
@@ -260,7 +284,6 @@ describe('a browser signed in with a pairing code', () => {
       'handover.out',
       'handover.show',
       'host.inspect',
-      'host.quote',
       'host.release',
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
@@ -271,14 +294,11 @@ describe('a browser signed in with a pairing code', () => {
       'intake.rehearse',
       'intake.remove',
       'intake.ways',
-      'knowledge.add',
       'knowledge.approve',
       'knowledge.draft',
       'knowledge.drafts',
       'knowledge.import',
-      'knowledge.list',
       'knowledge.public',
-      'knowledge.remove',
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',
@@ -309,6 +329,7 @@ describe('a browser signed in with a pairing code', () => {
       'memory.cards.build',
       'memory.export',
       'memory.move',
+      'numbers.assign',
       'numbers.assistant',
       'numbers.bind',
       'numbers.buy',
@@ -316,9 +337,9 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.existing.list',
       'numbers.existing.retire',
       'numbers.existing.verify',
+      'numbers.name_lookup',
+      'numbers.release',
       'numbers.search',
-      'operator_address.get',
-      'operator_address.set',
       'outcomes.add',
       'outcomes.list',
       'outreach.mark',
@@ -327,7 +348,6 @@ describe('a browser signed in with a pairing code', () => {
       'policy.show',
       'quarantine.list',
       'quarantine.show',
-      'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',
       'receptionist.restore',
@@ -338,12 +358,9 @@ describe('a browser signed in with a pairing code', () => {
       'room_sound.show',
       'scenario.apply',
       'settings.adapter',
-      'settings.rules.set',
-      'settings.rules.show',
       'setup.apply',
       'setup.chrome',
       'setup.overview',
-      'status.get',
       'storage.backup',
       'storage.backups',
       'storage.connect',
@@ -351,9 +368,7 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
-      'update.apply',
       'update.auto',
-      'update.check',
       'update.migrate',
       'update.mode',
       'update.quiet',
@@ -361,12 +376,12 @@ describe('a browser signed in with a pairing code', () => {
       'update.window',
       'usage.list',
       'value.rating.get',
-      'where.model.check',
-      'where.move',
+      // Moving a whole install (PANT-2886): the page shows the commands, a person types them.
+      'where.answer',
+      'where.pack',
       'where.receive',
-      'where.service.install',
       'where.service.remove',
-      'where.show',
+      'where.unpack',
       'wizard.stack',
     ]);
     // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.

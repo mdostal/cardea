@@ -21,7 +21,8 @@ import { INTAKE_LIMITS, type IntakeSession } from './session.js';
 
 /** What the runtime hands the host for one interview. */
 export interface IntakeRun {
-  session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> & Partial<Pick<IntakeSession, 'waitingUntil'>>;
+  session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> &
+    Partial<Pick<IntakeSession, 'waitingUntil' | 'names'>>;
   /** The rules, fixed lines and limits of another kind of interview (the setup chat, PANT-3394); the interview's own when left out. */
   rules?: TrustedRules;
   lines?: ScriptedLines;
@@ -29,6 +30,9 @@ export interface IntakeRun {
   /** In a meeting: what it is and what is kept, said before the opening. */
   announced?: string;
 }
+
+/** An interview stays quiet this long before it says that it is still there. */
+export const INTAKE_WAIT_LINE_AFTER_MS = 12_000;
 
 export const INTAKE_LIVE_REFUSAL =
   'A setup interview does not run on a speech-to-speech voice: passwords read out could not be kept from it.';
@@ -125,6 +129,9 @@ export async function beginIntake(
       return live.tick();
     },
     waitingUntil: () => session.waitingUntil?.(),
+    // Thinking between two questions is ordinary here, and the page shows it: no "one moment" in between.
+    waitLineAfterMs: INTAKE_WAIT_LINE_AFTER_MS,
+    names: session.names?.() ?? [],
     outcome: () => live.outcome(),
     noteInterrupted: (heard: string) => live.noteInterrupted?.(heard),
     noteActivity: () => live.noteActivity?.(),

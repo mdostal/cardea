@@ -22,10 +22,9 @@ import {
   type CarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
-import { GeminiLiveSettingsSchema } from '../adapters/voice-runtime/gemini-live/descriptor.js';
-import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.js';
-import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { readLineAssistant } from '../assistants/store.js';
@@ -50,6 +49,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
 import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
+import { byNumber, byRoute, recordCall } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
@@ -62,6 +62,8 @@ const realTimers: RelayTimers = {
 };
 
 export interface StoredPhoneDeps {
+  /** The number this channel answers, when it is not simply the receptionist's own first one (PANT-3521). */
+  line?: { account: Slug; channel: string; route: string };
   home: HomePath;
   slug: Slug;
   runtime: HomeRuntime;
@@ -157,12 +159,12 @@ export async function phoneSpeechAdapters(
   } catch {
     // The channel's own speech speaks then.
   }
-  return runtimeId === GEMINI_LIVE_RUNTIME_ID ? { tts } : { stt: channelId, tts };
+  return liveRuntimeKind(runtimeId) !== undefined ? { tts } : { stt: channelId, tts };
 }
 
 export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>, slug: Slug, channelId: string) {
   const voice = await runtime.resolver.get(slug, 'voice_runtime');
-  const isLive = voice.ok && voice.adapterId === GEMINI_LIVE_RUNTIME_ID;
+  const isLive = voice.ok && liveRuntimeKind(voice.adapterId) !== undefined;
   const isKit = voice.ok && voice.adapterId === LIVEKIT_RUNTIME_ID;
   const raw = isKit || isLive;
   if (raw && channelId !== PLIVO) {
@@ -186,19 +188,29 @@ export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>,
  */
 export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPhoneWiring> {
   const { home, slug, runtime, registry } = deps;
-  const channelId = (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
-  const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, slug, channelId);
-  const runtimeSettings = (await runtime.choose(slug, 'voice_runtime'))?.settings ?? {};
+  /** The number a call to this channel came in on, as it stands now. */
+  const lineNow = async () => {
+    if (deps.line) return byRoute(home, deps.line.route);
+    const own = (await runtime.choose(slug, 'channel'))?.settings as { numberE164?: string } | undefined;
+    const line = own?.numberE164 === undefined ? undefined : await byNumber(home, own.numberE164);
+    return line?.target === slug ? line : undefined;
+  };
+  const channelId = deps.line?.channel ?? (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
+  const voiceRole = deps.line && !(await runtime.choose(slug, 'voice_runtime')) ? deps.line.account : slug;
+  const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, voiceRole, channelId);
+  const runtimeSettings = (await runtime.choose(voiceRole, 'voice_runtime'))?.settings ?? {};
   // Live speaks the greeting itself, in the TTS voice (PANT-2921): the carrier says nothing first.
   const speech = raw
     ? { greetingMode: 'silent' as const, interruptible: true }
     : CarrierSpeechSettingsSchema.parse(runtimeSettings);
   if (isLive) {
     const live = speechRuntime as GeminiLiveRuntime;
-    const settings = GeminiLiveSettingsSchema.parse(runtimeSettings);
     const speak = await storedLineSpeaker({ slug, runtime });
     live.useVoice({
-      live: chooseLiveVoice(settings.voice, readInstalledCharacter(home, slug)?.manifest.voice),
+      live: liveRuntimeKind(live.runtimeId)?.voiceFor(
+        runtimeSettings,
+        readInstalledCharacter(home, slug)?.manifest.voice,
+      ),
       ...(speak === undefined ? {} : { speak }),
     });
   }
@@ -208,7 +220,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
   };
 
   // The carrier records the call under the operator's own account, with the account the number is on.
-  const account = await storedTwilioAccount(slug, runtime, registry);
+  const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
   const recorder = account === undefined ? undefined : createTwilioRecorder(account);
   // The same account places the call of a dial-in join.
   const meetings = await storedMeetingDial({
@@ -244,7 +256,14 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
       speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
       // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
-      assistant: () => readLineAssistant(home, slug),
+      assistant: async () => {
+        const line = await lineNow();
+        if (deps.line && line?.target !== slug) throw new Error('the number moved to another receptionist');
+        if (line?.assistant) {
+          return { defaultAssistant: line.assistant, allowed: JSON.parse(line.allowed) as string[] };
+        }
+        return readLineAssistant(home, slug);
+      },
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,
@@ -273,7 +292,15 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact }),
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
-    host: receptionist.host,
+    host: {
+      ...receptionist.host,
+      async begin(init) {
+        const call = await receptionist.host.begin(init);
+        const line = await lineNow().catch(() => undefined);
+        if (line) await recordCall(home, line.route).catch((error) => warn(error, 'the last call was not noted'));
+        return call;
+      },
+    },
     // The install desk may give a call on the install line to another receptionist (S13.20).
     deskAnswer: deskCallAnswer(home, slug),
     callAssistant: (contact) => receptionist.assistantFor({ contactId: contact.contactId }),

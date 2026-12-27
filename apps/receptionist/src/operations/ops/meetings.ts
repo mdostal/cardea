@@ -31,6 +31,7 @@ import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
 import { intakeNameField } from './intake-name.js';
+import { adapterName, byName } from './plain-words.js';
 import { limitField, recordIdField } from './records.js';
 
 /** Who makes the change; the registry let it through only once its confirmation was given. */
@@ -418,6 +419,9 @@ const addInput = z.strictObject({
   settings: adapterSettingsField.optional(),
 });
 
+const joinerText = ({ slug, adapter, settings }: z.infer<typeof addInput>): string =>
+  `Let ${slug} join meetings${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which means what is said in them is heard here. How: ${adapterName(adapter)}. What it needs, you start or type next.`;
+
 /** Adds one way to join meetings by their link. */
 export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof joinerOutput> = {
   name: 'meetings.joiners.add',
@@ -430,10 +434,10 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(joinerText),
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter, settings }) =>
-      `Let ${slug} join meetings through ${adapter}${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+    describe: joinerText,
     scriptable: false,
   },
   terminalSecrets: ({ adapter, settings }, services) =>
@@ -473,6 +477,9 @@ export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> 
   mutates: false,
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
 };
+const signInText = ({ slug }: z.infer<typeof accountInput>): string =>
+  `Sign ${slug} in to its Google account for meetings, with the password stored for it.`;
+
 export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
   name: 'meetings.joiners.sign_in',
   description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
@@ -483,9 +490,10 @@ export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> 
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: byName(signInText),
   confirm: {
     required: () => true,
-    describe: ({ slug }) => `Use the bound Google credential to sign in the hidden profile for ${slug}.`,
+    describe: signInText,
     scriptable: false,
   },
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),

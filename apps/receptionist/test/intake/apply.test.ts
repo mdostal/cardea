@@ -135,7 +135,7 @@ describe('S16-10 intake apply', () => {
       edits,
       JSON.stringify([
         { id: 'r2', skip: true },
-        { id: 'r1', slug: 'counter', sound: 'brief' },
+        { id: 'r1', slug: 'counter', sound: 'brief', opening: 'Hi, {name} here at {answers_for}.' },
       ]),
     );
     const applied = await h.run(['intake', 'apply', SLUG, NAME, '--edits', edits, '--json'], {
@@ -145,6 +145,8 @@ describe('S16-10 intake apply', () => {
     expect(applied.err).toBe('');
     expect(JSON.parse(applied.out)).toMatchObject({ created: [{ id: 'r1', slug: 'counter' }], skipped: ['r2'] });
     expect(await slugs(h)).toEqual(['counter', SLUG].sort());
+    // The first words the person chose on the card (D136).
+    expect(await setting(h, 'counter', 'calls.opening_line')).toBe('Hi, {name} here at {answers_for}.');
   });
 
   it('S16.101: a draft that would switch on answering, accepted over the API, waits for the terminal', async () => {

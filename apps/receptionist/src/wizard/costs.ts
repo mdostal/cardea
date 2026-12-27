@@ -5,7 +5,14 @@
 import type { Answers } from '@cardea/conversation';
 import { modelsOf, pickFor, STUDY_SNAPSHOT, type StudyProvider } from '../adapters/llm/model-study/index.js';
 import { DEFAULT_PROFILE } from '../adapters/llm/model-study/profiles.js';
-import { CARRIER_PRICES, DEEPGRAM_PRICE, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from '../adapters/prices.js';
+import {
+  CARRIER_PRICES,
+  DEEPGRAM_PRICE,
+  GEMINI_LIVE_PRICE,
+  PRICES_AS_OF,
+  usd,
+  XAI_LIVE_PRICE,
+} from '../adapters/prices.js';
 import type { PlanStep } from './plan.js';
 import { reachesByPhone } from './steps/reach.js';
 
@@ -87,9 +94,15 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
     parts.push({ name: 'minutes', amount: minutes * price.callMinute });
     billedBy(price.name);
     const runtime = adapterFor('adapters.voice_runtime', steps, answers);
-    if (runtime === 'voice_runtime.gemini_live') {
-      parts.push({ name: 'speech', amount: minutes * GEMINI_LIVE_PRICE.minute });
-      billedBy(GEMINI_LIVE_PRICE.name);
+    const live =
+      runtime === 'voice_runtime.gemini_live'
+        ? GEMINI_LIVE_PRICE
+        : runtime === 'voice_runtime.xai_live'
+          ? XAI_LIVE_PRICE
+          : undefined;
+    if (live !== undefined) {
+      parts.push({ name: 'speech', amount: minutes * live.minute });
+      billedBy(live.name);
     } else if (runtime !== undefined && runtime !== 'voice_runtime.carrier_speech') {
       unknown.push('the speech');
     } else if (!price.speechIncluded) {

@@ -18,6 +18,7 @@
 import type { Answers } from '@cardea/conversation';
 import { type NumberOffer, type NumbersAdapter, NumbersError, type OwnedNumber } from '../contracts/numbers.js';
 import { bindPhoneNumber } from '../phone/bind.js';
+import { offerNow } from '../phone/look.js';
 import { TUNNEL_PROVIDER_KEY } from '../phone/start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from '../phone/stored.js';
 import type { RouteBindings } from '../public/binding.js';
@@ -27,7 +28,7 @@ import { PHONE_NUMBER_KEY, type PhoneIntent } from './steps/phone.js';
 
 /** The country searched when the operator named none. */
 const DEFAULT_COUNTRY = 'US';
-const SEARCH_LIMIT = 10;
+const SEARCH_LIMIT = 20;
 
 export interface PhoneEffectDeps {
   /** The receptionist's numbers adapter, or `undefined` when its settings name none. */
@@ -45,7 +46,8 @@ export interface PhoneEffectDeps {
   addExisting?(e164: string, own: string): Promise<string[]>;
 }
 
-export type PhoneEffectResult = { ok: true; lines: string[] } | { ok: false; reason: string; lines: string[] };
+export type PhoneEffectResult =
+  { ok: true; lines: string[] } | { ok: false; reason: string; lines: string[]; gone?: boolean };
 
 function price(offer: NumberOffer, numbers: NumbersAdapter): string {
   return offer.monthlyPrice === undefined
@@ -79,13 +81,12 @@ async function findOrBuy(
       throw new NumbersError('not_found', `The number named in ${PHONE_NUMBER_KEY} is not on this carrier account.`);
     }
   }
-  const offers = await numbers.search({
-    country: intent.country ?? DEFAULT_COUNTRY,
-    ...(intent.areaCode === undefined ? {} : { areaCode: intent.areaCode }),
-    ...(target === undefined ? {} : { contains: target }),
-    limit: SEARCH_LIMIT,
-  });
-  const offer = target === undefined ? offers[0] : offers.find((candidate) => candidate.e164 === target);
+  const country = intent.country ?? DEFAULT_COUNTRY;
+  const areaCode = intent.areaCode === undefined ? {} : { areaCode: intent.areaCode };
+  const offer =
+    target === undefined
+      ? (await numbers.search({ country, ...areaCode, limit: SEARCH_LIMIT })).offers[0]
+      : await offerNow(numbers, country, target);
   if (offer === undefined) {
     throw new NumbersError(
       'not_found',
@@ -154,7 +155,8 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
     }
     return { ok: true, lines };
   } catch (error) {
-    return { ok: false, lines, reason: reasonOf(error) };
+    const gone = error instanceof NumbersError && error.kind === 'not_found' && intent.number.choice !== 'use_existing';
+    return { ok: false, lines, reason: reasonOf(error), ...(gone ? { gone } : {}) };
   }
 }
 
@@ -199,7 +201,7 @@ export async function chooseNumberAtTerminal(
       ),
     );
   }
-  const offers = await numbers.search({
+  const { offers } = await numbers.search({
     country: intent.country ?? DEFAULT_COUNTRY,
     ...(intent.areaCode === undefined ? {} : { areaCode: intent.areaCode }),
     limit: SEARCH_LIMIT,

@@ -16,7 +16,7 @@ import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { isCarrierKey } from '../../phone/carrier-keys.js';
-import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
+import { TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
 import { optionWords, pickedOf } from '../options.js';
@@ -124,11 +124,11 @@ export const SETUP_CHOICES = [
   },
   {
     id: CHARACTER_CAPABILITY,
-    title: 'Character',
+    title: 'Face',
     capability: CHARACTER_CAPABILITY,
     // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
     // did not know why a phone receptionist would have one).
-    help: 'A character gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
+    help: 'A face gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -240,8 +240,11 @@ export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze(
   }),
 );
 
-/** The type Enter gives. */
-export const DEFAULT_TYPE: string = SETTINGS_DEFAULT_TYPE;
+/**
+ * The type Enter gives, and what setup makes when nobody is asked: one that can answer questions once that is switched
+ * on (PANT-3520). An `incoming-calls` one never can. It still answers nobody until a person says so.
+ */
+export const DEFAULT_TYPE: string = 'full' satisfies (typeof TYPE_IDS)[number];
 
 /** The preset the answers name, or the default type's while the type is not answered yet. */
 export function presetOf(answers: Answers): TypePreset {
@@ -442,11 +445,10 @@ export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required
 const browserConnect: Record<SetupChoice, string> = {
   model: 'lets your assistants think and talk. Press Connect beside AI model',
   phone: 'gives you a number people can call. Press Connect beside Phone line and messages',
-  where:
-    'runs it on this computer and keeps its memory here until you change it. Open More connections and press Change beside Memory',
+  where: 'runs it on this computer and keeps its memory here until you change it. Press Change beside Memory',
   integrations:
     'lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar',
-  character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Character',
+  character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Face',
 };
 
 export type ReviewSurface = 'terminal' | 'browser';
@@ -781,6 +783,7 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
   'translation.llm',
   'contacts_sink.none',
   'crm.none',
+  'lookup.none',
 ]);
 
 /**

@@ -6,18 +6,26 @@ import { type NumberOffer, type NumbersAdapter, NumbersError, type OwnedNumber }
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChangeBy } from '../operations/types.js';
-import { createRouteBindings } from '../public/binding.js';
+import { createRouteBindings, type RouteBindings } from '../public/binding.js';
+import { receptionistSettings } from '../settings/service.js';
+import { numbersRefusal } from '../settings/standing.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
-import { bindPhoneNumber } from './bind.js';
+import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
+import { type CompanyFact, companyArea } from './company-area.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
+import { addLine, byNumber, importLines, markBound, markNameLookup } from './lines.js';
+import { lookForNumbers, type NumberLook, type NumberSearch, offerNow } from './look.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
+import { TUNNEL_PROVIDER_KEY, tunnelAddress } from './start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 export interface PhoneSetupCore {
+  /** The public entries of a receptionist's knowledge: where the company is, for the first look at numbers. */
+  facts?(home: HomePath, slug: Slug): Promise<readonly CompanyFact[]>;
   /** Opens a home with its resolver over stored settings; supplied by the composition root. */
   open(home: HomePath): HomeRuntime;
   /** Merges `patch` into the settings of the adapter a receptionist has for `capability`. */
@@ -36,15 +44,24 @@ export interface PhoneSetupOutcome {
   lines: string[];
   /** Why it is pending. */
   reason?: string;
+  /** The number is not on sale any more. Nothing was bought. */
+  gone?: boolean;
 }
 
 export interface PhoneSetup {
+  /**
+   * Another number for a receptionist whose phone company is connected: one the account owns, or `offer` bought
+   * now. Written down at once, so a repeat finds it and never buys a second time.
+   */
+  additional(home: HomePath, slug: Slug, e164: string, offer?: NumberOffer): Promise<{ how: 'owned' | 'bought' }>;
+  /** Gives the phone company this install's address for one number. False when a start of Cardea has to do it. */
+  point(home: HomePath, e164: string): Promise<boolean>;
   /** Keeps `intent` as pending without touching the carrier, for a run that may not carry it out. */
   defer(home: HomePath, slug: Slug, intent: PhoneIntent, reason: string): Promise<void>;
   /** Runs the effects for `intent`, or for the intent kept from an earlier run when none is given. */
   finish(home: HomePath, slug: Slug, by: ChangeBy, intent?: PhoneIntent): Promise<PhoneSetupOutcome>;
   /** Lists numbers on offer to the receptionist's carrier account. Read-only at the carrier. */
-  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberOffer[]>;
+  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberLook>;
   /**
    * Gives the receptionist the number `e164`: the one it already has, one the account owns, or a
    * purchase of it. The number is stored at once, so a repeat never buys it again.
@@ -58,15 +75,15 @@ export interface PhoneSetup {
   asked(home: HomePath, slug: Slug): Promise<PhoneSetupState | undefined>;
   /** The carrier account, the numbers it owns and, with a query, the numbers on offer. Read-only at the carrier. */
   look(home: HomePath, slug: Slug, query?: NumberSearch): Promise<PhoneLook>;
+  /** The offer of exactly `e164` now, or undefined when it is not on sale (any more). Read-only at the carrier. */
+  offer(home: HomePath, slug: Slug, country: string, e164: string): Promise<NumberOffer | undefined>;
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
-}
-
-export interface NumberSearch {
-  country: string;
-  areaCode?: string;
-  contains?: string;
-  limit: number;
+  /**
+   * Has the phone company of `e164` look up each caller's registered name (CNAM), or stop (PANT-3641), then notes it.
+   * Throws a NumbersError when the phone company offers no way to, or refused.
+   */
+  nameLookup(home: HomePath, e164: string, on: boolean): Promise<void>;
 }
 
 /** What a person picks a number from (PANT-3453). */
@@ -74,7 +91,8 @@ export interface PhoneLook {
   account: string;
   trial: boolean;
   owned: string[];
-  offers: NumberOffer[];
+  /** The numbers on offer, when a search was asked for. */
+  found?: NumberLook;
   /** The carrier publishes no prices, so an offer without one is not a free number. */
   pricesOnRequest: boolean;
 }
@@ -92,6 +110,10 @@ export interface NumberBound {
   e164: string;
   bound: 'now' | 'at_start';
 }
+
+/** Why a number's phone company cannot look up callers' names for Cardea. */
+export const NAME_LOOKUP_UNSUPPORTED =
+  "Cardea can turn on the caller's registered name only with Plivo or Twilio. Nothing was changed.";
 
 interface NumbersSession {
   receptionistId: string;
@@ -137,11 +159,96 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
   };
 
+  /** One number reaches one receptionist: a number another one here answers, or holds, is not given again. */
+  const refuseTaken = async (home: HomePath, slug: Slug, e164: string): Promise<void> => {
+    const line = await byNumber(home, e164);
+    if (line?.target && (line.target !== slug || line.account !== slug)) {
+      throw new NumbersError(
+        'invalid',
+        `${line.target} answers that number already. Move it instead. Nothing was bought.`,
+      );
+    }
+  };
+
+  /** The route of a number of this receptionist, wherever its calls go now; else the receptionist's own. */
+  const routeOf = (home: HomePath, bindings: RouteBindings, e164: () => string | undefined) => ({
+    async bindRoute(...input: Parameters<RouteBindings['bindRoute']>) {
+      const binding = await bindings.bindRoute(...input);
+      const number = e164();
+      const line = number === undefined ? undefined : await byNumber(home, number);
+      return line === undefined ? binding : { ...binding, routeId: line.route };
+    },
+  });
+
+  const point = async (home: HomePath, e164: string): Promise<boolean> => {
+    const line = await byNumber(home, e164);
+    if (!line?.target || line.channel === 'channel.phone-sip') return false;
+    const system = await openSystemStore(home);
+    const { install, refusal } = await (async () => {
+      const stored = await system.installSettings();
+      const account = await system.getReceptionist(line.account);
+      return { install: stored, refusal: account === undefined ? undefined : numbersRefusal(stored, account.id) };
+    })().finally(() => system.close());
+    if (refusal !== undefined) {
+      await markBound(home, line.route, false, refusal);
+      return false;
+    }
+    // A quick tunnel's stored address is from an earlier start, unless this process holds the tunnel open.
+    const address = install[TUNNEL_PROVIDER_KEY] === 'cloudflared' ? tunnelAddress(home) : install[PUBLIC_BASE_URL_KEY];
+    if (address === undefined) return false;
+    try {
+      await withNumbers(home, line.account, ({ numbers }) =>
+        numbers.bind(line.provider_id, { voiceUrl: voiceWebhookUrl(address, line.route) }),
+      );
+      await markBound(home, line.route, true);
+      return true;
+    } catch (error) {
+      if (!(error instanceof NumbersError)) throw error;
+      await markBound(home, line.route, false, error.message);
+      return false;
+    }
+  };
+
+  // An entry that cannot be read costs the head start, not the search.
+  const area = (home: HomePath, slug: Slug) => async () =>
+    companyArea((await core.facts?.(home, slug).catch(() => [])) ?? []);
+
   return {
+    async additional(home, slug, e164, offer) {
+      await importLines(home);
+      await refuseTaken(home, slug, e164);
+      const got = await withNumbers(home, slug, async ({ numbers }) => {
+        const carrier = await receptionistSettings(home, slug);
+        const adapters = carrier.ok ? carrier.settings.document.adapters : undefined;
+        if (!adapters?.numbers || !adapters.channel?.id.startsWith('channel.phone-')) {
+          throw new NumbersError('invalid', 'Connect a phone company first.');
+        }
+        const owned = (await numbers.list()).find((one) => one.e164 === e164);
+        if (owned === undefined && offer?.e164 !== e164) {
+          throw new NumbersError('not_found', 'That number is not on offer; search again and choose another.');
+        }
+        const number = owned ?? (await numbers.buy((offer as NumberOffer).offerId, { e164 }));
+        await addLine(home, {
+          account: slug,
+          carrier: adapters.numbers.id,
+          channel: adapters.channel.id,
+          number: number.e164,
+          id: number.numberId,
+        });
+        return { how: owned === undefined ? ('bought' as const) : ('owned' as const) };
+      });
+      await point(home, e164);
+      return got;
+    },
+    point,
     async search(home, slug, query) {
-      return withNumbers(home, slug, ({ numbers }) => numbers.search(query));
+      return withNumbers(home, slug, ({ numbers }) => lookForNumbers(numbers, query, area(home, slug)));
+    },
+    async offer(home, slug, country, e164) {
+      return withNumbers(home, slug, ({ numbers }) => offerNow(numbers, country, e164));
     },
     async buy(home, slug, { e164, country }, by) {
+      await refuseTaken(home, slug, e164);
       const found = await withNumbers(home, slug, async ({ numbers, stored }) => {
         if (stored !== undefined) {
           if (stored.e164 !== e164) {
@@ -155,8 +262,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         const owned = (await numbers.list()).find((number) => number.e164 === e164);
         if (owned !== undefined) return { number: owned, result: { e164, how: 'owned' } as NumberBought, save: true };
         // Bought only when it is on offer under exactly this number; the number itself is the confirmation.
-        const offers = await numbers.search({ country, contains: e164, limit: 10 });
-        const offer = offers.find((candidate) => candidate.e164 === e164);
+        const offer = await offerNow(numbers, country, e164);
         if (offer === undefined) {
           throw new NumbersError('not_found', 'That number is not on offer; search again and choose another.');
         }
@@ -177,7 +283,9 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             `${slug} has no number to bind yet; run cardea settings wizard ${slug} phone first.`,
           );
         }
-        const bindings = createRouteBindings(system);
+        const refusal = numbersRefusal(await system.installSettings(), receptionistId);
+        if (refusal !== undefined) throw new NumbersError('invalid', refusal);
+        const bindings = routeOf(home, createRouteBindings(system), () => stored.e164);
         const publicBaseUrl = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
         if (publicBaseUrl === undefined) {
           // The route exists now; the tunnel's address is known, and bound, when the service starts.
@@ -201,6 +309,18 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         await runtime.close();
       }
     },
+    async nameLookup(home, e164, on) {
+      const line = await byNumber(home, e164);
+      if (!line?.target) throw new NumbersError('not_found', 'That number is not here; see cardea numbers list.');
+      if (line.channel === 'channel.phone-sip') {
+        throw new NumbersError('invalid', NAME_LOOKUP_UNSUPPORTED);
+      }
+      await withNumbers(home, line.account, async ({ numbers }) => {
+        if (numbers.nameLookup === undefined) throw new NumbersError('invalid', NAME_LOOKUP_UNSUPPORTED);
+        await numbers.nameLookup(line.provider_id, on);
+      });
+      await markNameLookup(home, e164, on);
+    },
     async carrierOwns(home, slug, e164) {
       return withNumbers(home, slug, async ({ numbers }) => (await numbers.list()).some((n) => n.e164 === e164));
     },
@@ -222,7 +342,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
           account: account.accountLabel,
           trial: account.trial,
           owned,
-          offers: query === undefined ? [] : await numbers.search(query),
+          ...(query === undefined ? {} : { found: await lookForNumbers(numbers, query, area(home, slug)) }),
           pricesOnRequest: numbers.pricesOnRequest === true,
         };
       });
@@ -253,8 +373,18 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             lines: [`${slug} has no phone path to set up; run the setup wizard and answer yes to a phone number.`],
           };
         }
+        const refusal = numbersRefusal(await system.installSettings(), row.id);
+        if (refusal !== undefined) return { state: 'pending', lines: [], reason: refusal };
         const numbers = await runtime.resolver.get(slug, 'numbers');
         const settings = ((await runtime.choose(slug, 'numbers'))?.settings ?? {}) as Record<string, unknown>;
+        let current = typeof settings.e164 === 'string' ? settings.e164 : undefined;
+        if (current === undefined && intent.number.choice !== 'skip' && intent.number.e164 !== undefined) {
+          const line = await byNumber(home, intent.number.e164);
+          if (line?.target && line.target !== slug) {
+            const reason = `${line.target} answers that number already. Move it instead.`;
+            return { state: 'pending', lines: [], reason };
+          }
+        }
         let retryIntent = intent;
         const result = await runPhoneEffects(
           {
@@ -264,7 +394,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
               ...(typeof settings.e164 === 'string' ? { e164: settings.e164 } : {}),
             },
             receptionistId: row.id,
-            bindings: createRouteBindings(system),
+            bindings: routeOf(home, createRouteBindings(system), () => current),
             install: {
               get: async (key) => (await system.installSettings())[key],
               async set(key, value) {
@@ -282,6 +412,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
                 by,
               );
               await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
+              current = number.e164;
             },
             async addExisting(e164, own) {
               try {
@@ -303,7 +434,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         );
         return result.ok
           ? { state: 'ready', lines: result.lines }
-          : { state: 'pending', lines: result.lines, reason: result.reason };
+          : { state: 'pending', lines: result.lines, reason: result.reason, ...(result.gone ? { gone: true } : {}) };
       } finally {
         await runtime.close();
         await stores.closeAll();

@@ -192,7 +192,15 @@ describe('cardea init', () => {
     expect(snapshot(home)).toEqual(before);
     const list = await cardea({ CARDEA_HOME: home }, 'receptionist', 'list', '--json');
     expect(JSON.parse(list.out)).toEqual({
-      receptionists: [{ slug: 'studio', brand: 'Example Studio', state: 'ready' }],
+      receptionists: [
+        {
+          slug: 'studio',
+          brand: 'Example Studio',
+          name: 'Front desk',
+          named: false,
+          state: 'ready',
+        },
+      ],
     });
   });
 
@@ -280,9 +288,9 @@ describe('cardea receptionist add and list', () => {
     expect(list.err).toBe('');
     expect(list.out).toBe(
       [
-        'slug      brand           state',
-        'studio    Example Studio  ready',
-        'personal  Example Studio  ready',
+        'slug      brand           name                   named  state',
+        'studio    Example Studio  Front desk (studio)    false  ready',
+        'personal  Example Studio  Front desk (personal)  false  ready',
         '',
       ].join('\n'),
     );

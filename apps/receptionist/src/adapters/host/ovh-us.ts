@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AdapterDescriptor, AdapterGuide, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
+import { signUpStep } from '../sign-up-links.js';
 
 export const OVH = 'host.ovh-us';
 export const regions = ['US-EAST-VA', 'US-WEST-OR'] as const;
@@ -29,7 +30,7 @@ export const ovhGuide: AdapterGuide = {
   provider: 'OVHcloud US',
   cost: 'An account is free. The server is billed monthly to your card; setup shows the plan and its monthly price before anything is ordered.',
   steps: [
-    { text: 'Make an OVHcloud US account, or sign in', url: 'https://us.ovhcloud.com/auth/' },
+    signUpStep('ovh', 'Make an OVHcloud US account, or sign in'),
     {
       text: 'Add a card or another payment method in the control panel, under Billing',
       url: 'https://us.ovhcloud.com/manager/',

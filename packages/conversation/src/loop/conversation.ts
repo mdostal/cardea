@@ -44,7 +44,8 @@ import {
   type TurnDecision,
   TurnDecisionSchema,
 } from './actions.js';
-import { type BrainConfig, type BrainTurn, createThoughtDesk, type ThoughtRecord } from './brain.js';
+import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
+import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
 import type {
@@ -103,6 +104,10 @@ export interface ScriptedLines {
   emptyReply?: string;
   /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
   emptyClose?: Partial<Record<DecisionAction['type'], string>>;
+  /** In place of a reply that was only another holding line (PANT-3537). */
+  keepTalking?: string;
+  /** Added to a closing line that leaves a question open without saying so (PANT-3537). */
+  stillOpen?: string;
 }
 
 /** Read-only memory for one contact. The engine never writes memory. */
@@ -175,6 +180,8 @@ export interface ConversationConfig {
   askBeforeMessage?: (
     state: Readonly<ConversationState>,
     message: Readonly<Record<string, string>>,
+    /** What the other party said this turn, which the history of `state` does not hold yet. */
+    party: string,
   ) => string | undefined;
   /** Structured turn outcomes, without model or party text. */
   onSignal?: (signal: 'refused' | 'ask_again') => void;
@@ -328,6 +335,26 @@ const ASKS = /\?|\b(?:let me know|tell me|may i have|could you|can you|please (?
 /** A reply that asks how to reach the other party. */
 const CONTACT_ASK = /\b(?:number|e-?mail|reach (?:you|them)|contact)\b/i;
 
+/** A closing line that says something is still to come. */
+const SAYS_OPEN =
+  /\b(?:(?:get|come|be|go) back|follow(?:ing)? up|let you know|hear (?:back|from)|in touch|still open|owe you)\b/i;
+
+/** Closing lines that may be asked again for what is still open, and questions held back from a close, with a brain. */
+const NOT_YET_MAX = 2;
+
+/** They are going: nothing is asked again, and the call may close. */
+const LEAVING =
+  /\b(?:good ?bye|bye|(?:have|got|need) to (?:go|run|leave|jump)|gotta (?:go|run)|that(?:'s| is|’s) (?:all|it|everything)|nothing else|talk (?:later|soon)|have a (?:good|nice|great) (?:day|one|evening|afternoon|weekend))\b/i;
+
+/** They ask for a call back and say on what: that settles the call, whatever is still being thought about (PANT-3627). */
+const asksToBeCalledBack = (party: string): boolean =>
+  /\b(?:(?:call|ring|phone|text|email|e-mail) (?:me|us)(?: back)?|get back to (?:me|us)|call ?back)\b/i.test(party) &&
+  /(?:\d[\s().,-]*){7}|\S@\S/.test(party);
+
+/** An action that ends the conversation, unless the other party asked to end it. */
+const closesCall = (action: DecisionAction | null): boolean =>
+  action?.type === 'take_message' || (action?.type === 'end' && action.reason !== 'caller_request');
+
 /** The history line for a party turn: its text, with DTMF digits marked as keypad input. */
 function partyLine(turn: Turn): string {
   return turn.parts
@@ -433,7 +460,9 @@ export async function createConversation(
   let held = false;
   let turns = 0;
   let consecutiveFailures = 0;
-  let heldMessage = false;
+  let heldQuestions = 0;
+  /** Closing decisions asked again because something was still open (PANT-3537). */
+  let notYet = 0;
   let askedBeforeMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
@@ -458,8 +487,8 @@ export async function createConversation(
       ended: current !== undefined,
     });
 
-  // The brain's usage counts against the conversation's own cost limit. A breach it causes stops the
-  // brain; the next front turn's own count then reports it and closes the conversation.
+  // The brain's usage is in the counters, but its limit is its own (`BrainConfig.maxCostUnits`): thinking
+  // too much stops the thinking, never the conversation (PANT-3537).
   const brain =
     cfg.brain === undefined
       ? undefined
@@ -467,13 +496,12 @@ export async function createConversation(
           rules: rulesNow,
           clock: cfg.clock,
           charge: (usage) => {
-            const units = costUnits(usage);
             counters.inputTokens += usage.inputTokens;
             counters.outputTokens += usage.outputTokens;
-            counters.costUnits += units;
-            return counter.note({ type: 'cost', units }) !== undefined;
+            counters.costUnits += costUnits(usage);
           },
         });
+  const holding = brain === undefined ? undefined : createHoldingLines();
 
   const finish = (
     action: DecisionAction,
@@ -487,6 +515,7 @@ export async function createConversation(
       ...(verdict ? { verdict } : {}),
       ...(finalLine !== undefined ? { finalLine } : {}),
     });
+    brain?.over();
     return current;
   };
 
@@ -667,6 +696,17 @@ export async function createConversation(
     }
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
+    // Something worth thinking about starts the deep model now, beside the front and never before it (PANT-3537):
+    // its notes are there sooner, and the front knows on this very turn that it is being thought about.
+    brain?.begin({
+      turn,
+      party,
+      seen: memoryParts,
+      history: Object.freeze([
+        ...history.map((line) => Object.freeze({ ...line })),
+        Object.freeze({ role: 'party' as const, text: party }),
+      ]),
+    });
     const gathered = await gather(turn, party, state(), signal);
     if (gathered === undefined) return;
     const { context, thinking } = gathered;
@@ -715,6 +755,44 @@ export async function createConversation(
     };
     const usageBreach = charge(response);
     if (usageBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', usageBreach);
+
+    // Closing with a reply ready, or with work on their question still running: asked again, with that said
+    // (PANT-3537). Somebody who is leaving is let go, and one more model call that fails changes nothing.
+    if (
+      brain &&
+      notYet < NOT_YET_MAX &&
+      closesCall(response.value.action) &&
+      !LEAVING.test(party) &&
+      !asksToBeCalledBack(party) &&
+      brain.unfinished(response.value.thought)
+    ) {
+      notYet += 1;
+      try {
+        const result = await ask([...context, systemNotice(NOT_YET_NOTICE)], limits.maxTokensPerTurn);
+        if (result === ABORTED || signal.aborted) return;
+        turnTokens = 0; // The first answer is not said.
+        const breach = charge(result);
+        if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
+        const again = decisionSchema.safeParse(withoutBlankFacts(result.value));
+        // The same line again is one that code decided on (a limit of the application's): it stands.
+        if (again.success && again.data.say.trim() !== '' && again.data.say !== response.value.say) {
+          response = {
+            ...result,
+            value: {
+              ...again.data,
+              facts: { ...response.value.facts, ...again.data.facts },
+              // The line was written not to finish, so it does not.
+              // Twice a goodbye: it is let go, rather than leave them with one on an open line.
+              action: closesCall(again.data.action) && !LEAVING.test(again.data.say) ? null : again.data.action,
+              say: withinLength(again.data.say, limits.maxOutputCharsPerTurn),
+            },
+          };
+        }
+      } catch {
+        if (signal.aborted) return;
+        counters.modelFailures += 1;
+      }
+    }
 
     const decision = response.value;
     const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
@@ -846,43 +924,49 @@ export async function createConversation(
       }
     }
 
-    // A message the model takes in a reply that still asks the caller something would end the call before the
-    // answer (PANT-2675): hold it once, so the caller can answer; the next take_message ends the call.
+    // A terminal question needs an answer, even when the model chose end/no_fit.
     if (
-      action?.type === 'take_message' &&
-      decision.action?.type === 'take_message' &&
-      !heldMessage &&
+      (action?.type === 'end' || action?.type === 'take_message') &&
+      heldQuestions < (brain === undefined ? 1 : NOT_YET_MAX) &&
       ASKS.test(text)
     ) {
-      heldMessage = true;
+      heldQuestions += 1;
       action = null;
       // A held reply that already asked how to reach them was the one more ask (PANT-3423).
       if (CONTACT_ASK.test(text)) askedBeforeMessage = true;
     }
 
     // A message that would end the call: the application may ask one thing first, once (PANT-3423).
-    if (
-      action?.type === 'take_message' &&
-      decision.action?.type === 'take_message' &&
-      !askedBeforeMessage &&
-      cfg.askBeforeMessage
-    ) {
+    const parting =
+      action?.type === 'take_message' && decision.action?.type === 'take_message'
+        ? action.message
+        : brain !== undefined && action?.type === 'end' && action.reason === 'completed'
+          ? {}
+          : undefined;
+    if (parting !== undefined && !askedBeforeMessage && cfg.askBeforeMessage) {
       askedBeforeMessage = true;
       let ask: string | undefined;
       try {
-        ask = cfg.askBeforeMessage(state(), action.message);
+        ask = cfg.askBeforeMessage(state(), parting, party);
       } catch {
         ask = undefined;
       }
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
-        text = ask;
+        // An answer in the same reply stays; only the parting makes way for the question (PANT-3537).
+        const answer = brain !== undefined && ownWords ? beforeParting(text) : '';
+        text = answer === '' ? ask : withinLength(`${answer} ${ask}`, limits.maxOutputCharsPerTurn);
         action = null;
       }
     }
 
     // A fixed line or a hook's line in place of the model's: the model's thought did not reach the caller.
     if (text !== decision.say) ownWords = false;
+
+    // Never two holding lines running, and never the same one twice (PANT-3537).
+    if (action === null && holding && ownWords) {
+      text = holding.shape(text) || (lines.keepTalking ?? 'What else should I know about it?');
+    }
 
     if (action === null && cfg.shapeReply) {
       try {
@@ -896,6 +980,20 @@ export async function createConversation(
     if (text.trim() === '') {
       text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
       ownWords = false;
+    }
+    // Keep the one-ask bound, including actions that have already taken effect.
+    if (action && ASKS.test(text)) {
+      // Preserve complete statements before the first ask, including a transfer announcement.
+      const ask = text.search(ASKS);
+      const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
+      const closing = cut === undefined ? '' : text.slice(0, cut + 1);
+      const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
+      text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
+      ownWords = false;
+    }
+    // A question of theirs is never left open at the end without a word about it.
+    if (action && action.type !== 'forward' && brain?.owes(decision.thought) && !SAYS_OPEN.test(text)) {
+      text = `${lines.stillOpen ?? 'I still owe you an answer on one thing, so somebody will come back to you on it.'} ${text}`;
     }
     let spoken: TurnDecision = decision;
 
@@ -972,14 +1070,17 @@ export async function createConversation(
     history.push({ role: 'party', text: party }, { role: 'assistant', text });
     // The brain moves only now, after everything that could stop the reply: a thought starts once the
     // holding line is certain to be heard, and never delays it.
-    if (brain && ownWords) {
-      brain.apply(spoken.thought, {
+    holding?.said(text);
+    if (brain) {
+      const now = {
         turn,
         party,
         seen: offeredParts,
         history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
-        offered: thinking?.offered,
-      });
+      };
+      if (ownWords) brain.apply(spoken.thought, { ...now, reply: text, offered: thinking?.offered });
+      // Notes are the code's to start, so a reply that was replaced does not lose them.
+      if (!action) brain.prepare(now);
     }
     if (action) finish(action, 'decision');
     yield event;

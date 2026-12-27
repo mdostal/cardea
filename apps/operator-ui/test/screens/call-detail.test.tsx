@@ -25,6 +25,13 @@ const UNTRUSTED: Untrusted = {
 };
 
 const EVENTS: CallEvent[] = [
+  {
+    seq: 0,
+    type: 'runtime.signal',
+    sessionId: 'c-0007',
+    at: ROW.started_at,
+    data: { signal: 'reply_delay', turn: 1, ms: 9800 },
+  },
   { seq: 1, type: 'session.started', sessionId: 'c-0007', at: ROW.started_at, data: { channelId: 'phone' } },
   {
     seq: 2,
@@ -117,6 +124,7 @@ describe('UI.63 call detail', () => {
       expect.arrayContaining(['3', '1', 'on']),
     );
 
+    expect(await screen.findByText('Turn 1 · 9800 ms')).toBeTruthy();
     // The forward attempt and its result from `calls.events`, naming the target by id.
     const events = await screen.findByRole('region', { name: 'Events' });
     expect(within(events).getAllByRole('listitem').length).toBe(2);
@@ -125,6 +133,32 @@ describe('UI.63 call detail', () => {
     expect(screen.getByRole('link', { name: 'Open message' }).getAttribute('href')).toBe('/messages');
     expect(document.body.textContent).not.toContain(TARGET_NUMBER);
     expect(calls.find((c) => c.name === 'calls.show')?.input).toEqual({ slug: 'front-desk', id: 'c-0007' });
+  });
+
+  it('shows the listed name as marked outside text, never as the caller', async () => {
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () =>
+        done(
+          { call: { ...RECORD, message_id: null } },
+          { ...UNTRUSTED, 'call.listed_as': { text: `<b>BANK</b> ${HOSTILE}`, source: 'carrier', truncated: false } },
+        ),
+    });
+    const { container } = renderScreen(
+      <Route path="/calls/:id?">
+        <CallsScreen />
+      </Route>,
+      { services: fakeServices({ client }), path: '/calls/c-0007' },
+    );
+    const listed = await screen.findByRole('region', { name: 'Listed as' });
+    const block = listed.querySelector('.untrusted') as HTMLElement;
+    expect(block.dataset.source).toBe('carrier');
+    expect(block.querySelector('.tag')?.textContent).toBe('Listed as');
+    expect(block.textContent).toContain('not proof of who is calling');
+    expect(block.textContent).toContain(`<b>BANK</b> ${HOSTILE}`);
+    expect(container.querySelectorAll('img, script, b').length).toBe(0);
+    // The title stays the channel: a listed name is not who called.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('BANK');
   });
 
   it('hides the event lines when calls.events is not there', async () => {

@@ -1,0 +1,83 @@
+# Cardea's starter catalogue (PANT-3535): ready characters other people made, for an operator who has none.
+# Cardea makes no art (D67). This file holds text and addresses only; nothing it names is copied into the
+# repository. Each licence was read on the source's own page on `read_on`; docs/research/starter-gallery.md has
+# the notes, and a source whose licence was unclear is left out. An entry with `download` is fetched from the
+# maker on the operator's request (`cardea character import --catalogue <id>`); the others are offered on the
+# maker's page only. No entry has a referral address: none of these sources has a referral programme.
+format_version: 1
+title: Cardea starter characters
+entries:
+  - id: seed-san
+    name: Seed-san
+    kind: 3d
+    address: https://github.com/vrm-c/vrm-specification/tree/master/samples/Seed-san
+    picture: https://raw.githubusercontent.com/vrm-c/vrm-specification/837f156dbce43ad69183ce1bdab549961ae1c1ee/samples/Seed-san/screenshot/screenshot.png
+    licence:
+      name: VRM Public License 1.0
+      url: https://vrm.dev/en/licenses/1.0/
+      read_on: 2026-12-25
+      commercial: true
+      modify: true
+      redistribute: true
+      credit_required: true
+    credit: Seed-san model by VirtualCast, Inc. (VRM Public License 1.0, https://vrm.dev/en/licenses/1.0/)
+    download:
+      picture: https://raw.githubusercontent.com/vrm-c/vrm-specification/837f156dbce43ad69183ce1bdab549961ae1c1ee/samples/Seed-san/screenshot/screenshot.png
+      model:
+        format: vrm
+        url: https://raw.githubusercontent.com/vrm-c/vrm-specification/837f156dbce43ad69183ce1bdab549961ae1c1ee/samples/Seed-san/vrm/Seed-san.vrm
+        bytes: 10917800
+        sha256: 624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23
+  - id: 100avatars
+    name: 100Avatars (300 VRM avatars)
+    kind: 3d
+    address: https://www.opensourceavatars.com/en
+    picture: https://arweave.net/llxwUMPCfar71x4hLTU4f1-pcsYeGDUD4Gxm1dhWaDg
+    licence:
+      name: CC0 1.0
+      url: https://raw.githubusercontent.com/ToxSam/open-source-avatars/0f9a1b2fd99894736563d55b2c9dc9125700d081/data/projects.json
+      read_on: 2026-12-25
+      commercial: true
+      modify: true
+      redistribute: true
+      credit_required: false
+    credit: 100Avatars by Polygonal Mind (CC0; they ask that the avatars not be sold without major changes)
+  - id: kenney-characters
+    name: Kenney characters
+    kind: 2d
+    address: https://kenney.nl/assets/category:Characters
+    licence:
+      name: CC0 1.0
+      url: https://kenney.nl/support
+      read_on: 2026-12-25
+      commercial: true
+      modify: true
+      redistribute: true
+      credit_required: false
+    credit: Characters by Kenney (CC0)
+  - id: open-peeps
+    name: Open Peeps
+    kind: 2d
+    address: https://www.openpeeps.com/
+    licence:
+      name: CC0 1.0
+      url: https://www.openpeeps.com/
+      read_on: 2026-12-25
+      commercial: true
+      modify: true
+      redistribute: true
+      credit_required: false
+    credit: Open Peeps by Pablo Stanley (CC0)
+  - id: humaaans
+    name: Humaaans
+    kind: 2d
+    address: https://www.humaaans.com/
+    licence:
+      name: CC0 1.0
+      url: https://www.humaaans.com/
+      read_on: 2026-12-25
+      commercial: true
+      modify: true
+      redistribute: true
+      credit_required: false
+    credit: Humaaans by Pablo Stanley (CC0)

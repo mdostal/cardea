@@ -51,3 +51,66 @@ export function networkingFromOnePager(text: string, format: PageFormat): ReadOn
   }
   return { networking, leftOut };
 }
+
+const SUMMARY_LINE_MAX = 300;
+
+/** A line that names a price: an amount, a rate, a fee or a commission. */
+const COST =
+  /([$€£]\s?\d|\d\s?(usd|eur|gbp)\b|\d\s?[€$£]|\d+(\.\d+)?\s?%|\b(price[sd]?|pricing|fees?|costs?|per (month|year|seat|user|lead|hour)|monthly|annual(ly)?|subscription|commission|retainer)\b)/i;
+
+/** Terms an operator wants to see before saying yes; each names what it flags. */
+const RED_FLAGS: readonly [string, RegExp][] = [
+  ['money up front', /\b(up[- ]?front|in advance|setup fee|set-up fee|onboarding fee|deposit|pay before)\b/i],
+  ['renews by itself', /\b(auto(matic(ally)?)?[- ]?renew(s|al|ed|ing)?|renews? automatically|rolling contract)\b/i],
+  ['exclusivity', /\b(exclusiv(e|ity)|sole (provider|partner)|non[- ]compete)\b/i],
+  [
+    'a long or minimum term',
+    /\b(minimum (term|commitment|contract|spend|of \d+)|\d+[- ](month|year)s? (minimum|contract|commitment|term)|lock[- ]?in|multi[- ]year)\b/i,
+  ],
+  ['a fee to leave', /\b(cancell?ation (fee|charge|penalty)|early termination|exit fee|penalt(y|ies))\b/i],
+  ['guaranteed results', /\b(guarantee[ds]?|100% (results|success)|risk[- ]free)\b/i],
+];
+
+export interface OnePagerSummary {
+  /** What they offer, in the page's words. */
+  what?: string;
+  /** What it costs, in the page's words. */
+  cost?: string;
+  /** What the page's terms flag, never the page's words. */
+  redFlags: string[];
+}
+
+/**
+ * A seller's or would-be partner's one-pager in three lines (PANT-3540): what they offer, what it costs and the
+ * terms worth a look before a yes. Fixed rules, no model. The red flags are the operator's alone: they go in the
+ * held contact, never to the person who sent the page or to the receptionist.
+ */
+export function onePagerSummary(text: string, format: PageFormat): OnePagerSummary {
+  // Sentence by sentence: a paragraph runs its lines together, and one line to an assistant leaves out only itself.
+  const lines = pageLines(text, format)
+    .filter((line) => line.kind !== 'heading')
+    .flatMap((line) => line.text.split(/(?<=[.!?])\s+/))
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !TO_AN_ASSISTANT.test(line));
+  const { networking } = networkingFromOnePager(text, format);
+  const what =
+    networking.whatTheyDo !== undefined && !COST.test(networking.whatTheyDo)
+      ? networking.whatTheyDo
+      : lines.find((line) => !COST.test(line));
+  const cost = lines.filter((line) => COST.test(line)).slice(0, 2);
+  const all = lines.join('\n');
+  return {
+    ...(what === undefined ? {} : { what: capped(what, SUMMARY_LINE_MAX) }),
+    ...(cost.length === 0 ? {} : { cost: capped(cost.join(' '), SUMMARY_LINE_MAX) }),
+    redFlags: RED_FLAGS.filter(([, flag]) => flag.test(all)).map(([name]) => name),
+  };
+}
+
+/** The three lines filed with the contact. */
+export function onePagerSummaryLines(summary: OnePagerSummary): string {
+  return [
+    `What: ${summary.what ?? 'the page does not say.'}`,
+    `Cost: ${summary.cost ?? 'the page does not say.'}`,
+    `Red flags: ${summary.redFlags.length === 0 ? 'none found.' : `${summary.redFlags.join(', ')}.`}`,
+  ].join('\n');
+}

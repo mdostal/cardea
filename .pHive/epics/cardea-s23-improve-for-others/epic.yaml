@@ -1,6 +1,6 @@
 name: cardea-s23-improve-for-others
 title: 'Improve for others: an opt-in that shares general lessons from scored calls as a reviewed pull request'
-status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3496, PANT-3497, PANT-3498, PANT-3499, PANT-3500); D122 stays proposed
+status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3496, PANT-3497, PANT-3498, PANT-3499, PANT-3500, PANT-3501); D122 stays proposed
 ticket: PANT-3462
 target_codebase: .
 methodology: bdd
@@ -54,6 +54,9 @@ stories:   # story files are written as each story starts; the table in docs/pla
   complexity: medium
 - id: s23-export
   title: 'A file and a prefilled issue link; Cardea sends nothing and holds no credential'
+  complexity: medium
+- id: s23-proof
+  title: 'The scripted walk on a seeded test home: every planted case refused, one clean share exported'
   complexity: medium
 references:
 - .pHive/epics/cardea-s23-improve-for-others/docs/plan.md

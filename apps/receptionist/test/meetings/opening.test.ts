@@ -24,7 +24,7 @@ describe('a short opening (PANT-3285)', () => {
     await h.arrive();
     const [opening = ''] = h.spoken();
     expect(words(opening), opening).toBeLessThanOrEqual(35);
-    expect(opening).toContain(`Hello, this is Robin, the AI assistant for ${COMPANY}.`);
+    expect(opening).toContain(`Hello, this is Robin with ${COMPANY}.`);
     expect(opening).toContain('I take notes.');
     expect(opening).toContain('"stop recording"');
     expect(times(opening, COMPANY)).toBe(1);
@@ -41,7 +41,7 @@ describe('a short opening (PANT-3285)', () => {
             const opening = meetingOpening({ ...names, about }, { notes: true, audio }, asks, stance);
             expect(words(opening), opening).toBeLessThanOrEqual(35);
             expect(times(opening, COMPANY), opening).toBe(1);
-            expect(opening).toContain('AI assistant');
+            expect(opening).toContain('Hello, this is ');
             expect(opening).toContain('I take notes');
           }
         }
@@ -79,7 +79,7 @@ describe('a short opening (PANT-3285)', () => {
     const notice = meetingAnnouncement({ receptionistName: 'Robin', answersFor: COMPANY }, NOTES_ONLY);
     expect(later).toEqual([`Welcome to everyone who just joined. ${notice}`]);
     expect(later[0]).toContain('I take notes.');
-    expect(later[0]).toContain('AI assistant');
+    expect(later[0]).toContain('Hello, this is ');
     expect(later[0]).not.toContain('?');
     await h.leave();
   });

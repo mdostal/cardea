@@ -16,6 +16,14 @@ async function appWithStream(path = '/settings') {
 }
 
 describe('UI.89 call-start notification', () => {
+  it("the operator's own test talk is not announced (PANT-3553)", async () => {
+    const { shown } = stubNotifications('granted');
+    const { push } = await appWithStream();
+    act(() => push({ ...callStarted(), channel: { id: 'channel.local', kind: 'live' } }));
+    expect(shown).toHaveLength(0);
+    expect(screen.queryByText(/A call has started/)).toBeNull();
+  });
+
   it('one notification per call, no caller text', async () => {
     const { shown, requestPermission } = stubNotifications('granted');
     const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});

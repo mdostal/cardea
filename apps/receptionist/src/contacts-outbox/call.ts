@@ -13,14 +13,23 @@ export interface FinishedCall {
   sessionId: string;
   contactId: string;
   outcome: CallOutcome;
-  message?: { callerName?: string; callbackNumber?: string } | undefined;
+  /** `email` is the address a seller or partner gave for the one-pager (PANT-3530). */
+  message?: { callerName?: string; callbackNumber?: string; email?: string } | undefined;
   summary?: string | undefined;
+}
+
+/** An email address the caller gave, lower-cased, or undefined when it is not one. */
+function callerEmail(value: string): string | undefined {
+  const address = value.trim().toLowerCase();
+  return address.length <= 254 && /^[^\s@\p{Cc}]{1,64}@[^\s@\p{Cc}]{1,190}\.[^\s@\p{Cc}]{2,63}$/u.test(address)
+    ? address
+    : undefined;
 }
 
 const ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
 /** An id the contract accepts for a conversation: the session id itself, or a hash of it when it has odd characters. */
-const refOf = (sessionId: string): string =>
+export const refOf = (sessionId: string): string =>
   ID.test(sessionId) ? sessionId : `call-${createHash('sha256').update(sessionId).digest('hex').slice(0, 24)}`;
 
 /** The proposal for one finished call, or undefined when the call learned nobody to offer. */
@@ -33,7 +42,8 @@ export function proposalFromCall(input: {
   const { call } = input;
   const name = call.message?.callerName?.trim();
   const phone = call.message?.callbackNumber === undefined ? null : normaliseValidPhone(call.message.callbackNumber);
-  if ((name === undefined || name === '') && phone === null) return undefined;
+  const email = call.message?.email === undefined ? undefined : callerEmail(call.message.email);
+  if ((name === undefined || name === '') && phone === null && email === undefined) return undefined;
   const parsed = contactProposalSchema.safeParse({
     source: {
       system: 'cardea',
@@ -46,6 +56,7 @@ export function proposalFromCall(input: {
     cardeaContactId: call.contactId,
     untrusted: {
       ...(name === undefined || name === '' ? {} : { name: name.slice(0, 200) }),
+      ...(email === undefined ? {} : { emails: [email] }),
       phones: phone === null ? [] : [phone],
       ...(call.summary === undefined || call.summary.trim() === ''
         ? {}

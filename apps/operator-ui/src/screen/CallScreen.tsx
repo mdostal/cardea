@@ -7,7 +7,7 @@
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
 // - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
-//   Research waits for its producer, Overview lists who is on, Cardea shows the inside step's private notes.
+//   Research holds the brief and the lookups, Overview lists who is on, Cardea shows the inside step's private notes.
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
@@ -17,6 +17,13 @@
 //   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
 //   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
 //   far"; at the limit Notes says the model steps stopped and own notes still work.
+// - The research (s24-research): Research shows the booking's brief, its claims with sources, the names and sites
+//   heard, each with Look up (`screen.lookup`), and what each lookup found, the homepage's description quoted with
+//   its host and time.
+// - Asking Cardea (s24-ask-cardea): the Cardea panel has a question box above its notes; "Thinking…" shows at once
+//   and the answer names the lines and entries it came from. Each note shows its delivery state (s18). The panel
+//   has no "say this" button; s18's replies stay on the live panel's meeting bar, as they target the meeting, not
+//   one note.
 //
 // Names, the purpose and the notes are outside text and go through `UntrustedText` only.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,18 +37,25 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
+import { AskCardea } from './AskCardea';
 import { screenListening, stoppedText } from './listening';
 import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 import {
+  briefOf,
   candidatesOf,
   itemsOf,
   linesText,
+  lookupsOf,
+  lookupText,
   pointsOf,
+  type ScreenCandidate,
   type ScreenItem,
+  type ScreenLookupShown,
   type ScreenPoint,
   type ScreenSpendShown,
   SPEND_STOPPED,
+  siteOf,
   spendOf,
   spendText,
 } from './points';
@@ -272,7 +286,17 @@ function Overview({
   );
 }
 
-function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+function Cardea({
+  slug,
+  shown,
+  events,
+  id,
+}: {
+  slug: string | null;
+  shown: Shown | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
   const mine = useMemo(() => events.filter((event) => event.meetingId === id), [events, id]);
   const streamed = new Set(companionNotes(mine).map((note) => note.id));
   // Notes written before this window opened come from `screen.show`; the stream has only the ones since.
@@ -283,18 +307,26 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
   const sittingIn = live?.id === id && live.state === 'sitting_in' && !live.over;
   const stopped = screenListening(events, id, shown);
   const stop = stopped?.reason === 'listening_stopped' ? stoppedText(stopped) : null;
+  const ask = slug ? <AskCardea slug={slug} id={id} events={events} shown={shown} /> : null;
   if (streamed.size === 0 && earlier.length === 0) {
-    if (stop) return <EmptyState title={stop} />;
-    return sittingIn ? (
-      <EmptyState title="No private notes yet">
-        Cardea is listening and writes here when something is missing.
-      </EmptyState>
-    ) : (
-      <EmptyState title="Cardea is not in this call, so no notes from it" />
+    return (
+      <>
+        {ask}
+        {stop ? (
+          <EmptyState title={stop} />
+        ) : sittingIn ? (
+          <EmptyState title="No private notes yet">
+            Cardea is listening and writes here when something is missing.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Cardea is not in this call, so no notes from it" />
+        )}
+      </>
     );
   }
   return (
     <>
+      {ask}
       {stop ? (
         <p className="small" data-stopped>
           {stop}
@@ -398,37 +430,171 @@ function Points({
   );
 }
 
-function Research({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+function LookupRow({ lookup }: { lookup: ScreenLookupShown }) {
+  return (
+    <li data-lookup={lookup.id} data-state={lookup.state}>
+      {lookup.host ? (
+        <UntrustedText text={lookup.host.text} source="party" truncated={lookup.host.truncated} label="Site" inline />
+      ) : null}{' '}
+      <span className="small muted">{lookupText(lookup)}</span>
+      {siteOf(lookup) ? (
+        <>
+          {' '}
+          <a href={siteOf(lookup)} target="_blank" rel="noopener noreferrer">
+            Open site
+          </a>
+        </>
+      ) : null}
+      {lookup.description ? (
+        <UntrustedText
+          text={lookup.description.text}
+          source="party"
+          truncated={lookup.description.truncated}
+          label="Its homepage says"
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The booking's brief, its claims with sources (s24-research), the names and sites heard with Look up
+ * (`screen.lookup`), and what each lookup found: the homepage's own description, quoted with its host and time.
+ */
+function Research({
+  slug,
+  shown,
+  events,
+  id,
+}: {
+  slug: string | null;
+  shown: Shown | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
+  const { client } = useServices();
+  const [answered, setAnswered] = useState<ScreenLookupShown[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  const claims = briefOf(shown);
   const candidates = candidatesOf(events, id, shown);
-  if (candidates.length === 0) return <EmptyState title="No brief for this meeting" />;
+  const lookups = lookupsOf(events, id, shown, answered);
+  if (claims === null && candidates.length === 0 && lookups.length === 0)
+    return <EmptyState title="No brief for this meeting" />;
+  const lookUp = (candidate: ScreenCandidate) => {
+    if (!slug) return;
+    setFailed(null);
+    client.call('screen.lookup', { slug, id, candidate: candidate.id }).then(
+      (answer) => {
+        if (answer.kind !== 'done') return;
+        const row = answer.data.lookup;
+        setAnswered((was) => [
+          ...was.filter((l) => l.id !== row.id),
+          {
+            id: row.id,
+            state: row.state,
+            reason: row.reason,
+            candidateId: row.candidate,
+            host: untrustedAt(answer.untrusted, 'lookup.host'),
+            description: untrustedAt(answer.untrusted, 'lookup.description'),
+            at: row.at,
+          },
+        ]);
+      },
+      (error: unknown) => setFailed(error instanceof Error ? error.message : 'The lookup could not run.'),
+    );
+  };
   return (
     <>
-      <h3>Heard in the call</h3>
-      <ul className="screen-candidates" aria-label="Names and sites heard">
-        {candidates.map((candidate) => (
-          <li key={candidate.id} data-candidate={candidate.id}>
-            {candidate.text ? (
-              <UntrustedText
-                text={candidate.text.text}
-                source="party"
-                truncated={candidate.text.truncated}
-                label="Heard"
-                inline
-              />
-            ) : null}{' '}
-            <span className="small muted">{linesText(candidate.lines)}</span>
-          </li>
-        ))}
-      </ul>
+      <h3>Brief</h3>
+      {claims === null ? (
+        <p className="muted">No brief for this meeting</p>
+      ) : (
+        <ul className="screen-brief" aria-label="Brief">
+          {claims.map((claim, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the brief is read once and never reordered
+            <li key={index} data-claim={index}>
+              {claim.claim ? (
+                <UntrustedText text={claim.claim.text} source="party" truncated={claim.claim.truncated} label="Claim" />
+              ) : null}
+              {claim.source ? (
+                <UntrustedText
+                  text={claim.source.text}
+                  source="party"
+                  truncated={claim.source.truncated}
+                  label="Source"
+                  inline
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {failed ? (
+        <p className="small" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      {candidates.length > 0 ? (
+        <>
+          <h3>Heard in the call</h3>
+          <ul className="screen-candidates" aria-label="Names and sites heard">
+            {candidates.map((candidate) => (
+              <li key={candidate.id} data-candidate={candidate.id}>
+                {candidate.text ? (
+                  <UntrustedText
+                    text={candidate.text.text}
+                    source="party"
+                    truncated={candidate.text.truncated}
+                    label="Heard"
+                    inline
+                  />
+                ) : null}{' '}
+                <span className="small muted">{linesText(candidate.lines)}</span>{' '}
+                <button type="button" className="btn btn-secondary" onClick={() => lookUp(candidate)}>
+                  Look up
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {lookups.length > 0 ? (
+        <>
+          <h3>Looked up</h3>
+          <ul className="screen-lookups" aria-label="Looked up">
+            {lookups.map((lookup) => (
+              <LookupRow key={lookup.id} lookup={lookup} />
+            ))}
+          </ul>
+        </>
+      ) : null}
     </>
   );
 }
 
-function Panel({ name, blank, children }: { name: ScreenPanel; blank: boolean; children: ReactNode }) {
+function Panel({
+  name,
+  blank,
+  tab = false,
+  children,
+}: {
+  name: ScreenPanel;
+  blank: boolean;
+  /** Shown by a tab above it. */
+  tab?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="screen-panel" data-panel={name} aria-label={LABELS[name]}>
+    <section
+      className="screen-panel"
+      data-panel={name}
+      {...(tab
+        ? { id: `panel-${name}`, role: 'tabpanel', 'aria-labelledby': `tab-${name}` }
+        : { 'aria-label': LABELS[name] })}
+    >
       <h2>{LABELS[name]}</h2>
-      <div aria-live="polite" data-live-region>
+      {/* What the operator writes is not read back; what Cardea finds is. */}
+      <div aria-live={name === 'notes' || blank ? 'off' : 'polite'} data-live-region>
         {blank ? <p className="muted screen-blank">Hidden. Press Escape or tap the band to show.</p> : children}
       </div>
     </section>
@@ -452,7 +618,7 @@ function itemCounts(
     notes: ownNotes + pointsOf(events, id, shown).filter((point) => !point.hidden).length,
     cardea: notes.size,
     overview: rosters + (roster && rosters === 0 ? 1 : 0) + itemsOf(events, id, shown).length,
-    research: candidatesOf(events, id, shown).length,
+    research: candidatesOf(events, id, shown).length + lookupsOf(events, id, shown).length,
   };
 }
 
@@ -470,7 +636,25 @@ function Tabs({
   seen: Record<ScreenPanel, number>;
 }) {
   return (
-    <div className="screen-tabs" role="tablist" aria-label="Panels">
+    <div
+      className="screen-tabs"
+      role="tablist"
+      aria-label="Panels"
+      onKeyDown={(event) => {
+        const at = tabs.indexOf(open);
+        const to = {
+          ArrowRight: (at + 1) % tabs.length,
+          ArrowLeft: (at - 1 + tabs.length) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        }[event.key];
+        const next = to === undefined ? undefined : tabs[to];
+        if (!next) return;
+        event.preventDefault();
+        choose(next);
+        event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+      }}
+    >
       {tabs.map((panel) => {
         const fresh = panel === open ? 0 : Math.max(0, counts[panel] - seen[panel]);
         return (
@@ -478,6 +662,9 @@ function Tabs({
             key={panel}
             type="button"
             role="tab"
+            id={`tab-${panel}`}
+            aria-controls={panel === open ? `panel-${panel}` : undefined}
+            tabIndex={panel === open ? 0 : -1}
             className={panel === open ? 'btn btn-primary' : 'btn btn-secondary'}
             aria-selected={panel === open}
             data-tab={panel}
@@ -543,12 +730,12 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
     };
   }, []);
 
-  const panel = (name: ScreenPanel) => (
-    <Panel key={name} name={name} blank={blank}>
+  const panel = (name: ScreenPanel, tab = false) => (
+    <Panel key={name} name={name} blank={blank} tab={tab}>
       {name === 'overview' ? (
         <Overview shown={shown} roster={roster} items={items} events={events} id={id} />
       ) : name === 'cardea' ? (
-        <Cardea shown={shown} events={events} id={id} />
+        <Cardea slug={slug} shown={shown} events={events} id={id} />
       ) : name === 'notes' ? (
         slug ? (
           <OwnNotes
@@ -563,7 +750,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
           </OwnNotes>
         ) : null
       ) : (
-        <Research shown={shown} events={events} id={id} />
+        <Research slug={slug} shown={shown} events={events} id={id} />
       )}
     </Panel>
   );
@@ -600,7 +787,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       ) : layout === 'two-columns' ? (
         <>
           <Tabs tabs={SIDE_TABS} open={tabOpen} choose={choose} counts={counts} seen={seen} />
-          {panel(tabOpen)}
+          {panel(tabOpen, true)}
           <div className="screen-columns">
             {panel('notes')}
             {panel('cardea')}
@@ -609,7 +796,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       ) : (
         <>
           <Tabs tabs={PHONE_TABS} open={open} choose={choose} counts={counts} seen={seen} />
-          {panel(open)}
+          {panel(open, true)}
         </>
       )}
       <p className="small screen-foot">

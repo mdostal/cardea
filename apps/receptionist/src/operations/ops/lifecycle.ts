@@ -9,6 +9,7 @@ import { buildErasureStatement } from '../../lifecycle/statement.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { type Operation, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, receptionistNames } from './plain-words.js';
 
 const statementSchema = z.strictObject({
   erased: z.array(z.string()),
@@ -39,6 +40,9 @@ export const receptionistBackupOperation: Operation<typeof backupInput, typeof b
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(
+    ({ slug, to }: z.infer<typeof backupInput>) => `Back up ${slug} to the folder ${to}, without its keys.`,
+  ),
   async handler(ctx, input) {
     const result = await backupReceptionist(ctx.home, {
       slug: input.slug,
@@ -82,6 +86,8 @@ export const receptionistRestoreOperation: Operation<typeof restoreInput, typeof
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: ({ from }) =>
+    `Bring a receptionist back from the backup in ${from}. It stays off until its keys are typed in and the check passes.`,
   async handler(ctx, input) {
     const result = await restoreReceptionist(ctx.home, {
       from: input.from,
@@ -130,6 +136,19 @@ const removeOutput = z.strictObject({
   statement: statementSchema,
 });
 
+/** What removing it erases and keeps. `called` is its name on an approval; the terminal asks for the short name. */
+const removeText = (input: Pick<z.infer<typeof removeInput>, 'slug'>, called?: string): string => {
+  const statement = buildErasureStatement({
+    slug: input.slug,
+    providerRecordingsCount: 0,
+    secretsPurged: [],
+    secretsKept: [],
+  });
+  return called === undefined
+    ? `Remove receptionist ${input.slug} (type the slug "${input.slug}" to confirm).\n${statement.text}`
+    : `Remove ${called} for good.\n${statement.text}`;
+};
+
 /** Removes a receptionist safely while the service runs, printing what is and is not erased. */
 export const receptionistRemoveOperation: Operation<typeof removeInput, typeof removeOutput> = {
   name: 'receptionist.remove',
@@ -141,18 +160,12 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: async (input, check) =>
+    removeText(input, (await receptionistNames(check, [input.slug]))(input.slug)),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: (input) => {
-      const statement = buildErasureStatement({
-        slug: input.slug,
-        providerRecordingsCount: 0,
-        secretsPurged: [],
-        secretsKept: [],
-      });
-      return `Remove receptionist ${input.slug} (type the slug "${input.slug}" to confirm).\n${statement.text}`;
-    },
+    describe: (input) => removeText(input),
   },
   async handler(ctx, input) {
     const result = await removeReceptionist(ctx.home, {

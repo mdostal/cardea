@@ -55,7 +55,7 @@ describe('open-character UI (PANT-2691)', () => {
         <CharacterPanel slug="front-desk" state="speaking" />
       </ServicesProvider>,
     );
-    expect(await screen.findByAltText('Character idle')).toBeTruthy();
+    expect(await screen.findByAltText('Face idle')).toBeTruthy();
     const imgs = container.querySelectorAll('.character-panel img');
     // body + brows + eyes + mouth = 4 stacked 2D layer images
     expect(imgs.length).toBe(4);
@@ -63,7 +63,7 @@ describe('open-character UI (PANT-2691)', () => {
 
   it('displays open-character profile summary on Character screen', async () => {
     renderApp({ path: '/characters/front-desk', services: makeFake() });
-    expect(await screen.findByText('Open-character profile')).toBeTruthy();
+    expect(await screen.findByText('Face profile')).toBeTruthy();
     expect(screen.getByText(/AI-labeled · adult · 2D layers \(9 mouth shapes\) · 3D models: VRM/)).toBeTruthy();
     expect(screen.getByText(/Wiki pages: Overview/)).toBeTruthy();
   });

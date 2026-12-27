@@ -62,6 +62,8 @@ export interface MountDeps {
   adapters: readonly RoutedAdapter[];
   /** The binding of a route id, or `undefined` (`RouteBindings.resolveBinding`). */
   resolveBinding(routeId: string): Promise<{ scopeId: string; adapterId: string } | undefined>;
+  /** The route a request belongs to when its body says so: a phone company may ring one address for many numbers. */
+  routeFor?(routeId: string, pathSuffix: string, body: Buffer | undefined): Promise<string | undefined>;
   /**
    * The scope's current instance of a capability; called on every request (`resolver.get`). The
    * bound adapter id comes third: a receptionist may run several adapters of one capability (its
@@ -235,6 +237,23 @@ export function createMount(deps: MountDeps): (app: FastifyInstance) => void {
     if (template === undefined) return undefined;
     if (!limiter.take(`${kind} ${method} ${routeId} ${pathSuffix}`)) return 'limited';
 
+    // Another route of the same adapter only; the handler still sees the path as received, which some carriers sign.
+    let servedRoute = routeId;
+    if (kind === 'http' && deps.routeFor !== undefined && Buffer.isBuffer(request.body)) {
+      try {
+        const other = await deps.routeFor(routeId, pathSuffix, request.body);
+        if (other !== undefined && other !== routeId) {
+          const bound = await deps.resolveBinding(other);
+          if (bound?.adapterId !== binding.adapterId) return undefined;
+          binding = bound;
+          servedRoute = other;
+        }
+      } catch (error) {
+        fault('binding', error, adapter.adapterId);
+        return undefined;
+      }
+    }
+
     let instance: unknown;
     try {
       const resolved = await deps.resolve(binding.scopeId, adapter.capability, binding.adapterId);
@@ -259,7 +278,7 @@ export function createMount(deps: MountDeps): (app: FastifyInstance) => void {
       adapterId: adapter.adapterId,
       request: {
         method,
-        routeId,
+        routeId: servedRoute,
         pathSuffix,
         path,
         query: rest.join('?'),

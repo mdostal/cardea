@@ -1,4 +1,4 @@
-// PANT-2904: with the brain off (the default), a call finishes exactly as before there was a brain. A
+// PANT-2904: with the brain off (`brain.mode quick`, or no stronger model), a call finishes exactly as before there was a brain. A
 // forward is recorded without waiting on any thought, timer or extra step: the phone channel's forward
 // tests read the outcome right after the bridge, and an extra wait there lost it. Invented text only.
 import type { LlmAdapter, LlmRequest, ThoughtRecord } from '@cardea/conversation';
@@ -6,7 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCallHost, thoughtsToSettle } from '../../src/calls/host.js';
 import { ATTESTED, drain, engineConfig, partyTurn, recordingSink } from './support.js';
 
-const THOUGHT: ThoughtRecord = { id: 't1', question: 'A question?', status: 'thinking', details: 0, askedAtMs: 0 };
+const THOUGHT: ThoughtRecord = {
+  id: 't1',
+  kind: 'answer',
+  question: 'A question?',
+  status: 'thinking',
+  details: 0,
+  askedAtMs: 0,
+};
 
 afterEach(() => {
   vi.useRealTimers();

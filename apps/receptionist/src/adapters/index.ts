@@ -45,6 +45,8 @@ import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
+import { lookupHomepage } from './lookup/homepage.js';
+import { lookupNone } from './lookup/none.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
@@ -70,9 +72,11 @@ import { elevenlabsSpeech } from './tts/elevenlabs.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
 import { openaiCompatibleSpeech } from './tts/openai-compatible.js';
+import { xaiSpeech } from './tts/xai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
+import { xaiLiveDescriptor } from './voice-runtime/xai-live/descriptor.js';
 
 export { googleEmbeddings } from './embeddings/google.js';
 export { openaiEmbeddings } from './embeddings/openai.js';
@@ -133,6 +137,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiCompatibleEmbeddings,
   deepgramListener,
   openaiSpeech,
+  xaiSpeech,
   googleSpeech,
   elevenlabsSpeech,
   deepgramSpeech,
@@ -155,6 +160,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   carrierSpeechDescriptor,
   livekitUnwired,
   geminiLiveDescriptor,
+  xaiLiveDescriptor,
   translationLlmDescriptor,
   roomSoundClipsDescriptor,
   circleback,
@@ -189,6 +195,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   crmNone,
   crmGigRadar,
+  lookupHomepage,
+  lookupNone,
   ovhDescriptor,
   hetznerDescriptor,
   ionosDescriptor,

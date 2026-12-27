@@ -25,6 +25,16 @@ const TEXT_ONLY = [
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
   /^\/\/i\.test/,
+  // The example address a page shows for reading a company's website (PANT-3518).
+  /^https:\/\/www\.example\.com\/$/,
+  // PANT-3536: the link to Flayr's key page on the Characters screen. The person clicks it to open Flayr in a new
+  // tab; the page never loads anything from it.
+  /^https:\/\/flayr\.social\/developers$/,
+  // PANT-3606: the two Tailscale pages a person clicks to while setting up a private address, and the example address
+  // in the text field. The page loads nothing from them.
+  /^https:\/\/tailscale\.com\/download$/,
+  /^https:\/\/login\.tailscale\.com\/admin\/dns$/,
+  /^https:\/\/desk\.home\.example$/,
 ];
 
 function files(dir: string): string[] {

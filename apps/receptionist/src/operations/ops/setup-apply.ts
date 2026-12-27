@@ -15,6 +15,7 @@ import { roleChoicesOf } from '../../wizard/steps/roles.js';
 import { RefusedOperationError } from '../registry.js';
 import type { ApprovalCheck, Operation, SetupBy } from '../types.js';
 import { slugField } from './fields.js';
+import { nameInText } from './plain-words.js';
 import { answerValue } from './setup.js';
 
 const schema = settingsDocument.shape;
@@ -161,7 +162,9 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   add('character', plan.characterImport, true);
   for (const secret of plan.secrets) if (!names.includes(secret.field)) add(secret.field, 'copy from wizard key', true);
   for (const name of names) add(name, 'enter at terminal', true);
-  const summary = exists ? `No changes. ${data.slug} already exists.` : `Create ${data.slug}\n${lines.join('\n')}`;
+  const summary = exists
+    ? `No changes. ${data.slug} already exists.`
+    : `Create a receptionist for ${nameInText(brand)} (${data.slug})\n${lines.join('\n')}`;
   return {
     registry,
     run,

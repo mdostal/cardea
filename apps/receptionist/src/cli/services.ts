@@ -82,6 +82,8 @@ export interface CliSeams {
   pushFetch?: typeof fetch;
   /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
   keyCheckFetch?: typeof fetch;
+  /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
+  lookupGet?: StartServiceOptions['lookupGet'];
   /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
   talkGoogle?: StartServiceOptions['talkGoogle'];
@@ -180,7 +182,10 @@ function privateLogStream(path: string): NodeJS.WritableStream {
 export function cliStartService(
   env: NodeJS.ProcessEnv,
   seams: CliSeams = {},
-): (home: HomePath, opts?: ServiceStartOptions) => Promise<StartedService> {
+): (
+  home: HomePath,
+  opts?: ServiceStartOptions & Pick<StartServiceOptions, 'restartForUpdate'>,
+) => Promise<StartedService> {
   return (home, opts) => {
     const logger =
       seams.logger ?? createLogger(opts?.logFile === undefined ? {} : { destination: privateLogStream(opts.logFile) });
@@ -197,8 +202,10 @@ export function cliStartService(
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
       ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
       ...(seams.keyCheckFetch ? { keyCheckFetch: seams.keyCheckFetch } : {}),
+      ...(seams.lookupGet ? { lookupGet: seams.lookupGet } : {}),
       ...(seams.talkVoice ? { talkVoice: seams.talkVoice } : {}),
       ...(seams.talkGoogle ? { talkGoogle: seams.talkGoogle } : {}),
+      ...(opts?.restartForUpdate ? { restartForUpdate: opts.restartForUpdate } : {}),
     });
   };
 }

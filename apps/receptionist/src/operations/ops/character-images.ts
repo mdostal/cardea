@@ -4,8 +4,9 @@ import { readFaces } from '../../assistants/store.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, type MouthShape, resolveStateImage } from '../../character/format.js';
 import { backgroundId, backgroundOptions, placeImage } from '../../character/store.js';
 import { OperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { ApprovalCheck, Operation } from '../types.js';
 import { characterRef, characterRefFields } from './character-ref.js';
+import { faceNames, receptionistNames } from './plain-words.js';
 
 const imageId = z.string().regex(/^[a-f0-9]{64}$/);
 const stateName = z.enum(CHARACTER_STATES);
@@ -180,6 +181,18 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
 
 const placement = z.strictObject({ ...characterRefFields, state: target, image: asset });
 const placed = z.strictObject({ receptionist: z.string().nullable(), character: z.string().nullable(), state: target });
+const placeText = ({ id, slug, state, image }: z.infer<typeof placement>): string =>
+  `Change the picture of ${id === undefined ? slug : `the face ${id}`} for "${state}" to ${image}.`;
+
+/** The same for whoever approves in the browser: whose face it is by name; the picture itself is in the details. */
+async function placeSummary(input: z.infer<typeof placement>, check?: ApprovalCheck): Promise<string> {
+  const whose =
+    input.id === undefined
+      ? `the face of ${(await receptionistNames(check, [input.slug ?? '']))(input.slug ?? '')}`
+      : (await faceNames(check))(input.id);
+  return `Change the picture of ${whose} for "${input.state}".`;
+}
+
 export const characterPlaceOperation: Operation<typeof placement, typeof placed> = {
   name: 'character.place',
   description:
@@ -191,11 +204,12 @@ export const characterPlaceOperation: Operation<typeof placement, typeof placed>
   scopes: ['write'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: placeSummary,
+  approvalDetails: ({ image }) => [`New picture: ${image}`],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ id, slug, state, image }) =>
-      `Set ${id === undefined ? `${slug} character` : `character ${id}`} state ${state} to ${image}.`,
+    describe: placeText,
   },
   async handler(ctx, { id, slug, state, image }) {
     const ref = characterRef(ctx.home, { id, slug });

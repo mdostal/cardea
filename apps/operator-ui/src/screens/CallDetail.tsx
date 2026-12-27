@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { NUMBER_CHECK_WORDS } from '../live/number-check';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
@@ -38,7 +39,7 @@ import {
   whenInList,
 } from '../records/text';
 
-const CALLER_MARK = 'Name shown as text, from the caller';
+const CALLER_MARK = 'As the caller said it';
 
 export const SUMMARY_LABEL = 'Summary written by Cardea from the call, untrusted';
 
@@ -114,17 +115,29 @@ function useCall(slug: string | null, id: string): { loaded: Loaded; retry(): vo
 }
 
 /** The forward, takeover and recording lines from `calls.events`; null when the operation is not there. */
-function useEventLines(slug: string | null, id: string, enabled: boolean): EventLine[] | null {
+function useEventLines(slug: string | null, id: string, enabled: boolean) {
   const { client } = useServices();
+  const [delays, setDelays] = useState<{ turn: number; ms: number }[]>([]);
   const [lines, setLines] = useState<EventLine[] | null>(null);
   useEffect(() => {
     setLines(null);
+    setDelays([]);
     if (!slug || !enabled) return;
     let live = true;
     client.call('calls.events', { slug, call_id: id, limit: MAX_PAGE }).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
         const events: StreamEvent[] = result.data.events.map((event) => ({ ...event, untrusted: {} }));
+        setDelays(
+          events.flatMap(({ type, data }) =>
+            type === 'runtime.signal' &&
+            data.signal === 'reply_delay' &&
+            typeof data.turn === 'number' &&
+            typeof data.ms === 'number'
+              ? [{ turn: data.turn, ms: data.ms }]
+              : [],
+          ),
+        );
         const found = reduceEvents(events).sessions.flatMap((view) => view.lines);
         setLines(found.filter((line): line is EventLine => line.kind === 'event' && LISTED.has(line.event)));
       },
@@ -136,7 +149,7 @@ function useEventLines(slug: string | null, id: string, enabled: boolean): Event
       live = false;
     };
   }, [client, slug, id, enabled]);
-  return lines;
+  return { lines, delays };
 }
 
 /** The caller's name and number from the message the call left, both outside text. */
@@ -204,7 +217,7 @@ export function CallDetail({ id }: { id: string }) {
   const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
-  const lines = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
+  const { lines, delays } = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
   const caller = useCaller(slug, withheld ? null : (call?.message_id ?? null));
   const turns = useMemo(
     () => (loaded.kind === 'call' && isRecord(loaded.call) ? turnEvents(loaded.call, loaded.untrusted) : []),
@@ -233,6 +246,8 @@ export function CallDetail({ id }: { id: string }) {
   // The name from the call itself, else from the message it left (an older service).
   const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
+  // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
+  const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
 
@@ -262,6 +277,11 @@ export function CallDetail({ id }: { id: string }) {
             source="party"
             truncated={caller.number.truncated}
           />
+        </section>
+      ) : null}
+      {listed?.text ? (
+        <section className="call-caller" aria-label="Listed as" data-listed-as="true">
+          <UntrustedText inline label="Listed as" text={listed.text} source="carrier" truncated={listed.truncated} />
         </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
@@ -328,6 +348,19 @@ export function CallDetail({ id }: { id: string }) {
           ) : null}
         </>
       )}
+      {delays.length > 0 && (
+        <section aria-label="Reply times">
+          <h2>Reply times</h2>
+          <p>From your last word to the first sound sent to your browser.</p>
+          <ul>
+            {delays.map(({ turn, ms }) => (
+              <li key={turn}>
+                Turn {turn} · {ms} ms
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lines && lines.length > 0 ? (
         <section aria-label="Events" className="call-events">
           <h2>Events</h2>
@@ -355,6 +388,12 @@ export function CallDetail({ id }: { id: string }) {
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
+        {call.number_check ? (
+          <>
+            <dt>Caller number</dt>
+            <dd data-number-check={call.number_check}>{NUMBER_CHECK_WORDS[call.number_check]}</dd>
+          </>
+        ) : null}
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>

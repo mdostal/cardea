@@ -92,8 +92,14 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
     const purpose = answerOf(list, one, 'purpose');
     const tone = list.company.tone?.choice;
     const booking = list.company.booking?.choice;
-    const blurb = [purpose?.value, given('business', list.company.business)].filter(Boolean).join('. ');
-    const brand = given('company_name', list.company.company_name);
+    const blurb = [purpose?.value, given('business', list.company.business)]
+      .filter((part) => part !== undefined && part !== '')
+      .map((part) => `${part}`.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()))
+      .join('. ');
+    // The install's own company is a guess in the notes, and still the right name on the card (it can be changed there).
+    const held = list.company.company_name?.value.trim();
+    const brand =
+      given('company_name', list.company.company_name) ?? (held === ITEMS.company_name.fallback ? '' : held);
     const name = given('name', list.company.name);
     const items = [...COMPANY_ITEMS, ...OWN_ITEMS].flatMap((item) => {
       const answer = answerOf(list, one, item);
@@ -110,7 +116,7 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
       setup: {
         slug,
         answers: {
-          ...(brand === undefined ? {} : { brand: cut(brand, BRAND_MAX) }),
+          ...(brand === undefined || brand === '' ? {} : { brand: cut(brand, BRAND_MAX) }),
           ...(blurb === '' ? {} : { blurb: cut(blurb, BLURB_MAX) }),
           type: levels?.choice === 'inside' ? 'internal-call-centre' : 'full',
           ...(tone === 'casual' || tone === 'polished' || tone === 'brief' ? { [SOUND_KEY]: tone } : {}),

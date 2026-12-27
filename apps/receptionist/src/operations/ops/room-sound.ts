@@ -10,6 +10,7 @@ import { parseRoomSoundKinds, ROOM_SOUND_CHOICES, ROOM_SOUND_KINDS, ROOM_SOUND_L
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { settingWords } from './plain-words.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
@@ -140,7 +141,7 @@ export const roomSoundAddOperation: Operation<typeof addInput, typeof addOutput>
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ file, kind }) => `Copy ${file} into this install as a ${kind} room sound clip.`,
+    describe: ({ file, kind }) => `Add the sound ${file} as a background sound (${settingWords(kind)}).`,
     scriptable: false,
   },
   async handler(ctx, { file, kind }) {

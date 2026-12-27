@@ -8,6 +8,7 @@
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import type { PendingApproval } from '../api/client';
 import {
   type AssistantRow,
@@ -17,10 +18,15 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { customizePath } from '../customize/paths';
+import { ThinksWith } from '../thinking/ThinkingPart';
+import { Customize } from './Customize';
+import { ThreeWords } from './ThreeWords';
 
 export const MAX_WEIGHT = 100;
 
@@ -74,7 +80,7 @@ export function wallWarning(role: string, crossings: readonly string[]): string 
 export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssignInput } | { problem: string } {
   if (draft.ticked.length === 0) return { problem: 'Tick at least one assistant.' };
   if (!draft.ticked.includes(draft.defaultAssistant))
-    return { problem: 'Choose the default among the ticked assistants.' };
+    return { problem: 'Choose the usual one among the ticked assistants.' };
   const allowed = draft.ticked.filter((a) => a !== draft.defaultAssistant);
   const input: RoleAssignInput = {
     role: role.role,
@@ -85,22 +91,29 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
     keep_per_contact: draft.keepPerContact,
   };
   if (draft.pick === 'one') return { input };
-  if (draft.ticked.length < 2) return { problem: 'A mix needs at least two ticked assistants.' };
+  if (draft.ticked.length < 2) return { problem: 'Sharing calls needs at least two ticked assistants.' };
   const weights: Record<string, number> = {};
   for (const assistant of draft.ticked) {
     const typed = (draft.weights[assistant] ?? '').trim();
     const weight = Number(typed);
     if (!/^\d+$/.test(typed) || weight < 1 || weight > MAX_WEIGHT) {
-      return { problem: `The weight of ${assistant} must be a whole number from 1 to ${MAX_WEIGHT}.` };
+      return { problem: `The share for ${assistant} must be a whole number from 1 to ${MAX_WEIGHT}.` };
     }
     weights[assistant] = weight;
   }
   return { input: { ...input, weights } };
 }
 
+/** `/roles`, and `/roles/<assistant>/customize` for one assistant's voice, persona and character (PANT-3532). */
 export function Roles() {
+  const { assistant, part } = useParams<{ assistant?: string; part?: string }>();
+  return assistant && part === 'customize' ? <Customize key={assistant} assistant={assistant} /> : <WhoAnswers />;
+}
+
+function WhoAnswers() {
   const { client } = useServices();
   const { slug } = useSelection();
+  const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -150,6 +163,7 @@ export function Roles() {
     return (
       <section className="stack">
         <h1>Assistants</h1>
+        <ThreeWords />
         <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
       </section>
     );
@@ -196,10 +210,11 @@ export function Roles() {
     <section className="stack">
       <div className="row spread">
         <h1>Assistants</h1>
-        <Button variant="secondary" disabled={busy} onClick={() => void load()}>
+        <Button variant="quiet" disabled={busy} onClick={() => void load()}>
           Refresh
         </Button>
       </div>
+      <ThreeWords />
       <p className="muted small">
         Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
         change takes effect once you approve it.
@@ -214,7 +229,7 @@ export function Roles() {
       {role && draft ? (
         <form
           className="card stack"
-          aria-label={`Assistants for ${role.role}`}
+          aria-label={`Assistants for ${nameOf(role.role)}`}
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -245,12 +260,17 @@ export function Roles() {
                         checked={draft.defaultAssistant === assistant.slug}
                         onChange={() => update({ defaultAssistant: assistant.slug })}
                       />
-                      <span>Default</span>
+                      <span>The usual one</span>
                     </label>
                   ) : null}
+                  <Link href={customizePath(assistant.slug)} aria-label={`Customize ${name?.text || assistant.slug}`}>
+                    Customize
+                  </Link>
                   {ticked && draft.pick === 'mix' ? (
                     <label className="row small">
-                      <span>Weight of {name?.text || assistant.slug}</span>
+                      <span>
+                        Share for {name?.text || assistant.slug} (1 to {MAX_WEIGHT})
+                      </span>
                       <input
                         type="number"
                         inputMode="numeric"
@@ -273,11 +293,11 @@ export function Roles() {
             <legend>Who answers</legend>
             <label className="row">
               <input type="radio" name="pick" checked={draft.pick === 'one'} onChange={() => update({ pick: 'one' })} />
-              <span>One: the default assistant answers</span>
+              <span>One: the usual assistant answers every time</span>
             </label>
             <label className="row">
               <input type="radio" name="pick" checked={draft.pick === 'mix'} onChange={() => update({ pick: 'mix' })} />
-              <span>Mix: share calls among the ticked assistants by weight (1 to {MAX_WEIGHT})</span>
+              <span>Several: share the calls among the ticked assistants</span>
             </label>
             {draft.pick === 'mix' ? (
               <label className="row">
@@ -293,7 +313,7 @@ export function Roles() {
 
           {check && 'problem' in check ? <StatusLine tone="info">{check.problem}</StatusLine> : null}
           {crossings.length > 0 ? (
-            <StatusLine tone="warn">Warning: {wallWarning(role.role, crossings)}</StatusLine>
+            <StatusLine tone="warn">Warning: {wallWarning(nameOf(role.role), crossings)}</StatusLine>
           ) : null}
 
           <div className="row">
@@ -322,6 +342,7 @@ export function Roles() {
           onRefused={() => setPending(null)}
         />
       ) : null}
+      <ThinksWith key={slug} slug={slug} />
     </section>
   );
 }

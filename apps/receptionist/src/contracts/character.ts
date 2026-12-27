@@ -12,6 +12,10 @@ export interface CharacterSourceMeta {
   source: string;
   /** ISO-8601 timestamp when the character was copied into the receptionist's directory. */
   imported_at: string;
+  /** The maker's credit line, kept with a character taken from a catalogue (PANT-3535). */
+  credit?: string;
+  /** The licence it was taken under, as the catalogue listed it (PANT-3535). */
+  licence?: { name: string; url: string };
 }
 
 /** A character adapter produces a validated local folder ready to be copied into a receptionist's directory. */

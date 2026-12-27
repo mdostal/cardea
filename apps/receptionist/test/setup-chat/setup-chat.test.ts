@@ -8,11 +8,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { prepareInstance } from '../../src/core/init.js';
+import { intakeRules } from '../../src/intake/rules-text.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/settings/install-model.js';
 import { DEFAULT_NAME } from '../../src/setup-chat/draft.js';
-import { FAILED_LINES, GUESSED_LINE, READY_LINE, SETUP_SECRET_LINE } from '../../src/setup-chat/lines.js';
+import {
+  FAILED_LINES,
+  GUESSED_LINE,
+  NOTHING_CHANGED_LINE,
+  READY_LINE,
+  SETUP_SECRET_LINE,
+} from '../../src/setup-chat/lines.js';
+import { setupRules } from '../../src/setup-chat/rules-text.js';
 import {
   claimsDone,
   type SetupDecision,
@@ -106,6 +114,14 @@ it('asks the model in a form every provider takes, and holds the answer to its l
 });
 
 describe('the setup chat', () => {
+  it('is Cardea, never an assistant, typed or spoken (PANT-3613)', () => {
+    for (const text of [setupRules().text, intakeRules().text]) {
+      expect(text).toContain('Your name is Cardea.');
+      expect(text).toMatch(/[Nn]ever call yourself an assistant/);
+      expect(text).not.toMatch(/\b(personas?|characters?)\b/i);
+    }
+  });
+
   it('goes from the first words to a draft of two assistants and two roles, one question at a time', async () => {
     const { h, call } = await empty();
     const llm = model([
@@ -202,7 +218,9 @@ describe('the setup chat', () => {
       ]),
     );
     await call('start');
-    expect(last(await call('say', { text: 'Nova' }))).toBe('Noted. How should she sound?');
+    expect(last(await call('say', { text: 'Nova' }))).toBe(
+      'Changed in the plan: a new assistant, Nova. How should she sound?',
+    );
     for (const claim of ['Nova is live.', "I've set up your receptionist.", 'Everything is done.', 'All set.']) {
       expect(claimsDone(claim), claim).toBe(true);
     }
@@ -213,6 +231,91 @@ describe('the setup chat', () => {
     ]) {
       expect(claimsDone(fine), fine).toBe(false);
     }
+  });
+
+  // PANT-3516: everything was typed by hand, then one long message; the model noted nothing and claimed it had.
+  describe('a long message on a plan filled by hand', () => {
+    const LONG = [
+      'I want the assistants to take notes on every call and capture what each caller needs.',
+      'They should keep my calendars straight and book meetings with clients.',
+      'Screen the strangers and spam before anything reaches me.',
+      'Internally they help my team with reminders and follow ups.',
+      'Later I would also like outreach campaigns to new prospects from my other product.',
+    ].join(' ');
+    const byHand = async () => {
+      const made = await empty();
+      const { call } = made;
+      await call('start');
+      await call('edit', { what: 'company', name: 'Sample Bikes' });
+      await call('edit', { what: 'assistant', name: 'Nova', manner: 'cheerful' });
+      await call('edit', { what: 'assistant', name: 'Otto', manner: 'dry' });
+      await call('edit', { what: 'role', kind: 'external-receptionist', assistants: ['Nova'] });
+      await call('edit', { what: 'role', kind: 'general-screener', assistants: ['Nova'] });
+      await call('edit', { what: 'role', kind: 'sales', assistants: ['Otto'] });
+      const ready = await call('edit', {
+        what: 'role',
+        kind: 'internal-assistant',
+        job: 'my own words',
+        assistants: ['Otto'],
+      });
+      expect(ready.draft.roles.map((role: Out) => role.job?.value ?? null)).toEqual([null, null, null, 'my own words']);
+      return made;
+    };
+
+    it('fills every empty job it fits, keeps what was typed, names what changed and lists what is for later', async () => {
+      const { h, call } = await byHand();
+      h.script(model([{ say: 'Everything is already captured in your draft. Anything else?' }]));
+      const out = await call('say', { text: LONG });
+      const jobs = out.draft.roles.map((role: Out) => role.job);
+      expect(jobs[0]).toMatchObject({ source: 'said' });
+      expect(jobs[0].value).toContain('take notes on every call');
+      expect(jobs[1].value).toContain('Screen the strangers');
+      expect(jobs[2].value).toContain('book meetings with clients');
+      // Typed by hand: never replaced.
+      expect(jobs[3]).toEqual({ value: 'my own words', source: 'edited' });
+      expect(out.draft.later).toEqual([
+        'Later I would also like outreach campaigns to new prospects from my other product',
+      ]);
+      expect(JSON.stringify(jobs)).not.toContain('outreach');
+      const reply = last(out);
+      expect(reply).not.toContain('already captured');
+      expect(reply).toContain('Changed in the plan: the role to answer people who call: its job');
+      expect(reply).toContain('Outreach is not something this install does yet');
+      expect(reply).toContain('For later');
+      expect(out.draft.assistants.map((one: Out) => [one.name.value, one.manner.value])).toEqual([
+        ['Nova', 'cheerful'],
+        ['Otto', 'dry'],
+      ]);
+    });
+
+    it('a job the model writes for a kind of role fills that role, not a new one, and never one typed by hand', async () => {
+      const { h, call } = await byHand();
+      h.script(
+        model([
+          {
+            changes: [
+              put('role', 'new:x', { kind: 'sales', job: 'book meetings with clients' }),
+              put('role', 'r6', { job: 'replaced by the model' }),
+            ],
+            say: 'Sounds good.',
+          },
+        ]),
+      );
+      const out = await call('say', { text: 'Otto books meetings with clients.' });
+      expect(out.draft.roles).toHaveLength(4);
+      expect(out.draft.roles[2].job).toEqual({ value: 'book meetings with clients', source: 'said' });
+      expect(out.draft.roles[3].job).toEqual({ value: 'my own words', source: 'edited' });
+    });
+
+    it('says so when nothing changed, and where to write it, never that it noted anything', async () => {
+      const { h, call } = await empty();
+      h.script(model([{ say: 'Got it, all of that is in your plan now.' }]));
+      await call('start');
+      const out = await call('say', { text: 'I really like the colour blue and my dog is called Biscuit.' });
+      expect(out.draft.roles).toEqual([]);
+      expect(last(out)).toContain(NOTHING_CHANGED_LINE);
+      expect(last(out)).not.toContain('in your plan now');
+    });
   });
 
   it('fills in the rest on "just set it up", without a model', async () => {
@@ -339,11 +442,18 @@ describe('create', () => {
     ]);
     const show = await h.services.showSettings(h.home, 'sample-bikes' as never);
     const settings = show.ok ? Object.fromEntries(show.settings.map((row) => [row.setting, row.value])) : {};
+    // It can answer once a person switches that on, and answers nobody yet (PANT-3520).
+    expect(settings.type).toBe('full');
     expect(settings['response_rules.may_respond']).toBe(false);
     expect(settings['recording.audio_default']).toBe(false);
     expect(show.ok && show.adapters.find((row) => row.capability === 'llm')?.adapter).toBe('llm.openai');
     expect((await call('finish', { chat_id: out.chat_id })).made).toEqual(out.made);
     expect(await h.services.listReceptionists(h.home)).toHaveLength(1);
+    // Its own voice is offered for a person to approve, as a manner is (PANT-3518, D41).
+    const port = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
+    expect((await port.list()).map((one) => one.summary)).toEqual([
+      expect.stringContaining('Voice: Alloy, from OpenAI.'),
+    ]);
     // The next chat starts empty.
     expect((await call('start')).draft.assistants).toEqual([]);
   });
@@ -358,7 +468,8 @@ describe('create', () => {
     expect(out.state).toBe('open');
     expect(out.made.map((one: Out) => [one.id, one.state])).toEqual([
       ['a1', 'waiting'],
-      ['a2', 'not_made'],
+      // Its own voice waits for a person too (PANT-3518).
+      ['a2', 'waiting'],
       ['r3', 'waiting'],
       ['r4', 'made'],
     ]);
@@ -374,8 +485,12 @@ describe('create', () => {
       }
     };
     const summaries = (await port.list()).map((one) => one.summary).join('\n');
-    expect(summaries).toContain('for the team only; reads: ');
-    expect(summaries).toContain('manner: cheerful');
+    expect(summaries).toContain('Create Otto for Sample Bikes');
+    expect(summaries).toContain('Manner: "cheerful');
+    // Each assistant is offered a voice of its own, and no two the same.
+    const voices = [...summaries.matchAll(/Voice: (\w+), from OpenAI/g)].map((found) => found[1]);
+    expect(voices).toHaveLength(2);
+    expect(new Set(voices).size).toBe(2);
     await approve();
     // Nova would now answer on both sides of the wall, which is a decision of its own.
     const partly = await call('show');

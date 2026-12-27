@@ -11,6 +11,9 @@ export const CONNECT_LABELS: Record<ConnectPart, string> = {
   integrations: 'Connect your calendar',
 };
 
+/** Whether `capability` is what people book on, which has a page of its own (PANT-3608). */
+export const isCalendarToBook = (capability: string): boolean => capability === 'booking';
+
 /** Where each is set up; read when the page renders, since the settings screen imports the wizard. */
 export function connectHref(part: ConnectPart): string {
   return part === 'phone' ? PHONE_PATH : reconfigurePath('booking');

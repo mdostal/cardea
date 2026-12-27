@@ -21,13 +21,22 @@ export {
   type MessageChannelAdapter,
   type MessageChannelParts,
   type MessageKindChannel,
+  NUMBER_CHECKS,
+  type NumberCheck,
   type ResolvedTarget,
   type ThreadRef,
 } from './channel.js';
 export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
-export { NEVER_SILENT_LINES, type NeverSilentLines, WAIT_LINE_AFTER_MS } from './never-silent.js';
+export {
+  NEVER_SILENT_LINES,
+  type NeverSilentLines,
+  WAIT_LINE_AFTER_MS,
+  WAIT_LINES,
+  type WaitLines,
+  waitLines,
+} from './never-silent.js';
 export {
   NUMBERS_SEARCH_CAP,
   type NumberOffer,
@@ -69,16 +78,22 @@ export {
   chattinessOf,
   type DeskOffer,
   type FrontDesk,
+  HEAR_OUT_KEEP_MIN,
+  type HeardKind,
+  type HouseRules,
   OFFER_KINDS,
   type OfferKind,
   type PercentRange,
   type ScreeningConfig,
   type ScreeningPolicy,
+  SELLER_HANDLING_DEFAULT,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
   type SellersConfig,
 } from './screening.js';
 export {

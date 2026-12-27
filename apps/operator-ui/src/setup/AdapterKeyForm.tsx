@@ -68,8 +68,8 @@ export interface AdapterKeyFormProps {
   /** The receptionist the key belongs to. */
   receptionist: string;
   adapter: string;
-  /** The terminal command that gives the same key: the second way, never the only one. */
-  command: string;
+  /** The terminal command that gives the same key: the second way, never the only one. Left out when there is none. */
+  command?: string;
   /** Runs once the keys are stored. */
   onStored(): void;
 }
@@ -110,12 +110,14 @@ export function AdapterKeyForm({ receptionist, adapter, command, onStored }: Ada
     }
   };
 
-  const terminal = (
-    <p className="small muted">
-      Or at a terminal on the machine that runs Cardea: <code>{command}</code>
-    </p>
-  );
+  const terminal =
+    command === undefined ? null : (
+      <p className="small muted">
+        Or at a terminal on the machine that runs Cardea: <code>{command}</code>
+      </p>
+    );
   if (found === undefined) return <p className="muted">Looking up the key...</p>;
+  if (found === null && command === undefined) return <p className="small">The key cannot be given on this page.</p>;
   if (found === null) {
     return (
       <p className="small">

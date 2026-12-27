@@ -45,7 +45,7 @@ function reach(home: { number?: string; channels?: ChannelRow[] } = {}) {
   const calls: string[] = [];
   const services = (): Partial<OperationServices> => ({
     phoneNumbers: {
-      search: async () => [],
+      search: async () => Promise.reject(new Error('nobody searches here')),
       buy: async (_h, s, wanted) => {
         calls.push(`buy ${s}`);
         return { e164: wanted.e164, how: 'bought' };
@@ -249,7 +249,7 @@ describe('no public line for an inside role (PANT-3339)', () => {
     const h = await insideTeam(lines);
     const refused = await h.run(['channels', 'audience', 'team', 'channel.slack', 'guests'], atTerminal);
     expect(refused.code).not.toBe(0);
-    expect(refused.err).toMatch(/inside role.*opening channel\.slack.* to guests is refused/);
+    expect(refused.err).toMatch(/inside role.*opening Slack.* to guests is refused/);
     expect(lines.calls).toEqual([]);
     expect((await h.run(['channels', 'audience', 'team', 'channel.slack', 'operator_only'], person)).err).toBe('');
     expect(lines.calls).toEqual(['audience team channel.slack operator_only']);

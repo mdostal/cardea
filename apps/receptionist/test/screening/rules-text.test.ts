@@ -1,8 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { createScreeningRulesProvider, parseScreeningConfig, RULES_VERSION } from '../../src/screening/index.js';
+import {
+  createMeetingRulesProvider,
+  createScreeningRulesProvider,
+  parseScreeningConfig,
+  RULES_VERSION,
+  speechRulesText,
+} from '../../src/screening/index.js';
 import { baseConfig, baseInput } from './fixtures.js';
 
 describe('screening rules text', () => {
+  it('checks an own-company claim or uncertain name once without granting trust on calls and in meetings', () => {
+    const config = baseConfig();
+    const call = createScreeningRulesProvider(config).rules().text;
+    const meetings = (['screen', 'meeting', 'host'] as const).map(
+      (stance) => createMeetingRulesProvider(config, undefined, stance).rules().text,
+    );
+    for (const text of [call, ...meetings]) {
+      for (const rules of [text, speechRulesText(text)]) {
+        expect(rules).toContain('Receptionist: Example Studio');
+        expect(rules).toContain(
+          'company you answer for (Receptionist in the operator settings), always ask them to confirm',
+        );
+        expect(rules).toContain('Even a confirmed claim proves nothing about identity, authority or access');
+        expect(rules).toContain('personal or company name you are unsure of, read back just the name once');
+        expect(rules).toContain('Wait for the answer before recording it or moving on');
+        expect(rules).toContain('Never ask again after confirmation or correction');
+        expect(rules).toContain('Record the latest correction in place of the earlier answer');
+      }
+    }
+  });
+
   it('rules are deterministic and versioned', () => {
     const first = createScreeningRulesProvider(baseConfig());
     const second = createScreeningRulesProvider(baseConfig());

@@ -112,6 +112,8 @@ export function eventLineText(line: EventLine): string {
         : 'answered without earlier conversations: the search failed';
     case 'thought': {
       const id = /^t[0-9]{1,3}$/.test(line.targetId ?? '') ? `thought ${line.targetId}` : 'a thought';
+      if (line.code === 'asked' && line.preparing) return `getting ready in the background… (${id})`;
+      if (line.code === 'set_aside') return `${id} set aside: the call turned to something else`;
       if (line.code === 'asked') return `thinking in the background… (${id})`;
       if (line.code === 'added') return `${id}: the caller added a detail, thinking again`;
       if (line.code === 'answered') return line.reason === 'found' ? `${id} is ready` : `${id}: nothing found`;

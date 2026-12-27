@@ -3,7 +3,7 @@
 // at the end of the setup talk (PANT-3461). The drafted words came from a conversation: they are shown as text only,
 // through `UntrustedText` or in the box they are edited in. "Create" sends `intake.apply`, which over the API only
 // makes a pending approval: the batch is created after the signed-in person approves it on this page (D110).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type FocusEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import { type IntakeCard, type IntakeEdit, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -11,6 +11,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { OpeningChoice } from '../customize/OpeningChoice';
 import { itemLabel } from './interview-items';
 
 const SAID = 'Said in the interview';
@@ -20,10 +21,43 @@ interface Review {
   untrusted: Untrusted;
 }
 
-type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; slugs: string[] };
+type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; names: string[] };
 
-const messageOf = (error: unknown, fallback: string) =>
-  error instanceof OperationError || error instanceof Error ? error.message : fallback;
+const NOT_USABLE =
+  'Something on a card cannot be used as it is. Look at the short name under More details: small letters, digits and dashes only, and not one you use already.';
+
+const WHY: Readonly<Record<string, string>> = {
+  forbidden: 'This browser may not do that. Sign in as the owner.',
+  unauthorized: 'You are signed out. Sign in again.',
+  network: 'Cardea did not answer. See that it is running, then try again.',
+};
+
+/** Why it was refused, in plain words. An answer that is only its code says nothing, and nobody types a command here. */
+function refusal(error: unknown, what: string): string {
+  if (!(error instanceof OperationError)) return `${what} Try again.`;
+  const only = error.message === error.code.replaceAll('_', ' ');
+  const why = WHY[error.code] ?? (only ? (error.code === 'invalid_input' ? NOT_USABLE : 'Try again.') : undefined);
+  return `${what} ${why ?? error.message.replace(/;[^;.]*\bcardea [^.]*/g, '')}`;
+}
+
+/** `Robin`, `Robin and Ada`, `Robin, Ada and Sam`. */
+const inWords = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/**
+ * The card as the page draws it: a menu or tick box shows the person's choice at once, not when the review comes back
+ * with it (PANT-3515).
+ */
+function chosen(card: IntakeCard, edit: IntakeEdit | undefined): IntakeCard {
+  if (edit === undefined) return card;
+  return {
+    ...card,
+    ...(edit.booking === undefined ? {} : { booking: edit.booking }),
+    ...(edit.audience === undefined ? {} : { audience: edit.audience }),
+    ...(edit.recording === undefined ? {} : { recording: edit.recording }),
+    ...(edit.answering === undefined ? {} : { answering: edit.answering }),
+  };
+}
 
 /** Drops the fields a person set back to the draft, and an edit with nothing left. */
 function tidy(edits: Record<string, IntakeEdit>): IntakeEdit[] {
@@ -32,7 +66,9 @@ function tidy(edits: Record<string, IntakeEdit>): IntakeEdit[] {
 
 function Said({ untrusted, path }: { untrusted: Untrusted; path: string }) {
   const value = untrustedAt(untrusted, path);
-  return value ? <UntrustedText text={value.text} source="party" truncated={value.truncated} label={SAID} /> : null;
+  return value ? (
+    <UntrustedText text={value.text} source="party" truncated={value.truncated} label={SAID} said="" />
+  ) : null;
 }
 
 /** A longer drafted text, edited in place. A draft too long to show whole is shown, and only replaced as a whole. */
@@ -54,23 +90,23 @@ function Drafted({
   const drafted = untrustedAt(untrusted, path);
   const [first] = useState(drafted?.truncated ? '' : (drafted?.text ?? ''));
   const kept = useRef(first);
+  const box = {
+    id,
+    'aria-label': label,
+    className: 'field',
+    defaultValue: first,
+    placeholder: drafted?.truncated ? 'Keep as drafted' : undefined,
+    onBlur: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const value = event.currentTarget.value.trim();
+      if (value === kept.current.trim()) return;
+      kept.current = value;
+      change(value);
+    },
+  };
   return (
     <>
-      {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} /> : null}
-      <textarea
-        id={id}
-        aria-label={label}
-        className="field"
-        rows={rows}
-        defaultValue={first}
-        placeholder={drafted?.truncated ? 'Keep as drafted' : undefined}
-        onBlur={(event) => {
-          const value = event.currentTarget.value.trim();
-          if (value === kept.current.trim()) return;
-          kept.current = value;
-          change(value);
-        }}
-      />
+      {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} said="" /> : null}
+      {rows === 1 ? <input {...box} /> : <textarea {...box} rows={rows} />}
     </>
   );
 }
@@ -100,7 +136,10 @@ function FactBoxes({
   return (
     <fieldset className="stack">
       <legend className="lbl">What callers may hear</legend>
-      <p className="small muted">It says nothing it does not find here. Empty a box to leave it out.</p>
+      <p className="small muted">
+        It answers from these and from the public facts under Knowledge, and from nothing else. Empty a box to leave it
+        out.
+      </p>
       {facts.map((fact, index) => (
         // The boxes keep their place, so their place is their identity.
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list
@@ -124,6 +163,28 @@ function FactBoxes({
   );
 }
 
+/** One question of the card: its label and its box, side by side with another where there is room. */
+function Ask({
+  id,
+  label,
+  wide = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={wide ? 'ask wide' : 'ask'}>
+      <label className="lbl" htmlFor={id}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 function CardForm({
   card,
   index,
@@ -142,84 +203,77 @@ function CardForm({
       <h3>
         <Said untrusted={untrusted} path={`${at}.label`} />
       </h3>
-      {card.confirmed ? null : <StatusLine tone="warn">Not all of the read-back was agreed to</StatusLine>}
+      {card.confirmed ? null : (
+        <StatusLine tone="warn">You did not say yes to all of this one yet. Read it once more.</StatusLine>
+      )}
 
-      <label className="lbl" htmlFor={field('assistant')}>
-        Its name
-      </label>
-      <Drafted
-        id={field('assistant')}
-        untrusted={untrusted}
-        path={`${at}.assistant`}
-        rows={1}
-        change={(assistant) => change({ assistant: assistant || undefined })}
+      <div className="asks">
+        <Ask id={field('assistant')} label="Its name">
+          <Drafted
+            id={field('assistant')}
+            untrusted={untrusted}
+            path={`${at}.assistant`}
+            rows={1}
+            change={(assistant) => change({ assistant: assistant || undefined })}
+          />
+        </Ask>
+        <Ask id={field('brand')} label="Company">
+          <Drafted
+            id={field('brand')}
+            untrusted={untrusted}
+            path={`${at}.brand`}
+            rows={1}
+            change={(brand) => change({ brand: brand || undefined })}
+          />
+        </Ask>
+        <Ask id={field('audience')} label="Who it is for">
+          <select
+            id={field('audience')}
+            className="field"
+            value={card.audience ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              change({ audience: value === '' ? undefined : (value as 'outside' | 'inside') });
+            }}
+          >
+            <option value="">Everybody</option>
+            <option value="outside">People outside</option>
+            <option value="inside">Your own people</option>
+          </select>
+        </Ask>
+        <Ask id={field('booking')} label="Meetings">
+          <select
+            id={field('booking')}
+            className="field"
+            value={card.booking}
+            onChange={(event) => change({ booking: event.currentTarget.value as IntakeCard['booking'] })}
+          >
+            <option value="off">It does not book</option>
+            <option value="hold">It asks you first</option>
+            <option value="book">It books at once</option>
+          </select>
+        </Ask>
+        <Ask id={field('blurb')} label="What it is there for" wide>
+          <Drafted
+            id={field('blurb')}
+            untrusted={untrusted}
+            path={`${at}.blurb`}
+            rows={2}
+            change={(blurb) => change({ blurb: blurb || undefined })}
+          />
+        </Ask>
+      </div>
+
+      <OpeningChoice
+        key={card.audience ?? ''}
+        value={untrustedAt(untrusted, `${at}.opening`)?.text ?? ''}
+        name={untrustedAt(untrusted, `${at}.assistant`)?.text ?? ''}
+        company={untrustedAt(untrusted, `${at}.brand`)?.text ?? ''}
+        inside={card.audience === 'inside'}
+        onChange={(opening) => change({ opening: opening || undefined })}
       />
-
-      <label className="lbl" htmlFor={field('brand')}>
-        Company
-      </label>
-      <Drafted
-        id={field('brand')}
-        untrusted={untrusted}
-        path={`${at}.brand`}
-        rows={1}
-        change={(brand) => change({ brand: brand || undefined })}
-      />
-
-      <label className="lbl" htmlFor={field('blurb')}>
-        What it is there for
-      </label>
-      <Drafted
-        id={field('blurb')}
-        untrusted={untrusted}
-        path={`${at}.blurb`}
-        rows={2}
-        change={(blurb) => change({ blurb: blurb || undefined })}
-      />
-
-      <label className="lbl" htmlFor={field('booking')}>
-        Meetings
-      </label>
-      <select
-        id={field('booking')}
-        className="field"
-        value={card.booking}
-        onChange={(event) => change({ booking: event.currentTarget.value as IntakeCard['booking'] })}
-      >
-        <option value="off">Off</option>
-        <option value="hold">Hold each one for a person</option>
-        <option value="book">Book straight into the calendar</option>
-      </select>
-
-      <label className="lbl" htmlFor={field('audience')}>
-        Serves
-      </label>
-      <select
-        id={field('audience')}
-        className="field"
-        value={card.audience ?? ''}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          change({ audience: value === '' ? undefined : (value as 'outside' | 'inside') });
-        }}
-      >
-        <option value="">Both</option>
-        <option value="outside">People outside</option>
-        <option value="inside">Your own people</option>
-      </select>
 
       <FactBoxes card={card} at={at} untrusted={untrusted} change={change} />
-
-      <label className="lbl" htmlFor={field('playbook')}>
-        How it handles a conversation (only it reads this)
-      </label>
-      <Drafted
-        id={field('playbook')}
-        untrusted={untrusted}
-        path={`${at}.playbook`}
-        rows={5}
-        change={(playbook) => change({ playbook })}
-      />
 
       <label className="opt">
         <input
@@ -244,6 +298,16 @@ function CardForm({
 
       <details>
         <summary className="small">More details</summary>
+        <label className="lbl" htmlFor={field('playbook')}>
+          How it handles a conversation (only it reads this)
+        </label>
+        <Drafted
+          id={field('playbook')}
+          untrusted={untrusted}
+          path={`${at}.playbook`}
+          rows={5}
+          change={(playbook) => change({ playbook })}
+        />
         <label className="lbl" htmlFor={field('slug')}>
           Short name
         </label>
@@ -296,12 +360,14 @@ function CardForm({
   );
 }
 
+export type CreatedRole = { slug: string; label: string | undefined };
+
 export interface InterviewReviewProps {
   /** The receptionist that held the interview. */
   slug: string;
   name: string;
-  /** Runs once the receptionists are there, with their short names. */
-  onCreated?(slugs: string[]): void;
+  /** Runs once the receptionists are there, with their short names and reviewed roles. */
+  onCreated?(roles: CreatedRole[]): void;
 }
 
 export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps) {
@@ -311,15 +377,20 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each look is numbered; an answer is drawn only if it is the newest, so quick changes cannot put older ones back.
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
     setError(null);
+    asked.current += 1;
+    const number = asked.current;
     try {
       const list = tidy(edits);
       const res = await client.call('intake.review', { slug, name, ...(list.length > 0 ? { edits: list } : {}) });
+      if (number !== asked.current) return;
       if (res.kind === 'done') setReview({ data: res.data, untrusted: res.untrusted });
     } catch (err) {
-      setError(messageOf(err, 'Could not read the drafts.'));
+      if (number === asked.current) setError(refusal(err, 'The drafts could not be read.'));
     }
   }, [client, slug, name, edits]);
 
@@ -335,9 +406,24 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
     });
 
   const created = (data: unknown) => {
-    const slugs = ((data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? []).map((one) => one.slug);
-    setOutcome({ kind: 'created', slugs });
-    onCreated?.(slugs);
+    const roles = (data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? [];
+    // By the name the person gave it, else its company; the short name is only for the terminal.
+    const names = roles.map(({ id, slug }) => {
+      const index = review?.data.receptionists.findIndex((one) => one.id === id) ?? -1;
+      if (review === null || index < 0) return slug;
+      const said = (field: string) => untrustedAt(review.untrusted, `receptionists[${index}].${field}`)?.text.trim();
+      return said('assistant') || said('brand') || slug;
+    });
+    setOutcome({ kind: 'created', names });
+    if (review) {
+      onCreated?.(
+        roles.map(({ id, slug }) => {
+          const index = review.data.receptionists.findIndex((one) => one.id === id);
+          const label = index < 0 ? undefined : untrustedAt(review.untrusted, `receptionists[${index}].label`)?.text;
+          return { slug, label };
+        }),
+      );
+    }
   };
 
   const apply = async () => {
@@ -349,12 +435,24 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       if (res.kind === 'pending_approval') setOutcome({ kind: 'pending', id: res.approval.id });
       else created(res.data);
     } catch (err) {
-      setError(messageOf(err, 'The receptionists were not created.'));
+      setError(refusal(err, 'Nothing was created.'));
     } finally {
       setBusy(false);
     }
   };
 
+  // Made: the drafts are done with, and what comes next takes the page.
+  if (outcome?.kind === 'created') {
+    return (
+      <StatusLine tone="ok">
+        {outcome.names.length === 0
+          ? 'Your receptionists are ready. Talk to each one next, then connect what it needs.'
+          : outcome.names.length === 1
+            ? `${outcome.names[0]} is ready. Talk to it next, then connect what it needs.`
+            : `${inWords(outcome.names)} are ready. Talk to each one next, then connect what it needs.`}
+      </StatusLine>
+    );
+  }
   if (review === null) return error ? <StatusLine tone="warn">{error}</StatusLine> : null;
   const data = review.data;
   return (
@@ -363,11 +461,11 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       <h2>
         Receptionists <span className="muted">({data.receptionists.length})</span>
       </h2>
-      <ul className="stack">
+      <ul className="stack drafts">
         {data.receptionists.map((card, index) => (
           <CardForm
             key={`${name}-${card.id}`}
-            card={card}
+            card={chosen(card, edits[card.id])}
             index={index}
             untrusted={review.untrusted}
             change={change(card.id)}
@@ -387,8 +485,8 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
 
       {data.connections.length > 0 ? (
         <>
-          <h2>Then connect, in this order</h2>
-          <ol aria-label="Connections">
+          <h2 className="then-connect-title">Then connect, in this order</h2>
+          <ol aria-label="Connections" className="then-connect">
             {data.connections.map((one) => (
               <li key={one.connection} data-connection={one.connection}>
                 <strong>{one.title}</strong>: {one.connected ? 'already connected, kept' : one.why}
@@ -403,15 +501,13 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
           <p>Nothing is created yet. Read it once more, then approve.</p>
           <ApproveHere id={outcome.id} onApproved={created} onRefused={() => setOutcome(null)} />
         </div>
-      ) : outcome?.kind === 'created' ? (
-        <StatusLine tone="ok">
-          Created{outcome.slugs.length > 0 ? ` ${outcome.slugs.join(', ')}` : ''}. Talk to each one next, then connect
-          what it needs under Settings.
-        </StatusLine>
       ) : (
-        <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
-          Create {data.receptionists.length} receptionist{data.receptionists.length === 1 ? '' : 's'}
-        </Button>
+        <div className="stay-bar">
+          <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
+            Create {data.receptionists.length} receptionist{data.receptionists.length === 1 ? '' : 's'}
+          </Button>
+          <span className="small muted">It answers nobody outside until you switch that on.</span>
+        </div>
       )}
     </>
   );

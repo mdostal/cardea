@@ -3,6 +3,7 @@ import { recordOperationAudit } from '../control/audit.js';
 import { denyListedUnmarkedFields, untrustedPaths as extractUntrustedPaths } from '../control/untrusted.js';
 import {
   type AnyOperation,
+  type ApprovalCheck,
   type InvokeOptions,
   OPERATION_SCOPES,
   type OperationConfirm,
@@ -162,9 +163,29 @@ export function assertReceptionistAllowed(
   if (token.receptionists === 'all') return;
   if (op.installWide === true) throw new ForbiddenOperationError(op.name);
   if (op.slugArg === undefined) return;
-  const slug = (op.input.parse(raw) as Record<string, unknown>)[op.slugArg];
+  const input = op.input.parse(raw) as Record<string, unknown>;
+  const slug = input[op.slugArg];
   if (typeof slug !== 'string' || !token.receptionists.includes(slug)) {
     throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
+  }
+  const other = op.alsoReaches?.(input as never).find((one) => !token.receptionists.includes(one));
+  if (other !== undefined) throw new ForbiddenOperationError(op.name, other);
+}
+
+/** Why a waiting approval of `op` can never apply as it was asked; undefined while it still may. */
+export async function outdatedReason(
+  op: AnyOperation | undefined,
+  check: ApprovalCheck,
+  raw: unknown,
+): Promise<string | undefined> {
+  if (op?.outdated === undefined) return undefined;
+  const input = op.input.safeParse(raw);
+  if (!input.success) return undefined;
+  try {
+    return await op.outdated(check, input.data as never);
+  } catch {
+    // What cannot be looked at now may still apply later.
+    return undefined;
   }
 }
 
@@ -244,7 +265,8 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       if (op.confirm?.required(input) && opts.confirmed !== true) {
         throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
-      const output = op.output.parse(await op.handler(ctx, input));
+      const outdated = (operation: string, asked: unknown) => outdatedReason(byName.get(operation), ctx, asked);
+      const output = op.output.parse(await op.handler({ ...ctx, outdated }, input));
       // `init` and `receptionist.add` already write `receptionist_created` / `receptionist_recovered`
       // with `via` in `system_audit` (and a no-op second `init` must leave `instance.db` untouched).
       if (op.mutates && op.name !== 'init' && op.name !== 'receptionist.add') {

@@ -43,4 +43,14 @@ When a conversation finishes, the host decorator publishes a `usage.recorded` ev
 
 ## Reading it
 
-`usage.list` (`cardea usage list <slug> [--limit <n>]`, the operator API, MCP; scope `read`) returns the newest finished calls and meetings, newest first, each with `call_id`, `started_at`, `ended_at`, `channel_id`, `meeting_id` (null for a phone call) and its `items` as `{ capability, adapter_id, unit, amount }`. A call written before usage was kept has no items.
+`usage.list` (`cardea usage list <slug> [--limit <n>] [--ended-after <time>] [--cursor <cursor>]`, the operator API, MCP; scope `read`) returns finished calls and meetings, newest first, each with `call_id`, `started_at`, `ended_at`, `channel_id`, `meeting_id` (null for a phone call) and its `items` as `{ capability, adapter_id, unit, amount }`. A call written before usage was kept has no items.
+
+A page holds at most `limit` calls (1 to 500, default 50). The answer's `next` is the cursor of the next, older page, or null when this page holds the last call. To read every call that ended after a time, pass `ended_after` (an ISO time with an offset; calls that ended exactly then are left out) and read page after page with `cursor` set to the last `next` until `next` is null (PANT-3635):
+
+```sh
+cardea usage list studio --ended-after 2026-12-01T00:00:00Z --limit 500
+# … "next": "WyIyMDI2LTEyLTE0VDE2OjA0OjEyLjAwMFoiLCJjYWxsLTA0MTIiXQ"
+cardea usage list studio --ended-after 2026-12-01T00:00:00Z --limit 500 --cursor WyIyMDI2LTEyLTE0VDE2OjA0OjEyLjAwMFoiLCJjYWxsLTA0MTIiXQ
+```
+
+Over the API and MCP the same fields are `ended_after`, `cursor` and `limit`. A cursor names one place in the order (end time, then call id), so a call that finishes while you page does not shift the pages; it is in the first page of your next read. A wrapper that bills by month keeps the `ended_at` of the newest call it has read and passes it as `ended_after` next time. A cursor `usage.list` did not hand out is refused.

@@ -68,7 +68,10 @@ it('a signed-in person sees, refuses and approves a change; nobody else can', as
   expect(await levelOf(home)).toEqual(before);
 
   const shown = await post('ui/approval', token, { id: first, decision: 'show' });
-  expect(shown.json()).toMatchObject({ terminal_only: false, summary: expect.stringContaining('studio') });
+  expect(shown.json()).toMatchObject({
+    terminal_only: false,
+    summary: expect.stringContaining('calls with Example Studio'),
+  });
   expect((await post('ui/approval', token, { id: first, decision: 'refuse' })).json()).toEqual({ refused: true });
   expect((await post('ui/approval', token, { id: first, decision: 'approve' })).statusCode).toBe(400);
   expect(await levelOf(home)).toEqual(before);
@@ -107,7 +110,15 @@ it('what needs a code, a key or an admin at the terminal is not approved in the 
       }
     })
     .map((op) => op.name);
-  expect(only).toEqual(expect.arrayContaining(['token.rotate', 'receptionist.remove', 'update.apply']));
+  expect(only).toEqual(
+    expect.arrayContaining([
+      'token.rotate',
+      'receptionist.remove',
+      'update.apply',
+      'where.move',
+      'receptionist.backup',
+    ]),
+  );
   expect(terminalOnly(operations.get('desk.rules.set'), {}, services)).toBe(true);
   expect(terminalOnly(undefined, {}, services)).toBe(true);
 

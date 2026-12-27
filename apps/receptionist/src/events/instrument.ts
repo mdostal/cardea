@@ -46,7 +46,7 @@ export interface HostEventMeta {
    * The adapters that listen and speak for a session (PANT-2889), for its usage record; asked once as
    * the session begins. Without it, no speech is counted.
    */
-  speech?(): SpeechAdapters | Promise<SpeechAdapters>;
+  speech?(assistant?: string): SpeechAdapters | Promise<SpeechAdapters>;
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
@@ -276,9 +276,9 @@ function instrumentConversation(
 }
 
 /** The session's speech adapters; none when they cannot be told, since a usage record never fails a call. */
-async function speechOf(meta: HostEventMeta): Promise<SpeechAdapters> {
+async function speechOf(meta: HostEventMeta, assistant?: string): Promise<SpeechAdapters> {
   try {
-    return (await meta.speech?.()) ?? {};
+    return (await meta.speech?.(assistant)) ?? {};
   } catch {
     return {};
   }
@@ -288,7 +288,8 @@ async function speechOf(meta: HostEventMeta): Promise<SpeechAdapters> {
 export function withEvents(host: ConversationHost, bus: ConversationEventBus, meta: HostEventMeta): EventingHost {
   return {
     async begin(init) {
-      const { callerLabel, ...rest } = init;
+      // The listed name (PANT-3641) is for the operator's view only: the conversation never gets it.
+      const { callerLabel, listedName, ...rest } = init;
       const conversation = await host.begin(rest);
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
       const contact: ContactRef = init.contact;
@@ -308,8 +309,16 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           controls: [...(known.controls ?? [])],
           // Told apart from a carrier-vouched call (PANT-3005): the operator vouched at the terminal.
           ...(init.vouchedBy === 'terminal' ? { vouchedBy: 'terminal' as const } : {}),
+          // What the phone network said about the calling number (PANT-3622), for the live view.
+          ...(init.numberCheck === undefined ? {} : { numberCheck: init.numberCheck }),
         },
-        untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
+        untrusted:
+          callerLabel === undefined && listedName === undefined
+            ? undefined
+            : {
+                ...(callerLabel === undefined ? {} : { caller: untrustedText(callerLabel, 'party') }),
+                ...(listedName === undefined ? {} : { listedAs: untrustedText(listedName, 'carrier') }),
+              },
       });
       const line = conversation.openingLine;
       const opening = line === undefined ? undefined : await meta.opening?.(line, mode, contact);
@@ -324,7 +333,7 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
       }
       return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered, {
         ...(known.modelId === undefined ? {} : { modelId: known.modelId }),
-        speech: await speechOf(meta),
+        speech: await speechOf(meta, conversation.answeringAssistant),
         openingChars: opening?.length ?? 0,
       });
     },

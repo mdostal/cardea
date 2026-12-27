@@ -388,6 +388,7 @@ export async function moveReceptionist(home: HomePath, input: MoveInput, deps: M
     lines.push(
       `The server made its own operator token: ${onServer(input.host, 'token show --header-file <file>')} writes it into a file there.`,
       `The copy of ${input.slug} on this machine is unchanged and still answers; once the server's copy is ready, remove it here with cardea receptionist remove ${input.slug}.`,
+      `Only one copy answers a phone number: after that, let the server's copy answer with ${onServer(input.host, 'where answer')}.`,
     );
     return {
       receptionist: input.slug,

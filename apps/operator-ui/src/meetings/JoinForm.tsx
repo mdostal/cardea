@@ -32,7 +32,7 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
     setResult(null);
     const confirm = ask({
       title: 'Join this meeting now?',
-      detail: 'Cardea goes in, says that it is an AI assistant and talks to whoever is there.',
+      detail: 'Cardea goes in, says its opening line and talks to whoever is there.',
       action: 'Join',
     });
     try {

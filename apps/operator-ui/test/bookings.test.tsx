@@ -7,9 +7,10 @@ import { Route } from 'wouter';
 import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
+import { WaitingBadge } from '../src/app/waiting';
 import { HeldBookings } from '../src/inbox/HeldBookings';
 import { hasStarted, videoHref } from '../src/meetings/BookingsSection';
-import { MeetingsBadge } from '../src/meetings/held';
+import { TodayMeetings } from '../src/meetings/TodayMeetings';
 import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
@@ -120,6 +121,13 @@ function fakeBookingServer(initial: FakeBooking[], cannotBook: string | null = n
   return { client, calls };
 }
 
+/** What a screen reader adds to a button from the text it points to. */
+const describedBy = (button: HTMLElement) =>
+  (button.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+
 describe('D4.22 booking requests in the operator UI', () => {
   it('asks for an email address when approving a request without one and books it once', async () => {
     const server = fakeBookingServer([
@@ -141,6 +149,14 @@ describe('D4.22 booking requests in the operator UI', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);
 
+    // The box takes the focus; Cancel gives it back to Approve, which says who and when.
+    expect(document.activeElement).toBe(within(card).getByLabelText('Email address'));
+    fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
+    const approve = within(card).getByRole('button', { name: 'Approve' });
+    expect(document.activeElement).toBe(approve);
+    expect(describedBy(approve)).toContain('Alex Example');
+    expect(describedBy(approve)).toContain(card.querySelector('time')?.textContent);
+    fireEvent.click(approve);
     const emailField = within(card).getByLabelText('Email address');
     fireEvent.change(emailField, { target: { value: 'alex@example.com' } });
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm approval' }));
@@ -196,7 +212,15 @@ describe('D4.22 booking requests in the operator UI', () => {
     fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
     const ask = within(bookedCard).getByRole('alertdialog');
     expect(ask.textContent).toContain('The guest is told');
-    fireEvent.click(within(ask).getByRole('button', { name: 'Keep the meeting' }));
+    // The question takes the focus on the answer that changes nothing; Escape closes it and gives the focus back.
+    expect(document.activeElement).toBe(within(ask).getByRole('button', { name: 'Keep the meeting' }));
+    fireEvent.keyDown(ask, { key: 'Escape' });
+    expect(within(bookedCard).queryByRole('alertdialog')).toBeNull();
+    const cancelButton = within(bookedCard).getByRole('button', { name: 'Cancel meeting' });
+    expect(document.activeElement).toBe(cancelButton);
+    expect(describedBy(cancelButton)).toContain('Sam Example');
+    fireEvent.click(cancelButton);
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Keep the meeting' }));
     expect(within(bookedCard).queryByRole('alertdialog')).toBeNull();
     expect(server.calls.filter(({ op }) => op === 'booking.cancel')).toHaveLength(cancelsBefore);
     fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
@@ -298,15 +322,15 @@ describe('PANT-3416 held requests', () => {
 
   it('counts the requests waiting for a yes on Home, and nothing when none waits', async () => {
     const server = fakeBookingServer(held());
-    renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
-    const badge = await screen.findByTestId('meetings-badge');
+    renderScreen(<WaitingBadge />, { services: fakeServices({ client: server.client }) });
+    const badge = await screen.findByTestId('waiting-badge');
     expect(badge.textContent).toContain('2');
     expect(badge.getAttribute('title')).toBe('2 bookings wait for your yes');
 
     const none = fakeBookingServer([{ row: bookingRow('bk-9', 'booked'), name: 'Done' }]);
-    const { container } = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: none.client }) });
+    const { container } = renderScreen(<WaitingBadge />, { services: fakeServices({ client: none.client }) });
     await waitFor(() => expect(none.calls.some((c) => c.op === 'booking.list')).toBe(true));
-    expect(container.querySelector('[data-testid="meetings-badge"]')).toBeNull();
+    expect(container.querySelector('[data-testid="waiting-badge"]')).toBeNull();
   });
 
   it('shows them first in the Inbox; Approve books once, Turn it down refuses, and caller text stays text', async () => {
@@ -344,6 +368,38 @@ describe('PANT-3416 held requests', () => {
       { slug: 'front-desk', id: 'bk-2' },
     ]);
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(1);
+  });
+
+  it('says what a request is about, and who made it', async () => {
+    const mine = { ...bookingRow('bk-mine'), origin: 'operator' as const };
+    const server = fakeBookingServer([
+      { row: mine, name: 'Alex Example', title: '<b>Portfolio review</b>' },
+      { row: bookingRow('bk-theirs'), name: 'Sam Example', title: 'Intro call' },
+    ]);
+    renderScreen(<HeldBookings slug="front-desk" />, { services: fakeServices({ client: server.client }) });
+    const section = await screen.findByTestId('held-bookings');
+    const made = section.querySelector<HTMLElement>('[data-held="bk-mine"]');
+    if (!made) throw new Error('missing request');
+    expect(made.querySelector('.untrusted')?.textContent).toContain('<b>Portfolio review</b>');
+    expect(made.textContent).toContain('You made this one.');
+    expect(made.textContent).not.toContain('The assistant offered');
+    const theirs = section.querySelector('[data-held="bk-theirs"]');
+    expect(theirs?.querySelector('.untrusted')?.textContent).toContain('Intro call');
+    expect(theirs?.textContent).toContain('The assistant offered this time');
+    // The email box gives the focus back to Approve on Cancel.
+    fireEvent.click(within(made).getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(made).getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(within(made).getByRole('button', { name: 'Approve' }));
+  });
+
+  it('offers the way to the calendar on Home only, not on the calendar itself', async () => {
+    const services = () => fakeServices({ client: fakeBookingServer([]).client });
+    const home = renderScreen(<TodayMeetings slug="front-desk" calendarLink />, { services: services() });
+    expect((await screen.findByRole('link', { name: 'Open the calendar' })).getAttribute('href')).toBe('/calendar');
+    home.unmount();
+    renderScreen(<Calendar />, { services: services(), path: CALENDAR_PATH });
+    await screen.findByText('No meetings today.');
+    expect(screen.queryByRole('link', { name: 'Open the calendar' })).toBeNull();
   });
 
   it('shows an expired request in words and a booked one with its video link', async () => {

@@ -149,6 +149,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'storage.adapter': 'storage.local',
         'screening.fit_criteria': '',
         'screening.greeting': '',
+        'sellers.handling': 'hear_out',
         'forward.number': '',
         'forward.label': 'the owner',
         'persona.sound': 'casual',

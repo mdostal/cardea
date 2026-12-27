@@ -51,13 +51,22 @@ export function speechChange(
 }
 
 /** What Cardea sends: reply text for a turn, the turn's end, a line to say unprompted, or hang up. */
+const RoomVoiceSchema = z.strictObject({
+  t: z.literal('voice'),
+  voice: z.string().min(1).max(100),
+  model: z.string().min(1).max(100).optional(),
+});
+export type RoomVoice = Omit<z.infer<typeof RoomVoiceSchema>, 't'>;
+
 export type CardeaMessage =
+  | z.infer<typeof RoomVoiceSchema>
   | { t: 'chunk'; id: number; text: string }
   | { t: 'turn_done'; id: number }
   | { t: 'say'; text: string }
   | { t: 'hangup' };
 
 const CardeaMessageSchema = z.discriminatedUnion('t', [
+  RoomVoiceSchema,
   z.strictObject({ t: z.literal('chunk'), id: z.number().int().nonnegative(), text: z.string() }),
   z.strictObject({ t: z.literal('turn_done'), id: z.number().int().nonnegative() }),
   z.strictObject({ t: z.literal('say'), text: z.string() }),
@@ -163,9 +172,11 @@ export interface LinkServerOptions {
   onLink(link: CardeaLink, room: string): void;
   /** How long a connection may take to say hello. */
   helloTimeoutMs?: number;
+  /** The loopback port to listen on (CARDEA_VOICE_LINK_PORT, PANT-3634); a free one when absent. */
+  port?: number;
 }
 
-/** Listens on 127.0.0.1 on a free port; anything that does not open with the right hello is dropped. */
+/** Listens on 127.0.0.1, on `port` or a free one; anything that does not open with the right hello is dropped. */
 export async function createLinkServer(opts: LinkServerOptions): Promise<LinkServer> {
   const key = randomBytes(24).toString('base64url');
   const sockets = new Set<Socket>();
@@ -208,7 +219,7 @@ export async function createLinkServer(opts: LinkServerOptions): Promise<LinkSer
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
+    server.listen(opts.port ?? 0, '127.0.0.1', () => resolve());
   });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('the voice link did not get a port');
