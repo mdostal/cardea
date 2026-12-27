@@ -309,22 +309,22 @@ export function Shell() {
         <aside aria-label="Navigation pane">
           {nav}
           {rail ? null : (
-          <button
-            type="button"
-            className="nav-keys small"
-            aria-haspopup="dialog"
-            onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
-          >
-            <span>
-              <kbd>J</kbd> <kbd>K</kbd> next, previous
-            </span>
-            <span>
-              <kbd>/</kbd> search
-            </span>
-            <span>
-              <kbd>?</kbd> all shortcuts
-            </span>
-          </button>
+            <button
+              type="button"
+              className="nav-keys small"
+              aria-haspopup="dialog"
+              onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
+            >
+              <span>
+                <kbd>J</kbd> <kbd>K</kbd> next, previous
+              </span>
+              <span>
+                <kbd>/</kbd> search
+              </span>
+              <span>
+                <kbd>?</kbd> all shortcuts
+              </span>
+            </button>
           )}
         </aside>
       ) : null}

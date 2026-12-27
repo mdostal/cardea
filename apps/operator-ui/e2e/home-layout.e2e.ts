@@ -66,8 +66,7 @@ async function go(page: Page, path: string) {
 async function contrastFailures(page: Page): Promise<string[]> {
   await page.addScriptTag({ content: axeSource });
   return page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run(o: unknown, c: unknown): Promise<{ violations: unknown[] }> } })
-      .axe;
+    const axe = (window as unknown as { axe: { run(o: unknown, c: unknown): Promise<{ violations: unknown[] }> } }).axe;
     const result = await axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
     return (result.violations as { nodes: { target: string[]; failureSummary: string }[] }[]).flatMap((v) =>
       v.nodes.map((n) => `${n.target.join(' ')}: ${n.failureSummary.split('\n').slice(1, 2).join('')}`),
@@ -87,11 +86,14 @@ it('Home: one line on top, one thing to do, the menu as a rail on a tablet, and 
 
   // What is used less comes last, and closed.
   const order = await page.evaluate(() =>
-    [...document.querySelectorAll('#main section.card[aria-labelledby]')].map((el) => el.getAttribute('aria-labelledby')),
+    [...document.querySelectorAll('#main section.card[aria-labelledby]')].map((el) =>
+      el.getAttribute('aria-labelledby'),
+    ),
   );
   const tail = order.slice(-2);
   expect.soft(tail).toEqual(['what-it-does-title', 'install-card-title']);
-  for (const id of tail) expect.soft(await page.locator(`section[aria-labelledby="${id}"] details`).getAttribute('open')).toBeNull();
+  for (const id of tail)
+    expect.soft(await page.locator(`section[aria-labelledby="${id}"] details`).getAttribute('open')).toBeNull();
 
   for (const size of SIZES) {
     await page.setViewportSize(size);
@@ -169,7 +171,9 @@ it('Home: one line on top, one thing to do, the menu as a rail on a tablet, and 
       const bottom = last?.getBoundingClientRect().bottom ?? 0;
       return { bottom, top, what: last ? `${last.tagName}.${last.className}` : '' };
     });
-    expect.soft(covered.bottom, `${path}: ${covered.what} ends under the bottom bar`).toBeLessThanOrEqual(covered.top + 0.5);
+    expect
+      .soft(covered.bottom, `${path}: ${covered.what} ends under the bottom bar`)
+      .toBeLessThanOrEqual(covered.top + 0.5);
     if (shots) await page.screenshot({ path: join(shots, `end-${path.slice(1)}-390-light.png`) });
   }
 });
