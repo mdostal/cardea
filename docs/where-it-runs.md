@@ -27,8 +27,8 @@ Over the API or MCP, setup does not install a service: it returns the command fo
 Each home has its own service, port, update timer and restart, so a second home never takes over the first. The first home on the machine keeps the names it always had: `cardea.service` (or `cardea.container`), `cardea-update.timer`, and ports 8752 and 8753. Every other home gets names of its own, `cardea-<folder>-<hash>.service`, `cardea-<folder>-<hash>-update.timer` and a container of the same name, from its folder name and a hash of its path, and its service file carries free ports: the second home `CARDEA_PORT=8762`, `CARDEA_PUBLIC_DEFAULT_PORT=8763` and `CARDEA_VOICE_PORT_BASE=30000`, the third 8772, 8773 and 30300, and so on.
 
 ```sh
-CARDEA_HOME=~/cardea-annex cardea where service install   # writes cardea-annex-<hash>.service; cardea.service keeps running
-CARDEA_HOME=~/cardea-annex cardea where service remove    # removes that home's service only
+CARDEA_HOME="$HOME/cardea-annex" cardea where service install   # writes cardea-annex-<hash>.service; cardea.service keeps running
+CARDEA_HOME="$HOME/cardea-annex" cardea where service remove    # removes that home's service only
 ```
 
 Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program: an update of one replaces the program the other runs at its next restart.

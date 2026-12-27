@@ -129,7 +129,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
   it('a unit file that names no home is still the first home’s', async () => {
     const local = fakeHost();
     local.files.set(FIRST, '[Service]\nExecStart=/usr/bin/true\n');
-    expect((await resolveServiceNames(local, '/srv/cardea-home')).unit).toBe('cardea.service');
+    expect((await resolveServiceNames(local, '/data/cardea-home')).unit).toBe('cardea.service');
   });
 
   it('an update or a restart of one home never touches the other', async () => {
@@ -167,7 +167,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
 
   it('the running service restarts its own unit, found in its control group', async () => {
     const name = 'cardea-annex-0a1b2c3d';
-    const cgroup = `0::/user.slice/user-1000.slice/user@1000.service/app.slice/${name}.service\n`;
+    const cgroup = `0::/user.slice/user-1000.slice/app.slice/${name}.service\n`;
     expect(unitOfCgroup(cgroup)).toBe(`${name}.service`);
     expect(unitOfCgroup('0::/user.slice/user-1000.slice/session-2.scope\n')).toBeUndefined();
     expect(unitOfCgroup('0::/user.slice/app.slice/cardea-update.service\n')).toBeUndefined();
