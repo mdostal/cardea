@@ -1,6 +1,6 @@
 // When the receptionist leaves a meeting nobody sent it away from (j3-meeting-screening, meetings plan
 // 4.9, D42): code and a clock, whatever is being said. Every limit is finite.
-import type { LeaveReason } from "../../contracts/meeting.js";
+import type { LeaveReason } from '../../contracts/meeting.js';
 
 const MINUTE = 60_000;
 /** How long after the scheduled end it stays: meetings run over a little. */
@@ -27,25 +27,12 @@ export interface StayFacts {
 }
 
 /** Why it must leave at `now`, or undefined while it may stay. */
-export function leaveRule(
-  facts: StayFacts,
-  now: number,
-): LeaveReason | undefined {
-  if (
-    facts.scheduledEnd !== undefined &&
-    now >= facts.scheduledEnd + OVERTIME_MS
-  )
-    return "scheduled_end";
-  if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return "max_minutes";
-  if (
-    facts.hadCompany === true &&
-    facts.aloneSince !== undefined &&
-    now >= facts.aloneSince + DESERTED_MS
-  ) {
-    return "silent";
+export function leaveRule(facts: StayFacts, now: number): LeaveReason | undefined {
+  if (facts.scheduledEnd !== undefined && now >= facts.scheduledEnd + OVERTIME_MS) return 'scheduled_end';
+  if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return 'max_minutes';
+  if (facts.hadCompany === true && facts.aloneSince !== undefined && now >= facts.aloneSince + DESERTED_MS) {
+    return 'silent';
   }
-  const since = [facts.quietSince, facts.aloneSince].filter(
-    (at) => at !== undefined,
-  );
-  return since.some((at) => now >= at + SILENT_MS) ? "silent" : undefined;
+  const since = [facts.quietSince, facts.aloneSince].filter((at) => at !== undefined);
+  return since.some((at) => now >= at + SILENT_MS) ? 'silent' : undefined;
 }

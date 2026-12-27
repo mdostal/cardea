@@ -6,153 +6,70 @@
 // meeting, the meeting's states and the conversation's record, goes through one connection.
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
-import {
-  type ConversationLimits,
-  firstNumberLimits,
-  type LlmAdapter,
-  type Registry,
-} from "@cardea/conversation";
-import {
-  type TranslationSettings,
-  TranslationSettingsSchema,
-} from "../adapters/translation/llm/descriptor.js";
-import { meetingDuplex } from "../adapters/voice-runtime/gemini-live/meeting.js";
-import type { GeminiLiveRuntime } from "../adapters/voice-runtime/gemini-live/runtime.js";
-import { liveRuntimeKind } from "../adapters/voice-runtime/live-runtimes.js";
-import { greetingForMeeting } from "../assistants/greeting-picks.js";
-import {
-  type MeetingAssistantFrom,
-  pickMeetingAssistant,
-} from "../assistants/meeting.js";
-import { meetingNamesOf, pairedPresence } from "../assistants/presence.js";
-import { meetingSpeakingName } from "../character/meeting-name.js";
-import { readInstalledCharacter } from "../character/store.js";
-import type { ConversationHost } from "../contracts/channel.js";
-import type { LeaveReason } from "../contracts/meeting.js";
-import {
-  emitSafely,
-  forwardReports,
-  runtimeEventSink,
-} from "../events/index.js";
-import { untrustedText } from "../events/types.js";
-import type { HomePath } from "../home/resolve.js";
-import { levelSearchFor } from "../knowledge/public-knowledge.js";
-import { MEETING_ACTION, newOpaqueId, writeAudit } from "../log/audit.js";
-import {
-  admission,
-  bookedGuest,
-  bookedRoom,
-  type GuestDecision,
-} from "../meetings/admission.js";
-import {
-  companyFromAddress,
-  type MeetingAbout,
-  speakableTitle,
-} from "../meetings/behaviour/about.js";
-import { createMeetingBehaviour } from "../meetings/behaviour/behaviour.js";
-import { meetingLanguages } from "../meetings/behaviour/languages.js";
-import { SILENT_MS } from "../meetings/behaviour/leave-rules.js";
-import {
-  meetingAnnouncement,
-  meetingLeavingLine,
-  meetingTakeoverLines,
-} from "../meetings/behaviour/lines.js";
-import { plain } from "../meetings/behaviour/text.js";
-import {
-  permissions,
-  type ToolRequest,
-  type ToolResult,
-} from "../meetings/call-tools.js";
-import { machineTimeZone } from "../meetings/chat/time.js";
-import type { PrivateNoteMode } from "../meetings/companion/delivery.js";
-import {
-  type InsideAssistant,
-  insideAssistant,
-} from "../meetings/companion/inside.js";
-import {
-  createInsideStep,
-  type InsideStep,
-  type KeptNote,
-  noticeEvents,
-} from "../meetings/companion/notice.js";
-import {
-  insideKnowledge,
-  noticeLimitsFor,
-  noticeSources,
-} from "../meetings/companion/notice-sources.js";
-import {
-  createOutsideStep,
-  outsideReader,
-} from "../meetings/companion/outside.js";
-import { collectCompanion } from "../meetings/companion/record.js";
-import {
-  type CompanionReplies,
-  createCompanionReplies,
-} from "../meetings/companion/replies.js";
-import {
-  createSpeakUp,
-  type RoomLineEvent,
-  type RoomLineVia,
-  type SpeakUp,
-} from "../meetings/companion/speak-up.js";
-import {
-  companionOf,
-  createMeetingCompanionStore,
-  roomOutputOf,
-} from "../meetings/companion/store.js";
-import {
-  createCallWall,
-  type InsideOutput,
-  recordWallRefusal,
-} from "../meetings/companion/wall.js";
-import { type MeetingSource, meetingContact } from "../meetings/contact.js";
-import type { CoverAsk, CoverReply, CoverSay } from "../meetings/cover/ask.js";
-import { handBackMeeting } from "../meetings/cover/hand-back.js";
-import { attachCoverAsk, waitingForOperator } from "../meetings/cover/live.js";
-import {
-  type OperatorPresence,
-  operatorPresence,
-} from "../meetings/cover/presence.js";
-import { createMeetingCoverSayStore } from "../meetings/cover/say-store.js";
-import { effectiveCover } from "../meetings/cover/settings.js";
-import { createMeetingCoverStore } from "../meetings/cover/store.js";
-import { coverSummary } from "../meetings/cover/summary.js";
-import { type CallResearch, meetingResearch } from "../meetings/findings.js";
-import {
-  dialInCountries,
-  type JoinerKinds,
-  joinerChoices,
-  meetingSpeech,
-  openJoiners,
-} from "../meetings/joiners.js";
-import {
-  type AttachedIntro,
-  attachIntroDrop,
-} from "../meetings/networking/live.js";
-import { createMeetingNetworkingStore } from "../meetings/networking/store.js";
-import { organisedByAccount } from "../meetings/people.js";
-import { missingText } from "../meetings/readiness.js";
-import { readMeetingResearch } from "../meetings/research.js";
+import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
+import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
+import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
+import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
+import { greetingForMeeting } from '../assistants/greeting-picks.js';
+import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
+import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
+import { meetingSpeakingName } from '../character/meeting-name.js';
+import { readInstalledCharacter } from '../character/store.js';
+import type { ConversationHost } from '../contracts/channel.js';
+import type { LeaveReason } from '../contracts/meeting.js';
+import { emitSafely, forwardReports, runtimeEventSink } from '../events/index.js';
+import { untrustedText } from '../events/types.js';
+import type { HomePath } from '../home/resolve.js';
+import { levelSearchFor } from '../knowledge/public-knowledge.js';
+import { MEETING_ACTION, newOpaqueId, writeAudit } from '../log/audit.js';
+import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
+import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
+import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
+import { meetingLanguages } from '../meetings/behaviour/languages.js';
+import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
+import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import { plain } from '../meetings/behaviour/text.js';
+import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
+import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
+import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
+import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
+import { insideKnowledge, noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
+import { createOutsideStep, outsideReader } from '../meetings/companion/outside.js';
+import { collectCompanion } from '../meetings/companion/record.js';
+import { type CompanionReplies, createCompanionReplies } from '../meetings/companion/replies.js';
+import { createSpeakUp, type RoomLineEvent, type RoomLineVia, type SpeakUp } from '../meetings/companion/speak-up.js';
+import { companionOf, createMeetingCompanionStore, roomOutputOf } from '../meetings/companion/store.js';
+import { createCallWall, type InsideOutput, recordWallRefusal } from '../meetings/companion/wall.js';
+import { type MeetingSource, meetingContact } from '../meetings/contact.js';
+import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
+import { handBackMeeting } from '../meetings/cover/hand-back.js';
+import { attachCoverAsk, waitingForOperator } from '../meetings/cover/live.js';
+import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
+import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
+import { effectiveCover } from '../meetings/cover/settings.js';
+import { createMeetingCoverStore } from '../meetings/cover/store.js';
+import { coverSummary } from '../meetings/cover/summary.js';
+import { type CallResearch, meetingResearch } from '../meetings/findings.js';
+import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
+import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
+import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { organisedByAccount } from '../meetings/people.js';
+import { missingText } from '../meetings/readiness.js';
+import { readMeetingResearch } from '../meetings/research.js';
 import {
   createMeetingRunner,
   type MeetingRun,
   type MeetingRunnerClock,
   meetingDisplayName,
   type OrderedJoiner,
-} from "../meetings/runner.js";
-import { meetingPublisher } from "../meetings/state-events.js";
-import {
-  createMeetingStore,
-  type MeetingStore,
-  type MeetingTarget,
-  type StoredMeeting,
-} from "../meetings/store.js";
-import type {
-  MeetingStorePort,
-  StoredMeetingRunState,
-} from "../meetings/store-port.js";
-import type { SyncOutcome } from "../meetings/sync.js";
-import { type HandWay, withinPolicy } from "../meetings/ways.js";
+} from '../meetings/runner.js';
+import { meetingPublisher } from '../meetings/state-events.js';
+import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
+import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
+import type { SyncOutcome } from '../meetings/sync.js';
+import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type {
   ChangeBy,
   HandJoin,
@@ -162,75 +79,35 @@ import type {
   MeetingCompanionRoomLineResult,
   MeetingCoverReplyResult,
   MeetingIntroResult,
-} from "../operations/types.js";
-import {
-  RecordingNotChosenError,
-  recordingPolicyOf,
-} from "../recording/index.js";
-import { type AskStep, roomAskStep } from "../screen/ask.js";
-import { lookupHost } from "../screen/lookup.js";
-import { createScreenNoteStore } from "../screen/notes.js";
-import { ownNotesToWall } from "../screen/notes-wall.js";
-import {
-  type KeptCandidate,
-  type PointsStep,
-  roomPointsStep,
-} from "../screen/points.js";
-import type { ScreenRoom } from "../screen/room.js";
-import { renderGreeting } from "../screening/config.js";
-import {
-  installMaxConcurrentMeetings,
-  installMeetingSeatMb,
-  openInstalledRegistry,
-} from "../settings/install.js";
-import { personaOf } from "../settings/persona.js";
-import { researchFor, researchOf } from "../settings/research.js";
-import {
-  coverSpokenName,
-  type MeetingSettings,
-  meetingsOf,
-  type SettingsDocument,
-} from "../settings/schema.js";
-import { screenOf } from "../settings/screen.js";
-import {
-  type ScreeningSettingsDocument,
-  settingsConfigSource,
-} from "../settings/screening-source.js";
-import { readSettings } from "../settings/service.js";
-import { ensureContactSalt } from "../store/contact-salt.js";
-import {
-  openReceptionistFile,
-  type ReceptionistStore,
-} from "../store/receptionist-store.js";
-import type { Slug } from "../store/slug.js";
-import type { HomeRuntime } from "./adapters.js";
-import type { LiveSide } from "./live-side.js";
-import { lookupOf } from "./lookup.js";
-import {
-  createReadyGate,
-  type ReadReadiness,
-  type ReadyGate,
-} from "./meeting-readiness.js";
-import {
-  assertJoinable,
-  auditMeeting,
-  MeetingRefusal,
-  withReceptionistFile,
-} from "./meetings-access.js";
-import { type MeetingWatch, openMeetingWatch } from "./meetings-watch.js";
-import {
-  heldSecretsOf,
-  openReceptionistRuntime,
-  type ReceptionistRuntime,
-} from "./receptionist-runtime.js";
-import {
-  hostMemory,
-  type MemoryProbe,
-  SEAT_BUDGET,
-  seatRefusal,
-} from "./seat-memory.js";
+} from '../operations/types.js';
+import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { type AskStep, roomAskStep } from '../screen/ask.js';
+import { lookupHost } from '../screen/lookup.js';
+import { createScreenNoteStore } from '../screen/notes.js';
+import { ownNotesToWall } from '../screen/notes-wall.js';
+import { type KeptCandidate, type PointsStep, roomPointsStep } from '../screen/points.js';
+import type { ScreenRoom } from '../screen/room.js';
+import { renderGreeting } from '../screening/config.js';
+import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
+import { personaOf } from '../settings/persona.js';
+import { researchFor, researchOf } from '../settings/research.js';
+import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import { screenOf } from '../settings/screen.js';
+import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
+import { readSettings } from '../settings/service.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
+import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
+import type { HomeRuntime } from './adapters.js';
+import type { LiveSide } from './live-side.js';
+import { lookupOf } from './lookup.js';
+import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
+import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
+import { heldSecretsOf, openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
+import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-memory.js';
 
-import { joinFollowUp } from "./setup-follow-up.js";
+import { joinFollowUp } from './setup-follow-up.js';
 export interface LiveMeetingsDeps {
   followUpSlugs?(): Promise<Slug[]>;
   home: HomePath;
@@ -267,27 +144,18 @@ export interface LiveMeetingsDeps {
    * A private note the inside step kept (s18-private-notes), after it is on the operator's stream: to the verified
    * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
    */
-  privateNote?(
-    slug: Slug,
-    meetingId: string,
-    note: KeptNote,
-    mode: PrivateNoteMode,
-  ): void;
+  privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
   /**
    * A room line waiting for the operator's yes (s18-speak-up), after it is on the operator's stream: to the verified
    * Slack DM, with how to approve it, nowhere else. The line is the outside step's words.
    */
-  roomLine?(
-    slug: Slug,
-    meetingId: string,
-    line: { lineId: string; text: string },
-  ): void;
+  roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
   /**
    * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points and ask
    * steps run under, the s18 notes the ask step reads, and where `screen.ask` finds the meeting's ask step
    * (s24-ask-cardea). Without it neither step runs; sitting in goes on all the same.
    */
-  screen?: Pick<ScreenRoom, "gate" | "wall" | "spend" | "access" | "attachAsk">;
+  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -305,51 +173,27 @@ export interface LiveMeetings {
   watch(slugs: readonly Slug[]): Promise<void>;
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
-  join(
-    slug: Slug,
-    wanted: HandJoin,
-    by: ChangeBy,
-  ): Promise<MeetingActionResult>;
+  join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   tool?(slug: Slug, input: ToolRequest, by: ChangeBy): Promise<ToolResult>;
-  admit(
-    slug: Slug,
-    decision: GuestDecision,
-    by: ChangeBy,
-  ): Promise<MeetingActionResult>;
+  admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
   here?(slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
-  leave(
-    slug: Slug,
-    meeting: { id: string; handedOver: boolean },
-    by: ChangeBy,
-  ): Promise<MeetingActionResult>;
+  leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
-  intro(
-    slug: Slug,
-    meeting: { id: string; answer: IntroAnswer },
-    by: ChangeBy,
-  ): Promise<MeetingIntroResult>;
+  intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
   /** Answers cover for me's ask in a meeting `slug` is in now (s19-ask-first); audited with who and from where. */
-  coverReply(
-    slug: Slug,
-    meeting: { id: string; answer: CoverReply },
-    by: ChangeBy,
-  ): Promise<MeetingCoverReplyResult>;
+  coverReply(slug: Slug, meeting: { id: string; answer: CoverReply }, by: ChangeBy): Promise<MeetingCoverReplyResult>;
   /** Tells a running meeting's ask what the operator said; false when this service runs no such meeting. */
   coverSay(slug: Slug, meetingId: string, say: CoverSay): boolean;
   /**
    * One private reply to the internal assistant in a meeting `slug` sits in (s18-operator-replies). Without an id
    * it goes to the one meeting `slug` sits in now: the verified Slack DM names none. Audited, never with its text.
    */
-  companionReply(
-    slug: Slug,
-    reply: { id?: string; text: string },
-    by: ChangeBy,
-  ): Promise<MeetingCompanionReplyResult>;
+  companionReply(slug: Slug, reply: { id?: string; text: string }, by: ChangeBy): Promise<MeetingCompanionReplyResult>;
   /**
    * A reply-like Slack message from anybody but the verified operator, or outside the verified DM: nothing changes,
    * and the attempt is recorded in every meeting `slug` sits in now.
    */
-  companionIgnored(slug: Slug, reason: "other_user" | "not_dm"): Promise<void>;
+  companionIgnored(slug: Slug, reason: 'other_user' | 'not_dm'): Promise<void>;
   /**
    * The operator's yes to a room line waiting in a meeting `slug` sits in (s18-speak-up): it may be said in the next
    * pause. Refused when no line of that id waits, or its minute is over. Audited with who and from where.
@@ -366,10 +210,7 @@ export interface LiveMeetings {
    * running while the assistant sits in (`own` false), or one started for the capture (`own` true, the capture
    * stops it). Undefined with the setting off, no model, or the limits at 0.
    */
-  insideFeed?(
-    slug: Slug,
-    meetingId: string,
-  ): Promise<{ step: InsideStep; own: boolean } | undefined>;
+  insideFeed?(slug: Slug, meetingId: string): Promise<{ step: InsideStep; own: boolean } | undefined>;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
   close(): Promise<void>;
 }
@@ -377,18 +218,16 @@ export interface LiveMeetings {
 const processClock: MeetingRunnerClock = {
   now: () => Date.now(),
   setTimeout: (fn, ms) => setTimeout(fn, ms),
-  clearTimeout: (handle) =>
-    clearTimeout(handle as ReturnType<typeof setTimeout>),
+  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   setInterval: (fn, ms) => setInterval(fn, ms),
-  clearInterval: (handle) =>
-    clearInterval(handle as ReturnType<typeof setInterval>),
+  clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
 };
 
 const MINUTE = 60_000;
 
 /** A title on one line and of a size a notice can carry; the operator's own listing, said only to them. */
 const oneLine = (text: string): string => {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
 };
 
@@ -406,9 +245,7 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
     maxTurns,
     maxSilenceMs: SILENT_MS + MINUTE,
     // The budget of a call grows with the turns there can be.
-    maxCostUnits: Math.ceil(
-      (firstNumberLimits.maxCostUnits * maxTurns) / firstNumberLimits.maxTurns,
-    ),
+    maxCostUnits: Math.ceil((firstNumberLimits.maxCostUnits * maxTurns) / firstNumberLimits.maxTurns),
   };
 }
 
@@ -466,17 +303,9 @@ interface Entering {
   id: string;
   source: MeetingSource;
   target: HandWay;
-  expected?: {
-    scheduledEnd: number;
-    otherAttendees?: number;
-    operatorAttends: boolean;
-  };
+  expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
   /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
-  invitation?: {
-    agenda?: readonly string[];
-    title?: string;
-    organiser?: string;
-  };
+  invitation?: { agenda?: readonly string[]; title?: string; organiser?: string };
   /** The setup interview held there in place of a call (S16-09). */
   intake?: string;
   /** Just take notes, chosen for this meeting (s29-just-take-notes). */
@@ -492,7 +321,7 @@ interface Entering {
 function meetingAbout(
   document: SettingsDocument,
   settings: MeetingSettings,
-  invitation: Entering["invitation"],
+  invitation: Entering['invitation'],
 ): MeetingAbout | undefined {
   const { department, purpose } = personaOf(document);
   // The operator's side: the receptionist's invite address and the operator's own. A trusted organiser may be a
@@ -500,9 +329,7 @@ function meetingAbout(
   const own = [settings.invite_address, settings.operator_address].filter(
     (address): address is string => address !== undefined,
   );
-  const title = settings.say_title
-    ? speakableTitle(invitation?.title)
-    : undefined;
+  const title = settings.say_title ? speakableTitle(invitation?.title) : undefined;
   const company = companyFromAddress(invitation?.organiser, own);
   const about: MeetingAbout = {
     ...(title === undefined ? {} : { title }),
@@ -514,21 +341,15 @@ function meetingAbout(
 }
 
 /** The translation settings, when a translation adapter is chosen and its settings read (PANT-3314). */
-const translationOf = (
-  document: SettingsDocument,
-): TranslationSettings | undefined => {
-  const parsed = TranslationSettingsSchema.safeParse(
-    document.adapters.translation?.settings ?? {},
-  );
-  return document.adapters.translation && parsed.success
-    ? parsed.data
-    : undefined;
+const translationOf = (document: SettingsDocument): TranslationSettings | undefined => {
+  const parsed = TranslationSettingsSchema.safeParse(document.adapters.translation?.settings ?? {});
+  return document.adapters.translation && parsed.success ? parsed.data : undefined;
 };
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   if (link !== undefined) return { manual: { link } };
   if (dialIn !== undefined) return { manual: dialIn };
-  throw new MeetingRefusal("There is no link and no number to join with.");
+  throw new MeetingRefusal('There is no link and no number to join with.');
 };
 
 export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
@@ -548,9 +369,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   let closing: Promise<void> | undefined;
 
   /** The stored install settings; none, so every default, when the registry cannot be read. */
-  const installSettings = async (): Promise<
-    Readonly<Record<string, string>>
-  > => {
+  const installSettings = async (): Promise<Readonly<Record<string, string>>> => {
     try {
       const registry = await openInstalledRegistry(home);
       try {
@@ -584,8 +403,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   const assertInstallCapacity = async (): Promise<void> => {
     const cap = await (
-      deps.installMaxConcurrent ??
-      (async () => installMaxConcurrentMeetings(await installSettings()))
+      deps.installMaxConcurrent ?? (async () => installMaxConcurrentMeetings(await installSettings()))
     )();
     if (runs.size >= cap) {
       throw new CapacityRefusal(
@@ -596,7 +414,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   /** A meeting that may be joined in a browser runs a Chrome of its own (PANT-2888). */
   const takesSeat = (joiners: readonly OrderedJoiner[]): boolean =>
-    joiners.some(({ id }) => deps.kinds(id) === "browser");
+    joiners.some(({ id }) => deps.kinds(id) === 'browser');
   /** Seats claimed by joins still on their way in, so that two at once cannot both take the last one. */
   let claimed = 0;
 
@@ -604,14 +422,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
    * Holds a join that would run the machine out of memory, before anything is stored or started; returns
    * what gives the claimed seat back once the meeting is counted in `runs`, or has failed.
    */
-  const claimSeat = async (
-    joiners: readonly OrderedJoiner[],
-  ): Promise<() => void> => {
+  const claimSeat = async (joiners: readonly OrderedJoiner[]): Promise<() => void> => {
     if (!takesSeat(joiners)) return () => {};
-    const budget = {
-      ...SEAT_BUDGET,
-      seatMb: installMeetingSeatMb(await installSettings()),
-    };
+    const budget = { ...SEAT_BUDGET, seatMb: installMeetingSeatMb(await installSettings()) };
     const taken = [...runs.values()].filter((one) => one.seat).length + claimed;
     const refusal = seatRefusal((deps.memory ?? hostMemory)(), taken, budget);
     if (refusal !== undefined) throw new CapacityRefusal(refusal);
@@ -632,15 +445,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     openJoiners(joinerChoices(document, deps.kinds), {
       async create({ id, settings: chosen }) {
         const adapter = registry.get(id);
-        if (adapter === undefined)
-          throw new Error(`${id} is not in this build`);
-        return adapter.create(
-          await runtime.access.scopeFor(slug, adapter),
-          adapter.settingsSchema.parse(chosen),
-        );
+        if (adapter === undefined) throw new Error(`${id} is not in this build`);
+        return adapter.create(await runtime.access.scopeFor(slug, adapter), adapter.settingsSchema.parse(chosen));
       },
       async phone() {
-        const phone = await runtime.resolver.get(slug, "channel");
+        const phone = await runtime.resolver.get(slug, 'channel');
         if (!phone.ok) throw new Error(phone.reason);
         return phone.instance;
       },
@@ -648,38 +457,21 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     });
 
   /** Closes what a meeting opened, the newest first. */
-  const closeAll = async (
-    slug: Slug,
-    opened: (() => Promise<void>)[],
-  ): Promise<void> => {
+  const closeAll = async (slug: Slug, opened: (() => Promise<void>)[]): Promise<void> => {
     for (const close of opened.splice(0).reverse()) {
-      await close().catch((error: unknown) =>
-        deps.warn(
-          slug,
-          error,
-          "something opened for a meeting failed to close",
-        ),
-      );
+      await close().catch((error: unknown) => deps.warn(slug, error, 'something opened for a meeting failed to close'));
     }
   };
 
   /** Opens what a meeting needs, or refuses with everything closed again. */
-  const openFor = async (
-    slug: Slug,
-    invitationId?: string,
-  ): Promise<Opened> => {
+  const openFor = async (slug: Slug, invitationId?: string): Promise<Opened> => {
     const runtime = deps.runtime();
     const row = await runtime.access.receptionist(slug);
-    if (row === undefined)
-      throw new MeetingRefusal(
-        `No receptionist ${slug}; see cardea receptionist list.`,
-      );
-    if (row.state !== "ready")
-      throw new MeetingRefusal(`${slug} is ${row.state}; run cardea doctor.`);
+    if (row === undefined) throw new MeetingRefusal(`No receptionist ${slug}; see cardea receptionist list.`);
+    if (row.state !== 'ready') throw new MeetingRefusal(`${slug} is ${row.state}; run cardea doctor.`);
 
-    const warn = (error: unknown, message: string) =>
-      deps.warn(slug, error, message);
-    const opened: Opened["opened"] = [];
+    const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+    const opened: Opened['opened'] = [];
     try {
       const file = await openReceptionistFile(home, slug);
       opened.push(file.close);
@@ -690,40 +482,28 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if ((await recordingPolicyOf(store)()).audioDefault === null) {
         throw new MeetingRefusal(new RecordingNotChosenError(slug).message);
       }
-      if ((await runtime.choose(slug, "llm")) === null) {
-        throw new MeetingRefusal(
-          `${slug} has no model yet; run the setup wizard for it, or cardea doctor.`,
-        );
+      if ((await runtime.choose(slug, 'llm')) === null) {
+        throw new MeetingRefusal(`${slug} has no model yet; run the setup wizard for it, or cardea doctor.`);
       }
       const { receptionistName: ownName } = await settingsConfigSource({
-        readSettings: async () =>
-          document as unknown as ScreeningSettingsDocument,
+        readSettings: async () => document as unknown as ScreeningSettingsDocument,
       })
         .load()
         .catch(() => {
-          throw new MeetingRefusal(
-            `${slug} has no usable screening rules; run the setup wizard for it.`,
-          );
+          throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
       // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
       // A mixed role picked the meeting's assistant when it was booked (PANT-3387); a meeting stored before the
       // role had a mix gets its pick now, once, and keeps it.
-      const pick =
-        invitationId === undefined
-          ? undefined
-          : await pickMeetingAssistant(home, slug, store, invitationId);
+      const pick = invitationId === undefined ? undefined : await pickMeetingAssistant(home, slug, store, invitationId);
       const assistant = pick?.assistant;
       const paired = await pairedPresence(home, slug, assistant);
       const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
-        receptionistName: meetingSpeakingName(
-          ownName,
-          readInstalledCharacter(home, slug),
-          {
-            answersFor: row.brand,
-            displayName: settings.display_name,
-          },
-        ),
+        receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
+          answersFor: row.brand,
+          displayName: settings.display_name,
+        }),
         displayName: settings.display_name,
       }));
       const salt = await ensureContactSalt(store);
@@ -762,11 +542,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     try {
       giveBack = await claimSeat(joiners);
       const ready = await gateOf(slug)?.now();
-      if (
-        ready !== undefined &&
-        ready.missing.length > 0 &&
-        ready.whenNotReady === "hold"
-      ) {
+      if (ready !== undefined && ready.missing.length > 0 && ready.whenNotReady === 'hold') {
         throw new MeetingRefusal(
           `${slug} is not ready, and meetings.when_not_ready is hold: ${missingText(ready)} Run cardea doctor to see how to add what is missing.`,
         );
@@ -774,14 +550,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const startsAt = clock.now();
       const endsAt = startsAt + settings.max_minutes * MINUTE;
       const ways = {
-        link: joiners.some(({ id }) => deps.kinds(id) !== "dial_in"),
-        dialIn: joiners.some(({ id }) => deps.kinds(id) === "dial_in"),
+        link: joiners.some(({ id }) => deps.kinds(id) !== 'dial_in'),
+        dialIn: joiners.some(({ id }) => deps.kinds(id) === 'dial_in'),
       };
       // Only what the number policy allows is stored and handed to a joiner.
-      const { platform, link, dialIn } = withinPolicy(
-        given,
-        dialInCountries(document),
-      );
+      const { platform, link, dialIn } = withinPolicy(given, dialInCountries(document));
       const way: HandWay = {
         platform,
         ...(link === undefined ? {} : { link }),
@@ -789,7 +562,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       };
       const { id } = await meetings.put(
         {
-          origin: "operator",
+          origin: 'operator',
           eventUid: `manual:${newOpaqueId()}`,
           originalStart: new Date(startsAt).toISOString(),
           sequence: 0,
@@ -799,24 +572,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           target: way,
         },
         (day) => {
-          assertJoinable(
-            { startsAt, endsAt, way: given },
-            document,
-            ways,
-            day,
-            startsAt,
-          );
-          return { act: "join", reason: "operator" };
+          assertJoinable({ startsAt, endsAt, way: given }, document, ways, day, startsAt);
+          return { act: 'join', reason: 'operator' };
         },
-        (tx, meetingId) =>
-          auditMeeting(tx, store.receptionistId, "join", meetingId, by),
+        (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
       );
       // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
       const pick = await pickMeetingAssistant(home, slug, store, id);
-      const paired =
-        pick === undefined
-          ? undefined
-          : await pairedPresence(home, slug, pick.assistant);
+      const paired = pick === undefined ? undefined : await pairedPresence(home, slug, pick.assistant);
       const names = meetingNamesOf(paired, () => ({
         receptionistName: from.receptionistName,
         displayName: from.displayName,
@@ -830,9 +593,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               assistant: pick.assistant,
               assistantFrom: pick.from,
               receptionistName: names.receptionistName,
-              ...(names.displayName === undefined
-                ? {}
-                : { displayName: names.displayName }),
+              ...(names.displayName === undefined ? {} : { displayName: names.displayName }),
             };
       return {
         ok: true,
@@ -872,24 +633,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       joiners,
       opened,
     }: Opened,
-    {
-      id,
-      source,
-      target,
-      expected,
-      invitation,
-      intake,
-      notes,
-      feedback,
-    }: Entering,
+    { id, source, target, expected, invitation, intake, notes, feedback }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
-    const warn = (error: unknown, message: string) =>
-      deps.warn(slug, error, message);
+    const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
 
     // Which joiner the runner is using, and why it leaves: the conversation's record has both.
-    let joinerId = joiners[0]?.id ?? "channel.meeting";
-    let leaveReason: LeaveReason = "outcome";
+    let joinerId = joiners[0]?.id ?? 'channel.meeting';
+    let leaveReason: LeaveReason = 'outcome';
     let inside = false;
     let entered: (state: StoredMeetingRunState) => void = () => {};
     const first = new Promise<StoredMeetingRunState>((resolve) => {
@@ -898,11 +649,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const port: MeetingStorePort = {
       async record(state) {
         joinerId = state.joinerId ?? joinerId;
-        inside ||= state.state === "in_meeting";
+        inside ||= state.state === 'in_meeting';
         try {
           await meetings.record(state);
         } catch (error) {
-          warn(error, "a state of a meeting could not be stored");
+          warn(error, 'a state of a meeting could not be stored');
         } finally {
           entered(state.state);
         }
@@ -922,160 +673,110 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             slug,
             assistant,
             { receptionistName: answersFor, assistantName: receptionistName },
-            {
-              kept: {
-                picks: store,
-                contactId: meetingContact(salt, source).contactId,
-              },
-              now: clock.now(),
-            },
+            { kept: { picks: store, contactId: meetingContact(salt, source).contactId }, now: clock.now() },
           ).catch((error: unknown) => {
-            warn(
-              error,
-              "the greeting could not be picked; the usual first words are said",
-            );
+            warn(error, 'the greeting could not be picked; the usual first words are said');
             return undefined;
           });
-    const greetingPart = (text: string) =>
-      renderGreeting(text, answersFor, receptionistName);
+    const greetingPart = (text: string) => renderGreeting(text, answersFor, receptionistName);
     const names = {
       receptionistName,
       answersFor,
-      ...(settings.opening_line === undefined
-        ? {}
-        : { openingLine: settings.opening_line }),
+      ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
       ...(greeted === undefined
         ? {}
         : {
             openingLine: greetingPart(greeted.parts.hello),
             greeting: {
-              ...(greeted.parts.extra === null
-                ? {}
-                : { extra: greetingPart(greeted.parts.extra) }),
-              ...(greeted.parts.question === null
-                ? {}
-                : { question: greetingPart(greeted.parts.question) }),
+              ...(greeted.parts.extra === null ? {} : { extra: greetingPart(greeted.parts.extra) }),
+              ...(greeted.parts.question === null ? {} : { question: greetingPart(greeted.parts.question) }),
             },
           }),
       ...(about === undefined ? {} : { about }),
     };
     // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
     const organises =
-      settings.stance === "auto" &&
+      settings.stance === 'auto' &&
       (organisedByAccount(invitation?.organiser, settings) ||
-        (target.link !== undefined &&
-          (await bookedRoom(store, target.link).catch(() => false))));
+        (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
-    const justNotes =
-      intake === undefined && (notes === true || settings.stance === "notes");
+    const justNotes = intake === undefined && (notes === true || settings.stance === 'notes');
     const covering =
-      intake === undefined && !justNotes && settings.cover.mode === "cover"
-        ? effectiveCover(
-            settings.cover,
-            await createMeetingCoverStore(store).get(id),
-          )
+      intake === undefined && !justNotes && settings.cover.mode === 'cover'
+        ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
         : undefined;
     let sessionId: string | undefined;
     let history: ReturnType<typeof collectCompanion> | undefined;
     let asking: CoverAsk | undefined;
     const presence =
-      covering?.mode === "cover"
+      covering?.mode === 'cover'
         ? operatorPresence({
             deadline:
-              Date.parse(
-                (await meetings.get(id))?.startsAt ??
-                  new Date(clock.now()).toISOString(),
-              ) +
+              Date.parse((await meetings.get(id))?.startsAt ?? new Date(clock.now()).toISOString()) +
               covering.after_minutes * MINUTE,
             now: () => clock.now(),
             names: settings.cover.operator_names,
             spoken: coverSpokenName(settings.cover) ?? answersFor,
             publish({ state, reason, name }) {
               // The operator is there: nobody waits for them, so it neither asks nor stands in.
-              if (state === "present") asking?.people(0);
+              if (state === 'present') asking?.people(0);
               // Seen while it hosts, or "I am here" pressed: it hands back (s19-hand-back). A name only narrows (G1).
-              if (state === "present" && asking?.status().phase === "hosting")
-                asking.handBack(reason === "operator" ? "button" : "seen");
+              if (state === 'present' && asking?.status().phase === 'hosting')
+                asking.handBack(reason === 'operator' ? 'button' : 'seen');
               const session = sessionId && live.bus.session(sessionId);
               if (session)
                 emitSafely(live.bus, {
                   ...session,
-                  type: "cover.presence",
+                  type: 'cover.presence',
                   data: { meetingId: id, state, reason },
-                  untrusted: name ? { name: untrustedText(name, "party") } : {},
+                  untrusted: name ? { name: untrustedText(name, 'party') } : {},
                 });
             },
             notice() {
               void deps
-                .notify?.(
-                  slug,
-                  "I could not rule out that you joined. I am taking notes only.",
-                )
-                .catch((error) => warn(error, "cover notice failed"));
+                .notify?.(slug, 'I could not rule out that you joined. I am taking notes only.')
+                .catch((error) => warn(error, 'cover notice failed'));
             },
           })
         : undefined;
-    const stance = presence ? "meeting" : justNotes ? "notes" : settings.stance;
+    const stance = presence ? 'meeting' : justNotes ? 'notes' : settings.stance;
     const timeZone = document.booking?.time_zone ?? machineTimeZone();
     const summary = coverSummary(timeZone);
     // The operator name used in the room and in the ask.
-    const coverSpoken =
-      settings.cover.operator_spoken_name ??
-      settings.cover.operator_names[0] ??
-      answersFor;
+    const coverSpoken = settings.cover.operator_spoken_name ?? settings.cover.operator_names[0] ?? answersFor;
     const offers = new Set<string>();
-    const researchOverride =
-      intake === undefined ? await readMeetingResearch(store, id) : undefined;
+    const researchOverride = intake === undefined ? await readMeetingResearch(store, id) : undefined;
     const research = researchFor(researchOf(document), researchOverride);
-    const agenda =
-      research.in_calls === "off" ? [] : (invitation?.agenda ?? []);
+    const agenda = research.in_calls === 'off' ? [] : (invitation?.agenda ?? []);
     const behaviour = createMeetingBehaviour({
       names,
       clock,
-      listen: presence ? "addressed" : settings.listen,
+      listen: presence ? 'addressed' : settings.listen,
       greetArrivals: settings.greet_arrivals,
-      stance: intake === undefined ? stance : "host",
+      stance: intake === undefined ? stance : 'host',
       ...(intake === undefined ? {} : { interview: true }),
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
-      ...(expected?.otherAttendees === undefined
-        ? {}
-        : { otherAttendees: expected.otherAttendees }),
+      ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
       // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
       ...(presence
-        ? {
-            cover: {
-              summary,
-              spokenName: coverSpoken,
-              agenda,
-              stopped: () => void asking?.stopHosting(),
-            },
-          }
+        ? { cover: { summary, spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } }
         : {}),
     });
-    const allowed = permissions(
-      settings.tools ?? "default",
-      behaviour.stance,
-      id,
-    );
+    const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
     // What the call record lists after the call: the findings read for it, once they are in.
     let read: CallResearch | undefined;
     const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
-      const occurrence =
-        target.link === undefined
-          ? undefined
-          : await meetings.get(id).catch(() => undefined);
+      const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
       return meetingResearch(store, {
         role: research,
         // Cover starts as a guest. changingPolicy only selects the prepared host
         // rules during step-in, even when the invitation named the operator.
-        operatorAttends:
-          presence === undefined &&
-          (covering !== undefined || expected?.operatorAttends === true),
+        operatorAttends: presence === undefined && (covering !== undefined || expected?.operatorAttends === true),
         ...(target.link === undefined ? {} : { link: target.link }),
         ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
       })
@@ -1084,52 +785,37 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           return research;
         })
         .catch((error: unknown) => {
-          warn(
-            error,
-            "the research for a meeting could not be read; the call goes on without it",
-          );
+          warn(error, 'the research for a meeting could not be read; the call goes on without it');
           return undefined;
         });
     };
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
-        const recorder = joiners.find((one) => one.id === joinerId)?.joiner
-          .recorder;
+        const recorder = joiners.find((one) => one.id === joinerId)?.joiner.recorder;
         conversation ??= openReceptionistRuntime({
           home,
           slug,
           runtime,
           registry,
           settings: {
-            document: async (own) =>
-              (await readSettings(own))
-                .document as unknown as ScreeningSettingsDocument,
+            document: async (own) => (await readSettings(own)).document as unknown as ScreeningSettingsDocument,
           },
           store,
           path: {
             channelId: joinerId,
-            runtimeId: speech?.runtimeId ?? "meeting",
-            ...(speech
-              ? { realtime: { costMapping: speech.costMapping } }
-              : {}),
+            runtimeId: speech?.runtimeId ?? 'meeting',
+            ...(speech ? { realtime: { costMapping: speech.costMapping } } : {}),
             speech: () =>
-              meetingSpeech(
-                joinerId,
-                deps.kinds(joinerId),
-                target.platform,
-                async () => {
-                  const voice = await runtime.resolver.get(slug, "tts");
-                  return voice.ok ? voice.adapterId : undefined;
-                },
-              ),
+              meetingSpeech(joinerId, deps.kinds(joinerId), target.platform, async () => {
+                const voice = await runtime.resolver.get(slug, 'tts');
+                return voice.ok ? voice.adapterId : undefined;
+              }),
             runtimeAudioRecording: recorder !== undefined,
             // The assistant the operator named for this meeting (PANT-3337, D108), or the one a mixed role picked
             // at booking (PANT-3387); never the invitation's text.
             ...(assistant === undefined ? {} : { assistant }),
-            ...(assistantFrom === "mix" || assistantFrom === "returning"
-              ? { assistantFrom }
-              : {}),
+            ...(assistantFrom === 'mix' || assistantFrom === 'returning' ? { assistantFrom } : {}),
             meeting: {
               ...(presence && { recordSummary: summary.finish }),
               offers: (tool, on) => {
@@ -1147,33 +833,25 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               recordAudio: intake === undefined && settings.record_audio,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               // Taking notes only, it puts nobody through either.
-              mayForward:
-                !presence && !justNotes && expected?.operatorAttends !== true,
+              mayForward: !presence && !justNotes && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
-                  ? "host"
-                  : stance === "auto" || presence
-                    ? () => (behaviour.stance() === "host" ? "host" : "meeting")
-                    : // The rules of a meeting it only listens to.
-                      stance === "notes"
-                      ? "meeting"
+                  ? 'host'
+                  : stance === 'auto' || presence
+                    ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
+                    : stance === 'notes'
+                      ? 'meeting'
                       : stance,
               announcement: () =>
-                [meetingAnnouncement(names, held?.recording.kept(id)), feedback]
-                  .filter(Boolean)
-                  .join(" "),
+                [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
-              ...(intake === undefined
-                ? { proposeEnd: behaviour.proposeEnd }
-                : {}),
+              ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               greeted: greeted !== undefined,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
               // The booking's public findings (PANT-3342), read once; never in a setup interview.
-              ...(intake === undefined
-                ? { research: () => (findings ??= researchOfMeeting()) }
-                : {}),
+              ...(intake === undefined ? { research: () => (findings ??= researchOfMeeting()) } : {}),
             },
           },
           ...(recorder === undefined ? {} : { recorder }),
@@ -1184,8 +862,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           operator: {
             operatorSpeech: run.speaks(),
             speak: (sessionId, text) => run.output.speak(sessionId, text),
-            terminate: (sessionId, reasonCode) =>
-              run.output.terminate(sessionId, reasonCode),
+            terminate: (sessionId, reasonCode) => run.output.terminate(sessionId, reasonCode),
             meeting: {
               ...meetingTakeoverLines(names),
               leaving: meetingLeavingLine(receptionistName),
@@ -1193,33 +870,23 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           },
         });
         held = await conversation;
-        const begun = await held.host.begin(
-          intake === undefined ? init : { ...init, intake },
-        );
+        const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
         sessionId = begun.sessionId;
         history?.close();
-        history = collectCompanion(
-          live.bus,
-          slug,
-          id,
-          () => held?.recording.kept(id)?.notes === true,
-        );
+        history = collectCompanion(live.bus, slug, id, () => held?.recording.kept(id)?.notes === true);
         return begun;
       },
     };
-    const occurrence =
-      expected && target.link ? await meetings.get(id) : undefined;
+    const occurrence = expected && target.link ? await meetings.get(id) : undefined;
     const attendee = async () =>
-      occurrence && target.link
-        ? bookedGuest(store, target.link, occurrence.startsAt)
-        : undefined;
+      occurrence && target.link ? bookedGuest(store, target.link, occurrence.startsAt) : undefined;
     const guests = admission(attendee, (name, waiting) =>
       live.bus.publishKnock({
         scopeId: slug,
         meetingId: id,
-        type: "meeting.knock",
+        type: 'meeting.knock',
         data: { waiting },
-        untrusted: { name: untrustedText(name, "party") },
+        untrusted: { name: untrustedText(name, 'party') },
       }),
     );
     // Cover for me (s19-ask-first): asks the operator before it stands in. Never in a setup interview.
@@ -1230,11 +897,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         const role = settings.cover;
         const own = await createMeetingCoverStore(store, clock.now).get(id);
         const effective = effectiveCover(role, own);
-        if (effective.mode !== "cover") return undefined;
+        if (effective.mode !== 'cover') return undefined;
         const listed = occurrence ?? (await meetings.get(id));
         const said = await createMeetingCoverSayStore(store, clock.now).get(id);
-        const startsAt =
-          listed === undefined ? Number.NaN : Date.parse(listed.startsAt);
+        const startsAt = listed === undefined ? Number.NaN : Date.parse(listed.startsAt);
         const title = invitation?.title ?? listed?.title;
         return attachCoverAsk({
           meetingId: id,
@@ -1258,7 +924,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           leave: async () => {
             const held = runs.get(id);
             if (held !== undefined) held.leaving = true;
-            await run.leave("operator");
+            await run.leave('operator');
           },
           // It stands in (s19-step-in): the opening, then the recording notice, said as its own lines.
           stepIn() {
@@ -1268,9 +934,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 await run.output.speak(id, line);
                 if (sessionId !== undefined) held?.noteSaid(sessionId, line);
               }
-            })().catch((error: unknown) =>
-              warn(error, "the cover opening could not be said"),
-            );
+            })().catch((error: unknown) => warn(error, 'the cover opening could not be said'));
           },
           // The operator is here (s19-hand-back): the turn being answered plays out, then one status line after a
           // pause in the room, dropped when nobody pauses in 5 seconds. Then notes, as before it covered.
@@ -1279,7 +943,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               try {
                 return deps.coverAgenda?.(slug, id) ?? [];
               } catch (error) {
-                warn(error, "the agenda could not be read");
+                warn(error, 'the agenda could not be read');
                 return [];
               }
             })();
@@ -1293,9 +957,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 if (sessionId !== undefined) held?.noteSaid(sessionId, line);
               },
             });
-            handed?.said.catch((error: unknown) =>
-              warn(error, "the hand-back line could not be said"),
-            );
+            handed?.said.catch((error: unknown) => warn(error, 'the hand-back line could not be said'));
             return handed?.catchUp;
           },
           carryOn() {
@@ -1304,7 +966,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           warn,
         });
       } catch (error) {
-        warn(error, "cover for me could not ask first");
+        warn(error, 'cover for me could not ask first');
         return undefined;
       }
     }
@@ -1331,10 +993,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         : {
             holdsQuiet() {
               const now = cover.status();
-              return (
-                (now.phase === "waiting" || now.phase === "asked") &&
-                now.waiting > 0
-              );
+              return (now.phase === 'waiting' || now.phase === 'asked') && now.waiting > 0;
             },
           }),
       offers: (tool) => offers.has(tool),
@@ -1344,15 +1003,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? {}
         : {
             async duplex() {
-              const resolved = await runtime.resolver.get(
-                slug,
-                "voice_runtime",
-              );
-              if (
-                !resolved.ok ||
-                liveRuntimeKind(resolved.adapterId) === undefined
-              )
-                throw new Error("Meeting voice runtime unavailable");
+              const resolved = await runtime.resolver.get(slug, 'voice_runtime');
+              if (!resolved.ok || liveRuntimeKind(resolved.adapterId) === undefined)
+                throw new Error('Meeting voice runtime unavailable');
               speech = resolved.instance as GeminiLiveRuntime;
               return meetingDuplex(speech, () => clock.now());
             },
@@ -1365,17 +1018,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       receptionistName,
       answersFor,
       ...(displayName === undefined ? {} : { displayName }),
-      ...(names.openingLine === undefined
-        ? {}
-        : { openingLine: names.openingLine }),
+      ...(names.openingLine === undefined ? {} : { openingLine: names.openingLine }),
       salt,
       joiners,
       clock,
       store: port,
       host,
       events: live.bus,
-      onSpeech: (sessionId, speaker) =>
-        runtimeEventSink(live.bus, sessionId)({ type: "speech", speaker }),
+      onSpeech: (sessionId, speaker) => runtimeEventSink(live.bus, sessionId)({ type: 'speech', speaker }),
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
@@ -1390,31 +1040,18 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       onRoomAllow: (sessionId, change) => {
         const session = live.bus.session(sessionId);
         if (!session) return;
-        const untrusted = { name: untrustedText(change.name, "party") };
+        const untrusted = { name: untrustedText(change.name, 'party') };
         const { by: via, notAllowed } = change;
-        if (change.kind === "allowed" && via !== "left")
-          emitSafely(live.bus, {
-            ...session,
-            type: "room.allowed",
-            data: { via, notAllowed },
-            untrusted,
-          });
-        else if (change.kind === "stopped")
-          emitSafely(live.bus, {
-            ...session,
-            type: "room.stopped",
-            data: { via, notAllowed },
-            untrusted,
-          });
+        if (change.kind === 'allowed' && via !== 'left')
+          emitSafely(live.bus, { ...session, type: 'room.allowed', data: { via, notAllowed }, untrusted });
+        else if (change.kind === 'stopped')
+          emitSafely(live.bus, { ...session, type: 'room.stopped', data: { via, notAllowed }, untrusted });
       },
       onText: (_id, media) => {
         const held = runs.get(id);
         if (held === undefined || held.intro !== undefined) return;
         const networking = createMeetingNetworkingStore(store, clock.now);
-        const names = [
-          meetingDisplayName(receptionistName, displayName),
-          receptionistName,
-        ];
+        const names = [meetingDisplayName(receptionistName, displayName), receptionistName];
         held.intro = attachIntroDrop({
           meetingId: id,
           slug,
@@ -1422,19 +1059,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             ? {
                 ...media,
                 sendChat: async (line) => {
-                  if (!allowed("send_chat")) throw new Error("Chat disabled");
+                  if (!allowed('send_chat')) throw new Error('Chat disabled');
                   await media.sendChat?.(line);
                 },
               }
             : media,
           bus: live.bus,
-          networking: async () => (await networking.mode(id)) === "networking",
+          networking: async () => (await networking.mode(id)) === 'networking',
           config: async () => {
-            const { networking: intro } = meetingsOf(
-              (await readSettings(store)).document,
-            );
+            const { networking: intro } = meetingsOf((await readSettings(store)).document);
             return {
-              text: intro.intro_text ?? "",
+              text: intro.intro_text ?? '',
               links: intro.intro_links,
               post: intro.intro_post,
               names,
@@ -1453,9 +1088,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       source,
       target,
       behaviour: counted,
-      ...(expected === undefined
-        ? {}
-        : { scheduledEnd: expected.scheduledEnd }),
+      ...(expected === undefined ? {} : { scheduledEnd: expected.scheduledEnd }),
     });
 
     // A removal of the receptionist waits for the meeting, then ends it, as it does for a call.
@@ -1463,16 +1096,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       // Every join asks the registry first, which says the receptionist is being removed. A meeting it
       // is in goes on for now; one it still waits for at the door is let go at once.
       refuse() {
-        if (!inside) void run.leave("drain");
+        if (!inside) void run.leave('drain');
       },
       activeCalls: () => (runs.has(id) ? 1 : 0),
       async stop() {
-        void run.leave("drain");
+        void run.leave('drain');
         await finished;
       },
     });
     const finished = run.done
-      .catch((error: unknown) => warn(error, "a meeting ended with a failure"))
+      .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
         history?.close();
         cover?.close();
@@ -1483,21 +1116,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (deps.harvest !== undefined && inside) {
           const mode = await createMeetingNetworkingStore(store)
             .mode(id)
-            .catch(() => "standard" as const);
-          if (mode === "networking")
-            await deps
-              .harvest(slug, id)
-              .catch((error: unknown) =>
-                warn(error, "contacts could not be harvested"),
-              );
+            .catch(() => 'standard' as const);
+          if (mode === 'networking')
+            await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
         }
         // Kept out, removed, or ended early: the operator is offered local capture, once (PANT-2763).
         if (deps.fallback !== undefined) {
-          await deps
-            .fallback(slug, id)
-            .catch((error: unknown) =>
-              warn(error, "the fallback offer could not be made"),
-            );
+          await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
         }
         await closeAll(slug, opened);
         runs.delete(id);
@@ -1521,17 +1146,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /** Tells the operator's stream why a meeting switched on did not sit in, or stopped listening. */
-  const listeningStopped = (
-    slug: Slug,
-    meetingId: string,
-    reason: "no_inside_role" | "way_in_cannot_sit_in",
-  ) => {
+  const listeningStopped = (slug: Slug, meetingId: string, reason: 'no_inside_role' | 'way_in_cannot_sit_in') => {
     try {
       live.bus.publishMeeting({
         scopeId: slug,
         meetingId,
-        type: "meeting.state",
-        data: { state: "listening_stopped", reason },
+        type: 'meeting.state',
+        data: { state: 'listening_stopped', reason },
       });
     } catch {
       // An invalid event is counted by the bus and dropped; it never fails a meeting.
@@ -1552,30 +1173,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       store,
       brief,
       agenda,
-    }: {
-      slug: Slug;
-      store: ReceptionistStore;
-      brief: readonly string[];
-      agenda: readonly string[];
-    },
+    }: { slug: Slug; store: ReceptionistStore; brief: readonly string[]; agenda: readonly string[] },
     id: string,
     settings: MeetingSettings,
     inside: InsideAssistant | undefined,
     wall?: InsideOutput,
   ): Promise<InsideStep | undefined> => {
-    const limits = await noticeLimitsFor(
-      home,
-      { slug, store, companion: settings.companion },
-      inside,
-    );
+    const limits = await noticeLimitsFor(home, { slug, store, companion: settings.companion }, inside);
     if (limits.notesPerCall === 0) return undefined;
-    const model = await deps.runtime().resolver.get(slug, "llm");
+    const model = await deps.runtime().resolver.get(slug, 'llm');
     if (!model.ok) return undefined;
-    const sources = await noticeSources({
-      brief,
-      agenda,
-      search: levelSearchFor(store, "operator_only"),
-    });
+    const sources = await noticeSources({ brief, agenda, search: levelSearchFor(store, 'operator_only') });
     const events = noticeEvents(live.bus, slug, id);
     return createInsideStep({
       llm: model.instance as LlmAdapter,
@@ -1605,7 +1213,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   ): Promise<PointsStep | undefined> => {
     const room = deps.screen;
     if (room === undefined) return undefined;
-    const model = await deps.runtime().resolver.get(held.slug, "llm");
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
     const screen = screenOf(document);
     // `screen.lookup.auto` (s24-research, off by default): every candidate host is looked up once, within the cap.
@@ -1616,18 +1224,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       looked.add(host);
       void lookupOf(deps.runtime().resolver, held.slug)
         .then((lookup) =>
-          room
-            .access(held.slug)
-            .lookup(
-              id,
-              { text: host, candidateId: candidate.id },
-              lookup,
-              screen.spend_cents,
-            ),
+          room.access(held.slug).lookup(id, { text: host, candidateId: candidate.id }, lookup, screen.spend_cents),
         )
-        .catch((error: unknown) =>
-          deps.warn(held.slug, error, "a lookup of the call screen failed"),
-        );
+        .catch((error: unknown) => deps.warn(held.slug, error, 'a lookup of the call screen failed'));
     };
     return roomPointsStep(room, live.bus, {
       slug: held.slug,
@@ -1653,9 +1252,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   ): Promise<AskStep | undefined> => {
     const room = deps.screen;
     if (room === undefined) return undefined;
-    const model = await deps.runtime().resolver.get(held.slug, "llm");
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
-    const search = levelSearchFor(held.store, "operator_only");
+    const search = levelSearchFor(held.store, 'operator_only');
     return roomAskStep(room, live.bus, {
       slug: held.slug,
       meetingId: id,
@@ -1666,9 +1265,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         brief: () => held.brief(),
         notes: () =>
           (room.access(held.slug).meeting(id)?.notes ?? []).flatMap((note) =>
-            note.note === undefined
-              ? []
-              : [{ id: note.id, text: note.note.text }],
+            note.note === undefined ? [] : [{ id: note.id, text: note.note.text }],
           ),
         ownNotes: () => createScreenNoteStore(held.store).list(id),
         knowledge: (question) => insideKnowledge(search, question),
@@ -1690,44 +1287,28 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       {
         id,
         eventUid: stored.eventUid,
-        ...(stored.operatorAttends === undefined
-          ? {}
-          : { operatorAttends: stored.operatorAttends }),
+        ...(stored.operatorAttends === undefined ? {} : { operatorAttends: stored.operatorAttends }),
       },
       settings.companion,
     );
-    if (companion !== "on") return false;
+    if (companion !== 'on') return false;
     const inside = await insideAssistant(home).catch(() => undefined);
     if (inside === undefined) {
-      listeningStopped(held.slug, id, "no_inside_role");
+      listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
     // The call's wall (s18-room-writer): only when a line may reach the room is there an outside step to keep apart.
     // With the call screen it is the screen room's wall of the meeting, which its points are registered with too.
     const output = roomOutputOf(settings.companion.room_voice, room);
-    const wall =
-      deps.screen?.wall(held.slug, id) ??
-      (output === undefined ? undefined : createCallWall());
-    const step = await insideStepFor(
-      { ...held, brief: held.brief() },
-      id,
-      settings,
-      inside,
-      wall,
-    ).catch((error: unknown) => {
-      deps.warn(
-        held.slug,
-        error,
-        "the inside step could not start; the assistant sits in without it",
-      );
-      return undefined;
-    });
+    const wall = deps.screen?.wall(held.slug, id) ?? (output === undefined ? undefined : createCallWall());
+    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings, inside, wall).catch(
+      (error: unknown) => {
+        deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
+        return undefined;
+      },
+    );
     // What a "say: …" line may not carry: the values `calls.live.say` checks, read once as it sits in.
-    const held_ = await heldSecretsOf(
-      deps.runtime(),
-      deps.registry,
-      held.slug,
-    ).catch((error: unknown) => {
+    const held_ = await heldSecretsOf(deps.runtime(), deps.registry, held.slug).catch((error: unknown) => {
       deps.warn(
         held.slug,
         error,
@@ -1740,54 +1321,29 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const notesOnWall =
       wall === undefined
         ? false
-        : await ownNotesToWall(
-            { bus: live.bus, store: held.store },
-            held.slug,
-            id,
-            wall,
-          ).then(
+        : await ownNotesToWall({ bus: live.bus, store: held.store }, held.slug, id, wall).then(
             (stop) => {
               void held.finished.then(stop);
               return true;
             },
             (error: unknown) => {
-              deps.warn(
-                held.slug,
-                error,
-                "your own notes could not be read; nothing is said in the room",
-              );
+              deps.warn(held.slug, error, 'your own notes could not be read; nothing is said in the room');
               return false;
             },
           );
     const speakUp =
       output === undefined || wall === undefined || !notesOnWall
         ? undefined
-        : await speakUpFor(held, id, settings, output, wall, inside.name).catch(
-            (error: unknown) => {
-              deps.warn(
-                held.slug,
-                error,
-                "speaking up could not start; nothing is said in the room",
-              );
-              return undefined;
-            },
-          );
-    const points = await pointsStepFor(held, id, document).catch(
-      (error: unknown) => {
-        deps.warn(
-          held.slug,
-          error,
-          "the points step could not start; the assistant sits in without it",
-        );
-        return undefined;
-      },
-    );
+        : await speakUpFor(held, id, settings, output, wall, inside.name).catch((error: unknown) => {
+            deps.warn(held.slug, error, 'speaking up could not start; nothing is said in the room');
+            return undefined;
+          });
+    const points = await pointsStepFor(held, id, document).catch((error: unknown) => {
+      deps.warn(held.slug, error, 'the points step could not start; the assistant sits in without it');
+      return undefined;
+    });
     const ask = await askStepFor(held, id, document).catch((error: unknown) => {
-      deps.warn(
-        held.slug,
-        error,
-        "the ask step could not start; the assistant sits in without it",
-      );
+      deps.warn(held.slug, error, 'the ask step could not start; the assistant sits in without it');
       return undefined;
     });
     const hearing =
@@ -1814,14 +1370,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       name: inside.name,
       // A guest typing a reply in the meeting chat changes nothing; the attempt is recorded.
       chatReply() {
-        replies.ignored("meeting_chat");
+        replies.ignored('meeting_chat');
         void recordIgnored(held, id);
       },
       ...(hearing === undefined ? {} : { inside: hearing }),
       ...(speakUp === undefined ? {} : { room: speakUp.room }),
-      ...(settings.companion.announcement === undefined
-        ? {}
-        : { announcement: settings.companion.announcement }),
+      ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
         ? {}
         : { notPersonLine: settings.companion.not_person_line }),
@@ -1829,7 +1383,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     if (!sat) {
       points?.stop();
       ask?.stop();
-      listeningStopped(held.slug, id, "way_in_cannot_sit_in");
+      listeningStopped(held.slug, id, 'way_in_cannot_sit_in');
       return false;
     }
     // Nothing else of the receptionist's speaks or posts now: no intro to the chat, no cover asks.
@@ -1861,11 +1415,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     held: Live,
     id: string,
     settings: MeetingSettings,
-    output: { mode: "ask" | "auto"; via: RoomLineVia },
+    output: { mode: 'ask' | 'auto'; via: RoomLineVia },
     wall: ReturnType<typeof createCallWall>,
     name: string,
   ) => {
-    const model = await deps.runtime().resolver.get(held.slug, "llm");
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
     const { store } = held;
     const outside = createOutsideStep({
@@ -1875,9 +1429,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       now: () => clock.now(),
       onRefused: recordWallRefusal(store, store.receptionistId, id),
     });
-    const operators = new Set(
-      settings.cover.operator_names.map(plain).filter(Boolean),
-    );
+    const operators = new Set(settings.cover.operator_names.map(plain).filter(Boolean));
     let lines = 0;
     const speakUp = createSpeakUp({
       ...output,
@@ -1889,8 +1441,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       timers: clock,
       name,
       outside,
-      deliver: (text, via) =>
-        held.run.companionRoomLine?.(text, via) ?? Promise.resolve(false),
+      deliver: (text, via) => held.run.companionRoomLine?.(text, via) ?? Promise.resolve(false),
       record: (event) => recordRoomLine(held, id, output.via, event),
       newId: () => `r${++lines}`,
     });
@@ -1901,13 +1452,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         heard(line: { text: string; speaker?: string }) {
           // What somebody really said is never inside text, even when a note quotes it.
           wall.heard(line.text);
-          const operator =
-            line.speaker !== undefined && operators.has(plain(line.speaker));
-          outside.hear({
-            who: operator ? "Host" : (line.speaker ?? "Somebody"),
-            operator,
-            text: line.text,
-          });
+          const operator = line.speaker !== undefined && operators.has(plain(line.speaker));
+          outside.hear({ who: operator ? 'Host' : (line.speaker ?? 'Somebody'), operator, text: line.text });
           speakUp.heard(line);
         },
         speaking: (othersSpeaking: boolean) => speakUp.speaking(othersSpeaking),
@@ -1917,54 +1463,38 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /** One step of a room line: to the operator's stream, the line's words marked untrusted, and the audit. */
-  const recordRoomLine = (
-    held: Live,
-    id: string,
-    via: RoomLineVia,
-    event: RoomLineEvent,
-  ) => {
+  const recordRoomLine = (held: Live, id: string, via: RoomLineVia, event: RoomLineEvent) => {
     const at = clock.now();
     try {
       live.bus.publishCompanion({
         scopeId: held.slug,
         meetingId: id,
-        type: "companion.room_line",
-        audience: "operator_only",
+        type: 'companion.room_line',
+        audience: 'operator_only',
         data: {
           lineId: event.lineId,
           state: event.state,
           via,
-          ...("by" in event ? { by: event.by } : {}),
-          ...(event.state === "dropped" ? { reason: event.reason } : {}),
-          ...(event.state === "pending"
-            ? { until: new Date(event.until).toISOString() }
-            : {}),
+          ...('by' in event ? { by: event.by } : {}),
+          ...(event.state === 'dropped' ? { reason: event.reason } : {}),
+          ...(event.state === 'pending' ? { until: new Date(event.until).toISOString() } : {}),
         },
-        untrusted:
-          "text" in event
-            ? { line: untrustedText(event.text, "assistant") }
-            : {},
+        untrusted: 'text' in event ? { line: untrustedText(event.text, 'assistant') } : {},
       });
     } catch {
       // An invalid event is counted by the bus and dropped; it never fails a meeting.
     }
-    if (event.state === "pending")
-      deps.roomLine?.(held.slug, id, {
-        lineId: event.lineId,
-        text: event.text,
-      });
+    if (event.state === 'pending') deps.roomLine?.(held.slug, id, { lineId: event.lineId, text: event.text });
     // The yes is audited where it is given, with who and from where.
-    if (event.state === "pending" || event.state === "approved") return;
+    if (event.state === 'pending' || event.state === 'approved') return;
     void writeAudit(held.store, {
       kind: MEETING_ACTION,
-      actor: "system",
+      actor: 'system',
       receptionistId: held.store.receptionistId,
       subjectId: id,
       action: `companion_room_line_${event.state}`,
       at: new Date(at).toISOString(),
-    }).catch((error: unknown) =>
-      deps.warn(held.slug, error, "a room line could not be recorded"),
-    );
+    }).catch((error: unknown) => deps.warn(held.slug, error, 'a room line could not be recorded'));
   };
 
   /** The replies of one meeting the assistant sits in: every one goes to the operator's stream, never its text. */
@@ -1990,20 +1520,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         live.bus.publishCompanion({
           scopeId: held.slug,
           meetingId: id,
-          type: "companion.state",
-          audience: "operator_only",
+          type: 'companion.state',
+          audience: 'operator_only',
           data: {
-            step: "reply",
+            step: 'reply',
             ...event,
-            ...([
-              "useful",
-              "not_useful",
-              "stay_quiet",
-              "read",
-              "ask_about",
-              "say",
-            ].includes(event.reply ?? "") &&
-            event.result === "applied" &&
+            ...(['useful', 'not_useful', 'stay_quiet', 'read', 'ask_about', 'say'].includes(event.reply ?? '') &&
+            event.result === 'applied' &&
             held.inside?.notes.length
               ? { noteId: held.inside.notes.at(-1)?.id }
               : {}),
@@ -2016,27 +1539,20 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   const recordIgnored = (held: Live, id: string) =>
     writeAudit(held.store, {
       kind: MEETING_ACTION,
-      actor: "system",
+      actor: 'system',
       receptionistId: held.store.receptionistId,
       subjectId: id,
-      action: "companion_reply_ignored",
+      action: 'companion_reply_ignored',
       at: new Date(clock.now()).toISOString(),
-    }).catch((error: unknown) =>
-      deps.warn(held.slug, error, "an ignored reply could not be recorded"),
-    );
+    }).catch((error: unknown) => deps.warn(held.slug, error, 'an ignored reply could not be recorded'));
 
   /** Joins an invitation the calendar loop moved to `joining`. What fails before the door fails the meeting. */
-  const enterInvitation = async (
-    slug: Slug,
-    meeting: StoredMeeting,
-    target: MeetingTarget,
-  ): Promise<void> => {
+  const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
     const { id, platform, eventUid } = meeting;
     let from: Opened | undefined;
     let giveBack = () => {};
     try {
-      if (closing !== undefined)
-        throw new MeetingRefusal("The service is stopping.");
+      if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
       await assertInstallCapacity();
       from = await openFor(slug, id);
       giveBack = await claimSeat(from.joiners);
@@ -2046,28 +1562,24 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         target: { platform, ...target },
         expected: {
           scheduledEnd: Date.parse(meeting.endsAt),
-          ...(meeting.otherAttendees === undefined
-            ? {}
-            : { otherAttendees: meeting.otherAttendees }),
+          ...(meeting.otherAttendees === undefined ? {} : { otherAttendees: meeting.otherAttendees }),
           operatorAttends: meeting.operatorAttends === true,
         },
         invitation: {
           ...(meeting.agenda ? { agenda: meeting.agenda } : {}),
           ...(meeting.title === undefined ? {} : { title: meeting.title }),
-          ...(meeting.organiser === undefined
-            ? {}
-            : { organiser: meeting.organiser }),
+          ...(meeting.organiser === undefined ? {} : { organiser: meeting.organiser }),
         },
       });
     } catch (error) {
       if (from !== undefined) await closeAll(slug, from.opened);
-      deps.warn(slug, error, "a meeting that was due could not be joined");
+      deps.warn(slug, error, 'a meeting that was due could not be joined');
       const [to, reason] =
         closing !== undefined
-          ? (["ended", "drain"] as const)
+          ? (['ended', 'drain'] as const)
           : error instanceof CapacityRefusal
-            ? (["failed", "busy"] as const)
-            : (["failed", "provider_error"] as const);
+            ? (['failed', 'busy'] as const)
+            : (['failed', 'provider_error'] as const);
       const failed = await withReceptionistFile(home, slug, (store) =>
         createMeetingStore(store, () => clock.now()).move(id, to, { reason }),
       );
@@ -2096,26 +1608,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const slug of await deps.followUpSlugs()) {
         if (closing) return;
         try {
-          await joinFollowUp(
-            home,
-            slug,
-            clock.now(),
-            async (host, wanted, feedback) => {
-              if (!closing)
-                await begin(
-                  host,
-                  wanted,
-                  { actor: "operator", via: "cli", confirmedVia: "prompt" },
-                  feedback,
-                );
-            },
-          );
+          await joinFollowUp(home, slug, clock.now(), async (host, wanted, feedback) => {
+            if (!closing)
+              await begin(host, wanted, { actor: 'operator', via: 'cli', confirmedVia: 'prompt' }, feedback);
+          });
         } catch (error) {
-          deps.warn(slug, error, "Could not start the setup follow-up");
+          deps.warn(slug, error, 'Could not start the setup follow-up');
         }
       }
     } catch (error) {
-      deps.warn("install", error, "Could not check setup follow-ups");
+      deps.warn('install', error, 'Could not check setup follow-ups');
     } finally {
       checking = false;
     }
@@ -2128,11 +1630,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         const settings = meetingsOf((await readSettings(store)).document);
         if (!settings.companion.capture_feed) return undefined;
         const held = runs.get(meetingId);
-        if (
-          held?.slug === slug &&
-          held.inside !== undefined &&
-          held.inside.stopped === undefined
-        )
+        if (held?.slug === slug && held.inside !== undefined && held.inside.stopped === undefined)
           return { step: held.inside, own: false };
         const meeting = await createMeetingStore(store).get(meetingId);
         if (meeting === undefined) return undefined;
@@ -2152,36 +1650,22 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const slug of slugs) {
         try {
           await withReceptionistFile(home, slug, async (store) => {
-            const lost = await createMeetingStore(store, () =>
-              clock.now(),
-            ).closeAbandoned();
+            const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned();
             if (lost.length === 0) return;
             lost.forEach(meetingPublisher(slug, live.bus));
-            const warn = (error: unknown, message: string) =>
-              deps.warn(slug, error, message);
+            const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
             const { document } = await readSettings(store);
-            const joiners = await openedJoiners(
-              slug,
-              deps.runtime(),
-              document,
-              warn,
-            );
+            const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
             for (const { id, joinerId } of lost) {
               const used = joiners.joiners.find((one) => one.id === joinerId);
               await used?.joiner
-                .leave(id, "lost")
-                .catch((error: unknown) =>
-                  warn(error, "a lost meeting was not left"),
-                );
+                .leave(id, 'lost')
+                .catch((error: unknown) => warn(error, 'a lost meeting was not left'));
             }
             await joiners.close();
           });
         } catch (error) {
-          deps.warn(
-            slug,
-            error,
-            "the meetings left open by an earlier run could not be closed",
-          );
+          deps.warn(slug, error, 'the meetings left open by an earlier run could not be closed');
         }
       }
     },
@@ -2192,8 +1676,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       }
       for (const slug of slugs) {
         if (closing !== undefined || watches.has(slug)) continue;
-        const warn = (error: unknown, message: string) =>
-          deps.warn(slug, error, message);
+        const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
         try {
           const gate = gateOf(slug);
           const watch = await openMeetingWatch({
@@ -2206,12 +1689,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             warn,
             ...(gate === undefined ? {} : { ready: gate.before }),
             join(meeting, target) {
-              void counted(enterInvitation(slug, meeting, target)).catch(
-                (error: unknown) =>
-                  warn(
-                    error,
-                    "a meeting that was not joined could not be recorded",
-                  ),
+              void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
+                warn(error, 'a meeting that was not joined could not be recorded'),
               );
             },
           });
@@ -2222,181 +1701,102 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             await watch.stop();
             release();
           };
-          const release = live.hold(slug, {
-            refuse: () => void stop(),
-            activeCalls: () => 0,
-            stop,
-          });
+          const release = live.hold(slug, { refuse: () => void stop(), activeCalls: () => 0, stop });
         } catch (error) {
-          warn(error, "the calendar of this receptionist is not watched");
+          warn(error, 'the calendar of this receptionist is not watched');
         }
       }
     },
 
     async sync(slug) {
-      return (
-        (await watches.get(slug)?.sync()) ?? { ok: false, reason: "stopped" }
-      );
+      return (await watches.get(slug)?.sync()) ?? { ok: false, reason: 'stopped' };
     },
 
     async join(slug, wanted, by) {
-      if (closing !== undefined)
-        return {
-          ok: false,
-          reason: "The service is stopping; nothing was joined.",
-        };
+      if (closing !== undefined) return { ok: false, reason: 'The service is stopping; nothing was joined.' };
       try {
         return await counted(begin(slug, wanted, by));
       } catch (error) {
-        if (error instanceof MeetingRefusal)
-          return { ok: false, reason: error.message };
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
         throw error;
       }
     },
 
     async admit(slug, decision, by) {
       const active = [...runs].filter(
-        ([id, held]) =>
-          held.slug === slug &&
-          !held.leaving &&
-          (!decision.id || id === decision.id),
+        ([id, held]) => held.slug === slug && !held.leaving && (!decision.id || id === decision.id),
       );
       const match = active[0];
       if (!match || active.length !== 1)
-        return {
-          ok: false,
-          reason: "Select one running meeting for this receptionist.",
-        };
+        return { ok: false, reason: 'Select one running meeting for this receptionist.' };
       const [id, held] = match;
       if (!(await held.guests.decide(decision)))
-        return {
-          ok: false,
-          reason:
-            "No unique matching knock or host controls unavailable. Check the live meeting.",
-        };
+        return { ok: false, reason: 'No unique matching knock or host controls unavailable. Check the live meeting.' };
       await auditMeeting(
         held.store,
         held.store.receptionistId,
-        decision.expect ? "expect" : decision.deny ? "deny" : "admit",
+        decision.expect ? 'expect' : decision.deny ? 'deny' : 'admit',
         id,
         by,
       );
-      return { ok: true, id, state: "in_meeting", changed: true };
+      return { ok: true, id, state: 'in_meeting', changed: true };
     },
     async here(slug, id, by) {
       const held = runs.get(id);
-      if (
-        !held?.presence ||
-        held.slug !== slug ||
-        held.leaving ||
-        !held.presence.current()
-      )
-        return {
-          ok: false,
-          reason: "No active cover meeting for this receptionist.",
-        };
-      const changed = held.presence.current()?.reason !== "operator";
+      if (!held?.presence || held.slug !== slug || held.leaving || !held.presence.current())
+        return { ok: false, reason: 'No active cover meeting for this receptionist.' };
+      const changed = held.presence.current()?.reason !== 'operator';
       held.presence.here();
-      if (changed)
-        await auditMeeting(
-          held.store,
-          held.store.receptionistId,
-          "cover_here",
-          id,
-          by,
-        );
-      return { ok: true, id, state: "in_meeting", changed };
+      if (changed) await auditMeeting(held.store, held.store.receptionistId, 'cover_here', id, by);
+      return { ok: true, id, state: 'in_meeting', changed };
     },
     async leave(slug, { id, handedOver }, by) {
       const held = runs.get(id);
       if (held === undefined || held.slug !== slug) {
-        const stored = await withReceptionistFile(home, slug, (store) =>
-          createMeetingStore(store).get(id),
-        );
-        if (stored === undefined)
-          return { ok: false, reason: `There is no such meeting for ${slug}.` };
+        const stored = await withReceptionistFile(home, slug, (store) => createMeetingStore(store).get(id));
+        if (stored === undefined) return { ok: false, reason: `There is no such meeting for ${slug}.` };
         return { ok: true, id, state: stored.state, changed: false };
       }
       if (handedOver) held.presence?.here();
       // A meeting switched on keeps its seat when the operator is in it: the internal assistant sits in (s18-sit-in).
-      if (
-        handedOver &&
-        !held.leaving &&
-        !held.sitting &&
-        (await sitsIn(held, id))
-      ) {
+      if (handedOver && !held.leaving && !held.sitting && (await sitsIn(held, id))) {
         held.sitting = true;
-        await auditMeeting(
-          held.store,
-          held.store.receptionistId,
-          "companion_sit_in",
-          id,
-          by,
-        );
-        return { ok: true, id, state: "in_meeting", changed: true };
+        await auditMeeting(held.store, held.store.receptionistId, 'companion_sit_in', id, by);
+        return { ok: true, id, state: 'in_meeting', changed: true };
       }
       const changed = !held.leaving;
       held.leaving = true;
-      if (changed)
-        await auditMeeting(
-          held.store,
-          held.store.receptionistId,
-          "leave",
-          id,
-          by,
-        );
-      const { state } = await held.run.leave(
-        handedOver ? "handed_over" : "operator",
-      );
+      if (changed) await auditMeeting(held.store, held.store.receptionistId, 'leave', id, by);
+      const { state } = await held.run.leave(handedOver ? 'handed_over' : 'operator');
       await held.finished;
       return { ok: true, id, state, changed };
     },
 
     async tool(slug, input, by) {
       const held = runs.get(input.id);
-      if (!held || held.slug !== slug || held.leaving || !held.run.tool)
-        return "unavailable";
-      await auditMeeting(
-        held.store,
-        held.store.receptionistId,
-        input.action,
-        input.id,
-        by,
-      );
-      const result = await held.run
-        .tool(input)
-        .catch(() => "unavailable" as const);
-      if (result === "removed" || result === "warned")
-        await auditMeeting(
-          held.store,
-          held.store.receptionistId,
-          result,
-          input.id,
-          by,
-        );
+      if (!held || held.slug !== slug || held.leaving || !held.run.tool) return 'unavailable';
+      await auditMeeting(held.store, held.store.receptionistId, input.action, input.id, by);
+      const result = await held.run.tool(input).catch(() => 'unavailable' as const);
+      if (result === 'removed' || result === 'warned')
+        await auditMeeting(held.store, held.store.receptionistId, result, input.id, by);
       return result;
     },
     async intro(slug, { id, answer }, by) {
       const held = runs.get(id);
       const drop = held?.slug === slug ? held.intro?.drop : undefined;
-      if (
-        held === undefined ||
-        drop === undefined ||
-        drop.waiting() === undefined
-      )
+      if (held === undefined || drop === undefined || drop.waiting() === undefined)
         return {
           ok: false,
-          reason:
-            "No intro is waiting in that meeting. An ask lapses after 10 minutes or a room change.",
+          reason: 'No intro is waiting in that meeting. An ask lapses after 10 minutes or a room change.',
         };
       await auditMeeting(
         held.store,
         held.store.receptionistId,
-        answer === "approve" ? "intro_approve" : "intro_decline",
+        answer === 'approve' ? 'intro_approve' : 'intro_decline',
         id,
         by,
       );
-      if (answer === "decline") {
+      if (answer === 'decline') {
         drop.decline();
         return { ok: true, id, posted: false };
       }
@@ -2406,28 +1806,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const held = runs.get(id);
       const cover = held?.slug === slug ? held.cover : undefined;
       if (held === undefined || cover === undefined)
-        return {
-          ok: false,
-          reason:
-            "That meeting is not running with cover for me, so there is nothing to answer.",
-        };
+        return { ok: false, reason: 'That meeting is not running with cover for me, so there is nothing to answer.' };
       // Every answer that reaches the ask is audited with who sent it and from which surface (s19-ask-first).
-      await auditMeeting(
-        held.store,
-        held.store.receptionistId,
-        `cover_reply_${answer}`,
-        id,
-        by,
-      );
+      await auditMeeting(held.store, held.store.receptionistId, `cover_reply_${answer}`, id, by);
       const result = cover.reply(answer);
       if (!result.ok) return result;
-      return {
-        ok: true,
-        id,
-        phase: result.phase,
-        startsAtMs: result.startsAt,
-        waitsLeft: result.waitsLeft,
-      };
+      return { ok: true, id, phase: result.phase, startsAtMs: result.startsAt, waitsLeft: result.waitsLeft };
     },
     coverSay(slug, meetingId, say) {
       const held = runs.get(meetingId);
@@ -2437,24 +1821,19 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     },
     async companionReply(slug, { id, text }, by) {
       const sitting = [...runs.entries()].filter(
-        ([runId, held]) =>
-          held.slug === slug &&
-          held.replies !== undefined &&
-          (id === undefined || runId === id),
+        ([runId, held]) => held.slug === slug && held.replies !== undefined && (id === undefined || runId === id),
       );
       const [found] = sitting;
       if (found === undefined) {
         return {
           ok: false,
-          reason:
-            "The internal assistant is not sitting in that meeting now, so there is nothing to reply to.",
+          reason: 'The internal assistant is not sitting in that meeting now, so there is nothing to reply to.',
         };
       }
       if (sitting.length > 1) {
         return {
           ok: false,
-          reason:
-            "The internal assistant sits in more than one meeting now: reply from the live view of one.",
+          reason: 'The internal assistant sits in more than one meeting now: reply from the live view of one.',
         };
       }
       const [meetingId, held] = found;
@@ -2463,9 +1842,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       await auditMeeting(
         held.store,
         held.store.receptionistId,
-        outcome.ok
-          ? `companion_reply_${outcome.reply}`
-          : "companion_reply_refused",
+        outcome.ok ? `companion_reply_${outcome.reply}` : 'companion_reply_refused',
         meetingId,
         by,
       );
@@ -2490,35 +1867,18 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     async companionRoomLineApprove(slug, { id, lineId }, by) {
       const held = runs.get(id);
       if (held?.slug !== slug || held.speakUp === undefined) {
-        return {
-          ok: false,
-          reason:
-            "No room line waits in that meeting: nothing may be said in its room now.",
-        };
+        return { ok: false, reason: 'No room line waits in that meeting: nothing may be said in its room now.' };
       }
       if (!held.speakUp.approve(lineId)) {
-        return {
-          ok: false,
-          reason:
-            "That room line is not waiting any more: its minute is over, or it was dropped.",
-        };
+        return { ok: false, reason: 'That room line is not waiting any more: its minute is over, or it was dropped.' };
       }
-      await auditMeeting(
-        held.store,
-        held.store.receptionistId,
-        "companion_room_line_approved",
-        id,
-        by,
-      );
+      await auditMeeting(held.store, held.store.receptionistId, 'companion_room_line_approved', id, by);
       return { ok: true, id, lineId };
     },
 
     joiner(slug, adapterId) {
       for (const held of runs.values()) {
-        const found =
-          held.slug === slug
-            ? held.joiners.find(({ id }) => id === adapterId)
-            : undefined;
+        const found = held.slug === slug ? held.joiners.find(({ id }) => id === adapterId) : undefined;
         if (found !== undefined) return found.joiner;
       }
       return undefined;
@@ -2531,7 +1891,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         await Promise.allSettled(starting);
         await Promise.all(
           [...runs.values()].map(async ({ run, finished }) => {
-            void run.leave("drain");
+            void run.leave('drain');
             await finished;
           }),
         );

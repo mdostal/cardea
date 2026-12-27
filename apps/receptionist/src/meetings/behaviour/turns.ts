@@ -4,64 +4,49 @@
 // what code answers itself (a question about recording), and what is not said again (a question it
 // asked in its last two turns, a request for a name it already has, a goodbye when it is not leaving).
 // English, like the other fixed phrases. What is said is outside text: it is only ever compared here.
-import { isDirectQuestion, namesReceptionist } from "./addressed.js";
-import { clauses, plain } from "./text.js";
+import { isDirectQuestion, namesReceptionist } from './addressed.js';
+import { clauses, plain } from './text.js';
 
 /** Sounds that carry no words. */
-const FILLERS = new Set([
-  "um",
-  "umm",
-  "uh",
-  "uhh",
-  "uhm",
-  "er",
-  "erm",
-  "hmm",
-  "hm",
-  "mm",
-  "mhm",
-  "ah",
-  "eh",
-  "oh",
-]);
+const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
 /** Words an unfinished utterance trails off on ("Cool, I"). */
 const TRAILING = new Set([
-  "but",
-  "and",
-  "so",
-  "or",
-  "because",
-  "cause",
-  "if",
-  "then",
-  "the",
-  "a",
-  "an",
-  "to",
-  "of",
-  "i",
-  "im",
-  "my",
-  "our",
+  'but',
+  'and',
+  'so',
+  'or',
+  'because',
+  'cause',
+  'if',
+  'then',
+  'the',
+  'a',
+  'an',
+  'to',
+  'of',
+  'i',
+  'im',
+  'my',
+  'our',
 ]);
 /** Words a piece of a sentence starts with, cut from the rest of it ("About your name."). */
 const PIECE_START = new Set([
-  "about",
-  "of",
-  "for",
-  "with",
-  "to",
-  "and",
-  "but",
-  "so",
-  "or",
-  "because",
-  "like",
-  "if",
-  "from",
-  "at",
-  "on",
-  "in",
+  'about',
+  'of',
+  'for',
+  'with',
+  'to',
+  'and',
+  'but',
+  'so',
+  'or',
+  'because',
+  'like',
+  'if',
+  'from',
+  'at',
+  'on',
+  'in',
 ]);
 /** Fewer words than this, besides fillers, is a fragment unless it answers the receptionist's question. */
 const SHORT_WORDS = 3;
@@ -73,15 +58,15 @@ const PIECE_WORDS = 4;
  * never a fragment: "Restarted." after "Restart Cardea and tell me when it is back".
  */
 export const DONE_WORDS: ReadonlySet<string> = new Set([
-  "done",
-  "ok",
-  "okay",
-  "restarted",
-  "finished",
-  "its on",
-  "it is on",
-  "yes",
-  "next",
+  'done',
+  'ok',
+  'okay',
+  'restarted',
+  'finished',
+  'its on',
+  'it is on',
+  'yes',
+  'next',
 ]);
 
 /** True when every part of what was said, fillers aside, is a done word: "Done.", "Okay, restarted." */
@@ -89,11 +74,11 @@ export function saysDone(text: string): boolean {
   const parts = clauses(text)
     .map((part) =>
       part
-        .split(" ")
+        .split(' ')
         .filter((word) => !FILLERS.has(word))
-        .join(" "),
+        .join(' '),
     )
-    .filter((part) => part !== "");
+    .filter((part) => part !== '');
   return parts.length > 0 && parts.every((part) => DONE_WORDS.has(part));
 }
 
@@ -112,34 +97,21 @@ export interface FragmentContext {
  * ("About your name." after "May I have your name?"), or a few words that answer nothing. A question, and
  * anything that calls the receptionist by name, is never one.
  */
-export function isFragment(
-  text: string,
-  { receptionistName, asked }: FragmentContext,
-): boolean {
-  const words = plain(text).split(" ").filter(Boolean);
+export function isFragment(text: string, { receptionistName, asked }: FragmentContext): boolean {
+  const words = plain(text).split(' ').filter(Boolean);
   const content = words.filter((word) => !FILLERS.has(word));
   if (content.length === 0) return true;
-  const last = words.at(-1) ?? "";
+  const last = words.at(-1) ?? '';
   if (FILLERS.has(last)) return true;
   // A finished sentence may end on such a word: "Could we talk to them then?", "I think so." (PANT-3314).
-  const finished =
-    content.length >= SHORT_WORDS &&
-    /[.?!？！。]\s*$/.test(text.trim()) &&
-    !/(?:\.\.|…)\s*$/.test(text);
+  const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
   if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
   if (asked !== undefined && saysDone(text)) return false;
-  if (
-    PIECE_START.has(content[0] ?? "") &&
-    content.length <= PIECE_WORDS &&
-    !/[?？]\s*$/.test(text.trim())
-  ) {
+  if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
     // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
-    const question = new Set(plain(asked ?? "").split(" "));
-    return (
-      asked === undefined ||
-      content.slice(1).every((word) => question.has(word))
-    );
+    const question = new Set(plain(asked ?? '').split(' '));
+    return asked === undefined || content.slice(1).every((word) => question.has(word));
   }
   if (isDirectQuestion(text)) return false;
   return content.length < SHORT_WORDS && asked === undefined;
@@ -151,8 +123,7 @@ const HALT = /\b(?:stop|wait|hold|pause|enough|quiet|no|nope|sorry|excuse)\b/;
 /** True when a few words ask whoever is talking to stop, although they get no reply of their own. */
 export const asksToHalt = (text: string): boolean => HALT.test(plain(text));
 
-const RECORD =
-  /\b(?:record|records|recorded|recording|recordings|tape|taping)\b/;
+const RECORD = /\b(?:record|records|recorded|recording|recordings|tape|taping)\b/;
 /** A request to record: "record our voices", "please start recording", "I want you to record this". */
 const RECORD_REQUEST =
   /^(?:(?:please|so|and|ok|okay|hey|now|then|also|just|can you|could you|would you|will you|(?:i|we) (?:want|need|would like|d like) you to|(?:id|wed) like you to) )*(?:please )?(?:record|start recording|keep recording|begin recording|turn on (?:the )?recording|switch on (?:the )?recording|tape)\b/;
@@ -173,34 +144,23 @@ export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
   if (!RECORD.test(said) || STOP_OR_NOT.test(said)) return false;
   const parts = clauses(text).filter((part) => RECORD.test(part));
-  if (
-    parts.some(
-      (part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part),
-    )
-  )
-    return true;
+  if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
-  return (
-    /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? "")
-  );
+  return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
 }
 
 /** The sentences of a reply, each with its own punctuation. */
 export function sentencesOf(text: string): string[] {
-  return (text.match(/[^.!?？]+[.!?？]*/g) ?? [])
-    .map((part) => part.trim())
-    .filter((part) => part !== "");
+  return (text.match(/[^.!?？]+[.!?？]*/g) ?? []).map((part) => part.trim()).filter((part) => part !== '');
 }
 
-export const isQuestion = (sentence: string): boolean =>
-  /[?？]\s*$/.test(sentence);
+export const isQuestion = (sentence: string): boolean => /[?？]\s*$/.test(sentence);
 
 const NAME_ASK =
   /\b(?:your name|your names|names of|whos? (?:is )?(?:this|speaking|here|there|calling|on the call|in the meeting)|who (?:am i|i am) (?:speaking|talking) (?:with|to)|whom am i|who are you|introduce yourself|introduce yourselves|catch your name|name please|may i ask who|could i ask who|can i ask who|spell (?:your|that|the) name)\b/;
 
 /** True when a sentence the receptionist would say asks for somebody's name. */
-export const asksForName = (sentence: string): boolean =>
-  NAME_ASK.test(plain(sentence));
+export const asksForName = (sentence: string): boolean => NAME_ASK.test(plain(sentence));
 
 /** A sentence that only gives back what was heard: "I hear you want...", "So you need...", "You asked about...". */
 const ECHO =
@@ -214,7 +174,7 @@ const ECHO_THEN = /^.*?,? (?:but|and|so) ((?:i|we|our)\b.*)$/i;
  */
 export function withoutEcho(sentence: string): string {
   if (asks(sentence) || !ECHO.test(sentence)) return sentence;
-  const rest = ECHO_THEN.exec(sentence)?.[1] ?? "";
+  const rest = ECHO_THEN.exec(sentence)?.[1] ?? '';
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
@@ -241,8 +201,7 @@ const FAREWELL =
   /\b(?:goodbye|good bye|bye|bye bye|farewell|thank you for calling|thanks for calling|have a (?:good|great|nice|lovely) (?:day|meeting|one|rest of your day|afternoon|evening))\b/;
 
 /** True when a sentence takes leave: said where the receptionist is not leaving, it would be untrue. */
-export const isFarewell = (sentence: string): boolean =>
-  FAREWELL.test(plain(sentence));
+export const isFarewell = (sentence: string): boolean => FAREWELL.test(plain(sentence));
 
 /** True when two questions ask the same: the same words, or both asking for a name. */
 export function sameQuestion(a: string, b: string): boolean {
@@ -250,8 +209,7 @@ export function sameQuestion(a: string, b: string): boolean {
   const right = plain(b);
   if (left === right) return true;
   if (asksForName(a) && asksForName(b)) return true;
-  const words = (text: string) =>
-    new Set(text.split(" ").filter((word) => word.length > 2));
+  const words = (text: string) => new Set(text.split(' ').filter((word) => word.length > 2));
   const one = words(left);
   const two = words(right);
   if (one.size === 0 || two.size === 0) return false;
@@ -268,14 +226,9 @@ const NAME_MAX_WORDS = 4;
  * words. Anything else is not read back, so a "name" cannot make the receptionist say something else.
  */
 export function readableName(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const name = value.replace(/\s+/g, " ").trim();
-  if (
-    name === "" ||
-    name.length > NAME_MAX_CHARS ||
-    name.split(" ").length > NAME_MAX_WORDS
-  )
-    return undefined;
+  if (typeof value !== 'string') return undefined;
+  const name = value.replace(/\s+/g, ' ').trim();
+  if (name === '' || name.length > NAME_MAX_CHARS || name.split(' ').length > NAME_MAX_WORDS) return undefined;
   return /^\p{L}[\p{L}\p{M}' .-]*$/u.test(name) ? name : undefined;
 }
 
@@ -288,10 +241,7 @@ export const deniesName = (text: string): boolean => DENIES.test(plain(text));
 
 /** A sentence that asks for something, with a question mark or without one ("Please tell me your name."). */
 export const asks = (sentence: string): boolean =>
-  isQuestion(sentence) ||
-  /\b(?:tell me|may i|could you|can you|please|let me know)\b/.test(
-    plain(sentence),
-  );
+  isQuestion(sentence) || /\b(?:tell me|may i|could you|can you|please|let me know)\b/.test(plain(sentence));
 
 const GREETING =
   /^(?:hello|hi|hey|hiya|greetings|good (?:morning|afternoon|evening|day))(?: there| again| everyone| all)?\b/;
@@ -310,21 +260,16 @@ export const greets = (text: string): boolean => GREETING.test(plain(text));
 /** True for a short greeting on its own: "Hello!", "Good morning." */
 export function greetsOnly(sentence: string): boolean {
   const said = plain(sentence);
-  return GREETING.test(said) && said.split(" ").filter(Boolean).length <= 4;
+  return GREETING.test(said) && said.split(' ').filter(Boolean).length <= 4;
 }
 
-export function reintroduces(
-  sentence: string,
-  receptionistName: string,
-): boolean {
+export function reintroduces(sentence: string, receptionistName: string): boolean {
   const said = plain(sentence);
   if (greetsOnly(sentence)) return true;
   if (OPENER.test(said)) return true;
   const name = plain(receptionistName);
-  if (name === "") return false;
-  return new RegExp(
-    `^(?:(?:hello|hi|hey) )?(?:this is|i am|im|my name is|it is|its) ${name}\\b`,
-  ).test(said);
+  if (name === '') return false;
+  return new RegExp(`^(?:(?:hello|hi|hey) )?(?:this is|i am|im|my name is|it is|its) ${name}\\b`).test(said);
 }
 
 /** A question that offers a reason for being there: "Do you need help with software?", "Is this about a job?". */
@@ -332,8 +277,7 @@ const PROBES_WANT =
   /^(?:(?:so|and|ok|okay|great|then) )*(?:(?:do|does|did) (?:you|they|he|she|your \w+) (?:need|want|require|have a need)|(?:are|is|were) (?:you|they|he|she) (?:looking for|interested in|after|in need of|hoping for|seeking)|would (?:you|they) like (?:help|support|assistance|some help|us|me)|(?:can|could|may) (?:i|we) help you with|(?:is|was) (?:this|it|that) (?:about|regarding|for)|are you (?:calling|here) (?:about|for|regarding))\b/;
 
 /** True when a sentence of a reply asks whether somebody wants one of the things it could help with. */
-export const probesWant = (sentence: string): boolean =>
-  isQuestion(sentence) && PROBES_WANT.test(plain(sentence));
+export const probesWant = (sentence: string): boolean => isQuestion(sentence) && PROBES_WANT.test(plain(sentence));
 
 const STATES_WANT =
   /\b(?:(?:i|we|they|he|she)(?: were| was| are| am| had| really| just)? (?:hope|hoped|hoping|want|wanted|wanting|need|needed|would like|d like|wish|wished|came to|are looking for|were looking for|was looking for|am looking for|looking for)|(?:the )?reason (?:is|was|for)|(?:im|i am|we are|were) (?:here|calling) (?:about|to|for|regarding)|(?:its|it is|this is) about)\b/;
@@ -342,28 +286,24 @@ const STATES_WANT =
  * True when somebody said what they are there for (PANT-3314): "we hoped he would send us some work". A question
  * that offers them a reason after that is not asked: the purpose in the settings is not a checklist.
  */
-export const statesWant = (text: string): boolean =>
-  STATES_WANT.test(plain(text));
+export const statesWant = (text: string): boolean => STATES_WANT.test(plain(text));
 
 const NOTED =
   /\b(?:(?:i|we)(?: have| ve|ve)? (?:noted|made a note|taken (?:a )?note|got (?:that|those|it|your \w+) (?:noted|down))|noted (?:your|that|those|it|the)|(?:i|ive|i have) (?:written|put) (?:that|it|those) down)\b/;
 
 /** True when a sentence of a reply says that something was noted: worth saying once per new fact (PANT-3314). */
-export const saysNoted = (sentence: string): boolean =>
-  NOTED.test(plain(sentence));
+export const saysNoted = (sentence: string): boolean => NOTED.test(plain(sentence));
 
 const LEAVING_NOW =
   /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
 
 /** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold (PANT-3314). */
-export const saysLeaving = (sentence: string): boolean =>
-  LEAVING_NOW.test(plain(sentence));
+export const saysLeaving = (sentence: string): boolean => LEAVING_NOW.test(plain(sentence));
 
 /** The parts of a goodbye: thanks, a farewell and the small words around them. */
 const GOODBYE_PART =
   /^(?:(?:ok|okay|alright|all right|right|well|great|cool|so|perfect|lovely|wonderful|good|yes|yeah|sure|anyway|then|bye now) )*(?:thank you(?: (?:so|very) much)?(?: for (?:your|the) (?:time|help))?|thanks(?: (?:a lot|so much|very much))?(?: for (?:your|the) (?:time|help))?|cheers|bye(?: bye| now)?|goodbye|good bye|farewell|see you(?: later| soon)?|see ya|talk (?:to you )?(?:soon|later)|take care|have a (?:good|great|nice|lovely) (?:day|one|evening|weekend|afternoon)|thats (?:all|it)(?: for now)?|that is (?:all|it)(?: for now)?|nice (?:talking|speaking|meeting|chatting)(?: (?:to|with))?(?: you)?|(?:ok|okay|alright|great|cool|perfect|lovely|wonderful|good|yes|yeah|sure)|(?:i|we) (?:have to|need to|must|gotta|will|ll) (?:go|run|drop off|head off|leave)(?: now)?)(?: \w+)?$/;
-const FAREWELL_WORD =
-  /\b(?:bye|goodbye|farewell|see you|see ya|talk (?:to you )?(?:soon|later)|take care|have a)\b/;
+const FAREWELL_WORD = /\b(?:bye|goodbye|farewell|see you|see ya|talk (?:to you )?(?:soon|later)|take care|have a)\b/;
 
 /**
  * True when what somebody said is only a goodbye (PANT-3314): "Thanks, bye", "OK, great, talk soon". Every part
@@ -373,7 +313,6 @@ const FAREWELL_WORD =
 export function saysGoodbye(text: string): boolean {
   if (/[?？]\s*$/.test(text.trim())) return false;
   const parts = clauses(text);
-  if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part)))
-    return false;
+  if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part))) return false;
   return parts.every((part) => GOODBYE_PART.test(part));
 }

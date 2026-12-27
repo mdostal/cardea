@@ -8,11 +8,11 @@ export const READ_MAX_CHARS = 2000;
 export function plain(text: string): string {
   return text
     .slice(0, READ_MAX_CHARS)
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
     .toLowerCase()
-    .replace(/['’‘`]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/['’‘`]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
@@ -22,10 +22,10 @@ export function clauses(text: string): string[] {
     .slice(0, READ_MAX_CHARS)
     .split(/[.,;:!?\n]+/)
     .map(plain)
-    .filter((part) => part !== "");
+    .filter((part) => part !== '');
 }
 
 /** True when `words` holds `phrase` as whole words. */
 export function holds(words: string, phrase: string): boolean {
-  return phrase !== "" && ` ${words} `.includes(` ${phrase} `);
+  return phrase !== '' && ` ${words} `.includes(` ${phrase} `);
 }
