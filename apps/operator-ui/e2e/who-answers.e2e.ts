@@ -29,6 +29,7 @@ import {
   startFakeRetell,
 } from '../../receptionist/test/support/fake-retell.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
+import { pickByTyping } from './select-by-keys.js';
 
 const SHOTS = process.env.CARDEA_UI_E2E_SHOTS;
 const axeSource = (createRequire(import.meta.url)('axe-core') as { source: string }).source;
@@ -110,13 +111,8 @@ function keyboard(page: Page): Hands {
     },
     async pick(select, value) {
       await reach(select);
-      const values = await select
-        .locator('option')
-        .evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value));
-      for (let turn = 0; turn < values.length && (await select.inputValue()) !== value; turn += 1) {
-        await page.keyboard.press('ArrowDown');
-      }
-      expect(await select.inputValue()).toBe(value);
+      // Not ArrowDown: on macOS it opens a closed <select> and leaves the value alone (PANT-3693).
+      await pickByTyping(page, select, value);
     },
     async choose(checked, target) {
       await reach(checked);
