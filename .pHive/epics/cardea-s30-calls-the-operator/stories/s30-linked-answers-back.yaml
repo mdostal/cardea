@@ -1,0 +1,103 @@
+id: s30-linked-answers-back
+epic: cardea-s30-calls-the-operator
+title: "A tapped answer goes back to its source, once"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s30-linked-list"]
+needs_first:
+- "Project ticket P1 (Cardea as a known caller, held to the answer calls) in the product the first adapter reads"
+- "Project ticket P2 (a repeat is safe, a changed item is refused) before it is used live for blocked tickets"
+description: |
+  An answer that counts is carried back to where it was asked, by one worker that looks before and after it writes. A lost reply is shown as not sure and is never sent again blindly. Carrying back is a switch of its own for each source, with its own token, off by default.
+acceptance_criteria:
+- "Given the switch is off, then no answer leaves Cardea; switching it on and storing its token wait for a signed-in person."
+- "Given an answer with an effect, or with none stated, when it was only spoken, then nothing is sent, also for a no; given the tap, then it is sent once."
+- "Given an answer to an item whose source says it has no effect, then it is sent after the call, without a tap."
+- "Given an item with several parts, then nothing is sent until all open parts are answered, and those answered elsewhere already are not asked."
+- "Given the item was answered elsewhere meanwhile, then nothing is written and the page says where; given it changed, then nothing is written and the page shows both versions."
+- "Given two workers, two taps or a restart, then the source gets one answer."
+- "Given no reply or a crash after sending, then the item is not sure; it is read again, and only what the source shows makes it delivered; otherwise the page asks the person."
+- "Given three items of a source are not sure, then that source stops carrying back until a person looks."
+- "Given an item that is decided only on its own page, then there is no way to send its answer."
+- "Given items that do not say what they lead to, then they are left out of Confirm all."
+- "Given a refusal of the token, then the source is shown as not allowed and the answers stay, and no token is in an answer, a log or an audit row."
+test_plan:
+- "A crash at every step: before the claim, after it, after the write, before the second look."
+- "Fakes: first answer wins, no longer blocked, half written, slow, refused, changed between look and write."
+- "A test that lists the calls the adapter may make; the verdict on a decision is not one of them."
+- "Browser walk at phone width: from the tap to delivered, and not sure."
+- "Live: one harmless answer, with the operator's OK."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/dispatch/service.ts
+    purpose: "Lines 281-296: one conditional claim; the attempt is used before the work goes out"
+  - path: apps/receptionist/src/control/ui/operator-questions-route.ts
+    purpose: "From s30-yes-on-the-page: the tap"
+  - path: apps/receptionist/src/adapters/questions-source/pantheon.ts
+    purpose: "From s30-linked-list: reads only so far"
+  - path: apps/receptionist/src/control/ui/person-route.ts
+    purpose: "Line 368 signedInPerson; keys entered with an approval"
+files_to_modify:
+- file: apps/receptionist/src/adapters/questions-source/pantheon.ts
+  change: "deliver, for agents' questions and blocked tickets only"
+- file: apps/receptionist/src/control/ui/operator-questions-route.ts
+  change: "A tap stores the answer with the item's revision"
+- file: apps/operator-ui/src/screens/Questions.tsx
+  change: "Sent, delivered, answered elsewhere, changed, not sure"
+- file: docs/linked-decisions.md
+  change: "What is sent, when, and what not sure means"
+files_to_create:
+- "apps/receptionist/src/operator-call/deliver.ts"
+- "a new registry migration (take the next free number at merge)"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/dispatch/service.ts
+  snippet: |
+    if (claimed.changes === 0) return 'waiting';
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; another product is named only in its adapter's own file and docs."
+- concern: trust-boundary
+  action: "Text from a source is data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "An answer unblocks work that spends or publishes."
+  mitigation: "Without a stated effect it takes a tap of its own, and the page says that agents start on it."
+- severity: high
+  description: "The other side writes in several steps and stops halfway."
+  mitigation: "Look again, not sure, and project ticket P2."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/linked-reviews.md
+  relevant_excerpt: "Sections 3.2 and 3.3; grill findings H4, H6, H8 and U1."

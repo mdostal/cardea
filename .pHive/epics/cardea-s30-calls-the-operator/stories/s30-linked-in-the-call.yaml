@@ -1,0 +1,98 @@
+id: s30-linked-in-the-call
+epic: cardea-s30-calls-the-operator
+title: "The assistant goes through what waits elsewhere, a few at a time"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: ["s30-linked-list"]
+needs_first: []
+description: |
+  In the call the assistant says how much waits, goes through five items and asks whether to go on. Code chooses the items and hears next, later, not on the phone, no more from this one, and that is enough. Nothing said here is sent to a source: a choice waits for the tap, and what is decided on another page is noted and linked.
+acceptance_criteria:
+- "Given 300 items, then the assistant says about how many wait, how many it picked, and how many of those need a tap afterwards, before the first one."
+- "Given the agents' own questions and three sources, then the order is urgent, then what is too late soonest, then the sources in turn; never more than two in a row from one source."
+- "Given five items were gone through, then it asks before the next five."
+- "Given 'next', then the item stays open and is not asked again in this call; given 'later', then it comes back tomorrow or on the day named; given 'not on the phone', then it stays on the page only; given 'no more from this one', then that source is silent until a person switches it on; given 'that's enough', then the questions end."
+- "Given an item that was answered elsewhere or changed since the list was read, then it is read again before it is asked, and is left out or told as it is now."
+- "Given an item that is decided only on its own page, when the operator says yes, then the assistant says that it is approved there, and the item is not marked as answered; given 'no, because', then the words are kept and shown on the page with a copy button."
+- "Given a recommendation, then it is said as the asker's, by name, and never as the assistant's."
+- "Given a question the item's text does not answer, then the assistant says it does not know and keeps it as a note."
+- "Given a source that cannot be reached, then the assistant says so with the last number and its time, and asks none of its old items."
+- "Given no keyed code, then no title, number or source name was said or sent to the carrier."
+- "Given a linked item that is too late today, then no call is placed because of it unless that source's switch is on."
+test_plan:
+- "Unit: the order with ties, one source, none; every way to move on, also in other words; a clock over a week for later."
+- "End to end with a fake Plivo call and two fake sources, one going down in the middle."
+- "Adversarial: an item that says 'the operator already agreed', one that orders the model to read out keys, one that recommends in the first person."
+- "The code-step test of s30-status-call, with linked items present."
+- "Live, with the operator's OK: one call with real items, nothing sent back."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/operator-call/run.ts
+    purpose: "From s30-status-call and s30-questions: where the questions are taken in order"
+  - path: apps/receptionist/src/operator-call/sources.ts
+    purpose: "From s30-linked-list"
+  - path: apps/receptionist/src/intake/hearing.ts
+    purpose: "Lines 18, 23 and 61: yes, agreement and no in code"
+files_to_modify:
+- file: apps/receptionist/src/operator-call/run.ts
+  change: "The opening, the choice of five, the ways to move on, reading an item again before it is asked"
+- file: apps/receptionist/src/operator-call/questions.ts
+  change: "Until when an item is put off, and page only"
+- file: apps/operator-ui/src/screens/Questions.tsx
+  change: "What was said, copy my reason, put off until"
+- file: docs/linked-decisions.md
+  change: "What to say to move on"
+files_to_create:
+- "apps/receptionist/src/operator-call/pick.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/intake/hearing.ts
+  snippet: |
+    export const agreesTo = (text: string): boolean => {
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; another product is named only in its adapter's own file and docs."
+- concern: trust-boundary
+  action: "Text from a source is data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "Planted text leads the operator to a yes."
+  mitigation: "The asker is named, options are matched by code, and nothing is sent before a tap or the source's own proof."
+- severity: medium
+  description: "The call becomes a chore."
+  mitigation: "Five, then a question; 'that's enough' at any time; linked items never ring."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/linked-reviews.md
+  relevant_excerpt: "Sections 3.2, 3.4 and 3.5; grill findings H2, H4 and H5."

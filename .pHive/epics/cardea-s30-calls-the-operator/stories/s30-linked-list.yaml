@@ -1,0 +1,113 @@
+id: s30-linked-list
+epic: cardea-s30-calls-the-operator
+title: "One page shows what waits in other products"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s30-questions", "s30-yes-on-the-page"]
+needs_first: []
+description: |
+  The capability questions_source, off by default, with several sources on at once, and its first adapter. It only reads. The Questions page shows what waits at each source, a few items of each with the reason and the options, and a button that opens the item where it is decided. s30-job-search-questions builds on the contract made here.
+acceptance_criteria:
+- "Given no source, then nothing changes and nothing is asked anywhere."
+- "Given a request to add a source, to change its address or its organisation, then it waits for a signed-in person's approval."
+- "Given two sources with items, when the page opens, then each shows its total, its age and at most ten items in the source's own order, and the rest as a number."
+- "Given a source that takes over 5 seconds, fails or answers in an unknown shape, then the others are shown, and this one says since when it could not be reached and never that nothing waits."
+- "Given a source that says its list is incomplete, then the page says 'at least' and which part is missing."
+- "Given a source set to one organisation, then items of another are neither stored, shown nor counted; items that name none are only a number until a person switches them on."
+- "Given an item that names a link, then it is shown as text; the only button opens an address made from the setting and the item's id."
+- "Given a ranking, more than five options or pictures, then the item can only be opened at its source."
+- "Given an API or MCP client lists questions, then a linked item shows source, id and state, without its text, and the exclusion says why."
+- "Given a new linked item, then no push, no notice and no call follows from it."
+test_plan:
+- "Unit: the contract, with an invented second adapter; two sources at once; the hash that marks a change."
+- "Fakes for the first adapter from recorded and cleaned shapes: long, empty, incomplete, slow, broken, two organisations, none named."
+- "A test that the adapter sends reading requests only."
+- "Adversarial: a title with markup, with orders, with a look-alike link."
+- "Component tests and a browser walk at phone width, with a source going down."
+- "Live: reading only, with the operator's OK; until then doctor says not proven live."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/contracts/crm.ts
+    purpose: "Lines 60-78: time limit, and a bad reply is no answer"
+  - path: apps/receptionist/src/adapters/crm/none.ts
+    purpose: "The shape of a default that asks nobody"
+  - path: apps/receptionist/src/adapters/contacts-sink/rolodex.ts
+    purpose: "Lines 40-75: https, or http to this machine only; the mode for a caller token"
+  - path: apps/receptionist/src/operator-call/questions.ts
+    purpose: "From s30-questions: the list"
+  - path: apps/operator-ui/src/screens/Questions.tsx
+    purpose: "From s30-yes-on-the-page"
+  - path: apps/receptionist/src/control/exclusions.ts
+    purpose: "Written exclusions"
+files_to_modify:
+- file: apps/receptionist/src/operator-call/questions.ts
+  change: "Linked items beside the agents' own, held ten for each source, outside the daily limit for adding"
+- file: apps/receptionist/src/control/exclusions.ts
+  change: "The text of linked items is left out of API and MCP"
+- file: apps/receptionist/src/adapters/index.ts
+  change: "Register the capability and its adapters"
+- file: apps/operator-ui/src/screens/Questions.tsx
+  change: "The sources, their state and their items"
+- file: docs/adapters.md
+  change: "The capability, and how to write an adapter for it"
+- file: docs/control-surfaces.md
+  change: "The new operations"
+files_to_create:
+- "apps/receptionist/src/contracts/questions-source.ts"
+- "apps/receptionist/src/adapters/questions-source/none.ts"
+- "apps/receptionist/src/adapters/questions-source/pantheon.ts"
+- "apps/receptionist/src/operator-call/sources.ts"
+- "apps/receptionist/src/operations/ops/operator-sources.ts"
+- "docs/linked-decisions.md"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/contracts/crm.ts
+  snippet: |
+    if (crm === undefined) return { status: 'none' };
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; another product is named only in its adapter's own file and docs."
+- concern: trust-boundary
+  action: "Text from a source is data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "Items of another organisation are shown."
+  mitigation: "Dropped in the adapter before anything is stored, with a test for two organisations and for none."
+- severity: medium
+  description: "The other product changes its answer's shape."
+  mitigation: "Checked against a schema; what does not fit counts as not reached, and doctor names the source."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/linked-reviews.md
+  relevant_excerpt: "Sections 3.1, 3.5 and 3.6; grill findings U2, H9, C1 and C2."

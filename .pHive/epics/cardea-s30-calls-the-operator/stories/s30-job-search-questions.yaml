@@ -4,7 +4,7 @@ title: "Questions from the job-search tool, answered in the same call"
 status: pending
 complexity: medium
 methodology: bdd
-depends_on: ["s30-questions", "s30-yes-on-the-page"]
+depends_on: ["s30-questions", "s30-yes-on-the-page", "s30-linked-list"]
 needs_first:
 - "Nothing is built in the other tool's repository (D119)"
 description: |
@@ -64,9 +64,9 @@ files_to_modify:
   change: "The same behaviour"
 - file: docs/adapters.md
   change: "The new one"
+- file: apps/receptionist/src/contracts/questions-source.ts
+  change: "Made by s30-linked-list; add only what this tool needs"
 files_to_create:
-- "apps/receptionist/src/contracts/questions-source.ts"
-- "apps/receptionist/src/adapters/questions-source/none.ts"
 - "apps/receptionist/src/adapters/questions-source/gigradar.ts"
 code_examples:
 - title: What it does now
