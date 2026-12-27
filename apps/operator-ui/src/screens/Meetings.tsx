@@ -225,7 +225,11 @@ export function Meetings() {
   return (
     <section aria-labelledby="screen-title" className="meetings-screen">
       <h1 id="screen-title">Meetings</h1>
-      {slug ? <ReceptionistMeetings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
+      {slug ? (
+        <ReceptionistMeetings key={slug} slug={slug} />
+      ) : (
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+      )}
     </section>
   );
 }

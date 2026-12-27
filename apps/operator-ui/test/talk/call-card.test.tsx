@@ -49,3 +49,18 @@ describe('the call card', () => {
     expect(await within(one).findByRole('button', { name: 'Paste the speech key to call Emily' })).toBeTruthy();
   });
 });
+
+it('quotes the saved first words as text beside the named initial', async () => {
+  const { client } = createFakeClient({
+    'settings.show': () => ({
+      receptionist: 'desk',
+      revision: 1,
+      adapters: [],
+      settings: [{ setting: 'calls.opening_line', value: 'Hi, {name} at <b>{answers_for}</b>.' }],
+    }),
+  });
+  renderScreen(<CallCard slug="desk" name="Emily" company="Studio" />, { services: fakeServices({ client }) });
+  const one = screen.getByRole('article', { name: 'Emily' });
+  expect(one.querySelector('.portrait-initial')?.textContent).toBe('E');
+  await waitFor(() => expect(one.querySelector('blockquote')?.textContent).toContain('Hi, Emily at <b>Studio</b>.'));
+});

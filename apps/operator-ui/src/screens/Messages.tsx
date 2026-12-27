@@ -203,7 +203,11 @@ export function Messages() {
           Mark all read
         </Button>
       ) : null}
-      {items && items.length === 0 ? <EmptyState title="No messages">No message has been taken yet.</EmptyState> : null}
+      {items && items.length === 0 ? (
+        <EmptyState title="No messages">
+          <Link href="/talk">Try leaving a message</Link> to see it here.
+        </EmptyState>
+      ) : null}
       {loaded.kind === 'messages' && ordered.length > 0 ? (
         <ul className="messages" aria-label="Messages">
           {ordered.map((item) => (

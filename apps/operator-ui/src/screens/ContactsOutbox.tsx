@@ -193,7 +193,7 @@ export function ContactsOutbox() {
         </StatusLine>
       )}
       {loaded.kind === 'ready' && loaded.rows.length === 0 && (
-        <EmptyState title="Nothing waiting">
+        <EmptyState complete title="Nothing waiting">
           <p>No one is waiting to be sent to the contact book.</p>
         </EmptyState>
       )}

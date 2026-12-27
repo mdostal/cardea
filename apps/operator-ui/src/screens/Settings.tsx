@@ -528,7 +528,7 @@ export function Settings() {
         {slug ? (
           <ReceptionistSettings key={slug} slug={slug} area={params.page} />
         ) : (
-          <EmptyState title="No receptionist selected" />
+          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
         )}
         {params.page === 'all' ? (
           <p className="small muted">
@@ -542,7 +542,11 @@ export function Settings() {
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">Settings</h1>
-      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
+      {slug ? (
+        <ReceptionistSettings key={slug} slug={slug} />
+      ) : (
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+      )}
       <Areas slug={slug} addAnother={addAnotherPath(own?.organisation ? own.slug : undefined)} />
     </section>
   );

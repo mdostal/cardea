@@ -428,3 +428,14 @@ describe('talk page with a named assistant (PANT-3518)', () => {
     expect(await screen.findByText(knowsNothingLine('Emily'))).toBeTruthy();
   });
 });
+
+it('starts a typed talk and sends the chosen sentence once', async () => {
+  const { calls } = setup(false);
+  const text = 'Could we meet this week?';
+  await userEvent.click(screen.getByRole('button', { name: text }));
+  await screen.findByRole('textbox');
+  expect(calls.filter((c) => ['talk.start', 'talk.say'].includes(c.name)).map((c) => c.input)).toEqual([
+    { slug: SLUG },
+    { session_id: SESSION, text },
+  ]);
+});

@@ -1696,7 +1696,10 @@ export interface Operations {
       next: string;
     };
   };
-  'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
+  'calls.list': {
+    input: { slug: string; limit?: number; include_first_phone?: boolean };
+    output: { calls: CallSummary[]; first_phone_id?: string | null };
+  };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.compare': {
     input: { slug: string; id: string };

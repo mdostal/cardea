@@ -2,7 +2,12 @@ id: s27-moments
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3619
 title: 'Meet it, the first real call, things to try, and empty places that help'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/talk/call-card.test.tsx
+- apps/operator-ui/test/screens/home.test.tsx
+- apps/operator-ui/test/screens/talk.test.tsx
+- apps/receptionist/test/calls-store/isolation.test.ts
 complexity: medium
 methodology: bdd
 depends_on: [s27-words]
