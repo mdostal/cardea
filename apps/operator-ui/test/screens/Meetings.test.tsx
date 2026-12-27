@@ -26,13 +26,17 @@ describe('J3.111 the Meetings screen', () => {
     );
     const { push } = await renderMeetings(server);
 
+    // Coming (held, now, upcoming) and past, each a group of its own (PANT-3659).
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Coming',
+      'Past 7',
+      'Join a meeting',
+      'Import a meeting chat',
+    ]);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Held 2',
       'Now 2',
       'Upcoming 2',
-      'Past and not joined 7',
-      'Join a meeting',
-      'Import a meeting chat',
     ]);
     // The next one first; of what is over, the latest first.
     expect(rowsOf('Held')).toEqual(['m-held-1', 'm-held-2']);

@@ -16,6 +16,7 @@ import { MeetingChat } from './MeetingChat';
 import { MeetingCompanion } from './MeetingCompanion';
 import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
+import { meetingPagePath } from './MeetingPage';
 import { MeetingText } from './MeetingText';
 import {
   fixCommand,
@@ -198,6 +199,14 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           <Link href="/live">Follow it live</Link>
         </p>
       ) : null}
+      {/* A past meeting has its own page: what was decided and who does what (PANT-3659). */}
+      {COVERABLE.includes(meeting.state) ? null : (
+        <p className="small">
+          <Link href={meetingPagePath(meeting.id)} data-meeting-page aria-describedby={title}>
+            Notes and actions
+          </Link>
+        </p>
+      )}
       {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCompanion slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">
