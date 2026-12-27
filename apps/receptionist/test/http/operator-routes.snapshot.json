@@ -344,6 +344,7 @@
   { "method": "POST", "url": "/api/v1/operations/update.mode" },
   { "method": "POST", "url": "/api/v1/operations/update.pending" },
   { "method": "POST", "url": "/api/v1/operations/update.quiet" },
+  { "method": "POST", "url": "/api/v1/operations/update.send" },
   { "method": "POST", "url": "/api/v1/operations/update.source" },
   { "method": "POST", "url": "/api/v1/operations/update.window" },
   { "method": "POST", "url": "/api/v1/operations/usage.list" },
