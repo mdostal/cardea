@@ -85,6 +85,19 @@ export interface PercentRange {
   max: number;
 }
 
+/**
+ * How a character is, part by part (PANT-3656). Kept in `manner.json` beside the character's own file, so a release
+ * that does not know it still reads the character.
+ */
+export interface CharacterManner {
+  traits?: readonly string[] | undefined;
+  humor?: string | undefined;
+  treats_people?: string | undefined;
+  catchphrases?: readonly string[] | undefined;
+  /** What somebody says and how the character answers: they show the manner and are never lines to repeat. */
+  examples?: readonly { said: string; answer: string }[] | undefined;
+}
+
 /** Optional character persona imported from a character folder (operator settings only, D65). */
 export interface CharacterPersonaConfig {
   role?: string;
@@ -100,6 +113,8 @@ export interface CharacterPersonaConfig {
   handoff?: string;
   /** The character's own answer to a sincere "are you a person?"; always says it is automated. */
   automated_line?: string;
+  /** The parts of its manner; a typed tone or bio never replaces them, and a typed tone wins where they disagree. */
+  manner?: CharacterManner;
 }
 
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */

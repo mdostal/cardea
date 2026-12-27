@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { CharacterSourceMeta } from '../contracts/character.js';
+import type { CharacterManner, CharacterPersonaConfig } from '../contracts/screening.js';
 import type { HomePath } from '../home/resolve.js';
 import { containedReceptionistDir, parseSlug, RESERVED_SLUG_PREFIX, receptionistsEntries } from '../store/slug.js';
 import {
@@ -35,6 +36,7 @@ import {
   type ValidatedWikiPage,
   validateCharacterFolder,
 } from './format.js';
+import { MANNER_FILE } from './manner.js';
 
 export const SOURCE_META_FILE = 'source.json';
 const DIR_MODE = 0o700;
@@ -79,6 +81,17 @@ export interface InstalledCharacter {
   models: ValidatedModel[];
   defaultBackground: string;
   source: CharacterSourceMeta;
+  /** The parts of its manner (`manner.json`), when it has any. */
+  manner?: CharacterManner;
+}
+
+/** What a character gives the conversation: its persona with the parts of its manner. */
+export function personaOfCharacter(
+  character: Pick<InstalledCharacter, 'manifest' | 'manner'> | null | undefined,
+): CharacterPersonaConfig | undefined {
+  const persona = character?.manifest.persona as CharacterPersonaConfig | undefined;
+  if (character?.manner === undefined) return persona;
+  return { ...persona, manner: character.manner };
 }
 
 export type ImportCharacterResult =
@@ -135,7 +148,7 @@ export function readCharacterDir(
   onImage?: (id: string, bytes: Buffer) => void,
 ): InstalledCharacter | null {
   if (!existsSync(dir) || !lstatSync(dir).isDirectory()) return null;
-  const validation = validateCharacterFolder(dir, onImage);
+  const validation = validateCharacterFolder(dir, onImage, { keepWithoutManner: true });
   if (!validation.ok) return null;
 
   let source: CharacterSourceMeta = { adapter: 'character.local', source: 'local', imported_at: '' };
@@ -174,6 +187,7 @@ export function readCharacterDir(
     models: validation.models,
     defaultBackground: validation.defaultBackground,
     source,
+    ...(validation.manner === undefined ? {} : { manner: validation.manner }),
   };
 }
 
@@ -257,8 +271,8 @@ function commit(home: HomePath, staging: string, id: string): void {
 
 /**
  * Validates `sourceFolder`, refuses a character that may not be placed on an assistant (an unconsented
- * likeness or a licence without live-agent use, PANT-2894), and copies `character.yaml` and every validated
- * file into the library. `id` replaces that character in place (a refresh); otherwise an identical character
+ * likeness or a licence without live-agent use, PANT-2894), and copies `character.yaml`, `manner.json` and every
+ * validated file into the library. `id` replaces that character in place (a refresh); otherwise an identical character
  * already in the library is reused, and a new one gets a generated id (`default` for the bundled one).
  */
 export function importIntoLibrary(
@@ -276,6 +290,7 @@ export function importIntoLibrary(
   try {
     const srcRoot = resolve(sourceFolder);
     copyFileSync(join(srcRoot, 'character.yaml'), join(staging, 'character.yaml'));
+    if (validation.manner !== undefined) copyFileSync(join(srcRoot, MANNER_FILE), join(staging, MANNER_FILE));
     for (const file of [...validation.images, ...validation.wiki, ...validation.models]) {
       const dest = join(staging, file.path);
       mkdirSync(dirname(dest), { recursive: true, mode: DIR_MODE });

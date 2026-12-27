@@ -6,9 +6,10 @@ import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } 
 import { isAbsolute, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import { CHATTINESS } from '../contracts/screening.js';
+import { CHATTINESS, type CharacterManner } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
 import { AUTOMATED_LINE_RULE, saysAutomated } from './automated-line.js';
+import { readManner } from './manner.js';
 
 /** Current version of the character folder format. */
 export const CHARACTER_FORMAT_VERSION = 1;
@@ -319,6 +320,8 @@ export type CharacterValidationResult =
       models: ValidatedModel[];
       /** Resolved default background (image path or hex colour). */
       defaultBackground: string;
+      /** The parts of its manner, from `manner.json` beside `character.yaml` (PANT-3656). */
+      manner?: CharacterManner;
     }
   | {
       ok: false;
@@ -648,10 +651,15 @@ export function resolveContainedFile(
   return { ok: true, fullPath: realCandidate };
 }
 
-/** Validates a character folder on disk: `character.yaml` schema, path containment and image bytes. */
+/**
+ * Validates a character folder on disk: `character.yaml` schema, path containment, image bytes and `manner.json`.
+ * With `keepWithoutManner` a `manner.json` that cannot be used is left out instead of refusing the folder: a
+ * character already here keeps its face, tone and voice.
+ */
 export function validateCharacterFolder(
   folder: string,
   onImage?: (id: string, bytes: Buffer) => void,
+  opts: { keepWithoutManner?: boolean } = {},
 ): CharacterValidationResult {
   let realRoot: string;
   try {
@@ -858,12 +866,16 @@ export function validateCharacterFolder(
     }
   }
 
+  const read = readManner(realRoot);
+  if (!read.ok && opts.keepWithoutManner !== true) errors.push(...read.errors);
+
   if (errors.length > 0) {
     return { ok: false, errors };
   }
 
   return {
     ok: true,
+    ...(read.ok && read.manner !== undefined ? { manner: read.manner } : {}),
     manifest,
     fallbacks: fallbackStatesOf(manifest),
     images,

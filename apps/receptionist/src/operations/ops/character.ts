@@ -127,13 +127,28 @@ const showOutput = z.strictObject({
   hasLayers: z.boolean(),
   mouthShapes: z.array(z.string()),
   models: z.array(z.strictObject({ format: z.string(), bytes: z.number() })),
+  /** The parts of its manner (PANT-3656); null when it has none. */
+  manner: z
+    .strictObject({
+      traits: z.array(untrusted(z.string(), { source: 'operator' })),
+      humor: untrusted(z.string(), { source: 'operator' }).nullable(),
+      treats_people: untrusted(z.string(), { source: 'operator' }).nullable(),
+      catchphrases: z.array(untrusted(z.string(), { source: 'operator' })),
+      examples: z.array(
+        z.strictObject({
+          said: untrusted(z.string(), { source: 'operator' }),
+          answer: untrusted(z.string(), { source: 'operator' }),
+        }),
+      ),
+    })
+    .nullable(),
 });
 
 /** Shows one library character, or the one a receptionist's own assistant wears. */
 export const characterShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'character.show',
   description:
-    "Show a character from the library by its id, or by --slug <receptionist> the one that receptionist's own assistant wears: its source, states, fallbacks and open-character profile.",
+    "Show a character from the library by its id, or by --slug <receptionist> the one that receptionist's own assistant wears: its source, states, fallbacks, manner and open-character profile.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -162,6 +177,7 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
         hasLayers: false,
         mouthShapes: [],
         models: [],
+        manner: null,
       };
     }
     const providedStates = CHARACTER_STATES.filter((s) => installed.manifest.states[s] !== undefined);
@@ -202,6 +218,15 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
       hasLayers: Boolean(installed.manifest.layers),
       mouthShapes: [...mouthShapes],
       models: installed.models.map((m) => ({ format: m.format, bytes: m.bytes })),
+      manner: installed.manner
+        ? {
+            traits: [...(installed.manner.traits ?? [])],
+            humor: installed.manner.humor ?? null,
+            treats_people: installed.manner.treats_people ?? null,
+            catchphrases: [...(installed.manner.catchphrases ?? [])],
+            examples: (installed.manner.examples ?? []).map(({ said, answer }) => ({ said, answer })),
+          }
+        : null,
     };
   },
 };
@@ -223,7 +248,8 @@ const validateOutput = z.strictObject({
 /** Validates a character folder against the Cardea character format. */
 export const characterValidateOperation: Operation<typeof validateInput, typeof validateOutput> = {
   name: 'character.validate',
-  description: 'Validate a character folder (character.yaml and its images) and list states that fall back to idle.',
+  description:
+    'Validate a character folder (character.yaml, its images and manner.json) and list states that fall back to idle.',
   input: validateInput,
   output: validateOutput,
   surfaces: { cli: true, api: true, mcp: true },
