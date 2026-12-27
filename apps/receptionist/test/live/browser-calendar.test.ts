@@ -137,7 +137,8 @@ it('every calendar chosen in the browser becomes the receptionist plus one pendi
   expect(p.h.outbound).toEqual([]);
 });
 
-it('a calendar left without its sign-in still makes the receptionist, and is set up at the terminal', async () => {
+// PANT-3649: the browser is told the Calendar page and button, not a terminal command.
+it('a calendar left without its sign-in still makes the receptionist, and is connected later on the Calendar page', async () => {
   phone = await livePhone();
   const browser = await signInBrowser(phone);
   const added = await browser.confirmed('receptionist.add', {
@@ -147,8 +148,9 @@ it('a calendar left without its sign-in still makes the receptionist, and is set
   expect(added.status, JSON.stringify(added.body)).toBe(200);
   expect(added.body.data.calendar_approval).toBeUndefined();
   expect(added.body.data.calendar_notes).toEqual([
-    expect.stringContaining('cardea settings wizard calcom-desk calendar'),
+    expect.stringContaining('Connect it later on the Calendar page with Connect a calendar.'),
   ]);
+  expect(added.body.data.calendar_notes.join(' ')).not.toContain('cardea ');
   expect(await calendarOf(browser, 'calcom-desk')).toBeNull();
   expect(await pending(browser)).toEqual([]);
 });
