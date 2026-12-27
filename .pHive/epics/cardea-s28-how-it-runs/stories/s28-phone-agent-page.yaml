@@ -1,7 +1,7 @@
 id: s28-phone-agent-page
 epic: cardea-s28-how-it-runs
 title: Choose on the page who answers the phone, Cardea or an agent at Retell
-status: in_review
+status: done
 ticket: PANT-3646
 decisions:
 - D41
