@@ -72,7 +72,10 @@ export function wrapper(
   const path = join(dir, `${role}.sh`);
   const delay = opts.joinDelayMs === undefined ? '' : `CARDEA_FAKE_JOIN_DELAY_MS=${opts.joinDelayMs} `;
   const hangUp = opts.hangUp ? 'CARDEA_FAKE_HANG_UP=1 ' : '';
-  writeFileSync(path, `#!/bin/sh\n${delay}${hangUp}exec "${process.execPath}" "${FAKE}" ${role} "${file}" "${room}" "$@"\n`);
+  writeFileSync(
+    path,
+    `#!/bin/sh\n${delay}${hangUp}exec "${process.execPath}" "${FAKE}" ${role} "${file}" "${room}" "$@"\n`,
+  );
   chmodSync(path, 0o755);
   return path;
 }
