@@ -307,6 +307,10 @@ export function createRetellAdapter({
       });
     },
 
+    async detach(value, signal) {
+      await call('PATCH', `/update-phone-number/${number(value)}`, signal, { inbound_agents: [] });
+    },
+
     async remove(agent: PublishedAgent, value, signal): Promise<RemovalReport> {
       const left: string[] = [];
       let detached = value === undefined;

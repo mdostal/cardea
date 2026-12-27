@@ -133,6 +133,8 @@ export interface PhoneAgentAdapter {
   publish(spec: PhoneAgentSpec, existing: PublishedAgent | undefined, signal: AbortSignal): Promise<PublishedAgent>;
   /** Puts the agent on a number already in the account. */
   attach(agent: PublishedAgent, number: string, signal: AbortSignal): Promise<void>;
+  /** Takes whatever agent answers `number` off it, leaving the number in the account. */
+  detach(number: string, signal: AbortSignal): Promise<void>;
   /** Takes the agent off `number` (when given) and deletes it. Never throws: what it could not do is reported. */
   remove(agent: PublishedAgent, number: string | undefined, signal: AbortSignal): Promise<RemovalReport>;
   /** Whether the request is signed by the provider, recently. Never throws. */
