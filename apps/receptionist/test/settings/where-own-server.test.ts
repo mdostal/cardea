@@ -7,15 +7,20 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { OVH } from '../../src/adapters/host/ovh-us.js';
+import { TotalAboveApproved } from '../../src/contracts/host.js';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
-import { prepareServer } from '../../src/where/bootstrap.js';
-import { fakeHost } from '../support/fake-host.js';
+import { createWhereServices } from '../../src/where/services.js';
+import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
+/** What the test hands over as scripts/install-server. */
+const INSTALLER = '#!/usr/bin/env bash\n# install-server (test)\n';
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
 
@@ -187,11 +192,11 @@ describe('PANT-3022 host rental', () => {
           : Secret.of(TYPED[field.name] ?? ''),
       deps: {
         host: ovh.host,
-        prepareServer: (host) =>
-          prepareServer(host, (program, args) => {
-            commands.push([program, ...args]);
-            return true;
-          }),
+        terminal: (program, args) => {
+          commands.push([program, ...args]);
+          return true;
+        },
+        installer: async () => new TextEncoder().encode(INSTALLER),
         ssh: (host) => {
           if (host !== `debian@${service}`) throw new Error('Wrong destination');
           return remote.host;
@@ -207,12 +212,15 @@ describe('PANT-3022 host rental', () => {
           'where.place': 'rent-server',
           'where.provider': 'host.ovh-us',
           'where.region': 'US-WEST-OR',
+          'where.address': 'calls.example.org',
         },
         { [ACCOUNT_KEY]: Secret.of(HANDED) },
       ),
     );
     const notes = made.ok ? made.where?.join(' ') : made.reason;
-    expect(notes).toContain('VPS-2 in US-WEST-OR for USD 10.00/month');
+    expect(notes).toContain('Rent OVH US VPS-2 in US-WEST-OR, month to month');
+    expect(notes).toContain('USD 10.00 a month before tax. OVH tells the tax only at checkout');
+    expect(notes).toContain('a certificate for calls.example.org');
     const id = notes?.match(/cardea approve (\S+)/)?.[1] ?? '';
     expect(id).not.toBe('');
     expect((await h.cli(['host', 'rent', 'studio', '--monthly-usd', '10.00', '--yes'])).code).not.toBe(0);
@@ -227,14 +235,29 @@ describe('PANT-3022 host rental', () => {
     expect(commands[0]).toEqual(
       expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
     );
+    // install-server runs there, then the person approves the web name at the server's own terminal (D41).
+    const installer = remote.host.calls.find((call) => call.argv.join(' ').includes('cat > install-server'));
+    expect(Buffer.from(installer?.input ?? []).toString()).toBe(INSTALLER);
+    expect(remote.host.calls.some((call) => call.argv.join(' ').includes('sudo -n bash install-server'))).toBe(true);
     expect(commands[1]).toEqual(
       expect.arrayContaining([
         'ssh',
+        '-t',
         'StrictHostKeyChecking=yes',
-        expect.stringContaining('apt-get install -y podman'),
+        `debian@${service}`,
+        "sudo cardea public-address set 'calls.example.org'",
       ]),
     );
-    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
+    const output = approvedJson(approved.out).output;
+    expect(output).toMatchObject({ order: 42, service, installed: true });
+    expect(output.lines).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^3\/6 Running install-server/),
+        '  Cardea 0.0.0-test is installed',
+        "6/6 https://calls.example.org answers: callers' phone company can reach this server.",
+      ]),
+    );
+    expect(remote.host.everything()).not.toContain(HANDED);
     expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
     expect((await h.cli(['approve', id])).code).not.toBe(0);
     expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
@@ -255,7 +278,8 @@ describe('PANT-3022 host rental', () => {
       askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
       deps: {
         host: ovh.host,
-        prepareServer: (host) => prepareServer(host, () => true),
+        terminal: () => true,
+        installer: async () => new TextEncoder().encode(INSTALLER),
         ssh: (host) => {
           if (host !== `debian@${service}`) throw new Error('Wrong destination');
           return remote.host;
@@ -271,6 +295,7 @@ describe('PANT-3022 host rental', () => {
           'where.place': 'rent-server',
           'where.provider': 'host.ovh-us',
           'where.region': 'US-WEST-OR',
+          'where.address': 'calls.example.org',
         },
         { [ACCOUNT_KEY]: Secret.of(HANDED) },
       ),
@@ -305,4 +330,136 @@ describe('PANT-3022 host rental', () => {
     await expect(ovh.host.rent(offer, token)).rejects.toThrow('Checkout total');
     expect(ovh.calls).not.toContain('POST /order/cart/cart/checkout');
   });
+  it('orders with sales tax up to the approved total and refuses a higher one (PANT-3688)', async () => {
+    const token = Secret.of('sample-access');
+    const taxed = fakeOvh(10.8);
+    const offer = await taxed.host.quote('US-EAST-VA');
+    expect(offer).toEqual({ provider: OVH, plan: 'VPS-2', region: 'US-EAST-VA', monthlyUsd: '10.00' });
+    const refused = await taxed.host.rent(offer, token).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(TotalAboveApproved);
+    expect((refused as TotalAboveApproved).checkout).toEqual({
+      monthlyUsd: '10.00',
+      taxUsd: '0.80',
+      totalUsd: '10.80',
+    });
+    expect(taxed.spent()).toBe(false);
+    await expect(taxed.host.rent({ ...offer, taxUsd: '0.70', totalUsd: '10.70' }, token)).rejects.toThrow(
+      TotalAboveApproved,
+    );
+    expect(taxed.spent()).toBe(false);
+    await expect(taxed.host.rent({ ...offer, taxUsd: '0.80', totalUsd: '10.80' }, token)).resolves.toEqual({
+      order: 42,
+      service,
+    });
+    expect(taxed.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
+  it('refuses a checkout that asks for a year in advance (PANT-3688)', async () => {
+    const ovh = fakeOvh();
+    ovh.yearly();
+    const offer = await ovh.host.quote('US-WEST-OR');
+    await expect(ovh.host.rent({ ...offer, totalUsd: '200.00' }, Secret.of('sample-access'))).rejects.toThrow(
+      'Checkout price differs',
+    );
+    expect(ovh.spent()).toBe(false);
+  });
+  it('the rental approval refused for tax names the total, and the order goes through at it (PANT-3688)', async () => {
+    const remote = fakeServer();
+    const ovh = fakeOvh(10.8);
+    const h = whereHome({
+      askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
+      deps: {
+        host: ovh.host,
+        terminal: () => true,
+        installer: async () => new TextEncoder().encode(INSTALLER),
+        ssh: () => remote.host,
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+          'where.address': 'calls.example.org',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const id = (made.ok ? (made.where ?? []).join(' ') : made.reason).match(/cardea approve (\S+)/)?.[1] ?? '';
+    const refused = await h.cli(['approve', id]);
+    expect(refused.code).not.toBe(0);
+    const told = `${refused.out}${refused.err}`;
+    expect(told).toContain(
+      'Nothing was bought. OVH US asks USD 10.00 a month before tax and USD 0.80 tax: USD 10.80 a month in all',
+    );
+    expect(told).toContain('--monthly-usd 10.00 --tax-usd 0.80 --total-usd 10.80 --address calls.example.org');
+    expect(ovh.spent()).toBe(false);
+    expect(remote.host.calls).toHaveLength(0);
+
+    const rent = ['host', 'rent', 'studio', '--region', 'US-WEST-OR', '--monthly-usd', '10.00'];
+    const rented = await h.cli([
+      ...rent,
+      '--tax-usd',
+      '0.80',
+      '--total-usd',
+      '10.80',
+      '--address',
+      'calls.example.org',
+    ]);
+    expect(rented.err).toBe('');
+    expect(h.questions.join('\n')).toContain(
+      'USD 10.00 a month before tax, USD 0.80 tax as OVH tells it: USD 10.80 a month in all.',
+    );
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
+  it('the first check says plainly when the address does not answer yet, and names the DNS record (PANT-3688)', async () => {
+    const remote = fakeServer({ addressState: 'dns_missing' });
+    const h = whereHome({ deps: { terminal: () => true, installer: async () => new TextEncoder().encode(INSTALLER) } });
+    const made = await h.services.initInstance(
+      h.home,
+      request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of(HANDED) }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    const where = createWhereServicesFor(h, remote.host);
+    const done = await where.installOnServer(h.home, {
+      slug: 'studio' as Slug,
+      host: SERVER,
+      address: 'calls.example.org',
+    });
+    expect(done).toMatchObject({ answering: false, state: 'dns_missing' });
+    expect(done.lines).toContain(
+      `6/6 https://calls.example.org does not answer yet, so no call can arrive. Make the DNS record A calls.example.org → 192.0.2.10 where you bought the name, then run ssh -t ${SERVER} sudo cardea public-address check`,
+    );
+    expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
+    expect(remote.host.everything()).not.toContain(HANDED);
+  });
+  it('an install that finds no published release says how to give one and install by hand (PANT-3688)', async () => {
+    const remote = fakeServer({ installFails: 'found no published release at https://github.com/mdostal/cardea' });
+    const h = whereHome();
+    const made = await h.services.initInstance(
+      h.home,
+      request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of(HANDED) }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    const where = createWhereServicesFor(h, remote.host);
+    await expect(
+      where.installOnServer(h.home, { slug: 'studio' as Slug, host: SERVER, address: 'calls.example.org' }),
+    ).rejects.toThrow(/CARDEA_SERVER_RELEASE=<cardea-x\.y\.z\.tar\.gz>.*sudo bash install-server/);
+    expect(remote.host.calls.some((call) => call.argv.join(' ').includes('where receive'))).toBe(false);
+  });
 });
+
+/** The `where` services of `h` with the server at `remote`, a person who approves at its terminal and a test installer. */
+function createWhereServicesFor(h: ReturnType<typeof whereHome>, remote: FakeHost) {
+  return createWhereServices({
+    local: h.local,
+    ssh: () => remote,
+    adapters: h.mechanism.registry,
+    version: '0.0.0-test',
+    terminal: () => true,
+    installer: async () => new TextEncoder().encode(INSTALLER),
+  });
+}

@@ -18,7 +18,7 @@ Each step is one command at the terminal. Every command is also an operation on 
 | --- | --- | --- | --- |
 | This computer | trying it, or a computer that is always on | what you have | nothing extra |
 | A server you have | you already pay for a Linux server | 2 cores, 4 GB for calls and two meetings in a browser | what you pay now |
-| OVH US (rented by Cardea) | Cardea orders, logs in and installs | VPS-2: 4 cores, 8 GB | about $8.50 to $10 |
+| OVH US (rented by Cardea) | Cardea orders, logs in, runs install-server and checks the address | VPS-2: 4 cores, 8 GB | about $8.50 to $10 |
 | Hetzner Cloud | Europe and US locations | 2 or more cores, 4 GB | about $6 to $12 (US locations cost more) |
 | Vultr | many regions, no account needed to see prices | 2 cores, 4 GB | about $20 to $24 |
 | DigitalOcean | many regions | 2 cores, 4 GB | about $24 |
@@ -86,15 +86,25 @@ If the move stops, it says what it found (no Node and no Podman, no user service
 
 Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered before you approve, and the provider key is typed at a hidden prompt, used for that one step and never saved.
 
-**OVH US** (Cardea orders, logs in and installs):
+**OVH US** (Cardea orders, logs in and installs, ending in a server that answers calls):
 
-1. Make an OVHcloud US account and add a payment method under Billing: <https://us.ovhcloud.com/manager/>.
-2. `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Note the exact monthly price.
-3. `cardea host rent <slug> --region US-EAST-VA --monthly-usd <price>`, then `cardea approve <id>`. Check the amount, region and receptionist before approving.
+1. Make an OVHcloud US account and add a payment method under Billing: <https://us.ovhcloud.com/manager/>. Buy the web name callers' phone company will use (like `calls.example.org`) wherever you buy names.
+2. `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). The price is read from OVH at that moment, for the month-to-month term; a price that needs a year paid in advance is never offered. It is the price before tax.
+3. `cardea host rent <slug> --region US-EAST-VA --monthly-usd <price> --address <web name>`, then `cardea approve <id>`. The approval names the price before tax, the tax when OVH tells it, and the total; check those, the region and the receptionist before approving. If OVH tells the tax only at checkout, the approval says so, and an order whose total is above the price you approved stops with nothing bought. That message names the tax and the total and gives the command to ask again at that total (`--tax-usd <tax> --total-usd <total>`); the order then goes through at that total and no higher.
 4. Open OVH's key page from the link it shows (the rights are filled in; leave the validity at one day) and type the three keys at the hidden prompts.
-5. For the first login, compare the SSH fingerprint with the one in the OVH console, then type the server's initial Debian password once. Cardea installs its key, Podman and user services, then runs the same move as 2b.
+5. Cardea then does what [install-server.md](install-server.md) does, and shows each step as it goes:
+   1. the first login: compare the SSH fingerprint with the one in the OVH console, then type the server's initial Debian password once, so your SSH key is put there;
+   2. it copies `scripts/install-server` there;
+   3. runs it: Cardea as its own user started at boot, Caddy with a certificate for the web name, a firewall and signed updates (`cardea-update.timer`);
+   4. copies the receptionist there without its secrets and takes it in;
+   5. sets the web name there with `cardea public-address set`, which you approve at that terminal;
+   6. checks once whether `https://<web name>` answers, and says so plainly. If it does not, no call can arrive yet: it names the DNS record to make where you bought the name, and `ssh -t debian@<service> sudo cardea public-address check` checks again.
 
-Keep the order number it prints. If anything stops after the order, the server is still paid for: `cardea host inspect <service>` shows it, and once SSH works `cardea where move <slug> --host debian@<service>` finishes the job.
+   Then type the receptionist's keys on the server (`ssh -t debian@<service> sudo cardea settings wizard <slug> <capability>`, as it lists them) and let that copy take the calls with `sudo cardea where answer`.
+
+The Cardea repository publishes no release that install-server can download yet. Until it does, build or fetch a release archive with its signature beside it and point Cardea at it before approving: `CARDEA_SERVER_RELEASE=/path/to/cardea-x.y.z.tar.gz` (the `.sig` next to it). Without it the install stops at step 3 and says so. install-server sets up no backups: connect them yourself on the server (section 7).
+
+Keep the order number it prints. If anything stops after the order, the server is still paid for: `cardea host inspect <service>` shows it, and the message says how to finish by hand: copy `scripts/install-server` there and run `sudo bash install-server` ([install-server.md](install-server.md)), then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there.
 
 **Hetzner, Vultr, DigitalOcean, IONOS** (Cardea orders the server; you finish the install):
 

@@ -2,6 +2,8 @@
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { digitalocean } from '../adapters/host/digitalocean.js';
@@ -15,8 +17,9 @@ import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import type { Slug } from '../store/slug.js';
-import { prepareServer } from './bootstrap.js';
+import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
+import { type InstallOnServerInput, type InstallOnServerResult, installOnServer } from './install-on-server.js';
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import {
   installedKind,
@@ -46,7 +49,8 @@ export interface WhereServices {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  prepareServer?(host: string): void;
+  /** Makes a rented server one that answers calls, as scripts/install-server does (where/install-on-server.ts). */
+  installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
   /** Writes and starts the user service that runs this home at boot. */
@@ -75,7 +79,12 @@ export interface WhereDeps {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  prepareServer?(host: string): void;
+  /** Runs a program at the person's terminal; default `terminal`, none under CARDEA_TEST. */
+  terminal?: Run;
+  /** The bytes of scripts/install-server; default the checkout's own. */
+  installer?(): Promise<Uint8Array>;
+  /** Shows each step of the install as it happens; default standard error at a terminal. */
+  say?(line: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
   /** A shell on an SSH host; default `sshShell` over `local`. */
@@ -147,7 +156,6 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
     ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
     ...(deps.digitalocean ? { digitalocean: deps.digitalocean } : testing ? {} : { digitalocean: digitalocean() }),
-    ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);
       return kind === undefined ? null : serviceState(local, kind);
@@ -171,6 +179,23 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
         version: deps.version,
         ...(deps.adapters ? { adapters: deps.adapters } : {}),
         packSource: deps.packSource ?? gitArchive(local, deps.root ?? checkoutRoot()),
+      });
+    },
+    installOnServer(home, input) {
+      // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
+      const release = env.CARDEA_SERVER_RELEASE;
+      return installOnServer(home, input, {
+        ssh,
+        local,
+        terminal: deps.terminal ?? (testing ? () => false : terminal),
+        installer: deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
+        ...(release ? { release } : {}),
+        ...(deps.adapters ? { adapters: deps.adapters } : {}),
+        say:
+          deps.say ??
+          ((line) => {
+            if (!testing && process.stderr.isTTY) process.stderr.write(`${line}\n`);
+          }),
       });
     },
     async checkModel(home, slug) {

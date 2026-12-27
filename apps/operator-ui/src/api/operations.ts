@@ -2531,6 +2531,10 @@ export interface HostOffer {
   region: string;
   plan: string;
   monthlyUsd: string;
+  /** The sales tax a month, when the provider tells it before the order. */
+  taxUsd?: string;
+  /** The price with that tax: the most the order may come to. */
+  totalUsd?: string;
 }
 export interface ModelCheck {
   receptionist: string;

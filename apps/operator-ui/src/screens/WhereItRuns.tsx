@@ -365,12 +365,12 @@ function Prices() {
       ) : null}
       <p>
         Renting spends money and takes the provider's keys, so it is decided at a terminal on purpose and no page rents
-        a server. OVH US orders, logs in and installs for you. For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then
-        move the receptionist to it with Ask to move it.
+        a server. OVH US orders, logs in, installs and names the server's web address for you. For Hetzner, Vultr,
+        DigitalOcean or IONOS, rent it, then move the receptionist to it with Ask to move it.
       </p>
       <Command note={<p className="small muted">OVH US:</p>}>
         {
-          'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price>\ncardea approve <id>'
+          'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price> --address <web name>\ncardea approve <id>'
         }
       </Command>
       <Command

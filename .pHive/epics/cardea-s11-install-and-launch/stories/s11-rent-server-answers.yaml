@@ -1,0 +1,31 @@
+id: s11-rent-server-answers
+epic: cardea-s11-install-and-launch
+title: "Rent a server for me ends in a server that answers calls"
+status: done
+ticket: PANT-3688
+proof:
+- apps/receptionist/test/settings/where-own-server.test.ts
+- apps/receptionist/test/operations/where-approval.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+depends_on:
+- s11-own-server-rental
+description: |
+  Read on 27 December 2026: after the OVH US order the rental did not run `scripts/install-server`,
+  so there was no https name, firewall or updates, and a carrier could not reach the server; an
+  order whose total differed from the shown price because of sales tax was refused. Now the
+  rental asks for the web name (setup and `--address`), and after the server exists does what
+  `scripts/install-server` does, each step shown: the first login, copying and running
+  install-server (with `CARDEA_SERVER_RELEASE` while the repository publishes no release), taking
+  in the receptionist without secrets, `cardea public-address set` approved at the terminal, and
+  one `cardea public-address check` that says plainly whether the address answers. The approval
+  names the price before tax, the tax when OVH tells it and the total; the order goes through at
+  that total and stops at a higher one, naming the command to ask again at OVH's total. Prices are
+  read from OVH at the time for the month-to-month term with no commitment. install-server sets
+  up no backups. Tests run against the fake OVH and the fake server; the container rehearsal
+  (`scripts/server-rehearsal.mjs`) and a live rental are not part of this proof. See
+  `docs/deploy.md` and `docs/where-it-runs.md`.
+acceptance_criteria:
+- "After the server exists the rental runs what scripts/install-server does, asks for the web name and shows each step."
+- "The approval names the price before tax, the tax when the provider tells it, and the total; the order goes through at that total and is refused at a higher one."
+- "The first check after it says plainly whether the public address answers."
+- "Prices are read from the provider at the time, for a month-to-month term, never a price that needs a year paid in advance."

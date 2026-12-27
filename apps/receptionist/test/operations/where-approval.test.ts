@@ -117,7 +117,7 @@ it.each(['api', 'mcp'])('host purchases and termination over %s only queue termi
   const { h, api, mcp, approvals } = await surfaces();
   const target = { service: 'vps-test.vps.ovh.us' };
   for (const [name, input] of [
-    ['host.rent', { slug: 'studio', monthlyUsd: '10.00' }],
+    ['host.rent', { slug: 'studio', monthlyUsd: '10.00', address: 'calls.example.org' }],
     ['host.release', target],
   ] as const) {
     const result =
