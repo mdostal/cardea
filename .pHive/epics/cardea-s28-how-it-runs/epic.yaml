@@ -30,3 +30,5 @@ stories:
   title: One page for how it runs, with the model that talks
 - id: s28-xai-live
   title: xAI's live voice agent as a way to answer calls
+- id: s28-own-language
+  title: The receptionist keeps its own language when a caller asks for another

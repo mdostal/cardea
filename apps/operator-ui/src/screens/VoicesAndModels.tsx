@@ -178,7 +178,7 @@ const RUNNERS: readonly { title: string; planned: boolean; good: string; less: s
     title: 'Cardea',
     planned: false,
     good: 'Your facts, rules and memory decide every answer, and each reply is checked before it is spoken.',
-    less: 'Takes 2 to 3 seconds to answer. A quicker model below shortens that.',
+    less: 'Takes about 3 seconds to answer. A quicker model below shortens that.',
     hears: 'The companies you choose below.',
   },
   {

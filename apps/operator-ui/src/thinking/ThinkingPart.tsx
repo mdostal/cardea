@@ -146,7 +146,12 @@ function TalkChoice({ view, slug, changed }: { view: ThinkingView; slug: string;
             <span>
               <strong>{one.model}</strong>
               {word(one) ? ` (${word(one)})` : ''}
-              {one.model === now ? <span className="badge ok">In use</span> : null}
+              {one.model === now ? (
+                <>
+                  {' '}
+                  <span className="badge ok">In use</span>
+                </>
+              ) : null}
               <span className="small muted"> {talkNote(one)}</span>
             </span>
           </label>
