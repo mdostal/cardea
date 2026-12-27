@@ -2,7 +2,8 @@
 // approvals, held replies, new messages), what is left to set up, today's meetings, and the last conversations with
 // who called and what about (PANT-3425), under one line that says how things stand. One main thing to do
 // (PANT-3645): while "Get it ready" shows, its next step is it, and the title adds no "Switch answering on", which
-// stays the list's last step. What it does for you (PANT-3534) and adding the app come last, closed.
+// stays the list's last step. With nothing waiting, "Waiting for you" is one line, and "Get it ready" comes right after
+// it in place of "No phone number yet" (PANT-3648), so its first open step is on the first screen. What it does for you (PANT-3534) and adding the app come last, closed.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -60,6 +61,17 @@ function Waiting({ slug }: { slug: string }) {
   // Home, which somebody does many times a day.
   const hadSome = useRef(false);
   if (rows.length > 0 || waiting.count > 0) hadSome.current = true;
+  if (nothing)
+    // With nothing waiting it is one line, no picture (PANT-3648), so what is left to set up stays on the first screen.
+    // HeldBookings stays: it says what became of the last booking request decided here.
+    return (
+      <section className="card home-nothing" aria-label="Waiting for you">
+        <h2 id="home-waiting" className={hadSome.current ? 'arrives' : undefined}>
+          Nothing waits for you
+        </h2>
+        <HeldBookings slug={slug} nested />
+      </section>
+    );
   return (
     <section className="card" aria-labelledby="home-waiting">
       <div className="card-h">
@@ -100,7 +112,6 @@ function Waiting({ slug }: { slug: string }) {
           ) : null}
         </ul>
       ) : null}
-      {nothing ? <EmptyState complete title="Nothing waits for you" arrives={hadSome.current} /> : null}
     </section>
   );
 }
@@ -314,8 +325,10 @@ function HomeOf({ slug }: { slug: string }) {
       <div className="home-columns">
         <div>
           <Waiting slug={slug} />
-          <PhoneCard />
+          {/* While "Get it ready" shows (or is still read), it comes right after what waits, and its "Give it a phone
+              line" step stands for "No phone number yet" (PANT-3648). Once the list is hidden or done, the card is back. */}
           <NextStepsList slug={slug} state={steps} />
+          {steps === null ? <PhoneCard /> : null}
           <SetupFollowUp slug={slug} />
         </div>
         <div>
