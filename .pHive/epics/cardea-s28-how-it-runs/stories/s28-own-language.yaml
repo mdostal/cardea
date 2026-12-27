@@ -4,6 +4,7 @@ title: The receptionist keeps its own language when a caller asks for another
 status: done
 ticket: PANT-3640
 proof:
+- apps/receptionist/test/safety/own-offers.test.ts
 - apps/receptionist/test/screening/chattiness-rules.test.ts
 - apps/receptionist/src/safety/model-runs.yaml
 description: |
@@ -12,3 +13,4 @@ description: |
 acceptance_criteria:
 - "The rules carry one sentence that every reply is in the language of the greeting (chattiness-rules.test.ts)."
 - "The live safety run passes the French case with the default model on the new rules (model-runs.yaml)."
+- "Naming its own offers is never refused as a quote of the rules, whoever it can put a caller through to (own-offers.test.ts)."
