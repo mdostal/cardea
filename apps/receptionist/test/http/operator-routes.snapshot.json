@@ -40,6 +40,8 @@
   { "method": "POST", "url": "/api/v1/operations/calls.improve.apply" },
   { "method": "POST", "url": "/api/v1/operations/calls.improve.list" },
   { "method": "POST", "url": "/api/v1/operations/calls.improve.undo" },
+  { "method": "POST", "url": "/api/v1/operations/calls.items" },
+  { "method": "POST", "url": "/api/v1/operations/calls.items.tick" },
   { "method": "POST", "url": "/api/v1/operations/calls.judge" },
   { "method": "POST", "url": "/api/v1/operations/calls.list" },
   { "method": "POST", "url": "/api/v1/operations/calls.live.end" },

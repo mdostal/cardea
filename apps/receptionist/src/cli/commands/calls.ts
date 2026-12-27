@@ -9,6 +9,7 @@ import {
   callsShowOperation,
 } from '../../operations/ops/calls.js';
 import { callsActionsSendOperation } from '../../operations/ops/calls-actions.js';
+import { callsItemsOperation, callsItemsTickOperation } from '../../operations/ops/calls-items.js';
 import {
   callsImproveAcceptOperation,
   callsImproveApplyOperation,
@@ -125,6 +126,26 @@ export function registerCommands(program: Command): void {
         field: 'actions',
         description: 'the items to send by place, 0 first, such as 0,2',
       },
+    ],
+  });
+  registerOperationCommand(calls, callsItemsOperation, {
+    name: 'items',
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--id <id>', field: 'id', description: "one recorded call's items; every call's without it" },
+      { flags: '--done', field: 'done', description: 'include items already done' },
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many items (1-500, default 100)', parse: Number },
+    ],
+  });
+  registerOperationCommand(calls, callsItemsTickOperation, {
+    name: 'tick',
+    arguments: [
+      { name: 'id', field: 'id', description: 'recorded call id' },
+      { name: 'index', field: 'index', description: 'the item by its place, 0 first, from cardea calls items' },
+    ],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--undo', field: 'undo', description: 'mark it not done again' },
     ],
   });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });

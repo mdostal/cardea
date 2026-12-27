@@ -24,6 +24,7 @@ import { BRIEF_OPERATIONS } from './ops/brief.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
 import { callsActionsSendOperation } from './ops/calls-actions.js';
+import { callsItemsOperation, callsItemsTickOperation } from './ops/calls-items.js';
 import {
   callsImproveAcceptOperation,
   callsImproveApplyOperation,
@@ -206,6 +207,8 @@ export const ALL_OPERATIONS = [
   callsRecordingFetchOperation,
   callsNotesOperation,
   callsActionsSendOperation,
+  callsItemsOperation,
+  callsItemsTickOperation,
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
