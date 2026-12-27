@@ -45,7 +45,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--from <folder>',
         field: 'from',
-        description: 'the folder holding the signed release (default: this install\'s folder: update source)',
+        description: "the folder holding the signed release (default: this install's folder: update source)",
       },
     ],
     // A refused release leaves 1, so scripts/release-sign.mjs --send can tell it did not land.

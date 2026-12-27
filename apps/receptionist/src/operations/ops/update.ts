@@ -19,8 +19,8 @@
 import { z } from 'zod';
 import { APPLY_OUTCOMES } from '../../update/engine.js';
 import { readRestartPending } from '../../update/new-install.js';
-import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
 import { SEND_OUTCOMES } from '../../update/send.js';
+import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
 import { parseSource } from '../../update/source.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';

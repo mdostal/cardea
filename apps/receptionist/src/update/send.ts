@@ -78,7 +78,12 @@ export function localRelease(
   const verdict = verifyRelease({ version, archive, signature }, keys);
   if (!verdict.ok) throw new SendError(`${verdict.reason}; nothing was sent`);
   // verifyRelease took the signature: it is defined here.
-  return { version, archive, signature: signature as Buffer, digest: createHash('sha256').update(archive).digest('hex') };
+  return {
+    version,
+    archive,
+    signature: signature as Buffer,
+    digest: createHash('sha256').update(archive).digest('hex'),
+  };
 }
 
 /**
@@ -205,7 +210,8 @@ export async function sendRelease(deps: SendDeps): Promise<SendResult> {
 
   const listing = await shell.run(['sh', '-c', 'if [ -d "$1" ]; then ls -1A -- "$1"; fi', 'cardea-send', folder]);
   if (listing.code === SSH_CONNECT_FAILED) throw unreachable(host, 'reading its release folder');
-  if (listing.code !== 0) throw new SendError(`reading ${folder} failed on ${host} (exit ${listing.code})${detail(listing)}`);
+  if (listing.code !== 0)
+    throw new SendError(`reading ${folder} failed on ${host} (exit ${listing.code})${detail(listing)}`);
   const names = listing.stdout.split('\n').filter((name) => name !== '');
   const newest = releaseVersions(names).at(-1);
   if (newest !== undefined && compareVersions(newest, version) > 0) {
@@ -265,8 +271,14 @@ export async function sendRelease(deps: SendDeps): Promise<SendResult> {
       [files.archive],
       release.archive,
     );
-    if (made.code !== 0) throw new SendError(`copying ${files.archive} failed on ${host} (exit ${made.code})${detail(made)}`);
-    const signed = await run('copying the signature', 'umask 077\n[ -d "$d" ]\ncat > "$d/$3"', [files.signature], release.signature);
+    if (made.code !== 0)
+      throw new SendError(`copying ${files.archive} failed on ${host} (exit ${made.code})${detail(made)}`);
+    const signed = await run(
+      'copying the signature',
+      'umask 077\n[ -d "$d" ]\ncat > "$d/$3"',
+      [files.signature],
+      release.signature,
+    );
     if (signed.code !== 0) {
       throw new SendError(`copying ${files.signature} failed on ${host} (exit ${signed.code})${detail(signed)}`);
     }
@@ -321,7 +333,10 @@ export async function sendRelease(deps: SendDeps): Promise<SendResult> {
     );
     if (placed.code !== 0) {
       await cleanUp();
-      return refused(`moving the release into ${folder} failed on ${host} (exit ${placed.code})${detail(placed)}`, folder);
+      return refused(
+        `moving the release into ${folder} failed on ${host} (exit ${placed.code})${detail(placed)}`,
+        folder,
+      );
     }
     lines.unshift(`Copied Cardea ${version} into ${folder} on ${host}.`);
     lines.push(

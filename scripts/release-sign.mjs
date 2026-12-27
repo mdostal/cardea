@@ -81,12 +81,16 @@ let unsent = 0;
 for (const host of sends) {
   process.stdout.write(`Sending release ${version} to ${host}.\n`);
   try {
-    execFileSync(process.execPath, [cli, 'update', 'send', host, '--from', resolve(out), '--yes'], { stdio: 'inherit' });
+    execFileSync(process.execPath, [cli, 'update', 'send', host, '--from', resolve(out), '--yes'], {
+      stdio: 'inherit',
+    });
   } catch {
     unsent += 1;
   }
 }
 if (unsent > 0) {
-  process.stderr.write(`release-sign: ${unsent} of ${sends.length} servers did not take release ${version}; the files here are unchanged.\n`);
+  process.stderr.write(
+    `release-sign: ${unsent} of ${sends.length} servers did not take release ${version}; the files here are unchanged.\n`,
+  );
   process.exit(1);
 }

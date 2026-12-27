@@ -6,7 +6,16 @@
 // cannot be reached is named in plain words.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -87,7 +96,10 @@ function server(opts: { keys?: KeyObject[]; running?: string; mode?: string } = 
   );
   chmodSync(join(base, 'bin', 'cardea'), 0o755);
   const view: Server['view'] = (v) =>
-    writeFileSync(join(home, 'check.json'), JSON.stringify({ where: 'this machine', latest: null, newer: false, mode: 'off', ...v }));
+    writeFileSync(
+      join(home, 'check.json'),
+      JSON.stringify({ where: 'this machine', latest: null, newer: false, mode: 'off', ...v }),
+    );
   view({ running: opts.running ?? '1.0.0', source: `folder:${folder}`, mode: opts.mode ?? 'auto' });
   const local = localShell({ ...process.env, HOME: home });
   return {
@@ -120,7 +132,6 @@ describe('sending a release to a server', () => {
     expect(s.listing()).toEqual(['cardea-1.1.0.tar.gz', 'cardea-1.1.0.tar.gz.sig']);
 
     // What the server's timer runs: its own folder source, its own keys, its own install.
-    let events: string[] = [];
     const target = shellTarget({
       shell: localShell(),
       base: s.base,
@@ -142,7 +153,7 @@ describe('sending a release to a server', () => {
     });
     expect(applied.outcome).toBe('updated');
     expect(readFileSync(join(s.base, 'app', 'VERSION'), 'utf8').trim()).toBe('1.1.0');
-    events = readFileSync(join(s.base, 'events'), 'utf8').trim().split('\n');
+    const events = readFileSync(join(s.base, 'events'), 'utf8').trim().split('\n');
     expect(events).toEqual(['stop', 'start 1.1.0']);
   });
 
@@ -192,7 +203,6 @@ describe('a release that is not signed or arrives damaged', () => {
 
   it('refuses a release damaged on the way and leaves the folder as it was', async () => {
     const s = server();
-    publish(s.folder.replace(/releases$/, ''), '0.9.0'); // unrelated file beside the folder
     mkdirSync(s.folder);
     writeFileSync(join(s.folder, 'README'), 'releases\n');
     // The link flips a byte of whatever it carries.
