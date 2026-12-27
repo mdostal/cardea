@@ -6,7 +6,9 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 /** True only when the browser says the person has not asked for less motion. */
 export function wantsMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches === true;
+  return (
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches === true
+  );
 }
 
 /** How long a loading line is held back: an answer within this draws none. */

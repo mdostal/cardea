@@ -18,6 +18,7 @@ import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
+import { useRise } from './motion';
 import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
 import { RestartNotice } from './RestartNotice';
@@ -30,7 +31,6 @@ import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
 import { useDocumentTitle } from './useDocumentTitle';
 import { useMenu } from './useMenu';
-import { useRise } from './motion';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';

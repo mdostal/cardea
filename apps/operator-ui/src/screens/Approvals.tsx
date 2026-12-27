@@ -336,13 +336,7 @@ export function Approvals() {
       ) : (
         <ul className="approvals">
           {rows.map((item) => (
-            <ApprovalRow
-              key={item.id}
-              item={item}
-              now={now}
-              selected={item.id === id}
-              leaving={leaving.has(item.id)}
-            />
+            <ApprovalRow key={item.id} item={item} now={now} selected={item.id === id} leaving={leaving.has(item.id)} />
           ))}
         </ul>
       )}

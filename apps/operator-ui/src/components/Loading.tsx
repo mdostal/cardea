@@ -8,7 +8,15 @@ import { useHeldBack } from '../app/motion';
 import { Button } from './Button';
 import { StatusLine } from './StatusLine';
 
-export function Loading({ what, lines = 3, shape = 'lines' }: { what: string; lines?: number; shape?: 'lines' | 'rows' }) {
+export function Loading({
+  what,
+  lines = 3,
+  shape = 'lines',
+}: {
+  what: string;
+  lines?: number;
+  shape?: 'lines' | 'rows';
+}) {
   const shown = useHeldBack();
   return (
     <div className={shape === 'rows' ? 'skeleton skeleton-rows' : 'skeleton'} role="status">

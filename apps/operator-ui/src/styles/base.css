@@ -3945,6 +3945,11 @@ h1 + .btn,
   color: var(--color-on-primary);
 }
 
+/* holds one place so it can slide in from the side it came from (PANT-3618) */
+.first-slide {
+  min-width: 0;
+}
+
 .first-place {
   display: grid;
   gap: var(--space-4);

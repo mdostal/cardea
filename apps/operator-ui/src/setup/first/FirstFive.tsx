@@ -70,7 +70,7 @@ export function FirstFive() {
             ))}
           </ol>
         </nav>
-        <div className="first-place" key={place.path} data-went={direction}>
+        <div className="first-slide" key={place.path} data-went={direction}>
           {place.path === PLACES[0].path ? (
             <CompanyPlace />
           ) : place.path === PLACES[1].path ? (

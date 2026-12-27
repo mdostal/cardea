@@ -78,14 +78,7 @@ function Waiting({ slug }: { slug: string }) {
       {rows.length > 0 ? (
         <ul className="approvals" aria-label="Approvals">
           {rows.map((item) => (
-            <ApprovalRow
-              key={item.id}
-              item={item}
-              now={now}
-              selected={false}
-              compact
-              leaving={leaving.has(item.id)}
-            />
+            <ApprovalRow key={item.id} item={item} now={now} selected={false} compact leaving={leaving.has(item.id)} />
           ))}
         </ul>
       ) : null}
