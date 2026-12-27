@@ -8,7 +8,7 @@ cardea update apply                  # install the newest release now (asks to c
 cardea update mode notify            # off (the default), notify or auto
 cardea update window 90              # minutes before a scheduled meeting when auto never restarts (default 60)
 cardea update source github:<owner>/<repo>   # or folder:<absolute path>
-cardea update send <ssh host>        # copy the newest signed release of a folder here to a server's folder: source
+cardea update send <server>          # copy the newest signed release of a folder here to a server's folder: source
 cardea update quiet                  # whether a restart now would interrupt a call or a meeting
 cardea update pending                # whether a newer install waits for the running Cardea to restart, and why
 ```
@@ -79,13 +79,13 @@ A server can be kept up to date while the repository is private and no release i
 
 ```sh
 # once, on the server (ssh <host>):
-cardea update source folder:/home/<user>/cardea-releases
+cardea update source folder:<server home>/cardea-releases
 cardea update mode auto                  # or notify, and install with cardea update apply --host <host>
 
 # each release, on your machine:
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release --send <host>
 # or, for files already signed:
-cardea update send <host> --from <absolute path of dist-release>
+cardea update send <server> --from <absolute path of dist-release>
 ```
 
 `update send` (also `update.send` on the API and MCP; it asks to confirm, `--yes` in a script) takes the newest release of the folder here and:

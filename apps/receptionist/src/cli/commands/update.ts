@@ -40,7 +40,7 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(update, updateSendOperation, {
     name: 'send',
-    arguments: [{ name: 'host', field: 'host', description: host.description }],
+    arguments: [{ name: 'server', field: 'host', description: host.description }],
     options: [
       {
         flags: '--from <folder>',

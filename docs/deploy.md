@@ -167,8 +167,8 @@ cardea update mode auto                # on the server: install by itself, never
 While the repository is private and no release is published, the server takes its releases from a folder, and you send each signed release there from your computer over the same SSH:
 
 ```sh
-cardea update source folder:/home/<user>/cardea-releases   # once, on the server
-cardea update send <host> --from <absolute path of dist-release>   # each release, from your computer
+cardea update source folder:<server home>/cardea-releases   # once, on the server
+cardea update send <server> --from <absolute path of dist-release>   # each release, from your computer
 ```
 
 The release is checked again on the server when it arrives, a damaged or unsigned one is refused and the folder stays as it was, and a newer release there is never replaced. The server's own hourly check installs it (with `update mode auto`), or `cardea update apply --host <host>` does it at once. `node scripts/release-sign.mjs <tag> --key <key> --out dist-release --send <host>` signs and sends in one step.
