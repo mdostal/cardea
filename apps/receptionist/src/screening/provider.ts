@@ -13,6 +13,8 @@ import {
   CHATTINESS_RULES_SUFFIX,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  HEAR_OUT_NO_PAGE_RULES_SUFFIX,
+  HEAR_OUT_RULES_SUFFIX,
   MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
@@ -29,6 +31,12 @@ export interface ScreeningRulesProvider extends RulesProvider {
   readonly version: string;
 }
 
+function withoutResearch(desk: ScreeningConfig['desk']): { desk?: ScreeningConfig['desk'] } {
+  if (desk?.research === undefined) return desk === undefined ? {} : { desk };
+  const { research: _hostOnly, ...rest } = desk;
+  return { desk: rest };
+}
+
 /**
  * Builds the rules once, from the config as it is now. The chattiness comes from the config (the receptionist's
  * setting, else its character's) and adds its suffix to the version, so it is part of the rules hash.
@@ -39,8 +47,10 @@ function provide(
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
-  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281).
-  const config = place === 'meeting_host' ? { ...given, forwardTargets: [] } : given;
+  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281). Only a host uses the
+  // research of a booking (PANT-3342): anywhere else its findings are dropped before the rules are built.
+  const config =
+    place === 'meeting_host' ? { ...given, forwardTargets: [] } : { ...given, ...withoutResearch(given.desk) };
   const chattiness = chattinessOf(config);
   // What it offers when asked what it can do (PANT-3003): only what is on under these rules, whatever was written.
   const desk = deskFor(
@@ -71,11 +81,24 @@ export function createScreeningRulesProvider(
 }
 
 function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'call'): string {
+  // Hearing out also holds in a meeting it screens or hosts (PANT-3540); the decline rules only on a call.
+  const hearsOut = place === 'call' || place === 'meeting' || place === 'meeting_host';
   const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
   const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
   const booking = answering.booking === true ? BOOKING_RULES_SUFFIX : '';
-  const sellers = answering.sellers === true && place === 'call' ? SELLERS_RULES_SUFFIX : '';
+  const sellers =
+    answering.sellers !== true
+      ? ''
+      : answering.hearOut === true
+        ? hearsOut
+          ? answering.onePager === false
+            ? HEAR_OUT_NO_PAGE_RULES_SUFFIX
+            : HEAR_OUT_RULES_SUFFIX
+          : ''
+        : place === 'call'
+          ? SELLERS_RULES_SUFFIX
+          : '';
   return `${base}${accounts}${mention}${booking}${sellers}`;
 }
 
@@ -100,11 +123,12 @@ export function createMeetingRulesProvider(
   answering?: AnsweringRules,
   stance: MeetingStance = 'screen',
 ): ScreeningRulesProvider {
-  const version = answering === undefined ? RULES_VERSION : answeringVersion(answering, 'meeting');
+  const version = (place: ScreeningPlace) =>
+    answering === undefined ? RULES_VERSION : answeringVersion(answering, place);
   if (stance === 'host') {
-    return provide(config, `${version}${MEETING_HOST_RULES_SUFFIX}`, answering, 'meeting_host');
+    return provide(config, `${version('meeting_host')}${MEETING_HOST_RULES_SUFFIX}`, answering, 'meeting_host');
   }
   return stance === 'meeting'
-    ? provide(config, `${version}${MEETING_STANCE_RULES_SUFFIX}`, answering, 'meeting_stance')
-    : provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
+    ? provide(config, `${version('meeting_stance')}${MEETING_STANCE_RULES_SUFFIX}`, answering, 'meeting_stance')
+    : provide(config, `${version('meeting')}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }

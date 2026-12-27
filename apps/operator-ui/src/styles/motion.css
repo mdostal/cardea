@@ -1,0 +1,423 @@
+/* Motion (PANT-3424). Short, and only where it says something: which screen came, what was pressed, what just
+   arrived, that a call is live. Nothing moves on its own except a live call. Everything here is off for a person
+   who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  /* a screen change: the frame stays, the screen fades, the mark slides */
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--motion-quick);
+  }
+
+  .shell-main {
+    view-transition-name: screen;
+  }
+
+  ::view-transition-group(screen) {
+    animation-duration: 0s;
+  }
+
+  ::view-transition-old(screen),
+  ::view-transition-new(screen) {
+    height: auto;
+    width: auto;
+  }
+
+  ::view-transition-old(screen) {
+    animation: motion-leave 90ms ease-in both;
+  }
+
+  ::view-transition-new(screen) {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  .nav a[aria-current="page"]::before {
+    view-transition-name: menu-mark;
+  }
+
+  .section-tabs a[aria-current="page"]::after {
+    view-transition-name: tab-mark;
+  }
+
+  ::view-transition-group(menu-mark),
+  ::view-transition-group(tab-mark) {
+    animation-duration: var(--motion-calm);
+    animation-timing-function: var(--motion-out);
+  }
+
+  /* what is pressed answers the finger */
+  .btn,
+  .shell-main button:not([class]),
+  .nav a,
+  .nav-more,
+  .section-tabs a,
+  .account-menu > *,
+  .who-pick,
+  .who-add,
+  .opt {
+    transition:
+      background-color var(--motion-quick) ease-out,
+      border-color var(--motion-quick) ease-out,
+      color var(--motion-quick) ease-out,
+      opacity var(--motion-quick) ease-out,
+      scale var(--motion-quick) var(--motion-out);
+  }
+
+  /* its own property, so a button that is placed with a transform stays under the finger */
+  .btn:active:not(:disabled, [aria-disabled="true"]),
+  .talk-btn:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+  }
+
+  /* a sheet, a menu and a closed section open from where they belong */
+  .confirm-sheet[open],
+  .nav-sheet[open] {
+    animation: motion-sheet var(--motion-calm) var(--motion-out);
+  }
+
+  .account[open] > .account-menu,
+  .who[open] > .who-menu {
+    transform-origin: top right;
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--motion-calm) var(--motion-out),
+      content-visibility var(--motion-calm) allow-discrete;
+  }
+
+  /* clipped until it is fully open, so its text is never drawn over what is below */
+  details[open]::details-content {
+    height: auto;
+    overflow: visible;
+    transition:
+      height var(--motion-calm) var(--motion-out),
+      content-visibility var(--motion-calm) allow-discrete,
+      overflow 0s var(--motion-calm) allow-discrete;
+  }
+
+  .shell-main summary::before {
+    transition: transform var(--motion-calm) var(--motion-out);
+  }
+
+  dialog.go-to[open] {
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
+  .account::details-content,
+  .who::details-content {
+    height: auto;
+    overflow: visible;
+    transition: none;
+  }
+
+  /* what just arrived: a new line, a waiting change, a finished step, a problem */
+  .transcript > li,
+  .pending-approval,
+  .pending-notice,
+  .call-alert,
+  .inbox-cards > li {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* the moments that matter (PANT-3612): approved, answering switched on, a call over, setup finished, a talk begun */
+  .just-approved .status svg,
+  [data-answering="on"] > .status[role="status"] svg {
+    animation: motion-draw var(--motion-calm) var(--motion-out) both;
+  }
+
+  .just-approved {
+    animation: motion-lit 600ms ease-out;
+  }
+
+  .state-answering,
+  .takeover,
+  .takeover-who {
+    transition:
+      background-color var(--motion-calm) ease-out,
+      border-color var(--motion-calm) ease-out,
+      color var(--motion-calm) ease-out;
+  }
+
+  .live-title .dot {
+    transition: background-color var(--motion-calm) ease-out;
+  }
+
+  .outcome-card,
+  .confirm-here,
+  .first-ready,
+  .talk-speaker > span:last-child {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  .setup-done .mark-arch {
+    stroke-dasharray: 120;
+    animation: motion-door 480ms var(--motion-out) both;
+  }
+
+  .setup-done :is(.mark-bar, .mark-voice) {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: motion-grow var(--motion-calm) var(--motion-out) 360ms both;
+  }
+
+  .call-cards > * {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) 400ms both;
+  }
+
+  .reading-line i {
+    transition: transform var(--motion-calm) var(--motion-out);
+  }
+
+  dialog::backdrop {
+    animation: motion-fade var(--motion-quick) ease-out;
+  }
+
+  .shortcuts[open] {
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
+  .next-steps [data-done="yes"] .step-mark svg {
+    animation: motion-check var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* a call that is live breathes; an ended one is still */
+  .live-title .dot:not(.ended) {
+    animation: motion-live 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes motion-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes motion-lit {
+  from {
+    background-color: var(--color-raised);
+  }
+}
+
+@keyframes motion-door {
+  from {
+    stroke-dashoffset: 120;
+  }
+}
+
+@keyframes motion-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes motion-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes motion-menu {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes motion-check {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes motion-live {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+}
+
+/* the first five minutes (PANT-3527): a line somebody said and a fact that was found arrive softly */
+@media (prefers-reduced-motion: no-preference) {
+  .first-said li:last-child,
+  .first-facts li {
+    animation: first-arrive var(--motion-calm) var(--motion-out);
+  }
+
+  @keyframes first-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
+/* the mark beside "Cardea is speaking" moves its bars while it speaks */
+@media (prefers-reduced-motion: no-preference) {
+  .talk-speaker[data-state="speaking"] :is(.mark-bar, .mark-voice) {
+    animation: speak-bar 0.9s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .talk-speaker[data-state="speaking"] .mark-voice {
+    animation-delay: -0.45s;
+  }
+
+  .listening[data-hears] :is(.mark-bar, .mark-voice) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  /* connecting, thinking, making: the bars light up one after the other, after a moment, so a quick answer shows none */
+  .talk-speaker[data-state="connecting"] :is(.mark-bar, .mark-voice) {
+    animation: work-bar 0.9s ease-in-out 400ms infinite alternate;
+  }
+
+  .talk-speaker[data-state="connecting"] .mark-voice {
+    animation-delay: 550ms;
+  }
+
+  .talk-speaker[data-state="connecting"] .mark-bar:last-child {
+    animation-delay: 700ms;
+  }
+
+  @keyframes work-bar {
+    from {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes speak-bar {
+    from {
+      transform: scaleY(0.55);
+    }
+  }
+}
+
+/* the remaining motion (PANT-3618): lists close up, setup slides, sheets go back, a count pops. All of it is off
+   for a person who asked for less motion; then a decided row, a sheet and a place simply go. */
+
+/* a row that is leaving takes no press anywhere in its list, so a finger can't land on the row moving up under it */
+.approvals:has(> .leaving) {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* a decided approval folds shut and the rows below move up into its place; CLOSE_MS in app/approvals.tsx */
+  .approval.leaving {
+    overflow: clip;
+    animation: motion-close 240ms var(--motion-out) forwards;
+  }
+
+  /* a sheet goes back down the way it came up, and its backdrop fades with it */
+  .confirm-sheet[data-leaving],
+  .nav-sheet[data-leaving] {
+    animation: motion-sheet-back var(--motion-quick) ease-in forwards;
+  }
+
+  .confirm-sheet[data-leaving]::backdrop,
+  .nav-sheet[data-leaving]::backdrop {
+    animation: motion-leave var(--motion-quick) ease-in forwards;
+  }
+
+  /* "Nothing waits for you" arrives after the last decision instead of standing there */
+  .empty.arrives {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* setup moves forward from the right and back from the left; the step just finished gets its check */
+  .first-slide[data-went="forward"] {
+    animation: motion-slide-forward var(--motion-calm) var(--motion-out) both;
+  }
+
+  .first-slide[data-went="back"] {
+    animation: motion-slide-back var(--motion-calm) var(--motion-out) both;
+  }
+
+  .first-step[data-just-done] svg {
+    animation: motion-check var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* a part link glides to its part; "New lines" arrives and the log glides down to them */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .new-lines {
+    animation: motion-fade var(--motion-quick) ease-out both;
+  }
+
+  /* a count in the menu pops when it goes up, never when it goes down or first loads */
+  .nav-badge.pop,
+  .badge.pop {
+    animation: motion-pop var(--motion-calm) var(--motion-out);
+  }
+}
+
+@keyframes motion-close {
+  to {
+    opacity: 0;
+    height: 0;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    border-width: 0;
+  }
+}
+
+@keyframes motion-sheet-back {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes motion-slide-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes motion-slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes motion-pop {
+  40% {
+    scale: 1.25;
+  }
+}

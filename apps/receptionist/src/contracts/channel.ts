@@ -9,11 +9,34 @@ import type {
   GuardVerdict,
   RealtimeGovernor,
   ThoughtRecord,
+  Turn,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
+
+/**
+ * An assistant being made on the Customize page and not saved yet (PANT-3532): who answers a practice
+ * conversation in place of the stored assistant. Operator text within the caps of a stored one.
+ */
+export interface TriedAssistant {
+  name: string;
+  tone?: string;
+  bio?: string;
+  /** A library character it wears, or none. */
+  character: string | null;
+  voice?: { provider?: string; model?: string; voice?: string; instructions?: string };
+}
+
+/**
+ * What the phone network said about the calling number (STIR/SHAKEN, PANT-3622): `verified` (full
+ * attestation, the only one that makes the caller `carrier_attested`), `not_verified` (a lower or failed
+ * attestation: the number could be spoofed) or `unchecked` (the carrier sent no result, or one Cardea does
+ * not know). Not verified alone never refuses a caller: many honest calls are not verified.
+ */
+export const NUMBER_CHECKS = ['verified', 'not_verified', 'unchecked'] as const;
+export type NumberCheck = (typeof NUMBER_CHECKS)[number];
 
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
@@ -30,6 +53,24 @@ export interface ConversationHost {
      * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
      */
     vouchedBy?: 'terminal';
+    /**
+     * How the phone network checked the calling number (PANT-3622), read by a phone channel from a request
+     * whose signature it checked; absent on every other channel. Shown to the operator only.
+     */
+    numberCheck?: NumberCheck;
+    /**
+     * The name the calling number is listed under (CNAM, PANT-3641), from a signature-checked carrier request on
+     * a number with the lookup on. Outside text for the operator's view only: never proof of who is calling,
+     * never given to the conversation and never said to the caller.
+     */
+    listedName?: string;
+    /**
+     * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
+     * the conversation, never from what anybody says.
+     */
+    intake?: string;
+    /** Answers as this unsaved assistant (PANT-3532); only the operator's own practice talk sets it. */
+    trying?: TriedAssistant;
   }): Promise<LiveConversation>;
 }
 
@@ -63,6 +104,8 @@ export type EndHow =
  * conversation ends from either side.
  */
 export interface LiveConversation {
+  /** The host's actual pick for this call, including mixed roles. */
+  readonly answeringAssistant?: string;
   /** For offline measurements only. Never await background work on a caller's turn. */
   settledThoughts?(): Promise<readonly ThoughtRecord[]>;
   readonly sessionId: string;
@@ -90,9 +133,9 @@ export interface LiveConversation {
   noteInterrupted?(heardText: string): void;
   /**
    * A fixed notice for the model with the next turn only, for example that the call is closing (PANT-3283).
-   * Code's own words, never anything that was said.
+   * Code's own words. Optional outside data travels separately as memory.
    */
-  noteForModel?(notice: string): void;
+  noteForModel?(notice: string, data?: string): void;
   /**
    * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
    * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
@@ -104,6 +147,20 @@ export interface LiveConversation {
    * without an engine behind them.
    */
   noteActivity?(): void;
+  /**
+   * The caller went quiet and these are the words heard so far, while the end of the turn is still being
+   * decided (PANT-3435). Only the model is asked; its answer is used when the final turn has the same
+   * words and dropped otherwise. Nothing is done or said before the turn is final. Absent or off: no-op.
+   */
+  anticipate?(turn: Turn): void;
+  /**
+   * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
+   * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not
+   * waiting. Optional; absent means it never waits.
+   */
+  waitingUntil?(): number | undefined;
+  /** How long a turn may run before a runtime says its wait line; the runtime's own time when absent. */
+  readonly waitLineAfterMs?: number;
   /**
    * The caller's name and reason as the conversation kept them so far (s11-one-phone): untrusted
    * data, spoken in the operator's whisper and nowhere else. Optional; absent means none known.

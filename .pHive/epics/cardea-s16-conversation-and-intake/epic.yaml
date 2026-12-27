@@ -28,6 +28,7 @@ tracks:
     name: Hold a conversation
     stories:
     - s16-host-stance
+    - s16-layered-talk
     - s16-call-tools
     - s16-closing
     - s16-knowledge-ready
@@ -64,6 +65,11 @@ stories:
   title: A meeting the receptionist hosts is a conversation, not note-taking
   complexity: high
   depends_on: []
+- id: s16-layered-talk
+  title: 'Layered conversation: a quick front and a deep thinker behind it, on by default'
+  complexity: high
+  depends_on:
+  - s16-host-stance
 - id: s16-call-tools
   title: In-call tools, listed by what each environment can do
   complexity: high

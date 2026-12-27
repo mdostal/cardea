@@ -2,7 +2,8 @@
 // model of the receptionist's own llm adapter, with the same key and endpoint; `llm.<adapter>/<model>` is a
 // model of another llm adapter of this build, with that adapter's own stored key. No default is guessed:
 // scoring sends the call to a model and costs money, so a person chooses it.
-import type { AdapterDescriptor, LlmAdapter } from '@cardea/conversation';
+import type { LlmAdapter } from '@cardea/conversation';
+import { namedModel } from '../adapters/llm/deep.js';
 import { CallJudgeError, type DroppedMark } from '../calls/judge.js';
 import type { Logger } from '../log/logger.js';
 import { judgeModelOf } from '../settings/schema.js';
@@ -10,6 +11,7 @@ import { readSettings } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { AdapterMechanism } from './main.js';
+import { openNamedModel } from './named-model.js';
 
 export interface CallJudge {
   llm: LlmAdapter;
@@ -19,8 +21,6 @@ export interface CallJudge {
   dropped(callId: string, mark: DroppedMark): void;
   close(): Promise<void>;
 }
-
-const OTHER_ADAPTER = /^(llm\.[a-z0-9-]+)\/(.+)$/;
 
 export async function openCallJudge(
   mechanism: Pick<AdapterMechanism, 'open' | 'registry'>,
@@ -36,21 +36,18 @@ export async function openCallJudge(
   }
   const runtime = mechanism.open(home);
   try {
-    const named = OTHER_ADAPTER.exec(chosen);
     const choice = await runtime.choose(slug, 'llm');
-    const adapterId = named?.[1] ?? choice?.adapterId;
-    const model = named?.[2] ?? chosen;
-    let llm: LlmAdapter | undefined;
-    if (adapterId !== undefined && adapterId === choice?.adapterId) {
-      const resolved = await runtime.resolver.get(slug, 'llm');
-      if (resolved.ok) llm = (resolved.instance as LlmAdapter).withModel?.(model);
-    } else if (adapterId !== undefined) {
-      const descriptor = mechanism.registry.get(adapterId) as AdapterDescriptor<string> | undefined;
-      const settings = descriptor?.capability === 'llm' ? descriptor.settingsSchema.safeParse({ model }) : undefined;
-      if (descriptor !== undefined && settings?.success === true) {
-        llm = (await descriptor.create(await runtime.access.scopeFor(slug, descriptor), settings.data)) as LlmAdapter;
-      }
-    }
+    const named = namedModel(chosen, choice?.adapterId ?? '');
+    const llm = await openNamedModel(
+      { runtime, registry: mechanism.registry },
+      slug,
+      named,
+      async () => {
+        const resolved = await runtime.resolver.get(slug, 'llm');
+        return resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
+      },
+      choice?.adapterId,
+    );
     if (llm === undefined) {
       throw new CallJudgeError(
         `The model that scores the calls of ${slug} (judge.model) cannot be opened. Check it and the receptionist's model with cardea settings show ${slug} and cardea doctor.`,
@@ -58,7 +55,7 @@ export async function openCallJudge(
     }
     return {
       llm,
-      modelId: `${adapterId}/${model}`,
+      modelId: `${named.adapter}/${named.model}`,
       dropped: (callId, mark) =>
         logger?.warn({ receptionist: slug, callId, ...mark }, 'a mark of the call judge had no quote from the call'),
       close: () => runtime.close(),

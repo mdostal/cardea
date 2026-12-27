@@ -12,8 +12,11 @@
 // - A receptionist whose recording question is unanswered takes no session at all.
 import {
   buildModelInput,
+  type EarlyLlmAdapter,
   type LlmAdapter,
+  type LlmRequest,
   type RecordingControl,
+  startsEarly,
   systemNotice,
   type Turn,
   type TurnHandler,
@@ -68,6 +71,23 @@ export interface CallRecorder {
    * Resolves when the carrier no longer has it, also when it was already gone.
    */
   delete?(recordingId: string): Promise<void>;
+  /**
+   * Streams a finished recording from the carrier, nothing copied to disk (s7-recording-playback). A
+   * `range` (one `bytes=` range) is passed on; the answer says whether the carrier honoured it. Absent
+   * when the carrier offers no playback.
+   */
+  fetch?(recordingId: string, opts?: { range?: string; signal?: AbortSignal }): Promise<RecordingAudio>;
+}
+
+/** A recording as the carrier sends it: the audio itself, never written anywhere by Cardea. */
+export interface RecordingAudio {
+  /** 206 when the carrier answered the range asked for, 200 for the whole recording. */
+  status: 200 | 206;
+  contentType: string;
+  contentLength?: number;
+  /** The carrier's `Content-Range` of a 206. */
+  contentRange?: string;
+  body: ReadableStream<Uint8Array>;
 }
 
 export interface RecordingPath {
@@ -274,16 +294,20 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
 
       return {
         mode: sessions.mode(sessionId) ?? decided,
-        llm: (inner) => ({
-          id: inner.id,
-          generate: (req) =>
+        llm: (inner) => {
+          const noticed = <T>(req: LlmRequest<T>): LlmRequest<T> =>
             notice === undefined
-              ? inner.generate(req)
-              : inner.generate({
+              ? req
+              : {
                   ...req,
                   input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(STOP_NOTICES[notice])]),
-                }),
-        }),
+                };
+          const adapter: LlmAdapter = { id: inner.id, generate: (req) => inner.generate(noticed(req)) };
+          // An early call asks what the turn's own call would ask now (PANT-3435).
+          if (!startsEarly(inner)) return adapter;
+          const early: EarlyLlmAdapter = { ...adapter, early: (req, call) => inner.early(noticed(req), call) };
+          return early;
+        },
         handler: (inner) => (turn, signal) => handle(inner, turn, signal),
         openingLine(line) {
           const spoken =

@@ -1,0 +1,21 @@
+id: s11-phone-numbers
+epic: cardea-s11-install-and-launch
+title: "Phone numbers in the main menu: several numbers, and who answers each"
+status: done
+ticket: PANT-3521
+proof:
+- apps/receptionist/test/control/ui/phone-route.test.ts
+- apps/operator-ui/test/screens/phone-numbers.test.tsx
+- docs/phone.md
+description: |
+  A receptionist had at most one number, set up on a page under Settings. Phone numbers in the main menu lists
+  every number of the install, gets another one with the keys of a company that is connected already, and says
+  which receptionist and which of its assistants answer it. Each number has its own public address and stays on
+  the account it was bought with; a move changes only who answers.
+acceptance_criteria:
+- "The menu entry lists every number with label, receptionist, assistant, state, company and last call; Home has a card while there is none (phone-numbers.test.tsx)."
+- "A second number reuses the connected keys, then asks who answers it (phone-numbers.test.tsx, phone-route.test.ts)."
+- "Two numbers on one receptionist work, one moves to another receptionist and calls follow; a team-only receptionist is refused (phone-route.test.ts)."
+- "An install with one number keeps it and its address (phone-route.test.ts)."
+- "Buying is a signed-in person's own step, never over the API or MCP; assign and release there are pending approvals (phone-route.test.ts, approval-surfaces.test.ts)."
+- "Letting a number go says that the phone company keeps charging (phone-numbers.test.tsx)."

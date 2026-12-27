@@ -24,6 +24,8 @@ const DEFAULTS = {
   when_not_ready: 'join',
   few_entries_ok: false,
   greet_arrivals: true,
+  wait_for_people: true,
+  room_picture: 'off',
   hearing: 'captions',
   listen: 'conversation',
   stance: 'auto',
@@ -41,7 +43,23 @@ const DEFAULTS = {
   rejoin_seconds: 30,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
+  cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
+  companion: {
+    room_voice: 'off',
+    ask_about: 'own_line',
+    sit_in: 'switched_on',
+    private_note: 'full_note',
+    notes_per_call: 5,
+    note_gap_seconds: 90,
+    spend_cents: 25,
+    capture_feed: false,
+    phone_calls: false,
+    room_lines_per_call: 2,
+    room_line_gap_minutes: 5,
+    room_pause_seconds: 2,
+  },
 };
+const COMPANION = DEFAULTS.companion;
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
 const CHANGES: readonly (readonly [key: string, value: string, stored: Record<string, unknown>])[] = [
@@ -59,12 +77,16 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.record_audio', 'false', { record_audio: false }],
   ['meetings.say_title', 'false', { say_title: false }],
   ['meetings.greet_arrivals', 'false', { greet_arrivals: false }],
+  ['meetings.wait_for_people', 'false', { wait_for_people: false }],
   ['meetings.say_title', 'true', { say_title: true }],
   ['meetings.when_not_ready', 'hold', { when_not_ready: 'hold' }],
   ['meetings.when_not_ready', 'join', { when_not_ready: 'join' }],
   ['meetings.few_entries_ok', 'true', { few_entries_ok: true }],
   ['meetings.few_entries_ok', 'false', { few_entries_ok: false }],
   ['meetings.greet_arrivals', 'true', { greet_arrivals: true }],
+  ['meetings.wait_for_people', 'true', { wait_for_people: true }],
+  ['meetings.room_picture', 'ask', { room_picture: 'ask' }],
+  ['meetings.room_picture', 'off', { room_picture: 'off' }],
   ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
   ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
@@ -74,6 +96,7 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],
   ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
   // Which fixed rules a meeting runs under (D41, PANT-2716).
+  ['meetings.tools', 'remove_person=off', { tools: 'remove_person=off' }],
   ['meetings.stance', 'screen', { stance: 'screen' }],
   ['meetings.stance', 'host', { stance: 'host' }],
   ['meetings.stance', 'meeting', { stance: 'meeting' }],
@@ -154,6 +177,51 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
     'false',
     { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } },
   ],
+  // The internal assistant sitting in (s18-sit-in): what it says and who gets what it hears.
+  [
+    'meetings.companion.announcement',
+    'Bo is here as an AI assistant, only listening.',
+    { companion: { ...COMPANION, announcement: 'Bo is here as an AI assistant, only listening.' } },
+  ],
+  ['meetings.companion.announcement', 'default', { companion: COMPANION }],
+  [
+    'meetings.companion.not_person_line',
+    'No, I am an AI assistant.',
+    { companion: { ...COMPANION, not_person_line: 'No, I am an AI assistant.' } },
+  ],
+  ['meetings.companion.not_person_line', 'default', { companion: COMPANION }],
+  ['meetings.companion.room_voice', 'ask', { companion: { ...COMPANION, room_voice: 'ask' } }],
+  ['meetings.companion.room_voice', 'off', { companion: COMPANION }],
+  ['meetings.companion.room_voice', 'auto', { companion: { ...COMPANION, room_voice: 'auto' } }],
+  ['meetings.companion.room_voice', 'off', { companion: COMPANION }],
+  ['meetings.companion.room_lines_per_call', '4', { companion: { ...COMPANION, room_lines_per_call: 4 } }],
+  ['meetings.companion.room_lines_per_call', '2', { companion: COMPANION }],
+  ['meetings.companion.room_line_gap_minutes', '2', { companion: { ...COMPANION, room_line_gap_minutes: 2 } }],
+  ['meetings.companion.room_line_gap_minutes', '5', { companion: COMPANION }],
+  ['meetings.companion.room_pause_seconds', '1', { companion: { ...COMPANION, room_pause_seconds: 1 } }],
+  ['meetings.companion.room_pause_seconds', '2', { companion: COMPANION }],
+  ['meetings.companion.ask_about', 'word_for_word', { companion: { ...COMPANION, ask_about: 'word_for_word' } }],
+  ['meetings.companion.ask_about', 'own_line', { companion: COMPANION }],
+  ['meetings.companion.sit_in', 'every_attended', { companion: { ...COMPANION, sit_in: 'every_attended' } }],
+  ['meetings.companion.sit_in', 'switched_on', { companion: COMPANION }],
+  ['meetings.companion.private_note', 'link_only', { companion: { ...COMPANION, private_note: 'link_only' } }],
+  ['meetings.companion.private_note', 'full_note', { companion: COMPANION }],
+  ['meetings.companion.notes_per_call', '0', { companion: { ...COMPANION, notes_per_call: 0 } }],
+  ['meetings.companion.notes_per_call', '5', { companion: COMPANION }],
+  ['meetings.companion.note_gap_seconds', '600', { companion: { ...COMPANION, note_gap_seconds: 600 } }],
+  ['meetings.companion.note_gap_seconds', '90', { companion: COMPANION }],
+  ['meetings.companion.spend_cents', '200', { companion: { ...COMPANION, spend_cents: 200 } }],
+  ['meetings.companion.spend_cents', '25', { companion: COMPANION }],
+  ['meetings.companion.capture_feed', 'true', { companion: { ...COMPANION, capture_feed: true } }],
+  ['meetings.companion.capture_feed', 'false', { companion: COMPANION }],
+  ['meetings.companion.phone_calls', 'true', { companion: { ...COMPANION, phone_calls: true } }],
+  ['meetings.companion.phone_calls', 'false', { companion: COMPANION }],
+  ['meetings.companion.role_max_notes', '2', { companion: { ...COMPANION, role_max_notes: 2 } }],
+  ['meetings.companion.role_max_notes', 'default', { companion: COMPANION }],
+  ['meetings.companion.role_gap_seconds', '30', { companion: { ...COMPANION, role_gap_seconds: 30 } }],
+  ['meetings.companion.role_gap_seconds', 'default', { companion: COMPANION }],
+  ['meetings.companion.role_spend_cents', '5', { companion: { ...COMPANION, role_spend_cents: 5 } }],
+  ['meetings.companion.role_spend_cents', 'default', { companion: COMPANION }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {
@@ -241,5 +309,6 @@ describe('J3.33 settings: the protected meeting keys', () => {
       from_value: 'own',
       to_value: 'US,GB',
     });
-  });
+    // Some fifty changes, each through its own prompt.
+  }, 300_000);
 });

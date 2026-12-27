@@ -3,8 +3,9 @@
 // the call arrive only in the envelope's `untrusted` part and are drawn only through `UntrustedText`,
 // each in its own labelled block. "Mark read" calls `messages.mark_read`; the navigation badge
 // follows the unread count. Reading messages needs `read_sensitive`; without it the screen says so.
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'wouter';
+// `/messages/:id` marks that message and scrolls to it: a message push lands here (s12-push).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import { OperationError } from '../api/client';
 import { type MessageRecord, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
@@ -12,17 +13,16 @@ import { useUnread } from '../app/unread';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
-import { shortId } from '../live/text';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, WITHHELD, when } from '../records/text';
 import { SUMMARY_LABEL } from './CallDetail';
 
 /** The caller fields, in the order they are shown, with the label of each block. */
 export const FIELDS = [
-  ['caller_name', 'Name, caller, untrusted data'],
-  ['callback_number', 'Call back, caller, untrusted data'],
-  ['reason', 'Reason, caller, untrusted data'],
-  ['note', 'Note, caller, untrusted data'],
+  ['caller_name', 'Name'],
+  ['callback_number', 'Call back'],
+  ['reason', 'Reason'],
+  ['note', 'Note'],
 ] as const;
 
 interface Item {
@@ -52,17 +52,28 @@ function MessageCard({
   untrusted,
   onRead,
   busy,
+  selected,
 }: {
   item: Item;
   untrusted: Untrusted;
   onRead: (id: string) => void;
   busy: boolean;
+  selected: boolean;
 }) {
   const { message, index } = item;
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selected) card.current?.scrollIntoView?.({ block: 'center' });
+  }, [selected]);
   const text = (field: string) => untrustedAt(untrusted, `messages[${index}].${field}`);
   const summary = text('summary');
   return (
-    <li className={message.read ? 'message read' : 'message unread'} data-message={message.id}>
+    <li
+      ref={card}
+      className={`${message.read ? 'message read' : 'message unread'}${selected ? ' selected' : ''}`}
+      data-message={message.id}
+      aria-current={selected ? 'true' : undefined}
+    >
       <p className="message-h">
         {message.read ? null : (
           <>
@@ -71,40 +82,43 @@ function MessageCard({
           </>
         )}
         <time dateTime={message.created_at}>{when(message.created_at)}</time>
-        {message.call_id ? (
-          <span className="small muted">
-            {' '}
-            from <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>call {shortId(message.call_id)}</Link>
-          </span>
-        ) : null}
       </p>
       <div className="message-fields">
-        {FIELDS.map(([field, label]) => {
-          const value = text(field);
-          return value ? (
-            <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
-          ) : null;
-        })}
+        <UntrustedCard>
+          {FIELDS.map(([field, label]) => {
+            const value = text(field);
+            return value ? (
+              <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
+            ) : null;
+          })}
+        </UntrustedCard>
       </div>
       {summary ? (
         <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
       ) : null}
-      {message.read ? null : (
-        <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
-          Mark read
-        </Button>
-      )}
+      <div className="actions">
+        {message.read ? null : (
+          <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
+            Mark read
+          </Button>
+        )}
+        {message.call_id ? (
+          <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>Open the conversation</Link>
+        ) : null}
+      </div>
     </li>
   );
 }
 
 export function Messages() {
+  const { id } = useParams<{ id?: string }>();
   const { client } = useServices();
   const { slug } = useSelection();
   const unread = useUnread();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [failedRead, setFailedRead] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
     setLoaded({ kind: 'loading' });
@@ -134,13 +148,13 @@ export function Messages() {
   }, [count, set]);
   const ordered = useMemo(() => (items ? inboxOrder(items) : []), [items]);
 
-  async function markRead(id: string) {
-    if (!slug) return;
+  async function markRead(id: string): Promise<boolean> {
+    if (!slug) return false;
     setBusy(id);
     setFailedRead(false);
     try {
       const result = await client.call('messages.mark_read', { slug, id });
-      if (result.kind !== 'done') return;
+      if (result.kind !== 'done') return false;
       const readAt = result.data.read_at;
       setLoaded((current) =>
         current.kind === 'messages'
@@ -152,11 +166,22 @@ export function Messages() {
             }
           : current,
       );
+      return true;
     } catch {
       setFailedRead(true);
+      return false;
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Marks every unread message, one after the other; it stops at the first that fails. */
+  async function markAllRead() {
+    setMarkingAll(true);
+    for (const item of ordered) {
+      if (!item.message.read && !(await markRead(item.message.id))) break;
+    }
+    setMarkingAll(false);
   }
 
   return (
@@ -172,8 +197,17 @@ export function Messages() {
       </h1>
       {loaded.kind === 'withheld' ? <p className="withheld">{WITHHELD}</p> : null}
       {loaded.kind === 'failed' ? <StatusLine tone="warn">Messages unavailable</StatusLine> : null}
-      {failedRead ? <StatusLine tone="warn">Not marked read; try again.</StatusLine> : null}
-      {items && items.length === 0 ? <EmptyState title="No messages">No message has been taken yet.</EmptyState> : null}
+      {failedRead ? <StatusLine tone="warn">That message could not be marked read. Try again.</StatusLine> : null}
+      {count && count > 1 ? (
+        <Button variant="secondary" disabled={markingAll} onClick={() => void markAllRead()}>
+          Mark all read
+        </Button>
+      ) : null}
+      {items && items.length === 0 ? (
+        <EmptyState title="No messages">
+          <Link href="/talk">Try leaving a message</Link> to see it here.
+        </EmptyState>
+      ) : null}
       {loaded.kind === 'messages' && ordered.length > 0 ? (
         <ul className="messages" aria-label="Messages">
           {ordered.map((item) => (
@@ -182,7 +216,8 @@ export function Messages() {
               item={item}
               untrusted={loaded.untrusted}
               onRead={markRead}
-              busy={busy === item.message.id}
+              busy={markingAll || busy === item.message.id}
+              selected={item.message.id === id}
             />
           ))}
         </ul>

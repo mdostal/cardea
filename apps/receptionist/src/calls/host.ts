@@ -191,6 +191,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         ...(engine.factKeys ? { factKeys: engine.factKeys } : {}),
         ...(engine.acceptFact ? { acceptFact: engine.acceptFact } : {}),
         ...(engine.askBeforeForward ? { askBeforeForward: engine.askBeforeForward } : {}),
+        ...(engine.askBeforeMessage ? { askBeforeMessage: engine.askBeforeMessage } : {}),
         ...(engine.progressNotice ? { progressNotice: engine.progressNotice } : {}),
         ...(realtime.checkReply ? { checkReply: realtime.checkReply } : {}),
         ...(realtime.noteSaid ? { noteSaid: realtime.noteSaid } : {}),
@@ -265,6 +266,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         facts: () => conversation.state().facts,
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
+        anticipate: (turn: Turn) => conversation.anticipate(turn),
         hold: (held: boolean) => conversation.hold(held),
         endsAt: () => endsAt,
         noteExchange: (line: ExchangedLine) => {

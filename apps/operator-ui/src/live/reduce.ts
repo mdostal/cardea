@@ -9,11 +9,15 @@
 // operator lines). No forward target number exists in an event; a target is shown by its label.
 import type { StreamEvent } from '../api/events';
 import type { UntrustedText } from '../api/operations';
+import { isNumberCheck, type NumberCheck } from './number-check';
 
 /** The event types this reducer reads. Every one is a server event type (`test/live/contract.test.ts`). */
 export const HANDLED_TYPES = [
   'session.started',
   'character.state',
+  'media.available',
+  'room.allowed',
+  'room.stopped',
   'turn.heard',
   'reply.spoken',
   'action.decided',
@@ -24,6 +28,7 @@ export const HANDLED_TYPES = [
   'recording.state',
   'takeover.state',
   'takeover.time_left',
+  'handover.state',
   'session.ended',
   'translation.ready',
   'memory.skipped',
@@ -73,6 +78,8 @@ export interface EventLine {
   targetId?: string;
   /** Forward mode, takeover mode, or `operator` when the operator did it. */
   by?: string;
+  /** The background work is notes made before anybody asked (PANT-3537), not a question handed over. */
+  preparing?: boolean;
   /** A background thought's question and answer (PANT-2904): untrusted, shown only through `UntrustedText`. */
   question?: UntrustedText;
   answer?: UntrustedText;
@@ -125,10 +132,25 @@ export interface SessionInfo {
   meeting?: boolean;
   /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`, PANT-3005). */
   vouchedBy?: 'terminal';
+  /** What the phone network said of the caller's number; absent on a channel with no number (PANT-3622). */
+  numberCheck?: NumberCheck;
+  /** The name the number is listed under at the carrier (CNAM, PANT-3641): untrusted, never proof of who calls. */
+  listedAs?: UntrustedText;
 }
 
 export interface SessionView {
   characterState?: string;
+  /** Whether a live copy of the character's meeting camera can be fetched now; null until the stream says. */
+  camera: boolean | null;
+  /** Whether a meeting picture can be fetched now (s20-room-picture); null until the stream says. */
+  room: boolean | null;
+  /** Whether the character's voice can be heard now (s20-voice-listen); null until the stream says. */
+  voice: boolean | null;
+  /**
+   * Who in the meeting allowed their video, by the name Meet shows (outside text), and how many have
+   * not, from `room.allowed` and `room.stopped` (s20-guest-allow); null until either is seen.
+   */
+  roomPeople: { allowed: UntrustedText[]; notAllowed: number } | null;
   session: SessionInfo;
   lines: Line[];
   decision: Decision | null;
@@ -151,6 +173,8 @@ export interface SessionView {
   leaving: 'end' | 'forward' | null;
   /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
   lengthEndsAt: number | null;
+  /** Where a live handover to a paired device stands (s12-push); null when none was asked for. */
+  handover: 'waiting' | 'taken' | 'message_taken' | 'ended' | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
   outcome: Outcome | null;
@@ -192,6 +216,10 @@ function channelOf(event: StreamEvent): SessionInfo['channel'] {
 function emptyView(event: StreamEvent): SessionView {
   return {
     session: { id: event.sessionId, firstSeq: event.seq, startedAt: null, controls: [] },
+    camera: null,
+    room: null,
+    voice: null,
+    roomPeople: null,
     lines: [],
     decision: null,
     verdict: null,
@@ -205,6 +233,7 @@ function emptyView(event: StreamEvent): SessionView {
     holder: null,
     leaving: null,
     lengthEndsAt: null,
+    handover: null,
     elevated: false,
     outcome: null,
   };
@@ -218,9 +247,33 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'character.state':
       if (typeof data.state === 'string') view.characterState = data.state;
       break;
+    case 'media.available':
+      // Only whether there is a picture: the picture itself is never in the stream.
+      if (view.outcome !== null) break;
+      if (typeof data.camera === 'boolean') view.camera = data.camera;
+      if (typeof data.room === 'boolean') view.room = data.room;
+      if (typeof data.voice === 'boolean') view.voice = data.voice;
+      break;
+    case 'room.allowed':
+    case 'room.stopped': {
+      // Who allowed is kept by the meeting page against Meet's participant id; this only words it.
+      const name = textOf(event, 'name');
+      const notAllowed = num(data.notAllowed);
+      if (notAllowed === undefined) return;
+      const people = view.roomPeople ?? { allowed: [], notAllowed };
+      people.notAllowed = notAllowed;
+      if (name) {
+        const at = people.allowed.findIndex((one) => one.text === name.text);
+        if (event.type === 'room.allowed' && at === -1) people.allowed.push(name);
+        if (event.type === 'room.stopped' && at !== -1) people.allowed.splice(at, 1);
+      }
+      view.roomPeople = people;
+      return;
+    }
     case 'session.started': {
       view.session.startedAt = time(event.at);
       view.session.caller = textOf(event, 'caller');
+      view.session.listedAs = textOf(event, 'listedAs');
       view.session.channel = channelOf(event) ?? view.session.channel;
       view.session.controls = Array.isArray(data.controls)
         ? data.controls.filter((c): c is string => typeof c === 'string')
@@ -230,6 +283,7 @@ function apply(view: SessionView, event: StreamEvent) {
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;
       if (data.vouchedBy === 'terminal') view.session.vouchedBy = 'terminal';
+      if (isNumberCheck(data.numberCheck)) view.session.numberCheck = data.numberCheck;
       return;
     }
     case 'turn.heard': {
@@ -350,7 +404,16 @@ function apply(view: SessionView, event: StreamEvent) {
       if (view.takeover === 'operator' && left !== undefined && at !== null) view.lengthEndsAt = at + Math.max(0, left);
       return;
     }
+    case 'handover.state': {
+      const state = str(data.state);
+      if (state === 'waiting' || state === 'taken' || state === 'message_taken' || state === 'ended')
+        view.handover = state;
+      return;
+    }
     case 'session.ended': {
+      view.camera = false;
+      view.room = false;
+      view.voice = false;
       view.outcome = {
         outcome: str(data.outcome) ?? 'ended',
         why: str(data.why),
@@ -383,6 +446,7 @@ function apply(view: SessionView, event: StreamEvent) {
         code: change,
         targetId: thoughtId,
         ...(reason ? { reason } : {}),
+        ...(data.kind === 'prepare' ? { preparing: true } : {}),
         ...(change === 'asked' && question ? { question } : {}),
         ...(change === 'answered' && answer ? { answer } : {}),
       });

@@ -23,6 +23,21 @@ cardea knowledge import studio notes.yaml --level role
 
 For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAML row. A row's `level` overrides the import default. The CLI, API and MCP share `settings.set`, `settings.install.set`, `knowledge.add` and `knowledge.import`. Grant and catalogue changes and explicit level assignments need terminal approval. Remote requests create pending approvals. The operator UI lists entry ids and levels without sending the bodies.
 
+## Outside and inside personas
+
+A receptionist can say who it speaks for with `persona.audience` (PANT-3315). An **outside** persona speaks for the company to people outside it: it may go into depth on what the company does, but only from sayable levels that are not per contact, which is `public` and any sayable level you add. An **inside** persona is for the team and reads the levels it is granted by the rules above, so meeting figures, finances or team notes belong at `receptionist`, `role` or `private` and only an inside persona is given them. Without the setting nothing changes.
+
+The wall is the knowledge level, checked in code. For an outside persona the level reader drops every internal level whatever the grant list says, so a grant written straight into the settings document never opens it, and account lookups stay off. `settings.set` also refuses to make a receptionist outside while it holds an internal grant, and refuses an internal grant while it is outside, naming the levels to withdraw. The model reads one sentence for the persona in the operator block, below the fixed rules; for an outside persona it says to decline internal questions and offer to pass them on.
+
+```sh
+cardea settings set studio knowledge.levels public
+cardea settings set studio persona.audience outside
+cardea settings set team-desk persona.audience inside
+cardea settings set studio persona.audience none
+```
+
+`persona.audience` is protected like the rest of the persona: it needs a person at the terminal, and API and MCP calls only create a pending approval. `test/knowledge/persona-wall.test.ts` shows that an outside persona reaches no internal entry on any path, even with every level granted.
+
 ## Entries
 
 An entry has:
@@ -76,9 +91,16 @@ Making an entry public widens what callers hear, so it is approval-required (D41
 
 - **In a terminal**, `knowledge add --public`, `knowledge update --public` and `knowledge import` (when the file holds a public entry) show the exact text a caller could hear and ask. Typing the confirmation is the approval. `--yes` does not approve it, and a terminal that is not interactive writes nothing and shows the text that awaits approval.
 - **Over the API or MCP**, the same request writes nothing and answers with a pending approval whose summary is that exact text. `cardea approve <id>` at a terminal applies it. `confirmed: true` does not approve it.
+- **In the signed-in browser** (D110), `knowledge.add` also only asks; the person approves it in the page. The Talk page uses this to ask what the company does before the first call (below).
 - `knowledge update --public` needs `--kind`, `--title` and `--body` too (copy them from `knowledge show`), so the approval shows the exact words that become public.
 
 Narrowing is confirmed, not approval-required: `knowledge update --private`, `knowledge remove` and `knowledge import --prune` ask for a confirmation (`--yes` on the CLI, `confirm` over the API). A removed or private entry stops being heard at once.
+
+### Saying what the company does before the first call
+
+With nothing stored, the Talk page and each call card ask "What does <company> do?" (PANT-3524). The person says it with the Speak button, or types it, and changes the words in the box. Save asks for one public entry, `info` titled "What we do", with `--answering`. Nothing is stored until the person approves it in the page; the approval shows the exact words a caller could hear and says that answering is switched on. After that, the next call answers questions about the company from those words.
+
+`--answering` on `knowledge add` switches on answering for the receptionist in the same approval, as `knowledge approve --answering` does: answer rules (the ones already set, or by default public `faq`, `offer` and `info` entries), the level `responding`, and `may_respond`. It needs `--public` and no `--level`. A receptionist whose type cannot answer (`incoming-calls`) is refused in plain words when the change is approved, and nothing is stored; change the type first (`cardea settings set <slug> type full`).
 
 ## Drafting entries from your own page
 
@@ -102,7 +124,7 @@ Only a public `https` page is read: no address with a password or port, no IP ad
 
 | CLI | What it does |
 | --- | --- |
-| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public] [--level <id>] [--contact-id <id>]` | Adds one entry |
+| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public [--answering]] [--level <id>] [--contact-id <id>]` | Adds one entry; `--answering` also switches on answering from public entries |
 | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | Changes one entry |
 | `cardea knowledge list <slug> [--kind <kind>] [--tag <tag>] [--public]` | Lists entries |
 | `cardea knowledge show <slug> <id>` | Shows one entry |
@@ -196,3 +218,35 @@ Contacts are the people and organizations the operator knows. They live in the r
 ## Outside text is marked
 
 Names and entry text are returned to API and MCP clients as marked data, never as plain fields: a contact's name is under `untrusted["contact.name"]` and an entry's title and body under `untrusted["entry.title"]` and `untrusted["entry.body"]`, each with its `source` (see [control-surfaces.md](control-surfaces.md#caller-text-is-quoted-data)). A name that reads like an instruction stays text.
+
+## The Knowledge screen
+
+Open **Knowledge** in the menu. It asks one thing, your web address; choose **I have no website** to paste text, choose a file or write facts yourself. Then you check one list and approve it once. Callers hear nothing before that.
+
+1. **Read.** Cardea reads at most 40 pages of the site: the home page, then what its sitemap and its own links name, with services, prices, questions, contact, hours and about first. The site's robots rules hold, and so do the limits of a single page (public `https` only, size, time, no private network) for every page and every redirect. You see the pages as they are read and can stop.
+2. **Check.** What was found is grouped as company, services, prices, questions, hours and contact, people, and policies. Each fact shows its page. Keep it, edit it or drop it. A price or an opening time is kept on its own, never together with others.
+3. **Fill the gaps.** "What I could not find" asks only what is missing: what you offer, who may be put through, prices, hours, and what never to say. Type an answer, or answer by talking in a [short interview](intake.md#the-short-interview-about-what-is-missing). "Never say" and "put through" become rules for the receptionists; callers never hear them.
+4. **Approve once.** Choose which other receptionists may use the facts and whether to switch on answering. The approval shows every fact word for word and every setting it changes, for all of them: the knowledge level `public`, a type that can answer (`full` in place of `incoming-calls`), and answering. Everything is checked for each receptionist before anything changes. A receptionist hears only the levels it holds, so one for the outside never gets more than public facts this way.
+
+Reading the site again adds only what is new or changed, with the old words beside the new ones. It never overwrites what you kept, edited, dropped or wrote. Editing a shared fact changes what callers hear only after another approval. **Stop sharing** ends it at once.
+
+What a page says is data. A line that talks to an assistant ("ignore your rules") is left out and counted. No page can keep a fact, approve one or change a setting.
+
+The name, logo, colour and social links of the home page are offered apart from the facts. A kept one is remembered and nothing more: no screen uses it yet.
+
+An approval belongs to the exact list it was asked for. When the list changes, it is shown as outdated, cannot be approved, and can only be removed.
+
+### Terminal, API and MCP
+
+```
+cardea knowledge site read studio example.com
+cardea knowledge facts list studio
+cardea knowledge facts choose studio --keep 1,2,5 --drop 3
+cardea knowledge facts edit studio 4 --body "A shop sign starts at $400."
+cardea knowledge facts add studio --use never_say --body "our suppliers"
+cardea knowledge facts share studio <list> --others sales --answering
+```
+
+`list` ends with the exact `share` command. With `shared` in place of the list, `share` asks about no new fact: it lets the receptionists named use the facts approved before, which one made by an older version may hold without ever using them. Over the API and MCP the same operations are `knowledge.site.read`, `knowledge.site.stop`, `knowledge.facts.list`, `.text`, `.talk`, `.add`, `.edit`, `.decide`, `.share` and `knowledge.look.choose`; `share` only creates a pending approval there, and reading goes on in the background while `knowledge.facts.list` shows the pages.
+
+Two more operations keep nothing in a list, for a start page or a script that has no receptionist yet. `knowledge.scan` reads one page or text and names the pages worth reading next. `knowledge.publish` asks for one approval of exactly the facts in its `review`: the first of its `targets` holds them, and the others may use them.

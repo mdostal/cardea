@@ -11,6 +11,12 @@ import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
+import { confirmation } from '../meetings/call-tools.js';
+import { replyText } from '../meetings/companion/replies.js';
+import { companionOf, createMeetingCompanionStore, isCompanionRoom } from '../meetings/companion/store.js';
+import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
+import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
+import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
@@ -23,6 +29,11 @@ import {
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import {
+  CompanionReplyAnswerSchema,
+  CompanionRoomLineAnswerSchema,
+} from '../operations/ops/meetings-companion-replies.js';
+import { CoverReplyAnswerSchema, CoverSayAnswerSchema } from '../operations/ops/meetings-cover.js';
 import { SyncAnswerSchema } from '../operations/ops/meetings-sync.js';
 import type {
   ChangeBy,
@@ -343,13 +354,32 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       if (live !== undefined) return live.join(slug, wanted, by);
       // The service asks for the confirmation the operator gave here, in the same words.
       const confirm = handJoinConfirmation(slug, wanted.way);
-      return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
+      return forwarded(home, 'meetings.join', {
+        slug,
+        way_in: wanted.text,
+        ...(wanted.intake === undefined ? {} : { intake: wanted.intake }),
+        confirm,
+      });
     },
 
+    async tool(home, slug, input, by) {
+      const live = liveOf(home);
+      if (live) return live.tool?.(slug, input, by) ?? 'unavailable';
+      const answer = await asked(home, 'meetings.tool', { slug, ...input, confirm: confirmation(slug, input) });
+      if (answer.ok)
+        for (const result of ['removed', 'warned', 'ended', 'cleared'] as const)
+          if (answer.data.result === result) return result;
+      return 'unavailable';
+    },
     async admit(home, slug, decision, by) {
       const live = liveOf(home);
       if (live) return live.admit(slug, decision, by);
       return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
+    },
+    async here(home, slug, id, by) {
+      const live = liveOf(home);
+      if (live) return live.here?.(slug, id, by) ?? UNKNOWN_ANSWER;
+      return forwarded(home, 'meetings.here', { slug, id });
     },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
@@ -379,6 +409,122 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       }
     },
 
+    async companion(home, slug, { id, companion, series = false }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting can have the internal assistant; this one is ${meeting.state}.`,
+            );
+          }
+          // Where a room line may go is one meeting's choice (s18-speak-up); a series is switched on or off only.
+          if (series && isCompanionRoom(companion)) {
+            throw new MeetingRefusal('Where a room line may go is set for one meeting, not for a series.');
+          }
+          const settings = meetingsOf((await readSettings(store)).document).companion;
+          return store.transaction(async (tx) => {
+            const companions = createMeetingCompanionStore(tx, now);
+            const before = await companionOf(companions, meeting, settings);
+            const own = await companions.get(id);
+            const onSeries = await companions.series(meeting.eventUid);
+            const unchanged = series
+              ? own === undefined && onSeries === (companion === 'on')
+              : isCompanionRoom(companion)
+                ? own === 'on' && (await companions.room(id)) === companion
+                : own === companion;
+            if (unchanged) return { ok: true as const, id, ...before, changed: false };
+            if (series) {
+              await companions.setSeries(meeting.eventUid, companion === 'on');
+              await companions.set(id, undefined);
+            } else if (isCompanionRoom(companion)) await companions.setRoom(id, companion);
+            else await companions.set(id, companion);
+            await auditMeeting(
+              tx,
+              store.receptionistId,
+              series ? `companion_series_${companion === 'on' ? 'on' : 'off'}` : `companion_${companion}`,
+              id,
+              by,
+            );
+            return { ok: true as const, id, ...(await companionOf(companions, meeting, settings)), changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async companionStatus(home, slug, { id }) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          const settings = meetingsOf((await readSettings(store)).document).companion;
+          const effective = await companionOf(createMeetingCompanionStore(store, now), meeting, settings);
+          return { ok: true as const, id, ...effective };
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async cover(home, slug, { id, mode, after_minutes }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting has a cover setting; this one is ${meeting.state}.`,
+            );
+          }
+          const role = meetingsOf((await readSettings(store)).document).cover;
+          return store.transaction(async (tx) => {
+            const covers = createMeetingCoverStore(tx, now);
+            const was = await covers.get(id);
+            const next: MeetingCoverOverride = { ...was };
+            if (mode === 'unset') delete next.mode;
+            else if (mode !== undefined) next.mode = mode;
+            if (after_minutes === 'unset') delete next.after_minutes;
+            else if (after_minutes !== undefined) next.after_minutes = after_minutes;
+            const refused = coverRefusal(role, next);
+            if (refused !== undefined) throw new MeetingRefusal(refused);
+            const cover = { id, ...effectiveCover(role, next) };
+            if (next.mode === was.mode && next.after_minutes === was.after_minutes) {
+              return { ok: true as const, cover, changed: false };
+            }
+            await covers.set(id, next);
+            await auditMeeting(
+              tx,
+              store.receptionistId,
+              mode === undefined ? 'cover_minutes' : `cover_${mode}`,
+              id,
+              by,
+            );
+            return { ok: true as const, cover, changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async coverStatus(home, slug, { id }) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const role = meetingsOf((await readSettings(store)).document).cover;
+          if (id === undefined) return { ok: true as const, cover: effectiveCover(role, {}) };
+          await found(createMeetingStore(store, now), slug, id);
+          const override = await createMeetingCoverStore(store, now).get(id);
+          return { ok: true as const, cover: { id, ...effectiveCover(role, override) } };
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
     async intro(home, slug, meeting, by) {
       const live = liveOf(home);
       if (live !== undefined) return live.intro(slug, meeting, by);
@@ -387,6 +533,91 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const { id, posted } = answer.data;
       if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
       return { ok: true, id, posted };
+    },
+
+    async companionReply(home, slug, meeting, by) {
+      const { id, ...reply } = meeting;
+      const live = liveOf(home);
+      if (live !== undefined) return live.companionReply(slug, { id, text: replyText(reply) }, by);
+      const answer =
+        reply.reply === 'ask_about'
+          ? await asked(home, 'meetings.companion.reply.ask', { slug, id, topic: reply.topic })
+          : reply.reply === 'say'
+            ? await asked(home, 'meetings.companion.reply.say', { slug, id, line: reply.line })
+            : await asked(home, 'meetings.companion.reply', { slug, id, reply: reply.reply });
+      if (!answer.ok) return answer;
+      const read = CompanionReplyAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      const { notes_per_call: notesPerCall, gap_seconds: gapSeconds, ...rest } = read.data;
+      return {
+        ok: true,
+        ...rest,
+        ...(notesPerCall === undefined ? {} : { notesPerCall }),
+        ...(gapSeconds === undefined ? {} : { gapSeconds }),
+      };
+    },
+
+    async companionRoomLineApprove(home, slug, line, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.companionRoomLineApprove(slug, line, by);
+      const answer = await asked(home, 'meetings.companion.room_line.approve', {
+        slug,
+        id: line.id,
+        line_id: line.lineId,
+      });
+      if (!answer.ok) return answer;
+      const read = CompanionRoomLineAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      return { ok: true, id: read.data.id, lineId: read.data.line_id };
+    },
+
+    async coverReply(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.coverReply(slug, meeting, by);
+      const answer = await asked(home, 'meetings.cover.reply', { slug, id: meeting.id, answer: meeting.answer });
+      if (!answer.ok) return answer;
+      const read = CoverReplyAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      const { id, phase, starts_at: startsAt, waits_left: waitsLeft } = read.data;
+      return { ok: true, id, phase, startsAtMs: Date.parse(startsAt), waitsLeft };
+    },
+
+    async coverSay(home, slug, { id, say }, by) {
+      const live = liveOf(home);
+      if (live === undefined) {
+        // The running service holds the meeting's ask: it stores the word and tells the ask at once.
+        const answer = await askService(home, 'meetings.cover.say', { slug, id, say }, SERVICE_ANSWER_MS).catch(
+          () => 'silent' as const,
+        );
+        if (answer === 'silent') {
+          return { ok: false, reason: 'The running Cardea service did not answer; run cardea meetings list to see.' };
+        }
+        if (answer !== undefined) {
+          if (!answer.ok) return answer;
+          const read = CoverSayAnswerSchema.safeParse(answer.data);
+          if (!read.success) return UNKNOWN_ANSWER;
+          return { ok: true, ...read.data };
+        }
+        // No service runs: the word waits in the receptionist's file for the meeting it names.
+      }
+      try {
+        await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting can be told late or wait; this one is ${meeting.state}.`,
+            );
+          }
+          await store.transaction(async (tx) => {
+            await createMeetingCoverSayStore(tx, now).set(id, say);
+            await auditMeeting(tx, store.receptionistId, `cover_say_${say}`, id, by);
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+      return { ok: true, id, say, running: live?.coverSay(slug, id, say) ?? false };
     },
 
     async sync(home, slug) {

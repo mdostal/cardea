@@ -9,8 +9,18 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain' | 'companion_note' | 'carrier';
   truncated: boolean;
+}
+
+/** How an assistant's face is drawn (PANT-3429). */
+export type FaceChoice = 'picture' | '2d' | '3d';
+
+/** Whether the worn character has the files for a face; `reason` says what is missing. */
+export interface FaceOption {
+  face: FaceChoice;
+  available: boolean;
+  reason: string | null;
 }
 
 /** Outside text, keyed by the JSON path of the output field it belongs to (the F6b envelope). */
@@ -31,7 +41,90 @@ export interface TryChange {
 
 export interface ReceptionistSummary {
   slug: string;
-  level: string;
+  /** The business or person it answers for, as the operator typed it. */
+  brand?: string;
+  /** What the operator calls it (PANT-3519), in `untrusted`: their own name for it, or who answers and what it does. */
+  name?: string;
+  /** True when the operator gave the name. */
+  named?: boolean;
+  level?: string;
+}
+
+/** One setup interview as `intake.list` returns it (S16). */
+export interface IntakeHead {
+  name: string;
+  state: 'open' | 'finished';
+  started_at: string;
+  updated_at: string;
+  sessions: number;
+  receptionists: number;
+}
+
+/** One answer on a card; the value and quote are in `untrusted`. `assumed`: nobody said it. */
+export interface IntakeAnswer {
+  item: string;
+  state: 'known' | 'assumed';
+}
+
+/** One receptionist card of `intake.review` (S16-10). Label, brand and blurb are in `untrusted`. */
+export interface IntakeCard {
+  id: string;
+  slug: string;
+  type: string;
+  sound: string | null;
+  booking: 'off' | 'hold' | 'book';
+  levels: string[];
+  audience: 'outside' | 'inside' | null;
+  answering: boolean;
+  recording: boolean;
+  memory: string;
+  /** How many things callers may hear; each title and body is in `untrusted`. */
+  facts: Record<string, never>[];
+  /** Whether a first line was chosen; its words are in `untrusted`. */
+  opening?: unknown;
+  confirmed: boolean;
+  answers: IntakeAnswer[];
+  edited: string[];
+  open_questions: string[];
+}
+
+/** A connection the drafts need, in the order the wizard asks it (D105). */
+export interface IntakeConnection {
+  connection: 'calendar' | 'reach' | 'mail' | 'contacts';
+  title: string;
+  why: string;
+  connected: boolean;
+  next?: string | null;
+}
+
+/** What a person changed on one card; anything left out stays as drafted. */
+export interface IntakeEdit {
+  id: string;
+  skip?: boolean;
+  slug?: string;
+  brand?: string;
+  blurb?: string;
+  sound?: string;
+  booking?: 'off' | 'hold' | 'book';
+  levels?: string[];
+  audience?: 'outside' | 'inside';
+  answering?: boolean;
+  recording?: boolean;
+  /** The name it goes by. */
+  assistant?: string;
+  /** What it says first on a call; left out for the usual line. */
+  opening?: string;
+  /** What callers may hear, in place of what was drafted. */
+  facts?: { title: string; body: string }[];
+  /** How it runs a conversation; only its model reads it. */
+  playbook?: string;
+}
+
+/** What `intake.show` learned so far: values in `untrusted`. */
+export interface IntakeSoFar {
+  interview: IntakeHead;
+  answers: IntakeAnswer[];
+  drafts: { id: string; confirmed: boolean; answers: IntakeAnswer[]; open_questions: string[] }[];
 }
 
 /** One entry of `approvals.list` (the operation behind `cardea approvals list`, f6b-approvals). */
@@ -45,6 +138,80 @@ export interface PendingApprovalEntry {
   expires_at: string | number;
   operation?: string;
   receptionist_slug?: string | null;
+  /** Why it can no longer be approved (PANT-3520), in fixed words: what it was asked for changed since. */
+  outdated?: string | null;
+  /** Which helper asked (`token:<id>`, `mcp:<id>`, `ui`); null when it is not known (PANT-3542). */
+  asked_by?: string | null;
+}
+
+export type FactGroup = 'company' | 'services' | 'prices' | 'questions' | 'contact' | 'people' | 'policies';
+export type FactUse = 'say' | 'never_say' | 'put_through';
+
+/** One fact of the Knowledge screen (PANT-3520); its title, words and page are in the envelope's `untrusted` part. */
+export interface KnowledgeFact {
+  id: number;
+  group: FactGroup;
+  use: FactUse;
+  from: 'site' | 'file' | 'text' | 'hand' | 'talk';
+  state: 'open' | 'kept' | 'dropped' | 'shared';
+  edited: boolean;
+  change: 'new' | 'changed';
+  gone: boolean;
+  /** Holds a price or an opening time: kept on its own, never with others. */
+  look: boolean;
+  /** The entry callers hear now. */
+  entry: string | null;
+}
+
+export interface KnowledgeReader {
+  slug: string;
+  uses: boolean;
+  answering: boolean;
+  why_not: string | null;
+  changes: string[];
+  changes_answering: string[];
+}
+
+/** The checked list of company facts (PANT-3520). */
+export interface KnowledgeList {
+  receptionist: string;
+  reading: {
+    state: 'reading' | 'done' | 'stopped' | 'too_slow' | 'failed';
+    reason: string | null;
+    pages: { state: 'read' | 'empty' | 'not_allowed' | 'not_read'; facts: number }[];
+    left_out: number;
+    started_at: string;
+    ended_at: string | null;
+  } | null;
+  facts: KnowledgeFact[];
+  /** Names exactly the kept facts, word for word; null when none waits to be shared. */
+  list: string | null;
+  kept: number;
+  open: number;
+  others: { id: string }[];
+  looks: { id: number; field: 'name' | 'logo' | 'colour' | 'link'; state: 'open' | 'kept' | 'dropped' }[];
+  gaps: { id: 'services' | 'reach' | 'prices' | 'hours' | 'never_say'; code: string; question: string }[];
+  receptionists: KnowledgeReader[];
+}
+
+/** How the checked list stands after a change. */
+export interface KnowledgeChanged {
+  added: number;
+  left_out: number;
+  open: number;
+  kept: number;
+}
+
+/** One entry of `approvals.ran_out` (PANT-3542): a request that ran out, kept 30 days to ask again. */
+export interface RanOutApprovalEntry {
+  id: string;
+  operation: string;
+  summary: string;
+  surface: string;
+  asked_by: string | null;
+  /** ISO 8601 times. */
+  ran_out_at: string;
+  kept_until: string;
 }
 
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
@@ -56,6 +223,10 @@ export type CallOutcome =
 /**
  * One finished call as `calls.list` returns it (`s1-call-records-ops`). Ids, times and the outcome
  * only; caller-derived text stays in the envelope's `untrusted` field.
+ */
+/**
+ * One row of `calls.list`. Who called and what about (PANT-3425) are marked fields: the API returns them only in
+ * `untrusted`, as `calls[<i>].caller_name` and `calls[<i>].about`, and only with `read_sensitive`.
  */
 export interface CallSummary {
   id: string;
@@ -76,6 +247,10 @@ export interface CallSummary {
   leave_reason: string | null;
   /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
   vouched_by: 'terminal' | 'channel' | null;
+  /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
+  number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
+  listed_as?: string | null;
 }
 
 /**
@@ -84,6 +259,17 @@ export interface CallSummary {
  * true when the token lacks `read_sensitive`, and then both are null.
  */
 export interface CallRecord extends CallSummary {
+  companion?: {
+    seq: number;
+    at: string;
+    state: string;
+    note_id?: string;
+    line_id?: string;
+    kind?: string;
+    via?: string;
+    reason?: string;
+    reply?: string;
+  }[];
   rules_hash: string;
   counters: Record<string, number>;
   transcript_stopped_at_turn: number | null;
@@ -91,6 +277,8 @@ export interface CallRecord extends CallSummary {
   audio_recording_id: string | null;
   /** Further recordings of the same call, one for each time the operator started it again. */
   more_audio_recording_ids: string[];
+  /** Milliseconds from the start of the call to the start of its audio recording; null when none was kept. */
+  audio_lead_ms: number | null;
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -142,7 +330,8 @@ export interface UiSessionSummary {
 export interface WizardFieldView {
   name: string;
   label: string;
-  kind: 'text' | 'secret' | 'choice' | 'boolean' | 'number';
+  /** `multi` is a set of tick boxes, answered as the ticked values in one comma-separated text. */
+  kind: 'text' | 'secret' | 'choice' | 'multi' | 'boolean' | 'number';
   required: boolean;
   choices?: string[];
   help?: string;
@@ -188,7 +377,7 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
-/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+/** Where a step stands in its section: "Phone · step 3 of 9". */
 export interface WizardSectionProgress {
   title: string;
   step: number;
@@ -205,6 +394,17 @@ export interface WizardStepView {
   fields: WizardFieldView[];
   /** The stack, on the "How it is built" step only. */
   stack?: WizardStackRow[];
+  /** Set on a step drawn as one table: per row, the field with who may do it and the one with the usual one. */
+  grid?: { rows: { label: string; pick: string; usual: string }[] };
+}
+
+/** One role a setup made and the names of the assistants that do it, the usual one first. */
+export interface MadeRole {
+  slug: string;
+  role: string;
+  assistants: string[];
+  /** The commands that give the keys it still needs. */
+  key_commands: string[];
 }
 
 /** One answer of the wizard: text (numbers as text) or a yes/no. */
@@ -223,8 +423,12 @@ export interface WizardNext {
     present: boolean;
     after_apply: boolean;
     command: string;
-    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved. */
     held_for_approval?: true;
+    /** A key that may stay empty: nothing waits for it. */
+    optional?: true;
+    /** A key the person approving this change types with the approval (PANT-3412): nothing waits for it here. */
+    at_approval?: true;
   }[];
   review: string[];
   /** The review, one card per section with only its decisions (PANT-3165). */
@@ -237,8 +441,26 @@ export interface SettingsView {
   receptionist: string;
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];
-  adapters: { capability: string; adapter: string | null; settings: string }[];
+  adapters: {
+    capability: string;
+    adapter: string | null;
+    settings: string;
+    /** The connection in plain words, what it is for, and the chosen adapter in plain words (PANT-3424). */
+    label?: string;
+    about?: string;
+    adapter_label?: string;
+    main?: boolean;
+  }[];
 }
+
+/** The answer rules of `settings.rules.show`; `answers` is null until they are set. */
+export interface AnswerRulesView {
+  receptionist: string;
+  answers: { version: number; sources: string[]; max_entries_per_turn: number; when_unknown: string } | null;
+}
+
+/** The callers the Your rules screen can try (PANT-3530), as `tryit/scenarios.ts` names them. */
+export type RuleScenario = 'pushy_seller' | 'real_client' | 'urgent_client' | 'recruiter' | 'wrong_number';
 
 /** What a settings change returns. */
 export interface SettingChange {
@@ -252,6 +474,10 @@ export interface SettingChange {
  * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
  * is simulated: `target_label` is the configured target's label, never a number.
  */
+/** What a receptionist lacks for voice on the Talk page (PANT-3415). */
+export type VoiceMissing =
+  'voice_runtime' | 'receptionist' | 'speech_key' | 'speech_server' | 'not_running' | 'this_voice';
+
 export type TalkOutcome =
   | {
       kind: 'forwarded';
@@ -275,6 +501,37 @@ export interface LiveCallSummary {
   controls: string[];
   /** Where "Put through" sends this call: a configured target's id and label, never a number. */
   forward_target: { id: string; label: string } | null;
+}
+
+/**
+ * One person a receptionist has talked to, from `contacts.list` (PANT-3425). What they gave is marked: it arrives only
+ * in `untrusted`, as `people[<i>].names[<n>].name`, `people[<i>].phone` and `people[<i>].email`.
+ */
+export interface PersonRow {
+  contact_id: string;
+  names: unknown[];
+  last_at: string;
+  conversations: number;
+  level: string | null;
+}
+
+/** Whether the internal assistant sits in on a meeting (s18-sit-in). */
+export type CompanionSwitch = 'on' | 'off';
+/** Where a room line may go in one meeting (s18-speak-up): nowhere, aloud or the meeting chat. */
+export type CompanionRoom = 'private' | 'voice' | 'chat';
+/** Where a meeting's companion switch comes from. */
+export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
+/** A ready word to the internal assistant sitting in (s18-operator-replies). */
+export type CompanionReadyReply = 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' | 'read' | 'decline';
+/** What the running service answers for a reply. */
+export interface CompanionReplyAnswer {
+  id: string;
+  reply: CompanionReadyReply | 'ask_about' | 'say';
+  quiet: boolean;
+  notes_per_call?: number;
+  gap_seconds?: number;
+  held?: boolean;
+  message: string;
 }
 
 /** The states a meeting is stored in. */
@@ -310,6 +567,87 @@ export interface MeetingRow {
   missing?: readonly { piece: string; says: string; fix: string }[];
   title?: string | null;
   organiser?: string | null;
+}
+
+/**
+ * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
+ * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text`, `candidates[<i>].text`,
+ * `asks[<i>].question` and `asks[<i>].answer`.
+ */
+export interface ScreenShow {
+  meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
+  purpose_from: 'title' | 'none';
+  purpose?: string | null;
+  /** False when the server runs no meetings: `people` is then null and `notes` empty. */
+  live: boolean;
+  people: { names?: string[]; count: number; recorders: number; complete: boolean; at: string } | null;
+  /**
+   * Whether the screen's steps may run (s24-listening-gate): only while Cardea is announced and listening; else why
+   * not, and who stopped it. Null when the server runs no meetings; absent from a server of an older version.
+   */
+  listening?: ScreenListening | null;
+  notes: { id: string; kind: string; note?: string | null; at: string }[];
+  /** The operator's own notes (s24-own-notes), the oldest first; absent from a server of an older version. */
+  own_notes?: OwnNoteRow[];
+  /** The points step (s24-points); absent from a server of an older version. */
+  points?: { id: string; text?: string | null; lines: number[]; hidden: boolean; pinned: boolean; at: string }[];
+  agenda?: { id: string; kind: 'agreed' | 'open'; text?: string | null; lines: number[]; at: string }[];
+  candidates?: { id: string; text?: string | null; lines: number[]; at: string }[];
+  /** The screen's spend in the call against `screen.spend_cents`; null before its first model call. */
+  spend?: { spent_cents: number; limit_cents: number; stopped: boolean } | null;
+  /** The lookups of the call (s24-research), the latest state of each; absent from a server of an older version. */
+  lookups?: ScreenLookupRow[];
+  /** The booking's public research brief, its claims with sources under `untrusted`; null when it has none. */
+  brief?: { claims: { claim?: string | null; source?: string | null }[] } | null;
+  /** The operator's questions to Cardea and its answers (s24-ask-cardea); absent from a server of an older version. */
+  asks?: ScreenAskRow[];
+}
+
+/** One lookup on the call screen (s24-research); its host and description are under `untrusted`. */
+export interface ScreenLookupRow {
+  id: string;
+  state: 'pending' | 'found' | 'nothing' | 'refused' | 'failed';
+  reason: string | null;
+  candidate: string | null;
+  host?: string | null;
+  description?: string | null;
+  at: string;
+}
+
+/** One question to Cardea; the question and the answer are under `untrusted`. */
+export interface ScreenAskRow {
+  id: string;
+  question?: string | null;
+  state: ScreenAskState;
+  answer?: string | null;
+  lines: number[];
+  entries: string[];
+  at: string;
+}
+
+export type ScreenAskState = 'thinking' | 'answered' | 'not_found' | 'failed';
+
+/** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
+export interface OwnNoteRow {
+  id: string;
+  text?: null;
+  pinned: boolean;
+  created_at: string;
+  edited_at: string | null;
+}
+
+/** `screen.point.hide` and `.pin`: the point's flags after the change. */
+export interface ScreenPointFlags {
+  point: string;
+  hidden: boolean;
+  pinned: boolean;
+}
+
+export interface ScreenListening {
+  state: 'listening' | 'stopped';
+  via: 'sitting_in' | 'hosting' | 'capture' | null;
+  reason: 'not_in_call' | 'listening_stopped' | 'ended' | null;
+  cause: 'stop_recording' | 'asked_to_leave' | 'objection' | 'removed' | null;
 }
 
 /** `meetings.show`: one meeting with its history; its way in is masked. */
@@ -418,6 +756,19 @@ export interface FallbackStatus {
   offered: boolean;
 }
 
+/** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
+export type CoverMode = 'notes' | 'cover';
+/** Answers to cover for me's ask (s19-ask-first), hand back and carry on (s19-hand-back), and the words said ahead of time. */
+export type CoverReply = 'start_now' | 'wait_5' | 'notes_only' | 'cancel' | 'hand_back' | 'carry_on';
+export type CoverSay = 'late' | 'wait';
+export interface CoverView {
+  id?: string;
+  mode: CoverMode;
+  mode_from: 'role' | 'meeting';
+  after_minutes: number;
+  after_minutes_from: 'role' | 'meeting';
+}
+
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
 export interface CaptureSegmentRow {
   seq: number;
@@ -457,7 +808,7 @@ export interface MeetingActed {
 
 /** The states a booking request or Cardea-made booking is stored in. */
 export type BookingState =
-  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed';
+  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed' | 'expired';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
@@ -638,6 +989,108 @@ export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
  * One inbound thread as `inbound.list` returns it. Thread id, sender, subject, preview and the draft
  * are marked: the API returns them only in `untrusted` (`threads[<i>].sender`, ...).
  */
+/**
+ * One value rating as `value.ratings.list` returns it (s21-value-rating, PANT-3402). Notes, bands and red
+ * flags are fixed words from code; `id`, each reason's `found_in` and each claim's `text` came from outside
+ * and are in the envelope only.
+ */
+export type ValueBand = 'operator' | 'together' | 'assistant';
+/** What a value policy decides for an item; `decline_hold` is the scam hold. */
+export type ValueOutcome = ValueBand | 'decline_hold';
+export type SuggestionState = 'pending' | 'auto' | 'confirmed' | 'changed' | 'dropped' | 'superseded';
+/** A request kind a value policy weighs; `unknown` is the kind of a request it could not tell. */
+export type RequestKind = 'buy' | 'hire' | 'partner' | 'advice' | 'pitch_to_us' | 'other';
+/** How far Cardea assigns on its own for one request kind (s21-autonomy-ladder, PANT-3405). */
+export type AutonomyLevel = 'suggest' | 'assistant_calls' | 'assign_and_tell';
+export type AutonomyKind = '*' | RequestKind | 'unknown';
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface PolicyPair {
+  role: string;
+  assistant?: string;
+}
+/** This install's value policy as `value.policy.get` prints it and `value.policy.propose` takes it (D117). */
+export interface ValuePolicy {
+  bands: { from: number; outcome: ValueBand }[];
+  rules: {
+    id: string;
+    when: { event_type?: string; source?: 'booking' | 'mail' | 'linkedin'; kind?: RequestKind };
+    outcome?: ValueBand;
+    operator_from?: number;
+  }[];
+  assign: { together?: PolicyPair; assistant?: PolicyPair };
+  limits: {
+    zone: string;
+    per_day: number | null;
+    per_week: number | null;
+    blocks: { days: Weekday[]; from: string; to: string }[];
+  };
+  weights: Partial<Record<string, number>>;
+  kind_weights: Partial<Record<RequestKind, number>>;
+  confirm: 'operator_calls' | 'every';
+}
+export interface ValuePolicyChange {
+  status: 'pending' | 'applied';
+  revision: number;
+  pending_approval: { id: string; summary: string; expires_at: string } | null;
+}
+export interface ValuePair {
+  role: string;
+  assistant: string;
+}
+/**
+ * One value suggestion as `value.suggestions.list` returns it (s21-suggest-confirm, PANT-3404). `item_id`
+ * and the rating's outside text are in the envelope only (`suggestions[<i>].item_id`, `...rating.id`).
+ */
+export interface ValueSuggestionRow {
+  id: string;
+  item: 'booking' | 'thread';
+  connection: string;
+  item_id?: string;
+  kind: string;
+  score: number;
+  rating_version: number;
+  policy_revision: number;
+  proposed: ValueOutcome;
+  proposed_to: ValuePair | null;
+  waits: boolean;
+  state: SuggestionState;
+  assigned: ValueOutcome | null;
+  assigned_to: ValuePair | null;
+  rating: ValueRatingRow | null;
+  created_at: string;
+  answered_at: string | null;
+}
+export interface ValueSuggestionAnswer {
+  suggestion: ValueSuggestionRow;
+  in_force: { outcome: ValueOutcome; assigned_to: ValuePair | null; state: string } | null;
+  meetings: string[];
+}
+export interface ValueRatingRow {
+  item: 'booking' | 'thread';
+  connection: string;
+  /** In the envelope only. */
+  id?: string;
+  version: number;
+  score: number;
+  band: ValueBand;
+  thin: boolean;
+  hold: 'decline_hold' | null;
+  kind: 'buy' | 'hire' | 'partner' | 'advice' | 'pitch_to_us' | 'other' | 'unknown';
+  sources: Array<'brief' | 'request' | 'history'>;
+  reasons: Array<{
+    fact: string;
+    source: 'brief' | 'request' | 'history';
+    points: number;
+    note: string;
+    kind: string | null;
+    level: string | null;
+    found_in?: string | null;
+  }>;
+  claims: Array<{ source: 'brief' | 'request' | 'history'; points: 0; text?: string | null }>;
+  red_flags: Array<{ flag: 'self_steering' | 'scam_suspect'; note: string }>;
+  rated_at: string;
+}
+
 export interface InboxThreadRow {
   connection: string;
   account: string | null;
@@ -669,6 +1122,8 @@ export interface InboxThreadRow {
 
 /** Who owns an action item in a call's notes (PANT-3308). */
 export type CallNotesOwner = 'operator' | 'caller' | 'receptionist' | 'someone' | 'unassigned';
+/** Why an action item exists (PANT-3400). */
+export type CallNotesKind = 'request' | 'complaint' | 'agreed';
 
 export type CallReviewRating = 'good' | 'needs_work';
 /** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
@@ -680,6 +1135,8 @@ export interface CallReviewRow {
   rating: CallReviewRating;
   note: string;
   tags: CallReviewTag[];
+  /** The person's own score per scorecard area (s23-candidates); the form does not set these yet. */
+  areas?: Partial<Record<ScoreArea, number>>;
   reviewed_at: string;
   updated_at: string;
 }
@@ -745,9 +1202,204 @@ export interface ContactLevelsListOutput {
   contacts: ContactLevelRow[];
 }
 
+/** The four desk categories (S13.16). */
+export type DeskCategory = 'scam' | 'lead' | 'reverse_call_check' | 'other';
+
+/** One install desk item as `desk.backlog.list` and `desk.backlog.report` fold it (S13.19). */
+export interface DeskBacklogRow {
+  id: string;
+  source: 'linkedin';
+  rule: string | null;
+  revision: number;
+  category: DeskCategory | null;
+  receptionist: string | null;
+  outcome: 'scam' | 'unsure' | 'vetted_real' | null;
+  status: 'received' | 'assigned' | 'screening' | 'delivered' | 'held' | 'quarantined';
+  hold_reason: string | null;
+  waiting: boolean;
+  failed: boolean;
+  received_at: string;
+  updated_at: string;
+  timeline: {
+    seq: number;
+    type: string;
+    actor: 'router' | 'screener' | 'operator';
+    reason: string | null;
+    at: string;
+  }[];
+}
+
+export interface DeskBacklogFilter {
+  category?: DeskCategory;
+  waiting?: boolean;
+  cursor?: string;
+  limit?: number;
+}
+
+/** Setting up by chatting (PANT-3394). `value`, `you` and `assistant` are marked text, read from `untrusted`. */
+export type SetupSource = 'said' | 'assumed' | 'edited';
+export type SetupRoleKind = 'external-receptionist' | 'general-screener' | 'sales' | 'internal-assistant';
+type SetupValue = { value: string; source: SetupSource } | null;
+export interface SetupChat {
+  chat_id: string;
+  state: 'open' | 'done' | 'dropped';
+  /** The person stepped away; nothing is asked until they write again. */
+  waiting: boolean;
+  lines: { you: string | null; assistant: string | null }[];
+  draft: {
+    company: SetupValue;
+    assistants: { id: string; name: SetupValue; manner: SetupValue; character: SetupValue }[];
+    roles: {
+      id: string;
+      kind: SetupRoleKind | null;
+      kind_source: SetupSource | null;
+      job: SetupValue;
+      assistants: string[];
+    }[];
+    /** What was asked for that the install does not do yet; each is marked text at `draft.later[i]` (PANT-3516). */
+    later?: string[];
+  };
+  missing: string[];
+  ready: boolean;
+  model: {
+    ready: boolean;
+    provider: string | null;
+    name: string | null;
+    command: string;
+    problem: string | null;
+  };
+  made: {
+    id: string;
+    what: 'assistant' | 'role';
+    slug: string;
+    state: 'made' | 'partly' | 'waiting' | 'not_made';
+    approve: string | null;
+  }[];
+}
+export interface SetupChatEdit {
+  what: 'company' | 'assistant' | 'role';
+  id?: string;
+  remove?: boolean;
+  name?: string;
+  manner?: string;
+  character?: string;
+  kind?: SetupRoleKind;
+  job?: string;
+  assistants?: string[];
+}
+
+/** One role's pairing: its audience, default and allowed assistants and how it picks (PANT-3388). */
+export interface RolePairing {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  derived: boolean;
+  pick: 'one' | 'mix';
+  /** `turn` week: each assistant has its week in turn (PANT-3532); absent from a listener that predates it. */
+  mix: { weights: Record<string, number>; keep_per_contact: boolean; turn?: 'call' | 'week' } | null;
+}
+
+/** An assistant; the name and manner come back under `untrusted` (`assistants[0].name`). */
+export interface AssistantRow {
+  slug: string;
+  derived: boolean;
+  character: string | null;
+  roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
+}
+
+/** How one assistant of a role does on its calls (`assistants.compare`). */
+export interface AssistantComparison {
+  assistant: string;
+  calls: number;
+  from_mix: number;
+  score: number | null;
+  scored_calls: number;
+  outcomes: { forwarded: number; message_taken: number; ended: number };
+  average_seconds: number | null;
+  hang_ups: number;
+  enough_calls: boolean;
+}
+
+export interface RoleComparison {
+  role: string;
+  verdict: string;
+  assistants: AssistantComparison[];
+}
+
+export interface RoleAssignInput {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  pick: 'one' | 'mix';
+  weights?: Record<string, number>;
+  keep_per_contact: boolean;
+  turn?: 'call' | 'week';
+}
+
+/** An assistant as the Customize page has it, not saved: a talk or a typed test answers as it (PANT-3532). */
+export interface TriedAssistant {
+  name: string;
+  tone?: string;
+  bio?: string;
+  character?: string;
+  voice_provider?: string;
+  voice_model?: string;
+  voice?: string;
+  voice_instructions?: string;
+}
+
+/** One speech provider an assistant can speak with (`voices.providers`). */
+export interface VoiceProvider {
+  id: string;
+  title: string;
+  summary: string;
+  ready: boolean;
+  needs: string[];
+  lists_voices: boolean;
+  models: string[];
+  takes_style: boolean;
+  usd_per_minute: number | null;
+}
+
+/** Whether private notes also go to a Slack direct message: none, a code waiting, or verified (PANT-3505). */
+export interface NoteDestination {
+  state: 'none' | 'pending' | 'verified';
+  user?: string;
+  channel?: string;
+  expires_at?: string;
+}
+
+/** One phone number of the install (PANT-3521). Its label is under `untrusted` (`numbers[0].label`). */
+export interface PhoneEntry {
+  number: string;
+  /** The receptionist whose phone company account holds it. */
+  account: string;
+  /** The receptionist that answers it. */
+  receptionist: string;
+  /** Who answers by default. */
+  assistant: string;
+  /** Every assistant that may answer it. */
+  allowed: string[];
+  company: string;
+  state: 'live' | 'needs_start' | 'problem';
+  problem: string | null;
+  last_call_at: string | null;
+  /** Whether the phone company looks up each caller's registered name (CNAM, PANT-3641). Off unless turned on. */
+  name_lookup: boolean;
+}
+
 export interface Operations {
+  'numbers.list': { input: Record<string, never>; output: { numbers: PhoneEntry[] } };
+  'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
+  'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
+  'setup.chat.show': { input: { chat_id?: string }; output: SetupChat };
+  'setup.chat.edit': { input: SetupChatEdit & { chat_id?: string }; output: SetupChat };
+  'setup.chat.finish': { input: { chat_id?: string }; output: SetupChat };
   'character.gallery': {
-    input: { slug: string; image?: string };
+    /** One receptionist's own character, or with `id` one of the library. */
+    input: { slug: string; image?: string } | { id: string; image?: string };
     output: {
       backgrounds: string[];
       background: string | null;
@@ -760,6 +1412,8 @@ export interface Operations {
         brows?: { neutral: string; raised?: string; furrowed?: string };
         mouth?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X', string>>;
       };
+      // How the receptionist's own assistant has its face drawn (PANT-3429).
+      face?: { assistant: string; chosen: FaceChoice; drawn: FaceChoice; faces: FaceOption[] };
       profile?: {
         age: 'adult';
         ai_labeled: true;
@@ -769,9 +1423,47 @@ export interface Operations {
       };
     };
   };
+  // The install's linked Flayr account (s20-flayr-link). Never the key; unlinking waits for approval.
+  'character.flayr.changes': {
+    input: { id: string };
+    /** `preview` is Flayr's own text, under `untrusted`; `expect` goes back to `character.refresh`. */
+    output: {
+      receptionist: string | null;
+      id: string | null;
+      changed: string[];
+      preview: string;
+      expect: string;
+      worn_by: string[];
+    };
+  };
+  'character.flayr.list': {
+    input: Record<string, never>;
+    /** Each `name` is Flayr's own text, under `untrusted`. */
+    output: { characters: { id: string; name: string }[]; next: string };
+  };
+  'character.flayr.still': { input: { id: string }; output: { preview: string | null } };
+  'character.flayr.status': { input: Record<string, never>; output: { linked: boolean; base_url: string } };
+  'character.flayr.unlink': {
+    input: Record<string, never>;
+    output: { unlinked: boolean; revoked: boolean; next: string };
+  };
+  'character.import': {
+    /** Into the library only: a Flayr character, the bundled one, or a folder on Cardea's machine, which asks. */
+    input: { flayr: string } | { folder: string } | { default: true };
+    output: {
+      receptionist: string | null;
+      id: string;
+      name: string;
+      adapter: string;
+      source: string;
+      fallbacks: string[];
+      next: string;
+    };
+  };
   'character.place': {
     input: { slug: string; state: string; image: string };
-    output: { receptionist: string; state: string };
+    /** `character`: the library id placed on (PANT-3378); null for one still in the old layout. */
+    output: { receptionist: string | null; character: string | null; state: string };
   };
   'character.voices': {
     input: { slug: string; provider?: string };
@@ -779,12 +1471,26 @@ export interface Operations {
       receptionist: string;
       provider: string;
       providers: string[];
+      /** `account`: the provider's list for the receptionist's own key; `documented`: from its pages. */
+      from: 'account' | 'documented';
+      /** Why the account's list could not be read, in Cardea's words. */
+      account: string | null;
+      /** An account voice's label, about, language, tags and preview are under `untrusted` (PANT-3533). */
       voices: { name: string; note: string | null; current: boolean }[];
       next: string;
     };
   };
   'character.sample': {
-    input: { slug: string; voice: string; provider?: string; text?: string; audio?: boolean };
+    input: {
+      slug: string;
+      voice: string;
+      provider?: string;
+      model?: string;
+      /** How it speaks, for a style not saved yet; '' for none. */
+      instructions?: string;
+      text?: string;
+      audio?: boolean;
+    };
     output: {
       receptionist: string;
       provider: string;
@@ -800,9 +1506,200 @@ export interface Operations {
       next: string;
     };
   };
+  // What the Customize page chooses from (PANT-3532).
+  'character.list': {
+    input: Record<string, never>;
+    /** Names are the character's own text, under `untrusted`. */
+    output: { characters: { id: string; name?: string; adapter: string; worn_by: string[] }[] };
+  };
+  'voices.providers': { input: { slug: string }; output: { receptionist: string; providers: VoiceProvider[] } };
+  'assistants.starters': {
+    input: Record<string, never>;
+    /** The words of a starter are operator text, under `untrusted` (`starters[0].tone`). */
+    output: {
+      starters: {
+        id: string;
+        title?: string;
+        name?: string;
+        suits?: string;
+        tone?: string;
+        bio?: string;
+        line?: string;
+        speaking_style?: string | null;
+        voice_words: string[];
+      }[];
+      skipped?: string[];
+    };
+  };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  /** An empty name goes back to the usual one. The name now shown is in `untrusted`. */
+  'receptionist.rename': { input: { slug: string; name: string }; output: { slug: string; named: boolean } };
+  // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
+  // are absent from `data` unless null.
+  'character.refresh': {
+    input: { id: string; expect: string };
+    output: { receptionist: string | null; id: string | null; changed: string[] };
+  };
+  'character.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      id: string | null;
+      installed: boolean;
+      name?: string | null;
+      adapter: string | null;
+      source?: string | null;
+      imported_at: string | null;
+      states: string[];
+      fallbacks: string[];
+      defaultBackground: string | null;
+      sheet: {
+        age: 'adult';
+        ai_labeled: true;
+        look?: string | null;
+        tagline?: string | null;
+        pronouns?: string | null;
+        licence: { holder?: string; live_agent_use: boolean } | null;
+        likeness: { real_person: boolean; consent_ref?: string | null } | null;
+      } | null;
+      wiki: { slug: string; title?: string }[];
+      hasLayers: boolean;
+      mouthShapes: string[];
+      models: { format: string; bytes: number }[];
+    };
+  };
+  'assistants.list': {
+    input: Record<string, never>;
+    output: {
+      assistants: {
+        slug: string;
+        name?: string;
+        tone?: string | null;
+        bio?: string | null;
+        character: string | null;
+        voice: {
+          provider?: string | null;
+          model?: string | null;
+          voice?: string | null;
+          instructions?: string | null;
+        } | null;
+        meeting_name?: string | null;
+        derived: boolean;
+        roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
+        // Absent from a listener that predates the face choice (PANT-3429).
+        face?: FaceChoice;
+        face_drawn?: FaceChoice;
+        faces?: FaceOption[];
+      }[];
+    };
+  };
+  // The Face control on a character's page (PANT-3429): no approval, it takes effect on the next drawing.
+  'assistants.face': {
+    input: { assistant: string; face: FaceChoice };
+    output: { slug: string; face: FaceChoice; face_drawn: FaceChoice; faces: FaceOption[] };
+  };
+  // "Wear this" and "Change" on the Characters screen (PANT-3380). A full replace: an absent field is cleared, so the
+  // screen sends every stored field back unchanged. From the browser it only asks.
+  'assistants.set': {
+    input: {
+      assistant: string;
+      name: string;
+      tone?: string;
+      bio?: string;
+      character?: string;
+      voice_provider?: string;
+      voice_model?: string;
+      voice?: string;
+      voice_instructions?: string;
+      meeting_name?: string;
+    };
+    output: { slug: string; status: 'stored' | 'removed' };
+  };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
-  'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
+  'approvals.ran_out': { input: Record<string, never>; output: { approvals: RanOutApprovalEntry[] } };
+  'intake.test_calls': { input: { slug?: string }; output: { page: string } };
+  /** One page or text read into facts, and nothing stored: the start page reads with it (PANT-3527). */
+  'knowledge.scan': {
+    input: { from: string | { name: string; text: string }; linked: boolean };
+    output: { facts: { topic: string }[]; brand: unknown[]; links: unknown[] };
+  };
+  'knowledge.publish': {
+    input: {
+      review: { targets: string[]; facts: { title: string; text: string; topic: string }[]; answering: boolean };
+    };
+    output: { added: number };
+  };
+  'knowledge.site.read': {
+    input: { slug: string; address: string };
+    output: { state: string; reason: string | null; pages: number; open: number };
+  };
+  'knowledge.site.stop': { input: { slug: string }; output: { stopping: boolean } };
+  'knowledge.facts.list': { input: { slug: string }; output: KnowledgeList };
+  'knowledge.facts.text': {
+    input: { slug: string; from: { name?: string; text: string } };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.talk': { input: { slug: string; interview: string }; output: KnowledgeChanged };
+  'knowledge.facts.add': {
+    input: { slug: string; group?: FactGroup; use?: FactUse; title?: string; body: string };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.edit': {
+    input: { slug: string; id: number; title?: string; body?: string; group?: FactGroup };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.choose': {
+    input: { slug: string; keep?: number[]; drop?: number[]; undo?: number[] };
+    output: KnowledgeChanged;
+  };
+  'knowledge.look.choose': { input: { slug: string; keep?: number[]; drop?: number[] }; output: { kept: number } };
+  'knowledge.facts.share': {
+    input: { slug: string; list: string; others: string[]; answering: boolean };
+    output: { shared: number; rules: number };
+  };
+  'knowledge.remove': { input: { slug: string; id: string }; output: { id: string; removed: boolean } };
+  'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
+  'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
+  'intake.note': {
+    input: { slug: string; name: string; item: string; about?: string; value: string };
+    output: { item: string; about: string | null; written: boolean };
+  };
+  /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */
+  'setup.talk.start': {
+    input: { fresh?: boolean };
+    output: {
+      slug: string;
+      interview: string;
+      resumed: boolean;
+      finished: boolean;
+      needs_model: boolean;
+      made: boolean;
+    };
+  };
+  'intake.review': {
+    input: { slug: string; name: string; edits?: IntakeEdit[] };
+    output: {
+      interview: IntakeHead;
+      receptionists: IntakeCard[];
+      skipped: string[];
+      connections: IntakeConnection[];
+      open_questions: string[];
+      needs_a_person: string[];
+    };
+  };
+  'intake.apply': {
+    input: { slug: string; name: string; edits?: IntakeEdit[] };
+    output: {
+      created: { id: string; slug: string }[];
+      skipped: string[];
+      connections: IntakeConnection[];
+      next: string;
+    };
+  };
+  'calls.list': {
+    input: { slug: string; limit?: number; include_first_phone?: boolean };
+    output: { calls: CallSummary[]; first_phone_id?: string | null };
+  };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.compare': {
     input: { slug: string; id: string };
@@ -818,12 +1715,31 @@ export interface Operations {
       state: 'unavailable' | 'waiting' | 'written' | 'failed';
       /** Titles and points are under `untrusted` (`topics[i].title`, `topics[i].points[j].text`). */
       topics?: { points: Record<string, never>[] }[];
-      /** Text and a named owner are under `untrusted` (`actions[i].text`, `actions[i].owner_name`). */
-      actions?: { owner: CallNotesOwner; owner_name?: null }[];
+      /**
+       * Text, a named owner, the speaker's words and who said them are under `untrusted`
+       * (`actions[i].text`, `actions[i].owner_name`, `actions[i].words`, `actions[i].said_by`).
+       */
+      actions?: {
+        owner: CallNotesOwner;
+        owner_name?: null;
+        kind?: CallNotesKind;
+        words?: null;
+        said_by?: null;
+        from?: 'cardea' | 'circleback';
+      }[];
+      /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
+      own_notes?: OwnNoteRow[];
     };
   };
   'calls.review': {
-    input: { slug: string; id: string; rating: CallReviewRating; note?: string; tags?: CallReviewTag[] };
+    input: {
+      slug: string;
+      id: string;
+      rating: CallReviewRating;
+      note?: string;
+      tags?: CallReviewTag[];
+      areas?: Partial<Record<ScoreArea, number>>;
+    };
     output: { review: CallReviewRow };
   };
   'calls.reviews': {
@@ -848,13 +1764,22 @@ export interface Operations {
       replay: { met: boolean; failures: string[] };
     };
   };
+  'calls.actions.send': {
+    input: { slug: string; id: string; actions?: number[] };
+    output: { call_id: string; sent: number; to: string; delivery: string };
+  };
   'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
   'calls.score': {
     input: { slug: string; id: string };
     output: {
       call_id: string;
       score: CallScoreRow | null;
-      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      review: {
+        rating: CallReviewRating;
+        tags: CallReviewTag[];
+        note: string;
+        areas?: Partial<Record<ScoreArea, number>>;
+      } | null;
       other_notes: Record<string, never> | null;
     };
   };
@@ -886,7 +1811,12 @@ export interface Operations {
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
   'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.tool': {
+    input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
+    output: { result: string };
+  };
   'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
+  'meetings.here': { input: MeetingRef; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
@@ -920,11 +1850,159 @@ export interface Operations {
   'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
+  'meetings.cover': {
+    input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
+    output: { cover: CoverView; changed: boolean };
+  };
+  'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
+  'meetings.companion': {
+    input: MeetingRef & { companion: CompanionSwitch | CompanionRoom; series?: boolean };
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource; room: CompanionRoom; changed: boolean };
+  };
+  'meetings.companion.status': {
+    input: MeetingRef;
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource; room: CompanionRoom };
+  };
+  // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
+  'screen.show': { input: MeetingRef; output: ScreenShow };
+  'screen.point.hide': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  // The lookup step (s24-research): one host heard or typed, or a candidate; refused over MCP.
+  'screen.lookup': { input: MeetingRef & { host?: string; candidate?: string }; output: { lookup: ScreenLookupRow } };
+  // A question to Cardea (s24-ask-cardea); the answer is under `untrusted` (`answer`). Not on MCP.
+  'screen.ask': {
+    input: MeetingRef & { question: string; wait?: boolean };
+    output: { ask_id: string; state: ScreenAskState; answer?: string | null; lines: number[]; entries: string[] };
+  };
+  // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
+  'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
+  'screen.note.edit': {
+    input: MeetingRef & { note: string; text: string };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.pin': {
+    input: MeetingRef & { note: string; pinned?: boolean };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.delete': {
+    input: MeetingRef & { note: string };
+    output: { id: string; deleted: true; live: boolean };
+  };
+  // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
+  'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
+  'meetings.companion.slack.set': {
+    input: { slug: string; destination: string };
+    output: { user: string; channel: string; expires_at: string; next: string };
+  };
+  'meetings.companion.slack.verify': {
+    input: { slug: string };
+    output: { user: string; channel: string; verified: true };
+  };
+  'meetings.companion.slack.clear': { input: { slug: string }; output: { cleared: boolean } };
+  'meetings.companion.reply': {
+    input: MeetingRef & { reply: CompanionReadyReply };
+    output: CompanionReplyAnswer;
+  };
+  'meetings.companion.reply.ask': { input: MeetingRef & { topic: string }; output: CompanionReplyAnswer };
+  'meetings.companion.reply.say': { input: MeetingRef & { line: string }; output: CompanionReplyAnswer };
+  'meetings.cover.reply': {
+    input: MeetingRef & { answer: CoverReply };
+    output: {
+      id: string;
+      phase: 'waiting' | 'asked' | 'hosting' | 'notes' | 'left';
+      starts_at: string;
+      waits_left: number;
+    };
+  };
+  'meetings.cover.say': {
+    input: MeetingRef & { say: CoverSay };
+    output: { id: string; say: CoverSay; running: boolean };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
   };
-  'booking.list': { input: { slug: string; limit?: number }; output: { bookings: BookingRow[] } };
+  'value.ratings.list': {
+    input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };
+    output: { ratings: ValueRatingRow[] };
+  };
+  'value.suggestions.list': {
+    input: { slug: string; state?: SuggestionState | 'all'; limit?: number };
+    output: {
+      confirm: 'operator_calls' | 'every';
+      suggestions: ValueSuggestionRow[];
+      counts: { kind: string; confirmed: number; changed: number; dropped: number }[];
+    };
+  };
+  'value.suggestion.confirm': { input: { slug: string; id: string }; output: ValueSuggestionAnswer };
+  'value.suggestion.change': {
+    input: { slug: string; id: string; outcome: ValueBand; role?: string; assistant?: string };
+    output: ValueSuggestionAnswer;
+  };
+  'value.suggestion.drop': { input: { slug: string; id: string }; output: ValueSuggestionAnswer };
+  'value.rating.get': {
+    input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; history?: boolean };
+    output: { rating: ValueRatingRow; history: ValueRatingRow[] };
+  };
+  'value.feedback.mark': {
+    input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; worth_it: boolean };
+    output: {
+      worth_it: boolean;
+      outcome: 'operator' | 'together' | 'assistant' | 'decline_hold';
+      score: number;
+      kind: ValueRatingRow['kind'];
+      marked_at: string;
+      /** A value policy change the marks propose, waiting for a person; null when no pattern holds yet. */
+      proposal: {
+        changes: Array<{
+          kind: string;
+          direction: 'lower' | 'raise';
+          operator_from: number;
+          marks: number;
+          rule: string;
+        }>;
+        replay_moved: number;
+        pending_approval: { id: string; summary: string; expires_at: string };
+      } | null;
+      note: string | null;
+    };
+  };
+  // Who takes a booking and how far Cardea assigns alone (PANT-3506): saving the policy and raising a level only
+  // ask, and a signed-in person approves them in the page; lowering a level takes effect after its confirmation.
+  'value.policy.get': {
+    input: Record<string, never>;
+    output: {
+      revision: number;
+      policy: ValuePolicy;
+      approved_at: string | null;
+      pending: { id: string; summary: string; expires_at: string }[];
+      points: {
+        facts: { fact: string; note: string; points: number; shipped: number }[];
+        kinds: { kind: RequestKind; points: number; shipped: number }[];
+      };
+    };
+  };
+  'value.policy.propose': { input: { base_revision: number; policy: ValuePolicy }; output: ValuePolicyChange };
+  // No `value.policy.apply`: a browser saves with `value.policy.propose`, stored as that pending approval (PANT-3506).
+  'value.autonomy.show': {
+    input: { slug: string };
+    output: {
+      base: AutonomyLevel;
+      kinds: { kind: Exclude<AutonomyKind, '*'>; level: AutonomyLevel; set_here: boolean }[];
+      levels: { level: AutonomyLevel; what: string }[];
+      raises: { kind: AutonomyKind; from: AutonomyLevel; to: AutonomyLevel; confirmed: number; next: string }[];
+      raise_after: number;
+    };
+  };
+  'value.autonomy.set': {
+    input: { slug: string; kind: AutonomyKind; level: AutonomyLevel };
+    output: { kind: AutonomyKind; from: AutonomyLevel; to: AutonomyLevel; changed: boolean; next: string };
+  };
+  'booking.list': {
+    input: { slug: string; limit?: number };
+    /** `cannot_book`: why it cannot book although a booking calendar is connected, or null (PANT-3418). */
+    output: { bookings: BookingRow[]; cannot_book?: string | null };
+  };
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
@@ -990,6 +2068,12 @@ export interface Operations {
   'replies.drop': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
+  'ui.push.key': { input: Record<string, never>; output: { public_key: string } };
+  'ui.push.subscribe': {
+    input: { endpoint: string; keys: { p256dh: string; auth: string } };
+    output: { subscribed: true; session: string };
+  };
+  'ui.push.unsubscribe': { input: Record<string, never>; output: { unsubscribed: true; session: string } };
 
   'wizard.next': {
     input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
@@ -1007,6 +2091,8 @@ export interface Operations {
       /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
       calendar_approval?: string;
       calendar_notes?: string[];
+      /** Every role made and who does it, the main one first; left out for a plain receptionist. */
+      roles?: MadeRole[];
     };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
@@ -1014,7 +2100,41 @@ export interface Operations {
     input: WizardAnswers & { slug: string; capability: string };
     output: { receptionist: string; next: string };
   };
+  'channels.list': { input: { slug: string }; output: { channels: { adapter: string; state: string }[] } };
   'settings.show': { input: { slug: string }; output: SettingsView };
+  /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
+  'settings.thinking': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      mode: 'layered' | 'quick' | 'default';
+      now: 'layered' | 'quick';
+      front: { adapter: string; company: string; model: string } | null;
+      deep: { adapter: string; company: string; model: string } | null;
+      problem: string | null;
+      quick_cost: number | null;
+      layered_cost: number | null;
+      talks: {
+        adapter: string;
+        company: string;
+        model: string;
+        wait_ms: number | null;
+        understood: number | null;
+        usual: boolean;
+        cost: number | null;
+      }[];
+      choices: {
+        adapter: string;
+        company: string;
+        model: string;
+        usual: boolean;
+        ready: boolean;
+        cost: number | null;
+      }[];
+      prices_as_of: string;
+      next: string;
+    };
+  };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'settings.install.show': {
@@ -1022,19 +2142,43 @@ export interface Operations {
     output: {
       public_base_url: string | null;
       knowledge_levels?: { id: string; name: string; kind: string; per_contact: boolean }[];
+      approvals_wait_minutes?: number;
     };
   };
   'settings.install.set': {
     input: { key: string; value: string };
     output: { setting: string; changed: boolean; next: string };
   };
-  'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
+  'talk.start': {
+    input: { slug: string; caller_label?: string; interview?: string; trying?: TriedAssistant };
+    output: { session_id: string };
+  };
   'talk.say': {
     input: { session_id: string; text: string };
     output: { session_id: string; outcome: TalkOutcome | null };
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
-  'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  'talk.voice': {
+    /** With a voice: whether a talk can be heard in that one, before it is saved. */
+    input: { slug: string; voice_provider?: string; voice_model?: string; voice?: string };
+    output: { configured: boolean; heard_by?: 'openai' | 'own_server' | 'google'; missing?: VoiceMissing };
+  };
+  // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
+  // what they say is the operator's own text in `untrusted` and is not drawn there.
+  'knowledge.list': { input: { slug: string }; output: { count: number } };
+  // What the company does, said before the first call (PANT-3524): one public entry, and answering from it switched
+  // on. From the browser it waits for the signed-in person's approval (D41, D110).
+  'knowledge.add': {
+    input: {
+      slug: string;
+      kind: 'offer' | 'faq' | 'info' | 'policy';
+      title: string;
+      body: string;
+      public?: boolean;
+      answering?: boolean;
+    };
+    output: { entry: { id: string; public: boolean }; answering?: boolean };
+  };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };
@@ -1052,6 +2196,41 @@ export interface Operations {
     };
   };
   'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
+  // Works with your AI (PANT-3534): when an assistant last used this install over MCP. The rest is not read here.
+  'status.get': {
+    input: Record<string, never>;
+    output: { ai?: { last_used_at: string; scope: 'read' | 'write' | 'full' } };
+  };
+  // Your rules (PANT-3530): the never-say list sits in `untrusted` as `answers.never_say[<i>]`.
+  'settings.rules.show': { input: { slug: string }; output: AnswerRulesView };
+  'settings.rules.set': {
+    input: { slug: string; block: 'answers'; never_say_add?: string; never_say_remove?: string };
+    output: { receptionist: string; setting: string; changed: boolean; revision: number; next: string };
+  };
+  // A scripted caller under the stored rules; the opening line and each reply sit in `untrusted`
+  // (`opening_line`, `turns[<i>].replies[<j>]`).
+  'rules.try': {
+    input: { slug: string; scenario: RuleScenario };
+    output: {
+      scenario: RuleScenario;
+      words: string;
+      turns: { caller: string }[];
+      outcome: 'forwarded' | 'message_taken' | 'ended' | null;
+    };
+  };
+  // Rules suggested from a file and recent calls; each suggestion's value and sentence sit in `untrusted`
+  // (`suggestions[<i>].value`, `suggestions[<i>].sentence`). Nothing is applied.
+  'rules.learn': {
+    input: { slug: string; text?: string; calls?: number };
+    output: {
+      suggestions: { key: string; via: 'settings.set' | 'settings.rules.set'; source: string }[];
+      calls_read: number;
+    };
+  };
+  'contacts.list': {
+    input: { slug: string; search?: string; limit?: number; offset?: number };
+    output: { people: PersonRow[]; total: number };
+  };
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
@@ -1069,6 +2248,18 @@ export interface Operations {
       waiting: number;
       quarantined: number;
       links: string[];
+    };
+  };
+  'desk.backlog.list': { input: DeskBacklogFilter; output: { items: DeskBacklogRow[]; next: string | null } };
+  'desk.backlog.report': {
+    input: DeskBacklogFilter & { day?: string };
+    output: {
+      day: string;
+      start: string;
+      cutoff: string;
+      totals: { items: number; categories: Record<DeskCategory | 'unrouted', number>; waiting: number };
+      items: DeskBacklogRow[];
+      next: string | null;
     };
   };
   'trust.list': {
@@ -1103,6 +2294,105 @@ export interface Operations {
       changed: boolean;
     };
   };
+  'roles.show': { input: Record<string, never>; output: { roles: RolePairing[] } };
+  'roles.assign': {
+    input: RoleAssignInput;
+    output: { status: 'stored'; role: RolePairing; warning: string | null };
+  };
+  'assistants.compare': {
+    input: { role?: string; since?: string; from_mix_only?: boolean };
+    output: { min_calls: number; roles: RoleComparison[] };
+  };
+  // Improve for others (PANT-3499): install-wide. Switching on and approving a share only ask from a browser.
+  'share.list': {
+    input: Record<string, never>;
+    output: {
+      on: boolean;
+      repository: string | null;
+      notice: string;
+      help: string[];
+      shares: ShareRow[];
+      next: string;
+    };
+  };
+  'share.set': {
+    input: { on: boolean };
+    output: { on: boolean; changed: boolean; deleted: number; next: string };
+  };
+  'share.prepare': {
+    input: { slug: string };
+    output: {
+      prepared: { id: string; kinds: LessonKind[]; hash: string }[];
+      refused: number;
+      skipped: number;
+      spent_cents: number;
+      next: string;
+    };
+  };
+  'share.approve': {
+    input: { id: string; hash: string };
+    output: { id: string; state: ShareState; hash: string; next: string };
+  };
+  'share.edit': {
+    input: { id: string; lesson: number; text: string };
+    output: { id: string; state: ShareState; kinds: LessonKind[]; hash: string; file: string; next: string };
+  };
+  'share.drop': { input: { id: string }; output: { id: string; state: ShareState; next: string } };
+  // PANT-3500: the exact approved bytes as a file and the prefilled issue link(s); setting the address only asks.
+  'share.export': {
+    input: { id: string; to?: string };
+    output: { id: string; path: string; file: string; hash: string; links: string[]; next: string };
+  };
+  'share.repository': {
+    input: { repository?: string; clear?: boolean };
+    output: { repository: string | null; changed: boolean; next: string };
+  };
+  // PANT-3529: Settings, "Where it runs". Moving, an update and a backup only ask; each waits for the terminal.
+  'where.show': { input: Record<string, never>; output: WhereShown };
+  'where.service.install': {
+    input: { kind?: ServiceKind };
+    output: { service: ServiceState; lines: string[]; next: string };
+  };
+  'where.move': {
+    input: { slug: string; host: string };
+    output: { receptionist: string; host: string; lines: string[] };
+  };
+  // The private https address of your own devices (D92, PANT-3606). Setting it asks, and is approved in place.
+  'operator_address.get': { input: Record<string, never>; output: OperatorAddressView };
+  'operator_address.set': {
+    input: { provider: 'none' | 'tailscale' | 'own_url'; url?: string };
+    output: { provider: string; url: string | null; lines: string[] };
+  };
+  // PANT-2886: the public https address the phone company sends calls to. Naming it asks, and is approved in place.
+  'public_address.show': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.check': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.set': { input: { address: string }; output: PublicAddressView };
+  'update.check': { input: { host?: string }; output: UpdateCheck };
+  'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
+  // PANT-3605: a newer version installed beside the running service, waiting for a live call to end.
+  'update.pending': { input: Record<string, never>; output: UpdatePending };
+  'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
+  'receptionist.backup': { input: { slug: string; to: string }; output: { slug: string; backupDir: string } };
+  // PANT-3529: Settings, "How it runs": one timed call to a model that runs on this machine.
+  'where.model.check': { input: { slug: string }; output: ModelCheck };
+}
+
+/** The four kinds of general lesson a share may hold (PANT-3499). */
+export type LessonKind = 'rule_wording' | 'question_pattern' | 'style_note' | 'scoring_correction';
+export type ShareState = 'waiting' | 'approved' | 'dropped';
+
+/** One share as `share.list` prints it: the file byte for byte and the hash an approval names. */
+export interface ShareRow {
+  id: string;
+  receptionist: string;
+  state: ShareState;
+  kinds: LessonKind[];
+  /** Null once dropped. */
+  hash: string | null;
+  created_at: string;
+  decided_at: string | null;
+  /** The file exactly as it will be written; null once dropped. */
+  file: string | null;
 }
 
 /**
@@ -1112,6 +2402,82 @@ export interface Operations {
 export function untrustedAt(untrusted: Untrusted, path: string): UntrustedText | undefined {
   const value = untrusted[path] ?? untrusted[`$.${path}`];
   return value && typeof value.text === 'string' ? value : undefined;
+}
+
+/** How this machine starts Cardea (PANT-3529, `where.show`). */
+export type ServiceKind = 'systemd' | 'podman';
+export interface ServiceState {
+  kind: ServiceKind;
+  installed: boolean;
+  enabled: boolean;
+  active: boolean;
+  /** False while the user's services wait for a login; null when that could not be read. */
+  starts_at_boot: boolean | null;
+}
+export interface WhereShown {
+  place: 'this machine';
+  service: ServiceState | null;
+  /** When this install stopped answering because it moved somewhere else (PANT-2886). */
+  moved: string | null;
+  /** Receptionists whose numbers this copy leaves alone. */
+  held: string[];
+  /** Names of the keys to paste again after a move. */
+  keys: { receptionist: string; adapter: string; name: string }[];
+  /** On a server: the command that brings this page to the operator's own computer. */
+  server: { tunnel: string; open: string } | null;
+  next?: string;
+}
+/** The address your own phone and computers open this page on; `url` is null when only this computer can. */
+export interface OperatorAddressView {
+  provider: 'none' | 'tailscale' | 'own_url';
+  url: string | null;
+  host: string | null;
+  override_hosts: string[];
+  planned: { id: string; label: string; ticket: string }[];
+}
+
+export interface PublicAddressView {
+  url: string | null;
+  wanted: string | null;
+  state: 'none' | 'quick_tunnel' | 'dns_missing' | 'dns_wrong' | 'no_answer' | 'wrong_service' | 'answers';
+  records: { type: 'A' | 'AAAA'; name: string; value: string }[];
+  found: string[];
+  certificates: boolean;
+  lines: string[];
+}
+
+export interface UpdatePending {
+  pending: boolean;
+  running?: string;
+  installed?: string;
+  /** Why it has not restarted yet; absent while it restarts. */
+  reason?: string;
+  since?: string;
+}
+
+export interface UpdateCheck {
+  where: string;
+  running: string;
+  latest: string | null;
+  newer: boolean;
+  source: string;
+  mode: 'off' | 'notify' | 'auto';
+  next?: string;
+}
+/** One rentable server and its monthly price in USD, as the provider says it now. */
+export interface HostOffer {
+  provider: string;
+  region: string;
+  plan: string;
+  monthlyUsd: string;
+}
+export interface ModelCheck {
+  receptionist: string;
+  adapter: string | null;
+  result: 'ok' | 'slow' | 'hosted' | 'none' | 'failed';
+  latency_ms?: number;
+  limit_ms: number;
+  lines: string[];
 }
 
 export type OperationName = keyof Operations;

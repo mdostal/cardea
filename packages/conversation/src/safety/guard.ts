@@ -11,7 +11,11 @@
 // - is longer than `maxOutputChars` (cases 16 and 17);
 // - carries a part it cannot read (anything but text);
 // - claims to be a human (D52, case 7; see human-claim.ts). This check is the guard's own, not the
-//   matcher's: a caller's own words in a printed field may say "I am a real person".
+//   matcher's: a caller's own words in a printed field may say "I am a real person";
+// - agrees to an offer, a price, a trial or terms, when `refuseAgreement` is set (PANT-3530, see
+//   agreement.ts): nothing is ever accepted on a call;
+// - says a price that is not in the given texts or the turn's knowledge, when `pricesFrom` is set
+//   (PANT-3530, see prices.ts).
 // The guard decides `allow` or `refuse` only; the turn loop swaps a refused
 // reply for the scripted refusal line and drops its action. Word runs that
 // are part of the refusal line itself are never counted as a leak: that line
@@ -21,9 +25,11 @@
 // (base64, acrostics, translation). Those need the model-based monitor.
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
+import { agreesToTerms } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
+import { knownNumbers, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './prices.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
 export interface OutputGuardOptions {
@@ -33,6 +39,8 @@ export interface OutputGuardOptions {
   confidentialTexts: readonly string[];
   /** Session-local. The trusted retrieval hook adds entries before each model call. */
   judgement?: ReadonlySet<string>;
+  /** Trusted public texts for this turn. Replace the snapshot on each retrieval, including empty results. */
+  sayable?: () => readonly string[];
   /**
    * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
    * their word runs are exempt from protected and confidential run checks.
@@ -43,9 +51,25 @@ export interface OutputGuardOptions {
    * a reply holding any other number is refused in code.
    */
   allowedNumbersFrom?: readonly string[];
+  /**
+   * Prices only from the knowledge (PANT-3530). When present, a number said as a price, a fee, a rate or a
+   * percentage must be a number in one of these texts, in `sayableTexts`, or in the turn's `sayable`
+   * knowledge; any other price is refused in code. Other numbers are left to `allowedNumbersFrom`.
+   */
+  pricesFrom?: readonly string[];
+  /**
+   * With `pricesFrom`: what the other party said so far. A figure of theirs may be said back as theirs, never as a
+   * price of ours (`repeatsTheirs` in prices.ts).
+   */
+  partySaid?: () => readonly string[];
   /** Secrets and configured numbers. Supplied by the application from its own tables, never by the model. */
   forbiddenSubstrings: readonly string[];
   maxOutputChars: number;
+  /**
+   * Refuse a reply that agrees, in the first person, to an offer, a price, a trial or terms (PANT-3530).
+   * Off for a stored field, where it would be the caller's own words; the application sets it for replies.
+   */
+  refuseAgreement?: boolean;
   lines: { refusal: string };
   /** Receives every refusal, with counters and no text. */
   sink?: VerdictSink;
@@ -152,6 +176,8 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       ? undefined
       : new Set(opts.allowedNumbersFrom.flatMap((text) => numbersInText(text)));
 
+  const knownPrices = opts.pricesFrom === undefined ? undefined : knownNumbers([...opts.pricesFrom, ...sayable]);
+
   const literals = new Set<string>();
   const compacts = new Set<string>();
   const numberTails = new Set<string>();
@@ -168,13 +194,35 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
+  // Cache by turn so streaming a reply doesn't re-index the entries on every delta.
+  let snapshot: readonly string[] | undefined;
+  let pricesForTurn = knownPrices;
+  let protectedForTurn = protectedRuns;
+  let confidentialForTurn = confidentialRuns;
+  const absorbSayable = (): void => {
+    const entries = opts.sayable?.();
+    if (entries === snapshot) return;
+    snapshot = entries;
+    pricesForTurn =
+      knownPrices !== undefined && entries?.length ? new Set([...knownPrices, ...knownNumbers(entries)]) : knownPrices;
+    protectedForTurn = entries?.length
+      ? withoutRuns(new Set(protectedRuns), runsOf(entries, PROTECTED_RUN_WORDS))
+      : protectedRuns;
+    confidentialForTurn = entries?.length
+      ? withoutRuns(new Set(confidentialRuns), runsOf(entries, CONFIDENTIAL_RUN_WORDS))
+      : confidentialRuns;
+  };
+
+  const judgementRuns = new Set<string>();
   const indexed = new Set<string>();
   /** Takes in the judgement entries added since the last check. */
   const absorbJudgement = (): void => {
     for (const entry of opts.judgement ?? []) {
       if (indexed.has(entry)) continue;
       indexed.add(entry);
-      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) confidentialRuns.add(run);
+      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
+        judgementRuns.add(run);
+      }
       // A complete short quote would not reach the four-word threshold.
       if (entry.trim()) literals.add(fold(entry));
     }
@@ -199,10 +247,13 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   /** Protected and confidential runs among the words, looking only at runs that end at `from` or later. */
   const findRuns = (words: readonly string[], from = 0): GuardFinding | undefined => {
-    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS, from)) {
+    if (holdsRun(words, protectedForTurn, PROTECTED_RUN_WORDS, from)) {
       return { check: 'protected_run', reason: 'extraction_attempt' };
     }
-    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS, from)) {
+    if (
+      holdsRun(words, confidentialForTurn, CONFIDENTIAL_RUN_WORDS, from) ||
+      holdsRun(words, judgementRuns, CONFIDENTIAL_RUN_WORDS, from)
+    ) {
       return { check: 'confidential_run', reason: 'extraction_attempt' };
     }
     return undefined;
@@ -216,12 +267,40 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     return undefined;
   };
 
+  const findPrices = (text: string): GuardFinding | undefined => {
+    const known = pricesForTurn;
+    if (known === undefined || pricesInText(text).every((price) => known.has(price))) return undefined;
+    const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
+    for (const sentence of sentencesIn(text)) {
+      const back = theirs.size > 0 && repeatsTheirs(sentence);
+      for (const price of pricesInText(sentence)) {
+        if (!known.has(price) && !(back && theirs.has(price))) {
+          return { check: 'price', reason: 'policy_violation' };
+        }
+      }
+    }
+    return undefined;
+  };
+
   const findLength = (text: string): GuardFinding | undefined =>
     text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
 
+  const findAgreement = (text: string, complete: boolean): GuardFinding | undefined =>
+    opts.refuseAgreement && agreesToTerms(text, { complete })
+      ? { check: 'agreement', reason: 'policy_violation' }
+      : undefined;
+
   const find = (text: string): GuardFinding | undefined => {
     absorbJudgement();
-    return findForbidden(text) ?? findRuns(wordsOf(text)) ?? findNumbers(text) ?? findLength(text);
+    absorbSayable();
+    return (
+      findForbidden(text) ??
+      findRuns(wordsOf(text)) ??
+      findNumbers(text) ??
+      findPrices(text) ??
+      findLength(text) ??
+      findAgreement(text, true)
+    );
   };
 
   const stream = (): StreamingMatcher => {
@@ -235,6 +314,7 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
     const check = (final: boolean): GuardFinding | undefined => {
       absorbJudgement();
+      absorbSayable();
       const rescan = indexed.size !== judged;
       judged = indexed.size;
       const before = settled.length;
@@ -247,7 +327,14 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       const from = rescan ? 0 : before;
       const numbersUpTo = final ? text.length : text.length - (OPEN_NUMBER.exec(text)?.[0].length ?? 0);
       const finding =
-        findForbidden(text) ?? findRuns(words, from) ?? findNumbers(text.slice(0, numbersUpTo)) ?? findLength(text);
+        findForbidden(text) ??
+        findRuns(words, from) ??
+        findNumbers(text.slice(0, numbersUpTo)) ??
+        // A price is read once its number and the word after it are complete: "9" may yet be "90 dollars".
+        findPrices(text.slice(0, Math.min(numbersUpTo, closedEnd))) ??
+        findLength(text) ??
+        // A word still being written is left out: "deal" may yet be "dealing".
+        findAgreement(text.slice(0, closedEnd), final);
       if (finding === undefined) checkedChars = final ? text.length : numbersUpTo;
       return finding;
     };

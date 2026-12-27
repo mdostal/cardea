@@ -24,7 +24,7 @@ function inbox(): { messages: MessageRecord[]; untrusted: Untrusted } {
   return { messages, untrusted: messagesUntrusted(texts) };
 }
 
-function setup() {
+function setup(path = '/messages') {
   const { messages, untrusted } = inbox();
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
@@ -32,7 +32,7 @@ function setup() {
       unread ? done({ messages: messages.filter((m) => !m.read) }, {}) : done({ messages }, untrusted),
     'messages.mark_read': ({ id }) => ({ id, read_at: '2026-12-12T12:05:00.000Z', changed: true }),
   });
-  const result = renderApp({ path: '/messages', services: fakeServices({ client }) });
+  const result = renderApp({ path, services: fakeServices({ client }) });
   return { calls, ...result };
 }
 
@@ -41,11 +41,17 @@ function cards(): HTMLElement[] {
 }
 
 function navBadge(): string | null {
-  const link = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Messages/ });
+  const link = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Conversations/ });
   return link.querySelector('.nav-badge')?.getAttribute('data-unread') ?? null;
 }
 
 describe('messages inbox', () => {
+  it('selects the message in the address', async () => {
+    setup('/messages/m-2');
+    await waitFor(() =>
+      expect(cards().find((card) => card.getAttribute('aria-current') === 'true')?.dataset.message).toBe('m-2'),
+    );
+  });
   it('UI.64 unread list and badge shrink after read', async () => {
     const { calls } = setup();
     await waitFor(() => expect(cards()).toHaveLength(4));
@@ -62,6 +68,17 @@ describe('messages inbox', () => {
     await waitFor(() => expect(cards().map((c) => c.dataset.message)).toEqual(['m-3', 'm-4', 'm-1', 'm-2']));
     expect(within(cards()[2] as HTMLElement).queryByRole('button', { name: 'Mark read' })).toBeNull();
     expect(navBadge()).toBe('2');
+  });
+
+  it('marks every unread message with one button, which then goes away', async () => {
+    const { calls } = setup();
+    await waitFor(() => expect(navBadge()).toBe('3'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mark/ })).toBeNull());
+    expect(calls.filter((c) => c.name === 'messages.mark_read').map((c) => c.input)).toEqual(
+      ['m-1', 'm-3', 'm-4'].map((id) => ({ slug: 'front-desk', id })),
+    );
+    expect(navBadge()).toBeNull();
   });
 
   it('UI.65 every caller-derived field is marked', async () => {

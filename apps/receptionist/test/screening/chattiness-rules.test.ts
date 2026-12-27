@@ -35,6 +35,13 @@ describe('PANT-2720 warm, never a pushover: the rules text', () => {
     expect(fixedPart(full)).toContain(mannerText('normal')[0]);
   });
 
+  it('keeps every reply in the language of the greeting, as a rule of its own (PANT-3640)', () => {
+    const own = fixedRulesText(true)
+      .split('\n')
+      .find((line) => line.startsWith('Speak one language for the whole conversation'));
+    expect(own).toContain('you only speak that one here');
+  });
+
   it('says what the receptionist does: acknowledge, vary, small talk only back, hold the line, offer the allowed path', () => {
     const text = fixedRulesText(true);
     expect(text).toMatch(/like a friendly person at a front desk, not like a form/);

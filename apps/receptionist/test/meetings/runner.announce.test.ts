@@ -1,5 +1,5 @@
 // J3.05 — announces before anyone is heard.
-// `begin` runs first and calls no model; the announcement (an AI assistant, and whom it answers
+// `begin` runs first and calls no model; the announcement (who it is, and whom it answers
 // for) is the opening line; an utterance heard before it has been spoken is not a turn and no model
 // is called for it; if `begin` refuses, the joiner leaves and nothing was spoken; and the display
 // name ends with `(AI assistant)` whatever the caller supplied.
@@ -44,7 +44,7 @@ describe('meeting runner: announcement and display name (J3.05)', () => {
     const media = base.media[0] as ScriptedTextMedia;
     expect(media.spoken).toHaveLength(1);
     const opening = media.spoken[0] ?? '';
-    expect(opening).toMatch(/AI assistant/i);
+    expect(opening).toMatch(/Hello, this is /);
     expect(opening).toContain(ANSWERS_FOR);
 
     // While the announcement is still being spoken, an utterance is dropped and calls no model.

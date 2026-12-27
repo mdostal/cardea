@@ -55,6 +55,15 @@ describe('copy-assets', () => {
     expect(existsSync(join(pkg, 'dist', 'logo.png'))).toBe(true);
   });
 
+  it('ships the scan rule table beside the lesson checker (s23-lesson-format, S23.8)', () => {
+    execFileSync(process.execPath, [script, join(root, 'apps', 'receptionist')], { encoding: 'utf8' });
+    for (const name of ['scan-rules.mjs', 'scrub-host-paths.mjs']) {
+      expect(readFileSync(join(root, 'apps', 'receptionist', 'dist', 'share', name), 'utf8')).toBe(
+        readFileSync(join(root, 'scripts', name), 'utf8'),
+      );
+    }
+  });
+
   it('both build scripts run it', () => {
     const build = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8')).scripts.build as string;
     expect(build('package.json')).toMatch(/copy-assets\.mjs/);

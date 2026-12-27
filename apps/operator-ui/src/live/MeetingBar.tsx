@@ -13,6 +13,9 @@ import { OPENED, openMeeting } from '../meetings/open';
 import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
+import { openCallScreen, useScreenBase } from '../screen/route';
+import { CompanionReplies } from './CompanionReplies';
+import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
 import { clock } from './text';
@@ -74,6 +77,12 @@ function deafText(cause: string): string {
   return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
 }
 
+/** The banner once the assistant sitting in stopped listening: why, and that it stays stopped. */
+function stoppedText(cause: string): string {
+  const why = reasonText('listening_stopped', cause);
+  return `${stateText('listening_stopped')}${why ? `: ${why}` : ''}. It hears nothing more in this meeting.`;
+}
+
 export interface MeetingBarProps {
   slug: string;
   events: readonly StreamEvent[];
@@ -81,6 +90,7 @@ export interface MeetingBarProps {
 }
 
 export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
+  const base = useScreenBase();
   const { client } = useServices();
   const { ask, sheet } = useAsk();
   const told = useMemo(() => events.filter(({ type }) => type === 'meeting.state'), [events]);
@@ -115,6 +125,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
     return () => clearInterval(timer);
   }, [now, running]);
 
+  const [person, setPerson] = useState('');
   const [pressed, setPressed] = useState<string | null>(null);
   // The same at once: two presses can come before the page is drawn again.
   const sent = useRef<string | null>(null);
@@ -123,6 +134,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is the change that clears it
   useEffect(() => {
     sent.current = null;
+    setPerson('');
     setPressed(null);
     setSaid(null);
   }, [id]);
@@ -130,6 +142,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   if (current === null) return null;
   const { meeting, row, index } = current;
   const ref = { slug, id: meeting.id };
+  const presence = events.findLast(
+    (event) => event.type === 'cover.presence' && event.data.meetingId === meeting.id,
+  )?.data;
+  const here = async () => {
+    try {
+      await client.call('meetings.here', ref);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
   const leaving = pressed === meeting.id;
 
   const waiting = new Set<string>();
@@ -160,6 +182,28 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
     }
   };
 
+  const control = async (action: 'end_for_all' | 'remove_person' | 'remove_recorders') => {
+    const label = action.replaceAll('_', ' ');
+    try {
+      const answer = await client.call(
+        'meetings.tool',
+        { ...ref, action, ...(action === 'remove_person' ? { person } : {}) },
+        {
+          confirm: ask({
+            title: 'Confirm host action',
+            detail:
+              action === 'remove_person'
+                ? `Remove ${person}? Display names do not prove identity.`
+                : `Do you want to ${label}?`,
+            action: label,
+          }),
+        },
+      );
+      if (answer.kind === 'done') setSaid(answer.data.result);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
   const leave = async (handedOver: boolean) => {
     if (sent.current === meeting.id) return;
     sent.current = meeting.id;
@@ -183,7 +227,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
 
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
-  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room'].includes(meeting.state);
+  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room', 'sitting_in'].includes(meeting.state);
   const elapsed = inside && since !== null ? clock(time - since) : null;
   return (
     <section className="meeting-bar" aria-label="Meeting" data-meeting={meeting.id} data-state={meeting.state}>
@@ -209,10 +253,21 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           {fix}
         </p>
       ) : null}
+      {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
+      {meeting.state === 'sitting_in' && !meeting.over ? (
+        <CompanionReplies key={`c-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
+      ) : null}
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>
             {deafText(meeting.deaf)}
+          </StatusLine>
+        </div>
+      ) : null}
+      {meeting.stopped !== undefined && !meeting.over ? (
+        <div className="meeting-deaf" role="status" data-listening="stopped">
+          <StatusLine tone="info" still>
+            {stoppedText(meeting.stopped)}
           </StatusLine>
         </div>
       ) : null}
@@ -222,6 +277,39 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
             Open the meeting
           </Button>
+          <Button variant="secondary" data-call-screen onClick={() => openCallScreen(base, slug, meeting.id)}>
+            Call screen
+          </Button>
+          {inside && presence && (
+            <>
+              <StatusLine tone="info">
+                {presence.reason === 'timeout'
+                  ? 'Nobody confirmed you were absent. Taking notes only.'
+                  : presence.state === 'present'
+                    ? 'You count as present. Taking notes only.'
+                    : presence.state === 'missing'
+                      ? 'You have not joined yet.'
+                      : 'Waiting to confirm whether you have joined.'}
+              </StatusLine>
+              <Button variant="secondary" onClick={here}>
+                I am here
+              </Button>
+            </>
+          )}
+          {inside && (
+            <details>
+              <summary>Host controls</summary>
+              <Button onClick={() => control('end_for_all')}>End for everyone</Button>
+              <Button onClick={() => control('remove_recorders')}>Remove recorders</Button>
+              <label>
+                Participant display name
+                <input value={person} onChange={(event) => setPerson(event.target.value)} />
+              </label>
+              <Button disabled={!person.trim()} onClick={() => control('remove_person')}>
+                Remove participant
+              </Button>
+            </details>
+          )}
           <Button variant="secondary" aria-disabled={leaving} onClick={() => leave(true)}>
             I am in it, leave
           </Button>

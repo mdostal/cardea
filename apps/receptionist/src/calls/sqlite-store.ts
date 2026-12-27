@@ -4,25 +4,36 @@
 // live, so the audio path never waits on the disk. Only `messages.read_at` changes afterwards.
 // Caller-derived columns are untrusted data; this module stores and returns them as text and
 // never interprets them.
-import type {
-  CallMemoryNote,
-  CallOutcome,
-  LeaveReason,
-  MessageRecord,
-  MessageStorePort,
-  OutcomeSink,
+
+import type { PublicClaim } from '../booking/brief.js';
+import {
+  type CallMemoryNote,
+  type CallOutcome,
+  type LeaveReason,
+  type MessageRecord,
+  type MessageStorePort,
+  NUMBER_CHECKS,
+  type NumberCheck,
+  type OutcomeSink,
 } from '../contracts/index.js';
+import { listedNameOf } from '../contracts/listed-name.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
+import type { CompanionEvent } from '../events/types.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
+import { readCompanion, writeCompanion } from '../meetings/companion/record.js';
+import { findingUses } from '../meetings/findings.js';
+import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallScore } from './judge.js';
+import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
   CallNotesRow,
   CallRecordsAccess,
+  CallReviewAreas,
   CallReviewRating,
   CallReviewTag,
   StoredCall,
@@ -49,8 +60,23 @@ export interface CallFacts {
   audioRecordingId?: string;
   /** The ids of further recordings of the same call, one for each time the operator started it again. */
   moreAudioRecordingIds?: readonly string[];
-  /** The meeting the conversation was held in, and why the receptionist left it. */
-  meeting?: { id: string; leaveReason: LeaveReason };
+  /** How long after the call started the first audio recording began, in ms; set when it starts. */
+  audioLeadMs?: number;
+  /**
+   * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it
+   * (PANT-3342), if any.
+   */
+  meeting?: {
+    id: string;
+    leaveReason: LeaveReason;
+    companion?: readonly CompanionEvent[];
+    research?: readonly PublicClaim[];
+  };
+  /**
+   * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
+   * pick is closed when the call is recorded, so that person's next call is a new one.
+   */
+  assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
   turns: readonly StoredTurn[];
 }
 
@@ -67,6 +93,10 @@ export interface CallWrite {
   callId: string;
   contactId: string;
   callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
+  /** What the phone network said about the calling number (PANT-3622); absent off the phone. */
+  numberCheck?: NumberCheck;
+  /** The name the calling number is listed under (PANT-3641): outside text; absent when none was sent. */
+  listedName?: string;
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -160,6 +190,15 @@ export async function recordCall(
     if (call.callerAssurance !== undefined && call.callerAssurance !== 'claimed') {
       await tx.run('update calls set caller_assurance = ? where id = ?', [call.callerAssurance, call.callId]);
     }
+    // Column of migration 0071; left null for a call whose channel did not say.
+    if (call.numberCheck !== undefined && NUMBER_CHECKS.includes(call.numberCheck)) {
+      await tx.run('update calls set number_check = ? where id = ?', [call.numberCheck, call.callId]);
+    }
+    // Column of migration 0072; capped again here so no caller can store more than a listing holds.
+    const listedName = listedNameOf(call.listedName);
+    if (listedName !== undefined) {
+      await tx.run('update calls set listed_name = ? where id = ?', [listedName, call.callId]);
+    }
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
       facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;
@@ -167,6 +206,13 @@ export async function recordCall(
       await tx.run('update calls set recording_mode = ?, audio_recording_id = ? where id = ?', [
         facts.recordingMode ?? null,
         audioId,
+        call.callId,
+      ]);
+    }
+    // A column of migration 0051; only with the audio it is measured to.
+    if (audioId !== null && facts.audioLeadMs !== undefined && Number.isSafeInteger(Math.round(facts.audioLeadMs))) {
+      await tx.run('update calls set audio_lead_ms = ? where id = ?', [
+        Math.max(0, Math.round(facts.audioLeadMs)),
         call.callId,
       ]);
     }
@@ -184,6 +230,26 @@ export async function recordCall(
         facts.meeting.leaveReason,
         call.callId,
       ]);
+      if (facts.recordingState !== 'off') await writeCompanion(tx, call.callId, facts.meeting.companion ?? []);
+      // Migration 0057: each finding the call had and the turn that mentioned it (PANT-3342).
+      for (const [idx, use] of findingUses(facts.meeting.research ?? [], turns).entries()) {
+        await tx.run('insert into call_research (call_id, idx, claim, source, said_at) values (?, ?, ?, ?, ?)', [
+          call.callId,
+          idx,
+          use.claim,
+          use.source,
+          use.saidAt ?? null,
+        ]);
+      }
+    }
+    // Columns of migration 0056; null for a call that wore no stored assistant.
+    if (facts.assistant !== undefined) {
+      await tx.run('update calls set assistant = ?, assistant_from = ? where id = ?', [
+        facts.assistant.assistant,
+        facts.assistant.from,
+        call.callId,
+      ]);
+      await tx.run('update assistant_picks set open = 0 where contact_id = ?', [facts.assistant.contactId]);
     }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
@@ -310,10 +376,15 @@ interface CallRow {
   recording_mode: 'audio' | 'transcript_only' | null;
   audio_recording_id: string | null;
   more_audio_recording_ids: string | null;
+  audio_lead_ms: number | null;
   meeting_id: string | null;
   leave_reason: LeaveReason | null;
   caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
+  number_check: NumberCheck | null;
+  listed_name: string | null;
   message_id: string | null;
+  message_summary: string | null;
+  caller_name: string | null;
 }
 
 interface ReviewRow {
@@ -321,6 +392,7 @@ interface ReviewRow {
   rating: CallReviewRating;
   note: string;
   tags_json: string;
+  areas_json: string;
   reviewed_at: string;
   updated_at: string;
 }
@@ -330,6 +402,7 @@ const toStoredReview = (row: ReviewRow): StoredCallReview => ({
   rating: row.rating,
   note: row.note,
   tags: JSON.parse(row.tags_json) as CallReviewTag[],
+  areas: JSON.parse(row.areas_json) as CallReviewAreas,
   reviewedAt: row.reviewed_at,
   updatedAt: row.updated_at,
 });
@@ -338,9 +411,16 @@ const MESSAGE_COLUMNS =
   'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
-  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids,
-  c.meeting_id, c.leave_reason, c.caller_assurance,
-  (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
+  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
+  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name,
+  (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
+  (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
+  coalesce(
+    (select m.caller_name from messages m where m.call_id = c.id and m.caller_name is not null limit 1),
+    (select b.attendee_name from booking_requests b
+      where b.contact_id = c.contact_id and b.origin = 'caller' and b.created_at between c.started_at and c.ended_at
+      order by b.created_at desc limit 1)
+  ) as caller_name from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
   id: row.id,
@@ -372,12 +452,17 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   audioRecordingId: row.audio_recording_id,
   moreAudioRecordingIds:
     row.more_audio_recording_ids === null ? [] : (JSON.parse(row.more_audio_recording_ids) as string[]),
+  audioLeadMs: row.audio_lead_ms ?? null,
   summary: row.summary,
   memory: row.memory_note,
   messageId: row.message_id,
   meetingId: row.meeting_id,
   leaveReason: row.leave_reason,
   callerAssurance: row.caller_assurance,
+  numberCheck: row.number_check ?? null,
+  listedName: row.listed_name ?? null,
+  callerName: row.caller_name,
+  messageSummary: row.message_summary,
 });
 
 const toMessageRecord = (m: StoredMessage): MessageRecord => ({
@@ -425,15 +510,29 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         return { readAt: at, changed: true };
       });
     },
+    async firstPhoneId() {
+      // Same path as callPathOf: meetings can dial in over a phone carrier too.
+      const row = await store.get<{ id: string }>(
+        `select id from calls
+        where meeting_id is null and channel_id glob 'channel.phone-*'
+        order by ended_at, id limit 1`,
+        [],
+      );
+      return row?.id ?? null;
+    },
     async listCalls({ limit }) {
       const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
       return rows.map(toStoredCall);
     },
+    listPeople: (opts) => listPeople(store, opts),
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },
     notes(id) {
       return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
+    },
+    ownNotes(meetingId) {
+      return createScreenNoteStore(store).list(meetingId);
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
@@ -450,7 +549,19 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         })),
       };
     },
-    listUsage: ({ limit }) => listUsage(store, limit),
+    companion: (id) => readCompanion(store, id),
+    async research(id) {
+      const rows = await store.all<{ claim: string; source: string; said_at: number | null }>(
+        'select claim, source, said_at from call_research where call_id = ? order by idx',
+        [id],
+      );
+      return rows.map(({ claim, source, said_at }) => ({
+        claim,
+        source,
+        ...(said_at === null ? {} : { saidAt: said_at }),
+      }));
+    },
+    listUsage: (query) => listUsage(store, query),
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;
@@ -462,26 +573,29 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         if (exists === undefined) return undefined;
         const uniqueTags = [...new Set(review.tags)];
         const tagsJson = JSON.stringify(uniqueTags);
-        const existing = await tx.get<{ reviewed_at: string }>(
-          'select reviewed_at from call_reviews where call_id = ?',
+        const existing = await tx.get<{ reviewed_at: string; areas_json: string }>(
+          'select reviewed_at, areas_json from call_reviews where call_id = ?',
           [callId],
         );
         const reviewedAt = existing?.reviewed_at ?? review.at;
+        const areasJson = review.areas === undefined ? (existing?.areas_json ?? '{}') : JSON.stringify(review.areas);
         await tx.run(
-          `insert into call_reviews (call_id, rating, note, tags_json, reviewed_at, updated_at)
-             values (?, ?, ?, ?, ?, ?)
+          `insert into call_reviews (call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at)
+             values (?, ?, ?, ?, ?, ?, ?)
              on conflict(call_id) do update set
                rating = excluded.rating,
                note = excluded.note,
                tags_json = excluded.tags_json,
+               areas_json = excluded.areas_json,
                updated_at = excluded.updated_at`,
-          [callId, review.rating, review.note, tagsJson, reviewedAt, review.at],
+          [callId, review.rating, review.note, tagsJson, areasJson, reviewedAt, review.at],
         );
         return {
           callId,
           rating: review.rating,
           note: review.note,
           tags: uniqueTags,
+          areas: JSON.parse(areasJson) as CallReviewAreas,
           reviewedAt,
           updatedAt: review.at,
         };
@@ -489,7 +603,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     async getReview(callId) {
       const row = await store.get<ReviewRow>(
-        'select call_id, rating, note, tags_json, reviewed_at, updated_at from call_reviews where call_id = ?',
+        'select call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at from call_reviews where call_id = ?',
         [callId],
       );
       return row ? toStoredReview(row) : undefined;
@@ -508,7 +622,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       const where = conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';
       params.push(limit);
       const rows = await store.all<ReviewRow>(
-        `select call_id, rating, note, tags_json, reviewed_at, updated_at
+        `select call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at
            from call_reviews ${where}
            order by reviewed_at desc, call_id desc limit ?`,
         params,

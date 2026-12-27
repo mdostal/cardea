@@ -67,7 +67,7 @@ export const LANES = [
   {
     id: 'quarantine',
     title: 'Quarantine',
-    hint: 'Never answered or booked. Releasing one is approved at a terminal.',
+    hint: 'Never answered or booked. Releasing one asks for your approval.',
     lanes: ['quarantined'],
     empty: 'Nothing quarantined.',
   },

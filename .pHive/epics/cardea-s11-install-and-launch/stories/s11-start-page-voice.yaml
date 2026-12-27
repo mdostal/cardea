@@ -1,0 +1,16 @@
+id: s11-start-page-voice
+epic: cardea-s11-install-and-launch
+title: "The start page speaks with a real voice"
+status: done
+ticket: PANT-3555
+proof:
+- apps/operator-ui/test/setup/first-five.test.tsx
+- apps/operator-ui/src/setup/first/speak.ts
+description: |
+  "Talk to Cardea" and "Hear it" used the browser's own speech, which sounds like a machine and is silent in many
+  browsers, and the same topic was announced for every page. They now speak through the speech provider that is set
+  up; the browser stands in only when that cannot speak, and each topic is said once.
+acceptance_criteria:
+- "The lines are said by the speech provider that is set up (first-five.test.tsx)."
+- "Without one the browser says them (first-five.test.tsx)."
+- "A topic is said once, and the text read from a site is never spoken as Cardea's own words (first-five.test.tsx)."

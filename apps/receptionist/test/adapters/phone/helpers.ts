@@ -5,6 +5,7 @@ import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type TurnD
 import {
   createPhoneTwilioChannel,
   type PhoneTwilioChannel,
+  type PhoneTwilioDeps,
 } from '../../../src/adapters/channel/phone-twilio/adapter.js';
 import {
   type PhoneTwilioSettings,
@@ -50,6 +51,10 @@ export interface PhoneRigOptions {
   publicBaseUrl?: string | undefined;
   /** Records the operator's forwarding test call coming back (s11-one-phone); answers whether it was one. */
   forwardTestArrived?: (call: { from: string | undefined; forwardedFrom?: string | undefined }) => Promise<boolean>;
+  /** The install desk's answer for a new call (S13.20); absent, single-owner mode. */
+  deskAnswer?: PhoneTwilioDeps['deskAnswer'];
+  /** The inside assistant on forwarded calls (s18-phone-sit-in); absent, none. */
+  companion?: PhoneTwilioDeps['companion'];
 }
 
 export interface PhoneRig {
@@ -107,6 +112,8 @@ export function phoneRig(opts: PhoneRigOptions = {}): PhoneRig {
     settings: PhoneTwilioSettingsSchema.parse(opts.settings ?? {}),
     authToken: opts.authToken ?? (async () => TEST_AUTH_TOKEN),
     ...(opts.forwardTestArrived ? { forwardTestArrived: opts.forwardTestArrived } : {}),
+    ...(opts.deskAnswer ? { deskAnswer: opts.deskAnswer } : {}),
+    ...(opts.companion ? { companion: opts.companion } : {}),
     ...phoneWiring({
       settings: {
         publicBaseUrl: async () => ('publicBaseUrl' in opts ? opts.publicBaseUrl : TEST_PUBLIC_URL),

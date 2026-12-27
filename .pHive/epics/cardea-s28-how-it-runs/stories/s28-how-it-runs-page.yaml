@@ -1,0 +1,17 @@
+id: s28-how-it-runs-page
+epic: cardea-s28-how-it-runs
+title: One page for how it runs, with the model that talks
+status: done
+ticket: PANT-3629
+proof:
+- apps/receptionist/test/calls/layered.test.ts
+- apps/operator-ui/test/screens/thinking.test.tsx
+- apps/operator-ui/test/screens/where-and-voices.test.tsx
+description: |
+  "Voices and models" becomes "How it runs": who runs the call first, then the model, the voices, the listening and
+  where it lives. The model that talks is chosen there with what it is like: how long it thinks, how much it
+  understood in the study and what 100 calls cost.
+acceptance_criteria:
+- "settings.thinking lists the quick models of the company in use, and settings.set talk.model switches it on approval (layered.test.ts)."
+- "The page offers them side by side and asks for approval in place (thinking.test.tsx)."
+- "Who runs the call is named with what is good and less good; what is not built yet says planned (where-and-voices.test.tsx)."

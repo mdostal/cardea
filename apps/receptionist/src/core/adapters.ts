@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import {
   type AdapterDescriptor,
   createScope,
-  createScopedSecrets,
   INSTALL_SCOPE,
   type LlmAdapter,
   type MemoryCapability,
   type Registry,
+  type ResolveResult,
   type Resolver,
   type ResolverChoice,
   type Scope,
@@ -30,6 +30,10 @@ import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { plannedCapabilities, plannedFor } from '../adapters/planned.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { speechFindings } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+import { NO_EVENT_TYPE, withDefaultEventType } from '../booking/event-type.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
@@ -50,6 +54,7 @@ import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } 
 import { chooseAdapterCommand, chooseCapabilityCommand } from './adapter-choice.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { memorySelfTest } from './memory.js';
+import { adapterSecrets } from './model-key.js';
 import { scopeFor as scopeDir } from './scopes.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -154,7 +159,7 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
   };
 
   const secretsFor: HomeAccess['secretsFor'] = (scopeId, adapter, onInstallDefaultUse) =>
-    createScopedSecrets({
+    adapterSecrets({
       scopeId,
       adapterId: adapter.id,
       specs: adapter.secrets,
@@ -257,6 +262,11 @@ export interface HomeRuntime {
   memory(slug: string): MemoryCapability;
   /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
   readonly choose: ChooseAdapter;
+  /**
+   * The speech voice of one call (PANT-3386): with `assistant`, the voice of the assistant a mixed role picked
+   * for this call when it is not the role's default; otherwise the receptionist's own `tts`.
+   */
+  speech(slug: string, assistant?: string): Promise<ResolveResult>;
   /** Disposes one receptionist's adapters and closes its file; no other receptionist is touched (D10). */
   release(slug: Slug): Promise<void>;
   close(): Promise<void>;
@@ -331,29 +341,51 @@ export async function homeAdapterFindings(
               });
             }
           }
+          if (adapter.id === LIVEKIT_RUNTIME_ID) {
+            // What hears the audio, and whether a speech server of your own answers (PANT-3460).
+            const secrets = runtime.access.secretsFor(row.slug, adapter);
+            for (const finding of await speechFindings({
+              scopeId: row.slug,
+              settings: choice.settings,
+              hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+            }))
+              findings.push({ receptionist: row.slug, adapter: adapter.id, ...finding });
+          }
           if (adapter === circleback) {
             const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
             if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
           }
-          if (adapter.id === 'booking.calcom' || adapter.id === 'booking.calendly') {
+          if (capability === BOOKING_CAPABILITY) {
             const stored = await receptionistSettings(home, row.slug);
             if (stored.ok) {
-              const cfg = bookingOf(stored.settings.document);
-              const fail = (message: string) =>
+              const fail = (message: string, fix?: string) =>
                 findings.push({
                   receptionist: row.slug,
                   adapter: adapter.id,
                   level: 'fail',
                   message,
-                  fix: 'Check the booking account and run cardea settings wizard ' + row.slug + ' booking.',
+                  fix: fix ?? 'Check the booking account and run cardea settings wizard ' + row.slug + ' booking.',
                 });
-              if (cfg.mode !== 'off') {
-                if (!cfg.event_type) fail('No booking event type is selected. Calls cannot offer times.');
+              const saved = bookingOf(stored.settings.document);
+              if (saved.mode !== 'off') {
+                let provider: BookingAdapter | undefined;
+                try {
+                  const resolved = await runtime.resolver.get(row.slug, capability);
+                  if (resolved.ok) provider = resolved.instance as BookingAdapter;
+                } catch {
+                  provider = undefined;
+                }
+                // A provider with a single meeting type offers it when none is chosen (PANT-3418).
+                const cfg = withDefaultEventType(saved, provider);
+                if (!cfg.event_type)
+                  fail(
+                    `${NO_EVENT_TYPE} Calls that ask for an appointment get a message taken instead.`,
+                    `Choose one: run cardea settings wizard ${row.slug} booking, or cardea settings set ${row.slug} booking.event_type <id>.`,
+                  );
+                else if (provider === undefined)
+                  fail('Booking provider could not list free times. Calls cannot offer appointments.');
                 else
                   try {
-                    const resolved = await runtime.resolver.get(row.slug, capability);
-                    if (!resolved.ok) throw new Error('booking unavailable');
-                    const provider = resolved.instance as BookingAdapter;
                     const now = Date.now();
                     await provider.slots(
                       {
@@ -373,7 +405,7 @@ export async function homeAdapterFindings(
           if (capability === 'calendar') {
             // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.
             if (adapter.id === CALENDAR_ICS_FEED_ID) {
-              const scopedSecrets = createScopedSecrets({
+              const scopedSecrets = adapterSecrets({
                 scopeId: row.slug,
                 adapterId: adapter.id,
                 specs: adapter.secrets,
@@ -452,10 +484,44 @@ export async function homeAdapterFindings(
         }
       }
     }
+    findings.push(...(await browserVoiceSpeech(core, runtime, home)));
     return [...findings, ...(await allAdapterFindings(targets))];
   } finally {
     await runtime.close();
   }
+}
+
+/**
+ * The speech checks of a browser voice kept in `response_rules.local_voice` while the voice runtime choice is
+ * another adapter (PANT-3460): what hears the audio, and whether a speech server of your own answers.
+ */
+async function browserVoiceSpeech(
+  core: AdapterCoreOptions,
+  runtime: ReturnType<AdapterCoreOptions['open']>,
+  home: HomePath,
+): Promise<AdapterFinding[]> {
+  const adapter = core.registry.get(LIVEKIT_RUNTIME_ID);
+  if (adapter === undefined) return [];
+  const findings: AdapterFinding[] = [];
+  for (const row of await runtime.access.receptionists()) {
+    try {
+      if ((await chosen(runtime.choose, row.slug, adapter.capability))?.adapterId === adapter.id) continue;
+      const stored = await receptionistSettings(home, row.slug);
+      if (!stored.ok) continue;
+      const block = stored.settings.document.response_rules?.local_voice as Record<string, unknown> | undefined;
+      if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) continue;
+      const secrets = runtime.access.secretsFor(row.slug, adapter);
+      for (const finding of await speechFindings({
+        scopeId: row.slug,
+        settings: block.settings,
+        hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+      }))
+        findings.push({ receptionist: row.slug, adapter: adapter.id, ...finding });
+    } catch {
+      // A receptionist whose settings cannot be read is reported by the settings checks; never throw from doctor.
+    }
+  }
+  return findings;
 }
 
 /** A settings field's JSON type, or "value" when the schema has no plain JSON form. */
@@ -661,6 +727,16 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
           message,
           ...(fix === undefined ? {} : { fix }),
         }));
+        if (adapter.id === LIVEKIT_RUNTIME_ID) {
+          // The speech checks need the stored settings, which the descriptor's doctor never gets (PANT-3460).
+          const secrets = runtime.access.secretsFor(receptionist, adapter);
+          for (const { level, message, fix } of await speechFindings({
+            scopeId: receptionist,
+            settings: choice.settings,
+            hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+          }))
+            findings.push({ level, message, ...(fix === undefined ? {} : { fix }) });
+        }
         if (!resolved.ok) {
           findings.unshift({ level: 'fail', message: inspection.scrub(resolved.reason) });
           return { ok: true, receptionist, capability, adapter: adapter.id, probe: 'skipped', findings };

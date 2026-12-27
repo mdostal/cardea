@@ -1,0 +1,30 @@
+id: s11-review-next-steps
+epic: cardea-s11-install-and-launch
+title: The last setup page says plainly what happens next
+ticket: PANT-3458
+status: done
+proof:
+- apps/receptionist/test/wizard/review-next-steps.test.ts
+- apps/receptionist/test/wizard/review-cards.test.ts
+- apps/operator-ui/test/wizard/review-key-words.test.ts
+- apps/receptionist/test/demo/demo-script.test.ts
+- apps/operator-ui/e2e/real-service.e2e.ts
+complexity: low
+methodology: bdd
+depends_on: [s11-browser-review]
+description: |
+  WHAT. The browser review (`review_sections` from `wizard.next`) answers the open release findings f14, f29, f58, f77, f114, f116 and f117 in `docs/research/persona-sim/blockers.yaml`. The blockers file is not changed here.
+  1. Where the model runs is read from the adapter picked, on both surfaces: a local adapter says "On your own computer or server"; any other says "online, at <company>", and if "On your own computer" was chosen it says plainly that each conversation is sent to that company.
+  2. When Calendly is both the calendar and the booking service, the browser lists its key once, says it is one key for both and names every scope both need. The two secrets stay separate in storage, and the finished page still asks the booking key on its own: one shared ask there would change the D41 approval path for the held calendar key, so it is left for a later ticket.
+  3. Parts left for later are one card, "Connect these next", with one line each: what it gives and the button in Settings → Connections. Somebody who chose "Talk to it first" is not told they skipped anything.
+  4. A new receptionist's review starts with "When you press Create": the assistant is made, then you can talk to it in the browser by voice or by typing, and creating it charges nothing.
+  5. Keys: one line says the next page has a box for each key and a link to where to get it, and that the assistant already exists by then. Each key names the account it belongs to in plain words before the provider's term.
+  WHY. Simulated people read the old page as contradictory (own computer, then Google), as asking for one Calendly key twice, as a list of failures ("Skipped for now" five times), and could not tell what Create would do or cost.
+  OUT OF SCOPE. The terminal review changes only for point 1. Saved keys are never read back; no key is kept in page state.
+  PROCESS (D43, D44). Branch `pant-3458-review-says-what-happens-next` from `dev`; one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'N.1: Given "On your own computer" and Google, Then both reviews say the model runs online at Google and that each conversation is sent to Google. Test: `review-next-steps.test.ts`'
+- 'N.2: Given Calendly for calendar and booking, Then the browser lists one Calendly key with all five scopes and the terminal still lists two. Test: `review-next-steps.test.ts`'
+- 'N.3: Given talk first, Then one "Connect these next" card with a line per part and no "skipped" wording. Test: `review-next-steps.test.ts`, `real-service.e2e.ts`'
+- 'N.4: Given a new receptionist, Then the first browser card is "When you press Create" and says creating charges nothing; the terminal has no such card. Test: `review-next-steps.test.ts`'
+- 'N.5: Given keys owed, Then the key card says once that the next page has a box and a link per key, and names the account in plain words. Test: `review-next-steps.test.ts`'

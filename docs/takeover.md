@@ -54,7 +54,7 @@ A confirmed control first answers `confirm_required` with the sentence to confir
 
 ## What stays the same in both modes
 
-- **The rules.** Nothing you or the caller say during a takeover becomes a rule or an instruction to the model. Your line is spoken and is history; there is no way to whisper a hint that only the model hears, because that would be a second way to instruct it. A fact counts as given only when the caller said it: the caller's lines to you count, yours do not.
+- **The rules.** Nothing you or the caller say during a takeover becomes a rule or an instruction to the model. Your line is spoken and is history; there is no way to whisper a hint that only the model hears, because that would be a second way to instruct it. The one exception is outside a takeover: in a meeting, you can ask the sitting-in assistant to ask the room about a topic (proposed D126, [meetings.md](meetings.md#answering-your-assistant)); that request never changes a rule, a permission or a knowledge level. A fact counts as given only when the caller said it: the caller's lines to you count, yours do not.
 - **The limits and the monitor.** The silence and turn limits are the model's: they end nothing while you hold the conversation, and silence counts again from the moment you release it (PANT-3303). The call length still counts: the call-length limit (5 minutes on the first number) ends a held call like any other. A minute before it, the live view shows a warning on the held call with the time left, counted down (`takeover.time_left`, PANT-3304); a take with less than a minute left shows it at once. Put the call through or release it before then if the caller needs longer.
 - **The targets.** A forward goes to a target in the receptionist's settings, named by its id. No control has a field for a number. The questions that normally come before a forward do not hold yours back; the check of the target does. When nobody answers, the caller can leave a message, as after any failed forward.
 - **What is kept.** Your lines are in the transcript as `operator` and in the call's events with `by: operator`. After the recording is stopped they are no more kept than the rest.
@@ -62,6 +62,17 @@ A confirmed control first answers `confirm_required` with the sentence to confir
 ## Going back by itself
 
 A conversation you took returns to `model` after 120 seconds without a line from you, so a caller is never left with nobody. On a phone call the silence limit is shorter and comes first when the caller is quiet too; the 120 seconds are for a caller who goes on talking while you do not answer.
+
+## When a caller asks for you
+
+With `push.handover` on and a device subscribed to push (Devices, "Turn push on"), a forward the model
+decides on a live call becomes a handover (s12-push, D92 point 6). The receptionist tells the caller it
+is fetching you, your device gets an urgent push that opens the call on Live, and `handover.state`
+says `waiting`. Take the call within `handover.wait_seconds` (default 20, at most 120) and it is
+yours (`taken`). Otherwise the receptionist says the forward did not go through and takes a message
+(`message_taken`); the call ends as a message taken after a failed forward, and no second push for
+that message is sent. Without a subscribed device, VAPID keys or the setting, the forward goes ahead
+as before.
 
 ## Your line
 

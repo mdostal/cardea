@@ -25,12 +25,19 @@ import {
 } from '../adapters/embeddings/index.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
+import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
+import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_TTS_REUSE_FIELD, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
+import { TTS_XAI_ID } from '../adapters/tts/xai.js';
 import { GEMINI_LIVE_REUSE_FIELD } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+import { LOCAL_SPEECH } from '../adapters/voice-runtime/livekit/speech-server.js';
+import { XAI_LIVE_REUSE_FIELD, XAI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/xai-live/descriptor.js';
 
 /** The answers key of the key an OpenAI model was given. */
 const OPENAI_MODEL_KEY = `llm.openai.${LLM_KEY_SECRET}`;
@@ -90,8 +97,21 @@ const numbersTwilio: AdapterAnswers = (own) => ({
  */
 const livekit: AdapterAnswers = (own) => {
   const provider = typeof own.stt_provider === 'string' ? own.stt_provider : 'openai';
-  const voice = typeof own.tts_voice === 'string' && own.tts_voice !== '' ? { voice: own.tts_voice } : {};
   const path = typeof own.serverBinary === 'string' && own.serverBinary !== '' ? own.serverBinary : null;
+  if (provider === LOCAL_SPEECH) {
+    // A speech server of your own (PANT-3460): its address and names; no OpenAI key is copied or asked.
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    return {
+      ok: true,
+      settings: {
+        stt: { provider, model: text(own.stt_model) },
+        tts: { provider, model: text(own.tts_model), voice: text(own.tts_voice_name) },
+        speechServer: { baseUrl: text(own.baseUrl) },
+        serverBinary: path,
+      },
+    };
+  }
+  const voice = typeof own.tts_voice === 'string' && own.tts_voice !== '' ? { voice: own.tts_voice } : {};
   return {
     ok: true,
     settings: { stt: { provider }, tts: { provider, ...voice }, serverBinary: path },
@@ -114,11 +134,24 @@ const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...sett
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
 });
 
+/** The bring-your-own voices (PANT-3533) ask their settings; a blank optional answer leaves the default. */
+const filledOnly: AdapterAnswers = (own) => ({
+  ok: true,
+  settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
+});
+
 /** Gemini Live asks whether to copy the Google model's key, and leaves a blank voice to the character. */
 const geminiLive: AdapterAnswers = ({ [GEMINI_LIVE_REUSE_FIELD]: reuse, ...own }) => ({
   ok: true,
   settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
+});
+
+/** xAI's live voice asks whether to copy the xAI voice's key. */
+const xaiLive: AdapterAnswers = ({ [XAI_LIVE_REUSE_FIELD]: reuse, ...own }) => ({
+  ok: true,
+  settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
+  ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: `${TTS_XAI_ID}.${LLM_KEY_SECRET}` }] } : {}),
 });
 
 const embeddings =
@@ -222,7 +255,13 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,
+  [XAI_LIVE_RUNTIME_ID]: xaiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
+  [TTS_ELEVENLABS_ID]: filledOnly,
+  [TTS_DEEPGRAM_ID]: filledOnly,
+  [TTS_CARTESIA_ID]: filledOnly,
+  [TTS_OPENAI_COMPATIBLE_ID]: filledOnly,
+  [TTS_XAI_ID]: (settings) => ({ ok: true, settings }),
   [BOOKING_GOOGLE_ID]: bookingGoogle,
 });

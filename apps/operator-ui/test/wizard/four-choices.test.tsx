@@ -8,7 +8,7 @@ import { renderScreen } from '../support/screens';
 
 it('S11.06 counts choices, skips their fields and drops a discarded branch after Back', async () => {
   const user = userEvent.setup();
-  const choices = ['Phone provider', 'Where it runs', 'Integrations', 'Character'].map((title, i) => ({
+  const choices = ['Phone provider', 'Where it runs', 'Integrations', 'Face'].map((title, i) => ({
     id: String(i),
     choiceIndex: i,
     title,
@@ -51,9 +51,9 @@ it('S11.06 counts choices, skips their fields and drops a discarded branch after
   await click('Back');
   for (const choice of choices) {
     expect(await screen.findByRole('heading', { name: choice.title })).toBeTruthy();
-    const dots = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
+    const dots = [...document.querySelectorAll('.dots li')];
     expect(dots).toHaveLength(4);
-    expect(dots[Number(choice.id)]?.getAttribute('aria-current')).toBe('step');
+    expect(document.querySelectorAll('.dots li.on')).toHaveLength(Number(choice.id) + 1);
     await click('Skip for now');
   }
   expect(await screen.findByText(command)).toBeTruthy();

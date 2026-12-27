@@ -362,6 +362,7 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
 
     const media: TextMeetingMedia = {
       kind: 'text',
+      guests: hearing.guests,
       onUtterance(cb) {
         utter.push(cb);
         for (const utterance of early.splice(0)) cb(utterance);
@@ -369,6 +370,14 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
       onState(cb) {
         states.push(cb);
         if (alone) queueMicrotask(() => !over && alone && cb('alone'));
+      },
+      onRoster(cb) {
+        const report = () => {
+          const names = hearing.names();
+          cb(names, names.length === hearing.guests());
+        };
+        counters.push(report);
+        report();
       },
       onPeople(cb) {
         counters.push(cb);

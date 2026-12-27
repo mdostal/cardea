@@ -103,9 +103,15 @@ export async function stubModelServer(
       if (!answer && queue.length === 0)
         return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
       const reply = answer ? answer(body) : queue.shift();
-      // Ordinary scripted callers are not sellers. Explicit pitch decisions take precedence.
+      // Ordinary scripted callers are not sellers, and bring work when sellers are heard out (PANT-3540).
+      // Explicit pitch decisions take precedence.
+      const plain = reply !== null && typeof reply === 'object';
       content = JSON.stringify(
-        fields?.pitch !== undefined && reply !== null && typeof reply === 'object' ? { pitch: false, ...reply } : reply,
+        fields?.pitch !== undefined && plain
+          ? { pitch: false, ...reply }
+          : fields?.brings !== undefined && plain
+            ? { brings: 'work', ...Object.fromEntries(Object.entries(reply).filter(([key]) => key !== 'pitch')) }
+            : reply,
       );
     }
     id += 1;
@@ -128,6 +134,45 @@ export async function stubModelServer(
       queue = [...answers];
     },
   };
+}
+
+/**
+ * OpenAI's own Responses endpoint (`llm.openai`), for a run in which a person types the key (PANT-3396): a request
+ * without exactly that key is refused, as the provider refuses it. Each request takes the next scripted answer.
+ */
+export async function responsesModelServer(
+  key: string,
+  answers: readonly unknown[],
+): Promise<LoopbackServer & { answered(): number; refused(): number }> {
+  const queue = [...answers];
+  let answered = 0;
+  let refused = 0;
+  const server = await listen(async (req, res) => {
+    await readBody(req);
+    // The setup's live key check (PANT-3360) lists the models with the key, as OpenAI answers it.
+    const keyCheck = req.method === 'GET' && req.url?.split('?')[0]?.endsWith('/v1/models') === true;
+    if (!keyCheck && (req.method !== 'POST' || !req.url?.endsWith('/responses')))
+      return sendJson(res, 404, { error: {} });
+    if (req.headers.authorization !== `Bearer ${key}`) {
+      refused += 1;
+      return sendJson(res, 401, { error: { message: 'wrong key', type: 'invalid_request_error' } });
+    }
+    if (keyCheck) return sendJson(res, 200, { object: 'list', data: [{ id: 'stub', object: 'model' }] });
+    const answer = queue.shift();
+    if (answer === undefined) return sendJson(res, 400, { error: { message: 'the script has no more answers' } });
+    answered += 1;
+    const content = [{ type: 'output_text', text: JSON.stringify(answer), annotations: [] }];
+    sendJson(res, 200, {
+      id: `resp-stub-${answered}`,
+      object: 'response',
+      created_at: 1767225600,
+      status: 'completed',
+      model: 'stub',
+      output: [{ type: 'message', id: `msg-${answered}`, role: 'assistant', status: 'completed', content }],
+      usage: { input_tokens: 10, output_tokens: 10, total_tokens: 20 },
+    });
+  });
+  return { ...server, answered: () => answered, refused: () => refused };
 }
 
 /**

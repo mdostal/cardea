@@ -7,13 +7,15 @@
 // A protected value is never an answer. At the prompt it arrives as a `Secret` and is kept beside the
 // answers; a scripted run takes it from the `secrets` map its caller read from files. Either way the
 // answers document holds only the marker that the value is held.
-import type { Answers, Registry, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
 import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
 import { isCarrierKey } from '../phone/carrier-keys.js';
+import { checkFailureLines, checkGuide, guideStepId } from './guide.js';
 import {
   type AnswerValue,
+  adapterFieldKey,
   adapterTitles,
   buildWizardPlan,
   fieldProblem,
@@ -37,6 +39,7 @@ import {
   reviewLines,
   SLUG_KEY,
 } from './steps/core.js';
+import { normalizeRoleAnswers, type RolesOnFile } from './steps/roles.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -76,7 +79,7 @@ export interface WizardPrompter {
   say(lines: readonly string[]): void;
   /** Shows why the last answers were not taken. */
   problem(lines: readonly string[]): void;
-  /** Asks one `text`, `choice` or `boolean` field. `validate` returns why a value is not usable. */
+  /** Asks one `text`, `choice`, `multi` or `boolean` field. `validate` returns why a value is not usable. */
   ask(field: PlanField, validate: (value: string | boolean) => string | undefined): Promise<string | boolean>;
   /** Asks one `secret` field without showing it. `undefined` means it was left empty. */
   askSecret(field: PlanField): Promise<Secret | undefined>;
@@ -106,6 +109,8 @@ export interface WizardRunOptions {
   takenSlugs?: readonly string[];
   /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
   mnemosyneSpaces?: boolean;
+  /** The assistants and pairings already stored, so the role steps offer them (PANT-3336). */
+  roles?: RolesOnFile;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -114,6 +119,26 @@ export interface WizardRunOptions {
   say?(line: string): void;
   apply: ApplyWizard;
   verify?: VerifyWizard;
+  /**
+   * Set at a real terminal: typed keys are checked live against their provider with the adapter's
+   * guide (PANT-3360). Left out (tests, scripts), nothing is checked.
+   */
+  checkKeys?: typeof globalThis.fetch;
+  /**
+   * Where an interactive run keeps its answers after every step, so a run left part way picks up there
+   * (PANT-3360). The caller clears it once setup has ended.
+   */
+  progress?: SetupProgress;
+}
+
+/**
+ * The answers of a setup left part way, kept between runs (PANT-3360). Protected values are never
+ * kept: a key step is asked again, and its guide shown again.
+ */
+export interface SetupProgress {
+  read(): { answers: Answers; step: string } | undefined;
+  write(answers: Answers, step: string): void;
+  clear(): void;
 }
 
 export type WizardRunResult =
@@ -148,6 +173,7 @@ function planOptions(opts: WizardRunOptions): WizardPlanOptions {
     scripted: opts.scripted,
     ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.roles === undefined ? {} : { roles: opts.roles }),
     ...(opts.scripted === true ? { scripted: true } : {}),
   };
 }
@@ -162,10 +188,11 @@ function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
 
 /**
  * The field as the plan has it now: a suggestion made from an earlier answer of the same step (the
- * short name from the name callers hear) is only there once that answer is given.
+ * short name from the name callers hear) is only there once that answer is given, and so are choices
+ * that depend on one (the usual assistant among those ticked).
  */
 function currentField(opts: WizardRunOptions, stepId: string, field: PlanField, answers: Answers): PlanField {
-  if (field.suggestedFrom === undefined) return field;
+  if (field.suggestedFrom === undefined && field.dependsOn === undefined) return field;
   const step = planFor(opts, answers).steps.find((candidate) => candidate.id === stepId);
   return step?.fields.find((candidate) => candidate.name === field.name) ?? field;
 }
@@ -297,6 +324,49 @@ async function givenLater(
   );
 }
 
+/** The adapter whose guide this step shows, or `undefined`. */
+function guidedAdapter(registry: Registry, stepId: string): AdapterDescriptor<string> | undefined {
+  for (const capability of registry.capabilities)
+    for (const adapter of registry.byCapability(capability)) {
+      const keyStep = guideStepId(adapter);
+      if (keyStep !== undefined && stepId === adapterFieldKey(adapter.id, keyStep)) return adapter;
+    }
+  return undefined;
+}
+
+/**
+ * Checks the keys a step just took against their provider (PANT-3360). True when they may stand: the
+ * provider took them, there is nothing to check, or the person keeps them after reading why not.
+ */
+async function keysAccepted(
+  opts: WizardRunOptions,
+  prompter: WizardPrompter,
+  step: PlanStep,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<boolean> {
+  if (opts.checkKeys === undefined) return true;
+  const adapter = guidedAdapter(opts.registry, step.id);
+  if (adapter?.guide === undefined) return true;
+  const values: Record<string, string> = {};
+  for (const field of step.fields) {
+    const typed = secrets.get(field.name)?.reveal();
+    if (typed) values[field.name.slice(adapter.id.length + 1)] = typed;
+  }
+  const result = await checkGuide(adapter.guide, values, opts.checkKeys);
+  if (result === undefined) return true;
+  if (result.ok) {
+    prompter.say([result.detail ?? `${adapter.guide.provider} accepted the key.`]);
+    return true;
+  }
+  // Nothing says the key is wrong (no step to do again): it is kept, never typed again for nothing.
+  if (result.redo === 0) {
+    prompter.say([result.reason, 'It is kept as you typed it.']);
+    return true;
+  }
+  prompter.problem(checkFailureLines(adapter.guide, result));
+  return !(await prompter.confirm('Type the keys again?'));
+}
+
 async function askStep(
   opts: WizardRunOptions,
   prompter: WizardPrompter,
@@ -313,7 +383,8 @@ async function askStep(
   for (;;) {
     // One account's keys go together: once one is left for later, the others of the step wait with it.
     let later = false;
-    for (const field of step.fields) {
+    for (const planned of step.fields) {
+      const field = currentField(opts, step.id, planned, answers);
       // An answer given beforehand (a flag) stands when it is usable; a silent field is never asked.
       if (answers[field.name] !== undefined && fieldProblem(field, answers[field.name]) === undefined) continue;
       if (field.silent === true) {
@@ -344,12 +415,20 @@ async function askStep(
         );
         answers[field.name] = list[choices.indexOf(String(pick))]?.id ?? '';
       } else {
-        const asked = currentField(opts, step.id, field, answers);
-        answers[field.name] = await prompter.ask(asked, (value) => fieldProblem(asked, value));
+        answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
       }
     }
     const problems = problemsFor(opts, step.id, answers);
-    if (problems.length === 0) return;
+    if (problems.length === 0) {
+      if (await keysAccepted(opts, prompter, step, secrets)) return;
+      // Only the keys are asked again; the step's other answers stand.
+      for (const field of step.fields) {
+        if (field.kind !== 'secret') continue;
+        delete answers[field.name];
+        secrets.delete(field.name);
+      }
+      continue;
+    }
     prompter.problem(problems);
     // Ask the step again from nothing, so no unusable answer is carried forward.
     for (const field of step.fields) {
@@ -359,8 +438,25 @@ async function askStep(
   }
 }
 
+/** The answers worth keeping between runs: everything but the marker of a key typed in this run. */
+function keptAnswers(answers: Answers): Answers {
+  return Object.fromEntries(Object.entries(answers).filter(([, value]) => value !== SECRET_PROVIDED));
+}
+
+/** Offers the answers of a setup left part way; the flags of this run win over them. */
+async function pickUp(opts: WizardRunOptions, prompter: WizardPrompter): Promise<Answers> {
+  const saved = opts.progress?.read();
+  if (saved === undefined) return {};
+  if (await prompter.confirm(`Setup stopped at "${saved.step}" last time. Pick up at that step?`)) {
+    prompter.say(['Keys are not kept between runs: a key step is asked again.']);
+    return saved.answers;
+  }
+  opts.progress?.clear();
+  return {};
+}
+
 async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter): Promise<WizardRunResult> {
-  const answers: Record<string, AnswerValue> = { ...opts.answers };
+  const answers: Record<string, AnswerValue> = { ...(await pickUp(opts, prompter)), ...opts.answers };
   const secrets = new Map<string, Secret>();
   const visited = new Set<string>();
   for (;;) {
@@ -371,6 +467,7 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
       return finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
     }
     visited.add(step.id);
+    opts.progress?.write(keptAnswers(answers), progressTitle(step));
     if (step.id === REVIEW_STEP_ID) {
       prompter.step(step.title, step.help);
       prompter.say([
@@ -405,7 +502,10 @@ export async function runWizard(given: WizardRunOptions): Promise<WizardRunResul
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };
-  const opts: WizardRunOptions = { ...given, answers: stack.answers };
+  // So do the role answers of older files (PANT-3395).
+  const roles = normalizeRoleAnswers(stack.answers);
+  if (!roles.ok) return { ok: false, reason: `${roles.reason} Nothing was created.` };
+  const opts: WizardRunOptions = { ...given, answers: roles.answers };
   if (opts.scripted) return runScripted(opts);
   if (opts.prompter === undefined) throw new Error('runWizard: an interactive run needs a prompter');
   try {

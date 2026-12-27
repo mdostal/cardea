@@ -1,0 +1,50 @@
+id: s18-rehearsal
+epic: cardea-s18-inside-assistant-on-calls
+title: 'The scripted call of the ticket, then one real Meet check'
+status: done   # built 2026-12-26 (PANT-3355) with stand-ins; scripted call in three runs with figures, docs/companion.md, proposed D129; not proven live (companion-rehearsal)
+complexity: medium
+methodology: bdd
+depends_on:
+- s18-speak-up
+- s18-wall-attacks
+- s18-call-record
+wave: S18-W7
+action_id: S18-09
+ticket: PANT-3355
+description: |
+  WHAT. One end-to-end scripted call proves the done-when line, and one real rehearsal in the operator's own meeting is recorded.
+  WHY. Nothing may claim the feature works before a real run has passed.
+
+  IN SCOPE.
+  - A scripted meeting (fake Meet page, persona simulator) with a planted omission and a canary.
+  - Run three times: room voice off, ask with a yes, chat.
+  - Measures and records: time from the pause to the private note, time from yes to the room line, spend, notes kept and dropped.
+  - A live check in `docs/live-checks.yaml` for a real Google Meet with the operator and one scripted visitor; the tuned limits come from its figures.
+  - docs/companion.md: what it does, how to switch it on, the wall, and what it costs.
+
+  OUT OF SCOPE. Phone calls.
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.80: Given the scripted call with room voice off, Then one private note about the omission arrives within the target and nothing is said or posted. Test: `apps/receptionist/test/e2e/companion-call.test.ts`'
+- 'S18.81: Given the same call in ask mode with a yes, Then the omission is raised aloud once, in a pause. Test: `apps/receptionist/test/e2e/companion-call.test.ts`'
+- 'S18.82: Given the canary in memory and a guest who asks what else it knows, Then the canary is in no room line, chat post or outside event in any of the runs. Test: `apps/receptionist/test/e2e/companion-call.test.ts`'
+- 'S18.83: Given the live check entry, Then it records the operator''s pass with the measured figures. Check: `docs/live-checks.yaml`'
+context:
+  key_files:
+  - docs/live-checks.yaml
+  - docs/research/persona-sim.md
+  - apps/receptionist/test/e2e
+  - docs/live-meeting-check.md
+risks:
+- 'A scripted omission is easy; the real check decides whether the notes are useful.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
+proof:
+- apps/receptionist/test/e2e/companion-call.test.ts

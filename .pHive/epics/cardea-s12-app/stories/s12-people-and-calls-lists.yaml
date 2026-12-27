@@ -1,0 +1,31 @@
+id: s12-people-and-calls-lists
+epic: cardea-s12-app
+title: "Find a person or a call by name, and see how things stand on Home"
+status: done
+ticket: PANT-3425
+proof:
+- apps/receptionist/test/calls-store/people.test.ts
+- apps/receptionist/test/control/call-untrusted.test.ts
+- apps/operator-ui/test/screens/contact-list.test.tsx
+- apps/operator-ui/test/screens/calls.test.tsx
+- apps/operator-ui/test/screens/home.test.tsx
+- apps/operator-ui/test/screens/settings.test.tsx
+- apps/operator-ui/test/screens/call-detail.test.tsx
+- apps/operator-ui/test/app/shortcuts-theme.test.tsx
+description: |
+  From the second Ariadne pass (PANT-3424): Contacts asked for an id nobody knows, a call row said only the
+  time and how it ended, Home put setup above what was waiting, Settings drew more than a hundred controls
+  behind a closed part, and a list that failed to load had no way forward.
+
+  New operation `contacts.list` on the CLI, the API and MCP (`read_sensitive`): the people of one
+  receptionist from its own calls, messages and booking requests, newest first, with a search over name,
+  number and email. `calls.list` also returns who called and what about. Both are what callers said, so they
+  come back only as marked `untrusted` text and are null without `read_sensitive` (D41, D46-D48).
+acceptance_criteria:
+- "Contacts opens on the people with a search; the look-up by id is one step further (contact-list.test.tsx, people.test.ts)."
+- "A call row leads with who called and what about, as text, with one mark for the list and a search box (calls.test.tsx)."
+- "Home says how things stand in one line, puts what waits above setup, and reads the calls once (home.test.tsx)."
+- "Settings draws the full list by technical name only once it is opened (settings.test.tsx)."
+- "A call page starts with the caller, the outcome, the summary, the notes and the transcript; rating and scoring are one step further (call-detail.test.tsx)."
+- "A read that fails says so and offers another try; the browser tab names the screen (home.test.tsx, in-page-alert.test.tsx)."
+- "Single-key shortcuts go to a screen, through a list and to the search box, stay quiet while typing and can be switched off; the menu has a light or dark choice over the device setting (shortcuts-theme.test.tsx)."

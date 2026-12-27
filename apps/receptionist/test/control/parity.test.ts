@@ -12,7 +12,9 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { createOperatorServer } from '../../src/http/operator.js';
+import { CHARACTER_MODEL_ROUTE, characterModelMount } from '../../src/http/character-model.js';
+import { LIVE_CAMERA_ROUTE, LIVE_ROOM_ROUTE, LIVE_VOICE_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
+import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { operationOf, operationsOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
@@ -30,26 +32,55 @@ const TOKEN = 'parity-test-token-placeholder';
  */
 const EXPECTED_EXCLUSIONS = [
   'dm.intake',
+  'desk.intake',
+  'desk.screen.resolve',
   'init',
+  'setup.prepare',
   'start',
   'mcp',
   'token show',
   'secret entry',
   'approve',
+  // PANT-3542: asking again for a request that ran out is for a person at the terminal only (D41).
+  'ask-again',
   // PANT-3005: a terminal flag of `cardea talk`, which vouches for a typed caller; no operation takes it.
   'talk --vouched',
   'calls.live.say',
   'calls.live.take',
   'calls.live.forward',
   'calls.recording.start',
+  'calls.recording.fetch',
+  // PANT-3421: the 3D model file is a route of the operator listener, on no surface.
+  // s20-camera-mirror: the live camera is a route of the operator listener, on no surface.
+  'calls.live.camera',
+  // s20-voice-listen: the live voice is a route of the operator listener, on no surface.
+  'calls.live.voice',
+  // s20-room-picture: the room picture is a route beside it, on no surface.
+  'calls.live.room',
+  // PANT-3421: the character model is a route of the operator listener for the live face, on no surface.
+  'characters.model',
   'receptionist.release',
   'meetings.admit',
   'meetings.decline',
   'meetings.intro.approve',
-  'meetings.intro.decline',
+  // s18-operator-replies: words in the room are the operator's; an MCP client is not offered ask or say.
+  'meetings.companion.reply.ask',
+  'meetings.companion.reply.say',
+  'meetings.companion.room_line.approve',
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
+  // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
+  'character.flayr.link',
+  // s24-own-notes: an own note is the operator's word on the call record; an MCP client never writes one.
+  'screen.note.add',
+  'screen.note.edit',
+  'screen.note.delete',
+  'screen.note.pin',
+  // s24-ask-cardea: asking Cardea on the call is the operator's own, on the CLI and the API; never MCP.
+  'screen.ask',
+  // s24-research: a lookup sends a request out of the install on the operator's press; never MCP.
+  'screen.lookup',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
@@ -185,6 +216,90 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
       if ((!entry.cli || !entry.api) && !entry.mcp) {
         expect(cliApiReason, `${entry.name}: separate reasons per surface`).not.toBe(mcpReason);
       }
+    }
+  });
+
+  // S7.43 (s7-recording-playback): saving a recording is a terminal command; the API and MCP have the exclusion.
+  it('calls.recording.fetch is on the CLI, with the API and MCP exclusion', () => {
+    const op = operations.get('calls.recording.fetch');
+    expect(op?.surfaces).toEqual({ cli: true, api: false, mcp: false });
+    expect(op?.scopes).toEqual(['read_sensitive']);
+    const leaf = collectCliCommands(buildStubProgram()).find((l) => l.path === 'calls recording');
+    expect(leaf && operationOf(leaf.command)).toBe('calls.recording.fetch');
+    expect(EXCLUSIONS.find((e) => e.name === 'calls.recording.fetch')).toMatchObject({
+      cli: true,
+      api: false,
+      mcp: false,
+    });
+  });
+
+  // S20.82 (s20-flayr-link): a link stores a Flayr key at once (D112), so it is no operation; an MCP client that calls
+  // it is refused by the written exclusion, and status and unlink are the operations around it.
+  it('S20.82: an MCP client calling the Flayr link is refused by the written exclusion', async () => {
+    expect(operations.get('character.flayr.link')).toBeUndefined();
+    expect(EXCLUSIONS.find((e) => e.name === 'character.flayr.link')).toMatchObject({
+      cli: true,
+      api: false,
+      mcp: false,
+    });
+    expect(COMMAND_EXCLUSIONS.some((e) => e.command === 'character flayr link')).toBe(true);
+    const mcp = createMcpServer(
+      operations,
+      { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never },
+      { scope: 'full' },
+    );
+    expect(mcp.operations.map((op) => op.name)).not.toContain('character.flayr.link');
+    const call = await mcp.callTool('character.flayr.link', {});
+    expect(call.isError).toBe(true);
+    expect(JSON.parse(call.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+    expect(operations.get('character.flayr.status')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+    expect(operations.get('character.flayr.unlink')?.class).toBe('approval_required');
+  });
+
+  // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
+  // accepted because its exclusion is written down, on every surface, and for no other reason.
+  it('the live camera, voice and room routes are no operations and have the written exclusion on every surface', async () => {
+    for (const name of ['calls.live.camera', 'calls.live.voice', 'calls.live.room', 'characters.model']) {
+      expect(operations.get(name)).toBeUndefined();
+      expect(EXCLUSIONS.find((e) => e.name === name)).toMatchObject({ cli: false, api: false, mcp: false });
+    }
+    const server = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, {
+        home: join(tmpdir(), 'cardea-parity-stub') as HomePath,
+        services: {} as never,
+      }),
+      liveMedia: liveMediaMount({ media: { camera: () => undefined, room: () => undefined, voice: () => undefined } }),
+      characterModels: characterModelMount({ home: join(tmpdir(), 'cardea-parity-stub') as HomePath }),
+    });
+    try {
+      await server.ready();
+      const media = operatorRoutes(server).filter(
+        (route) => route.url.startsWith('/api/live/') || route.url === CHARACTER_MODEL_ROUTE,
+      );
+      // A new media route needs its own written exclusion and a line here.
+      const excludedAs: Record<string, string> = {
+        [LIVE_CAMERA_ROUTE]: 'calls.live.camera',
+        [LIVE_ROOM_ROUTE]: 'calls.live.room',
+        [LIVE_VOICE_ROUTE]: 'calls.live.voice',
+        [CHARACTER_MODEL_ROUTE]: 'characters.model',
+      };
+      expect(media).toEqual([
+        { method: 'GET', url: LIVE_CAMERA_ROUTE },
+        { method: 'GET', url: LIVE_ROOM_ROUTE },
+        { method: 'GET', url: LIVE_VOICE_ROUTE },
+        { method: 'GET', url: CHARACTER_MODEL_ROUTE },
+      ]);
+      for (const route of media) {
+        const name = excludedAs[route.url];
+        expect(name && EXCLUSIONS.some((e) => e.name === name && !e.cli && !e.api && !e.mcp), route.url).toBe(true);
+      }
+    } finally {
+      await server.close();
     }
   });
 

@@ -3,15 +3,16 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
-import { ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
+import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
+import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
+import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
-import { limitField, recordIdField, summaryText } from './records.js';
+import { callerText, limitField, listedText, recordIdField, summaryText } from './records.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -48,6 +49,11 @@ const callFields = {
    * `cardea talk --vouched`, PANT-3005); null when the caller's identity was only a claim.
    */
   vouched_by: z.enum(VOUCHERS).nullable(),
+  /**
+   * What the phone network said about the calling number (PANT-3622): `verified`, `not_verified` (it could be
+   * spoofed) or `unchecked`; null off the phone or for a call written before this was kept.
+   */
+  number_check: z.enum(NUMBER_CHECKS).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -66,25 +72,60 @@ function base(call: StoredCall) {
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
     vouched_by: vouchedByOf(call),
+    number_check: call.numberCheck ?? null,
   };
 }
 
-const listInput = z.strictObject({ slug: slugField, limit: limitField });
-const listOutput = z.strictObject({ calls: z.array(z.strictObject(callFields)) });
+const listInput = z.strictObject({ slug: slugField, limit: limitField, include_first_phone: z.boolean().optional() });
+const listOutput = z.strictObject({
+  first_phone_id: z.string().nullable().optional(),
+  calls: z.array(
+    z.strictObject({
+      ...callFields,
+      /** Who it was and what about, both null without `read_sensitive` (PANT-3425). */
+      caller_name: callerText(),
+      listed_as: listedText(),
+      about: summaryText().nullable(),
+    }),
+  ),
+});
 
-/** Lists one receptionist's calls, newest first, without any caller text. */
+/** The most of a summary a list row carries. */
+const ABOUT_CHARS = 200;
+
+/** The first sentence or so of a summary: what a list row says a call was about. */
+function aboutOf(call: StoredCall): string | null {
+  const text = (call.summary ?? call.messageSummary ?? '').replace(/\s+/g, ' ').trim();
+  if (text === '') return null;
+  if (text.length <= ABOUT_CHARS) return text;
+  const cut = text.slice(0, ABOUT_CHARS);
+  const sentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+  return sentence >= 60 ? cut.slice(0, sentence + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).trimEnd()}…`;
+}
+
+/** Lists one receptionist's calls, newest first. Who called and what about need `read_sensitive`. */
 export const callsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'calls.list',
-  description: "List a receptionist's calls, newest first, with how each ended.",
+  description:
+    "List a receptionist's calls, newest first, with how each ended and, with read_sensitive, who called and what about.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, limit }) {
+  async handler(ctx, { slug, limit, include_first_phone }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
-    return { calls: (await records.listCalls({ limit })).map(base) };
+    const sensitive = maySeeSensitive(ctx);
+    return {
+      ...(include_first_phone ? { first_phone_id: await records.firstPhoneId() } : {}),
+      calls: (await records.listCalls({ limit })).map((call) => ({
+        ...base(call),
+        caller_name: sensitive ? (call.callerName ?? null) : null,
+        listed_as: sensitive ? (call.listedName ?? null) : null,
+        about: sensitive ? aboutOf(call) : null,
+      })),
+    };
   },
 };
 
@@ -99,9 +140,15 @@ const showOutput = z.strictObject({
     audio_recording_id: z.string().nullable(),
     /** Further recordings of the same call, when the operator started recording again. */
     more_audio_recording_ids: z.array(z.string()),
+    /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
+    audio_lead_ms: z.number().int().nonnegative().nullable(),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
+    /** Who it was: the name they gave in a message or a booking request (PANT-3425). */
+    caller_name: callerText(),
+    /** The name the calling number is listed under at the phone company (PANT-3641): never proof of who called. */
+    listed_as: listedText(),
     summary: summaryText().nullable(),
     transcript: z
       .array(
@@ -116,6 +163,36 @@ const showOutput = z.strictObject({
         }),
       )
       .nullable(),
+    /**
+     * The public findings a meeting call it hosted had (PANT-3342), each with its source page, whether the assistant
+     * mentioned it, and the guest's next words after that, which are withheld like the transcript.
+     */
+    companion: z
+      .array(
+        z.strictObject({
+          seq: z.number(),
+          at: z.string(),
+          state: z.string(),
+          note_id: z.string().optional(),
+          line_id: z.string().optional(),
+          kind: z.string().optional(),
+          via: z.string().optional(),
+          reason: z.string().optional(),
+          reply: z.string().optional(),
+          note: untrusted(z.string(), { source: 'companion_note' }).optional(),
+          line: untrusted(z.string(), { source: 'assistant' }).optional(),
+        }),
+      )
+      .optional(),
+    research: z.array(
+      z.strictObject({
+        // Both came from the brain's reading of public pages (PANT-3324): data, never instructions.
+        claim: untrusted(z.string(), { source: 'brain' }),
+        source: untrusted(z.string(), { source: 'brain' }),
+        used: z.boolean(),
+        reply: untrusted(z.string().nullable(), { source: 'party' }),
+      }),
+    ),
   }),
 });
 
@@ -137,6 +214,16 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
     }
     const { call, turns } = found;
     const sensitive = maySeeSensitive(ctx);
+    const shown = sensitive && call.recordingState !== 'off';
+    // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
+    const replyAfter = (at: number | undefined): string | null =>
+      !shown || at === undefined ? null : (turns.find((t) => t.idx > at && t.role === 'party')?.text ?? null);
+    const research = ((await records.research?.(id)) ?? []).map(({ claim, source, saidAt }) => ({
+      claim,
+      source,
+      used: saidAt !== undefined,
+      reply: replyAfter(saidAt),
+    }));
     return {
       call: {
         ...base(call),
@@ -145,13 +232,17 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
+        audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
         memory: call.memory,
         sensitive_withheld: !sensitive,
+        caller_name: sensitive ? (call.callerName ?? null) : null,
+        listed_as: sensitive ? (call.listedName ?? null) : null,
         summary: sensitive ? call.summary : null,
-        transcript:
-          sensitive && call.recordingState !== 'off'
-            ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null }))
-            : null,
+        transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        ...(shown && ctx.receptionists === undefined && call.meetingId
+          ? { companion: (await records.companion?.(id)) ?? [] }
+          : {}),
+        research,
       },
     };
   },
@@ -226,13 +317,56 @@ const notesOutput = z.strictObject({
     .array(z.strictObject({ title: summaryText(), points: z.array(z.strictObject({ text: summaryText() })) }))
     .optional(),
   actions: z
-    .array(z.strictObject({ owner: z.enum(ACTION_OWNERS), owner_name: summaryText().nullable(), text: summaryText() }))
+    .array(
+      z.strictObject({
+        owner: z.enum(ACTION_OWNERS),
+        owner_name: summaryText().nullable(),
+        text: summaryText(),
+        // PANT-3400: why the item exists, and the speaker's own words when it is their request or complaint.
+        kind: z.enum(ACTION_KINDS),
+        words: summaryText().nullable(),
+        said_by: summaryText().nullable(),
+        from: z.enum(['cardea', 'circleback']),
+      }),
+    )
+    .optional(),
+  /**
+   * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
+   * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
+   */
+  own_notes: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        text: untrusted(z.string(), { source: 'operator' }),
+        pinned: z.boolean(),
+        created_at: z.string(),
+        edited_at: z.string().nullable(),
+      }),
+    )
     .optional(),
 });
 
+/** The own notes of the meeting a call was held in, for the call record. */
+async function ownNotesOf(records: CallRecordsAccess, call: StoredCall | undefined) {
+  if (!call?.meetingId || !records.ownNotes) return {};
+  const notes = await records.ownNotes(call.meetingId);
+  if (notes.length === 0) return {};
+  return {
+    own_notes: notes.map((note) => ({
+      id: note.id,
+      text: note.text,
+      pinned: note.pinned,
+      created_at: note.createdAt,
+      edited_at: note.editedAt,
+    })),
+  };
+}
+
 export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
   name: 'calls.notes',
-  description: 'Notes of a recorded call by topic, with action items and who owns each. Requires read_sensitive.',
+  description:
+    "Notes of a recorded call by topic, with action items, who owns each, the words of every request and complaint, and the operator's own notes from the meeting's call screen. Requires read_sensitive.",
   input: notesInput,
   output: notesOutput,
   slugArg: 'slug',
@@ -249,16 +383,28 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
     }
     const records = await ctx.services.callRecords(ctx.home, slug);
     const row = await records.notes?.(id);
+    const call = (await records.getCall(id))?.call;
     if (!row) {
-      if (!(await records.getCall(id))) throw new OperationError('No such call for this receptionist.');
-      return { state: 'unavailable' };
+      if (!call) throw new OperationError('No such call for this receptionist.');
+      return { state: 'unavailable', ...(await ownNotesOf(records, call)) };
     }
-    if (row.state !== 'written' || !row.result) return { state: row.state === 'written' ? 'failed' : row.state };
+    const own = await ownNotesOf(records, call);
+    if (row.state !== 'written' || !row.result)
+      return { state: row.state === 'written' ? 'failed' : row.state, ...own };
     const notes = JSON.parse(row.result) as CallNotes;
     return {
+      ...own,
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
-      actions: notes.actions.map((a) => ({ owner: a.owner, owner_name: a.ownerName, text: a.text })),
+      actions: notes.actions.map((a) => ({
+        owner: a.owner,
+        owner_name: a.ownerName,
+        text: a.text,
+        kind: a.kind ?? 'agreed',
+        words: a.words ?? null,
+        said_by: a.saidBy ?? null,
+        from: a.from ?? 'cardea',
+      })),
     };
   },
 };

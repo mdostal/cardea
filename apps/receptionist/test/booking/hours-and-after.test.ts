@@ -1,10 +1,12 @@
 // PANT-3305 — found on a real test call: a Google calendar with no imported policy offered 7:36 PM and
 // 12:06 AM, the receptionist left the meeting the moment the time was held, and it read out "America/Chicago".
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { spokenZone } from '../../src/booking/format.js';
 import { type BookingSessionOptions, createBookingSession } from '../../src/booking/index.js';
 import { bookingDb } from '../support/booking-store.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
+import { hearOffer } from '../support/hear-offer.js';
 
 const NOW = Date.parse('2026-12-15T21:06:41.000Z'); // Tuesday 15:06:41 in Chicago
 const state = {
@@ -107,6 +109,7 @@ describe('PANT-3305 the hours offered, and what happens after a time is held', (
     expect(JSON.stringify(booking.contextParts())).toContain('further, separate booking');
 
     const other = { ...state, facts: { name: 'Riley Sample', email: 'riley@example.com' } };
+    hearOffer(booking, offers[0]!);
     expect((await booking.onSelect(offers[0]!.optionId, other)).say).toContain('r i l e y at');
     booking.heard('Yes, that is right.');
     expect((await booking.onSelect(offers[0]!.optionId, other)).say).toMatch(/^I have requested/);
@@ -120,7 +123,10 @@ describe('PANT-3305 the hours offered, and what happens after a time is held', (
     await booking.refreshOffers(AbortSignal.timeout(5_000));
     for (let i = 0; i < 4; i += 1) {
       const [next] = booking.offered();
-      if (next) await booking.onSelect(next.optionId, state);
+      if (next) {
+        hearOffer(booking, next);
+        await booking.onSelect(next.optionId, state);
+      }
       booking.heard('Please book another one.');
     }
     expect(await store.list()).toHaveLength(3);

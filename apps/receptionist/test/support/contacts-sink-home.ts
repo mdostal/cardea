@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 /** A home with a test contact book registered beside `contacts_sink.none`, and every surface over it. */
-export async function sinkHome() {
+export async function sinkHome(extra: Partial<OperationServices> = {}) {
   const book = createMemorySink();
   const asked: string[] = [];
   const testBook: AdapterDescriptor<typeof CONTACTS_SINK_CAPABILITY> = {
@@ -65,7 +65,7 @@ export async function sinkHome() {
       };
     },
   } as unknown as Parameters<typeof openContactsSink>[0];
-  services = { contactsSink: (home, name) => openContactsSink(mechanism, home, name) };
+  services = { contactsSink: (home, name) => openContactsSink(mechanism, home, name), ...extra };
   const all = (): OperationServices => ({ ...h.service, ...services }) as unknown as OperationServices;
   const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: all() });
   const app = createOperatorServer({

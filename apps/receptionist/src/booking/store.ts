@@ -12,6 +12,8 @@ export const BOOKING_STATES = [
   'cancelled',
   'link_sent',
   'link_failed',
+  // A request nobody answered before its time came: it can no longer be approved (PANT-3416).
+  'expired',
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
@@ -47,6 +49,8 @@ export interface StoredBooking {
   move?: { id: string; from: string };
   linkUrl: string | null;
   linkExpiresAt: string | null;
+  /** The person's first booking on a setup link: the setup interview (S16-11). */
+  intakeCall: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +74,7 @@ export interface NewBookingRecord {
   move?: { id: string; from: string };
   linkUrl?: string;
   linkExpiresAt?: string;
+  intakeCall?: boolean;
   now?: string;
 }
 
@@ -95,6 +100,7 @@ interface BookingRow {
   move_from: string | null;
   link_url: string | null;
   link_expires_at: string | null;
+  intake_call: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -135,6 +141,7 @@ function toRecord(row: BookingRow): StoredBooking {
     ...(row.move_of ? { move: { id: row.move_of, from: row.move_from ?? '' } } : {}),
     linkUrl: row.link_url ?? null,
     linkExpiresAt: row.link_expires_at ?? null,
+    intakeCall: row.intake_call === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -170,9 +177,20 @@ export interface BookingStore {
   /** Refuses a request, or a claim nobody has finished for `STUCK_AFTER_MS`. */
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
+  /** Marks every unanswered request whose time has come `expired`; returns how many changed (PANT-3416). */
+  expirePast(now?: string): Promise<number>;
+  /**
+   * The times held by requests still waiting for the operator's yes, and by bookings under way, that end after
+   * `now` (PANT-3423): never offered to another caller while they are held.
+   */
+  heldTimes(now: string): Promise<Array<{ start: string; end: string | null }>>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
   /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
   bookedEventIds(): Promise<Set<string>>;
+  /** The contact a booked event was booked for, by the provider's id of the event (PANT-3387); none for an operator's. */
+  contactOfBookedEvent(providerBookingId: string): Promise<string | undefined>;
+  /** Whether this address already has an intake call that was not refused or cancelled. */
+  hasIntakeCall(email: string): Promise<boolean>;
 }
 
 export async function openBookingStore(store: Store): Promise<BookingStore> {
@@ -199,8 +217,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
           title, guests_json, meeting_link, origin,
-          move_of, move_from, link_url, link_expires_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          move_of, move_from, link_url, link_expires_at, intake_call, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           record.contactId ?? null,
@@ -222,6 +240,7 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           record.move?.from ?? null,
           record.linkUrl ?? null,
           record.linkExpiresAt ?? null,
+          record.intakeCall ? 1 : 0,
           now,
           now,
         ],
@@ -306,6 +325,24 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       return get(id);
     },
 
+    async expirePast(now = new Date().toISOString()): Promise<number> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'expired', updated_at = ?
+         WHERE state = 'requested' AND julianday(slot_start) <= julianday(?)`,
+        [now, now],
+      );
+      return res.changes;
+    },
+
+    async heldTimes(now: string): Promise<Array<{ start: string; end: string | null }>> {
+      const rows = await store.all<{ slot_start: string; slot_end: string | null }>(
+        `SELECT slot_start, slot_end FROM booking_requests
+         WHERE state IN ('requested', 'booking') AND julianday(coalesce(slot_end, slot_start)) > julianday(?)`,
+        [now],
+      );
+      return rows.map((row) => ({ start: row.slot_start, end: row.slot_end }));
+    },
+
     async countBookedOnDay(utcDatePrefix: string): Promise<number> {
       const row = await store.get<{ count: number }>(
         `SELECT COUNT(*) AS count FROM booking_requests
@@ -320,6 +357,23 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         "SELECT provider_booking_id FROM booking_requests WHERE state = 'booked' AND provider_booking_id IS NOT NULL",
       );
       return new Set(rows.map((row) => row.provider_booking_id));
+    },
+
+    async contactOfBookedEvent(providerBookingId: string): Promise<string | undefined> {
+      const row = await store.get<{ contact_id: string | null }>(
+        "SELECT contact_id FROM booking_requests WHERE state = 'booked' AND provider_booking_id = ? LIMIT 1",
+        [providerBookingId],
+      );
+      return row?.contact_id ?? undefined;
+    },
+
+    async hasIntakeCall(email: string): Promise<boolean> {
+      const row = await store.get<{ found: number }>(
+        `SELECT 1 AS found FROM booking_requests WHERE intake_call = 1 AND lower(attendee_email) = lower(?)
+         AND state NOT IN ('refused', 'cancelled', 'expired') LIMIT 1`,
+        [email],
+      );
+      return row !== undefined;
     },
   };
 }

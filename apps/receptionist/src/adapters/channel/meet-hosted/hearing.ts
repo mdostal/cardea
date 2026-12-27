@@ -24,6 +24,8 @@ const Said = z.object({
 const Moved = z.object({ participant: Participant });
 
 export interface Hearing {
+  guests(): number;
+  names(): string[];
   take(event: BotEvent): void;
   stop(): void;
 }
@@ -38,7 +40,7 @@ export function createHearing(deps: {
 }): Hearing {
   const { clock, ownName } = deps;
   const used = new Set<string>();
-  const people = new Set<string>();
+  const people = new Map<string, string>();
   let held: { at: number; utterance: MeetingUtterance }[] = [];
   let timer: unknown;
 
@@ -73,16 +75,18 @@ export function createHearing(deps: {
     const id = String(parsed.data.participant.id);
     if (here) {
       if (people.has(id)) return;
-      people.add(id);
+      people.set(id, parsed.data.participant.name?.trim().slice(0, SPEAKER_MAX) ?? '');
       deps.state('participant_joined');
     } else {
       if (!people.delete(id)) return;
-      if (people.size === 0) deps.state('alone');
+      deps.state(people.size === 0 ? 'alone' : 'participant_left');
     }
     deps.people?.(people.size);
   }
 
   return {
+    guests: () => people.size,
+    names: () => Array.from(people.values()).filter(Boolean),
     take({ event, data }) {
       if (event === 'transcript.data') said(data);
       else if (event === 'participant_events.join') moved(data, true);

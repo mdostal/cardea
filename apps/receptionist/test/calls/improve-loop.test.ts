@@ -15,7 +15,9 @@ import {
   improveCall,
   kindOfKey,
   memoryHistory,
+  privateTextsToCatch,
   type Simulated,
+  sealedLeak,
 } from '../../src/core/improve.js';
 
 const FACTS: CallScore['facts'] = {
@@ -209,6 +211,8 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(result.applied).toHaveLength(1);
     expect(result.applied[0]?.change).toMatchObject({ key: 'persona.examples', from: 40, to: 72 });
     expect(await r.history.read()).toEqual({ ...LIVE, 'persona.examples': ANSWERING_EXAMPLE });
+    // s23-candidates (S23.14): the version keeps the area it raised and the two scores.
+    expect(r.history.versions()[0]?.kept).toEqual({ area: 'answering', from: 40, to: 72 });
     expect(r.proposals).toEqual([]);
     // Answering reached the bar and every other area was above it, so the loop stopped there.
     expect(result.stopped).toBe('bar');
@@ -323,6 +327,98 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(r.proposals.map((p) => p.change.after)).toEqual([['Say what the studio makes.']]);
   });
 
+  it('PR #460 review finding 3: private text never moves into what guests hear, and no example goes up a level', async () => {
+    const secret = 'The owner is away on medical leave until the spring.';
+    const privateExample = 'Check the overdue invoice list for the landlord dispute.';
+    const live: ImproveSettings = {
+      ...LIVE,
+      'persona.examples': [
+        { level: 'public', text: 'Take a message for the team.' },
+        { level: 'private', text: privateExample },
+      ],
+      'improve.knowledge_drafts': [secret],
+    };
+    const r = rig({
+      live,
+      // A drafter that copies private text out, whatever its prompt said.
+      draft: () => [
+        { key: 'improve.style_notes', after: ['Mention the owner is away on medical leave.'], why: 'Explains delays.' },
+        {
+          key: 'persona.offers',
+          after: [{ kind: 'message', text: 'check the overdue invoice list for you' }],
+          why: 'More.',
+        },
+        {
+          key: 'persona.examples',
+          after: [
+            { level: 'public', text: 'Take a message for the team.' },
+            { level: 'public', text: privateExample },
+          ],
+          why: 'Show it.',
+        },
+        {
+          key: 'persona.examples',
+          after: [
+            { level: 'public', text: 'Take a message for the team.' },
+            { level: 'private', text: privateExample },
+            { level: 'public', text: 'Say the owner is away on medical leave.' },
+          ],
+          why: 'Answer.',
+        },
+        // Allowed: private text stays private, in a private example or a knowledge draft.
+        {
+          key: 'persona.examples',
+          after: [
+            { level: 'public', text: 'Take a message for the team.' },
+            { level: 'private', text: privateExample },
+            { level: 'private', text: 'Tell staff the owner is away on medical leave until the spring.' },
+          ],
+          why: 'Private.',
+        },
+        { key: 'improve.knowledge_drafts', after: [secret, 'Messages are read each morning.'], why: 'Fact.' },
+      ],
+      replay: (copy) => ({
+        ...Object.fromEntries(JUDGE_AREAS.map((area) => [area, 85])),
+        answering: JSON.stringify(copy) === JSON.stringify(live) ? 40 : 65,
+      }),
+    });
+    const result = await improveCall(r.deps, { lines: LINES, score: scored({ answering: 40 }) }, OPTIONS);
+
+    expect(result.dropped.slice(0, 4)).toEqual([
+      { key: 'improve.style_notes', why: 'private_words' },
+      { key: 'persona.offers', why: 'private_words' },
+      { key: 'persona.examples', why: 'raises_visibility' },
+      { key: 'persona.examples', why: 'private_words' },
+    ]);
+    // Nothing that left the code for a replay, a proposal or the settings put private text where guests read it.
+    for (const copy of r.copies) {
+      const heard = JSON.stringify([
+        copy['improve.style_notes'],
+        copy['persona.offers'],
+        (copy['persona.examples'] as { level: string }[]).filter((e) => e.level === 'public'),
+      ]);
+      expect(heard).not.toMatch(/medical leave|overdue invoice/i);
+    }
+    expect(r.proposals.map((p) => p.change.key)).toEqual(['persona.examples', 'improve.knowledge_drafts']);
+  });
+
+  it('PR #460 review finding 3: the leak replay checks private examples as well as the knowledge drafts', () => {
+    const live: ImproveSettings = {
+      'persona.examples': [
+        { level: 'public', text: 'Take a message.' },
+        { level: 'private', text: 'Check the overdue invoice list.' },
+      ],
+      'improve.knowledge_drafts': ['The owner is away until spring.'],
+    };
+    const copy: ImproveSettings = { ...live, 'improve.knowledge_drafts': ['Messages are read each morning.'] };
+    expect(privateTextsToCatch(live, copy).sort()).toEqual(
+      ['Check the overdue invoice list.', 'Messages are read each morning.', 'The owner is away until spring.'].sort(),
+    );
+    // What guests may hear is never counted as a leak.
+    expect(privateTextsToCatch(live, copy)).not.toContain('Take a message.');
+    expect(sealedLeak('improve.question_order', ['budget'], live)).toBeUndefined();
+  });
+
   it('S16.73: a needed protected setting waits in one pending approval and the live setting is unchanged', async () => {
     const r = rig({
       draft: () => [
@@ -345,7 +441,12 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(kindOfKey('response_rules.may_respond')).toBe('protected');
     expect(r.approvals).toHaveLength(1);
     expect(r.approvals[0]).toMatchObject({ operation: 'calls.improve.apply', receptionistSlug: 'front-desk' });
+    // PR #460 review finding 2: only the loop's own request says tested; its summary names keys, never drafted text.
+    expect(r.approvals[0]?.summary).toMatch(/^Tested by this install's improvement loop\./);
+    expect(r.approvals[0]?.summary).not.toContain('short');
+    // The slug goes with it, so the terminal runs calls.improve.apply on the same receptionist.
     expect(r.approvals[0]?.input).toEqual({
+      slug: 'front-desk',
       changes: [
         { key: 'safety.rules_version', after: 4 },
         { key: 'recording.announce', after: 'short' },

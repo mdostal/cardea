@@ -4,6 +4,7 @@
 // numbers, handles, a summary) is outside text: it reaches the screen only through `UntrustedText`, as a
 // text node, never as markup or an instruction.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import {
   type OutboxProposalRow,
   type OutboxResult,
@@ -11,12 +12,14 @@ import {
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
+import { reconfigurePath } from './Settings';
 
 type Loaded =
   | { kind: 'loading' }
@@ -83,6 +86,7 @@ export function ContactsOutbox() {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [notices, setNotices] = useState<Record<string, string>>({});
+  const [waiting, setWaiting] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(
@@ -112,6 +116,7 @@ export function ContactsOutbox() {
     if (!slug) return;
     setLoaded({ kind: 'loading' });
     setNotices({});
+    setWaiting({});
     setNotice(null);
     void reload(slug);
   }, [slug, reload]);
@@ -124,16 +129,19 @@ export function ContactsOutbox() {
     );
   }
 
+  const settle = (id: string) =>
+    setWaiting((all) => {
+      const { [id]: _gone, ...rest } = all;
+      return rest;
+    });
+
   const approve = async (id: string) => {
     setBusy(id);
     try {
       const res = await client.call('contacts.outbox.send', { slug, id });
       if (res.kind === 'pending_approval') {
-        // Nothing has been sent: a person approves it at a terminal (D41).
-        setNotices((all) => ({
-          ...all,
-          [id]: `Waiting for your approval at a terminal: cardea approve ${res.approval.id}`,
-        }));
+        // Nothing has been sent: the person sees exactly what goes out, then approves it below (D41, D110).
+        setWaiting((all) => ({ ...all, [id]: res.approval.id }));
         return;
       }
       const row = res.data.results.find((r) => r.id === id) ?? res.data.results[0];
@@ -174,8 +182,8 @@ export function ContactsOutbox() {
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && !loaded.chosen && (
         <StatusLine tone="warn">
-          No contact book is connected, so nothing can be sent. Choose one with cardea settings wizard {slug}{' '}
-          contacts_sink.
+          No contact book is connected, so nothing can be sent.{' '}
+          <Link href={reconfigurePath('contacts_sink')}>Connect one</Link>
         </StatusLine>
       )}
       {loaded.kind === 'ready' && loaded.chosen && loaded.autoSend && (
@@ -185,7 +193,7 @@ export function ContactsOutbox() {
         </StatusLine>
       )}
       {loaded.kind === 'ready' && loaded.rows.length === 0 && (
-        <EmptyState title="Nothing waiting">
+        <EmptyState complete title="Nothing waiting">
           <p>No one is waiting to be sent to the contact book.</p>
         </EmptyState>
       )}
@@ -205,7 +213,7 @@ export function ContactsOutbox() {
                       <dd>
                         <UntrustedText
                           source={field.summary ? 'summary' : 'party'}
-                          label={field.summary ? undefined : `${field.label}, untrusted data`}
+                          label={field.summary ? undefined : `${field.label}`}
                           text={field.value}
                         />
                       </dd>
@@ -214,7 +222,15 @@ export function ContactsOutbox() {
                 </dl>
                 {row.last_error && <p className="muted">Last try: {row.last_error}</p>}
                 {notices[row.id] && <StatusLine tone="ok">{notices[row.id]}</StatusLine>}
-                {open && (
+                {waiting[row.id] !== undefined && (
+                  <ApproveHere
+                    id={waiting[row.id] as string}
+                    label="send this person"
+                    onApproved={() => void reload(slug)}
+                    onRefused={() => settle(row.id)}
+                  />
+                )}
+                {open && waiting[row.id] === undefined && (
                   <div className="actions">
                     <Button
                       variant="primary"

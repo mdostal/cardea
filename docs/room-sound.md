@@ -35,7 +35,7 @@ cardea room_sound add ./my-room.wav --kind home
 - The clip loops with a short crossfade over the seam and starts at a random point on each call.
 - On a phone call the room sound is added to the voice samples. The voice is never scaled; the room sound gives way where the sum would clip. Between sentences the room sound plays alone.
 - The room sound stops, with a short fade, when the call's audio stream ends, which is also what happens when the caller is put through to a person. In a meeting it stops while an operator has taken the conversation over, comes back if they hand it back, and stops when the receptionist leaves.
-- Room sound changes nothing about what the receptionist says. When someone sincerely asks whether it is a person, the fixed rules still make it say it is an automated assistant (D52).
+- Room sound changes nothing about what the receptionist says. When someone sincerely asks whether it is a person, the fixed rules still make it say it is not a person (D52).
 
 ## Where it plays and where it cannot
 

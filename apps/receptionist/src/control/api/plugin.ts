@@ -29,7 +29,10 @@ import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import {
+  BROWSER_ASKS_AS,
+  browserAsksOnly,
   browserMayCall,
+  browserRefusal,
   heldCalendarLink,
   holdsProtectedValue,
   NO_SECRETS_FROM_A_BROWSER,
@@ -37,6 +40,9 @@ import {
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
+
+/** Operations whose `preview` data URL is answered as the image's own bytes to `Accept: image/*`. */
+const IMAGE_OPERATIONS = new Set(['character.gallery', 'character.flayr.still']);
 
 type ApiDeps = Pick<OperationContext, 'home' | 'services'> & {
   approvals?: ApprovalsPort;
@@ -52,6 +58,41 @@ function tokenBindingFor(caller: BearerCaller): TokenBinding {
     scopes: caller.scopes as readonly OperationScope[],
     receptionists: caller.receptionists,
   };
+}
+
+/**
+ * A browser session that reaches every receptionist holds the install (D110), as it does when it decides an
+ * approval: it may ask for an install-wide change, or one that names no receptionist (a library character).
+ * One paired for some receptionists still may not.
+ */
+async function withInstallReach(
+  binding: TokenBinding,
+  caller: BearerCaller,
+  op: AnyOperation,
+  body: unknown,
+  deps: ApiDeps,
+): Promise<TokenBinding> {
+  if (caller.kind !== 'ui' || binding.receptionists === 'all') return binding;
+  // The whole list of assistants too, so a copy not yet on a role is seen by who made it (PANT-3532).
+  const whole = op.installWide === true || op.name === 'assistants.list';
+  if (op.name !== 'calls.show' && !whole && !namesNoReceptionist(op, body)) return binding;
+  const reach = binding.receptionists;
+  if (
+    op.name === 'calls.show' &&
+    (!body ||
+      typeof body !== 'object' ||
+      !('slug' in body) ||
+      typeof body.slug !== 'string' ||
+      !reach.includes(body.slug))
+  )
+    return binding;
+  const slugs = (await deps.services.listReceptionists(deps.home)).map((row) => row.slug);
+  return slugs.every((slug) => reach.includes(slug)) ? { ...binding, receptionists: 'all' } : binding;
+}
+
+function namesNoReceptionist(op: AnyOperation, body: unknown): boolean {
+  if (op.slugArg === undefined || body === null || typeof body !== 'object') return false;
+  return (body as Record<string, unknown>)[op.slugArg] === undefined;
 }
 
 /** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
@@ -117,7 +158,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 });
                 return apiError(reply, 'unauthorized');
               }
-              const binding = tokenBindingFor(caller);
+              const binding = await withInstallReach(tokenBindingFor(caller), caller, op, request.body, deps);
               const bound = bindOperations(ops, binding);
               // A new receptionist's calendar link is the one protected value a browser may send (D41):
               // it leaves the answers here and only waits with the calendar's pending approval.
@@ -163,17 +204,32 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               if (caller.kind === 'ui' && holdsProtectedValue(op, bodyWithoutConfirm, deps.services.wizard?.registry)) {
                 return apiError(reply, 'invalid_input', NO_SECRETS_FROM_A_BROWSER);
               }
+              const notFromABrowser = caller.kind === 'ui' ? browserRefusal(op, bodyWithoutConfirm) : undefined;
+              if (notFromABrowser !== undefined) return apiError(reply, 'invalid_input', notFromABrowser);
               // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
-              const gated = await gateApprovalRequired({
-                op,
-                input: bodyWithoutConfirm,
-                surface: 'api',
-                approvals,
-                check: { home: deps.home, services: deps.services },
-                ...(held !== undefined ? { held } : {}),
-              });
+              // Answers that could not work are refused with the reason, before a person is asked (PANT-3396).
+              // From a browser, an operation that only stores another's pending approval is asked as that one.
+              const askedAs = caller.kind === 'ui' ? BROWSER_ASKS_AS[op.name] : undefined;
+              const gateOp = (askedAs !== undefined ? ops.get(askedAs) : undefined) ?? op;
+              let gated: Awaited<ReturnType<typeof gateApprovalRequired>>;
+              try {
+                gated = await gateApprovalRequired({
+                  op: gateOp,
+                  input: bodyWithoutConfirm,
+                  surface: 'api',
+                  approvals,
+                  check: { home: deps.home, services: deps.services },
+                  ...(held !== undefined ? { held } : {}),
+                  ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
+                  // Who asked, so a person can approve several from one helper together (PANT-3542).
+                  requester: caller.kind === 'ui' ? 'ui' : `token:${binding.id}`,
+                });
+              } catch (error) {
+                if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
+                throw error;
+              }
               if (gated.gated) {
                 return (reply as FastifyReply).code(202).send(gated.payload);
               }
@@ -194,8 +250,13 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 const parsed = await bound.invoke(ctx, op.name, confirmCheck.input, {
                   confirmed: confirmCheck.confirmed,
                 });
+                // The call card needs only the count. Keep entry metadata and marked text off the wire.
+                if (caller.kind === 'ui' && op.name === 'knowledge.list') {
+                  const { entries } = parsed as { entries: unknown[] };
+                  return { data: { count: entries.length }, untrusted: {} };
+                }
                 // Content negotiation happens after the usual scope, slug and session checks.
-                if (op.name === 'character.gallery' && request.headers.accept === 'image/*') {
+                if (IMAGE_OPERATIONS.has(op.name) && request.headers.accept === 'image/*') {
                   const { preview } = parsed as { preview: string | null };
                   const mime = preview?.match(/^data:(image\/(?:png|jpeg|webp));base64,/)?.[1];
                   if (!preview || !mime) return (reply as FastifyReply).code(404).send();
@@ -264,7 +325,10 @@ function checkCaller(
       });
       return apiError(reply, 'unauthorized');
     }
-    if (op.name === 'dm.intake' && !/^(?:127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/.test(request.ip))
+    if (
+      (op.name === 'dm.intake' || op.name === 'desk.intake') &&
+      !/^(?:127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/.test(request.ip)
+    )
       return apiError(reply, 'forbidden');
     if (caller.kind === 'operator') return;
     if (caller.kind === 'token') {

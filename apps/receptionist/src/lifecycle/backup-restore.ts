@@ -16,12 +16,22 @@ import {
 import { join, resolve } from 'node:path';
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import {
+  adoptIntoLibrary,
+  libraryDirOf,
+  RECEPTIONIST_CHARACTER_FILE,
+  readCharacterDir,
+  receptionistCharacterId,
+  setReceptionistCharacter,
+} from '../character/library.js';
+import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
 import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
+import { holdNumbers } from '../settings/standing.js';
 import { listMigrations, migrate } from '../store/migrate.js';
 import {
   openReceptionistStore,
@@ -44,7 +54,6 @@ import { MEMORY_SNAPSHOT, originalDeskId, publishMemory, snapshotMemory, stageMe
 import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from './paths.js';
 import { buildErasureStatement, type ErasureStatement } from './statement.js';
 
-export const CARDEA_VERSION = '0.1.0-dev.0';
 export const MANIFEST_FILE = 'manifest.json';
 export const RESTORED_PENDING_DOCTOR = 'restored_pending_doctor';
 
@@ -213,6 +222,9 @@ export async function backupReceptionist(
 
       // Copy adapter directories and local recordings (skip DB files, WAL/SHM, secrets.env, symlinks).
       copyTreeNoSymlinks(dirCheck.dir, backupDir, { skipNames: DB_FILES_SKIP });
+      // PANT-3378: the character its own assistant wears lives in the install's library; the backup carries a
+      // copy in the old place, and restore adopts it back into the library of the install it lands in.
+      backupWornCharacter(home, slug, backupDir);
 
       if (!input.receptionistOnly) await snapshotMemory(backupDir, store, sys);
 
@@ -237,7 +249,7 @@ export async function backupReceptionist(
 
       const { adapterIds, requiredSecrets } = await collectAdapterMetadata(store, input.adapterRegistry);
       const manifest: BackupManifest = {
-        cardeaVersion: CARDEA_VERSION,
+        cardeaVersion: version,
         ...(!input.receptionistOnly ? { installMemory: true as const } : {}),
         slug,
         createdAt: (input.now ?? new Date()).toISOString(),
@@ -367,6 +379,7 @@ export async function restoreReceptionist(
     let published: string | undefined;
     let renamed = false;
     let registered = false;
+    let held = false;
     try {
       const dstDb = join(workDirCheck.dir, RECEPTIONIST_DB);
       copyFileSync(srcDb, dstDb);
@@ -397,6 +410,7 @@ export async function restoreReceptionist(
         const instanceId = recovery?.instanceId ?? sys.instanceId;
         const original = manifest.installMemory && !input.asSlug ? await originalDeskId(store, instanceId) : undefined;
         const newReceptionistId = original ?? newOpaqueId();
+        const knownHere = (await sys.listSystemAudit()).some((row) => row.receptionistId === newReceptionistId);
         await store.transaction(async (tx) => {
           await tx.run(
             "insert into meta (key, value) values ('receptionist_id', ?) on conflict (key) do update set value = excluded.value",
@@ -418,6 +432,7 @@ export async function restoreReceptionist(
         if (recovery) published = publishMemory(home, recovery.path);
         renameSync(workDirCheck.dir, finalDirCheck.dir);
         renamed = true;
+        restoreWornCharacter(home, slug);
         await sys.registerReceptionist(store, {
           id: newReceptionistId,
           slug,
@@ -429,6 +444,11 @@ export async function restoreReceptionist(
         });
         registered = true;
         await sys.setReceptionistState(newReceptionistId, 'blocked', RESTORED_PENDING_DOCTOR);
+        // Where the copy came from may still answer its number (PANT-2886); one removed here before cannot.
+        if (!knownHere && (await hasNumber(store))) {
+          held = true;
+          await holdNumbers(sys, newReceptionistId, input.via);
+        }
       } finally {
         await store.close();
       }
@@ -438,7 +458,9 @@ export async function restoreReceptionist(
         slug,
         state: 'blocked',
         requiredSecrets: manifest.requiredSecrets,
-        next: `cardea doctor`,
+        next: held
+          ? 'cardea doctor; then, once no other copy answers its phone number, cardea where answer'
+          : 'cardea doctor',
       };
     } catch (error) {
       if (!registered && published) rmSync(published, { force: true });
@@ -448,4 +470,48 @@ export async function restoreReceptionist(
   } finally {
     await sys.close();
   }
+}
+
+/** Whether a restored receptionist holds a phone number. */
+async function hasNumber(store: Parameters<typeof readSettings>[0]): Promise<boolean> {
+  const { adapters } = (await readSettings(store)).document;
+  const numbers = adapters.numbers?.settings as { e164?: unknown } | undefined;
+  const channel = adapters.channel?.settings as { numberE164?: unknown } | undefined;
+  return Boolean(numbers?.e164 ?? channel?.numberE164);
+}
+
+/** Copies the library character a receptionist's own assistant wears into `<backup>/character/`. */
+function backupWornCharacter(home: HomePath, slug: Slug, backupDir: string): void {
+  rmSync(join(backupDir, RECEPTIONIST_CHARACTER_FILE), { force: true });
+  const id = receptionistCharacterId(home, slug);
+  if (id === null || !existsSync(libraryDirOf(home, id))) return;
+  const dest = join(backupDir, 'character');
+  rmSync(dest, { recursive: true, force: true });
+  copyTreeNoSymlinks(libraryDirOf(home, id), dest);
+}
+
+/**
+ * Adopts a restored `receptionists/<slug>/character/` into the library (an identical one is kept once) and
+ * points the receptionist's own assistant at it. A pointer to a character this library does not hold is dropped.
+ */
+function restoreWornCharacter(home: HomePath, slug: Slug): void {
+  const legacy = join(containedReceptionistDirOrThrow(home, slug), 'character');
+  if (existsSync(legacy)) {
+    const character = readCharacterDir(legacy, null);
+    setReceptionistCharacter(
+      home,
+      slug,
+      character === null ? null : adoptIntoLibrary(home, legacy, character.source.adapter === 'default'),
+    );
+    rmSync(legacy, { recursive: true, force: true });
+    return;
+  }
+  const id = receptionistCharacterId(home, slug);
+  if (id !== null && !existsSync(libraryDirOf(home, id))) setReceptionistCharacter(home, slug, null);
+}
+
+function containedReceptionistDirOrThrow(home: HomePath, slug: Slug): string {
+  const dir = containedReceptionistDir(home, slug);
+  if (!dir.ok) throw new Error(dir.reason);
+  return dir.dir;
 }

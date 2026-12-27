@@ -13,7 +13,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
-import { FILLERS_RULES_SUFFIX, RULES_VERSION, SELLERS_RULES_SUFFIX } from '../../src/screening/index.js';
+import { FILLERS_RULES_SUFFIX, HEAR_OUT_RULES_SUFFIX, RULES_VERSION } from '../../src/screening/index.js';
 import { personaOf } from '../../src/settings/persona.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import { parseSettingsDocument } from '../../src/settings/schema.js';
@@ -234,13 +234,13 @@ describe('PANT-3003 settings: persona', () => {
     // `role` is not granted, and `private` is never told to a guest (D58).
     expect(spoken).not.toContain('delivery address');
     expect(spoken).not.toContain('month-end');
-    expect(spoken).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
+    expect(spoken).toContain(`Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
 
     const typed = await rulesOf('message');
-    expect(typed).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);
-    expect(typed).not.toContain('"uhh"');
+    expect(typed).toContain(`Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}\n`);
+    expect(typed).not.toContain('"hmm"');
 
     expect((await h.run(['settings', 'set', 'studio', 'persona.fillers', 'false'], person)).code).toBe(0);
-    expect(await rulesOf()).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);
+    expect(await rulesOf()).toContain(`Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}\n`);
   });
 });

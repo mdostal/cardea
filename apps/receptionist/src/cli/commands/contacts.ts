@@ -19,6 +19,7 @@ import {
   contactsIdentitiesListOperation,
   contactsIdentitiesUnlinkOperation,
 } from '../../operations/ops/contacts-links.js';
+import { contactsListOperation } from '../../operations/ops/contacts-list.js';
 import {
   contactsOutboxDropOperation,
   contactsOutboxListOperation,
@@ -44,6 +45,15 @@ export function registerCommands(program: Command): void {
       email,
       phone,
       domain,
+    ],
+  });
+  registerOperationCommand(contacts, contactsListOperation, {
+    name: 'list',
+    arguments: [slugArg],
+    options: [
+      { flags: '--search <words>', field: 'search', description: 'words of a name, an email or a number' },
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many people (1-200, default 50)' },
+      { flags: '--offset <n>', field: 'offset', description: 'skip this many, for the next page' },
     ],
   });
   registerOperationCommand(contacts, contactsShowOperation, {
@@ -166,6 +176,12 @@ export function registerCommands(program: Command): void {
       { flags: '--title <title>', field: 'title', description: 'their job title' },
       { flags: '--where <where>', field: 'where', description: 'where you met' },
       { flags: '--summary <text>', field: 'summary', description: 'one or two lines about them' },
+      {
+        flags: '--one-pager <url or file>',
+        field: 'one_pager',
+        read: 'url-or-file',
+        description: 'their one-pager: the https address of a page, or a text, markdown or HTML file',
+      },
     ],
   });
   const outbox = contacts

@@ -5,6 +5,7 @@ import { receptionistStatus } from '../../src/core/status.js';
 import { rotateOperatorToken } from '../../src/core/token.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
+import { settingsInstallSetOperation } from '../../src/operations/ops/settings.js';
 import { isScriptable } from '../../src/operations/registry.js';
 import { unusedSettingsServices, unusedSetupServices } from '../support/settings-stubs.js';
 import { testMechanism } from './helpers.js';
@@ -57,7 +58,7 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     expect(adapter?.scriptable).toBe(true);
     expect(adapter?.required(choice)).toBe(true);
     expect(adapter?.describe(choice)).toMatch(
-      /stays at rest where it is and is not read.*receives all writes from now on/,
+      /stays where it is and is not read any more; everything new goes to the new one/,
     );
     const install = op('settings.install.set').confirm;
     expect(install?.required({ key: 'knowledge_levels' })).toBe(true);
@@ -92,5 +93,13 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
         return command === undefined ? undefined : operationOf(command);
       }),
     ).toEqual(['settings.show', 'settings.set', 'settings.adapter', 'settings.install.show', 'settings.install.set']);
+  });
+});
+
+describe('the approval of an install setting', () => {
+  it('names the setting and its value, so a changed address is seen before it applies', () => {
+    expect(
+      settingsInstallSetOperation.confirm?.describe({ key: 'flayr.base_url', value: 'https://flayr.example.com' }),
+    ).toBe('Set the Flayr address to "https://flayr.example.com".');
   });
 });

@@ -73,7 +73,6 @@ export const DEFAULT_STT: readonly string[] = Object.freeze([
   'microsoft/mai-transcribe-2.5',
   'google/gemini-transcribe-1',
   'google/gemini-3.5-transcribe',
-  'fish-audio/transcribe-1',
   'fish-audio/transcribe-2-pro',
   'inworld/inworld-stt-1',
   'spacexai/grok-stt',

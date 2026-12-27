@@ -20,6 +20,7 @@ import {
   NEVER_SILENT_LINES,
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
+  waitLines,
 } from '../../../contracts/index.js';
 import {
   decodeInbound,
@@ -204,6 +205,7 @@ export function createRelaySession(
     );
   };
 
+  const waits = waitLines();
   const runTurn = async (turn: Turn): Promise<void> => {
     if (ended) return;
     const abort = new AbortController();
@@ -211,11 +213,14 @@ export function createRelaySession(
     const lines: string[] = [];
     let engineEnded = false;
     let blank = false;
-    // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once.
-    const waiting = opts.timers.setInterval(() => {
-      opts.timers.clearInterval(waiting);
-      if (!ended && !abort.signal.aborted) say(NEVER_SILENT_LINES.wait, true);
-    }, opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS);
+    // A slow model is not silence (PANT-2780): past the wait, the caller hears one wait line, once.
+    const waiting = opts.timers.setInterval(
+      () => {
+        opts.timers.clearInterval(waiting);
+        if (!ended && !abort.signal.aborted) say(waits.next(), true);
+      },
+      waits.after(conversation.waitLineAfterMs ?? opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS),
+    );
     try {
       for await (const event of runTurnWithSession(conversation.handler, turn, ctx, abort.signal)) {
         if (event.type === 'reply') {
@@ -265,6 +270,11 @@ export function createRelaySession(
         if (message.voicePrompt.trim() === '') return;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
         if (!message.last) {
+          // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
+          if (message.quiet === true) {
+            conversation.anticipate?.(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
+            return;
+          }
           if (!listening) emit({ type: 'speech', speaker: 'caller' });
           listening = true;
           speaking = false;

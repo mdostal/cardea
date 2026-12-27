@@ -28,6 +28,7 @@ describe('a message taken while asking (PANT-2675)', () => {
     await turn(conversation, 'Hello');
     expect(conversation.outcome()).toBeUndefined();
     const second = await turn(conversation, 'A caller');
+    expect(second[0]).toMatchObject({ reply: { parts: [{ text: 'Thank you for calling. Goodbye.' }] } });
     expect(second.at(-1)).toMatchObject({ type: 'end', reason: 'action:take_message' });
   });
 
@@ -50,4 +51,27 @@ describe('a message taken while asking (PANT-2675)', () => {
     const events = await turn(conversation, 'Please tell them I called.');
     expect(events.at(-1)).toMatchObject({ type: 'end', reason: 'action:take_message' });
   });
+});
+
+it('waits for the answer before ending a no-fit call', async () => {
+  const end = { type: 'end', reason: 'no_fit' } as const;
+  const conversation = await start({
+    llm: scriptedLlm([
+      say('Which color should I mention, and where can we write to you?', end),
+      say('Thanks for calling. Goodbye.', end),
+    ]),
+  });
+  expect((await turn(conversation, 'I wondered if you paint kites.')).map((e) => e.type)).toEqual(['reply']);
+  expect(conversation.outcome()).toBeUndefined();
+  expect((await turn(conversation, 'Blue. Write to the kite club.')).at(-1)).toMatchObject({ type: 'end' });
+});
+
+it('keeps a complete statement before replacing the repeated question', async () => {
+  const conversation = await start({
+    llm: scriptedLlm([say('Who is calling?', MESSAGE), say('I have the note. What else should I add?', MESSAGE)]),
+  });
+  await turn(conversation, 'Please take a note.');
+  const events = await turn(conversation, 'The kite club called.');
+  expect(events[0]).toMatchObject({ reply: { parts: [{ text: 'I have the note. Goodbye.' }] } });
+  expect(events.at(-1)?.type).toBe('end');
 });

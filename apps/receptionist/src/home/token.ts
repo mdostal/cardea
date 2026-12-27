@@ -353,6 +353,25 @@ export function extendUiSession(home: HomePath, id: string, slug: string): void 
 }
 
 /**
+ * After the session `id`, which reaches the whole install, made receptionists: it reaches all of `slugs`, and so does
+ * every other session that reached all it did. The same person's second tab goes on seeing the whole install; one
+ * paired for some receptionists still sees only those. `aside` counts for nobody (the setup helper).
+ */
+export function extendWholeSessions(home: HomePath, id: string, slugs: readonly string[], aside: string): void {
+  withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const own = sessions.find((s) => s.id === id);
+    if (own === undefined) return;
+    const before = slugs.filter((slug) => slug !== aside && own.receptionists.includes(slug));
+    for (const session of sessions) {
+      const whole = before.length > 0 && before.every((slug) => session.receptionists.includes(slug));
+      if (session === own || whole) session.receptionists = [...new Set([...session.receptionists, ...slugs])];
+    }
+    storeUiSessions(home, sessions);
+  });
+}
+
+/**
  * Removes the record `id`, and with it its push subscription, in one write; true when there was a
  * live one. Expired records are dropped in the same write. A running service refuses its token on
  * the next request.
@@ -397,10 +416,10 @@ export function setUiSessionPush(
 export function uiPushSubscriptions(
   home: HomePath,
   now: Date = new Date(),
-): Array<{ id: string; subscription: UiPushSubscription }> {
+): Array<{ id: string; receptionists: readonly string[]; subscription: UiPushSubscription }> {
   return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
     .filter((s) => isLive(s, now) && s.push !== undefined)
-    .map((s) => ({ id: s.id, subscription: s.push as UiPushSubscription }));
+    .map((s) => ({ id: s.id, receptionists: [...s.receptionists], subscription: s.push as UiPushSubscription }));
 }
 
 /**

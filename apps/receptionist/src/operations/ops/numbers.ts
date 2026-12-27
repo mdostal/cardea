@@ -8,9 +8,13 @@
 // yet (f6b-approvals), so a remote call is refused with the terminal command instead of left as a
 // pending approval; that refusal is the seam the approvals story replaces.
 import { z } from 'zod';
+import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
+import { NUMBERS_SEARCH_CAP } from '../../contracts/numbers.js';
+import { untrusted } from '../../control/untrusted.js';
 import { normalisedNumber } from '../../wizard/steps/phone.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, PhoneNumberServices } from '../types.js';
+import { carrier } from './carrier.js';
 import { slugField } from './fields.js';
 
 /** The CLI group name for the numbers operations. */
@@ -28,7 +32,7 @@ const countryField = z
   .regex(/^[A-Za-z]{2}$/, 'country must be a two-letter country code, for example US')
   .transform((value) => value.toUpperCase());
 
-const numberField = z.string().transform((value, ctx): string => {
+export const numberField = z.string().transform((value, ctx): string => {
   const e164 = normalisedNumber(value);
   if (e164 === undefined) {
     ctx.addIssue({ code: 'custom', message: 'must be a phone number in international form, for example +1…' });
@@ -36,6 +40,9 @@ const numberField = z.string().transform((value, ctx): string => {
   }
   return e164;
 });
+
+/** Where the next page of a search starts, as the answer before gave it. */
+export const moreField = z.string().regex(/^\d{1,4}(\.\d{1,6})?$/, 'more must be the value of the answer before');
 
 const priceOutput = z.strictObject({ amount: z.string(), currency: z.string() });
 
@@ -56,39 +63,85 @@ function atTerminal(ctx: OperationContext, what: string, command: string): void 
   }
 }
 
-/** The carrier's failure in Cardea's own words; anything unexpected names no carrier detail. */
-async function carrier<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof OperationError) throw error;
-    if (error instanceof Error && error.name === 'NumbersError') throw new OperationError(error.message);
-    throw new OperationError(
-      `an unexpected ${error instanceof Error ? error.name : 'failure'} at the carrier; nothing more is known here.`,
-    );
-  }
+/** A phone number is a public line: an inside role is never given one (PANT-3339). */
+async function notInside(ctx: OperationContext, slug: string, what: string): Promise<void> {
+  if ((await roleAudienceOf(ctx.home, slug)) === 'inside') throw new OperationError(insideRoleRefusal(slug, what));
 }
+
+const words = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[\p{L}\p{M}\p{N} .,'’()/-]+$/u, 'use letters, digits and spaces only');
 
 const searchInput = z.strictObject({
   slug: slugField,
-  country: countryField.default('US'),
+  /** Left out together with everything else, the search starts near the company. */
+  country: countryField.optional(),
   area_code: z
     .string()
     .trim()
     .regex(/^[0-9]{2,5}$/, 'area_code must be digits')
     .optional(),
+  town: words(60).optional(),
+  /** A state or province, by its two letters or its name. */
+  region: words(40).optional(),
   contains: z
     .string()
     .trim()
-    .regex(/^[0-9A-Za-z*+]{1,16}$/, 'contains must be up to 16 digits, letters, + or *')
+    .regex(/^\+?[0-9A-Za-z .()-]{1,24}$/, 'contains must be digits or a word, up to 24 characters')
     .optional(),
-  limit: z.number().int().min(1).max(10).default(10),
+  toll_free: z.boolean().default(false),
+  limit: z.number().int().min(1).max(NUMBERS_SEARCH_CAP).default(NUMBERS_SEARCH_CAP),
+  /** `more` of the answer before, with everything else the same. */
+  more: moreField.optional(),
 });
+
+/** The town is the phone company's own text, or comes from an entry about the company. */
+const outsideTown = () => untrusted(z.string(), { source: 'party' });
 
 const searchOutput = z.strictObject({
   receptionist: z.string(),
+  /** Set when the question named no place: the company's own area, and what that was read from. */
+  near: z
+    .strictObject({
+      from: z.enum(['phone', 'address']).nullable(),
+      country: z.string(),
+      area_code: z.string().optional(),
+      town: untrusted(z.string(), { source: 'operator' }).optional(),
+      region: z.string().optional(),
+    })
+    .optional(),
   offers: z.array(
-    z.strictObject({ e164: z.string(), locality: z.string().optional(), monthly_price: priceOutput.optional() }),
+    z.strictObject({
+      e164: z.string(),
+      written: z.string(),
+      locality: outsideTown().optional(),
+      region: z.string().optional(),
+      monthly_price: priceOutput.optional(),
+      one_off_price: priceOutput.optional(),
+      calls: z.boolean(),
+      /** Absent when the phone company does not say. */
+      texts: z.boolean().optional(),
+      /** What the phone company demands before the number can be used. */
+      needs: z
+        .enum(['address', 'address_in_country', 'address_in_town', 'address_abroad', 'papers', 'terms'])
+        .optional(),
+    }),
+  ),
+  /** Pass it as `more` for the next ones; null when there are none. */
+  more: z.string().nullable(),
+  /** What this phone company can search by in this country. */
+  filters: z.array(z.enum(['area_code', 'town', 'region', 'contains', 'toll_free'])),
+  /** Only when nothing was found: places nearby where the phone company has numbers. */
+  nearby: z.array(
+    z.strictObject({
+      area_code: z.string().optional(),
+      town: outsideTown().optional(),
+      region: z.string().optional(),
+    }),
   ),
   next: z.string(),
 });
@@ -97,28 +150,63 @@ const searchOutput = z.strictObject({
 export const numbersSearchOperation: Operation<typeof searchInput, typeof searchOutput> = {
   name: 'numbers.search',
   description:
-    'Search the numbers on offer to a receptionist’s carrier account, with the monthly price as the carrier reports it. Buys nothing.',
+    'Search the numbers on offer to a receptionist’s carrier account by area code, town and state, digits or a word, or toll free, with the prices as the carrier reports them. Starts near the company when no place is named. Buys nothing.',
   input: searchInput,
   output: searchOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, country, area_code, contains, limit }) {
-    const offers = await carrier(() =>
+  async handler(ctx, { slug, country, area_code, town, region, contains, toll_free, limit, more }) {
+    const found = await carrier(() =>
       phoneNumbers(ctx).search(ctx.home, slug, {
         country,
-        ...(area_code === undefined ? {} : { areaCode: area_code }),
-        ...(contains === undefined ? {} : { contains }),
+        areaCode: area_code,
+        town,
+        region,
+        contains,
+        tollFree: toll_free,
         limit,
+        from: more,
       }),
     );
+    const { near, filters } = found;
     return {
       receptionist: slug,
-      offers: offers.map((offer) => ({
+      ...(near === undefined
+        ? {}
+        : {
+            near: {
+              from: near.from,
+              country: near.country,
+              ...(near.areaCode === undefined ? {} : { area_code: near.areaCode }),
+              ...(near.town === undefined ? {} : { town: near.town }),
+              ...(near.region === undefined ? {} : { region: near.region }),
+            },
+          }),
+      offers: found.offers.map((offer) => ({
         e164: offer.e164,
+        written: offer.written,
         ...(offer.locality === undefined ? {} : { locality: offer.locality }),
+        ...(offer.region === undefined ? {} : { region: offer.region }),
         ...(offer.monthlyPrice === undefined ? {} : { monthly_price: { ...offer.monthlyPrice } }),
+        ...(offer.oneOffPrice === undefined ? {} : { one_off_price: { ...offer.oneOffPrice } }),
+        calls: offer.capabilities.voice,
+        ...(offer.capabilities.sms === undefined ? {} : { texts: offer.capabilities.sms }),
+        ...(offer.needs === undefined ? {} : { needs: offer.needs }),
+      })),
+      more: found.more ?? null,
+      filters: [
+        ...(filters.areaCode ? (['area_code'] as const) : []),
+        ...(filters.town ? (['town'] as const) : []),
+        ...(filters.region ? (['region'] as const) : []),
+        ...(filters.digits ? (['contains'] as const) : []),
+        ...(filters.tollFree ? (['toll_free'] as const) : []),
+      ],
+      nearby: found.nearby.map((place) => ({
+        ...(place.areaCode === undefined ? {} : { area_code: place.areaCode }),
+        ...(place.town === undefined ? {} : { town: place.town }),
+        ...(place.region === undefined ? {} : { region: place.region }),
       })),
       next: `cardea numbers buy ${slug} <number>`,
     };
@@ -156,6 +244,7 @@ export const numbersBuyOperation: Operation<typeof buyInput, typeof buyOutput> =
   },
   async handler(ctx, { slug, number, country }) {
     atTerminal(ctx, 'Buying a number costs money', `cardea numbers buy ${slug} ${number}`);
+    await notInside(ctx, slug, 'giving it a phone number');
     const bought = await carrier(() =>
       phoneNumbers(ctx).buy(ctx.home, slug, { e164: number, country }, changedBy(ctx)),
     );
@@ -198,6 +287,7 @@ export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput
   },
   async handler(ctx, { slug }) {
     atTerminal(ctx, 'Binding a number changes where its calls go', `cardea numbers bind ${slug}`);
+    await notInside(ctx, slug, 'binding a phone number to it');
     const bound = await carrier(() => phoneNumbers(ctx).bind(ctx.home, slug));
     return { receptionist: slug, number: bound.e164, bound: bound.bound, next: 'cardea doctor' };
   },

@@ -12,6 +12,7 @@ import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { withSink } from './contacts-sink.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const party = () => untrusted(z.string(), { source: 'party' });
 
@@ -138,6 +139,11 @@ const sendOutput = z.strictObject({
   next: z.string(),
 });
 
+const sendText = ({ slug, id }: z.infer<typeof sendInput>): string =>
+  id === 'all'
+    ? `Send everyone who waits in the contact list of ${slug} to its contact book. Their details leave Cardea.`
+    : `Send one person from the contact list of ${slug} to its contact book (${id}). Their details leave Cardea.`;
+
 export const contactsOutboxSendOperation: Operation<typeof sendInput, typeof sendOutput> = {
   name: 'contacts.outbox.send',
   description:
@@ -149,13 +155,11 @@ export const contactsOutboxSendOperation: Operation<typeof sendInput, typeof sen
   class: 'approval_required',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(sendText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, id }) =>
-      id === 'all'
-        ? `Send every waiting contact proposal of ${slug} to its contact book. Their details leave Cardea.`
-        : `Send contact proposal ${id} of ${slug} to its contact book. Their details leave Cardea.`,
+    describe: sendText,
     preview: (ctx, { slug, id }) =>
       withSink(ctx, slug, async (sink) => {
         const use = sink.inUse();

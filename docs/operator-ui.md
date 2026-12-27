@@ -12,11 +12,14 @@ From the repository root (Node 24.15 or newer):
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Builds the packages, then `vite build` for the UI into `apps/operator-ui/dist` |
+| `npm run build` | Builds the packages, then `vite build` for the UI into `apps/operator-ui/dist` and the demo into `apps/operator-ui/dist-demo` |
 | `npm test` | Every Vitest project, including `operator-ui` (happy-dom) |
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
 | `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
+| `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
+| `npm run ui:e2e:demo -w @cardea/operator-ui` | The browser demo walked through set-up (see [demo.md](demo.md)) |
+| `npm run videos -w @cardea/operator-ui` | Records the browser and terminal set-up videos (see [demo.md](demo.md)) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
 | `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |
@@ -47,26 +50,126 @@ apps/operator-ui/
 so two runs give the same bytes; `test/tokens.test.ts` fails when the checked-in file is stale. The
 generated file is excluded from Biome so formatting never changes it. Styles use `var(--...)` only.
 
+## Motion
+
+Motion is in `src/styles/motion.css`, inside `@media (prefers-reduced-motion: no-preference)`; a person who asked
+for less motion sees none of it. What needs a script (when to start, how long to wait) is in `src/app/motion.ts`,
+and it asks `wantsMotion()` first: with less motion asked, or a browser that cannot say, nothing waits for an
+animation and nothing is marked to move. `test/app/motion.test.tsx` covers the moments below (PANT-3618).
+
+- **Loading lines** wait 150 ms (`HOLD_BACK_MS`), so an answer within that draws none. The status text for a
+  screen reader is there at once. Calls, people and conversations load as rows: a round mark and two lines.
+- **A decided approval** stays for four seconds so "Approved" can be read. Once the pointer is still, it folds
+  shut in 240 ms (`CLOSE_MS`) and the rows below move up into its place. Meanwhile the leaving row is inert and
+  its list takes no press, so a finger can't land on the row moving up under it. With less motion asked it
+  simply goes.
+- **"Nothing waits for you"** on Home arrives after the last decision instead of just being there.
+- **Setup** (the first five minutes) slides in from the right going forward and from the left going back. The
+  step just finished gets its check.
+- **A sheet** (a confirmation, More) goes back down the way it came up before it closes, and its backdrop fades.
+  It takes no second press on the way back and answers once. If the end of the animation is never reported, it
+  closes after 400 ms anyway.
+- **"New lines"** in a live transcript fades in, and pressing it glides the log down. Part links ("On this page")
+  glide to their part.
+- **A count in the menu** pops when it goes up. It does not pop when it goes down or when the app first loads.
+
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with every screen
-in the navigation on the left.
+switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
+the left.
 
-The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
-Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
-item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
-screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
-reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
-every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
-sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
-Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
-Every control of the bar and the sheet is at least 44 px (`--touch`). At 390 px the bar's five items measure
-57 to 91 px wide (`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints them). `test/app/phone-nav.test.tsx`
-walks from every screen to every screen at 390 px. The switcher lists receptionists with
-`receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
+The menu (PANT-3419) has nine entries, in plain words: Home, Talk, Conversations, Calendar, Contacts, Knowledge,
+Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+
+| Entry | Screens (tabs) |
+| --- | --- |
+| Home | Home, Approvals |
+| Talk | Talk |
+| Conversations | All, Waiting, Live |
+| Calendar | Calendar (today's meetings and the bookings) |
+| Contacts | Contacts, Contacts outbox, Levels |
+| Assistants | Assistants, Faces, Compare assistants, Interviews |
+| Settings | Settings |
+
+An entry with more than one screen shows them as tabs under the top bar (`nav` named "<entry> screens"). Every
+address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
+`/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
+what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
+meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
+booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
+Conversations carries the unread messages.
+
+Under **All**, choose Calls, Messages, Meetings, Mail threads, Waiting replies or LinkedIn. Calls opens the
+existing conversation history. The lists stay separate. Mail threads appears for a connected Gmail or IMAP
+account. See Settings → Connections and the [channels guide](channels.md) to add one. LinkedIn works by paste.
+Direct links still select a record, including `/messages/:id`, `/calls/:id`, `/live/:id`, `/meetings/:id`
+and held bookings at `/inbox/:id`, even when the mailbox is disconnected.
+
+**Waiting** has one meaning in the whole app (PANT-3615): approvals that have not expired plus the selected
+receptionist's held booking requests. One hook, `useWaiting` in `src/app/waiting.tsx`, gives the list and the number;
+Home's menu entry (`WaitingBadge`), the count beside Home's "Waiting for you" and the Waiting heading in
+Conversations (`/waiting`, which opens approvals and held bookings) all read it, so they always say the same number. A decision
+updates all three without a reload: an approval leaves the list at once, and a booking sends `cardea:bookings-changed`.
+Held replies and new messages are listed on Home beside it but are not part of the count.
+
+After setup, the ready card quotes the assistant's first words beside its name and initial.
+On Talk, choose a sentence under **Things to try** to start a typed test and send that sentence.
+Home links to the first completed phone call once per receptionist in this browser. It asks
+`calls.list` for `include_first_phone` so the link works even when the call is older than the
+recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
+
+### The focus is never lost (PANT-3620)
+
+After a change of page the focus is on the new title. When the control somebody used goes away, because a change was
+decided or a question took its place, the focus goes to the heading of the nearest part still on the page
+(`src/app/useKeptFocus.ts`). A screen that puts the focus somewhere itself always wins. The five main paths are walked
+with the keyboard only in `e2e/keyboard-walk.e2e.ts`; what was found is in `docs/research/keyboard-walk.md`.
+
+### Who answers: one home each (PANT-3614)
+
+Who does a role is set on the Assistants page (`/roles`), and only there: one assistant, several sharing the calls,
+or several taking turns, a week each, changing every Monday. While turns run, the page lists them. Who answers one
+number is set on that number's card under Phone numbers. Customize says in one line who answers for the role and
+links to the Assistants page; it sets nothing about who answers. A number answered by somebody other than its role
+says so in words, for example "Bo answers this number, while for Front desk the role says Ada answers", with
+a link to the Assistants page at that role (`/roles?role=<slug>`).
+
+### One word for each thing (PANT-3613)
+
+Every screen uses three words the same way. A **receptionist** is the desk: its numbers, rules and knowledge. An
+**assistant** is who answers there: a name, a voice, a manner and a face. A **role** is what the assistant does
+there. On screen a part of an assistant is its **manner** and its **face**, never its "persona" or "character";
+operation names, stored fields, paths and commands keep their names (`character.*`, `persona`, `/characters`,
+`cardea character`), as D108 decided. The Faces screen is the one at `/characters`; Customize shows Voice, Manner and
+Face. The first time the Assistants page opens, one sentence says what the three words mean; **Got it** puts it away
+in that browser (`cardea.ui.three-words` in local storage). The setup helper is Cardea, never an assistant: its
+lines in the setup chat are labelled "Cardea", and its fixed rules give it that name. An approval the service writes
+uses the same words and names a receptionist, assistant or face by the name people know, never by a slug or an id; a
+face is named by who wears it, because a face's own name comes from outside and stays out of approval sentences.
+`test/words/screen-words.test.ts` reads the text of every screen in `src` and fails on "persona" or "character"
+naming a part of an assistant; a path, a lookup key and a count of letters ("500 characters at most") are left out.
+
+The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
+Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
+every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
+sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
+sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
+every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
+`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
+walks from every screen to every entry and its tabs at 390 px. The menu at the top (`src/app/Switcher.tsx`)
+shows the business once and under it the receptionist on screen by its own name; opened, it lists them all with
+`receptionist.list`, renames one and adds another for the same business ([receptionist-names.md](receptionist-names.md)).
+Every screen that lists receptionists takes the name from `src/app/receptionists.tsx`. The first one starts selected. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
+
+Caller text keeps its marking: one quiet mark per card, read to a screen reader as "Said by the caller", and
+always rendered as text (D46-D48). Channels and outcomes are in plain words ("Test talk", "Finished"); the
+technical details of a call (channel and adapter ids, the runtime text, models, rule hashes) sit in a closed
+"Technical details" part of the call.
 
 A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
 page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
@@ -111,7 +214,7 @@ a computer, and a link to the install page. "Not now" puts it away in that brows
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. For a phone, choose **Your phone** under **Where it runs** in setup.
+install. For a phone, choose **See Cardea on your phone** under **Where it runs** in setup.
 Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
 Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
@@ -150,33 +253,69 @@ The browser's permission prompt opens only from the "Turn on call notifications"
 (`src/notify/AlertSwitch.tsx`, on the install page; the settings screen and the empty live panel embed
 it when their stories land), never on load. Denied, plain http and no Notification API each show a
 line saying why, and the banner still works. Alerts arrive while the app is open or in the
-background with its stream connected; push to a closed app is out of scope.
+background with its stream connected; a closed app is reached by web push (below).
+
+## Web push
+
+The own browser's card on Devices has "Turn push on" (s12-push). It asks for notification permission,
+reads the install's public VAPID key (`ui.push.key`), subscribes with the browser's push service and
+stores the subscription (`ui.push.subscribe`); "Turn push off" drops it (`ui.push.unsubscribe`). The
+key pair lives in the secrets backend.
+
+A push body is exactly `{kind, id}`, so the lock screen shows a fixed line per kind and never caller
+text. `public/notify-sw.js` checks the kind and the id and opens the screen for the kind with the item
+selected:
+
+| Kind | Opens |
+| --- | --- |
+| `approval` | `/approvals/<id>` |
+| `handover` | `/live/<session>` (stays on screen until tapped) |
+| `booking` | `/calls/<id>` (until a bookings screen exists) |
+| `message` | `/messages/<id>` |
+| `notes` | `/calls/<id>` (the call's notes and action items are written) |
+| `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
+| `request` | `/inbox/<request id>` (a booking is held for your yes; the Inbox shows it first with **Approve** and **Turn it down**) |
+| `companion` | `/live/<meeting id>` (the internal assistant wrote you a private note; the push says "New note" and never holds the note) |
+
+Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
+`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`). When a call's notes are written, the operator's own channels also get
+a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
+the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals
 
-Some changes take effect only after a person approves them **at a terminal on the machine that runs
-Cardea** (D41): turning on responding, raising the level, changing adapters, rotating tokens, changing
-the fixed conversation rules or the recording default, and entering secrets. Asked from the browser,
-the API or MCP, such a change answers HTTP 202 with a pending approval and changes nothing. **The
-browser never approves or rejects anything.**
+Some changes take effect only after a person approves them (D41, D110): turning on responding, raising the
+level, changing adapters, the fixed conversation rules or the recording default. Asked from the browser, the
+API or MCP, such a change answers HTTP 202 with a pending approval and changes nothing. The signed-in person
+then decides it in the browser, or at a terminal with `cardea approve <id>`. What stays at a terminal is in
+[browser-approvals.md](browser-approvals.md).
 
 - The Approvals screen (`src/screens/Approvals.tsx`) lists what waits with `approvals.list`, the
   operation behind `cardea approvals list`: the id, the described change, which surface asked and a
   countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
   page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
-- Each entry shows "To approve, at a terminal on the machine that runs Cardea:" and the exact command
-  `cardea approve <id>` with a Copy button. There is no approve or reject control and no call that
-  approves.
-- The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
+- When one helper asked for several changes, the screen lists them again with a tick box each and one
+  **Approve** button (`ApproveTogether`, `POST /api/v1/ui/approval` with `approve_all`); each is applied and
+  recorded on its own (PANT-3542).
+- Requests that ran out in the last 30 days (`approvals.ran_out`) sit under **Ran out**, each with one button,
+  **Ask again** (`ask_again` on the same route), which makes a new request that still needs approving.
+- When what a change would touch was changed since it was asked, `ApproveHere` shows both values and asks the
+  person to confirm they saw them before Approve applies it.
+- Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a face's images, the
+  contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
+  **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
+  shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
+  Copy button.
+- Home's menu entry carries the count of what waits, approvals included (`WaitingBadge` in `src/app/waiting.tsx`).
 - Every operation call goes through `withPendingNotices`: any 202 `pending_approval` answer becomes a
-  notice (`src/app/PendingNotice.tsx`) with the id and a link to the Approvals screen.
+  notice (`src/app/PendingNotice.tsx`) with what waits and a link to the Approvals screen.
 - A described change the API marks as outside text (`untrusted["approvals[<i>].summary"]`) is shown
   through `UntrustedText`, labelled "Described change, untrusted data".
 
-Tests: `test/screens/approvals.test.tsx` (list, countdown, badge, the command and the Copy button, no
-approve control, inert outside text), `test/api/pending-notice.test.tsx` (a 202 becomes a notice) and
-`test/build/no-approve-call.test.ts` (no approve operation name or route in the source, the client's
-operation list or the built bundle). Run them with `npm test -w @cardea/operator-ui -- approvals`.
+Tests: `test/screens/approvals.test.tsx` (list, countdown, badge, deciding in
+place, the command and the Copy button, inert outside text), `test/api/pending-notice.test.tsx` (a 202 becomes a notice) and
+`test/build/no-approve-call.test.ts` (no approve operation in the source, the client's
+operation list or the built bundle, and only `ApproveHere` decides). Run them with `npm test -w @cardea/operator-ui -- approvals`.
 
 ## Outside text and safety rules
 
@@ -187,7 +326,7 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   `innerHTML`, `eval` and the other HTML sinks in `src`.
 - The bundle is self-contained: no inline script or style, no source maps, nothing loaded from another
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
-  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:;
+  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data: blob:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
 - The bearer travels in the `Authorization` header only, never in an address or a cookie (see
   "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
@@ -201,23 +340,35 @@ The operator listener serves the built app under `/ui/` (any path below it falls
 nosniff` and `Referrer-Policy: no-referrer`. When `apps/operator-ui/dist` is missing, `/ui/` is a plain
 page naming `npm run build --workspace @cardea/operator-ui`. The public listener never serves it.
 
-- **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+- **On this computer (PANT-3561, D133).** A page opened at `127.0.0.1` or `localhost` asks to be let in and
+  is, with no code. The server decides (`apps/receptionist/src/control/ui/this-computer.ts`): the page is
+  its own, the connection and the Host are loopback, no proxy or tunnel header is there and, on Linux, the
+  browser runs as the same account as Cardea. Otherwise the code screen shows. After "Sign out" the page
+  waits for a press on "Open Cardea". `CARDEA_UI_SIGN_IN=code` in the service's environment asks for a code
+  here too; set it when several people use the computer, and on macOS and Windows also when a proxy of your
+  own runs under your account and rewrites the Host header, because the account check does not help there.
+  A program running as you on the same computer can open the page as well, as it already could run
+  `cardea ui pair`.
+- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). In the
+  browser on the computer that runs Cardea, press **Add a device** on the Devices page (`src/screens/AddDevice.tsx`,
+  PANT-3603): it shows the address, a QR code of the address only, and the code. It answers only there, never to a
+  session on another device, and makes no code until an operator address is set. Or run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
   eight-character code once. When an operator address is set (see "A phone on the network" below),
   it also prints that address for a phone and a QR code of the address only, never of the code: scan
   it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
   On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the
-  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/settings/setup`
+  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/start`
   with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
-  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the setup wizard once;
-  the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
-  the receptionist list is read again on each move until one exists. Keys are still typed at a
-  terminal, where the wizard shows the command.
+  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the start page once, which
+  opens the first five minutes ([first-five.md](first-five.md)) and offers a talk by voice or typing ([intake.md](intake.md)), the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  the receptionist list is read again on each move until one exists. The model's key is given in
+  the browser (`ModelKeyForm.tsx`); for other keys the wizard shows the terminal command.
   The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with
-  a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
+  a fixed message. The code is used once and lasts thirty minutes; five wrong codes in a minute lock
   pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
   token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
   in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it. An app opened from the home
@@ -244,11 +395,13 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Cardea checks a one-time response through the address before accepting its host.
   `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.
   Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
-  Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
+  On the page, **Add a device** and Settings, "Where it runs" ask for it with **Use Tailscale** or an address of your
+  own, approved in place (`src/screens/PrivateAddress.tsx`, PANT-3606).
+  At a terminal, change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
-  and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
-  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays at the terminal and
-  is never offered over the API or MCP.
+  and `operator_address.set`. A change needs approval, by a signed-in person or at the terminal. Once an address is set,
+  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
+  computer Cardea runs on and is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
@@ -352,19 +505,29 @@ that every handled type is a server type and that the fixtures parse with the se
 `ui.live_event_to_paint_ms` (`test/live/paint-metric.test.tsx`) reports the p95 from an event arriving
 to its line painting over 200 events; the target is 100 ms.
 
-## Calls and messages
+## Shortcuts and colours
+
+On a wide screen "?" lists the single-key shortcuts (`src/app/Shortcuts.tsx`): `g` and a letter goes to a
+screen, `j` and `k` step through the list on it, `/` goes to its search box. They do nothing while someone
+types or a dialog is open, never approve anything, and can be switched off in that list. The menu's Colours
+choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
+rules, so no colour is written twice.
+
+## Conversations and messages
 
 `/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;
 wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.
 They show only what the operations return.
 
-- **Call list** (`calls.list`): newest first, one row per call with the time, the channel, the outcome
-  in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
-  ended amber) and the duration. Filters narrow by outcome and to today. `calls.list` has no cursor, so
+- **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
+  the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
+  ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
+  outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
+  address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
   the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
-  opens the live panel. Finished rows carry no caller label, because `calls.list` returns no caller
-  text.
+  opens the live panel. The name and the summary's first sentence are marked fields, so the list carries one
+  "shown as text" mark; a device without `read_sensitive` sees "Unknown caller" and no summary.
 - **Call detail** (`calls.show`): the outcome and why, channel, runtime, model, the rules hash
   shortened to eight characters (the full value in its tooltip), the counters and the recording state.
   The transcript goes through the shared `Transcript`, each turn in its own labelled block, and the
@@ -372,6 +535,17 @@ They show only what the operations return.
   come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
   result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
   error, the list is hidden. A forward names its target by id, never by number.
+- **Recording on the call page** (`src/records/Playback.tsx`): a call recorded with audio has a
+  "Play recording" button and a play button beside each line's time. The first play fetches the audio
+  from the operator listener's playback route with the token in the header, keeps it in a `blob:` URL
+  (which the CSP's `media-src` allows) and shows the `<audio>` player. A line plays from its `at_ms` less
+  the call's `audio_lead_ms`, and the line playing is marked (`aria-current`). A line with no time has no
+  button. A call kept as text only says "Transcript only" and has no player
+  ([recording.md](recording.md#play-a-recording)).
+- **Contacts** (`contacts.list`, `src/screens/ContactList.tsx`): the people the receptionist has talked to,
+  newest first, with the names they gave, how to reach them, how many conversations and their level. The
+  search runs on the server over name, number and email. A row opens the person's card
+  (`/contacts/<id>`); looking a card up by id, number or email is one step further.
 - **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
   callback number, reason and note each sit in their own caller block, and the summary in its own
   "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below
@@ -422,7 +596,105 @@ Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, `test/live/meetin
 `test/pwa/meeting-notify.test.ts` and `test/screens/Settings.meetings.test.tsx`; J3.142 in
 `test/contract/browser-access.test.ts` runs every action against the real operator listener.
 
+## Call screen
+
+`/screen/<meeting id>?receptionist=<slug>` (`src/screen/`, s24-screen-shell, proposed D125) is one window to keep
+open during a meeting, on a second monitor or a phone. "Call screen" on the meeting bar and on a meeting card
+that is coming up or under way opens it in a new window (`noopener`). It is behind the signed-in session like every
+screen, on the operator listener only; the guest listener answers 404.
+
+- **Its data** is `screen.show` once (the meeting's times, the purpose, the last roster and private notes the
+  running service saw) and the receptionist's own event stream after that: `meeting.people` for who is on,
+  `meeting.state` for whether the assistant sits in, `companion.note` for Cardea's notes. No pipeline of its own.
+- **The band**: "Private: do not share", the time left until the scheduled end (then "Over by N min", or the time
+  since the start when no end is known) as a `timer` that is never a live region, how many are on with recorders
+  apart, and the purpose: the operator's own calendar title, or "No purpose given". Escape, a tap on the band or
+  its button blanks every panel until pressed again; Cardea cannot know what is being shared.
+- **Panels**: Notes, Overview, Research and Cardea, each one `aria-live="polite"` region. Overview lists who is
+  on through `UntrustedText`, recorders apart, and marks the assistant "AI, listening" while it sits in. Cardea
+  shows the private notes of this meeting, earlier ones from `screen.show` included, or says Cardea is not in
+  this call. The transcript stays on the live panel, linked below.
+- **Your notes** (s24-own-notes, `OwnNotes.tsx`): the Notes panel lists the operator's own notes, each marked
+  "You" and shown through `UntrustedText`, pinned ones first, with a box under the list where Enter adds one.
+  Pin/Unpin, Edit (Enter saves, Escape leaves the edit without blanking the screen) and Delete act on one note
+  through `screen.note.add`, `.edit`, `.pin` and `.delete`. Every change is an operator-only `screen.note` event,
+  so a note added on one open screen shows on every other one at once; a screen opened later starts from the
+  notes `screen.show` gives. Notes work whatever the listening gate says, and stay on the call record after the
+  call (the record's Notes tab lists them as "Your notes").
+- **The gate** (s24-listening-gate): the screen's steps run only while Cardea is announced and listening in the
+  meeting ([meetings](meetings.md#notes-only-you-see)). From `screen.show`'s `listening` and then the stream's
+  `screen.state`, Notes says why when they do not: "Cardea is not in this call, so no notes from it", that Cardea
+  is no longer in the call, or who stopped it in s18's words ("Your assistant stopped listening: somebody asked it
+  to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line. The stop
+  line sits above the operator's own notes, which still work. `screen.state`, `screen.note` and the points step's
+  events share one operator-only channel on the bus and the stream.
+- **Points** (s24-points): Notes lists Cardea's quick points (`screen.point`) under the operator's own notes,
+  pinned first, each naming its lines ("line 3", "lines 2 and 6"), with Hide and Pin buttons that call
+  `screen.point.hide` and `.pin` (and their undo). A hidden point reads "Hidden point"; a change from another screen
+  on the stream wins. The Overview lists "Agreed and still open" from `screen.agenda`: an item that moves keeps one
+  row. All their words go through `UntrustedText`.
+- **Research** (s24-research): the booking's brief from `screen.show`'s `brief`, each claim with its source, or "No
+  brief for this meeting"; the names and sites heard (`screen.candidate`), each with Look up, which calls
+  `screen.lookup`; and what each lookup came to (`screen.lookup`): the host, then the homepage's own description
+  quoted with the time it was read, "Nothing found on its homepage", "The homepage did not answer" or why it was not
+  looked up (not a company website, switched off, the call's 10 lookups). Open site opens the host's `https:` page in
+  a new tab with no opener and no referrer; a refused lookup has none. The host, the description, the claims and the
+  sources are outside text, shown through `UntrustedText` only; the description and the sources are never links.
+- **Spend**: the band shows "Notes and answers: 12¢ of 40¢ so far" from `screen.show`'s `spend` and the stream's
+  `screen.state`, with ", limit reached" at `screen.spend_cents`. Notes then says Cardea's notes and answers stopped
+  for this call and that your own notes still work, and the own notes keep adding, editing, pinning and deleting;
+  this is not the gate, so nothing says Cardea stopped listening.
+- **Ask Cardea** (s24-ask-cardea): the Cardea panel has a question box above its notes ("Ask Cardea about this
+  call", at most 500 characters). Ask calls `screen.ask` without waiting; "Thinking…" shows from the stream's
+  `screen.ask` and the answer from `screen.answer`, naming where it came from ("From line 2; brief 1"), or "I could
+  not find that in the call". A second question while one runs shows the service's refusal ("Cardea is answering a
+  question; ask again when it has answered.") and keeps the draft. Questions asked before the window opened come
+  from `screen.show`'s `asks`. Each of s18's notes shows its kind, sources and delivery state ("Sent to your Slack
+  direct message."). The panel has no "say this" button: s18's "Ask about" and "Say" replies stay on the live
+  panel's meeting bar, since they speak to the meeting, not about one note.
+- **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
+  in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
+
+Not proven live: `live-screen-meet`, `live-screen-phone`, `live-screen-stop`, `live-screen-own-notes`,
+`live-screen-points`, `live-screen-cost`, `live-screen-ask` and `live-screen-lookup` in
+[live-checks.yaml](live-checks.yaml). Names come
+from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
+recorders. Tests: S24.01 to S24.05, the gate's S24.10 and S24.11, and S24.20 in `test/screen/`; S24.10 to S24.13 in
+`apps/receptionist/test/screen/gate.test.ts`; the points, the list, candidates and spend in
+`test/screen/points.test.tsx`; asking Cardea and S24.45 in `test/screen/cardea-panel.test.tsx`.
+
+### The call screen rehearsal
+
+`apps/receptionist/test/e2e/screen-rehearsal.test.ts` (s24-rehearsal, S24.60) runs one scripted meeting on the real
+service, with stand-ins only: the assistant sitting in is a published `sitting_in`, the model is a scripted one, and
+the lookup reads a fake homepage through the `lookupGet` seam of the test service (nothing leaves the machine). Two
+headless Chromium windows sign in with a pairing code and open the call screen, one at 1920 x 1080 (three columns)
+and one at 390 x 844 (tabs). The meeting shows, on both:
+
+- from the start, the band, the purpose, the time and the brief; then "AI, listening" and who is on;
+- a quick point, an agreed item and an open item, each with its lines;
+- one of s18's notes, a typed question ("Thinking…", then the answer from line 3), a lookup from Look up
+  ("Looking up…", then the homepage's description) and an own note added on the phone;
+- a guest's "stop recording": both windows say Cardea stopped listening, the points, ask and lookup steps each
+  publish their stop, and a further line reaches no model.
+
+It prints how long each part of plan 9.3 took from what triggered it to what the screen shows, against its target,
+and fails when one is over. A second test runs an hour of meeting on fake timers (one line a second, a question every
+6 minutes) and prints the spend of plan 9.4: each run's cost from its stated tokens, and the total against
+`screen.spend_cents`. With the plan's token sizes the points runs (every fourth with the list) and 10 answers come
+to about 28¢ of 40¢, under the plan's 32¢; the lookup has no model and costs nothing. Without a built UI or an
+installed Chromium the browser test skips and says why; the hour test always runs. These are Cardea's own times on
+one machine, not a real meeting's: the live checks above are still `not_run`.
+
+"Find a page" (`src/app/GoTo.tsx`, Ctrl K or the button in the top bar) goes to any screen or settings page by name.
+
 ## Setup wizard and settings
+
+Settings is a short first page with a page for each area (PANT-3612): Bookings (`/settings/bookings`), How it thinks
+(`/settings/thinking`), Connections (`/settings/connections`), Improve for others (`/settings/share`) and Every setting
+(`/settings/all`), beside Your rules, How it runs, Phone line and Where it runs. Connections opens with "How it
+fits together": the way a call travels and what each outside service is given, from the adapters chosen. An approval
+shows what it does in one line; where it came from, its id and the terminal command are under Details.
 
 `/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
 (`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected
@@ -450,21 +722,47 @@ every setting from `settings.show`, and applying runs the existing operations.
   (one transactional apply, so pressing it again never adds the receptionist twice),
   `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
-  with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
-  is approved in the browser.
+  with Approve and Turn it down, and goes on to the finished page once it is approved. The browser's
+  cards (PANT-3458) start, for a new receptionist, with "When you press Create" (it is made, then you
+  can talk to it here by voice or typing; creating it charges nothing); say where the model really runs
+  for the adapter picked, and that conversations go to that company when "own computer" was chosen with
+  an online model; list each key once with the account it belongs to in plain words (a Calendly key
+  used for both calendar and booking is one line); and gather parts left for later in one "Connect
+  these next" card naming each part's button in Settings → Connections.
+- **Finished page** (`Finished.tsx`, PANT-3459): the first two things after the test talk are "Connect your
+  phone" (Settings → Phone) and "Connect your calendar" (the calendar wizard), for the parts not set up;
+  whatever else was left for later follows under "What you left for later".
 - **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
   typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
   receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as
   "fewer fillers" changes the try and starts it again; the words saying so are Cardea's. "Finish" shows
   what was tried, and "Keep it" sends `settings.set` for each change, which for these protected keys
-  answers 202: "Waiting for approval" with the `cardea approve <id>` command.
+  answers 202 and is approved right there.
 - **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
   setting edited in place and saved through `settings.set` with confirmation. Settings in the
   approval-required class (the level and whether it may respond, recording defaults, the fixed
   conversation rules and safety limits, adapters, install settings) carry a lock and the note "takes
-  effect only after approval at a terminal"; changing one creates a pending approval and the value
-  shown stays the one in force. Adapters are changed only through "Reconfigure", which opens the
+  effect only after you approve it"; changing one creates a pending approval, decided in place, and the
+  value shown stays the one in force until then. Adapters are changed only through "Reconfigure", which opens the
   wizard for that capability. The screen links to Devices.
+- **Where your private notes go** (`src/meetings/NotesDestination.tsx`, PANT-3505): under Every setting, the
+  live view (always) and the Slack direct message: none, a code waiting, or verified. The person names their
+  Slack user or DM; that asks (`meetings.companion.slack.set`) and they approve it in place, which sends the code.
+  Then the page asks to verify, and the code is typed in the box Approve shows; it goes in that one request and
+  the page keeps none of it. A wrong code says so and changes nothing. A channel or a group is refused in plain
+  words before anything is asked. Clearing it (`meetings.companion.slack.clear`) only needs its confirmation.
+  Tests: `test/screens/notes-destination.test.tsx`.
+- **Who takes a booking** (`src/value/BookingPolicy.tsx`, PANT-3506, D117): after Booking, in plain words and
+  for every receptionist of the install. From which number the person takes a booking (70 shipped; everything
+  below goes to the assistant), an optional together band (off, 45 offered, sitting in not built yet), the points
+  per fact and per kind (from `value.policy.get`, which serves the shipped ones too), the role and assistant per
+  outcome and the calendar limits. A low number never declines anybody, and the card says so. "What would change"
+  lists each difference; "Ask for approval" sends `value.policy.propose`, which from a browser stores the pending
+  `value.policy.apply`, approved in place. A stale revision is refused in plain words and nothing changes. Then,
+  per request kind of the selected receptionist, how far Cardea assigns on its own (`value.autonomy.set`: Ask me
+  every time, The assistant takes its own calls, Assign it and tell me): a raise waits for Approve in place, a
+  lowering takes effect after its confirmation, and a raise the record supports is offered, never made by Cardea.
+  Tests: `test/screens/booking-policy.test.tsx`.
 - **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
   model, and a device without them sees the operation's own refusal.
 
@@ -492,14 +790,111 @@ as a call when it ends. It needs no phone number and no public address.
   <label> (simulated)." or "Message taken.". A forward is never dialled from this page.
 - **Limits**: two open test conversations per receptionist; a third start shows the server's message.
   A conversation idle for 5 minutes ends through the silence limit.
-- **Voice note**: `talk.voice` says only whether local voice is configured. When it is, the page says
-  the voice page is opened from the link `cardea start` prints on this computer; it never shows a voice
-  link or anything that holds a token. When it is not, the page says nothing about voice. `cardea start` serves no voice page yet, so
-  it answers that none is set up.
+- **Talk by voice** (PANT-3415, D110): beside Start, one click asks for the microphone and talks to the
+  receptionist's own local voice pair in the same tab (`src/talk/voice.ts`). The page opens a WebSocket to
+  `GET /api/v1/ui/voice` on its own origin (`apps/receptionist/src/control/ui/voice-route.ts`) and sends the
+  signed-in browser session's token in the first message, never in the address; the route accepts only a
+  `ui` session with `write` for that receptionist, from a page of the same listener, one conversation per
+  browser session. The operator token, API tokens and MCP cannot start one, and the token is in no log line
+  or answer. Audio is 16 kHz mono PCM16 both ways; the route plays the microphone into a new `talk-` room
+  of the running voice pair, where the voice worker answers and is interrupted by speaking over it. The
+  transcript and the face follow the session's event stream as in a typed conversation. End ends it.
+- **Voice on the Google key** (PANT-3420): when no local voice pair runs and the receptionist has a Google key
+  (one for listening, or its Google model's), the same route talks through `core/talk-google.ts`: Google writes
+  down what is said, the receptionist answers on the text path of a phone line (its approved model, rules, guard
+  and monitor), and its own voice reads the answer (`channels/local/browser-voice.ts` paces it and stops it when
+  the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
+  it has passed the safety runs. `talk.voice` adds `heard_by` (`google`, `openai` or `own_server`, a speech server
+  of your own, PANT-3460), and the page says whose service the voice goes to beside the button.
+- **Setup knows what is done** (PANT-3617): the start page's Connect place ticks an offer only when the service
+  has it (`useOffersDone` in `src/setup/first/ConnectPlace.tsx`, read from `person.phoneLine`, `settings.show` and
+  the receptionist list), so "Not now" ticks nothing and a second browser ticks the same offers. The phone,
+  calendar and knowledge pages opened from it carry `from=setup` (`fromSetup` in `src/setup/paths.ts`) and their
+  way back reads "Back to setup" (`src/setup/BackToSetup.tsx`). In the setup chat the owner's own lines are a
+  plain bubble; only the assistant's lines are marked as outside text. See [first-five.md](first-five.md).
+- **Speak into a text box** (PANT-3517): a Speak button beside the setup chat's box and the Talk page's typed
+  line (`src/components/DictationButton.tsx`, one component other boxes can use) writes down what is said and puts
+  the words in the box, to change before Send; nothing is sent by itself. It is dictation, not a conversation:
+  the page opens `GET /api/v1/ui/dictation` (`apps/receptionist/src/control/ui/dictation-route.ts`) with the same
+  rules as the voice socket (a signed-in browser session with `write` for that receptionist, token in the first
+  message, same listener, one at a time per session) and sends 24 kHz mono PCM16 in 20 ms frames. The words come
+  from the speech-to-text voice already uses, chosen the same way: the local pair's speech (OpenAI or your own
+  speech server) when it runs, otherwise the Google key. Before the microphone is asked for, the button reads
+  `talk.voice` and says who hears the voice, or what is missing. No sound is kept or logged; Stop lets go of the
+  microphone at once and the last words still arrive, and leaving the page closes it.
+- **What the company does** (PANT-3524): when `knowledge.list` finds no entries, the page says the
+  receptionist cannot answer about the company yet and asks what it does (`src/talk/knows.tsx`), in a box with
+  the Speak button. Save calls `knowledge.add` with one public `info` entry, "What we do", and `answering: true`;
+  from the browser that is a pending approval, approved in place with Approve here (D41, D110). Once approved the
+  page says the next call answers from it. A refusal (a receptionist whose type cannot answer) is shown in plain
+  words and the words stay in the box. Under it a link opens the Knowledge screen, which reads the website.
+- **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
+  quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
+  while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the
+  same; otherwise the answer is dropped and the model is asked again. Only the model call starts early: no tool,
+  booking, memory write or spoken word comes before the turn is final, and a dropped call counts in the turn
+  and cost budgets like any other. Words that hold the passphrase or end in three or more of its characters are
+  never sent early. The setting applies to every voice channel that tells it when the caller goes quiet
+  (the Talk page today); a realtime model (Gemini Live) is not affected.
+- **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
+  `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
+  for `voice_runtime.livekit` in the page, the terminal command second), `speech_server` (the speech server of
+  your own does not answer at its address; the page says so and that Cardea sends the audio nowhere else,
+  PANT-3460) or `not_running` (`cardea start`).
+  With no `missing` the page says nothing about voice.
+- **Plain http from another device**: browsers give the microphone only to https pages or this computer's
+  own address, so the button is disabled and the page says to open it from the installed app on the https
+  address or on this computer.
 - **Scopes**: `talk.start`, `talk.say` and `talk.end` need `write`; `talk.voice` needs `read`.
 
-`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, the voice note, and
-that the page sends what the talk operations accept.
+`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, Talk by voice (each
+missing state, plain http, the stopped lines), and that the page sends what the talk operations accept;
+`test/talk-voice.test.ts` the voice module; `e2e/talk-voice.e2e.ts` a browser walk against the real
+service with a fake voice runtime: click, speak, hear, interrupt, end.
+`e2e/spoken-setup.e2e.ts` walks a new install from the start page through "Talk it through" by voice (a scripted
+intake model, fake Google listener and voice) to Create, Approve and "Call <name>" on the new assistant's card, with a
+fake microphone and nothing typed after sign-in.
+
+## The live face
+
+A face with a 3D model (`models` in [character-format.md](character-format.md)) is drawn moving by
+`src/live/LiveFace.tsx` inside the face panel: large on Talk beside the transcript, in the live view, and on
+its own page with one button per state. The model comes from `GET /api/v1/characters/:ref/model` on the operator
+listener, behind the session, as one self-contained GLB within 50 MiB; the page fetches nothing the file names.
+`three` and `@pixiv/three-vrm` load only then, as a chunk of their own (`face-scene-*.js`) that the service
+worker does not precache.
+
+The face is moved by the meeting camera's own driver (`apps/receptionist/src/character/live-face/`), so a
+face looks the same in the app and in a meeting. The expression follows `character.state`. On Talk by voice
+the mouth takes its shapes from the audio playing, so it shuts when an interruption stops the audio.
+
+- No model: the still picture, unchanged. The still is also shown until the first frame is drawn.
+- Reduced motion: the expressions and the mouth only.
+- No WebGL, a model that cannot be read, or fewer than 12 frames a second after a coarser try: the still picture
+  and a line saying so.
+
+`test/live/live-face.test.tsx` covers the scene and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
+(after `npm run build`, also part of `ui:e2e:service`) draws a small model built in the test in headless Chromium
+with software WebGL: `e2e/live-face.e2e.ts` checks every state and the voice, and `e2e/live-face-interrupt.e2e.ts`
+counts the red mouth's pixels every 10 ms and checks it is shut 150 ms after an interruption stops the audio.
+`CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
+
+### The 2D face from layers
+
+A face with layered 2D art (`layers` in [character-format.md](character-format.md)) whose assistant chose
+`2d`, or whose 3D face cannot be drawn, is drawn moving by `src/live/LayeredFace.tsx` (PANT-3430). The same
+driver picks the layers through `layeredFace` (`apps/receptionist/src/character/live-face/layered.ts`), so one
+pose moves the 3D face and the 2D one with the same control names:
+
+- Eyes: `closed` in a blink, `wide` when listening hard or surprised, `squint` in a broad smile, else `open`.
+- Brows: `furrowed` when thinking, `raised` when pleased, sorry or unsure, else `neutral`.
+- Mouth: the loudest vowel in the voice (aa `D`, ee `B`, ih `C`, oh `E`, ou `F`), else `X`. A variant the
+  face lacks falls back to the nearest it has.
+- The head turns, nods and tilts a little, and the eyes shift with the gaze.
+- Reduced motion: the expression and the mouth only.
+
+`test/live/layered-face.test.tsx` builds a test face and checks a full blink, the five mouths, the mouth
+shut within 150 ms of an interruption, a different look for each state, and reduced motion.
 
 ## Development against a running listener
 
@@ -533,6 +928,19 @@ takes over, speaks on, releases, puts through and ends a call, checking what the
 opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
 state, at phone and desktop size, light and dark; keep that folder outside the repository.
 
-Both run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
-also walks setup, audits contrast and checks PWA installability. A missing browser skips both
-steps and fails verification.
+`npm run ui:e2e:phone -w @cardea/operator-ui` (`e2e/phone-path.e2e.ts`, after `npm run build`) is the
+phone path from the operator's side. The wizard sets the operator address to a local https proxy in
+front of the operator listener, whose certificate a CA made for this run alone signs; Chromium at phone
+size trusts that CA only through its SPKI hash on the command line, and nothing is added to a trust
+store. The test checks a secure context and an installable app, signs in with the code `cardea ui pair`
+shows at a real terminal (Python's `pty`), turns push on, checks that the fake push service received
+only `{kind, id}` for a pending approval, delivers that push to the service worker and clicks its
+notification there, and checks that the approval opened. It then leaves a handover push unopened and
+checks that the caller on the fake carrier hears the message line after `handover.wait_seconds` and that
+the handover ends `message_taken`. It needs python3 and openssl as well as a browser.
+`node scripts/live-phone-path.mjs <slug>` runs the same steps on a real Android phone over adb, with
+the real push service; it is the live check `pwa-on-a-phone` in `docs/live-checks.yaml`.
+
+All three run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
+also walks setup, audits contrast and checks PWA installability. A missing browser (or, for the phone
+path, python3 or openssl) skips the step and fails verification.

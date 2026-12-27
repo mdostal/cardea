@@ -5,7 +5,14 @@
 import type { Answers } from '@cardea/conversation';
 import { modelsOf, pickFor, STUDY_SNAPSHOT, type StudyProvider } from '../adapters/llm/model-study/index.js';
 import { DEFAULT_PROFILE } from '../adapters/llm/model-study/profiles.js';
-import { CARRIER_PRICES, DEEPGRAM_PRICE, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from '../adapters/prices.js';
+import {
+  CARRIER_PRICES,
+  DEEPGRAM_PRICE,
+  GEMINI_LIVE_PRICE,
+  PRICES_AS_OF,
+  usd,
+  XAI_LIVE_PRICE,
+} from '../adapters/prices.js';
 import type { PlanStep } from './plan.js';
 import { reachesByPhone } from './steps/reach.js';
 
@@ -39,6 +46,17 @@ function modelCost(adapter: string, answers: Answers): { perCall: number; by?: s
   const id = typeof chosen === 'string' ? chosen : pickFor(STUDY_SNAPSHOT, provider, DEFAULT_PROFILE)?.id;
   const cost = modelsOf(STUDY_SNAPSHOT, provider).find((model) => model.id === id)?.costCall;
   return cost === undefined || cost === null ? null : { perCall: cost, by: PROVIDER_NAMES[provider] };
+}
+
+/**
+ * What a model online typically costs for the month's conversations, as the model choice shows it on each option
+ * (PANT-3459): "Cost: about $4.50 for 100 conversations, at typical prices as of …". `undefined` for a model whose
+ * cost is not known and for one that costs nothing a call.
+ */
+export function modelCostNote(adapter: string, answers: Answers): string | undefined {
+  const model = modelCost(adapter, answers);
+  if (model === null || model.perCall <= 0) return undefined;
+  return `Cost: about ${usd(COST_CALLS * model.perCall)} for ${COST_CALLS} conversations, at typical prices as of ${PRICES_AS_OF}.`;
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -76,9 +94,15 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
     parts.push({ name: 'minutes', amount: minutes * price.callMinute });
     billedBy(price.name);
     const runtime = adapterFor('adapters.voice_runtime', steps, answers);
-    if (runtime === 'voice_runtime.gemini_live') {
-      parts.push({ name: 'speech', amount: minutes * GEMINI_LIVE_PRICE.minute });
-      billedBy(GEMINI_LIVE_PRICE.name);
+    const live =
+      runtime === 'voice_runtime.gemini_live'
+        ? GEMINI_LIVE_PRICE
+        : runtime === 'voice_runtime.xai_live'
+          ? XAI_LIVE_PRICE
+          : undefined;
+    if (live !== undefined) {
+      parts.push({ name: 'speech', amount: minutes * live.minute });
+      billedBy(live.name);
     } else if (runtime !== undefined && runtime !== 'voice_runtime.carrier_speech') {
       unknown.push('the speech');
     } else if (!price.speechIncluded) {

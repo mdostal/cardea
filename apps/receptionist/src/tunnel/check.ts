@@ -1,8 +1,8 @@
 // The reachability check: fetch `<publicUrl>/_cardea/ping` from the outside path and expect the fixed body
-// that the public listener serves (s1-public-endpoint-binding owns the route and serves CARDEA_PING_BODY).
+// the public listener serves (http/public.ts, PUBLIC_PING_BODY; a test keeps the two equal).
 
 export const CARDEA_PING_PATH = '/_cardea/ping';
-export const CARDEA_PING_BODY = 'cardea ok';
+export const CARDEA_PING_BODY = '{"ok":true}';
 
 /** The subset of `fetch` the tunnel uses; the global `fetch` satisfies it and tests pass a fake. */
 export type Fetcher = (

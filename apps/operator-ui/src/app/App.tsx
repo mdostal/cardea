@@ -1,10 +1,13 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
-import { type BaseLocationHook, Router } from 'wouter';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type BaseLocationHook, Route, Router, Switch } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
+import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
+import { aroundNav } from './around-nav';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
+import { ReceptionistsProvider } from './receptionists';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 import { UnreadProvider } from './unread';
@@ -17,18 +20,55 @@ export interface AppProps {
   base?: string;
   /** The fetch the sign-in screen posts the pairing code with; tests pass a fake. */
   fetch?: typeof fetch;
+  /** The page is open on the computer itself, so it asks to be let in without a code (PANT-3561). */
+  thisComputer?: boolean;
   /** Whether the install answers; with it, the offline screen covers the app while it does not. */
   reachability?: Reachability;
   /** The install's address for the offline screen; defaults to the page's own host. */
   host?: string;
 }
 
+const CHOSEN = 'cardea-receptionist';
+
+/** The receptionist chosen last in this browser, so a reload stays with it. */
+function lastChosen(): string | null {
+  // A booking notice names its receptionist in the address: #<receptionist>/<request>.
+  const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
+  if (linked) return linked;
+  try {
+    return localStorage.getItem(CHOSEN);
+  } catch {
+    return null;
+  }
+}
+
+function keepChosen(slug: string) {
+  try {
+    localStorage.setItem(CHOSEN, slug);
+  } catch {
+    // Without storage a reload begins with the first one.
+  }
+}
+
 /** Signed out (no token, or a 401 cleared it): the sign-in screen. Signed in: the shell. */
-export function App({ services, location, base, fetch, reachability, host }: AppProps) {
-  const [slug, setSlug] = useState<string | null>(null);
-  const selection = useMemo<Selection>(() => ({ slug, select: setSlug }), [slug]);
+export function App({ services, location, base, fetch, thisComputer, reachability, host }: AppProps) {
+  const [slug, setSlug] = useState<string | null>(lastChosen);
+  const selection = useMemo<Selection>(
+    () => ({
+      slug,
+      select: (next) => {
+        keepChosen(next);
+        setSlug(next);
+      },
+    }),
+    [slug],
+  );
   const { session } = services;
   const token = useSyncExternalStore(session.subscribe, session.token, session.token);
+
+  // Once in, a later sign-out stays signed out until the person presses the button.
+  const wasIn = useRef(false);
+  if (token !== null) wasIn.current = true;
 
   const offline = reachability ? <OfflineGate reachability={reachability} host={host ?? window.location.host} /> : null;
 
@@ -40,7 +80,11 @@ export function App({ services, location, base, fetch, reachability, host }: App
     };
     return (
       <>
-        <SignIn onSignedIn={keep} fetch={fetch} />
+        <SignIn
+          onSignedIn={keep}
+          fetch={fetch}
+          here={thisComputer === true ? (wasIn.current ? 'ask' : 'now') : undefined}
+        />
         {offline}
       </>
     );
@@ -52,8 +96,18 @@ export function App({ services, location, base, fetch, reachability, host }: App
         <ApprovalsProvider>
           <SelectionProvider selection={selection}>
             <UnreadProvider>
-              <Router hook={location} base={base}>
-                <Shell />
+              <Router hook={location} base={base} aroundNav={aroundNav}>
+                <Switch>
+                  {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
+                  <Route path={SCREEN_ROUTE}>
+                    <CallScreenRoute />
+                  </Route>
+                  <Route>
+                    <ReceptionistsProvider>
+                      <Shell />
+                    </ReceptionistsProvider>
+                  </Route>
+                </Switch>
               </Router>
             </UnreadProvider>
           </SelectionProvider>

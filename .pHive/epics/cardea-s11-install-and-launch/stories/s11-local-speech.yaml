@@ -1,0 +1,33 @@
+id: s11-local-speech
+epic: cardea-s11-install-and-launch
+title: Speech on your own computer, so no audio leaves it
+ticket: PANT-3460
+status: done
+proof:
+- apps/receptionist/test/adapters/livekit/speech-server-standin.test.ts
+- apps/receptionist/test/adapters/livekit/local-speech.test.ts
+- apps/receptionist/test/adapters/livekit/descriptor.test.ts
+- apps/receptionist/test/settings/wizard-stack-manual.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
+- apps/receptionist/test/e2e/new-operator.ts
+complexity: medium
+methodology: bdd
+depends_on: [s11-one-model-question]
+description: |
+  WHAT. The LiveKit voice gets a second speech provider, `openai-compatible`: a speech server of your own that speaks the OpenAI audio API.
+  1. Its settings are an address, a speech to text model, a text to speech model, a voice and an optional key (`SPEECH_SERVER_KEY`, never the OpenAI key). The worker gets the address in both places that create speech to text and text to speech.
+  2. The address follows the rules of `llm.openai-compatible` through the same `baseUrlSchema`: http only on loopback, https elsewhere, the same words.
+  3. With a local model the wizard suggests local speech. Each choice says where the audio goes; the voice follows the provider; local speech asks no OpenAI key.
+  4. An unreachable server is a failure in doctor, at start and on the Talk page (`speech_server`). Nothing falls back to OpenAI.
+  5. The review has "Where the audio goes" and says neither the audio nor the text leaves your own machines only when every chosen part keeps it home.
+  6. The "Local voice server" page shows no OpenAI key instructions; a key guide goes only on a page that asks for a key, and the key page asks only the chosen provider's key.
+  WHY. Operators with a local model still sent every word of audio to OpenAI.
+  PROCESS (D43, D44). Branch `pant-3460-local-speech`, one pull request to `dev`. No GitHub Actions. Shipping a speech server is out of scope; the docs name Speaches (MIT) and Kokoro-FastAPI (Apache-2.0).
+acceptance_criteria:
+- 'L.1: Given a stand-in speech server on loopback, Then a talk is transcribed and answered through it and no request goes to another host. Test: `speech-server-standin.test.ts`'
+- 'L.2: Given a plain http address off loopback, Then it is refused in the same words as the local model address. Test: `local-speech.test.ts`'
+- 'L.3: Given a local model, Then local speech is suggested, each choice says where the audio goes and no OpenAI key is asked. Test: `local-speech.test.ts`'
+- 'L.4: Given an unreachable server, Then doctor fails, start throws and the Talk page says speech_server, with no OpenAI fallback. Test: `local-speech.test.ts`'
+- 'L.5: Given every part local, Then the review says nothing leaves; a phone company or online calendar removes that line. Test: `local-speech.test.ts`'
+- 'L.6: Given the local voice server page, Then no OpenAI key words or guide. Test: `local-speech.test.ts`'
+- 'L.7: Given existing openai settings, Then they load unchanged and work. Test: `local-speech.test.ts`, `descriptor.test.ts`'

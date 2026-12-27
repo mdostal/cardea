@@ -8,19 +8,21 @@
 // `deriveContactId(salt, "voice-local", "local-operator")`, assurance `claimed`.
 import { fileURLToPath } from 'node:url';
 import type { ContactRef } from '@cardea/conversation';
+import type { TriedAssistant } from '../../../contracts/channel.js';
 import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
 import { serverRedisConfig, sipBridgeConfigBody, startSipBridge } from '../../channel/phone-sip/bridge.js';
-import type { SipLine } from '../../channel/phone-sip/calls.js';
+import type { SipCallWiring, SipLine } from '../../channel/phone-sip/calls.js';
 import type { SipControl } from '../../channel/phone-sip/control.js';
 import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
-import { createLinkServer, type LinkServer } from './link.js';
-import type { PhoneRooms } from './phone.js';
+import { createLinkServer, type LinkServer, type RoomVoice } from './link.js';
+import type { PhoneRooms, TalkLeg } from './phone.js';
 import { rtcCaller } from './phone-leg.js';
 import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
 import type { VoiceLog } from './session.js';
 import { livekitSipControl } from './sip-control.js';
+import { LOCAL_SPEECH } from './speech-server.js';
 import { type PairChild, type PairEnd, type PairHandle, startVoicePair } from './supervisor.js';
 import { startTalkServer, type TalkServer, talkAssets } from './talk-server.js';
 import { devKeys, mintTalkToken, serverKeysEnv, talkRoomName } from './token.js';
@@ -33,6 +35,7 @@ export const LOCAL_OPERATOR = 'local-operator';
 
 /** A receptionist's SIP trunk line: its calls come to this pair through livekit-sip (PANT-3025). */
 export interface LocalSip {
+  destination?: SipCallWiring['destination'];
   line: SipLine;
   bridge: SipBridgeSettings;
   /** The host the trunk's callers talk to: the receptionist opened for its phone path. */
@@ -45,6 +48,7 @@ export interface LocalSip {
 }
 
 export interface LocalVoiceOptions {
+  roomVoice?(assistant: string | TriedAssistant): Promise<RoomVoice | undefined>;
   phone?: PhoneRooms;
   sip?: LocalSip;
   slug: string;
@@ -55,11 +59,19 @@ export interface LocalVoiceOptions {
   settings: LiveKitSettings;
   /** The livekit-server binary: the `serverBinary` setting or the pinned one under the home. */
   serverBinary: string;
-  /** The speech provider's key; it goes to the worker's environment only. */
+  /**
+   * The speech provider's key; it goes to the worker's environment only. With a speech server of your
+   * own it is that server's key, or '' when it asks for none, and never the OpenAI key.
+   */
   speechKey: string;
   labelOf?(targetId: string): string | undefined;
   /** The loopback signalling port; `port + 1` (TCP) and `port + 2` (UDP) carry the media. */
   port?: number;
+  /**
+   * The worker link's loopback port (PANT-3634); the talk page takes `linkPort + 1` and the worker's health
+   * server `linkPort + 2`. Absent, the system picks all three.
+   */
+  linkPort?: number;
   /** The worker script; the compiled `worker.js` beside this file by default. */
   workerScript?: string;
   /** The Node binary that runs the worker; this process's by default. */
@@ -124,7 +136,10 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
 
   // One worker job is one room and one participant: one engine conversation.
   const jobs = new Set<Promise<void>>();
+  // The Talk page's voice legs (PANT-3415) by room: told the session id, then the end.
+  const legs = new Map<string, { bound(sessionId: string): void; finished(): void; trying?: TriedAssistant }>();
   const links: LinkServer = await createLinkServer({
+    ...(opts.linkPort === undefined ? {} : { port: opts.linkPort }),
     onLink(link, room) {
       if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
       if (opts.sip && room.startsWith(opts.sip.line.roomPrefix)) return opts.sip.line.accept(room, link);
@@ -132,9 +147,21 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         link.close();
         return;
       }
+      const leg = legs.get(room);
+      legs.delete(room);
       const job = (async () => {
-        const conversation = await opts.host.begin({ channelSessionRef: room, contact });
+        const trying = leg?.trying;
+        const conversation = await opts.host.begin({
+          channelSessionRef: room,
+          contact,
+          ...(trying === undefined ? {} : { trying }),
+        });
+        leg?.bound(conversation.sessionId);
         try {
+          // Ordered on the same authenticated link as the greeting. No worker-wide state changes.
+          const answering = trying ?? conversation.answeringAssistant;
+          const voice = answering && (await opts.roomVoice?.(answering));
+          if (voice) link.send({ t: 'voice', ...voice });
           runtime.bindLink(conversation.sessionId, link, room);
           await runtime.attach({ sessionId: conversation.sessionId, contact, conversation, onEvent: () => {} });
         } catch (error) {
@@ -148,12 +175,25 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         if (session === undefined) return;
         if (conversation.openingLine) session.greet(conversation.openingLine);
         const end = await session.done;
+        // The worker closes its link after playing the final line. Keep the browser
+        // and event journal open through playout, bounded even if the worker stalls.
+        if (leg && end.by === 'engine' && link.isOpen()) {
+          await new Promise<void>((resolve) => {
+            const timeout = setTimeout(resolve, 16000);
+            link.onClose(() => {
+              clearTimeout(timeout);
+              resolve();
+            });
+          });
+        }
         const outcome = await conversation.finish(end.how);
         opts.onOutcome?.(outcome);
-      })().catch((error: unknown) => {
-        warn(error, 'a voice session failed');
-        link.close();
-      });
+      })()
+        .catch((error: unknown) => {
+          warn(error, 'a voice session failed');
+          link.close();
+        })
+        .finally(() => leg?.finished());
       jobs.add(job);
       void job.then(() => jobs.delete(job));
     },
@@ -162,6 +202,8 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   // Session completion precedes the host's final transcript and outcome writes.
   // Drain those before the service closes this receptionist's store.
   async function drain() {
+    for (const leg of legs.values()) leg.finished();
+    legs.clear();
     await links.close();
     await runtime.dispose();
     await Promise.all(jobs);
@@ -187,7 +229,8 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
           LIVEKIT_API_SECRET: keys.apiSecret,
           CARDEA_VOICE_LINK_PORT: String(links.port),
           CARDEA_VOICE_LINK_KEY: links.key,
-          OPENAI_API_KEY: opts.speechKey,
+          ...(opts.linkPort === undefined ? {} : { CARDEA_VOICE_WORKER_PORT: String(opts.linkPort + 2) }),
+          ...speechEnv(opts.settings, opts.speechKey),
           CARDEA_STT_MODEL: opts.settings.stt.model,
           CARDEA_TTS_MODEL: opts.settings.tts.model,
           CARDEA_TTS_VOICE: opts.settings.tts.voice,
@@ -207,6 +250,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   try {
     talk = await startTalkServer({
       slug: opts.slug,
+      ...(opts.linkPort === undefined ? {} : { port: opts.linkPort + 1 }),
       assets: talkAssets(),
       join: async (room) => ({
         serverUrl: wsUrl,
@@ -232,6 +276,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
       }
       await sip.line.serve(sip.control ?? livekitSipControl(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret), {
         host: sip.host,
+        destination: sip.destination,
         salt: sip.salt,
         targets: sip.targets,
         ...(sip.labelOf ? { labelOf: sip.labelOf } : {}),
@@ -251,9 +296,33 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     }
   }
 
+  /** A new room for the Talk page's voice; the operator joins it as on the voice page. */
+  const talkLeg = (trying?: TriedAssistant): TalkLeg => {
+    const room = talkRoomName(opts.slug);
+    let bound: (sessionId: string) => void = () => {};
+    let finished: () => void = () => {};
+    const session = new Promise<string>((resolve) => {
+      bound = resolve;
+    });
+    const ended = new Promise<void>((resolve) => {
+      finished = resolve;
+    });
+    legs.set(room, { bound, finished, ...(trying === undefined ? {} : { trying }) });
+    return {
+      join: rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: LOCAL_OPERATOR, keys }), 16000),
+      session,
+      ended,
+      cancel() {
+        // A job that already began keeps its own end; one not yet begun never will.
+        if (legs.delete(room)) finished();
+      },
+    };
+  };
+
   const phone = opts.phone;
   if (phone) {
     const server = {
+      talk: talkLeg,
       rooms,
       caller: (room: string) =>
         rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: 'caller', keys })),
@@ -286,4 +355,14 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     ended: pair.ended,
     stop,
   };
+}
+
+/**
+ * The worker's speech environment (PANT-3460). OpenAI: its key under the name the plugin reads. A speech
+ * server of your own: its address and its own key, and no OPENAI_API_KEY at all, so nothing can reach OpenAI.
+ */
+export function speechEnv(settings: LiveKitSettings, speechKey: string): Record<string, string> {
+  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer !== undefined)
+    return { CARDEA_SPEECH_BASE_URL: settings.speechServer.baseUrl, CARDEA_SPEECH_KEY: speechKey };
+  return { OPENAI_API_KEY: speechKey };
 }

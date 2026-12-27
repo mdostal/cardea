@@ -15,7 +15,7 @@ export const CHARACTER_FOLDER_KEY = 'character.folder';
 export { NO_PICTURE_NOTE };
 
 export const CHARACTER_ONE_LINE_HELP =
-  'Characters are made elsewhere (in a tool such as Flayr or your own folder) and imported into Cardea.';
+  'A face is how the assistant looks and sounds in video meetings. You make one in another tool, such as Flayr, and bring it in here.';
 
 /** The character a receptionist that joins meetings gets unless the operator chooses otherwise (PANT-2801). */
 export const CHARACTER_DEFAULT_MODE = 'default';
@@ -23,7 +23,7 @@ export const CHARACTER_NONE_MODE = 'none';
 
 /** Said at review of a receptionist that joins meetings with the bundled default character. */
 export const DEFAULT_PICTURE_NOTE =
-  'Joins meetings with the default Doorway Voice character on camera; choose none to keep the camera off.';
+  'Joins meetings with Cardea’s plain Doorway Voice face on camera; choose none to keep the camera off.';
 
 /**
  * The character the answers come to: the one chosen, otherwise the default for a receptionist that joins
@@ -52,12 +52,12 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
 
   return {
     id: CHARACTER_STEP_ID,
-    title: 'Character',
+    title: 'Choose a face',
     help: CHARACTER_ONE_LINE_HELP,
     fields: [
       {
         name: CHARACTER_MODE_KEY,
-        label: 'Does this receptionist have a character?',
+        label: 'Which face?',
         kind: 'choice',
         required: false,
         // A receptionist that joins meetings shows a picture unless the operator says none (PANT-2801).
@@ -70,11 +70,11 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
 
 export const CHARACTER_FOLDER_STEP: CoreWizardStep = {
   id: CHARACTER_FOLDER_STEP_ID,
-  title: 'Character folder',
+  title: 'Where is the face?',
   fields: [
     {
       name: CHARACTER_FOLDER_KEY,
-      label: 'Path to the character folder',
+      label: 'Folder with the face',
       kind: 'text',
       required: true,
     },

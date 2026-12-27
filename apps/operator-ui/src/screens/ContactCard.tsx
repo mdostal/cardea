@@ -1,4 +1,4 @@
-// Contact card page (M6-07, D53): shows a caller's card, the conversations each line comes from,
+// Contacts: the list of people (`ContactList`, PANT-3425), and one person's card (M6-07, D53), which shows a caller's card, the conversations each line comes from,
 // and their recent conversations. The operator can correct a line, add one or remove one.
 // Every text from the card or conversation summary is rendered through `UntrustedText` as text, never HTML.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
@@ -14,8 +14,11 @@ import {
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { whenInList } from '../records/text';
+import { ContactList } from './ContactList';
 
 const CARD_KINDS: readonly CardKind[] = ['identity', 'contact', 'preference', 'project', 'date', 'promise', 'other'];
 
@@ -31,6 +34,29 @@ function buildRef(slug: string, by: LookupBy, query: string): ContactCardRef {
   if (by === 'phone') return { slug, phone: trimmed };
   if (by === 'email') return { slug, email: trimmed };
   return { slug, contact: trimmed };
+}
+
+/** The newest name this person gave, for the title; the card itself holds only what it remembers. */
+function usePersonName(slug: string | null, contact: string | undefined): Untrusted[string] | undefined {
+  const { client } = useServices();
+  const [name, setName] = useState<Untrusted[string]>();
+  useEffect(() => {
+    setName(undefined);
+    if (!slug || !contact) return;
+    let live = true;
+    client.call('contacts.list', { slug, limit: 200 }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        const at = (result.data.people ?? []).findIndex((person) => person.contact_id === contact);
+        if (at >= 0) setName(untrustedAt(result.untrusted, `people[${at}].names[0].name`));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, contact]);
+  return name;
 }
 
 export interface ContactCardProps {
@@ -50,6 +76,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     slug && initialContact ? { slug, contact: initialContact } : null,
   );
   const [loaded, setLoaded] = useState<LoadedCard | null>(null);
+  const name = usePersonName(slug, loaded?.data.contact_id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,49 +199,85 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     }
   };
 
+  // A card found by the look-up form has the list's own address, so the link alone would not leave it.
+  const backToList = () => {
+    setActiveRef(null);
+    setLoaded(null);
+    setQuery('');
+    setError(null);
+  };
+
   if (!slug) {
     return <EmptyState title="No receptionist selected">Pick a receptionist to inspect a caller's card.</EmptyState>;
   }
 
   return (
     <section className="stack" aria-label="Contact card">
+      {activeRef ? (
+        <p className="small">
+          <Link href="/contacts" onClick={backToList}>
+            ‹ Contacts
+          </Link>
+        </p>
+      ) : null}
       <header className="row between">
-        <h1>Contacts</h1>
+        {activeRef && name ? (
+          <UntrustedCard mark="Name shown as text, as the person gave it">
+            <h1>
+              <UntrustedText {...name} label="Name" inline bare />
+            </h1>
+          </UntrustedCard>
+        ) : (
+          <h1>{activeRef ? 'Contact' : 'Contacts'}</h1>
+        )}
       </header>
 
-      <form className="row" onSubmit={onLookup} aria-label="Find contact card">
-        <label className="sr-only" htmlFor="card-lookup-by">
-          Look up by
-        </label>
-        <select id="card-lookup-by" value={lookupBy} onChange={(e) => setLookupBy(e.target.value as LookupBy)}>
-          <option value="phone">Phone</option>
-          <option value="email">Email</option>
-          <option value="contact">Contact ID</option>
-        </select>
-        <label className="sr-only" htmlFor="card-lookup-query">
-          Contact identifier
-        </label>
-        <input
-          id="card-lookup-query"
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={lookupBy === 'phone' ? '+15555550123' : lookupBy === 'email' ? 'alex@example.com' : 'contact id'}
-        />
-        <Button type="submit" disabled={busy || query.trim() === ''}>
-          Show card
-        </Button>
-      </form>
+      {activeRef ? null : <ContactList key={slug} slug={slug} />}
+      <details className="technical">
+        <summary>Look up by id, number or email</summary>
+        <form className="row" onSubmit={onLookup} aria-label="Find contact card">
+          <label className="sr-only" htmlFor="card-lookup-by">
+            Look up by
+          </label>
+          <select
+            className="field"
+            id="card-lookup-by"
+            value={lookupBy}
+            onChange={(e) => setLookupBy(e.target.value as LookupBy)}
+          >
+            <option value="phone">Phone</option>
+            <option value="email">Email</option>
+            <option value="contact">Contact ID</option>
+          </select>
+          <label className="sr-only" htmlFor="card-lookup-query">
+            Contact identifier
+          </label>
+          <input
+            className="field"
+            id="card-lookup-query"
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              lookupBy === 'phone' ? '+15555550123' : lookupBy === 'email' ? 'alex@example.com' : 'contact id'
+            }
+          />
+          <Button type="submit" variant="secondary" disabled={busy || query.trim() === ''}>
+            Show card
+          </Button>
+        </form>
+      </details>
 
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      {busy && !loaded ? <Loading what="the card" /> : null}
 
       {loaded ? (
         <div className="stack">
           <section className="stack" aria-label="Card lines">
             <h2>Remembered lines</h2>
             {loaded.data.lines.length === 0 ? (
-              <EmptyState title="No lines on this card yet">
-                Add a line below or wait for a vouched-for call.
+              <EmptyState title="Nothing remembered yet">
+                It remembers what a person says once their number or address is confirmed. You can add a line below.
               </EmptyState>
             ) : (
               <ul className="stack" data-testid="card-lines">
@@ -235,7 +298,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                               text={nameText.text}
                               source={nameText.source}
                               truncated={nameText.truncated}
-                              label="Subject, untrusted data"
+                              label="Subject"
                             />
                           ) : null}
                         </div>
@@ -245,7 +308,12 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                               <Button type="button" onClick={() => void onSaveEdit(line)} disabled={busy}>
                                 Save
                               </Button>
-                              <Button type="button" onClick={() => setEditingId(null)} disabled={busy}>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setEditingId(null)}
+                                disabled={busy}
+                              >
                                 Cancel
                               </Button>
                             </>
@@ -253,6 +321,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                             <>
                               <Button
                                 type="button"
+                                variant="secondary"
                                 onClick={() => {
                                   setEditingId(line.id);
                                   setEditValue(valueText?.text ?? '');
@@ -261,7 +330,12 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                               >
                                 Correct
                               </Button>
-                              <Button type="button" onClick={() => void onRemove(line.id)} disabled={busy}>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => void onRemove(line.id)}
+                                disabled={busy}
+                              >
                                 Remove
                               </Button>
                             </>
@@ -271,6 +345,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
 
                       {isEditing ? (
                         <input
+                          className="field"
                           type="text"
                           aria-label={`Correct line ${line.id}`}
                           value={editValue}
@@ -281,7 +356,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                           text={valueText.text}
                           source={valueText.source}
                           truncated={valueText.truncated}
-                          label="Card line, untrusted data"
+                          label="Card line"
                         />
                       ) : null}
 
@@ -292,7 +367,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                             text={byText.text}
                             source={byText.source}
                             truncated={byText.truncated}
-                            label="Said by, untrusted data"
+                            label="Said by"
                           />
                         ) : null}
                         <span>{line.at.slice(0, 10)}</span>
@@ -300,11 +375,11 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                         {line.done ? <span>done {line.done.slice(0, 10)}</span> : null}
                         {line.calls.length > 0 ? (
                           <span>
-                            Sources:{' '}
+                            From{' '}
                             {line.calls.map((callId, ci) => (
                               <span key={callId}>
                                 {ci > 0 ? ', ' : ''}
-                                <Link href={`/calls/${encodeURIComponent(callId)}`}>{callId}</Link>
+                                <Link href={`/calls/${encodeURIComponent(callId)}`}>conversation {ci + 1}</Link>
                               </span>
                             ))}
                           </span>
@@ -320,7 +395,12 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
           <form className="card stack" onSubmit={(e) => void onAdd(e)} aria-label="Add card line">
             <h2>Add a line</h2>
             <div className="row">
-              <select aria-label="Kind" value={newKind} onChange={(e) => setNewKind(e.target.value as CardKind)}>
+              <select
+                className="field"
+                aria-label="Kind"
+                value={newKind}
+                onChange={(e) => setNewKind(e.target.value as CardKind)}
+              >
                 {CARD_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {kind}
@@ -328,6 +408,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                 ))}
               </select>
               <input
+                className="field"
                 type="text"
                 aria-label="Subject"
                 placeholder="Subject (e.g. delivery of the desk)"
@@ -335,6 +416,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                 onChange={(e) => setNewName(e.target.value)}
               />
               <input
+                className="field"
                 type="text"
                 aria-label="Value"
                 placeholder="What is remembered"
@@ -342,6 +424,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                 onChange={(e) => setNewValue(e.target.value)}
               />
               <input
+                className="field"
                 type="text"
                 aria-label="Date (optional)"
                 placeholder="YYYY-MM-DD"
@@ -357,7 +440,10 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
           <section className="stack" aria-label="Recent conversations">
             <h2>Last conversations</h2>
             {loaded.data.conversations.length === 0 ? (
-              <EmptyState title="No vouched-for conversations yet">Finished vouched-for calls appear here.</EmptyState>
+              <EmptyState title="No conversations to show">
+                Conversations show here once the person's number or address is confirmed. All of them are under{' '}
+                <Link href="/calls">Calls</Link>.
+              </EmptyState>
             ) : (
               <ul className="stack" data-testid="card-conversations">
                 {loaded.data.conversations.map((conv, index) => {
@@ -365,15 +451,16 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                   return (
                     <li key={conv.id} className="card stack">
                       <div className="row between">
-                        <Link href={`/calls/${encodeURIComponent(conv.id)}`}>{conv.id}</Link>
-                        <span className="small muted">{conv.ended_at.slice(0, 10)}</span>
+                        <Link href={`/calls/${encodeURIComponent(conv.id)}`}>
+                          <time dateTime={conv.ended_at}>{whenInList(conv.ended_at)}</time>
+                        </Link>
                       </div>
                       {summary ? (
                         <UntrustedText
                           text={summary.text}
                           source={summary.source}
                           truncated={summary.truncated}
-                          label="Conversation summary, untrusted data"
+                          label="Conversation summary"
                         />
                       ) : null}
                     </li>

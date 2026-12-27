@@ -28,7 +28,7 @@ import { NUMBERS_TWILIO_ID, numbersTwilioDescriptor } from '../../src/adapters/n
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import { createProgram } from '../../src/cli/program.js';
 import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../src/cli/services.js';
-import type { StartedService } from '../../src/core/main.js';
+import type { StartedService, StartServiceOptions, TalkVoiceSeam } from '../../src/core/main.js';
 import type { MemoryProbe } from '../../src/core/seat-memory.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
@@ -77,10 +77,10 @@ export interface FakeInstall {
   script(model: readonly TurnDecision[] | LlmAdapter): void;
   /** Everything the scripted model was sent, oldest first. */
   asked: LlmRequest<unknown>[];
-  /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
+  /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal; `confirm` may also see what is asked. */
   run(
     argv: string[],
-    opts?: { confirm?: boolean; collect?: CliRuntime['collect'] } & Partial<
+    opts?: { confirm?: boolean | ((message: string) => Promise<boolean>); collect?: CliRuntime['collect'] } & Partial<
       Pick<CliRuntime, 'ask' | 'askSecret' | 'isTerminal'>
     >,
   ): Promise<CliRun>;
@@ -160,7 +160,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
  * Refuses every socket to anything but this machine while an install is open, and records the
  * attempt: a provider call that slipped past its fake fails here instead of reaching the network.
  */
-function guardNetwork(outbound: string[]): () => void {
+function guardNetwork(outbound: string[], localNames: readonly string[] = []): () => void {
   const real = Socket.prototype.connect;
   Socket.prototype.connect = function guarded(this: Socket, ...args: unknown[]) {
     const first = args[0];
@@ -171,7 +171,7 @@ function guardNetwork(outbound: string[]): () => void {
         : typeof args[1] === 'string'
           ? args[1]
           : undefined;
-    if (host !== undefined && !LOOPBACK.has(host)) {
+    if (host !== undefined && !LOOPBACK.has(host) && !localNames.includes(host)) {
       outbound.push(host);
       throw new Error(`a test tried to reach ${host}; every provider is a fake here`);
     }
@@ -201,13 +201,27 @@ export interface FakeInstallOptions {
   channelsPollMs?: number;
   /** How the calendar adapters reach their fake servers. */
   calendarFetch?: FetchLike;
+  /** How the running service's web pushes reach a fake push service. */
+  pushFetch?: typeof fetch;
+  /** How keys typed at setup or in the browser are checked with their provider. */
+  keyCheckFetch?: typeof fetch;
+  /** How the call screen's default lookup reads a homepage: the fake fetcher (s24-rehearsal). */
+  lookupGet?: CliSeams['lookupGet'];
+  /** The Talk page's voice legs, as if the receptionists' local voice ran (PANT-3415). */
+  talkVoice?: TalkVoiceSeam;
+  /** The listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
+  talkGoogle?: StartServiceOptions['talkGoogle'];
+  /** The operator listener's port, in place of any free one (a proxy in front of it needs to know it). */
+  operatorPort?: number;
+  /** Host names the test resolves to this machine itself; connections to them are not outbound. */
+  localNames?: readonly string[];
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   // First, so a missing root throws before anything is installed or written (PANT-3004).
   const root = testHomeRoot();
   const outbound: string[] = [];
-  const unguard = guardNetwork(outbound);
+  const unguard = guardNetwork(outbound, opts.localNames);
   const home = join(root, 'instance') as HomePath;
   const scratch = join(root, 'operator-files');
   mkdirSync(scratch, { recursive: true, mode: 0o700 });
@@ -254,9 +268,14 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
+    ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
+    ...(opts.keyCheckFetch === undefined ? {} : { keyCheckFetch: opts.keyCheckFetch }),
+    ...(opts.lookupGet === undefined ? {} : { lookupGet: opts.lookupGet }),
+    ...(opts.talkVoice === undefined ? {} : { talkVoice: opts.talkVoice }),
+    ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
-      operator: { host: '127.0.0.1', port: 0 },
+      operator: { host: '127.0.0.1', port: opts.operatorPort ?? 0 },
       ...(opts.publicListener === false ? {} : { public: { host: '127.0.0.1', port: 0 } }),
     },
     logger: createLogger({ destination }),
@@ -309,7 +328,11 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
           started.push(service);
           return service;
         },
-        ...(runOpts.confirm === undefined ? {} : { confirm: async () => runOpts.confirm === true }),
+        ...(runOpts.confirm === undefined
+          ? {}
+          : {
+              confirm: typeof runOpts.confirm === 'function' ? runOpts.confirm : async () => runOpts.confirm === true,
+            }),
         ...(runOpts.collect === undefined ? {} : { collect: runOpts.collect }),
         ...(runOpts.ask === undefined ? {} : { ask: runOpts.ask }),
         ...(runOpts.askSecret === undefined ? {} : { askSecret: runOpts.askSecret }),

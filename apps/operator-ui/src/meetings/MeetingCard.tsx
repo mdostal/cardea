@@ -1,15 +1,19 @@
 // One meeting on the Meetings screen: when, where, how it is joined, what became of it and why, what the
 // invitation says as marked text, and what the operator can do about it now. "Details" reads the meeting's
 // history and its masked way in; the link and the digits are never shown.
-import { useId, useState } from 'react';
-import { Link } from 'wouter';
+
+import { useEffect, useId, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import type { MeetingRecord, MeetingRow, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
+import { openCallScreen, useScreenBase } from '../screen/route';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
+import { MeetingCompanion } from './MeetingCompanion';
+import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
 import { fixText, platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
@@ -37,6 +41,9 @@ const ACTS: Partial<Record<MeetingRow['state'], readonly MeetingAct[]>> = {
   in_meeting: ['open', 'hand_over', 'leave'],
 };
 
+/** Where cover for me can still be set: a meeting still to come or under way (s19). */
+const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining', 'in_meeting'];
+
 const LABELS: Record<MeetingAct, string> = {
   release: 'Approve',
   refuse: 'Decline',
@@ -53,21 +60,34 @@ function Details({ slug, id }: { slug: string; id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const panel = useId();
 
-  const toggle = async () => {
-    setOpen(!open);
-    if (open) return;
-    setProblem(null);
-    try {
-      const result = await client.call('meetings.show', { slug, id });
-      if (result.kind === 'done') setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
-    } catch (error) {
-      setProblem(refusal(error, 'The details are not available now.'));
+  const { id: linked } = useParams<{ id?: string }>();
+  useEffect(() => {
+    if (linked === id) {
+      setOpen(true);
+      document.getElementById(panel)?.closest('li')?.scrollIntoView?.({ block: 'center' });
     }
-  };
+  }, [linked, id, panel]);
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setProblem(null);
+    client.call('meetings.show', { slug, id }).then(
+      (result) => {
+        if (current && result.kind === 'done') setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
+      },
+      (error) => {
+        if (current) setProblem(refusal(error, 'The details are not available now.'));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, client, slug, id]);
 
   return (
     <>
-      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={toggle}>
+      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
         Details
       </Button>
       <div id={panel} className="meeting-details" hidden={!open}>
@@ -111,6 +131,7 @@ export interface MeetingCardProps {
 
 export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }: MeetingCardProps) {
   const title = useId();
+  const base = useScreenBase();
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
   const missedButOn = stillRunning(meeting, now);
@@ -160,6 +181,8 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           <Link href="/live">Follow it live</Link>
         </p>
       ) : null}
+      {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
+      {COVERABLE.includes(meeting.state) ? <MeetingCompanion slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">
         {acts.map((what) => (
           <Button
@@ -177,6 +200,12 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
             {LABELS[what]}
           </Button>
         ))}
+        {/* The call screen, for a meeting coming up or under way (s24-screen-shell). */}
+        {COVERABLE.includes(meeting.state) ? (
+          <Button variant="secondary" data-call-screen onClick={() => openCallScreen(base, slug, meeting.id)}>
+            Call screen
+          </Button>
+        ) : null}
         <Details slug={slug} id={meeting.id} />
       </div>
     </li>

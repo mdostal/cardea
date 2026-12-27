@@ -2,10 +2,12 @@
 // Lives under operations/interactive/ so cli/commands/approvals.ts stays a thin wrapper (B2.18).
 import { randomInt } from 'node:crypto';
 import { userInfo } from 'node:os';
+import { describeTargetChange, targetChangedSince } from '../../control/approvals/gate.js';
 import { createTerminalApprovals } from '../../control/approvals/terminal.js';
 import { resolveHome } from '../../home/resolve.js';
 import { askTerminalSecrets, type CliRuntime, runTerminalSetup } from '../commander.js';
 import { createOperationContext } from '../context.js';
+import { outdatedReason } from '../registry.js';
 
 const APPROVAL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const APPROVAL_CODE_LENGTH = 6;
@@ -47,17 +49,26 @@ export async function runApprove(
   }
 
   const code = newApprovalCode();
+  const operation = runtime.registry.get(pending.operation);
+  const check = { home, services: runtime.services };
+  const outdated = await outdatedReason(operation, check, JSON.parse(pending.inputJson));
+  if (outdated !== undefined) throw new Error(`${outdated} Remove it with cardea refuse ${id}.`);
+  const asked =
+    (await operation?.approvalDetails?.(operation.input.parse(JSON.parse(pending.inputJson)) as never, check)) ?? [];
+  // What it would change was changed since it was asked: both values, before the code (PANT-3542).
+  const changed = await targetChangedSince(operation, pending, check);
   runtime.stdout(
     `Pending approval ${pending.id}\n` +
       `  Operation: ${pending.operation}\n` +
       `  Surface:   ${pending.surface}\n` +
       `  Expires:   ${new Date(pending.expiresAt).toISOString()}\n` +
       `  Change:    ${pending.summary}\n` +
+      asked.map((line) => `    - ${line}\n`).join('') +
+      (changed === undefined ? '' : `  Changed:   ${describeTargetChange(changed)}\n`) +
       `  Code:      ${code}\n`,
   );
   // The person approving sees what the call would do to what is stored now, when the operation can say.
-  const operation = runtime.registry.get(pending.operation);
-  if (operation?.confirm?.preview !== undefined) {
+  if (operation?.confirm?.preview !== undefined && asked.length === 0) {
     const ctx = createOperationContext({
       home,
       via: 'cli',
@@ -126,4 +137,44 @@ export async function runRefuse(
   const res = await port.refuse(id, currentOsUser());
   if (!res.ok) throw new Error(res.message);
   return { refused: true, id };
+}
+
+/**
+ * `cardea ask-again <id>` (PANT-3542): the person at the terminal asks again for a change whose request ran out.
+ * It is checked again against today's settings and becomes a new pending approval; nothing is applied. There is
+ * no API or MCP form (D41): a helper can never ask again for its own change.
+ */
+export async function runAskAgain(
+  id: string,
+  opts: { home?: string },
+  runtime: CliRuntime,
+): Promise<{ asked_again: true; id: string; new_id: string; expires_at: string; next: string }> {
+  if (runtime.isTerminal !== true || runtime.ask === undefined) {
+    throw new Error(
+      'Refusing to ask again: standard input and output must be an interactive terminal (TTY). There is no --yes override.',
+    );
+  }
+  const home = resolveHome({ flag: opts.home, env: runtime.env });
+  const port = createTerminalApprovals({ home, ops: runtime.registry, services: runtime.services });
+  const ranOut = (await port.ranOut()).find((p) => p.id === id);
+  if (ranOut !== undefined) {
+    runtime.stdout(
+      `Ran out ${ranOut.id}\n` +
+        `  Operation: ${ranOut.operation}\n` +
+        `  Surface:   ${ranOut.surface}\n` +
+        `  Ran out:   ${new Date(ranOut.expiresAt).toISOString()}\n` +
+        `  Change:    ${ranOut.summary}\n`,
+    );
+    const answer = await runtime.ask('Type "ask" to ask for this change again; it still needs approving: ');
+    if (answer.trim().toLowerCase() !== 'ask') throw new Error('Cancelled; nothing was asked.');
+  }
+  const res = await port.askAgain(id, currentOsUser());
+  if (!res.ok) throw new Error(res.message);
+  return {
+    asked_again: true,
+    id,
+    new_id: res.approval.id,
+    expires_at: new Date(res.approval.expiresAt).toISOString(),
+    next: `cardea approve ${res.approval.id}`,
+  };
 }

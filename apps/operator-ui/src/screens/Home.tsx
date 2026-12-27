@@ -1,0 +1,334 @@
+// Home (PANT-3419), the first screen after sign-in: what waits for you, with the action in place (booking requests,
+// approvals, held replies, new messages), what is left to set up, what it does for you (PANT-3534), today's
+// meetings, and the last conversations with who called and what about (PANT-3425), under one line that says how
+// things stand.
+// Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import { useApprovals } from '../app/approvals';
+import { useConnections } from '../app/connections';
+import { useNameOf } from '../app/receptionists';
+import { useSelection, useServices } from '../app/services';
+import { useUnread } from '../app/unread';
+import { useWaiting } from '../app/waiting';
+import { EmptyState } from '../components/EmptyState';
+import { Failed, Loading } from '../components/Loading';
+import { UntrustedCard } from '../components/UntrustedText';
+import { HeldBookings } from '../inbox/HeldBookings';
+import { useHeldRequests } from '../meetings/held';
+import { TodayMeetings } from '../meetings/TodayMeetings';
+import { isToday } from '../records/text';
+import { SetupFollowUp } from '../setup/SetupFollowUp';
+import { useAssistantName } from '../talk/assistant-name';
+import { ApprovalRow } from './Approvals';
+import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
+import { NextSteps } from './NextSteps';
+import { PhoneCard } from './PhoneNumbers';
+import { SETTINGS_PATH } from './Settings';
+import { WhatItDoes } from './WhatItDoes';
+
+export const HOME_PATH = '/home';
+
+/** How many conversations Home lists. */
+export const LAST_CALLS = 5;
+
+function useHeldReplies(slug: string): number | null {
+  const { client } = useServices();
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    client.call('replies.list', { slug, state: 'held', limit: 50 }).then(
+      (result) => live && result.kind === 'done' && setCount(result.data.replies.length),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug]);
+  return count;
+}
+
+function Waiting({ slug }: { slug: string }) {
+  const { rows, leaving, now } = useApprovals();
+  const waiting = useWaiting();
+  const replies = useHeldReplies(slug);
+  const { count: unread } = useUnread();
+  const nothing = waiting.loaded && waiting.count === 0 && rows.length === 0 && !replies && !unread;
+  // "Nothing waits for you" arrives softly only after the last thing was decided here (PANT-3618), never on opening
+  // Home, which somebody does many times a day.
+  const hadSome = useRef(false);
+  if (rows.length > 0 || waiting.count > 0) hadSome.current = true;
+  return (
+    <section className="card" aria-labelledby="home-waiting">
+      <div className="card-h">
+        <h2 id="home-waiting">Waiting for you</h2>
+        {waiting.count > 0 ? (
+          <span className="badge warn" data-testid="home-waiting-count" title={waiting.label}>
+            <span aria-hidden="true">{waiting.count}</span>
+            <span className="visually-hidden">{waiting.label}</span>
+          </span>
+        ) : null}
+        {rows.length > 1 ? (
+          <Link href="/approvals" className="small">
+            Approve several at once
+          </Link>
+        ) : null}
+      </div>
+      <HeldBookings slug={slug} nested />
+      {rows.length > 0 ? (
+        <ul className="approvals" aria-label="Approvals">
+          {rows.map((item) => (
+            <ApprovalRow key={item.id} item={item} now={now} selected={false} compact leaving={leaving.has(item.id)} />
+          ))}
+        </ul>
+      ) : null}
+      {replies || unread ? (
+        <ul className="home-links">
+          {replies ? (
+            <li>
+              <Link href="/replies">
+                {replies === 1 ? '1 reply waits for your yes' : `${replies} replies wait for your yes`}
+              </Link>
+            </li>
+          ) : null}
+          {unread ? (
+            <li>
+              <Link href="/messages">{unread === 1 ? '1 new message' : `${unread} new messages`}</Link>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+      {nothing ? <EmptyState complete title="Nothing waits for you" arrives={hadSome.current} /> : null}
+    </section>
+  );
+}
+
+/** How many calls are read for today's count; more than that shows as "50+". */
+const COUNTED = 50;
+
+/** The last seven days, oldest first, with how many conversations each had. */
+type Day = { day: string; count: number };
+type Recent = { firstPhone: string | null; rows: readonly ListedCall[]; today: number; week: readonly Day[] } | null;
+
+function weekOf(rows: readonly ListedCall[], now = new Date()): Day[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+    return {
+      day: date.toLocaleDateString([], { weekday: 'short' }),
+      count: rows.filter(({ call }) => isToday(call.started_at, date)).length,
+    };
+  });
+}
+
+function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): void } {
+  const { client } = useServices();
+  const [recent, setRecent] = useState<Recent>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read the list again.
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    client.call('calls.list', { slug, limit: COUNTED, include_first_phone: !firstCallSeen(slug) }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        const rows = withWords(result.data.calls, result.untrusted);
+        setRecent({
+          firstPhone: firstCallSeen(slug) ? null : (result.data.first_phone_id ?? null),
+          rows: rows.slice(0, LAST_CALLS),
+          today: rows.filter(({ call }) => isToday(call.started_at)).length,
+          week: weekOf(rows),
+        });
+      },
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, round]);
+  return { recent, failed, retry: () => setRound((n) => n + 1) };
+}
+
+const seenHere = new Set<string>();
+
+function firstCallSeen(slug: string) {
+  const key = `cardea.first-call.${slug}`;
+  if (seenHere.has(key)) return true;
+  try {
+    return !!localStorage.getItem(key);
+  } catch {
+    return false;
+  }
+}
+
+function FirstCall({ slug, id, name }: { slug: string; id: string; name: string }) {
+  const key = `cardea.first-call.${slug}`;
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      seenHere.add(key);
+    }
+  }, [key]);
+  return (
+    <p>
+      {name} took its first call. <Link href={`/calls/${encodeURIComponent(id)}`}>Read the call</Link>
+    </p>
+  );
+}
+
+/** The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. */
+function Headline({ slug, firstPhone }: { slug: string; firstPhone?: string | null | undefined }) {
+  const connections = useConnections(slug);
+  const assistant = useAssistantName(slug);
+  const nameOf = useNameOf();
+  const name = assistant ?? nameOf(slug);
+  const on = connections?.answering;
+  // While it still has to be taught or given a calendar, that is the thing to do; the list below leads there.
+  const ready = (connections?.facts ?? 0) > 0 && connections?.has('booking') === true;
+  return (
+    <>
+      <div className="home-head state-answering" data-on={on === undefined ? undefined : on ? 'yes' : 'no'}>
+        <h1 id="screen-title">
+          {on === undefined ? (
+            'Home'
+          ) : (
+            <>
+              <span className="visually-hidden">Home. </span>
+              {on ? `${name} is answering` : `${name} is not answering people yet`}
+            </>
+          )}
+        </h1>
+        {on === undefined ? null : (
+          <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : ready ? 'btn btn-primary' : 'btn btn-secondary'}>
+            {on ? 'Change' : 'Switch answering on'}
+          </Link>
+        )}
+      </div>
+      {firstPhone ? <FirstCall slug={slug} id={firstPhone} name={name} /> : null}
+    </>
+  );
+}
+
+/** What the week brought and what is booked, at a glance. Only what could be read. */
+function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
+  const today = recent?.today ?? null;
+  const { ahead, loaded } = useHeldRequests(slug);
+  if (!loaded && today === null) return null;
+  return (
+    <ul className="state-strip" aria-label="Right now">
+      {today === null ? null : (
+        <li>
+          <Link href="/calls?when=today">
+            <strong>{today >= COUNTED ? `${COUNTED}+` : today}</strong> {today === 1 ? 'conversation' : 'conversations'}{' '}
+            today
+          </Link>
+        </li>
+      )}
+      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} /> : null}
+      {loaded ? (
+        <li>
+          <Link href="/calendar">
+            <strong>{ahead}</strong> booked ahead
+          </Link>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/** The week as seven small bars; the words say the same for whoever does not see them. */
+function Week({ week }: { week: readonly Day[] }) {
+  const total = week.reduce((sum, { count }) => sum + count, 0);
+  const most = Math.max(...week.map(({ count }) => count));
+  return (
+    <li className="week">
+      <Link href="/calls?when=week">
+        <span>
+          <strong>{total >= COUNTED ? `${COUNTED}+` : total}</strong> in the last 7 days
+        </span>
+        <span className="week-bars" aria-hidden="true">
+          {week.map(({ day, count }, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: seven days in order
+            <span key={i} title={`${day}: ${count}`}>
+              <i style={{ height: `${Math.round((count / most) * 100)}%` }} />
+              {day.slice(0, 1)}
+            </span>
+          ))}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function LastConversations({ recent, failed, retry }: ReturnType<typeof useRecent>) {
+  const now = new Date();
+  return (
+    <section className="card" aria-labelledby="home-last">
+      <h2 id="home-last">Last conversations</h2>
+      {failed ? <Failed retry={retry}>The conversations could not be read.</Failed> : null}
+      {recent === null && !failed ? <Loading what="conversations" shape="rows" /> : null}
+      {recent?.rows.length === 0 ? (
+        <EmptyState title="No conversations yet">
+          <Link href="/talk">Talk to it yourself</Link>: the conversation shows up here.
+        </EmptyState>
+      ) : null}
+      {recent && recent.rows.length > 0 ? (
+        <>
+          <UntrustedCard mark={CALLS_MARK}>
+            <ul className="calls">
+              {recent.rows.map((row) => (
+                <CallRow key={row.call.id} row={row} now={now} />
+              ))}
+            </ul>
+          </UntrustedCard>
+          <p className="small">
+            <Link href="/calls">All conversations</Link>
+          </p>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function HomeOf({ slug }: { slug: string }) {
+  const calls = useRecent(slug);
+  return (
+    <>
+      <Headline slug={slug} firstPhone={calls.recent?.firstPhone} />
+      <StateStrip slug={slug} recent={calls.recent} />
+      <div className="home-columns">
+        <div>
+          <Waiting slug={slug} />
+          <PhoneCard />
+          <NextSteps slug={slug} />
+          <SetupFollowUp slug={slug} />
+        </div>
+        <div>
+          <section className="card" aria-labelledby="home-today">
+            <h2 id="home-today">Today's meetings</h2>
+            <TodayMeetings slug={slug} calendarLink />
+          </section>
+          <LastConversations {...calls} />
+          <WhatItDoes slug={slug} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function HomeScreen() {
+  const { slug } = useSelection();
+  return (
+    <section aria-labelledby="screen-title" className="home-screen">
+      {slug ? (
+        <HomeOf key={slug} slug={slug} />
+      ) : (
+        <>
+          <h1 id="screen-title">Home</h1>
+          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        </>
+      )}
+    </section>
+  );
+}

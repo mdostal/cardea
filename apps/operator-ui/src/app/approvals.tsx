@@ -1,8 +1,7 @@
 // Pending approvals (D41), shared by the approvals screen, the navigation badge and the notice.
 //
-// The browser only READS approvals: it lists them with `approvals.list` and shows the terminal command
-// that approves each one. Nothing here, or anywhere in the UI, can approve or reject; approval happens
-// only at a terminal with `cardea approve <id>`.
+// This part only READS approvals, with `approvals.list`. A signed-in person decides one in `ApproveHere`, through
+// the browser session's own route (`api/person.ts`, D110); no operation approves.
 //
 // - The list is fetched on mount, every ten seconds while the page is visible, when the page becomes
 //   visible again and on window focus.
@@ -12,11 +11,23 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { OperationsClient, PendingApproval } from '../api/client';
 import type { PendingApprovalEntry, UntrustedText } from '../api/operations';
+import { wantsMotion } from './motion';
 import { type Services, ServicesProvider, useServices } from './services';
 
 export const APPROVALS_PATH = '/approvals';
 export const REFRESH_MS = 10_000;
 const TICK_MS = 1_000;
+/** How long a decided row stays, so "Approved" is read before it goes. */
+export const DECIDED_MS = 4_000;
+/**
+ * How long a decided row takes to close up (PANT-3618), so the rows below move up and are not simply there. It starts
+ * only once the pointer is still, and the list takes no press while it runs. With less motion asked it is 0.
+ */
+export const CLOSE_MS = 240;
+/** A list that is read again waits this long after the pointer last moved or was pressed, so no button moves under it. */
+const STILL_MS = 400;
+/** It never waits longer than this. */
+const HOLD_MS = 3_000;
 
 export interface ApprovalItem extends PendingApprovalEntry {
   /** Expiry in milliseconds since the epoch. */
@@ -28,6 +39,12 @@ export interface ApprovalItem extends PendingApprovalEntry {
 export interface ApprovalsState {
   /** Pending approvals that have not expired, soonest expiry first. */
   items: readonly ApprovalItem[];
+  /** The rows to draw: `items`, and for a few seconds one that was just decided, so its answer can be read. */
+  rows: readonly ApprovalItem[];
+  /** Keeps the row of a change that was just decided for `DECIDED_MS`. */
+  decided(id: string): void;
+  /** The decided rows that are closing up now; the list draws them as leaving and takes no press meanwhile. */
+  leaving: ReadonlySet<string>;
   /** The current time used for countdowns. */
   now: number;
   /** True once a list answer has arrived. */
@@ -38,7 +55,7 @@ export interface ApprovalsState {
   dismiss(id: string): void;
 }
 
-const ApprovalsContext = createContext<ApprovalsState | null>(null);
+export const ApprovalsContext = createContext<ApprovalsState | null>(null);
 
 export function useApprovals(): ApprovalsState {
   const state = useContext(ApprovalsContext);
@@ -53,6 +70,11 @@ export function withPendingNotices(
 ): OperationsClient {
   return {
     characterImage: client.characterImage,
+    characterModel: client.characterModel,
+    recording: client.recording,
+    liveCamera: client.liveCamera,
+    liveRoom: client.liveRoom,
+    liveVoice: client.liveVoice,
     async call(name, input, options) {
       const result = await client.call(name, input, options);
       if (result.kind === 'pending_approval') onPending(result.approval);
@@ -89,6 +111,17 @@ function toItems(
   return items.sort((a, b) => a.expiresAt - b.expiresAt);
 }
 
+/** Runs `apply` when the pointer has been still for a moment, so a list never moves under a finger. */
+function whenStill(last: { current: number }, apply: () => void) {
+  const since = Date.now();
+  const check = () => {
+    const now = Date.now();
+    if (now - last.current >= STILL_MS || now - since >= HOLD_MS) apply();
+    else setTimeout(check, STILL_MS);
+  };
+  check();
+}
+
 function pageVisible(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
@@ -105,18 +138,70 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [notices, setNotices] = useState<readonly PendingApproval[]>([]);
+  const [kept, setKept] = useState<readonly ApprovalItem[]>([]);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
   const live = useRef(true);
   const generation = useRef(0);
+  const pointed = useRef(0);
+  const current = useRef(all);
+  current.current = all;
+
+  useEffect(() => {
+    const point = () => {
+      pointed.current = Date.now();
+    };
+    window.addEventListener('pointermove', point, { passive: true });
+    window.addEventListener('pointerdown', point, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', point);
+      window.removeEventListener('pointerdown', point);
+    };
+  }, []);
+
+  const decided = useCallback((id: string) => {
+    const item = current.current.find((one) => one.id === id);
+    if (!item) return;
+    setKept((now) => (now.some((one) => one.id === id) ? now : [...now, item]));
+    setAll((now) => now.filter((one) => one.id !== id));
+    const drop = () => {
+      if (!live.current) return;
+      setKept((now) => now.filter((one) => one.id !== id));
+      setLeaving((now) => {
+        if (!now.has(id)) return now;
+        const next = new Set(now);
+        next.delete(id);
+        return next;
+      });
+    };
+    // The row goes once the pointer is still, so the rows below never move under a finger that is about to press.
+    const close = () => {
+      if (!live.current) return;
+      if (!wantsMotion()) {
+        drop();
+        return;
+      }
+      setLeaving((now) => new Set(now).add(id));
+      setTimeout(drop, CLOSE_MS);
+    };
+    setTimeout(() => whenStill(pointed, close), DECIDED_MS);
+  }, []);
 
   const refresh = useCallback(() => {
     const mine = ++generation.current;
     raw.call('approvals.list', {}).then(
       (result) => {
         if (!live.current || mine !== generation.current || result.kind !== 'done') return;
-        setAll(toItems(result.data?.approvals, result.untrusted));
-        setNow(Date.now());
+        const next = toItems(result.data?.approvals, result.untrusted);
         setLoaded(true);
         setFailed(false);
+        // The same list only sets the clock; one that changed waits until the pointer is still.
+        const apply = () => {
+          if (!live.current || mine !== generation.current) return;
+          setAll(next);
+          setNow(Date.now());
+        };
+        if (current.current.length === 0) apply();
+        else whenStill(pointed, apply);
       },
       () => {
         if (!live.current || mine !== generation.current) return;
@@ -155,6 +240,15 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   }, [waiting]);
 
   const items = useMemo(() => all.filter((item) => item.expiresAt > now), [all, now]);
+  const rows = useMemo(
+    () =>
+      kept.length === 0
+        ? items
+        : [...items.filter((item) => !kept.some((one) => one.id === item.id)), ...kept].sort(
+            (a, b) => a.expiresAt - b.expiresAt,
+          ),
+    [items, kept],
+  );
 
   const onPending = useCallback(
     (approval: PendingApproval) => {
@@ -172,26 +266,13 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   );
 
   const state = useMemo<ApprovalsState>(
-    () => ({ items, now, loaded, failed, refresh, notices, dismiss }),
-    [items, now, loaded, failed, refresh, notices, dismiss],
+    () => ({ items, rows, decided, leaving, now, loaded, failed, refresh, notices, dismiss }),
+    [items, rows, decided, leaving, now, loaded, failed, refresh, notices, dismiss],
   );
 
   return (
     <ApprovalsContext.Provider value={state}>
       <ServicesProvider services={wrapped}>{children}</ServicesProvider>
     </ApprovalsContext.Provider>
-  );
-}
-
-/** The count on the navigation item; nothing when no approval waits. */
-export function ApprovalsBadge() {
-  const { items } = useApprovals();
-  if (items.length === 0) return null;
-  const label = `${items.length} waiting for approval`;
-  return (
-    <span className="badge nav-badge warn" data-testid="approvals-badge" title={label}>
-      <span aria-hidden="true">{items.length}</span>
-      <span className="visually-hidden">{label}</span>
-    </span>
   );
 }

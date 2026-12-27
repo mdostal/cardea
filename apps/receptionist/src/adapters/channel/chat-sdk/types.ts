@@ -57,8 +57,21 @@ export interface SlackTransport {
   ): Promise<void>;
   /** Posts a text message to a Slack channel or DM and returns the platform message ts. */
   postMessage(channel: string, text: string, threadTs?: string): Promise<{ ts: string }>;
+  /** Opens (or finds) the bot's direct message with one Slack user and returns its id (s18-private-notes). */
+  openDm?(userId: string): Promise<{ channel: string }>;
+  /** What kind of conversation an id names, and for a direct message, the one user in it. */
+  conversationInfo?(channel: string): Promise<SlackConversationInfo>;
   /** Releases any open connection. Idempotent. */
   disconnect?(): Promise<void>;
+}
+
+/** A Slack conversation as `conversations.info` describes it: only what deciding a note's destination needs. */
+export interface SlackConversationInfo {
+  readonly isIm: boolean;
+  readonly isMpim: boolean;
+  readonly isChannel: boolean;
+  /** The other person in a direct message. */
+  readonly user?: string;
 }
 
 export interface SlackChatSdkConfig {
@@ -82,6 +95,20 @@ export interface SlackChatSdkConfig {
   readonly reconnectMaxMs?: number;
   /** Called when a non-fatal error occurs (never receives secrets). */
   readonly onError?: (error: unknown) => void;
+  /**
+   * Reads a message before the conversation does (s18-operator-replies): true when it was the operator's private
+   * reply to the internal assistant, so the conversation never answers it. `user` and `channel` are Slack's ids.
+   */
+  readonly operatorReply?: (message: SlackOperatorMessage) => Promise<boolean>;
+}
+
+/** One person's Slack message, as the internal assistant's replies read it. The text is the sender's own. */
+export interface SlackOperatorMessage {
+  user: string;
+  channel: string;
+  /** A direct message with the receptionist. */
+  direct: boolean;
+  text: string;
 }
 
 /** A Telegram account as the Bot API sends it. The names are the person's own text: never identity. */

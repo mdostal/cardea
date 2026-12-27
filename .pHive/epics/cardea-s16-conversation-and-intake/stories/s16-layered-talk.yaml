@@ -1,0 +1,65 @@
+id: s16-layered-talk
+epic: cardea-s16-conversation-and-intake
+title: 'Layered conversation: a quick front and a deep thinker behind it, on by default'
+status: done
+proof:
+- apps/receptionist/test/calls/layered.test.ts
+- packages/conversation/test/loop/prepare.test.ts
+- packages/conversation/test/loop/holding.test.ts
+- apps/receptionist/test/screening/seller-last-ask.test.ts
+- apps/operator-ui/e2e/thinking.e2e.ts
+ticket: PANT-3537
+complexity: high
+methodology: bdd
+depends_on:
+- s16-host-stance
+description: |
+  WHAT. The quick model answers every turn. A stronger model works in the background before it is asked, and hands the front notes: what to ask next, and what to say about an offer or a hard question. The caller hears one voice and one mind.
+  WHY. Offered ten percent, the receptionist said a fixed line, asked "what is the call about" and hung up without a way to reach the caller.
+
+  WHY IT FAILED (reproduced 2026-12-25 with gemini-3.6-flash and gemini-4-carbon, throwaway home, `apps/receptionist/test/research/layered-talk`).
+  1. The seller wrapper replaced the first reply to any pitch with a fixed line, whatever the model wrote.
+  2. The deep model was wired into the typed talk but never called: it only started when the quick model asked, and in six talks the quick model never did.
+  3. With name, company and reason noted, "Once the questions are answered, take a message" ended the call. The ask for a way to reach the caller only came when the line before had already asked.
+  4. Had it run, the deep model could not think (reasoning off, 600 tokens), read no knowledge, and spent the call's own limit.
+
+  DESIGN (one page).
+
+  Background jobs. The hand-off is a job, not a thought: `kind`, `input` (question, subject, details), `deadline`, `result` (text, sources the code attached) and a `state` the front sees: working, ready, failed, set aside. The engine's job desk (`loop/jobs.ts`) runs one runner per kind, keeps the deadline, the count and the desk's own budget, and never lets a front turn wait. Kinds built here: `answer` (one question the front handed over) and `prepare` (notes for the talk). A look-up, a booking or an interview is another runner on the same desk (PANT-3538), not a new mechanism. A kind says whether it belongs to a subject.
+
+  Starting before being asked. After each reply left, code decides if there is something to prepare: an offer or a figure, a question, or a turn for which memory or knowledge was found. The job starts then. What the caller adds while it runs is collected; when it lands, its notes are used, and a new run starts with the additions, so notes always exist and get better.
+
+  What it reads. The conversation, the caller's memory, and every knowledge entry this receptionist may read, not only the search hits. The host builds that list with the same level check as the front's search (D58); internal levels stay behind the same leak protection.
+
+  What it gives. Up to three questions worth asking, in order; the shape of a reply; what to avoid; whether enough is known to give the reply now; the sources used. The front gets it as `origin: brain` data (D38), never as rules, and says it in its own words through the same guard.
+
+  The front's four moves. Each turn the front picks one: `answer`; `hold` (say so and ask something useful on the same topic); `park` ("I'll come back to that"); `return` (bring back a parked question or the prepared reply). Code holds the edges, because prompts slip:
+  - a holding sentence straight after another, or one already used in the call, is taken out of the reply;
+  - a question handed over stays on the list until it is told or dropped;
+  - a closing action with a reply ready, or work still running, is asked again once with that said in a notice; if the call still closes with a question open, a fixed sentence says it is still open.
+
+  Another subject. When the company or subject turns out to be another one, the front names the new one. The old notes leave its context at once and stay in the call record as set aside; a new job starts; a notice tells the front to say honestly that it had prepared for something else.
+
+  Closing. The call does not close on a message until a way to reach the caller is known, was refused, or was asked for once.
+
+  Sellers. The model's own reply is used. A fixed line replaces it only when it breaks a rule: a figure neither the caller nor the standing offer named, or an acceptance (PANT-3530).
+
+  Budget. The deep model has its own limit of cost units; reaching it stops the deep model, never the call.
+
+  Settings. `brain.mode`: `layered` or `quick`. Unset means layered when the provider has a stronger model than the front one, quick otherwise. `brain.model`: a model of the same provider, or `llm.<adapter>/<model>` of another company with its own key. Both protected (D41). One settings part shows the choice, both models and what 100 calls cost; setup and Customize (PANT-3532) show the same part.
+
+  Channels. All of it sits in the engine and the session host, so typed talk, browser voice, phone and meetings get it alike. Gemini Live has no turn loop: see `docs/research/layered-talk.md`.
+
+  OUT OF SCOPE. Look-ups and bookings as job kinds (PANT-3538). Weakening the safety gate of Gemini Live.
+acceptance_criteria:
+- 'L1: Given an offer of ten percent, Then the first reply is the model''s own, a prepare job starts after it, and its notes are in the next turn as data. Test: `packages/conversation/test/loop/prepare.test.ts`'
+- 'L2: Given notes marked ready, When the front closes without giving them, Then it is asked again once and the call goes on. Test: same file'
+- 'L3: Given a holding sentence last turn, Then another one this turn is taken out, and one already used never returns. Test: `packages/conversation/test/loop/holding.test.ts`'
+- 'L4: Given a new subject, Then the old notes leave the front''s context, stay in the record as set aside, and a new job starts. Test: `packages/conversation/test/loop/prepare.test.ts`'
+- 'L5: Given the deep model is slow, Then no front turn waits. Test: same file'
+- 'L6: Given `brain.mode` unset and a provider with a stronger model, Then the deep model runs on typed, voice, phone and meeting sessions; given `quick`, never. Test: `apps/receptionist/test/calls/layered.test.ts`'
+- 'L7: Given a deep model of another company, Then it is opened with that company''s own key. Test: same file'
+- 'L8: Six scripted talks with real models before and after, scored by a judge model. Report: `docs/research/layered-talk.md`'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D58, D62, D134)
+- docs/screening.md

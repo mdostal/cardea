@@ -42,6 +42,26 @@ export interface OperatorServerOptions {
    */
   addressCheck?: OperatorRouteMount;
   /**
+   * The certificate question of the web server on this machine (PANT-2886): yes for the install's own public name.
+   * Only with `api`, and never on the public listener.
+   */
+  certificateGate?: OperatorRouteMount;
+  /**
+   * Recording playback (s7-recording-playback): streams a phone call's audio from the carrier to the
+   * operator UI. Only with `api`, behind the token, and never on the public listener.
+   */
+  recordings?: OperatorRouteMount;
+  /**
+   * The live camera route (s20-camera-mirror): the latest copy of the character's meeting camera, from
+   * memory, to the operator UI's live view. Only with `api`, behind the token, and never on the public listener.
+   */
+  liveMedia?: OperatorRouteMount;
+  /**
+   * The character model route (PANT-3421): a character's 3D model as one self-contained GLB, for the
+   * operator UI's live face. Only with `api`, behind the token, and never on the public listener.
+   */
+  characterModels?: OperatorRouteMount;
+  /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
    * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
    * sessions, each with the scopes and receptionists of its record.
@@ -143,7 +163,19 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
 
   const ui = opts.api === undefined ? undefined : opts.ui;
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
-  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? []), ...(addressCheck?.openRoutes ?? [])];
+  const certificates = opts.api === undefined ? undefined : opts.certificateGate;
+  const recordings = opts.api === undefined ? undefined : opts.recordings;
+  const liveMedia = opts.api === undefined ? undefined : opts.liveMedia;
+  const characterModels = opts.api === undefined ? undefined : opts.characterModels;
+  const open = [
+    ...OPEN_ROUTES,
+    ...(ui?.openRoutes ?? []),
+    ...(addressCheck?.openRoutes ?? []),
+    ...(certificates?.openRoutes ?? []),
+    ...(recordings?.openRoutes ?? []),
+    ...(liveMedia?.openRoutes ?? []),
+    ...(characterModels?.openRoutes ?? []),
+  ];
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) {
@@ -164,12 +196,16 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     if (opts.events !== undefined) {
       registerEventsStreamRoute(server, {
         streams: opts.events.streams,
-        authorize: opts.events.authorize ?? bearerAuthorizer(tokens),
+        authorize: opts.events.authorize ?? bearerAuthorizer(tokens, opts.api.listReceptionists),
         ...(opts.events.recheckMs === undefined ? {} : { recheckMs: opts.events.recheckMs }),
       });
     }
   }
   ui?.register(server);
   addressCheck?.register(server);
+  certificates?.register(server);
+  recordings?.register(server);
+  liveMedia?.register(server);
+  characterModels?.register(server);
   return server;
 }

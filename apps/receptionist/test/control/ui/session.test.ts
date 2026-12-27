@@ -62,7 +62,7 @@ describe('UI.29 POST /api/v1/ui/session', () => {
     expect((await exchange(server, { code: used })).statusCode).toBe(200);
     const usedAgain = await exchange(server, { code: used });
 
-    const expired = createPairing(home, { receptionists: ['studio'], name: null }, new Date(Date.now() - 6 * 60_000));
+    const expired = createPairing(home, { receptionists: ['studio'], name: null }, new Date(Date.now() - 31 * 60_000));
     const late = await exchange(server, { code: expired });
 
     for (const response of [wrong, usedAgain, late]) {
@@ -71,7 +71,11 @@ describe('UI.29 POST /api/v1/ui/session', () => {
       expect(response.headers['content-length']).toBe(wrong.headers['content-length']);
     }
     expect(wrong.json()).toEqual({
-      error: { code: 'unauthorized', message: 'That code did not work. Run `cardea ui pair` for a new one.' },
+      error: {
+        code: 'unauthorized',
+        message:
+          'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.',
+      },
     });
   });
 

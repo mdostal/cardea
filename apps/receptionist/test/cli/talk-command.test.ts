@@ -46,6 +46,7 @@ describe('cardea talk (S1.36)', () => {
       '--config',
       '--voice',
       '--vouched',
+      '--intake',
       '--home',
     ]);
     expect(names.filter((name) => SECRET_FLAG.test(name))).toEqual([]);

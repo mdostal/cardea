@@ -6,6 +6,8 @@
 import type { Registry } from '@cardea/conversation';
 import { LOCAL_CHANNEL_ID, LOCAL_TALK_LIMITS, LocalTalkError } from '../channels/local/adapter.js';
 import { createLocalTalk, type LocalReceptionist, type LocalTalk } from '../channels/local/service.js';
+import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
+import type { CharacterVoice } from '../character/format.js';
 import type { HomePath } from '../home/resolve.js';
 import { RecordingNotChosenError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
@@ -16,6 +18,7 @@ import {
   ReceptionistNotReadyError,
   type StoredSettingsAccess,
 } from './receptionist-runtime.js';
+import type { TalkVoiceRoute } from './talk-route.js';
 
 export interface StoredTalkDeps {
   /** The service's open home, opened on first use. */
@@ -24,6 +27,14 @@ export interface StoredTalkDeps {
   settings: Pick<StoredSettingsAccess, 'document'>;
   live: LiveSide;
   voiceReady?: ReadonlySet<string>;
+  /** Where a voice conversation is held: the local pair or the Google key, in `voice` when one is tried (PANT-3532). */
+  voiceRoute?(slug: Slug, voice?: CharacterVoice): Promise<TalkVoiceRoute | undefined>;
+  /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
+  voiceMissing?(slug: Slug): Promise<VoiceMissing>;
+  /** Whether the receptionist can talk by voice on its Google key while no local pair runs (PANT-3420). */
+  googleReady?(slug: Slug): Promise<boolean>;
+  /** Whose speech service hears a running local voice; OpenAI when not handed (PANT-3460). */
+  localHeardBy?(slug: Slug): Promise<VoiceHeardBy>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -52,7 +63,7 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
     return row;
   };
 
-  return createLocalTalk({
+  const talk = createLocalTalk({
     timers,
     async receptionist(home: HomePath, slug: Slug): Promise<LocalReceptionist> {
       const { id } = await readyRow(slug);
@@ -77,7 +88,7 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
               await readyRow(slug);
               const { forwardTargets } = await opened.screening();
               labels = new Map(forwardTargets.map(({ id: target, label }) => [target, label]));
-              return await opened.host.begin(init);
+              return await opened.host.begin({ ...init, practice: true });
             } catch (error) {
               throw refusal(slug, error);
             }
@@ -91,6 +102,26 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
         stale: async () => (await deps.runtime().access.receptionist(slug))?.id !== id,
         close: () => opened.close(),
       };
+    },
+  });
+  const heardBy = async (slug: Slug, voice?: CharacterVoice): Promise<VoiceHeardBy | undefined> => {
+    const route = deps.voiceRoute === undefined ? undefined : await deps.voiceRoute(slug, voice);
+    if (deps.voiceRoute !== undefined && route !== 'pair') return route;
+    if (deps.voiceReady?.has(slug)) return (await deps.localHeardBy?.(slug)) ?? 'openai';
+    return (await deps.googleReady?.(slug)) ? 'google' : undefined;
+  };
+  return Object.assign(talk, {
+    voiceConfigured: async (_home: HomePath, slug: Slug, voice?: CharacterVoice): Promise<boolean> =>
+      (await heardBy(slug, voice)) !== undefined,
+    voiceHeardBy: (_home: HomePath, slug: Slug, voice?: CharacterVoice) => heardBy(slug, voice),
+    async voiceMissing(_home: HomePath, slug: Slug): Promise<VoiceMissing | undefined> {
+      if (deps.voiceReady?.has(slug)) return undefined;
+      try {
+        return (await deps.voiceMissing?.(slug)) ?? 'voice_runtime';
+      } catch (error) {
+        deps.warn(slug, error, 'could not check the local voice setup');
+        return undefined;
+      }
     },
   });
 }

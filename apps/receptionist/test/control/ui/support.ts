@@ -1,4 +1,6 @@
 import type { OperatorUiOptions } from '../../../src/control/ui/mount.js';
+import { saveAdapterKeys } from '../../../src/settings/adapter-keys.js';
+import { saveInstallModel } from '../../../src/settings/install-model.js';
 // Shared set-up for the operator UI sign-in tests (ui-auth-session): a home made by `cardea init`,
 // a pairing code printed by `cardea ui pair` at a (pretend) terminal, and an operator listener with
 // the UI mounted the way the composition root mounts it.
@@ -80,10 +82,14 @@ export function uiServer(
   home: HomePath,
   opts: {
     openSignIn?: OperatorUiOptions['openSignIn'];
+    services?: ReturnType<typeof cliServices>;
     log?: Logger;
     dist?: string;
     clock?: () => number;
     env?: Record<string, string>;
+    fetch?: typeof globalThis.fetch;
+    voice?: OperatorUiOptions['voice'];
+    dictation?: OperatorUiOptions['dictation'];
   } = {},
 ): FastifyInstance {
   return track(
@@ -95,6 +101,13 @@ export function uiServer(
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
       control: createApiPlugin(operations, { home, services: cliServices() }),
       ui: createOperatorUi({
+        person: {
+          ops: operations,
+          services: opts.services ?? cliServices(),
+          saveModel: saveInstallModel,
+          saveKeys: saveAdapterKeys,
+          ...(opts.fetch === undefined ? {} : { fetch: opts.fetch }),
+        },
         openSignIn:
           opts.openSignIn ??
           (async () => {
@@ -106,6 +119,8 @@ export function uiServer(
         audit: (kind) => recordUiAudit(home, kind),
         ...(opts.dist === undefined ? {} : { dist: opts.dist }),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+        ...(opts.voice === undefined ? {} : { voice: opts.voice }),
+        ...(opts.dictation === undefined ? {} : { dictation: opts.dictation }),
       }),
     }),
   );

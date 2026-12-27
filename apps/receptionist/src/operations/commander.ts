@@ -5,11 +5,12 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Answers, ConversationLimits, LlmAdapter, Secret } from '@cardea/conversation';
-import { type Command, Option } from 'commander';
+import { type Command, InvalidArgumentError, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import type { ConversationHost } from '../contracts/index.js';
-import { untrustedPaths } from '../control/untrusted.js';
+import { buildUntrustedEnvelope, untrustedPaths } from '../control/untrusted.js';
+import { loadSignUpChoice } from '../core/sign-up-choice.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -26,6 +27,11 @@ import type {
 } from './types.js';
 
 /** What `start` prints of the service it started. */
+/** How `setup browser` starts the service: its log goes to `logFile` instead of standard output (PANT-3410). */
+export interface ServiceStartOptions {
+  logFile?: string;
+}
+
 export interface RunningService {
   operatorUrl: string;
   publicUrl?: string;
@@ -46,7 +52,7 @@ export interface CliRuntime {
    * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
    * service on SIGINT or SIGTERM. Only `start` and `setup browser` call it.
    */
-  startService?(home: HomePath): Promise<RunningService>;
+  startService?(home: HomePath, opts?: ServiceStartOptions): Promise<RunningService>;
   /**
    * Starts the MCP stdio server on `home` with `scope`. Returns the exit code (0 on success).
    */
@@ -64,8 +70,9 @@ export interface CliRuntime {
    * out and returns them with the protected values typed at the masked prompt. Without it, or with
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone. `scope` is set
    * for `settings wizard`: the answers then name a receptionist of `home` and one capability of it.
+   * `home` is the home the command works on, where setup keeps its progress between runs (PANT-3360).
    */
-  collect?(answers: Answers, scope?: CollectScope): Promise<CollectedSetup>;
+  collect?(answers: Answers, scope?: CollectScope, home?: HomePath): Promise<CollectedSetup>;
   /**
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
@@ -124,6 +131,11 @@ export interface CommandArgumentSpec {
   read?: 'text-file' | 'yaml-input';
   /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
   maxBytes?: number;
+  /**
+   * Picks the input field from the value typed, for an argument that names one of two things
+   * (e.g. a character id or a receptionist's slug); `field` is used for labels.
+   */
+  fieldFor?: (value: string) => string;
 }
 
 /** An input field read from an option, e.g. `--brand <name>`. */
@@ -142,6 +154,8 @@ export interface CommandOptionSpec {
 }
 
 export interface CommandSpec {
+  /** Return the same marked data as API and MCP for commands that quote web pages. */
+  envelopeJson?: boolean;
   /** The command name under its parent, e.g. `add` under `receptionist`. */
   name: string;
   arguments?: readonly CommandArgumentSpec[];
@@ -164,6 +178,11 @@ export interface CommandSpec {
   instead?: { flags: string; description: string; operation: AnyOperation };
   /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
   exitCode?(output: unknown): number;
+  /**
+   * The text printed for a successful call without `--json`, in place of the usual table, for an output whose text
+   * a person reads line by line (`cardea share list` shows each file byte for byte). Escape each line with `inert`.
+   */
+  print?(output: unknown): string;
   /**
    * Runs at the terminal after a successful call, with what was asked and answered: the setup wizard offers to try
    * the new receptionist (PANT-3007). `reviewed` is true when a person answered the wizard and confirmed its review.
@@ -278,7 +297,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
           }
           return;
         }
-        input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
+        const field = arg.fieldFor === undefined ? arg.field : arg.fieldFor(String(args[i]));
+        input[field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
       });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];
@@ -295,7 +315,13 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       }
       // A setup command without --yes asks a person for what the flags left out; the operation
       // then checks and applies those answers exactly as it does a script's.
-      const home = resolveHome({ flag: opts.home, env: runtime.env });
+      const home = resolveHome({
+        // A home given before the command name, `cardea setup --home <path> chat start`, counts as well.
+        flag: opts.home ?? self.optsWithGlobals<{ home?: string }>().home,
+        env: runtime.env,
+      });
+      // The guides a setup step shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+      await loadSignUpChoice(home);
       let secrets: ReadonlyMap<string, Secret> | undefined;
       let reviewed = false;
       if (operation.setup !== undefined && opts.answers !== undefined) {
@@ -312,8 +338,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       ) {
         const answers = operation.setup.answers(input);
         const collected = await (operation.setup.wizard === undefined
-          ? runtime.collect(answers)
-          : runtime.collect(answers, { wizard: operation.setup.wizard, home }));
+          ? runtime.collect(answers, undefined, home)
+          : runtime.collect(answers, { wizard: operation.setup.wizard, home }, home));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;
@@ -350,7 +376,13 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
           confirmed: confirmedVia !== undefined,
         });
         last = output;
-        runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const printable =
+          opts.json === true && spec.envelopeJson ? buildUntrustedEnvelope(operation.output, output) : output;
+        runtime.stdout(
+          opts.json !== true && spec.print !== undefined
+            ? spec.print(output)
+            : formatOutput(printable, { json: opts.json === true, untrusted }),
+        );
         const code = spec.exitCode?.(output) ?? 0;
         if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
@@ -388,6 +420,7 @@ export function registerProcessCommand(
     if (runtime === undefined) throw new Error('registerProcessCommand: bindCliRuntime was not called on the program');
     try {
       const home = resolveHome({ flag: self.opts<{ home?: string }>().home, env: runtime.env });
+      await loadSignUpChoice(home);
       await run({ runtime, home });
     } catch (error) {
       runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
@@ -565,4 +598,12 @@ async function confirmation(
   }
   if (!(await runtime.confirm(description))) throw new OperationError('Cancelled; nothing changed.');
   return 'prompt';
+}
+
+/** A `yes|no` option value (`--meeting-link`, `--waiting`), shared by command modules so they stay thin wrappers. */
+export function parseYesNo(value: string): boolean {
+  const v = value.trim().toLowerCase();
+  if (v === 'yes' || v === 'true') return true;
+  if (v === 'no' || v === 'false') return false;
+  throw new InvalidArgumentError(`write yes or no, not ${JSON.stringify(value)}`);
 }

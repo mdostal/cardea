@@ -31,12 +31,22 @@ export function fakeFlayr(files: Record<string, Buffer> = {}) {
     voice: { gatewayModelId: 'example-model', gatewayVoice: 'first', instructions: 'Calm' },
     look: { palette: ['#123456', '#abcdef'] },
   };
-  const assets: { role: string; approved: boolean; url: string; format?: string; bytes?: number; sha256?: string }[] = [
+  const assets: {
+    role: string;
+    approved: boolean;
+    url: string;
+    state?: string;
+    format?: string;
+    bytes?: number;
+    sha256?: string;
+  }[] = [
     { role: 'hero', approved: true, url: 'https://images.example/hero' },
     { role: 'expression', approved: true, url: 'https://images.example/smile' },
     { role: 'expression', approved: false, url: 'https://images.example/draft' },
   ];
   const requests: { path: string; headers: unknown; method: string }[] = [];
+  /** A status Flayr answers for a path instead of 200, e.g. 429. */
+  const statuses: Record<string, number> = {};
   const routes: Record<string, unknown> = {
     [base + '?status=all']: { characters },
     [base + '/two']: { character: characters[1] },
@@ -53,7 +63,7 @@ export function fakeFlayr(files: Record<string, Buffer> = {}) {
           : (files[path] ?? png)
         : Buffer.from(JSON.stringify(routes[path] ?? {}));
     const res = Object.assign(Readable.from([body]), {
-      statusCode: path === '/redirect' ? 302 : 200,
+      statusCode: statuses[path] ?? (path === '/redirect' ? 302 : 200),
       headers: { location: 'https://127.0.0.1/private' },
       complete: true,
     });
@@ -61,7 +71,7 @@ export function fakeFlayr(files: Record<string, Buffer> = {}) {
     return new EventEmitter();
   };
   vi.spyOn(https, 'get').mockImplementation(serve as unknown as typeof https.get);
-  return { requests, bible, assets, files };
+  return { requests, bible, assets, files, statuses, routes };
 }
 
 export async function install() {

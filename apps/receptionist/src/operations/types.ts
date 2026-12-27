@@ -4,11 +4,15 @@
 import type { Answers, DoctorFinding, Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { TtsVoice } from '../adapters/tts/voices.js';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
+import type { CallScore } from '../calls/judge.js';
+import type { JudgeInput } from '../calls/judge-facts.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallImprover } from '../core/call-improve.js';
 import type { CallJudge } from '../core/call-judge.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
@@ -18,6 +22,7 @@ import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
+import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -29,10 +34,19 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { NumberLook, NumberSearch } from '../phone/look.js';
+import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
+import type { PublicAddressService } from '../public-address/service.js';
+import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
+import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
+import type { SetupChats } from '../setup-chat/service.js';
+import type { RestateResult } from '../share/restate.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
+import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
+import type { PhoneIntent } from '../wizard/steps/phone.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -56,7 +70,7 @@ export interface LiveRemovalAccess {
 }
 
 export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
-export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
+export type { TalkOutcome, TalkSessions, TalkTurn, VoiceMissing } from '../channels/local/types.js';
 export { OPERATION_SCOPES, type OperationScope } from './scopes.js';
 
 /** The surface a call came through. */
@@ -83,6 +97,20 @@ export interface SetupNotes {
    * link it was given is never in here.
    */
   calendar?: CalendarSetupNote;
+  /** Every role this run made and who does it, the main one first; set when it is more than one, or named assistants. */
+  made?: readonly MadeRole[];
+}
+
+/** One role a setup run made (PANT-3395). */
+export interface MadeRole {
+  /** The receptionist's short name. */
+  slug: Slug;
+  /** What it does, in the wizard's words, for example "Front desk". */
+  role: string;
+  /** The usual assistant's name first, then the others that may do it; empty when it answers under its own name. */
+  assistants: readonly string[];
+  /** The terminal commands that give the keys it still needs, each once. */
+  keyCommands: readonly string[];
 }
 
 /**
@@ -100,24 +128,14 @@ export interface PhoneSetupNote {
   lines: readonly string[];
 }
 
-/** A number on offer, with the monthly price exactly as the carrier reported it, when it did. */
-export interface NumberOfferView {
-  e164: string;
-  locality?: string;
-  monthlyPrice?: { amount: string; currency: string };
-}
-
 /**
  * One receptionist's carrier numbers, for the `numbers.*` operations. Each call fails with an Error
  * whose message Cardea wrote (never the carrier's own text, never a credential).
  */
 export interface PhoneNumberServices {
-  search(
-    home: HomePath,
-    slug: Slug,
-    query: { country: string; areaCode?: string; contains?: string; limit: number },
-  ): Promise<NumberOfferView[]>;
-  /** At most one purchase per receptionist: a number it has or the account owns is used, not bought. */
+  /** Near the company when the question names no place. Buys nothing. */
+  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberLook>;
+  /** Never buys twice: a number it has or the account owns is used, not bought. */
   buy(
     home: HomePath,
     slug: Slug,
@@ -125,6 +143,21 @@ export interface PhoneNumberServices {
     by: ChangeBy,
   ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+  /** Turns the registered-name lookup (CNAM) of one number on or off at its phone company (PANT-3641). */
+  nameLookup?(home: HomePath, e164: string, on: boolean): Promise<void>;
+}
+
+/** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
+export interface PhoneLineServices
+  extends Pick<PhoneSetup, 'asked' | 'look' | 'offer' | 'line' | 'additional' | 'point'> {
+  /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
+  choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
+  /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
+  finish(home: HomePath, slug: Slug, by: ChangeBy, intent: PhoneIntent): Promise<PhoneSetupOutcome>;
+  /** Whether Cardea runs as this machine's user service, so it can restart itself. */
+  canRestart(): Promise<boolean>;
+  /** Asks the service manager to restart Cardea; it answers before the restart happens. */
+  restart(): Promise<boolean>;
 }
 
 /**
@@ -172,6 +205,8 @@ export interface SetupBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  /** True when a person approved this very request at the terminal, with its summary in front of them (D41). */
+  approved?: boolean;
 }
 
 export interface SetupRequest {
@@ -181,6 +216,11 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
+  /**
+   * True when the request came over the API or MCP, also once a person approved it: no key can come with it,
+   * so a key the install holds stands in, and any other is left for later with the command that gives it (PANT-3396).
+   */
+  keysLater?: boolean;
   by: SetupBy;
 }
 
@@ -348,6 +388,8 @@ export type InstallShowResult =
       ok: true;
       public_base_url: string | null;
       knowledge_levels?: import('../knowledge/catalogue.js').KnowledgeLevel[];
+      /** How long a change a helper asks for waits for a person, in minutes (PANT-3542). */
+      approvals_wait_minutes?: number;
     }
   | Refused;
 
@@ -371,7 +413,7 @@ export interface SettingsServices {
       adapter: string | null;
       settings?: Record<string, unknown>;
       /** Which events are invitations, stored in the same change. Another answer than now needs a person. */
-      booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
+      booking?: { mode: 'hold'; event_type?: string; time_zone: string } | undefined;
       invitations?: { select?: 'attendee' | 'every_event'; invite_address?: string; join?: boolean };
     },
     by: ChangeBy,
@@ -451,6 +493,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
   createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /** Why these answers would not add a receptionist, or nothing when they would. Creates and changes nothing. */
+  receptionistProblem?(home: HomePath, request: SetupRequest): Promise<string | undefined>;
   /**
    * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
    * and applies them: that capability's adapter choice and settings, and its protected values.
@@ -463,6 +507,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   rotateOperatorToken(home: HomePath, scope?: 'operator' | 'read' | 'mcp'): Promise<{ tokenId: string }>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
+  /** The setup interviews one receptionist held (S16-09). */
+  intakes?(home: HomePath, slug: Slug): Promise<import('../intake/store.js').IntakeStore>;
   /**
    * The local talk sessions; only the long-running operator service holds them. Absent in a one-shot
    * CLI process, where the talk operations fail naming the fix.
@@ -473,11 +519,24 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * how it sounds. Absent in a process that holds no sessions (the CLI): `cardea try <slug>` runs one in the terminal.
    */
   tryIt?: TrySessions;
+  /** The setup chat of an install, before or after there is a receptionist (PANT-3394). */
+  setupChat?: SetupChats;
   /**
    * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /**
+   * Who is on each meeting and the inside step's private notes, for the call screen (s24-screen-shell), from the
+   * process that runs the meetings. Absent in a process that runs none (the CLI): `screen.show` then has the
+   * meeting record only.
+   */
+  screen?(home: HomePath, slug: Slug): Promise<import('../screen/room.js').ScreenAccess>;
+  /**
+   * The receptionist's lookup adapter for the call screen (s24-research): the chosen one, or `lookup.homepage`.
+   * Absent where `screen` is: `screen.lookup` is then refused.
+   */
+  lookup?(home: HomePath, slug: Slug): Promise<import('../contracts/lookup.js').Lookup>;
   /**
    * The operator knowledge and contacts of one receptionist (M5-K). The caller closes it. Absent in
    * a process built without an adapter mechanism, where the knowledge operations fail naming why.
@@ -513,6 +572,10 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
   phoneNumbers?: PhoneNumberServices;
   existingNumbers?: ExistingNumberServices;
+  /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
+  phoneLine?: PhoneLineServices;
+  /** Stores the calendar people book on, as the signed-in person confirmed it (PANT-3608); no operation calls it. */
+  chooseBooking?(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
@@ -529,6 +592,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * closes it. Absent in a stub, where those operations fail naming why.
    */
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
+  /**
+   * Streams the audio of one phone call from its carrier, nothing copied to disk (s7-recording-playback).
+   * Absent in a stub, where `calls.recording` fails naming why.
+   */
+  recordingPlayback?(home: HomePath, slug: Slug, callId: string, opts?: PlayOptions): Promise<RecordingPlay>;
   /** The contact book of one receptionist (`contacts.sink.*`, D81). The caller closes it. Absent in a stub. */
   contactsSink?(home: HomePath, slug: Slug): Promise<ContactsSinkAccess>;
   /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */
@@ -539,8 +607,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
   where?: WhereServices;
+  /** Cardea updating itself: check, apply with rollback, the update mode (PANT-3318). Absent in a stub. */
+  update?: UpdateServices;
   /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
   operatorAddress?: OperatorAddressService;
+  /** The public https address the phone company sends calls to (PANT-2886). Absent in a stub. */
+  publicAddress?: PublicAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -550,10 +622,34 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /**
+   * The voices a speech adapter lists for the receptionist's own account, cloned ones included (PANT-3533),
+   * read with its own key; undefined when the adapter asks no provider. Outside text: the caller marks it as
+   * data. Absent in a stub.
+   */
+  speechVoices?(home: HomePath, slug: Slug, adapterId: string): Promise<readonly TtsVoice[] | undefined>;
+  /**
    * The model that scores finished calls (`judge.model`, PANT-3286). The caller closes it. Fails with a
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
+  thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
+  /**
+   * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
+   * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;
+   * a test passes its own.
+   */
+  shareLessons?(home: HomePath, slug: Slug, skip: ReadonlySet<string>): Promise<RestateResult>;
+  /**
+   * The improvement loop's drafter, replays and adversarial run for one scored call (PANT-3316): the judge model
+   * and try-it hosts over copies of the settings. The caller closes it. Absent in a stub.
+   */
+  callImprover?(home: HomePath, slug: Slug, scored: { call: JudgeInput; score: CallScore }): Promise<CallImprover>;
+  /**
+   * The improvement loop's history and proposals in one receptionist's database (PANT-3316); changes are recorded
+   * as made `by`, for the call `callId`. Absent in a stub.
+   */
+  improveHistory?(home: HomePath, slug: Slug, by: ImproveBy, callId?: string): Promise<ImproveStore>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;
@@ -571,6 +667,14 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+  /**
+   * The Slack Web API a receptionist's private notes go through (s18-private-notes); absent, the bot token
+   * of its Slack connection is used. Tests pass a stand-in.
+   */
+  noteSlack?(
+    home: HomePath,
+    slug: string,
+  ): Promise<import('../adapters/channel/chat-sdk/types.js').SlackTransport | undefined>;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
   /** Local capture of a meeting from the operator's machine (PANT-2762); absent in a process built without it. */
@@ -596,9 +700,21 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   storage?: StorageServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */
   linkedin?: ReturnType<typeof import('../core/linkedin.js').linkedinService>;
+  /** The install desk's shared LinkedIn intake (S13.17); absent in a process built without it. */
+  desk?: import('../core/desk.js').DeskServices;
   replies?: RepliesServices;
   /** What dispatches need from the running service (PANT-2939); absent in a process built without them. */
   dispatch?: DispatchServices;
+  /** The daily morning brief (PANT-3340); `channelsOf` only in the running service, which holds the connections. */
+  dailyBrief?: DailyBriefServices;
+}
+
+/** What `brief.daily.*` needs from the process: a CLI has no connections, so its send is queued. */
+export interface DailyBriefServices {
+  channelsOf?(slug: string): import('../brief/daily.js').BriefChannels | undefined;
+  operatorUrl?(): string | undefined;
+  /** The clock, for a test. */
+  now?(): number;
 }
 
 /**
@@ -651,12 +767,29 @@ export interface RepliesServices {
 }
 
 export interface BookingServices {
-  list(home: HomePath, slug: string, limit?: number): Promise<readonly import('../booking/store.js').StoredBooking[]>;
+  setupFollowUp?(
+    home: HomePath,
+    slug: Slug,
+    choice?: { start: string; email: string },
+  ): Promise<{ times: string[]; booking?: string; link?: string } | null>;
+  /**
+   * Why the receptionist cannot book although a booking calendar is connected (PANT-3418), or null:
+   * no meeting type is chosen and the calendar has none of its own.
+   */
+  cannotBook?(home: HomePath, slug: string): Promise<string | null>;
+  brief?(home: HomePath, slug: string, id: string, refresh: boolean): Promise<string | null>;
+  list(
+    home: HomePath,
+    slug: string,
+    limit?: number,
+  ): Promise<readonly (import('../booking/store.js').StoredBooking & { brief?: string | null })[]>;
   approve(
     home: HomePath,
     slug: string,
     id: string,
     email?: string,
+    /** Set by the operator's approve (S21-03): a busy time comes back explained, or booked over. */
+    busy?: import('../booking/service.js').BusyOptions,
   ): Promise<import('../booking/service.js').BookingActionResult>;
   refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
   cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
@@ -665,7 +798,7 @@ export interface BookingServices {
     home: HomePath,
     slug: string,
     meeting: import('../booking/service.js').NewMeeting,
-    opts?: { holdOnly?: boolean },
+    opts?: { holdOnly?: boolean; overBusy?: boolean },
   ): Promise<import('../booking/service.js').BookingActionResult>;
   reschedule(
     home: HomePath,
@@ -876,6 +1009,85 @@ export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreSta
 export type MeetingModeResult =
   { ok: true; id: string; mode: import('../meetings/networking/store.js').MeetingMode; changed: boolean } | Refused;
 
+/** Whether the internal assistant sits in on a meeting (s18-sit-in), and where that comes from. */
+export interface MeetingCompanionView {
+  id: string;
+  companion: import('../meetings/companion/store.js').CompanionSwitch;
+  source: import('../meetings/companion/store.js').CompanionSource;
+  /** Where a room line may go in this meeting (s18-speak-up); `voice` unless the operator chose. */
+  room: import('../meetings/companion/store.js').CompanionRoom;
+}
+
+/** The switch after `meetings.companion`, or why it was not set, in fixed text. */
+export type MeetingCompanionResult = ({ ok: true; changed: boolean } & MeetingCompanionView) | Refused;
+
+/** The switch of one meeting (`meetings.companion.status`), or why there is none, in fixed text. */
+export type MeetingCompanionStatusResult = ({ ok: true } & MeetingCompanionView) | Refused;
+
+/** One meeting's own cover setting as it is asked for (s19): `unset` follows the role again. */
+export interface MeetingCoverChange {
+  id: string;
+  mode?: 'notes' | 'cover' | 'unset';
+  after_minutes?: number | 'unset';
+}
+
+/** What a meeting does when the operator is late (s19), and where each value comes from. */
+export type MeetingCoverView = import('../meetings/cover/settings.js').EffectiveCover & {
+  /** The meeting it is for; absent when the role's own values were asked for. */
+  id?: string;
+};
+
+/** The cover a meeting runs with after `meetings.cover`, or why it was not set, in fixed text. */
+export type MeetingCoverResult = { ok: true; cover: MeetingCoverView; changed: boolean } | Refused;
+
+/** The cover of a role or one of its meetings, or why there is none, in fixed text. */
+export type MeetingCoverStatusResult = { ok: true; cover: MeetingCoverView } | Refused;
+
+/**
+ * Where a meeting the operator is late for stands (PANT-3366): waiting for somebody, asked, hosting, notes
+ * only, or left. `startsAtMs` is when it starts unless the operator answers; `waitsLeft` how many more
+ * times it may wait 5 more minutes.
+ */
+export interface MeetingCoverAskView {
+  id: string;
+  phase: import('../meetings/cover/ask.js').CoverPhase;
+  startsAtMs: number;
+  waitsLeft: number;
+}
+
+/** What came of an answer to the cover ask (`meetings.cover.reply`), or why nothing was done, in fixed text. */
+export type MeetingCoverReplyResult = ({ ok: true } & MeetingCoverAskView) | Refused;
+
+/**
+ * What came of a word ahead (`meetings.cover.say late|wait`): it is kept for the meeting, and told to it
+ * when it is running now; or why nothing was done, in fixed text.
+ */
+export type MeetingCoverSayResult =
+  { ok: true; id: string; say: import('../meetings/cover/ask.js').CoverSay; running: boolean } | Refused;
+
+/**
+ * What came of one private reply to the internal assistant (s18-operator-replies), or why nothing changed, in fixed
+ * text. Never the reply's own text.
+ */
+export type MeetingCompanionReplyResult =
+  | {
+      ok: true;
+      id: string;
+      reply: import('../events/types.js').CompanionReply;
+      /** True after "stay quiet": nothing more is noted or said in that meeting. */
+      quiet: boolean;
+      /** After "more" or "less": the inside step's limits now. */
+      notesPerCall?: number;
+      gapSeconds?: number;
+      /** After "ask about": held until the outside step runs (s18-speak-up). */
+      held?: boolean;
+      message: string;
+    }
+  | Refused;
+
+/** The operator's yes to a room line waiting in a meeting (s18-speak-up), or why it was not taken. */
+export type MeetingCompanionRoomLineResult = { ok: true; id: string; lineId: string } | Refused;
+
 /** The operator's answer to an intro waiting in a meeting (PANT-2766). */
 export type IntroAnswer = 'approve' | 'decline';
 
@@ -898,6 +1110,8 @@ export type MeetingSyncResult =
 
 /** The link, or number and digits, the operator gave for a join by hand, as the invitation parser read it. */
 export interface HandJoin {
+  /** Holds the setup interview of this name there, in place of a call (S16-09). */
+  intake?: string;
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;
@@ -909,6 +1123,7 @@ export interface HandJoin {
  * say so and store nothing.
  */
 export interface MeetingsServices {
+  here?(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */
@@ -922,6 +1137,12 @@ export interface MeetingsServices {
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  tool?(
+    home: HomePath,
+    slug: Slug,
+    input: import('../meetings/call-tools.js').ToolRequest,
+    by: ChangeBy,
+  ): Promise<import('../meetings/call-tools.js').ToolResult>;
   admit(
     home: HomePath,
     slug: Slug,
@@ -941,6 +1162,54 @@ export interface MeetingsServices {
     meeting: { id: string; mode: import('../meetings/networking/store.js').MeetingMode },
     by: ChangeBy,
   ): Promise<MeetingModeResult>;
+  /**
+   * Switches the internal assistant on or off for one meeting, or with `series` for every meeting of its
+   * series (s18-sit-in); a series switch drops the meeting's own, so it follows the series. `private`, `voice`
+   * and `chat` switch one meeting on and choose where a room line may go (s18-speak-up).
+   */
+  companion(
+    home: HomePath,
+    slug: Slug,
+    change: { id: string; companion: import('../meetings/companion/store.js').CompanionChoice; series?: boolean },
+    by: ChangeBy,
+  ): Promise<MeetingCompanionResult>;
+  /** Whether the internal assistant sits in on one meeting, and where that comes from (s18-sit-in). */
+  companionStatus(home: HomePath, slug: Slug, meeting: { id: string }): Promise<MeetingCompanionStatusResult>;
+  /** Gives one meeting its own cover mode or N, or puts it back on the role's (s19). */
+  cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
+  /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */
+  coverStatus(home: HomePath, slug: Slug, meeting: { id?: string }): Promise<MeetingCoverStatusResult>;
+  /** Answers the cover ask of a meeting the receptionist is in now (PANT-3366); it needs the running service. */
+  coverReply(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; answer: import('../meetings/cover/ask.js').CoverReply },
+    by: ChangeBy,
+  ): Promise<MeetingCoverReplyResult>;
+  /** Says ahead, or during, whether a late meeting starts without asking or keeps notes only (PANT-3366). */
+  coverSay(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; say: import('../meetings/cover/ask.js').CoverSay },
+    by: ChangeBy,
+  ): Promise<MeetingCoverSayResult>;
+  /**
+   * One private reply to the internal assistant sitting in a meeting (s18-operator-replies); it needs the running
+   * service. A reply never changes rules, permissions, knowledge levels or the protected settings.
+   */
+  companionReply(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string } & import('../meetings/companion/replies.js').CompanionReplyInput,
+    by: ChangeBy,
+  ): Promise<MeetingCompanionReplyResult>;
+  /** The operator's yes to a room line waiting in a meeting (s18-speak-up); it needs the running service. */
+  companionRoomLineApprove(
+    home: HomePath,
+    slug: Slug,
+    line: { id: string; lineId: string },
+    by: ChangeBy,
+  ): Promise<MeetingCompanionRoomLineResult>;
   /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
   intro(
     home: HomePath,
@@ -1002,6 +1271,8 @@ export interface OperationContext {
    * takes a receptionist some other way, asks `mayReach`.
    */
   readonly receptionists?: readonly string[];
+  /** Why a waiting approval of `operation` can never apply any more; the registry sets it (PANT-3520). */
+  readonly outdated?: (operation: string, input: unknown) => Promise<string | undefined>;
 }
 
 /** The surface whose limits apply to this call: the one it was asked for on, when it was approved later. */
@@ -1072,6 +1343,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /** The other receptionists this call reaches: a token limited to some must hold every one of them. */
+  alsoReaches?: (input: z.infer<I>) => readonly string[];
   /**
    * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
    * limited to some receptionists is refused on every surface, before any approval is stored.
@@ -1082,6 +1355,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * approval port itself also refuses to apply without that check, and a wrong code is audited.
    */
   terminalCode?: boolean;
+  /**
+   * True when, for this input, the approval is decided at a terminal only, whoever asked and whatever
+   * the browser may decide otherwise (for example, a refresh without a preview).
+   */
+  terminalOnlyWhen?: (input: z.infer<I>) => boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.
@@ -1090,6 +1368,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhen?: (input: z.infer<I>, check?: ApprovalCheck) => boolean | Promise<boolean>;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
+  /**
+   * What the pending approval says it does, in place of "Run <name> on <slug>"; undefined for that usual line.
+   * One line, control characters escaped.
+   */
+  approvalSummary?: (input: z.infer<I>, check?: ApprovalCheck) => string | undefined | Promise<string | undefined>;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
   outputByteCap?: number;
   /** Optional override for the largest request body the operator API takes for it (default 64 KiB). */
@@ -1104,6 +1387,31 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * every surface, the API included, shows it, and no approval is created for what it refuses.
    */
   refuse?: (input: z.infer<I>) => string | undefined;
+  /**
+   * Why this call could not apply as it stands, found without changing anything. Asked before an API or MCP
+   * call becomes a pending approval, so a person is never asked to approve what then fails (PANT-3396). It
+   * may name a question and its choices, never a value that was given.
+   */
+  precheck?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * What a person is about to approve, one line each, with the words that were given in quotes. Shown at the
+   * terminal only: an API or MCP answer never carries such words. Never a protected value.
+   */
+  approvalDetails?: (input: z.infer<I>, check: ApprovalCheck) => readonly string[] | Promise<readonly string[]>;
+  /**
+   * Why a waiting approval of this call can never apply any more, such as a list that changed since (PANT-3520):
+   * fixed text. It is then shown as outdated, with no way to approve it. Changes nothing.
+   */
+  outdated?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * The one value this call changes and what it holds now (PANT-3542), read without changing anything. Taken when
+   * an API or MCP call becomes a pending approval and again when a person looks at it, so a change made in between
+   * is shown with both values before it is approved. Never a protected value; undefined when it cannot say.
+   */
+  approvalTarget?: (
+    check: ApprovalCheck,
+    input: z.infer<I>,
+  ) => Promise<import('../control/approvals/port.js').ApprovalTarget | undefined>;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

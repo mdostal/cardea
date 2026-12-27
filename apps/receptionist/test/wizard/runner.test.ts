@@ -9,6 +9,8 @@ import {
   applySpy,
   forbiddenPrompter,
   IDENTITY,
+  MODEL_DEFAULTS,
+  ROLE_DEFAULTS,
   scriptedPrompter,
   testAdapter,
   testRegistry,
@@ -41,7 +43,11 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toEqual({
       ...IDENTITY,
-      type: 'incoming-calls',
+      type: 'full',
+      'answers.enabled': false,
+      // No assistant named, so the front desk answers under its own name, with public information (PANT-3395).
+      ...ROLE_DEFAULTS,
+      ...MODEL_DEFAULTS,
       'phone.skip': false,
       'where.skip': false,
       ...WHERE_DEFAULTS,
@@ -56,6 +62,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       // No fit criteria and no forward target: every caller leaves a message. Terminal only.
       'screening.fit_criteria': '',
       'screening.greeting': '',
+      // Sellers and would-be partners are heard out (PANT-3540).
+      'sellers.handling': 'hear_out',
       'forward.number': '',
       'forward.label': 'the owner',
       // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
@@ -85,7 +93,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result).toEqual({
       ok: false,
-      reason: 'Setup stopped at identity: brand has no answer (Name callers hear). Nothing was created.',
+      reason: 'Setup stopped at identity: brand has no answer (Business or personal name). Nothing was created.',
     });
     expect(spy.calls).toEqual([]);
 
@@ -104,7 +112,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
   it('the same validation applies to a scripted and an interactive run', async () => {
     const cases: [Record<string, string>, string][] = [
       [{ slug: 'Not A Slug' }, 'identity: slug: '],
-      [{ type: 'call-center' }, 'type must be one of: incoming-calls, full, internal-call-centre.'],
+      [{ type: 'call-center' }, 'type must be one of: incoming-calls, full, internal-call-centre, cautious-screener.'],
       [
         { 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'local', 'numbers.alpha.region': 'New York' },
         'numbers.alpha.region: region is two letters, like "ny".',
@@ -289,9 +297,15 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result.ok).toBe(true);
     expect(prompter.asked).toEqual([
+      // Who answers and for what comes first; with one assistant there is no grid to fill in (PANT-3395).
+      'assistant.1.name',
+      'assistant.1.manner',
+      'assistant.1.more',
+      'roles',
       'slug',
-      'blurb',
-      'type',
+      'role.external-receptionist.knowledge',
+      'model.skip',
+      'talk.first',
       'phone.skip',
       'reach.phone',
       'reach.browser_voice',
@@ -303,26 +317,28 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.start_at_boot',
       // With a phone, Enter takes "start at boot", so how it starts is asked (PANT-3162, walkthrough #19).
       'where.service',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',
       'character.mode',
+      'type',
       'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
+      'sellers.handling',
       'forward.number',
       'forward.label',
       'persona.sound',
       'persona.offers',
       'context_asks.now',
+      'answers.enabled',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({
-      type: 'incoming-calls',
+      type: 'full',
       'adapters.memory': 'memory.builtin',
       'reach.phone': true,
       'where.start_at_boot': true,
@@ -332,7 +348,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
     // The review page lists what was answered and says only that the protected value is set.
-    expect(prompter.shown).toContain('Name callers hear: Example Studio');
+    expect(prompter.shown).toContain('Business or personal name: Example Studio');
     expect(prompter.shown).toContain('Account key: set');
     // A capability no adapter serves is no decision: the review leaves it out (PANT-3165).
     expect(prompter.shown.join('\n')).not.toContain('not available in this version');

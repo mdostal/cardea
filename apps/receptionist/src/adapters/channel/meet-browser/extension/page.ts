@@ -150,7 +150,15 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     others: () => current().evaluate(others),
     // Host controls are not page calls yet, so the receptionist never ends the call for everyone or clears the room.
     hosts: async () => false,
-    clearRoom: async (_everyone: boolean) => {},
+    clearRoom: async (_onlyIfAlone = false): Promise<void> => {
+      throw new Error('Host controls unavailable');
+    },
+    removePerson: async (_name: string): Promise<void> => {
+      throw new Error('Host controls unavailable');
+    },
+    endRoom: async (_clear: boolean) => 'not_confirmed' as const,
+    // The room picture is not carried by the extension either, so nobody is ever shown.
+    setRoomAllowed: async (_ids: readonly string[]): Promise<void> => {},
     async leave(_everyone = false) {
       const open = tab;
       if (!open) return;

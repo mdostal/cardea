@@ -30,7 +30,7 @@ export const numbersConformance = defineConformance('numbers', (adapter, h: Harn
   });
 
   h.it('search returns voice offers in E.164, capped', async () => {
-    const offers = await (await numbers()).search({ country: 'US', limit: 50 });
+    const { offers } = await (await numbers()).search({ country: 'US', limit: 50 });
     h.expect(offers.length).toBeGreaterThan(0);
     h.expect(offers.length).toBeLessThanOrEqual(NUMBERS_SEARCH_CAP);
     h.expect(new Set(offers.map((o) => o.offerId)).size).toBe(offers.length);
@@ -39,12 +39,31 @@ export const numbersConformance = defineConformance('numbers', (adapter, h: Harn
       h.expect(offer.capabilities.voice).toBe(true);
       if (offer.monthlyPrice) h.expect(offer.monthlyPrice.amount).toMatch(/^\d+(\.\d+)?$/);
     }
-    h.expect((await (await numbers()).search({ country: 'US', limit: 3 })).length).toBeLessThanOrEqual(3);
+    h.expect((await (await numbers()).search({ country: 'US', limit: 3 })).offers.length).toBeLessThanOrEqual(3);
+  });
+
+  h.it('declares its filters and refuses the ones it does not have', async () => {
+    const n = await numbers();
+    for (const country of ['US', 'DE']) {
+      const can = n.filters(country);
+      const asks = [
+        [can.areaCode, { areaCode: '415' }],
+        [can.town, { town: 'Example City', ...(can.region ? { region: 'CA' } : {}) }],
+        [can.region, { region: 'CA' }],
+        [can.digits, { contains: '555' }],
+        [can.tollFree, { tollFree: true }],
+      ] as const;
+      for (const [supported, ask] of asks) {
+        if (supported) continue;
+        const refused = await rejection(() => n.search({ country, limit: 1, ...ask }));
+        h.expect((refused as NumbersError | undefined)?.kind).toBe('invalid');
+      }
+    }
   });
 
   h.it('buy refuses without the typed number and buys with it', async () => {
     const n = await numbers();
-    const [offer] = await n.search({ country: 'US', limit: 2 });
+    const [offer] = (await n.search({ country: 'US', limit: 2 })).offers;
     if (!offer) throw new Error('no offer');
     const before = await n.list();
     const other = offer.e164.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
@@ -62,7 +81,7 @@ export const numbersConformance = defineConformance('numbers', (adapter, h: Harn
 
   h.it('bind sets the voice URL and is repeatable', async () => {
     const n = await numbers();
-    const [offer] = await n.search({ country: 'US', limit: 1 });
+    const [offer] = (await n.search({ country: 'US', limit: 1 })).offers;
     if (!offer) throw new Error('no offer');
     const bought = await n.buy(offer.offerId, { e164: offer.e164 });
     await n.bind(bought.numberId, { voiceUrl: VOICE_URL, statusUrl: STATUS_URL });

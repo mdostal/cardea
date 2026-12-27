@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, expect, it } from 'vitest';
+import { operations } from '../../apps/receptionist/src/operations/index.js';
 import { pairingCode } from '../../apps/receptionist/test/support/browser-session.js';
 import { waitFor } from '../../apps/receptionist/test/support/fake-carrier-net.js';
 import { SLUG } from '../../apps/receptionist/test/support/fake-providers.js';
@@ -16,6 +17,7 @@ import { type LivePhone, livePhone, sayAll, until } from '../../apps/receptionis
 import {
   type ContrastResult,
   crawlConfig,
+  EXTRA_SCREENS,
   liveCrawlConfig,
   type Phase,
   PRIORITIES,
@@ -32,35 +34,44 @@ const scratch = process.env.ARIADNE_JUDGE_SCRATCH ?? '';
 const ariadne = process.env.ARIADNE_DIR ?? '';
 const out = process.env.ARIADNE_JUDGE_OUT ?? '';
 const hold = process.env.ARIADNE_JUDGE_HOLD === '1';
+const screensOnly = process.env.ARIADNE_JUDGE_SCREENS_ONLY === '1';
 const viewports = (process.env.ARIADNE_JUDGE_VIEWPORTS ?? 'desktop,mobile').split(',');
 
 const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
+/** Every operation that changes nothing, so that no screen is mapped in the error state of a blocked read. */
+const reads = operations.operations.filter((op) => !op.mutates).map((op) => op.name);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
-// itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
-async function fillIdentity(page: Page): Promise<string[]> {
-  await page
-    .getByLabel(/^(Name callers hear|Slug)$/)
-    .first()
-    .waitFor({ timeout: 10_000 });
-  const name = page.getByLabel('Name callers hear', { exact: true });
-  if (await name.count()) {
-    await name.fill('Front Desk');
-    // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
-    const short = page.getByLabel('Short name for commands', { exact: true });
-    await expect.poll(() => short.inputValue(), { timeout: 5000 }).toBe('front-desk');
-    return ['Name callers hear'];
+// What a wizard step asks to be typed: the assistant's name and the business. The short name fills itself from them,
+// and Next pressed before it arrives is refused for an empty one. Returns the labels typed into.
+const TYPED: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Assistant's name/, 'Robin'],
+  [/^Business or personal name/, 'Front Desk'],
+];
+async function fillStep(page: Page): Promise<string[]> {
+  const form = page.locator('form.step-form');
+  await form.locator('#step-title').waitFor({ timeout: 10_000 });
+  const labels: string[] = [];
+  for (const [label, value] of TYPED) {
+    const box = form.getByLabel(label);
+    if ((await box.count()) !== 1 || (await box.inputValue()) !== '') continue;
+    await box.fill(value);
+    labels.push(label.source.slice(1));
   }
-  await page.getByLabel('Slug', { exact: true }).fill('front-desk');
-  await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
-  return ['Slug', 'Brand'];
+  const short = form.getByLabel(/^Short name/);
+  if ((await short.count()) === 1) await expect.poll(() => short.inputValue(), { timeout: 5000 }).not.toBe('');
+  return labels;
 }
 let phone: LivePhone | undefined;
 const closers: Array<() => Promise<void> | void> = [];
 
 afterAll(async () => {
   for (const close of closers.reverse()) await close();
+  // The crawler presses "Search" and "Check for a new version" too. The test install stops every such connection;
+  // here that is a line in the log, not a failure of the measurement.
+  const tried = phone?.h.outbound.splice(0) ?? [];
+  if (tried.length > 0)
+    console.log(`ariadne-judge: stopped ${tried.length} connections to ${[...new Set(tried)].join(', ')}`);
   await phone?.close();
 });
 
@@ -236,7 +247,7 @@ async function waitForStepChange(page: Page, title: string) {
   await expect
     .poll(
       async () => {
-        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return true;
+        if (await page.getByRole('button', { name: /^Create/ }).count()) return true;
         const [next] = await page.locator('form.step-form #step-title').allTextContents();
         return next !== undefined && next.trim() !== title;
       },
@@ -259,7 +270,7 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
   {
     name: 'new meeting form',
     phase: 'main',
-    path: '/ui/meetings',
+    path: '/ui/calendar',
     async open(page) {
       await page.getByRole('button', { name: 'New meeting' }).click({ timeout: 10_000 });
       await page.getByRole('form', { name: 'New meeting' }).waitFor();
@@ -270,9 +281,9 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
-        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
+        if (await page.getByRole('button', { name: /^Create/ }).count()) return;
+        await fillStep(page);
         const title = ((await page.locator('form.step-form #step-title').textContent()) ?? '').trim();
         await (await onward(page)).click({ timeout: 10_000 });
         await waitForStepChange(page, title);
@@ -314,6 +325,21 @@ async function axeContrast(page: Page): Promise<Pick<ContrastResult, 'failures' 
   };
 }
 
+/** Where the pictures go, for the persona panel; one per screen and size, in light, the whole page. */
+const shotsDir = () => join(out || join(scratch, 'out'), 'screens');
+
+async function picture(page: Page, size: string, theme: string, screen: string): Promise<void> {
+  const name = screen
+    .replace(/^\/ui\//, '')
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '');
+  mkdirSync(shotsDir(), { recursive: true });
+  await page.screenshot({ path: join(shotsDir(), `${size}-${theme}-${name}.png`), fullPage: true });
+}
+
+/** Screens wider than the window, by size: a page that scrolls sideways is a fault of its own. */
+const sideways: string[] = [];
+
 async function contrast(
   browser: Browser,
   origin: string,
@@ -328,6 +354,11 @@ async function contrast(
       const context = await themed(browser, statePath, size, theme);
       const page = await context.newPage();
       const audit = async (screen: string) => {
+        const extra = (await page.evaluate(
+          'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+        )) as number;
+        if (extra > 1 && theme === 'light') sideways.push(`${size} ${screen}: ${extra} px too wide`);
+        await picture(page, size, theme, screen);
         results.push({ phase, size, theme, screen, ...(await axeContrast(page)) });
       };
       for (const path of paths) {
@@ -485,9 +516,9 @@ async function measureStarts(
 /**
  * Finishing the wizard, walked by script, since Ariadne reaches only the wizard's first step (its replay repeats
  * the press that found a step but not what was typed before it, and the first step needs a name). From the
- * live panel: Settings, Set up another receptionist, fill in the identity, then on each step the
+ * live panel: Settings, Add another receptionist, fill in the identity, then on each step the
  * quickest way on (Skip to review where there is one, else the step's own skip button, else its main button) until
- * the review's Create the receptionist, which is counted and not pressed. Counted as Ariadne counts a flow: steps
+ * the review's Create, which is counted and not pressed. Counted as Ariadne counts a flow: steps
  * are the presses plus the final one, typing the fields filled, screens the distinct addresses.
  */
 async function walkTheWizard(browser: Browser, origin: string, statePath: string): Promise<Walk[]> {
@@ -519,23 +550,20 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       const settings = await navPress(page, 'Settings');
       await press(settings.target, settings.press);
       if (settings.inSheet) await press(settings.inSheet, 'link "Settings"');
-      await press(
-        page.getByRole('link', { name: 'Set up another receptionist' }),
-        'link "Set up another receptionist"',
-      );
-      for (const label of await fillIdentity(page)) {
-        path.push(`type in textbox "${label}"`);
-        typed += 1;
-      }
+      await press(page.getByRole('link', { name: 'Add another receptionist' }), 'link "Add another receptionist"');
       for (let i = 0; i < 40 && reason === null; i += 1) {
-        const create = page.getByRole('button', { name: /^Create the receptionist/ });
+        const create = page.getByRole('button', { name: /^Create/ });
         if (await create.count()) {
-          path.push('click button "Create the receptionist" (not pressed)');
+          path.push('click button "Create" (not pressed)');
           break;
         }
         const form = page.locator('form.step-form');
         const title = ((await form.locator('#step-title').textContent()) ?? '').trim();
         wizardSteps.push(title);
+        for (const label of await fillStep(page)) {
+          path.push(`type in textbox "${label}"`);
+          typed += 1;
+        }
         const chosen = await onward(page);
         if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
         else {
@@ -547,7 +575,7 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       reason = (error as Error).message.split('\n')[0] ?? 'failed';
     }
     await context.close();
-    const found = reason === null && path.at(-1)?.startsWith('click button "Create the receptionist"') === true;
+    const found = reason === null && path.at(-1)?.startsWith('click button "Create"') === true;
     const clicks = path.filter((step) => step.startsWith('click ')).length;
     walks.push({
       name: 'finish the wizard',
@@ -610,6 +638,25 @@ async function walkTheTakeOver(browser: Browser, origin: string, statePath: stri
   };
 }
 
+/** Every address in the menu, read from the app's own list of screens, and the pages inside them. */
+function operatorScreens(): string[] {
+  const source = readFileSync(new URL('../../apps/operator-ui/src/app/routes.tsx', import.meta.url), 'utf8');
+  const listed = [...source.matchAll(/\{ path: '(\/[a-z-]+)', (?:pattern|label)/g)].map((match) => `/ui${match[1]}`);
+  return [...new Set([...listed, ...EXTRA_SCREENS])];
+}
+
+/** The contrast failures and the screens that scroll sideways, as they are found. */
+function writeChecked(checked: ContrastResult[]): void {
+  const target = out || join(scratch, 'out');
+  mkdirSync(target, { recursive: true });
+  const failing = checked.filter((result) => result.failures !== 0);
+  writeFileSync(
+    join(target, 'screens.json'),
+    `${JSON.stringify({ screens: checked.length, failing, sideways }, null, 2)}\n`,
+  );
+  say(`${checked.length} screens checked, ${failing.length} with contrast failures, ${sideways.length} too wide`);
+}
+
 it('maps and measures the operator UI', async () => {
   expect(scratch.startsWith('/'), 'ARIADNE_JUDGE_SCRATCH').toBe(true);
   expect(existsSync(join(ariadne, 'scripts/env.sh')), 'ARIADNE_DIR').toBe(true);
@@ -629,9 +676,9 @@ it('maps and measures the operator UI', async () => {
   say('signed in as the operator');
 
   const configPath = join(scratch, 'cardea-operator.json');
-  writeFileSync(configPath, `${JSON.stringify(crawlConfig({ origin, statePath }), null, 2)}\n`);
+  writeFileSync(configPath, `${JSON.stringify(crawlConfig({ origin, statePath, reads }), null, 2)}\n`);
   const liveConfigPath = join(scratch, 'cardea-operator-live.json');
-  writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath }), null, 2)}\n`);
+  writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath, reads }), null, 2)}\n`);
   if (hold) {
     // The install stays up with an invented call in progress (a new one when the phone limits end the last).
     const stop = join(scratch, 'stop');
@@ -642,6 +689,13 @@ it('maps and measures the operator UI', async () => {
       for (let waited = 0; waited < 270 && !existsSync(stop); waited += 2) await sleep(2000);
       await endCall();
     }
+    return;
+  }
+
+  const menu = operatorScreens();
+  if (screensOnly) {
+    // Pictures, contrast and width of every screen without Ariadne's crawl: a quick look between two passes.
+    writeChecked(await contrast(browser, origin, statePath, menu, 'main'));
     return;
   }
 
@@ -686,14 +740,15 @@ it('maps and measures the operator UI', async () => {
     PRIORITIES.flatMap((rule) => ['--priority', rule]),
   );
   const paths = [
-    ...new Set(
-      runs.flatMap((run) =>
+    ...new Set([
+      ...menu,
+      ...runs.flatMap((run) =>
         (run.graph.states as Array<{ entryUrl: string | null }>)
           .map((state) => state.entryUrl)
           .filter((url): url is string => typeof url === 'string' && url.startsWith(origin))
           .map((url) => new URL(url).pathname),
       ),
-    ),
+    ]),
   ].sort();
   say(`crawled and digested ${paths.length} addresses; checking contrast`);
   const checked = await contrast(browser, origin, statePath, paths, 'main');
@@ -719,6 +774,7 @@ it('maps and measures the operator UI', async () => {
     await banner.endCall();
   }
 
+  writeChecked(checked);
   const target = out || join(scratch, 'out');
   mkdirSync(target, { recursive: true });
   for (const [name, text] of Object.entries(summarize(runs, checked, { origin, walks, starts })))

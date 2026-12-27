@@ -27,6 +27,7 @@ export interface StreamPrincipal {
   tokenId: string;
   scopes: readonly OperationScope[];
   receptionists: 'all' | readonly string[];
+  browserOperator?: boolean;
 }
 
 /** Resolves the bearer of a request to its token record; `undefined` is a 401. */
@@ -44,19 +45,23 @@ export interface EventsStreamRouteDeps {
  * check in front of every route. The operator token holds every scope and receptionist; a token
  * record and a browser session hold what their record says. Nothing is kept between calls.
  */
-export function bearerAuthorizer(tokens: BearerResolvers): StreamAuthorize {
+export function bearerAuthorizer(tokens: BearerResolvers, list?: () => Promise<{ slug: string }[]>): StreamAuthorize {
   return async (request) => {
     const presented = bearerToken(request.headers.authorization);
     if (presented === undefined) return undefined;
     const found = await resolveCaller(tokens, presented);
     if (!('caller' in found)) return undefined;
     const { caller } = found;
+    const reach = caller.kind === 'ui' ? caller.receptionists : undefined;
+    const all = reach && list ? await list() : [];
+    const browserOperator = reach !== undefined && all.length > 0 && all.every(({ slug }) => reach.includes(slug));
     return caller.kind === 'operator'
       ? { tokenId: caller.id ?? 'operator', scopes: OPERATION_SCOPES, receptionists: 'all' }
       : {
           tokenId: caller.id,
           scopes: OPERATION_SCOPES.filter((scope) => (caller.scopes as readonly string[]).includes(scope)),
           receptionists: caller.receptionists,
+          browserOperator,
         };
   };
 }
@@ -64,6 +69,8 @@ export function bearerAuthorizer(tokens: BearerResolvers): StreamAuthorize {
 /** How often the token of an open stream is looked up again; a revoked browser stops seeing the call within it. */
 export const STREAM_RECHECK_MS = 5_000;
 
+// Install reach grants the private feed only. The slug check still uses the actual pairing.
+const restricted = (principal: StreamPrincipal) => principal.receptionists !== 'all' && !principal.browserOperator;
 const mayStream = (principal: StreamPrincipal, slug: string): boolean =>
   principal.scopes.includes('read_sensitive') &&
   (principal.receptionists === 'all' || principal.receptionists.includes(slug));
@@ -118,6 +125,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     const opened = deps.streams.open(
       {
         tokenId: principal.tokenId,
+        restricted: restricted(principal),
         scopeId: slug.slug,
         ...(session === undefined ? {} : { sessionId: session }),
         ...(afterSeq === undefined ? {} : { afterSeq }),
@@ -132,7 +140,8 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     // A stream outlives the request that opened it, so the token is checked again while it is open.
     const recheck = setInterval(async () => {
       const current = await deps.authorize(request).catch(() => undefined);
-      if (current === undefined || !mayStream(current, slug.slug)) opened.stream.close();
+      if (current === undefined || !mayStream(current, slug.slug) || (!restricted(principal) && restricted(current)))
+        opened.stream.close();
     }, deps.recheckMs ?? STREAM_RECHECK_MS);
     recheck.unref();
     raw.on('close', () => {

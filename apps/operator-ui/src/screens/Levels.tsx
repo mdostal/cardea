@@ -71,11 +71,10 @@ export function Levels() {
 
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
 
-      <div className="row wrap" role="tablist" aria-label="Knowledge levels">
+      <fieldset className="row wrap plain-set" aria-label="Knowledge levels">
         <Button
           variant={selectedLevel === 'all' ? 'primary' : 'secondary'}
-          role="tab"
-          aria-selected={selectedLevel === 'all'}
+          aria-pressed={selectedLevel === 'all'}
           onClick={() => setSelectedLevel('all')}
         >
           All ({levels.reduce((sum, l) => sum + l.count, 0)})
@@ -84,17 +83,16 @@ export function Levels() {
           <Button
             key={level.id}
             variant={selectedLevel === level.id ? 'primary' : 'secondary'}
-            role="tab"
-            aria-selected={selectedLevel === level.id}
+            aria-pressed={selectedLevel === level.id}
             onClick={() => setSelectedLevel(level.id)}
           >
             {level.name} ({level.count})
           </Button>
         ))}
-      </div>
+      </fieldset>
 
       {!busy && contacts.length === 0 ? (
-        <EmptyState title="No people waiting at this level">
+        <EmptyState complete level={2} title="No people waiting at this level">
           People handed over for screening or assigned a knowledge level appear here.
         </EmptyState>
       ) : null}

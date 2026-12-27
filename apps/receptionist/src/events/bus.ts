@@ -8,17 +8,37 @@ import { EventEmitter } from 'node:events';
 import type { Clock } from '@cardea/conversation';
 import { characterPublisher } from '../character/states.js';
 import {
+  type CompanionEvent,
+  CompanionNoteEventSchema,
+  CompanionRoomLineEventSchema,
+  CompanionStateEventSchema,
   type ConversationEvent,
   ConversationEventSchema,
   type MeetingChatEvent,
   MeetingChatEventSchema,
+  type MeetingCoverEvent,
+  MeetingCoverEventSchema,
   type MeetingKnockEvent,
   MeetingKnockEventSchema,
+  type MeetingPeopleEvent,
+  MeetingPeopleEventSchema,
   type MeetingStateEvent,
   MeetingStateEventSchema,
   type NewConversationEvent,
   type NewMeetingStateEvent,
+  type ScreenAgendaEvent,
+  type ScreenAnswerEvent,
+  type ScreenAskEvent,
+  type ScreenCandidateEvent,
+  type ScreenEvent,
+  ScreenEventSchema,
+  type ScreenLookupEvent,
+  type ScreenNoteEvent,
+  type ScreenPointEvent,
+  type ScreenStateEvent,
   type SessionRef,
+  type ValueRatedEvent,
+  ValueRatedEventSchema,
 } from './types.js';
 
 export type EventListener = (event: ConversationEvent) => unknown;
@@ -55,10 +75,47 @@ export interface ConversationEventBus {
   subscribeMeetings(filter: { scopeId: string }, fn: MeetingStateListener): () => void;
   publishKnock(event: Omit<MeetingKnockEvent, 'seq' | 'at'>): void;
   subscribeKnock(filter: { scopeId: string }, fn: (event: MeetingKnockEvent) => unknown): () => void;
+  /** Cover for me, ask first (s19-ask-first): to the operator's stream only. Throws only on an invalid event. */
+  publishCover(event: Omit<MeetingCoverEvent, 'seq' | 'at'>): void;
+  subscribeCover(filter: { scopeId: string }, fn: (event: MeetingCoverEvent) => unknown): () => void;
   publishChat(event: Omit<MeetingChatEvent, 'seq' | 'at'>): void;
   subscribeChat(filter: { scopeId: string }, fn: (event: MeetingChatEvent) => unknown): () => void;
+  /** A new value rating (s21-value-rating): to the operator's stream only. Throws only on an invalid event. */
+  publishValue(event: Omit<ValueRatedEvent, 'seq' | 'at'>): void;
+  subscribeValue(filter: { scopeId: string }, fn: (event: ValueRatedEvent) => unknown): () => void;
+  /**
+   * A note or state of the inside step (s18-notice): to the operator's stream only, never to `subscribe`
+   * or `subscribeAll`. Throws only on an invalid event.
+   */
+  publishCompanion(event: DistributiveOmit<CompanionEvent, 'seq' | 'at'>): void;
+  subscribeCompanion(filter: { scopeId: string }, fn: (event: CompanionEvent) => unknown): () => void;
+  /**
+   * Who is on a meeting (s24-screen-shell): to the operator's stream only, never to `subscribe` or
+   * `subscribeAll`. Throws only on an invalid event.
+   */
+  publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
+  subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
+  /**
+   * The call screen's operator-only channel: where its steps stand (`screen.state`, s24-listening-gate), the
+   * operator's own notes (`screen.note`, s24-own-notes) and what its points step wrote (`screen.point`,
+   * `screen.agenda`, `screen.candidate`, s24-points), its lookups (`screen.lookup`, s24-research) and the operator's
+   * questions with Cardea's answers (`screen.ask`, `screen.answer`, s24-ask-cardea). To the operator's stream only,
+   * never to `subscribe` or `subscribeAll`. Returns the published event. Throws only on an invalid event.
+   */
+  publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;
+  publishScreen(event: Omit<ScreenNoteEvent, 'seq' | 'at'>): ScreenNoteEvent;
+  publishScreen(event: Omit<ScreenPointEvent, 'seq' | 'at'>): ScreenPointEvent;
+  publishScreen(event: Omit<ScreenAgendaEvent, 'seq' | 'at'>): ScreenAgendaEvent;
+  publishScreen(event: Omit<ScreenCandidateEvent, 'seq' | 'at'>): ScreenCandidateEvent;
+  publishScreen(event: Omit<ScreenLookupEvent, 'seq' | 'at'>): ScreenLookupEvent;
+  publishScreen(event: Omit<ScreenAskEvent, 'seq' | 'at'>): ScreenAskEvent;
+  publishScreen(event: Omit<ScreenAnswerEvent, 'seq' | 'at'>): ScreenAnswerEvent;
+  publishScreen(event: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): ScreenEvent;
+  subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 const ALL = Symbol('all');
 // Prefixed so a scope id can never be the emitter's special `error` event.
@@ -157,6 +214,24 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
         emitter.off(`knock:${scopeId}`, listener);
       };
     },
+    publishCover(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingCoverEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid meeting.cover event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`cover:${input.scopeId}`, parsed.data);
+    },
+    subscribeCover({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`cover:${scopeId}`, listener);
+      return () => {
+        emitter.off(`cover:${scopeId}`, listener);
+      };
+    },
     publishChat(input) {
       const seq = (seqs.get(input.scopeId) ?? 0) + 1;
       const parsed = MeetingChatEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
@@ -173,6 +248,90 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`chat:${scopeId}`, listener);
       return () => {
         emitter.off(`chat:${scopeId}`, listener);
+      };
+    },
+    publishValue(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = ValueRatedEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid value.rated event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`value:${input.scopeId}`, parsed.data);
+    },
+    subscribeValue({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`value:${scopeId}`, listener);
+      return () => {
+        emitter.off(`value:${scopeId}`, listener);
+      };
+    },
+    publishCompanion(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const candidate = { ...input, seq, at: new Date(opts.clock.now()).toISOString() };
+      const parsed =
+        input.type === 'companion.note'
+          ? CompanionNoteEventSchema.safeParse(candidate)
+          : input.type === 'companion.room_line'
+            ? CompanionRoomLineEventSchema.safeParse(candidate)
+            : CompanionStateEventSchema.safeParse(candidate);
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error(`invalid ${input.type} event`);
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`companion:${input.scopeId}`, parsed.data);
+    },
+    subscribeCompanion({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`companion:${scopeId}`, listener);
+      return () => {
+        emitter.off(`companion:${scopeId}`, listener);
+      };
+    },
+    publishPeople(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingPeopleEventSchema.safeParse({
+        ...input,
+        seq,
+        at: new Date(opts.clock.now()).toISOString(),
+      });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid meeting.people event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`people:${input.scopeId}`, parsed.data);
+    },
+    subscribePeople({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`people:${scopeId}`, listener);
+      return () => {
+        emitter.off(`people:${scopeId}`, listener);
+      };
+    },
+    // One body for every overload: the schema picks the event by `type`, and returns the same kind it was given.
+    publishScreen(input: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): never {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = ScreenEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error(`invalid ${input.type} event`);
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`screen:${input.scopeId}`, parsed.data);
+      return parsed.data as never;
+    },
+    subscribeScreen({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`screen:${scopeId}`, listener);
+      return () => {
+        emitter.off(`screen:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {

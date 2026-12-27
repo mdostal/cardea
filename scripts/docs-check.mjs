@@ -503,7 +503,16 @@ export function check(root = defaultRoot, cases = CASES) {
 }
 
 /** The documents whose commands are checked: what an operator reads. */
-export const COMMAND_FILES = ['README.md', 'docs/*.md'];
+export const COMMAND_FILES = [
+  'README.md',
+  'docs/*.md',
+  'AGENTS.md',
+  'llms.txt',
+  'skills/cardea-setup/*.md',
+  'skills/cardea-operate/*.md',
+  'skills/cardea-settings/*.md',
+  'skills/cardea-move-to-server/*.md',
+];
 
 /**
  * The commands a text names as code, fenced or inline: the words after `cardea` up to the first that is
@@ -567,7 +576,7 @@ async function builtProgram() {
 }
 
 /**
- * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install in five minutes`
+ * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install from a clone`
  * in README.md must match the `# BEGIN-INSTALL-COMMANDS` ... `# END-INSTALL-COMMANDS` block in
  * `scripts/install-rehearsal` line for line.
  */
@@ -581,13 +590,13 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
     return [];
   }
   const readme = readFileSync(readmePath, 'utf8');
-  const section = sectionText(readme, 'Install in five minutes');
+  const section = sectionText(readme, 'Install from a clone');
   if (section === undefined) {
-    return ['install-rehearsal sync: README.md: missing heading "Install in five minutes"'];
+    return ['install-rehearsal sync: README.md: missing heading "Install from a clone"'];
   }
   const fenceMatch = section.match(/```sh\n([\s\S]*?)```/);
   if (!fenceMatch) {
-    return ['install-rehearsal sync: README.md: missing ```sh block under "Install in five minutes"'];
+    return ['install-rehearsal sync: README.md: missing ```sh block under "Install from a clone"'];
   }
   const readmeBlock = fenceMatch[1].trim();
 
@@ -601,9 +610,7 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
   const scriptBlock = markerMatch[1].trim();
 
   if (readmeBlock !== scriptBlock) {
-    return [
-      'install-rehearsal sync: README.md "Install in five minutes" block does not match scripts/install-rehearsal',
-    ];
+    return ['install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal'];
   }
   return [];
 }

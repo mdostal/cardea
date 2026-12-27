@@ -3,19 +3,23 @@
 // Each card can approve or edit its draft (`replies.approve`, `replies.edit`), take the thread over or
 // hand it back (`threads.owner.set`), quarantine it (`quarantine.add`, with its confirmation) or release
 // it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal
-// (D41): here they only create a pending approval and show its command. What a card shows afterwards is
+// (D41): they create a pending approval, which the person decides on the card (D110). What a card shows afterwards is
 // what `inbound.list` says, read again after each action and whenever the event stream reports triage,
-// an owner change or a channel note for this receptionist.
+// an owner change or a channel note for this receptionist. Held booking requests come first (PANT-3416). Below them, the install desk backlog
+// (S13.19) needs a device paired for the whole install.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { DeskBacklog } from '../inbox/DeskBacklog';
 import { DeskReport } from '../inbox/DeskReport';
+import { HeldBookings } from '../inbox/HeldBookings';
 import { type InboxAct, InboxCard } from '../inbox/InboxCard';
 import { LANES } from '../inbox/text';
 import { refusal } from '../meetings/text';
+import { threadKey, useValueRatings } from '../value/ValueReasons';
 
 export const INBOX_PATH = '/inbox';
 
@@ -46,6 +50,8 @@ export function Inbox() {
   const [outcomes, setOutcomes] = useState<Record<string, { tone: 'ok' | 'bad'; text: string }>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // s21: the value rating of each thread, loaded again with the inbox.
+  const ratings = useValueRatings(slug, 'thread', loaded);
 
   const reload = useCallback(
     async (current: string, quiet = false) => {
@@ -84,6 +90,7 @@ export function Inbox() {
     return (
       <EmptyState title="Inbox">
         <p>Choose a receptionist to see its inbox.</p>
+        <DeskBacklog />
       </EmptyState>
     );
   }
@@ -151,12 +158,13 @@ export function Inbox() {
   return (
     <section aria-label="Inbox" className="inbox">
       <header className="screen-head">
-        <h1>Inbox</h1>
+        <h1>Mail threads</h1>
         <p className="muted">
           Every inbound thread with the route triage picked and why. Sender text and drafts are shown as text, never
           followed.
         </p>
       </header>
+      <HeldBookings key={`held-${slug}`} slug={slug} />
       <DeskReport key={slug} slug={slug} />
       {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
       {loaded.kind === 'loading' ? <StatusLine tone="info">Loading the inbox...</StatusLine> : null}
@@ -193,8 +201,15 @@ export function Inbox() {
                           untrusted={loaded.untrusted}
                           busy={busy === key}
                           pending={pending[key] ?? null}
+                          onDecided={() => {
+                            setPending(({ [key]: _gone, ...rest }) => rest);
+                            void reload(slug, true);
+                          }}
                           outcome={outcomes[key] ?? null}
                           act={(what) => run(row, thread, what)}
+                          value={ratings?.threads.get(threadKey(row.connection, thread)) ?? null}
+                          valueUntrusted={ratings?.untrusted ?? {}}
+                          valueSlug={slug}
                         />
                       );
                     })}
@@ -204,6 +219,7 @@ export function Inbox() {
             );
           })
         : null}
+      <DeskBacklog />
     </section>
   );
 }

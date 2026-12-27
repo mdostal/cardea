@@ -2,13 +2,17 @@
 // operator service on the same host as every channel. The operator plays the caller, so what they
 // type is a party turn with no extra trust, and the replies are model text: they are published as
 // events and returned only as marked untrusted data (D41). A forward is simulated, as on the console.
-// `talk.voice` says only whether local voice is set up; the voice page's link carries a one-time
-// token, so no operation ever returns it.
+// `talk.voice` says only whether local voice runs and, when not, what it needs; the voice page's
+// link carries a one-time token, so no operation ever returns it.
 import { z } from 'zod';
+import { triedAssistantInput, triedAssistantOf } from '../../assistants/tried.js';
+import { VOICE_HEARD_BY, VOICE_MISSING } from '../../channels/local/types.js';
+import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
 import { slugField } from './fields.js';
+import { intakeNameField } from './intake-name.js';
 
 const sessionIdField = z
   .string()
@@ -60,7 +64,7 @@ function sessions(ctx: OperationContext): TalkSessions {
   if (talk === undefined) {
     throw new RefusedOperationError(
       'Talk sessions run in the operator service; start it with `cardea start` and use the talk page, ' +
-        'or talk in the terminal with `cardea talk <slug>`.',
+        'or talk in the terminal with `cardea talk <slug>`. `try.start` holds a test talk that stores nothing.',
     );
   }
   return talk;
@@ -79,7 +83,14 @@ function sessionsHolding(ctx: OperationContext, sessionId: string): TalkSessions
   return talk;
 }
 
-const startInput = z.strictObject({ slug: slugField, caller_label: callerLabelField });
+const startInput = z.strictObject({
+  slug: slugField,
+  caller_label: callerLabelField,
+  /** Holds the setup interview of this name in place of a call (PANT-3461). */
+  interview: intakeNameField.optional(),
+  /** Answers as this assistant without saving it (PANT-3532): the fields `assistants.set` stores, tried first. */
+  trying: triedAssistantInput.optional(),
+});
 const startOutput = z.strictObject({
   session_id: z.string(),
   /** The receptionist's greeting, said before the first turn. */
@@ -89,15 +100,20 @@ const startOutput = z.strictObject({
 export const talkStartOperation: Operation<typeof startInput, typeof startOutput> = {
   name: 'talk.start',
   description:
-    'Start a local text conversation with a receptionist, playing the caller; at most two run per receptionist.',
+    'Start a local text conversation with a receptionist, playing the caller, or hold a setup interview with it; at most two run per receptionist. `trying` answers as an assistant that is not saved: its name, manner and character, for this conversation only.',
   input: startInput,
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, caller_label }) {
-    const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
+  async handler(ctx, { slug, caller_label, interview, trying }) {
+    const result = await sessions(ctx).start(ctx.home, {
+      slug,
+      callerLabel: caller_label || 'local',
+      ...(interview === undefined ? {} : { interview }),
+      ...(trying === undefined ? {} : { trying: triedAssistantOf(trying) }),
+    });
     if (!result.ok) throw new RefusedOperationError(result.reason);
     return { session_id: result.sessionId, opening_line: result.openingLine ?? null };
   },
@@ -145,23 +161,51 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
   },
 };
 
-const voiceInput = z.strictObject({ slug: slugField });
+const voiceInput = z.strictObject({
+  slug: slugField,
+  /** Asks about a voice that is being tried (PANT-3532); absent, about the voice the receptionist answers with. */
+  voice_provider: CharacterVoiceSchema.shape.provider,
+  voice_model: CharacterVoiceSchema.shape.model,
+  voice: CharacterVoiceSchema.shape.voice,
+});
 const voiceOutput = z.strictObject({
-  /** True when local voice is set up; its page opens from the link `cardea start` prints on this computer. */
+  /** True when the Talk page can talk to the receptionist by voice: its local voice runs, or it has a Google key. */
   configured: z.boolean(),
+  /** Whose service hears the voice, so the page can say it. */
+  heard_by: z.enum(VOICE_HEARD_BY).optional(),
+  /** While it does not run, what it still needs: the voice runtime, a ready receptionist, the speech key, a start, or a key for the voice tried. */
+  missing: z.enum(VOICE_MISSING).optional(),
 });
 
 export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput> = {
   name: 'talk.voice',
-  description: 'Say whether local voice is set up for a receptionist; never returns a link or a token.',
+  description:
+    'Say whether the Talk page can talk to a receptionist by voice, and whose service hears it; never returns a link or a token.',
   input: voiceInput,
   output: voiceOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug }) {
+  async handler(ctx, { slug, voice_provider, voice_model, voice: name }) {
+    const voice =
+      voice_provider === undefined && name === undefined
+        ? undefined
+        : {
+            ...(voice_provider === undefined ? {} : { provider: voice_provider }),
+            ...(voice_model === undefined ? {} : { model: voice_model }),
+            ...(name === undefined ? {} : { voice: name }),
+          };
     const talk = ctx.services.talk;
-    return { configured: talk === undefined ? false : await talk.voiceConfigured(ctx.home, slug) };
+    if (talk === undefined) return { configured: false };
+    if (await talk.voiceConfigured(ctx.home, slug, voice)) {
+      const heardBy = await talk.voiceHeardBy?.(ctx.home, slug, voice);
+      return { configured: true, ...(heardBy === undefined ? {} : { heard_by: heardBy }) };
+    }
+    // Voice works here, but not in the voice being tried.
+    if (voice !== undefined && (await talk.voiceConfigured(ctx.home, slug)))
+      return { configured: false, missing: 'this_voice' };
+    const missing = await talk.voiceMissing?.(ctx.home, slug);
+    return { configured: false, ...(missing === undefined ? {} : { missing }) };
   },
 };

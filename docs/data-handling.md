@@ -13,11 +13,14 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
 | Calls | `cardea.db` | times, channel, outcome, the model's summary |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
+| Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
+
+Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
 
 A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
 
@@ -31,7 +34,7 @@ cardea contacts forget <slug> --contact <id>     # the id that calls show and me
 
 The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
 
-It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
@@ -68,7 +71,7 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |
-| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
+| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
 | `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does | every contact you gave another relation, and every contact with no relation stored |
 
@@ -82,7 +85,7 @@ A line then goes when the transcript of every call that said it is deleted, and 
 
 ## What Cardea cannot erase
 
-- **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore.
+- **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore. The database copies an update kept on this machine (see [updates](updates.md)) are deleted with the person, except the copy of an update that has not ended yet; the command says so.
 - **Recordings held by the provider** when it offers no deletion or refuses. The command counts them and lists their ids, so you can delete them in the provider's console.
 - **Logs held by the provider**: the carrier's own call log, and what a speech or model provider keeps.
 - **Data in an external memory system** beyond what its adapter's erase removes.

@@ -1,0 +1,13 @@
+id: s11-update-from-older
+epic: cardea-s11-install-and-launch
+title: An update from an older version is not rolled back because the old updater cannot read the new service file
+status: done
+ticket: PANT-3632
+proof:
+- apps/receptionist/test/home/run-file.test.ts
+description: |
+  An update is run by the version it replaces. 0.1.0-dev.28 added a field to service.json, dev.27 refused the file, found
+  no service to ask and put a healthy dev.28 away. What only newer versions know now goes in a file of its own.
+acceptance_criteria:
+- "A released version reads the file a new service writes (run-file.test.ts)."
+- "A field of a version still to come does not hide the service (run-file.test.ts)."

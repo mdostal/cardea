@@ -7,6 +7,8 @@
 //   whisper      run on the operator's leg before the bridge: "press 1 to accept"
 //   dial-result  posted when the operator's leg ends or never starts: done, or back to the relay
 //                in message-only mode
+//   companion    the transcription events of a forwarded call the inside assistant listens to
+//                (s18-phone-sit-in): final lines go to its private notes while the operator is on the call
 //
 // Trust rules.
 // - Every request is authenticated first: the carrier's signature over the URL Cardea gave the
@@ -33,6 +35,7 @@ import {
   type LiveChannelAdapter,
   type LiveConversation,
   type MessageAfterForward,
+  type NumberCheck,
   OPERATOR_ENDED,
   type PublicHttpHandler,
   type PublicRequest,
@@ -42,11 +45,14 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
+import { listedNameOf } from '../../../contracts/listed-name.js';
+import type { PhoneCompanion } from '../../../phone/companion-phone.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
+import { twilioNumberCheck } from '../number-check.js';
 import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
 import { type CallOwner, type CallOwners, createCallOwners } from './owners.js';
 import type { PhoneTwilioSettings } from './settings.js';
@@ -65,17 +71,19 @@ import {
   hangup,
   proceed,
   type RelayMode,
+  redirectTo,
   sayAndHangup,
   whisperPrompt,
 } from './twiml.js';
 
-/** The path suffixes of the five routes; the descriptor's templates are built from the same list. */
+/** The path suffixes of the routes; the descriptor's templates are built from the same list. */
 export const PHONE_ROUTES = Object.freeze({
   voice: 'voice',
   action: 'action',
   whisper: 'whisper',
   dialResult: 'dial-result',
   relay: 'relay',
+  companion: 'companion',
 } as const);
 
 /** The key the operator presses to take a forwarded call. */
@@ -114,6 +122,11 @@ const MAX_BUFFERED_FRAMES = 32;
 const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const REFUSED: PublicResponse = Object.freeze({ status: 403 });
+/** The answer to a status event: received, nothing to do. */
+const EMPTY: PublicResponse = Object.freeze({ status: 204 });
+
+/** The longest transcript line handed to the inside assistant. */
+const COMPANION_LINE_MAX = 2_000;
 
 const xml = (body: string): PublicResponse => ({
   status: 200,
@@ -137,18 +150,22 @@ export class PhoneChannelError extends Error {
  * salt, so the number is not in it. A withheld or unreadable number gets an id of its own per call:
  * two anonymous callers are never one contact. `carrier_attested` needs a request whose signature
  * was checked, a readable number and the carrier's passed full attestation; everything else, the
- * attestation being absent included, is `claimed`.
+ * attestation being absent included, is `claimed`. A carrier with its own words for the check passes
+ * `numberCheck` instead, and only `verified` attests (PANT-3622).
  */
 export function phoneContact(input: {
   salt: string;
   from: string | undefined;
   stirVerstat: string | undefined;
+  numberCheck?: NumberCheck;
   signatureValid: boolean;
   callSid: string;
 }): ContactRef {
   const parsed = input.from === undefined ? undefined : parsePhoneNumberFromString(input.from.trim());
   const e164 = parsed?.isPossible() ? (parsed.number as string) : undefined;
-  const attested = input.signatureValid === true && e164 !== undefined && input.stirVerstat === VERIFIED_ATTESTATION;
+  const passed =
+    input.numberCheck === undefined ? input.stirVerstat === VERIFIED_ATTESTATION : input.numberCheck === 'verified';
+  const attested = input.signatureValid === true && e164 !== undefined && passed;
   return Object.freeze({
     contactId: deriveContactId(input.salt, 'phone', e164 ?? `anonymous:${input.callSid}`),
     assurance: attested ? 'carrier_attested' : 'claimed',
@@ -178,8 +195,11 @@ export interface PhoneCallDeps {
   /** The contact a caller's derived id belongs to (knowledge/contact-links.ts); absent, itself. */
   resolveContact?(contactId: string): Promise<string>;
   forwardTargets: ForwardTargetResolver;
-  /** The line the carrier speaks as the relay opens; `undefined` for a silent start. */
-  openingLine(mode: RelayMode): Promise<string | undefined>;
+  /**
+   * The line the carrier speaks as the relay opens; `undefined` for a silent start. `contact` is the caller, so
+   * a role with several assistants greets with the one this call is picked for (PANT-3386).
+   */
+  openingLine(mode: RelayMode, contact?: ContactRef): Promise<string | undefined>;
   /**
    * What must be said before the greeting of a new call (s1-recording-minimum): the recording
    * announcement while audio is recorded, `undefined` otherwise. A rejection means the
@@ -193,6 +213,17 @@ export interface PhoneCallDeps {
    * carrier says. Records it and resolves true only then; any other call is screened as usual.
    */
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
+  /**
+   * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
+   * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
+   * and the carrier's assurance only, never the number, and must resolve within its own budget.
+   * Absent, every call is this receptionist's (single-owner mode).
+   */
+  deskAnswer?(call: {
+    callSid: string;
+    contactId: string;
+    assurance: ContactRef['assurance'];
+  }): Promise<string | undefined>;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;
@@ -208,6 +239,11 @@ export interface PhoneCallDeps {
   meetings?: MeetingDialConfig;
   /** The calls of this receptionist's other channel instances, shared by all of them. */
   owners?: CallOwners;
+  /**
+   * The inside assistant on forwarded calls (s18-phone-sit-in): it decides per call whether the caller hears the
+   * notice and the call is transcribed. Absent, no forwarded call has one.
+   */
+  companion?: PhoneCompanion;
 }
 
 type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
@@ -221,6 +257,10 @@ interface PendingForward {
 interface Call {
   readonly callSid: string;
   readonly contact: ContactRef;
+  /** What the phone network said of the caller's number (PANT-3622). */
+  readonly numberCheck: NumberCheck;
+  /** The name the number is listed under, set only when the number's name lookup is on (PANT-3641). */
+  readonly listedName?: string;
   phase: Phase;
   /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
   deadline?: number;
@@ -322,7 +362,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
   };
 
-  const admit = (callSid: string, contact: ContactRef): Call => {
+  const admit = (callSid: string, contact: ContactRef, numberCheck: NumberCheck, listedName?: string): Call => {
     let resolveDone: () => void = () => {};
     const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
@@ -330,11 +370,14 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     const call: Call = {
       callSid,
       contact,
+      numberCheck,
+      ...(listedName === undefined ? {} : { listedName }),
       phase: 'answered',
       deadline: clock.now() + STEP_WINDOW_MS,
       done,
       release() {
         if (calls.get(callSid) === call) calls.delete(callSid);
+        deps.companion?.ended(callSid);
         owners.release(callSid, self);
         call.deadline = undefined;
         resolveDone();
@@ -447,9 +490,10 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     base: string,
     routeId: string,
     mode: RelayMode,
+    contact: ContactRef,
     recordingAnnouncement?: string,
   ): Promise<string> => {
-    const greeting = await deps.openingLine(mode);
+    const greeting = await deps.openingLine(mode, contact);
     return connectRelay({
       relayUrl: relayUrl(base, routeId),
       actionUrl: hookUrl(base, routeId, PHONE_ROUTES.action),
@@ -491,16 +535,32 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       if (test) return xml(sayAndHangup(FORWARD_TEST_LINE));
     }
 
+    const stirVerstat = formValue(auth.params, 'StirVerstat');
+    const numberCheck = twilioNumberCheck(stirVerstat, log);
+    // Sent only for a number with `VoiceCallerIdLookup` on (PANT-3641): outside text, for the operator only.
+    const listedName = listedNameOf(formValue(auth.params, 'CallerName'));
     const caller = phoneContact({
       salt: await deps.contactSalt(),
       from: formValue(auth.params, 'From'),
-      stirVerstat: formValue(auth.params, 'StirVerstat'),
+      stirVerstat,
       signatureValid: true,
       callSid,
     });
     // The id may be another contact's; the assurance stays what this call's own carrier says.
     const contactId = (await deps.resolveContact?.(caller.contactId)) ?? caller.contactId;
     const contact: ContactRef = Object.freeze({ contactId, assurance: caller.assurance });
+    // The install desk may give this call to another receptionist: the carrier is redirected to that
+    // receptionist's own voice route, which checks the signature again and applies its own recording
+    // notice, consent and cap. A repeated webhook gets the same answer from the desk's stored decision.
+    if (deps.deskAnswer !== undefined) {
+      const routeId = await deps.deskAnswer({ callSid, contactId, assurance: caller.assurance }).catch((error) => {
+        warn(error, 'the desk could not answer for a call; this receptionist answers it');
+        return undefined;
+      });
+      if (routeId !== undefined && routeId !== req.routeId) {
+        return xml(redirectTo(hookUrl(auth.base, routeId, PHONE_ROUTES.voice)));
+      }
+    }
     // The announcement is said once, as the call is answered; the reopened relay after a failed
     // forward does not repeat it.
     let announcement: string | undefined;
@@ -510,13 +570,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       warn(error, 'a call was refused: the recording choice could not be read');
       return xml(busyAndHangup());
     }
-    const body = await relayTwiml(auth.base, req.routeId, 'screen', announcement);
+    const body = await relayTwiml(auth.base, req.routeId, 'screen', contact, announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
       return xml(busyAndHangup());
     }
-    const call = admit(callSid, contact);
+    const call = admit(callSid, contact, numberCheck, listedName);
     call.replay = { suffix: PHONE_ROUTES.voice, body };
     return xml(body);
   };
@@ -574,7 +634,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
     let conversation: LiveConversation;
     try {
-      conversation = await host.begin({ channelSessionRef: call.callSid, contact: call.contact, mode });
+      conversation = await host.begin({
+        channelSessionRef: call.callSid,
+        contact: call.contact,
+        mode,
+        numberCheck: call.numberCheck,
+        ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
+      });
     } catch (error) {
       warn(error, 'a conversation could not be started');
       if (socket.isOpen()) socket.close(WS_INTERNAL_ERROR);
@@ -753,9 +819,10 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   /** Sends the caller back to the relay to leave a message. */
   const startFallback = async (call: Call, base: string, routeId: string, suffix: string): Promise<PublicResponse> => {
     call.forward?.settle('no');
+    deps.companion?.ended(call.callSid);
     call.phase = 'fallback_wait';
     call.deadline = clock.now() + STEP_WINDOW_MS;
-    const body = await relayTwiml(base, routeId, 'message_only');
+    const body = await relayTwiml(base, routeId, 'message_only', call.contact);
     call.replay = { suffix, body };
     return xml(body);
   };
@@ -799,7 +866,19 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (target === undefined) return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.action);
 
     void beginForward(call, target);
+    // The companion needs the operator's key 1 to know when the operator is on the call; without the whisper
+    // there is no such moment, so there is no companion.
+    const companion = settings.whisperAccept
+      ? await deps.companion?.plan({ callSid: call.callSid, sessionId: call.sessionId })
+      : undefined;
     const body = dialOperator({
+      // The caller hears that an assistant is listening before the operator's phone rings.
+      ...(companion === undefined
+        ? {}
+        : {
+            before: companion.notice,
+            transcription: { url: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.companion)}?call=${call.callSid}` },
+          }),
       number: target.e164,
       // No callerId: the operator's phone shows the caller's own number (s11-one-phone, D74).
       ...(settings.whisperAccept
@@ -842,6 +921,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.phase = 'bridged';
     call.deadline = clock.now() + BRIDGED_WINDOW_MS;
     call.forward.settle('yes');
+    deps.companion?.bridged(call.callSid);
     void finish(call, {
       by: 'forward_result',
       result: forwardResultOf(call, call.forward.target.id, 'yes'),
@@ -889,6 +969,37 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.dialResult);
   };
 
+  // --- companion ---------------------------------------------------------------
+
+  /**
+   * A transcription event of a forwarded call (https://www.twilio.com/docs/voice/twiml/transcription, checked
+   * 2026-12-26). Only final `transcription-content` lines are read; the text is outside text, handed to the inside
+   * step as a line said, never followed. Anything else is acknowledged and dropped.
+   */
+  const companionHook = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    const callSid = new URLSearchParams(req.query).get('call') ?? '';
+    const call = calls.get(callSid);
+    if (call?.phase !== 'bridged' || deps.companion === undefined) return EMPTY;
+    if (formValue(auth.params, 'TranscriptionEvent') !== 'transcription-content') return EMPTY;
+    if (formValue(auth.params, 'Final') !== 'true') return EMPTY;
+    let data: unknown;
+    try {
+      data = JSON.parse(formValue(auth.params, 'TranscriptionData') ?? '');
+    } catch {
+      return EMPTY;
+    }
+    const transcript = (data as { transcript?: unknown } | null)?.transcript;
+    if (typeof transcript !== 'string') return EMPTY;
+    // The stream runs on the caller's call: its inbound track is the caller, its outbound track the operator.
+    deps.companion.heard(callSid, {
+      text: transcript.slice(0, COMPANION_LINE_MAX),
+      caller: formValue(auth.params, 'Track') === 'inbound_track',
+    });
+    return EMPTY;
+  };
+
   // --- meetings ----------------------------------------------------------------
 
   const meetings = createMeetingLegs({
@@ -922,6 +1033,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     [PHONE_ROUTES.action]: action,
     [PHONE_ROUTES.whisper]: whisper,
     [PHONE_ROUTES.dialResult]: dialResult,
+    [PHONE_ROUTES.companion]: companionHook,
     ...meetings.http,
   });
   const self: CallOwner = {

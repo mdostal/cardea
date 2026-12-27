@@ -15,6 +15,8 @@ it('PANT-2918 lists the voices and plays a sample of the one chosen', async () =
       receptionist: 'front-desk',
       provider: provider ?? 'tts.google',
       providers: ['tts.google', 'tts.openai'],
+      from: 'documented',
+      account: null,
       voices:
         provider === 'tts.openai'
           ? [{ name: 'alloy', note: null, current: false }]
@@ -42,7 +44,7 @@ it('PANT-2918 lists the voices and plays a sample of the one chosen', async () =
       untrusted: { text: { text: '<b>Hello</b>, this is Example Desk.', source: 'operator', truncated: false } },
     }),
   });
-  renderApp({ path: '/character', services: fakeServices({ client }) });
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
 
   await screen.findByText('Achernar');
   expect(screen.getByText(/Soft/)).toBeTruthy();
@@ -75,6 +77,8 @@ it('PANT-2918 shows the refusal when no sample comes back', async () => {
       receptionist: 'front-desk',
       provider: 'tts.google',
       providers: ['tts.google'],
+      from: 'documented',
+      account: null,
       voices: [{ name: 'Kore', note: 'Firm', current: false }],
       next: '',
     }),
@@ -82,7 +86,7 @@ it('PANT-2918 shows the refusal when no sample comes back', async () => {
       throw new Error('No speech key is set for this provider, or the provider rejected it.');
     },
   });
-  renderApp({ path: '/character', services: fakeServices({ client }) });
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
   fireEvent.click(await screen.findByLabelText('Play Kore'));
   expect((await screen.findByRole('alert')).textContent).toContain('No speech key');
 });

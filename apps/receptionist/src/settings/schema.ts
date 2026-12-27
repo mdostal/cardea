@@ -4,11 +4,16 @@
 // `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
 // outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
+
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
+import type { PushKind } from '../contracts/push.js';
+import { validRules } from '../meetings/call-tools.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
+import { houseRulesBlock } from './house-rules.js';
 
 export {
   ACCOUNT_LABEL,
@@ -23,11 +28,14 @@ import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
   CHATTINESS,
   type Chattiness,
+  SELLER_HANDLING_DEFAULT,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
 import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
@@ -45,7 +53,10 @@ import {
   type PronunciationMap,
 } from '../speech/pronunciation.js';
 import { contextAsksBlock } from './context-asks.js';
+import { improveBlock } from './improve.js';
 import { personaBlock } from './persona.js';
+import { researchBlock } from './research.js';
+import { screenBlock } from './screen.js';
 
 export {
   CHATTINESS,
@@ -54,11 +65,13 @@ export {
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 };
 
 export const SETTINGS_VERSION = 1;
@@ -72,7 +85,7 @@ export const SAFETY_RULES_VERSION = 1;
 export const LEVELS = ['basic', 'responding'] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre'] as const;
+export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre', 'cautious-screener'] as const;
 export type TypeId = (typeof TYPE_IDS)[number];
 
 /** A failure the operator can fix. The message names the problem and never holds a setting value. */
@@ -276,7 +289,10 @@ const text = z.strictObject({
 });
 
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
-const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
+const notices = z.strictObject({
+  include_summary: flag('notices.include_summary').optional(),
+  include_brief: flag('notices.include_brief').optional(),
+});
 
 /**
  * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an
@@ -286,6 +302,34 @@ const contactsSink = z.strictObject({ auto_send: flag('contacts_sink.auto_send')
 
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
+
+/** Push notifications to the operator's browsers (s12-push): every kind is on until it is switched off. */
+const push = z.strictObject({
+  approval: flag('push.approval').optional(),
+  handover: flag('push.handover').optional(),
+  booking: flag('push.booking').optional(),
+  message: flag('push.message').optional(),
+  // PANT-3400: a call's notes and action items are written.
+  notes: flag('push.notes').optional(),
+  // PANT-3366: people wait in a meeting the operator is late for, and the assistant asks before it starts.
+  cover: flag('push.cover').optional(),
+  // PANT-3416: a booking was held and waits for the operator's yes.
+  request: flag('push.request').optional(),
+  // s18-private-notes: the internal assistant wrote a private note; the push says "new note" only.
+  companion: flag('push.companion').optional(),
+});
+
+/** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
+export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
+const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
+const handover = z.strictObject({
+  wait_seconds: z
+    .number({ error: () => HANDOVER_WAIT_RULE })
+    .int(HANDOVER_WAIT_RULE)
+    .min(HANDOVER_WAIT_SECONDS.min, HANDOVER_WAIT_RULE)
+    .max(HANDOVER_WAIT_SECONDS.max, HANDOVER_WAIT_RULE)
+    .optional(),
+});
 
 /**
  * The numbers of the search through a caller's earlier conversations (m6-recall): how much of them one
@@ -315,9 +359,12 @@ const memory = z.strictObject({
 });
 
 /**
- * The background brain (PANT-2904): a second, slower model on the same llm adapter that thinks while
- * the conversation goes on. Off until `model` is set; the numbers are the brain's own budget.
+ * The background brain (PANT-2904, PANT-3537): a second, stronger model that thinks while the quick one
+ * talks. `mode` is the operator's choice: `layered` or `quick`; without one it is on when the provider has a
+ * stronger model than the front one (adapters/llm/deep.ts). The numbers are the brain's own budget.
  */
+export const BRAIN_MODES = ['layered', 'quick'] as const;
+export type BrainMode = (typeof BRAIN_MODES)[number];
 export const BRAIN_LIMITS = {
   timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
   max_thoughts: { default: 4, min: 1, max: 8 },
@@ -335,17 +382,19 @@ const brainNumber = (key: BrainKey) => {
 };
 
 const brain = z.strictObject({
+  mode: z.enum(BRAIN_MODES).optional(),
   model: z
     .string()
     .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
-    .regex(BRAIN_MODEL_PATTERN, "brain.model must be a model name of the receptionist's llm provider")
+    .regex(BRAIN_MODEL_PATTERN, 'brain.model must be a model name, or llm.<adapter>/<model>')
     .optional(),
   timeout_ms: brainNumber('timeout_ms'),
   max_thoughts: brainNumber('max_thoughts'),
 });
 
-/** The brain as a document has it: the model, or undefined while it is off, and each number or its default. */
+/** The brain as a document has it: the choices, undefined where nobody chose, and each number or its default. */
 export interface BrainSettings {
+  mode: BrainMode | undefined;
   model: string | undefined;
   timeout_ms: number;
   max_thoughts: number;
@@ -354,6 +403,7 @@ export interface BrainSettings {
 export function brainOf(document: object): BrainSettings {
   const stored = (document as { brain?: Partial<BrainSettings> }).brain;
   return {
+    mode: BRAIN_MODES.find((mode) => mode === stored?.mode),
     model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
     timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
     max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
@@ -394,6 +444,8 @@ export const MEETING_STANCE = STANCE_SETTINGS;
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
+/** Whether the seat sends the operator a picture of the meeting room (PANT-3375): never, or on the operator's ask. */
+export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -406,6 +458,51 @@ export const INTRO_LINKS_MAX = 5;
 export const INTRO_LINK_MAX = 300;
 /** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
 export const INTRO_POST = ['ask', 'auto'] as const;
+/**
+ * Cover for me (s19): whether the role only takes notes when the operator is late (the default) or may
+ * stand in for them, after how many whole minutes, and the names the operator joins under.
+ */
+export const COVER_MODES = ['notes', 'cover'] as const;
+export type CoverMode = (typeof COVER_MODES)[number];
+export const COVER_AFTER_MINUTES = { default: 5, min: 1, max: 30 } as const;
+export const COVER_OPERATOR_NAMES_MAX = 5;
+export const COVER_OPERATOR_NAME_MAX = 60;
+export const COVER_SPOKEN_NAME_MAX = 40;
+/**
+ * The internal assistant in a meeting the operator attends (s18-sit-in, proposed D118). The two lines are
+ * the operator's own text; the four choices are the plan's open decisions, each a setting with the plan's
+ * default first.
+ */
+export const COMPANION_LINE_MAX = 300;
+/**
+ * Whether the assistant sitting in may speak or post to the room (s18-speak-up, proposed D127): `off` (the default),
+ * `ask` (the operator says yes to each line first) or `auto` (within the limits, its own step up). Every move is
+ * approved at the terminal (D41).
+ */
+export const COMPANION_ROOM_VOICE = ['off', 'ask', 'auto'] as const;
+export type CompanionRoomVoice = (typeof COMPANION_ROOM_VOICE)[number];
+/** The values stored before the room voice existed: both read as `off`. */
+const COMPANION_ROOM_VOICE_STORED = [...COMPANION_ROOM_VOICE, 'ask_first', 'within_limits'] as const;
+/** What "ask about ..." does: the outside step writes its own line, or the words are said as they are. */
+export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
+/** Which meetings it sits in on: only those switched on, or every meeting the operator attends. */
+export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
+/** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
+export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
+/**
+ * The inside step's limits (s18-notice, proposed D121), each a whole number in its range: notes per call (0 is off),
+ * seconds between notes, and spend per call in cents.
+ */
+export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;
+export const COMPANION_NOTE_GAP_SECONDS = { default: 90, min: 30, max: 600 } as const;
+export const COMPANION_SPEND_CENTS = { default: 25, min: 5, max: 200 } as const;
+/**
+ * The room voice's limits (s18-speak-up, plan section 5): lines said or posted per call (0 is none), minutes between
+ * two of them, and seconds of silence before one. The length of a line is fixed (`ROOM_LINE_MAX_CHARS`).
+ */
+export const COMPANION_ROOM_LINES_PER_CALL = { default: 2, min: 0, max: 4 } as const;
+export const COMPANION_ROOM_LINE_GAP_MINUTES = { default: 5, min: 2, max: 30 } as const;
+export const COMPANION_ROOM_PAUSE_SECONDS = { default: 2, min: 1, max: 5 } as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -454,6 +551,23 @@ const meetingAddress = (key: string) =>
 
 const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
 
+const companionNumber = (key: string, range: { min: number; max: number }) => {
+  const error = `meetings.companion.${key} must be a whole number from ${range.min} to ${range.max}`;
+  return z.number({ error }).int({ error }).min(range.min, { error }).max(range.max, { error }).optional();
+};
+
+const coverAfter = () =>
+  `meetings.cover.after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`;
+const coverName = `meetings.cover.operator_names must be at most ${COVER_OPERATOR_NAMES_MAX} names, each 1 to ${COVER_OPERATOR_NAME_MAX} characters on one line without a comma`;
+const coverSpoken = `meetings.cover.operator_spoken_name must be 1 to ${COVER_SPOKEN_NAME_MAX} characters on one line`;
+const companionLine = (key: string) =>
+  z
+    .string()
+    .min(1, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .max(COMPANION_LINE_MAX, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .regex(SINGLE_LINE, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .optional();
+
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
 
@@ -485,6 +599,7 @@ const meetings = z.strictObject({
   record_audio: flag('meetings.record_audio').optional(),
   hearing: meetingChoice('hearing', MEETING_STT),
   listen: meetingChoice('listen', MEETING_LISTEN),
+  tools: z.string().refine(validRules).optional(),
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
@@ -530,6 +645,8 @@ const meetings = z.strictObject({
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
+  wait_for_people: flag('meetings.wait_for_people').optional(),
+  room_picture: meetingChoice('room_picture', ROOM_PICTURE),
   networking: z
     .strictObject({
       intro_text: z
@@ -547,6 +664,56 @@ const meetings = z.strictObject({
         .optional(),
       intro_post: z.enum(INTRO_POST).optional(),
       chat_invites: flag('meetings.networking.chat_invites').optional(),
+    })
+    .optional(),
+  cover: z
+    .strictObject({
+      mode: meetingChoice('cover.mode', COVER_MODES),
+      after_minutes: z
+        .number({ error: coverAfter })
+        .int({ error: coverAfter })
+        .min(COVER_AFTER_MINUTES.min, { error: coverAfter })
+        .max(COVER_AFTER_MINUTES.max, { error: coverAfter })
+        .optional(),
+      operator_names: z
+        .array(
+          z
+            .string()
+            .min(1, coverName)
+            .max(COVER_OPERATOR_NAME_MAX, coverName)
+            .regex(SINGLE_LINE, coverName)
+            .refine((name) => !name.includes(','), coverName),
+        )
+        .max(COVER_OPERATOR_NAMES_MAX, coverName)
+        .refine(noRepeats, 'meetings.cover.operator_names must hold each name once')
+        .optional(),
+      operator_spoken_name: z
+        .string()
+        .min(1, coverSpoken)
+        .max(COVER_SPOKEN_NAME_MAX, coverSpoken)
+        .regex(SINGLE_LINE, coverSpoken)
+        .optional(),
+    })
+    .optional(),
+  companion: z
+    .strictObject({
+      announcement: companionLine('announcement'),
+      not_person_line: companionLine('not_person_line'),
+      room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE_STORED),
+      ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
+      sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
+      private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
+      notes_per_call: companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
+      note_gap_seconds: companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+      spend_cents: companionNumber('spend_cents', COMPANION_SPEND_CENTS),
+      room_lines_per_call: companionNumber('room_lines_per_call', COMPANION_ROOM_LINES_PER_CALL),
+      room_line_gap_minutes: companionNumber('room_line_gap_minutes', COMPANION_ROOM_LINE_GAP_MINUTES),
+      room_pause_seconds: companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
+      capture_feed: flag('meetings.companion.capture_feed').optional(),
+      phone_calls: flag('meetings.companion.phone_calls').optional(),
+      role_max_notes: companionNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
+      role_gap_seconds: companionNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+      role_spend_cents: companionNumber('role_spend_cents', COMPANION_SPEND_CENTS),
     })
     .optional(),
 });
@@ -630,9 +797,14 @@ const sellers = z.strictObject({
       `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
     )
     .optional(),
+  handling: z
+    .enum(SELLER_HANDLINGS, { error: () => `sellers.handling must be one of ${SELLER_HANDLINGS.join(', ')}` })
+    .optional(),
 });
 
 const speech = z.strictObject({
+  /** Start the model on the words heard so far when the caller goes quiet (PANT-3435). Off until it is set. */
+  early_answer: flag('speech.early_answer').optional(),
   pronunciations: z
     .record(
       z
@@ -696,6 +868,8 @@ export const settingsDocument = z.strictObject({
   notices: notices.optional(),
   contacts_sink: contactsSink.optional(),
   identity: identity.optional(),
+  push: push.optional(),
+  handover: handover.optional(),
   knowledge: z
     .strictObject({
       levels: grants.optional(),
@@ -716,6 +890,8 @@ export const settingsDocument = z.strictObject({
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
+  /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
+  house_rules: houseRulesBlock.optional(),
   speech: speech.optional(),
   room_sound: roomSound.optional(),
   /**
@@ -730,6 +906,15 @@ export const settingsDocument = z.strictObject({
   persona: personaBlock.optional(),
   /** The operator's lines a context-first ask is built from (PANT-2946, S13.8, G29). Protected (D41). */
   context_asks: contextAsksBlock.optional(),
+  /** The improvement loop (PANT-3316, D106). `improve.auto.*` are protected keys (D41). */
+  improve: improveBlock.optional(),
+  /**
+   * The research brief in calls it hosts (PANT-3342): when the public part reaches the conversation, how much,
+   * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys (D41).
+   */
+  research: researchBlock.optional(),
+  /** The operator's call screen (s24-points): its spend per call. Absent: 40. `screen.spend_cents` is protected (D41). */
+  screen: screenBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -769,6 +954,15 @@ export function effectiveRepliesHold(
 /** How many days a held reply waits before it is dropped and the conversation is marked for the operator. */
 export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
+}
+/** Whether a push of `kind` goes for this receptionist (s12-push). On until it is switched off. */
+export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushKind): boolean {
+  return document.push?.[kind] ?? true;
+}
+/** How long a handover waits for a paired device before a message is taken, in seconds. */
+export function handoverWaitSecondsOf(document: object): number {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 /** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */
@@ -832,6 +1026,7 @@ export interface MeetingSettings {
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
+  tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
@@ -864,6 +1059,9 @@ export interface MeetingSettings {
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
   greet_arrivals: boolean;
+  wait_for_people: boolean;
+  /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
+  room_picture: (typeof ROOM_PICTURE)[number];
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -871,6 +1069,45 @@ export interface MeetingSettings {
     intro_post: (typeof INTRO_POST)[number];
     /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
     chat_invites: boolean;
+  };
+  /** Cover for me (s19): the role's own mode and N; a meeting may override them (`meeting_cover`). */
+  cover: {
+    mode: CoverMode;
+    after_minutes: number;
+    operator_names: readonly string[];
+    /** The name it says aloud for the operator; undefined uses the first operator name. */
+    operator_spoken_name?: string;
+  };
+  /** The internal assistant sitting in (s18-sit-in): undefined lines use the built-in ones. */
+  companion: {
+    announcement?: string;
+    not_person_line?: string;
+    room_voice: (typeof COMPANION_ROOM_VOICE)[number];
+    ask_about: (typeof COMPANION_ASK_ABOUT)[number];
+    sit_in: (typeof COMPANION_SIT_IN)[number];
+    private_note: (typeof COMPANION_PRIVATE_NOTE)[number];
+    /** The inside step's limits (s18-notice). */
+    notes_per_call: number;
+    note_gap_seconds: number;
+    spend_cents: number;
+    /** The room voice's limits (s18-speak-up). */
+    room_lines_per_call: number;
+    room_line_gap_minutes: number;
+    room_pause_seconds: number;
+    /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
+    capture_feed: boolean;
+    /**
+     * The inside assistant also sits in on phone calls Cardea put through to the operator (s18-phone-sit-in, opt-in),
+     * on carriers whose listening proof passed only; the caller hears a notice first.
+     */
+    phone_calls: boolean;
+    /**
+     * The internal role's own inside step limits (PANT-3493): read only on the internal role, where each one set
+     * overrides the meeting receptionist's value; undefined when not set.
+     */
+    role_max_notes?: number;
+    role_gap_seconds?: number;
+    role_spend_cents?: number;
   };
 }
 
@@ -901,6 +1138,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     record_audio: stored.record_audio ?? false,
     hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
+    ...(stored.tools ? { tools: stored.tools } : {}),
     stance: stored.stance ?? 'auto',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
@@ -924,14 +1162,55 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
     greet_arrivals: stored.greet_arrivals ?? true,
+    wait_for_people: stored.wait_for_people ?? true,
+    room_picture: stored.room_picture ?? 'off',
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],
       intro_post: stored.networking?.intro_post ?? 'ask',
       chat_invites: stored.networking?.chat_invites ?? false,
     },
+    cover: {
+      mode: stored.cover?.mode ?? 'notes',
+      after_minutes: stored.cover?.after_minutes ?? COVER_AFTER_MINUTES.default,
+      operator_names: stored.cover?.operator_names ?? [],
+      ...(stored.cover?.operator_spoken_name === undefined
+        ? {}
+        : { operator_spoken_name: stored.cover.operator_spoken_name }),
+    },
+    companion: {
+      ...(stored.companion?.announcement === undefined ? {} : { announcement: stored.companion.announcement }),
+      ...(stored.companion?.not_person_line === undefined ? {} : { not_person_line: stored.companion.not_person_line }),
+      room_voice: roomVoiceOf(stored.companion?.room_voice),
+      ask_about: stored.companion?.ask_about ?? 'own_line',
+      sit_in: stored.companion?.sit_in ?? 'switched_on',
+      private_note: stored.companion?.private_note ?? 'full_note',
+      notes_per_call: stored.companion?.notes_per_call ?? COMPANION_NOTES_PER_CALL.default,
+      note_gap_seconds: stored.companion?.note_gap_seconds ?? COMPANION_NOTE_GAP_SECONDS.default,
+      spend_cents: stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
+      room_lines_per_call: stored.companion?.room_lines_per_call ?? COMPANION_ROOM_LINES_PER_CALL.default,
+      room_line_gap_minutes: stored.companion?.room_line_gap_minutes ?? COMPANION_ROOM_LINE_GAP_MINUTES.default,
+      room_pause_seconds: stored.companion?.room_pause_seconds ?? COMPANION_ROOM_PAUSE_SECONDS.default,
+      capture_feed: stored.companion?.capture_feed ?? false,
+      phone_calls: stored.companion?.phone_calls ?? false,
+      ...(stored.companion?.role_max_notes === undefined ? {} : { role_max_notes: stored.companion.role_max_notes }),
+      ...(stored.companion?.role_gap_seconds === undefined
+        ? {}
+        : { role_gap_seconds: stored.companion.role_gap_seconds }),
+      ...(stored.companion?.role_spend_cents === undefined
+        ? {}
+        : { role_spend_cents: stored.companion.role_spend_cents }),
+    },
   };
 }
+
+/** The room voice as stored: a value from before it existed is `off`, as is none. */
+const roomVoiceOf = (stored: (typeof COMPANION_ROOM_VOICE_STORED)[number] | undefined) =>
+  stored === 'ask' || stored === 'auto' ? stored : 'off';
+
+/** The name it says aloud for the operator: the one set, else the first operator name, else none. */
+export const coverSpokenName = (cover: MeetingSettings['cover']): string | undefined =>
+  cover.operator_spoken_name ?? cover.operator_names[0];
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
@@ -964,7 +1243,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
-    time_zone: stored.time_zone ?? 'UTC',
+    time_zone: stored.time_zone ?? machineTimeZone(),
     hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
@@ -977,6 +1256,8 @@ export interface SellersSettings {
   signs: readonly string[];
   standing_offer?: string;
   keep_limit: number;
+  /** Hear them out and ask for one page by default (PANT-3540). */
+  handling: SellerHandling;
 }
 
 /** The seller-handling settings of a document, each stored value or its default. */
@@ -987,10 +1268,16 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
     signs: stored.signs ?? SELLERS_DEFAULT_SIGNS,
     ...(offer ? { standing_offer: offer } : {}),
     keep_limit: stored.keep_limit ?? SELLERS_KEEP_LIMIT.default,
+    handling: stored.handling ?? SELLER_HANDLING_DEFAULT,
   };
 }
 
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
+/** `speech.early_answer`: whether a voice turn starts the model before the caller's pause is over. Off by default. */
+export function earlyAnswerOf(document: object): boolean {
+  return (document as { speech?: { early_answer?: unknown } }).speech?.early_answer === true;
+}
+
 export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
   return document.speech?.pronunciations ?? {};
 }

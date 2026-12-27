@@ -148,6 +148,8 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
     'Cost: billed by the carrier per call-minute. Speed: quickest to set up; the carrier does the speech.',
   'voice_runtime.gemini_live':
     'Cost: Google bills Live audio per minute; a three-minute call is a few cents. Speed: low delay; Plivo lines only, and Google hears the callers.',
+  'voice_runtime.xai_live':
+    'Cost: xAI bills about 8 cents a minute. Speed: the quickest to answer; Plivo lines only, and xAI hears the callers.',
   'voice_runtime.livekit':
     'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice and Plivo).',
   'llm.google': 'Cost: lowest per call of the hosted models. Speed: fast.',
@@ -155,9 +157,19 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'llm.anthropic': 'Cost: higher per call. Speed: fast with the smallest model.',
   'llm.openai-compatible':
     'Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait.',
-  'stt.deepgram': 'Cost: billed per minute heard.',
+  'stt.deepgram':
+    'Cost: billed per minute heard. Good at: quick, accurate listening on phone audio, many languages; Plivo lines.',
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
+  'tts.elevenlabs':
+    'Cost: about $0.04 per 1,000 characters with Flash (elevenlabs.io/pricing/api, read 2026-12-25). Good at: lifelike voices, your cloned ones, many languages.',
+  'tts.deepgram':
+    'Cost: about $0.03 per 1,000 characters (deepgram.com/pricing, read 2026-12-25). Good at: quick to start, low price, the same key as Deepgram listening; English first.',
+  'tts.cartesia':
+    'Cost: about $0.05 per 1,000 characters on the Pro plan (cartesia.ai/pricing, read 2026-12-25). Good at: very quick first sound, your cloned voices.',
+  'tts.openai-compatible':
+    'Cost: nothing per character on your own server. Speed: depends on its hardware; a server on this computer keeps the replies here.',
+  'tts.xai': 'Cost: billed per character spoken. Speed: starts talking quickly.',
   'memory.builtin': 'Cost: none; runs inside Cardea.',
   'memory.mcp': 'Cost: whatever your memory program costs. Speed: one call to it per lookup.',
   'memory.mnemosyne': 'Cost: none beyond your Mnemosyne server. Speed: one call to it per lookup.',
@@ -186,6 +198,13 @@ export const STACK_CONFLICTS: readonly StackConflict[] = Object.freeze([
     with: ['channel.phone-twilio'],
     reason:
       'Gemini Live answers Plivo phone lines only in this version; a Twilio number needs carrier speech (voice_runtime.carrier_speech).',
+  },
+  {
+    adapter: 'voice_runtime.xai_live',
+    capability: 'channel',
+    with: ['channel.phone-twilio'],
+    reason:
+      'The xAI live voice answers Plivo phone lines only in this version; a Twilio number needs carrier speech (voice_runtime.carrier_speech).',
   },
   {
     adapter: 'voice_runtime.livekit',

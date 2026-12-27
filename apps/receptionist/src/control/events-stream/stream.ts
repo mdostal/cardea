@@ -11,7 +11,17 @@
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
 import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
-import type { ConversationEvent, MeetingChatEvent, MeetingKnockEvent, MeetingStateEvent } from '../../events/types.js';
+import type {
+  CompanionEvent,
+  ConversationEvent,
+  MeetingChatEvent,
+  MeetingCoverEvent,
+  MeetingKnockEvent,
+  MeetingPeopleEvent,
+  MeetingStateEvent,
+  ScreenEvent,
+  ValueRatedEvent,
+} from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
 
 /** Where a stream's bytes go. `plugin.ts` implements it over the raw HTTP response. */
@@ -69,6 +79,7 @@ export const realStreamClock: StreamClock = {
 };
 
 export interface OpenStreamRequest {
+  restricted?: boolean;
   /** The id of the token the stream was authorised with; the per-token cap counts it. */
   tokenId: string;
   /** The receptionist (the bus `scopeId`); the caller was authorised for it. */
@@ -155,17 +166,34 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
 
       let closed = false;
       let following = false;
-      let lastSeq = req.afterSeq ?? 0;
-      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent | MeetingKnockEvent)[] = [];
+      const afterSeq = req.afterSeq ?? 0;
+      // What the replay carried, while the held events are sent after it; empty once the stream follows the bus.
+      let carried = new Set<number>();
+      const held: (
+        | ConversationEvent
+        | MeetingStateEvent
+        | MeetingChatEvent
+        | MeetingKnockEvent
+        | MeetingCoverEvent
+        | ValueRatedEvent
+        | CompanionEvent
+        | MeetingPeopleEvent
+        | ScreenEvent
+      )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 
       // Encodes and queues; never waits. Past the byte limit the consumer is reset and dropped.
-      const send = (event: FrameEvent) => {
-        if (closed || event.seq <= lastSeq) return;
-        lastSeq = event.seq;
+      const write = (event: FrameEvent) => {
+        if (closed) return;
         sink.write(formatFrame(event));
         if (sink.pendingBytes() > limits.maxPendingBytes) stop(true);
+      };
+      // Not by the highest `seq` sent: a listener that publishes while the bus fans an event out (the screen room on
+      // `sitting_in`) is heard first, and the event under it still goes out (s24-rehearsal).
+      const send = (event: FrameEvent) => {
+        if (event.seq <= afterSeq || carried.has(event.seq)) return;
+        write(event);
       };
 
       // Subscribed before the replay is read, so nothing published meanwhile is missed; events seen
@@ -193,6 +221,45 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      const unsubscribeCover =
+        req.sessionId === undefined
+          ? deps.bus.subscribeCover({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
+      const unsubscribeValue =
+        req.sessionId === undefined
+          ? deps.bus.subscribeValue({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
+      // The inside step's notes (s18-notice): a receptionist-wide stream only, which needs `read_sensitive`.
+      const unsubscribeCompanion =
+        !req.restricted && req.sessionId === undefined
+          ? deps.bus.subscribeCompanion({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
+      // Who is on (s24-screen-shell): a receptionist-wide stream only, like the notes.
+      const unsubscribePeople =
+        req.sessionId === undefined
+          ? deps.bus.subscribePeople({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
+      // The call screen's channel (s24-listening-gate `screen.state`, s24-own-notes `screen.note`): receptionist-wide
+      // only, like who is on.
+      const unsubscribeScreen =
+        req.sessionId === undefined
+          ? deps.bus.subscribeScreen({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -213,6 +280,11 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribeMeetings();
         unsubscribeChat();
         unsubscribeKnock();
+        unsubscribeCover();
+        unsubscribeValue();
+        unsubscribeCompanion();
+        unsubscribePeople();
+        unsubscribeScreen();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);
@@ -221,10 +293,13 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       }
 
       open.add(entry);
-      const ready = replay(req, lastSeq).then(
+      const ready = replay(req, afterSeq).then(
         (events) => {
-          for (const event of events) send(event);
-          for (const event of held.splice(0)) send('meetingId' in event ? event : fromBus(event));
+          for (const event of events) write(event);
+          carried = new Set(events.map((event) => event.seq));
+          for (const event of held.splice(0))
+            send('meetingId' in event || event.type === 'value.rated' ? event : fromBus(event));
+          carried = new Set();
           following = true;
         },
         () => stop(false),

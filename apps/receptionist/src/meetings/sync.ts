@@ -8,9 +8,9 @@
 // - Title, description, location and addresses are text from outside: the parser turns them into a way
 //   in, the title and the organiser are stored as they are, and nothing of them goes anywhere else, except
 //   that the opening of that one meeting may say its title, when plain, and a company from the organiser's
-//   own domain (meetings/behaviour/about.ts, PANT-3003). Neither is shown to the model.
+//   own domain (meetings/behaviour/about.ts, PANT-3003). Cover can also use checked Agenda items as data.
 import { createHash } from 'node:crypto';
-import { selectInvitations } from '../calendar/select.js';
+import { bookedHere, selectInvitations } from '../calendar/select.js';
 import {
   type CalendarEvent,
   type CalendarListResult,
@@ -18,6 +18,7 @@ import {
   CalendarReadError,
   type CalendarReader,
 } from '../contracts/calendar.js';
+import { invitationAgenda } from './cover/agenda.js';
 import { parseInvite } from './invite/parse.js';
 import { expectedPeople } from './people.js';
 import { decide } from './policy.js';
@@ -75,6 +76,13 @@ export interface CalendarSyncDeps {
   receptionist?: string;
   /** The provider's ids of the events this receptionist's own booking store holds as booked. */
   booked?(): Promise<ReadonlySet<string>>;
+  /**
+   * Called once for each meeting the sync stores for the first time (PANT-3387), with the provider's id of the
+   * event when this receptionist booked it. A failure here is said and changes nothing that was stored.
+   */
+  added?(meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void>;
+  /** Says what went wrong in `added`. */
+  warn?(error: unknown, message: string): void;
 }
 
 export interface CalendarSync {
@@ -95,7 +103,7 @@ const uidOf = ({ uid }: CalendarEvent): string =>
 const reasonOf = (error: unknown): SyncFailure => (error instanceof CalendarReadError ? error.reason : 'unavailable');
 
 export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
-  const { store, now } = deps;
+  const { store, now, receptionist } = deps;
   const stopping = new AbortController();
   let running: Promise<SyncOutcome> | undefined;
   let last: { startedAt: number; endedAt: number; outcome: SyncOutcome } | undefined;
@@ -122,6 +130,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     event: CalendarEvent,
     known: StoredMeeting | undefined,
     rules: JoinRules,
+    booked: ReadonlySet<string> | undefined,
   ): Promise<{ meeting: StoredMeeting; changed: boolean } | undefined> => {
     const cancelled = event.status === 'cancelled';
     // Cancelled before it was ever known: there is nothing to keep.
@@ -139,6 +148,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const organiser = event.organiser?.address;
     const usableOrganiser = organiser !== undefined && organiser.length <= ADDRESS_MAX ? organiser : undefined;
     const title = event.text.summary.slice(0, TITLE_MAX);
+    const agenda = invitationAgenda(event.text.description);
     const { id } = await store.put(
       {
         origin: 'invitation',
@@ -150,6 +160,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
         platform,
         target,
         ...(usableOrganiser === undefined ? {} : { organiser: usableOrganiser }),
+        ...(agenda.length ? { agenda } : {}),
         ...(title === '' ? {} : { title }),
         ...expectedPeople(event, rules.settings),
       },
@@ -169,6 +180,13 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     );
     const meeting = await store.get(id);
     if (meeting === undefined) return undefined;
+    if (known === undefined && !cancelled && deps.added !== undefined) {
+      const mine =
+        booked !== undefined && bookedHere(event, { ...(receptionist === undefined ? {} : { receptionist }), booked });
+      await deps
+        .added(meeting, mine ? event.booked?.event : undefined)
+        .catch((error: unknown) => deps.warn?.(error, 'the assistant of a new meeting was not picked'));
+    }
     const changed =
       known === undefined ||
       known.state !== meeting.state ||
@@ -222,7 +240,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
       if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
       const key = keyOf(uidOf(event), event.originalStart);
       seen.add(key);
-      const taken = await take(event, known.get(key), rules);
+      const taken = await take(event, known.get(key), rules, booked);
       if (taken === undefined) continue;
       known.set(key, taken.meeting);
       states.set(key, taken.meeting.state);

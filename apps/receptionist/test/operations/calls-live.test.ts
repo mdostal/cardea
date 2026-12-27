@@ -31,18 +31,22 @@ describe('calls.live.* (UI.49)', () => {
       'calls.live.forward',
       'calls.live.end',
     ]);
-    expect(EXCLUSIONS.filter((e) => e.name.startsWith('calls.live.'))).toEqual(
+    // The camera and room pictures and the voice (S20) are no operations at all; their exclusions are checked in
+    // control/parity.test.ts.
+    const media = ['calls.live.camera', 'calls.live.voice', 'calls.live.room'];
+    const steering = EXCLUSIONS.filter((e) => e.name.startsWith('calls.live.') && !media.includes(e.name));
+    expect(steering).toEqual(
       ['say', 'take', 'forward'].map((name) => ({
         name: `calls.live.${name}`,
         cli: true,
         api: true,
         mcp: false,
         why_not_cli_or_api: expect.any(String),
-        why_not_mcp: 'a live call is steered by a person; an AI client can be misled by caller text',
+        why_not_mcp: expect.stringContaining('a live call is steered by a person'),
       })),
     );
     const protectedOps = approvalRequiredList(operations).map((entry) => entry.operation);
-    expect(protectedOps.filter((name) => name.startsWith('calls.'))).toEqual([]);
+    expect(protectedOps.filter((name) => name.startsWith('calls.live.'))).toEqual([]);
     // The line goes in and never comes back out.
     for (const op of ops) expect(Object.keys(op?.output.shape ?? {}), op?.name).not.toContain('line');
   });

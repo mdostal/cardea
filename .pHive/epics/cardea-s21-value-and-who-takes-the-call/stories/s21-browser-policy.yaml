@@ -1,0 +1,42 @@
+id: s21-browser-policy
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'Who takes a booking, and how far Cardea assigns alone, set in the browser'
+status: done
+proof:
+- apps/receptionist/test/value/policy-browser.test.ts
+- apps/operator-ui/test/screens/booking-policy.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-value-policy
+- s21-autonomy-ladder
+wave: S21-W4
+action_id: S21-09
+ticket: PANT-3506
+description: |
+  WHAT. A Settings section "Who takes a booking", in plain words: the operator threshold (70 by default, everything below goes to the assistant), an optional "together" band (off by default, 45 offered, sitting in not built yet), points per fact and per kind, the role and assistant per outcome and the calendar limits. Beside it, per kind of request, how far Cardea assigns on its own (`suggest`, `assistant_calls`, `assign_and_tell`), with a suggested raise when the record supports one. Cardea never raises a level itself.
+  WHY. The operator sets who takes a booking where they already work, without the terminal (D117, D110).
+
+  IN SCOPE.
+  - `value.policy.get`, `value.policy.propose`, `value.policy.apply`, `value.autonomy.show` and `value.autonomy.set` are browser operations. A browser propose is stored as the pending `value.policy.apply`; a signed-in person approves it in the page.
+  - Saving the policy, or raising a level, shows what would change and waits for Approve in the page (D110). Lowering takes effect after its confirmation.
+  - A stale base revision is refused before anything is stored, and says which revision is in force.
+  - A low number never declines anybody; the screen says so.
+  - An API token, MCP and the setup chat still only create pending approvals (D41).
+
+  PROCESS (D43, D44). Branch `pant-3506-booking-policy-browser` from `dev`; one pull request to `dev`. No GitHub Actions. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.30: Given a signed-in browser, When it reads the policy, changes the operator threshold and approves the change in the page, Then the next revision is in force. Test: `apps/receptionist/test/value/policy-browser.test.ts`'
+- 'S21.31: Given a stale base revision, When the policy is proposed or applied, Then nothing is stored or changed and the answer says which revision is active. Test: `apps/receptionist/test/value/policy-browser.test.ts`'
+- 'S21.32: Given a raise of a level in the browser, Then it waits for Approve; a lowering takes effect after its confirmation. Test: `apps/receptionist/test/value/policy-browser.test.ts`'
+- 'S21.33: Given the Settings screen, Then "Who takes a booking" shows the threshold, the together band, points, pairs and calendar limits, says a low number never declines anybody, and works by keyboard. Test: `apps/operator-ui/test/screens/booking-policy.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/control/ui/browser-operations.ts
+  - apps/receptionist/src/operations/ops/value.ts
+  - apps/operator-ui/src/value/BookingPolicy.tsx
+  - apps/operator-ui/src/screens/Settings.tsx
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- docs/browser-approvals.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D41, D110, D117)

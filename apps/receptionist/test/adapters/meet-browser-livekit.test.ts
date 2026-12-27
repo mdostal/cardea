@@ -33,7 +33,7 @@ function liveKitPage() {
     nodes.push(made);
     return made;
   };
-  const tracks = { output: { id: 'output' }, heard: { id: 'heard' } };
+  const tracks = { output: { id: 'output' }, heard: { id: 'heard' }, tap: { id: 'tap' } };
   let destinations = 0;
   let level = 0;
   const handlers = new Map<string, (...args: unknown[]) => void>();
@@ -74,6 +74,8 @@ function liveKitPage() {
     RTCPeerConnection: typeof Peer;
     AudioWorkletNode: typeof Worklet;
     cardeaVoice: {
+      startVoiceCopy(): void;
+      stopVoiceCopy(): void;
       liveKit(join: { serverUrl: string; accessToken: string }): Promise<void>;
       leaveLiveKit(): Promise<void>;
       roomSound(encoded: string): Promise<void>;
@@ -102,7 +104,8 @@ function liveKitPage() {
     'AudioContext',
     class {
       createMediaStreamDestination = () => {
-        const track = destinations++ === 0 ? tracks.output : tracks.heard;
+        const track = [tracks.output, tracks.heard, tracks.tap][destinations++];
+        if (!track) throw new Error('Unexpected audio destination');
         return node(track.id, { stream: { clone: vi.fn(), getTracks: () => [track] } });
       };
       createAnalyser = () =>
@@ -138,6 +141,33 @@ function liveKitPage() {
     },
   };
 }
+
+it('starts one operator encoder only with a bridge and stops it without polling', () => {
+  vi.useFakeTimers();
+  const start = vi.fn();
+  const stop = vi.fn();
+  vi.stubGlobal(
+    'MediaRecorder',
+    class {
+      static isTypeSupported = () => true;
+      start = start;
+      stop = stop;
+    },
+  );
+  const page = liveKitPage();
+  const voice = page.top.cardeaVoice;
+  voice.startVoiceCopy();
+  expect(page.named('tap')).toHaveLength(0);
+  expect(vi.getTimerCount()).toBe(0);
+  Object.assign(page.top, { cardeaVoiceCopy: vi.fn() });
+  voice.startVoiceCopy();
+  voice.startVoiceCopy();
+  expect(page.named('tap')).toHaveLength(1);
+  expect(start).toHaveBeenCalledExactlyOnceWith(500);
+  voice.stopVoiceCopy();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it('LK-M1 publishes the other participants’ audio to the room, never the bot’s own output', async () => {
   const page = liveKitPage();
@@ -216,14 +246,18 @@ it('LK-M2 keeps the room loop under full-scale agent speech with the voice at ga
 });
 
 /** One receptionist's Meet on LiveKit, with the page's voice object stood in for. */
-function liveKitBrowser() {
+function liveKitBrowser(count = 2) {
+  const spoken: string[] = [];
   const clock = meetingClock();
   const calls: string[] = [];
   const voice: TtsAdapter = {
     id: 'fake',
     formats: ['wav'],
     maxChars: 4000,
-    speak: async ({ text }) => ({ audio: Buffer.from(text), format: 'wav' }),
+    speak: async ({ text }) => {
+      spoken.push(text);
+      return { audio: Buffer.from(text), format: 'wav' };
+    },
   };
   const none = { first: () => none, or: () => none, isVisible: async () => false, waitFor: async () => {} };
   const some = {
@@ -252,7 +286,7 @@ function liveKitBrowser() {
       };
       vi.stubGlobal('window', { cardeaVoice });
       try {
-        return fn === snapshot ? { count: 2, captions: [] } : await fn(data);
+        return fn === snapshot ? { count, captions: [] } : await fn(data);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -280,7 +314,18 @@ function liveKitBrowser() {
     { client: '/livekit-client.umd.js', open: async () => room },
   );
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
-  return { calls, joiner, room, attached, page };
+  return {
+    calls,
+    joiner,
+    room,
+    attached,
+    page,
+    spoken,
+    clock,
+    arrive() {
+      count += 1;
+    },
+  };
 }
 
 it('LK-M3 taking over meeting A on LiveKit pauses only A’s loop, and release brings it back', async () => {
@@ -322,4 +367,25 @@ it('LK-M3 taking over meeting A on LiveKit pauses only A’s loop, and release b
   expect(b.room.close).toHaveBeenCalled();
   await a.joiner.dispose();
   await b.joiner.dispose();
+});
+
+it('waits for a guest and discloses notes before attaching the LiveKit worker', async () => {
+  const browser = liveKitBrowser(1);
+  const rig = meetingRig([{ id: 'channel.meet-browser', joiner: browser.joiner }], { clock: browser.clock });
+  const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'welcome' }, target });
+  try {
+    await settle();
+    expect(browser.spoken).toEqual([]);
+    expect(browser.attached).toEqual([]);
+    browser.arrive();
+    for (let i = 0; i < 3; i++) {
+      browser.clock.elapse(200);
+      await settle();
+    }
+    expect(browser.spoken[0]).toContain('take notes');
+    expect(browser.room.attach).toHaveBeenCalledWith(expect.objectContaining({ openingLine: '' }), expect.anything());
+  } finally {
+    await run.leave('operator');
+    await browser.joiner.dispose();
+  }
 });

@@ -6,7 +6,7 @@ import { Calls } from '../../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push } from '../support/live';
 import { NO_FIT_MESSAGE } from '../support/recorded';
-import { callRow, ENDED, FORWARDED, NOW, taken } from '../support/records';
+import { callRow, done, ENDED, FORWARDED, NOW, taken } from '../support/records';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
@@ -23,7 +23,8 @@ const CALLS = [
 ];
 
 function rows() {
-  return within(screen.getByRole('list', { name: 'Calls' })).queryAllByRole('listitem');
+  const list = screen.queryByRole('list', { name: 'Calls' });
+  return list ? within(list).queryAllByRole('listitem') : [];
 }
 
 describe('UI.62 call list', () => {
@@ -43,35 +44,53 @@ describe('UI.62 call list', () => {
       'message_taken',
     ]);
     const first = rows()[0] as HTMLElement;
-    expect(first.querySelector('.badge')?.textContent).toBe('forwarded, reached');
+    expect(first.querySelector('.badge')?.textContent).toBe('Put through to front-desk');
     expect(first.querySelector('.badge')?.classList.contains('ok')).toBe(true);
     expect(first.querySelector('.duration')?.textContent).toBe('01:01');
     expect(rows()[2]?.querySelector('.badge')?.classList.contains('info')).toBe(true);
-    expect(rows()[3]?.querySelector('.badge')?.textContent).toBe('ended (limit reached)');
+    expect(rows()[3]?.querySelector('.badge')?.textContent).toBe('Ended: limit reached');
     expect(rows()[3]?.querySelector('.duration')?.textContent).toBe('05:00');
     expect(calls.find((c) => c.name === 'calls.list')?.input).toEqual({ slug: 'front-desk', limit: 50 });
 
     // The outcome filter narrows the rows, and "today" drops the old call.
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Outcome' }), 'message_taken');
+    await user.click(screen.getByRole('button', { name: /^Message taken / }));
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001', 'c-0005']);
     await user.selectOptions(screen.getByRole('combobox', { name: 'When' }), 'today');
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001']);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Outcome' }), 'all');
+    await user.click(screen.getByRole('button', { name: /^All / }));
     expect(rows().map((row) => row.dataset.call)).toEqual(['c-0002', 'c-0004', 'c-0001', 'c-0003']);
 
     // A call in progress is pinned on top with the accent dot, and opens the live panel.
     push(services, NO_FIT_MESSAGE.slice(0, 3));
-    const pinned = rows()[0] as HTMLElement;
+    const live = screen.getByRole('list', { name: 'Live now' });
+    const pinned = within(live).getByRole('listitem');
+    expect(live.compareDocumentPosition(screen.getByRole('list', { name: 'Calls' })) & 4).toBeTruthy();
     expect(pinned.dataset.live).toBeTruthy();
     expect(pinned.querySelector('.dot')).not.toBeNull();
     expect(pinned.querySelector('.untrusted.inline')).not.toBeNull();
     await user.click(within(pinned).getByRole('link', { name: 'Live call, open the live panel' }));
-    expect(location.history.at(-1)).toBe('/live');
+    expect(location.history.at(-1)).toBe('/live/stub-1');
 
     // A row opens its call.
-    await user.click(within(rows()[1] as HTMLElement).getByRole('link'));
+    await user.click(within(rows()[0] as HTMLElement).getByRole('link'));
     expect(location.history.at(-1)).toBe('/calls/c-0002');
+  });
+
+  it('keeps the filters and the order in the address, and opens with them (PANT-3612)', async () => {
+    const { client } = createFakeClient({ ...defaultHandlers(), 'calls.list': () => ({ calls: CALLS }) });
+    const { location } = renderScreen(<Calls now={() => NOW} />, {
+      services: fakeServices({ client }),
+      path: '/calls?outcome=message_taken&sort=longest',
+    });
+    await waitFor(() => expect(rows().map((row) => row.dataset.call)).toEqual(['c-0005', 'c-0001']));
+    expect(screen.getByRole('status').textContent).toBe('2 of 5 conversations');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^All / }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'When' }), 'week');
+    expect(location.history.at(-1)).toContain('when=week');
+    expect(location.history.at(-1)).not.toContain('outcome');
+    expect(rows()[0]?.dataset.call).toBe('c-0003');
   });
 
   it('load more asks for a longer page', async () => {
@@ -88,5 +107,32 @@ describe('UI.62 call list', () => {
       { slug: 'front-desk', limit: 50 },
       { slug: 'front-desk', limit: 100 },
     ]);
+  });
+
+  it('PANT-3425 leads with who called and what about, as text, and finds a call by either', async () => {
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.list': () =>
+        done(
+          { calls: [callRow(1, ENDED, 5), callRow(2, ENDED, 10)] },
+          {
+            'calls[0].caller_name': { text: '<b>Dana</b>', source: 'party', truncated: false },
+            'calls[0].about': { text: 'Wants a quote for the roof', source: 'summary', truncated: false },
+          },
+        ),
+    });
+    const { container } = renderScreen(<Calls now={() => NOW} />, { services: fakeServices({ client }) });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0]?.querySelector('.call-who')?.textContent).toContain('<b>Dana</b>');
+    expect(rows()[0]?.querySelector('b')).toBeNull();
+    expect(rows()[0]?.querySelector('time')?.textContent).toMatch(/^Today, /);
+    expect(rows()[1]?.querySelector('.call-who')?.textContent).toBe('Unknown caller');
+    // One mark for the list, not one for each row.
+    expect(container.querySelectorAll('.untrusted-mark')).toHaveLength(1);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'ROOF');
+    expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001']);
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), ' zzz');
+    expect(screen.getByText('No call matches.')).toBeTruthy();
   });
 });

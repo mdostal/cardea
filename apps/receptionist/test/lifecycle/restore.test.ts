@@ -1,6 +1,9 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { listLibrary, RECEPTIONIST_CHARACTER_FILE, receptionistCharacterId } from '../../src/character/library.js';
+import { importCharacterFromFolder, readInstalledCharacter } from '../../src/character/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import {
   backupReceptionist,
@@ -118,4 +121,30 @@ it('rejects a mismatched snapshot before publishing, then recovers the sharing p
     await desk.close();
     await recovered.close();
   }
+});
+
+it('carries the worn library character in the backup and adopts it back into the library (PANT-3378)', async () => {
+  const home = scratch('cardea-chr-home-') as HomePath;
+  const { slug } = await seedReceptionist(home, 'desk');
+  const imported = importCharacterFromFolder(home, slug, defaultCharacterDir(), {
+    adapter: 'default',
+    source: 'default',
+  });
+  if (!imported.ok) throw new Error('import failed');
+  const backup = await backupReceptionist(home, { slug, to: scratch('backup-'), via: 'cli' });
+  if (!backup.ok) throw new Error('backup failed');
+  expect(existsSync(join(backup.backupDir, 'character', 'character.yaml'))).toBe(true);
+  expect(existsSync(join(backup.backupDir, RECEPTIONIST_CHARACTER_FILE))).toBe(false);
+
+  const restored = await restoreReceptionist(home, {
+    from: backup.backupDir,
+    asSlug: mustSlug('desk-copy'),
+    via: 'cli',
+    actor: 'operator',
+  });
+  expect(restored.ok).toBe(true);
+  // The identical character is kept once, and the copy's own assistant wears it.
+  expect(listLibrary(home)).toEqual(['default']);
+  expect(receptionistCharacterId(home, 'desk-copy')).toBe('default');
+  expect(readInstalledCharacter(home, 'desk-copy')?.manifest.name).toBe('Doorway');
 });

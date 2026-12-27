@@ -72,7 +72,12 @@ export const imapDescriptor: MessageChannelDescriptor<'channel'> = {
         }),
     );
     stop.signal.addEventListener('abort', () => api.close?.(), { once: true });
-    const { sendHeld: _sendHeld, compose: _compose, ...runner } = runMailbox(scope.storage, s, ctx, stop, api);
+    const {
+      sendHeld: _sendHeld,
+      compose: _compose,
+      toSelf: _toSelf,
+      ...runner
+    } = runMailbox(scope.storage, s, ctx, stop, api);
     return runner;
   },
 };

@@ -21,8 +21,9 @@ describe('UI.88 service worker', () => {
     const urls = [...precache.matchAll(/url:"([^"]+)"/g)].map((match) => match[1] as string);
     expect(urls.length).toBeGreaterThan(0);
 
-    // Every entry is a file of the build, and every file of the build except the worker is an entry.
-    const files = listFiles(dist);
+    // Every entry is a file of the build, and every file of the build is an entry except the worker and the 3D
+    // face's code (PANT-3421), which is of no use without the model, and that is never kept offline.
+    const files = listFiles(dist).filter((file) => !/face-scene-/.test(file));
     const runtime = files.filter((file) => file === 'sw.js' || /^workbox-[\w-]+\.js$/.test(file));
     expect(runtime).toHaveLength(2);
     expect([...urls].sort()).toEqual(files.filter((file) => !runtime.includes(file)).sort());
@@ -40,15 +41,23 @@ describe('UI.88 service worker', () => {
     // No runtime caching strategy, no cache of its own beyond the precache.
     expect(worker).not.toMatch(/NetworkFirst|CacheFirst|StaleWhileRevalidate|NetworkOnly|CacheOnly|ExpirationPlugin/);
     expect(worker).not.toMatch(/caches\.open/);
-    // A new version waits for every old window to close: no claim, and skipWaiting only on request.
+    // A new version takes over at once (PANT-3554) and claims no window it did not already serve.
     expect(worker).not.toMatch(/clientsClaim/);
     expect(worker.match(/skipWaiting\(\)/g)).toHaveLength(1);
-    expect(worker).toMatch(/"SKIP_WAITING"===\w+\.data\.type&&self\.skipWaiting\(\)/);
+    expect(worker).not.toMatch(/SKIP_WAITING/);
 
-    // The one imported script handles a notification click and nothing else.
-    expect([...worker.matchAll(/importScripts\(("[^"]*")\)/g)].map((match) => match[1])).toEqual(['"notify-sw.js"']);
+    // The imported scripts: notifications, and telling the open windows of a new version. Nothing else.
+    expect([...worker.matchAll(/importScripts\(("[^)]*")\)/g)].map((match) => match[1])).toEqual([
+      '"notify-sw.js","update-sw.js"',
+    ]);
+    const update = readFileSync(join(dist, 'update-sw.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    expect(update.match(/addEventListener\('(\w+)'/g)).toEqual(["addEventListener('activate'"]);
+    expect(update).not.toMatch(/fetch|caches|importScripts/);
     const notify = readFileSync(join(dist, 'notify-sw.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    expect(notify.match(/addEventListener\('(\w+)'/g)).toEqual(["addEventListener('notificationclick'"]);
+    expect(notify.match(/addEventListener\('(\w+)'/g)).toEqual([
+      "addEventListener('push'",
+      "addEventListener('notificationclick'",
+    ]);
     expect(notify).not.toMatch(/fetch|caches|importScripts/);
 
     // The bundle registers it from the app's base (`src/app/service-worker.ts`), not a generated

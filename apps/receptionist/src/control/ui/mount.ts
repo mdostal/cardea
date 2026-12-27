@@ -3,14 +3,25 @@
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { SignInView } from '../../adapters/index.js';
+import type { StreamingStt } from '../../contracts/meeting.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
-import type { UiAuditKind } from '../../operations/types.js';
+import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { registerBookingRoute } from './booking-route.js';
+import { registerDeviceRoute } from './device-route.js';
+import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
+import { registerFollowUp } from './follow-up-route.js';
+import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
+import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
+import { phonePage } from './phone-page.js';
+import { registerPhoneRoute } from './phone-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
+import { isThisComputer } from './this-computer.js';
+import { registerVoiceRoute, VOICE_ROUTE, type VoiceRouteDeps } from './voice-route.js';
 
 /** The UI's routes that take no bearer token, each with the reason. */
 export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
@@ -21,12 +32,35 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: SESSION_ROUTE,
     reason:
-      'the pairing exchange: a one-time code from `cardea ui pair` is the credential; same origin, JSON and rate limited',
+      'the pairing exchange: a one-time code from `cardea ui pair` is the credential, or a loopback connection from the account Cardea runs as (PANT-3561); same origin, JSON and rate limited',
+  },
+  {
+    url: VOICE_ROUTE,
+    reason:
+      'the Talk page voice socket: a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only',
+  },
+  {
+    url: DICTATION_ROUTE,
+    reason:
+      'speaking into a text box (PANT-3517): a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only; words come back, sound is never kept',
+  },
+  {
+    url: GOOGLE_RETURN_ROUTE,
+    reason:
+      "Google's consent answer for Gmail and the Google read and booking calendars (PANT-3413, PANT-3414): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
 ];
 
 export interface OperatorUiOptions {
   openSignIn?: (slug: string) => Promise<SignInView>;
+  /** What a signed-in person decides in the browser (D110): approvals, the model's key and adapter keys. */
+  person: {
+    ops: OperationRegistry;
+    services: OperationServices;
+    saveModel: SaveModel;
+    saveKeys: SaveAdapterKeys;
+    fetch?: typeof globalThis.fetch;
+  };
   home: HomePath;
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
@@ -34,6 +68,11 @@ export interface OperatorUiOptions {
   /** Host names allowed beyond `CARDEA_UI_HOSTS`: the stored operator address (D92). */
   extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
+  /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
+  bus?: VoiceRouteDeps['bus'];
+  voice?: VoiceRouteDeps['leg'];
+  /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
+  dictation?: (slug: string) => Promise<StreamingStt | undefined>;
   /** Test seams. */
   dist?: string;
   clock?: () => number;
@@ -53,26 +92,53 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         : { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
     },
     register(app: FastifyInstance) {
+      const policy = {
+        bindHost: opts.bindHost,
+        allowedHosts: allowedHostsFrom(opts.env),
+        ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
+      };
+      registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
+      registerFollowUp(app, { home: opts.home, policy, ...opts.person });
+      registerDeviceRoute(app, {
+        home: opts.home,
+        policy,
+        thisComputer: (request) => isThisComputer(request, opts.env),
+        address: () => phonePage(opts.home, opts.person.services),
+        ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      });
+      registerBookingRoute(app, {
+        home: opts.home,
+        policy,
+        services: opts.person.services,
+        ...(opts.clock === undefined ? {} : { now: opts.clock }),
+      });
+      registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
-      if (opts.openSignIn)
-        registerSignInRoute(
-          app,
-          opts.home,
-          {
-            bindHost: opts.bindHost,
-            allowedHosts: allowedHostsFrom(opts.env),
-            ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
-          },
-          opts.openSignIn,
-        );
+      registerVoiceRoute(app, {
+        ...(opts.bus ? { bus: opts.bus } : {}),
+        policy,
+        readSession: async (presented) => {
+          const session = await readSession(presented);
+          return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        },
+        leg: (slug, how) => opts.voice?.(slug, how),
+      });
+      registerDictationRoute(app, {
+        policy,
+        readSession: async (presented) => {
+          const session = await readSession(presented);
+          return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        },
+        listen: async (slug) => opts.dictation?.(slug),
+      });
+      if (opts.openSignIn) registerSignInRoute(app, opts.home, policy, opts.openSignIn);
       registerSessionRoute(app, {
         home: opts.home,
-        policy: {
-          bindHost: opts.bindHost,
-          allowedHosts: allowedHostsFrom(opts.env),
-          ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
-        },
+        policy,
         audit: opts.audit,
+        thisComputer: (request) => isThisComputer(request, opts.env),
+        receptionists: async () =>
+          (await opts.person.services.listReceptionists(opts.home)).map((one) => String(one.slug)),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });
     },

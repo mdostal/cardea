@@ -1,0 +1,23 @@
+id: s11-browser-demo
+epic: cardea-s11-install-and-launch
+title: 'People who have not installed Cardea can click through the browser set-up in a demo, and watch videos of the real set-up'
+status: done
+proof:
+- apps/receptionist/test/demo/demo-script.test.ts
+- apps/receptionist/test/control/ui/demo.test.ts
+- apps/operator-ui/e2e/demo.spec.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+ticket: PANT-3399
+description: |
+  WHAT. A demo build of the operator UI (`dist-demo`): the real screens on a client that answers in the page, with example calls and messages and the setup wizard replaying replies recorded from the real wizard. No key, marked as a demo on every screen. `cardea demo` serves it on 127.0.0.1; the same files can be hosted as a static page. `npm run videos -w @cardea/operator-ui` records the real browser set-up and the terminal set-up from the current build, for each release.
+  WHY. The operator's setup call of 2026-12-23 failed because the assistant could only dictate the terminal wizard. The browser is the main path for people, and people who have not installed Cardea had no way to see it.
+
+  OUT OF SCOPE. Hosting the static page somewhere public, and attaching the videos to a release: both are release steps (docs/demo.md, docs/updates.md).
+
+  SHARED RULES. The demo holds no secret and sends nothing anywhere; it keeps the operator UI's CSP (D41 is untouched: there is no key to enter). Placeholder data only.
+acceptance_criteria:
+- 'Given the wizard changes, When the demo test runs, Then it fails until the recorded replies are made again from the real wizard. Test: `apps/receptionist/test/demo/demo-script.test.ts`'
+- 'Given `cardea demo`, Then it serves the demo build on 127.0.0.1 with the operator UI CSP, keeps requests inside the build and names the build command when it is missing. Test: `apps/receptionist/test/control/ui/demo.test.ts`'
+- 'Given a visitor in a browser, When they set up a receptionist through every step, try it and open calls and messages, Then the demo stays on its script, says it is a demo, requests no other address and breaks no CSP rule. Test: `apps/operator-ui/e2e/demo.spec.ts` (`npm run ui:e2e:demo -w @cardea/operator-ui`)'

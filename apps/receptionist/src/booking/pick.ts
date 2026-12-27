@@ -59,17 +59,26 @@ export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, not
 
 /**
  * Picks at most one slot per day (in `timeZone`) for the first `maxCount` days that have a free
- * time; fills up from the earliest remaining slots only when there are fewer days.
+ * time, alternating mornings and afternoons where the day has both (PANT-3418): the first offer
+ * prefers a morning, each next one the other half of the day from the one before. Fills up from the
+ * earliest remaining slots only when there are fewer days.
  */
 export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: string, maxCount: number): BookingSlot[] {
-  const picked: BookingSlot[] = [];
-  const seenDays = new Set<string>();
+  const days = new Map<string, BookingSlot[]>();
   for (const slot of eligible) {
-    if (picked.length >= maxCount) break;
     const { dayKey } = localParts(slot.start, timeZone);
-    if (seenDays.has(dayKey)) continue;
-    seenDays.add(dayKey);
-    picked.push(slot);
+    const day = days.get(dayKey);
+    if (day) day.push(slot);
+    else days.set(dayKey, [slot]);
+  }
+  const picked: BookingSlot[] = [];
+  let wantMorning = true;
+  for (const slots of days.values()) {
+    if (picked.length >= maxCount) break;
+    const chosen = slots.find((slot) => localParts(slot.start, timeZone).hour < 12 === wantMorning) ?? slots[0];
+    if (chosen === undefined) continue;
+    picked.push(chosen);
+    wantMorning = localParts(chosen.start, timeZone).hour >= 12;
   }
   if (picked.length < maxCount) {
     const pickedSet = new Set(picked);
@@ -164,10 +173,34 @@ export function pickAskedSlots(
   });
   if (matches.length === 0) return undefined;
 
+  const picked =
+    targetDayKey !== undefined || weekday !== undefined
+      ? spreadInDay(matches, maxCount)
+      : pickSpreadSlots(matches, timeZone, maxCount);
+  // Nothing changes when these are the times already offered. Offers that do not fit the ask are dropped, also
+  // when the times that fit were offered among them (PANT-3423: "Wednesday" hears only Wednesday times).
   const currentStarts = new Set(currentSlots.map((s) => s.start));
-  if (!matches.some((m) => !currentStarts.has(m.start))) return undefined;
+  if (picked.length === currentStarts.size && picked.every((s) => currentStarts.has(s.start))) return undefined;
+  return picked;
+}
 
-  return targetDayKey !== undefined || weekday !== undefined
-    ? matches.slice(0, maxCount)
-    : pickSpreadSlots(matches, timeZone, maxCount);
+/** Times in one day at least this far apart, so two choices are a real choice ("12:00 or 2:00 PM"). */
+const APART_MS = 2 * 3_600_000;
+
+/**
+ * Up to `maxCount` of one day's free times (PANT-3423): the earliest, then each next one at least two hours
+ * after the one before, filled up from the latest remaining when the day is shorter than that.
+ */
+function spreadInDay(matches: readonly BookingSlot[], maxCount: number): BookingSlot[] {
+  const picked: BookingSlot[] = [];
+  for (const slot of matches) {
+    if (picked.length >= maxCount) break;
+    const last = picked.at(-1);
+    if (last === undefined || Date.parse(slot.start) - Date.parse(last.start) >= APART_MS) picked.push(slot);
+  }
+  for (const slot of [...matches].reverse()) {
+    if (picked.length >= maxCount) break;
+    if (!picked.includes(slot)) picked.push(slot);
+  }
+  return picked.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }

@@ -2,8 +2,9 @@
 // that address and a QR code of the address only. The phone opens the address and the operator types
 // the code on its sign-in screen; the code is printed as text and is never in the QR payload.
 import { describe, expect, it } from 'vitest';
+import { phoneAddress } from '../../src/control/ui/phone-page.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { addressQr, phoneAddress } from '../../src/operations/interactive/ui-pair.js';
+import { addressQr } from '../../src/operations/interactive/ui-pair.js';
 import { OPERATOR_PROVIDER_KEY, OPERATOR_URL_KEY } from '../../src/operator-address/port.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { initialised, pair } from '../control/ui/support.js';

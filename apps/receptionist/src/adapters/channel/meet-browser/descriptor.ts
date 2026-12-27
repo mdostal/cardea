@@ -30,7 +30,14 @@ import {
   openExtensionChrome,
   signInSteps,
 } from './extension/chrome.js';
-import { type GoogleMeetLiveKit, type GoogleMeetRoomSound, googleMeet, type MeetBrowser } from './google-meet.js';
+import {
+  type GoogleMeetCameraCopy,
+  type GoogleMeetLiveKit,
+  type GoogleMeetRoomSound,
+  type GoogleMeetVoiceCopy,
+  googleMeet,
+  type MeetBrowser,
+} from './google-meet.js';
 import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,
@@ -74,6 +81,13 @@ export interface MeetBrowserOptions {
   camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
+  /**
+   * Optional hook that takes the operator's copy of the meeting camera, in memory (s20-camera-mirror), and
+   * the room picture too when the receptionist's `meetings.room_picture` is `ask` (s20-room-picture).
+   */
+  cameraCopy?: (scope: Scope) => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
+  /** Optional hook that takes the operator's copy of the character's voice, in memory (s20-voice-listen). */
+  voiceCopy?: (scope: Scope) => GoogleMeetVoiceCopy | undefined;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
   roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
   /**
@@ -363,6 +377,8 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             ...(opts.subscribeCharacterState === undefined
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+            ...(opts.cameraCopy === undefined ? {} : { openCameraCopy: () => opts.cameraCopy?.(scope) }),
+            ...(opts.voiceCopy === undefined ? {} : { openVoiceCopy: () => opts.voiceCopy?.(scope) }),
           },
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),

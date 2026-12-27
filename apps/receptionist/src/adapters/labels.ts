@@ -48,8 +48,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'A model hosted by Anthropic. You need an Anthropic key; setup asks for it.',
   },
   'llm.openai-compatible': {
-    label: 'A model on your own computer or server',
-    about: 'For example Ollama. Nothing leaves your machines, but a slow computer makes callers wait.',
+    label: 'A model on your own computer',
+    about:
+      'For people who already run one, for example with Ollama. Nothing leaves your machines, but a slow computer makes callers wait.',
   },
   'embeddings.google': {
     label: 'Google',
@@ -65,12 +66,32 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'stt.deepgram': {
     label: 'Deepgram listening',
-    about: 'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key.',
+    about:
+      'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key. Good at quick, accurate listening on phone audio.',
   },
   'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
+  'tts.xai': { label: 'xAI voice', about: 'Speaks the replies with an xAI voice such as Ara, using your xAI key.' },
   'tts.google': {
     label: 'Google Gemini voice',
     about: 'Speaks the replies with a Google voice, using your Google key.',
+  },
+  'tts.elevenlabs': {
+    label: 'ElevenLabs voice',
+    about:
+      'Speaks the replies with an ElevenLabs voice of your account, cloned ones included, using your ElevenLabs key.',
+  },
+  'tts.deepgram': {
+    label: 'Deepgram voice',
+    about: 'Speaks the replies with a Deepgram Aura voice, using the same key as Deepgram listening.',
+  },
+  'tts.cartesia': {
+    label: 'Cartesia voice',
+    about: 'Speaks the replies with a Cartesia voice of your account, cloned ones included, using your Cartesia key.',
+  },
+  'tts.openai-compatible': {
+    label: 'A speech server of your own',
+    about:
+      'Speaks the replies with any server that speaks the OpenAI audio API, for example Speaches on this computer.',
   },
   'numbers.twilio': {
     label: 'Twilio',
@@ -130,6 +151,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Gemini Live listens and speaks on a Plivo line',
     about: 'Google hears the callers. Cardea checks every word before the caller hears it.',
   },
+  'voice_runtime.xai_live': {
+    label: 'xAI listens and speaks on a Plivo line',
+    about: 'xAI hears the callers. Cardea checks every word before the caller hears it.',
+  },
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
@@ -171,6 +196,22 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Rolodex',
     about:
       'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+  },
+  'crm.none': {
+    label: 'No CRM',
+    about: 'Rates bookings and mail threads from Cardea’s own signals only.',
+  },
+  'crm.gigradar': {
+    label: 'GigRadar',
+    about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
+  },
+  'lookup.homepage': {
+    label: 'Company homepage',
+    about: 'On your press, quotes the homepage of a company named in a meeting. Only the site name leaves Cardea.',
+  },
+  'lookup.none': {
+    label: 'No look-ups',
+    about: 'The call screen looks nothing up.',
   },
   'calendar.ics-feed': {
     label: 'Private calendar link',
@@ -218,6 +259,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
   'host.hetzner': { label: 'Hetzner', about: 'Rent a cloud server after approval at the terminal.' },
   'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
+  'host.vultr': {
+    label: 'Vultr',
+    about: 'A Vultr cloud server billed by the hour, up to its monthly price, after your approval.',
+  },
+  'host.digitalocean': {
+    label: 'DigitalOcean',
+    about: 'A DigitalOcean Droplet billed by the hour, up to its monthly price, after your approval.',
+  },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -230,8 +279,53 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Encrypted off-site backups',
     about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
   },
-  'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
-  'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
+  'character.local': { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
+  'character.flayr': { label: 'Flayr', about: 'A face you made in Flayr, copied from your Flayr account.' },
+});
+
+/** What a connection is called on the Settings screen, and what it is for, in the order they matter to an operator. */
+export interface ConnectionWords {
+  readonly label: string;
+  readonly about: string;
+  /**
+   * Shown first; the others are one step further, under "More connections". What sets Cardea apart (its memory, where
+   * it runs) is never only there (PANT-3534).
+   */
+  readonly main?: boolean;
+}
+
+/** Every capability by its id, as a connection an operator sets up (PANT-3424). */
+export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Object.freeze({
+  channel: {
+    label: 'Phone line and messages',
+    about: 'Where people reach it: a phone number, email or chat.',
+    main: true,
+  },
+  booking: { label: 'Booking calendar', about: 'Offers your free times and books meetings.', main: true },
+  calendar: {
+    label: 'Meeting invitations',
+    about: 'Reads the invitations it is sent, so it can join meetings.',
+    main: true,
+  },
+  llm: { label: 'AI model', about: 'What it thinks and answers with.', main: true },
+  tts: { label: 'Voice', about: 'How it sounds.', main: true },
+  character: { label: 'Face', about: 'How it looks on a meeting camera and in the app.', main: true },
+  email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
+  contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
+  notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
+  numbers: { label: 'Phone number provider', about: 'Where new numbers are bought and looked after.' },
+  stt: { label: 'Listening', about: 'Turns what people say into text.' },
+  voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },
+  translation: { label: 'Translation', about: 'Shows a conversation in your language.' },
+  room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
+  memory: { label: 'Memory', about: 'What it remembers about people.', main: true },
+  embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
+  lookup: { label: 'Look-ups', about: 'Reads the homepage of a company named in a meeting, when you ask.' },
+  crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
+  outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
+  storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
+  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
+  secrets: { label: 'Key store', about: 'Where your keys are kept.' },
 });
 
 /** "No adapter": the piece is left out. */
@@ -265,21 +359,25 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     'internal-call-centre': {
       label: 'Answer for a team',
-      about: 'Answers for a team from its own records; setup then asks which memory to use.',
+      about: 'Answers from the records your team already keeps.',
+    },
+    'cautious-screener': {
+      label: 'Screen suspected scams',
+      about: 'Takes what the desk suspects, asks one careful question and waits for your own check.',
     },
   },
   'where.place': {
     'this-machine': {
       label: 'This machine',
-      about: 'Runs here, as now. It can start by itself when the machine does.',
+      about: 'It runs here, as now.',
     },
     'rent-server': {
       label: 'Rent a server for me',
-      about: 'Compare a monthly price and approve a new server at the terminal.',
+      about: 'You see the monthly price first, and approve it at the terminal.',
     },
     'own-server': {
       label: 'A server of yours',
-      about: 'A server you already log in to from here. You approve the move at the terminal first.',
+      about: 'One you already log in to from here. You approve the move at the terminal.',
     },
   },
   'where.region': {
@@ -303,8 +401,8 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'where.models': {
     hosted: {
-      label: 'Online, from a model provider (recommended)',
-      about: 'Fast enough for calls. You need a key from the provider; each call costs a little.',
+      label: 'Online, from an AI company (recommended)',
+      about: 'Fast enough for calls. You need a key from the company. Each call costs a little.',
     },
     local: {
       label: 'On your own computer or server',
@@ -387,20 +485,25 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
   },
+  'answers.sources': {
+    faq: { label: 'Questions and answers', about: 'What people often ask, such as your opening hours.' },
+    offer: { label: 'What you offer', about: 'Your services and products, as you wrote them.' },
+    info: { label: 'General information', about: 'Anything else you made public, such as your address.' },
+  },
   'room_sound.choice': {
-    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    none: { label: 'No sound', about: 'The background stays silent.' },
     home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
     coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
     traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
     music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
     office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
     call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
-    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
+    random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {
-    none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
-    default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
-    folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
+    none: { label: 'No face', about: 'No picture. You can add one later.' },
+    default: { label: 'Cardea’s plain face', about: 'The simple face that comes with Cardea.' },
+    folder: { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   },
   stack: {
     recommended: { label: 'The recommended set' },
@@ -500,7 +603,14 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     custom: { label: 'Your own memory program', about: 'Give the command that starts it next.' },
   },
-  'voice_runtime.livekit.stt_provider': { openai: { label: 'OpenAI', about: 'Uses your OpenAI key.' } },
+  // Each choice says where the audio goes (PANT-3460).
+  'voice_runtime.livekit.stt_provider': {
+    openai: { label: 'OpenAI', about: 'OpenAI receives the audio. Uses your OpenAI key.' },
+    'openai-compatible': {
+      label: 'Your own speech server',
+      about: 'The audio stays on your own computer or server.',
+    },
+  },
 });
 
 /** The answer that opens a free-text model name, as a model choice shows it. */

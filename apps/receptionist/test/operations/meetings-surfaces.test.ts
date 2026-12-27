@@ -26,6 +26,8 @@ const PLAN = [
   ['meetings.decline', 'confirmed', 'write', false, ONE],
   ['meetings.join', 'confirmed', 'write', true, JOIN],
   ['meetings.admit', 'confirmed', 'write', false, { ...ONE, name: 'Guest' }],
+  ['meetings.tool', 'confirmed', 'write', true, { ...ONE, action: 'end_for_all' }],
+  ['meetings.here', 'plain', 'write', true, ONE],
   ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
@@ -43,7 +45,27 @@ const PLAN = [
   // Networking mode (PANT-2766).
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
-  ['meetings.intro.decline', 'plain', 'write', false, ONE],
+  ['meetings.intro.decline', 'plain', 'write', true, ONE],
+  // Cover for me (s19): a meeting's own cover; cover for the role is the protected setting.
+  ['meetings.cover', 'plain', 'write', true, { ...ONE, mode: 'notes' }],
+  ['meetings.cover.status', 'read', 'read', true, ONE],
+  // Cover for me, ask first (s19-ask-first): the operator's answer, and late or wait ahead of time.
+  ['meetings.cover.reply', 'plain', 'write', true, { ...ONE, answer: 'start_now' }],
+  ['meetings.cover.say', 'plain', 'write', true, { ...ONE, say: 'late' }],
+  // The internal assistant sitting in (s18-sit-in): switching it on is confirmed, off is not.
+  ['meetings.companion', 'confirmed', 'write', true, { ...ONE, companion: 'on' }],
+  ['meetings.companion.status', 'read', 'read', true, ONE],
+  // Where its private notes go (s18-private-notes): setting and verifying wait for a person at the terminal (D41).
+  ['meetings.companion.slack.set', 'approval_required', 'admin', true, { slug: 'studio', destination: 'U0OPERATOR1' }],
+  ['meetings.companion.slack.verify', 'approval_required', 'admin', true, { slug: 'studio' }],
+  ['meetings.companion.slack.status', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.companion.slack.clear', 'confirmed', 'write', true, { slug: 'studio' }],
+  // The operator's private replies (s18-operator-replies): asking the room and saying a line are not MCP tools.
+  ['meetings.companion.reply', 'plain', 'write', true, { ...ONE, reply: 'stay_quiet' }],
+  ['meetings.companion.reply.ask', 'plain', 'write', false, { ...ONE, topic: 'pricing' }],
+  ['meetings.companion.reply.say', 'plain', 'write', false, { ...ONE, line: 'One moment, please.' }],
+  // The yes to a room line (s18-speak-up): the operator's word, never an AI client's.
+  ['meetings.companion.room_line.approve', 'plain', 'write', false, { ...ONE, line_id: 'r1' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -67,6 +89,10 @@ const PLAN = [
   ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
+  // The assistant a meeting names (PANT-3337).
+  ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
+  // One meeting's research override (PANT-3342): raising it waits for a person.
+  ['meetings.research', 'conditional', 'admin', true, { slug: 'studio', id: 'meeting-1', depth: 'deep' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {
@@ -106,6 +132,9 @@ describe('meetings operations (J3.38)', () => {
         'meetings.joiners.status',
         'meetings.test_calls',
         'meetings.chat.list',
+        'meetings.cover.status',
+        'meetings.companion.status',
+        'meetings.companion.slack.status',
         'meetings.capture.status',
         'meetings.fallback.status',
       ]);
@@ -120,7 +149,9 @@ describe('meetings operations (J3.38)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
-        'meetings.intro.decline',
+        'meetings.companion.reply.ask',
+        'meetings.companion.reply.say',
+        'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

@@ -81,6 +81,12 @@ export interface DialOperatorInput {
   timeoutSeconds: number;
   /** Fixed words for whoever is on the line already, before the operator's phone rings. */
   before?: string;
+  /**
+   * The inside assistant listening (s18-phone-sit-in): a real-time transcription of both tracks started on the
+   * caller's call after `before` and before the dial, its events posted to `url`. Only on a carrier whose listening
+   * proof passed. https://www.twilio.com/docs/voice/twiml/transcription (checked 2026-12-26).
+   */
+  transcription?: { url: string };
 }
 
 /**
@@ -90,6 +96,9 @@ export interface DialOperatorInput {
 export function dialOperator(input: DialOperatorInput): string {
   const response = new VoiceResponse();
   if (input.before !== undefined) response.say(input.before);
+  if (input.transcription !== undefined) {
+    response.start().transcription({ statusCallbackUrl: input.transcription.url, track: 'both_tracks' });
+  }
   const dial = response.dial({
     answerOnBridge: true,
     action: input.resultUrl,
@@ -117,6 +126,17 @@ export function whisperPrompt(input: WhisperPromptInput): string {
     .gather({ numDigits: 1, action: input.actionUrl, method: 'POST', timeout: input.timeoutSeconds, input: ['dtmf'] })
     .say(input.line);
   response.hangup();
+  return response.toString();
+}
+
+/**
+ * `<Redirect>` to another receptionist's voice route on the same install (S13.20): the carrier posts
+ * the same call there, signed again, and that route screens it as its own new call.
+ * https://www.twilio.com/docs/voice/twiml/redirect (checked 2026-12-23).
+ */
+export function redirectTo(url: string): string {
+  const response = new VoiceResponse();
+  response.redirect({ method: 'POST' }, url);
   return response.toString();
 }
 

@@ -1,58 +1,70 @@
-// The frame around every screen. Narrow (360 to 420 px, the design width): one column, the bottom
-// navigation: the screens where the daily flows start, and More for the rest (PANT-2739). From 900 px: two
-// panes, every screen in the navigation on the left and the screen on the right.
-// The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
+// The frame around every screen. The menu has eight entries (PANT-3419, PANT-3521): Home, Talk, Conversations, Calendar,
+// Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
+// Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
+// More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
+// The top bar holds the mark, the business and its receptionists (`Switcher`), the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { type ComponentType, useEffect, useRef, useState } from 'react';
-import { Link, Redirect, Route, Switch, useLocation, useRoute, useRouter } from 'wouter';
-import type { ReceptionistSummary } from '../api/operations';
+import { useEffect, useRef, useState } from 'react';
+import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
+import { PageIcon } from '../components/EmptyState';
+import { MenuIcon, SearchIcon } from '../components/icons';
 import { Mark } from '../components/Mark';
-import { StatusLine } from '../components/StatusLine';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
-import { SETUP_PATH } from '../screens/Settings';
+import { START_PATH, Start } from '../setup/Start';
+import { ConversationTabs } from './ConversationTabs';
+import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
+import { useRise } from './motion';
+import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
-import { HOME, routes } from './routes';
-import { useSelection, useServices } from './services';
+import { RestartNotice } from './RestartNotice';
+import { useReceptionists } from './receptionists';
+import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
+import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
+import { Switcher } from './Switcher';
+import { useServices } from './services';
+import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
+import { useDocumentTitle } from './useDocumentTitle';
+import { useKeptFocus } from './useKeptFocus';
+import { useMenu } from './useMenu';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
 
 /** On a phone: the bottom bar, and what More opens. */
-const bar = routes.filter((route) => route.bar);
-const more = routes.filter((route) => !route.bar);
+const bar = sections.filter((section) => section.bar);
+const more = sections.filter((section) => !section.bar);
 
-/** The messages link carries the unread count. */
+/** The entry holding Messages carries the unread count. */
 const BADGED = '/messages';
 
-function NavItem({
-  path,
-  pattern,
-  label,
-  badge: Badge,
-}: {
-  path: string;
-  pattern?: string;
-  label: string;
-  badge?: ComponentType;
-}) {
-  const [active] = useRoute(pattern ?? path);
+function useActiveSection(): Section | undefined {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  return sections.find((section) => sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]));
+}
+
+function NavItem({ section, active }: { section: Section; active: boolean }) {
+  const { path, label, icon, badge: Badge } = section;
   const { count } = useUnread();
-  const badge = path === BADGED && count ? count : null;
+  const badge = section.screens.some((screen) => screen.path === BADGED) && count ? count : null;
+  // The count pops once each time it goes up (PANT-3618); the new key replays the pop.
+  const rises = useRise(badge ?? 0, count !== null);
   return (
     <li>
       <Link href={path} aria-current={active ? 'page' : undefined}>
-        {label}
+        <MenuIcon name={icon} />
+        <span>{label}</span>
         {Badge ? <Badge /> : null}
         {badge ? (
-          <span className="badge nav-badge" data-unread={badge}>
+          <span key={rises} className={rises ? 'badge nav-badge pop' : 'badge nav-badge'} data-unread={badge}>
             <span aria-hidden="true">{badge}</span>
             <span className="sr-only">, {badge} unread</span>
           </span>
@@ -62,60 +74,43 @@ function NavItem({
   );
 }
 
-function Switcher() {
-  const { client } = useServices();
-  const { slug, select } = useSelection();
-  const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [location, navigate] = useLocation();
-  // A new install has no receptionist yet (PANT-3320): Live sends the operator to the setup wizard once,
-  // and the list is read again on every move until the wizard has created the first one.
-  const none = list?.length === 0;
-  const reread = none ? location : null;
-  const sentToSetup = useRef(false);
+/** The open screen's own name, for the browser tab. */
+function useScreenLabel(section: Section | undefined): string | undefined {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  const screen = section?.screens.find((one) => matchRoute(parser, one.pattern ?? one.path, location)[0]);
+  if (screen) return screen.label;
+  if (location.startsWith(START_PATH)) return 'Set up';
+  if (location === DEVICES_PATH) return 'Devices';
+  return location === INSTALL_PATH ? 'Install the app' : undefined;
+}
 
-  useEffect(() => {
-    if (!none || location !== HOME || sentToSetup.current) return;
-    sentToSetup.current = true;
-    navigate(SETUP_PATH, { replace: true });
-  }, [none, location, navigate]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reread` changes only to read the list again.
-  useEffect(() => {
-    let live = true;
-    client.call('receptionist.list', {}).then(
-      (result) => {
-        if (!live || result.kind !== 'done') return;
-        setList(result.data.receptionists);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client, reread]);
-
-  useEffect(() => {
-    const first = list?.[0];
-    if (!first || list.some((r) => r.slug === slug)) return;
-    // A booking notice opens #<receptionist>/<request>. Only select a receptionist this session can see.
-    const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
-    select(list.find((r) => r.slug === linked)?.slug ?? first.slug);
-  }, [list, slug, select]);
-
-  if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
-  if (!list || list.length === 0) return null;
+/** The screens of the open entry, as tabs, when it has more than one. */
+function SectionTabs({ section }: { section: Section | undefined }) {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  const { count } = useUnread();
+  if (!section || section.screens.length < 2) return null;
+  if (section.path === '/calls') return <ConversationTabs section={section} location={location} />;
+  // A page inside Settings has its own way back; the tabs would only stand between it and its title.
+  if (section.path === '/settings' && /^\/settings\/./.test(location)) return null;
   return (
-    <label>
-      <span className="small muted">Receptionist </span>
-      <select className="field" value={slug ?? ''} onChange={(event) => select(event.target.value)}>
-        {list.map((r) => (
-          <option key={r.slug} value={r.slug}>
-            {r.slug}
-          </option>
-        ))}
-      </select>
-    </label>
+    <nav aria-label={`${section.label} screens`} className="section-tabs">
+      <ul>
+        {section.screens.map((screen) => {
+          const [active] = matchRoute(parser, screen.pattern ?? screen.path, location);
+          const unread = screen.path === BADGED && count ? count : null;
+          return (
+            <li key={screen.path}>
+              <Link href={screen.path} aria-current={active ? 'page' : undefined}>
+                {screen.label}
+                {unread ? <span className="sr-only">, {unread} unread</span> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -134,20 +129,95 @@ function SignOutButton() {
   );
 }
 
+function ThemeChoice() {
+  const [theme, setTheme] = useState<Theme>(savedTheme);
+  return (
+    <label className="theme-choice">
+      Colours
+      <select
+        className="field"
+        value={theme}
+        onChange={(event) => {
+          const next = event.target.value as Theme;
+          setTheme(next);
+          chooseTheme(next);
+        }}
+      >
+        <option value="device">As the device</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  );
+}
+
+/** What is used less, one tap away: the live view in its own window, the app, the devices and signing out. */
+function AccountMenu({ onPopOut, onShortcuts }: { onPopOut: (() => void) | null; onShortcuts: (() => void) | null }) {
+  const menu = useMenu();
+  return (
+    <details className="account" ref={menu}>
+      <summary>Menu</summary>
+      <div className="account-menu">
+        {onPopOut ? (
+          <Button variant="secondary" onClick={onPopOut}>
+            Pop out the live view
+          </Button>
+        ) : null}
+        <Link href={INSTALL_PATH}>Install the app</Link>
+        <Link href={DEVICES_PATH}>Devices</Link>
+        {onShortcuts ? (
+          <Button variant="secondary" onClick={onShortcuts}>
+            Keyboard shortcuts
+          </Button>
+        ) : null}
+        <ThemeChoice />
+        <SignOutButton />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * After a move to another page the focus goes to its title, so a screen reader says where one is and the next Tab
+ * starts there. Not on the first page, and not where the new page already put the focus in a box of its own.
+ */
+function useArrival() {
+  const [location] = useLocation();
+  const last = useRef(location);
+  useEffect(() => {
+    if (last.current === location) return;
+    last.current = location;
+    const main = document.getElementById('main');
+    const at = document.activeElement;
+    if (!main || (at instanceof HTMLElement && at.matches('input, textarea, select') && main.contains(at))) return;
+    const title = main.querySelector<HTMLElement>(location.startsWith(START_PATH) ? 'h2, h1' : 'h1') ?? main;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [location]);
+}
+
 function popOut(base: string) {
-  window.open(`${base}${HOME}`, POPOUT_NAME, POPOUT_FEATURES);
+  window.open(`${base}${LIVE_PATH}`, POPOUT_NAME, POPOUT_FEATURES);
 }
 
 export function Shell() {
   const { base } = useRouter();
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
+  const open = useActiveSection();
+  useDocumentTitle(useScreenLabel(open));
+  useArrival();
+  useKeptFocus();
+  // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
+  const [location] = useLocation();
+  const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
+  const someone = (useReceptionists().list?.length ?? 0) > 0;
 
   const nav = (
     <nav aria-label="Main">
       <ul className="nav">
-        {(wide ? routes : bar).map((route) => (
-          <NavItem key={route.path} path={route.path} pattern={route.pattern} label={route.label} badge={route.badge} />
+        {(wide ? sections : bar).map((section) => (
+          <NavItem key={section.path} section={section} active={section === open} />
         ))}
         {wide ? null : <MoreItem items={more} />}
       </ul>
@@ -155,59 +225,108 @@ export function Shell() {
   );
 
   const main = (
-    <main className="shell-main">
-      <CallAlerts />
-      <PendingNotice />
-      {/* The dashboard: install guidance above the live panel until Cardea is installed or put away. */}
+    <main className="shell-main" id="main" tabIndex={-1}>
+      <div className="shell-notices">
+        <NewVersion />
+        <RestartNotice />
+        <CallAlerts />
+        <PendingNotice />
+      </div>
+      <SectionTabs section={open} />
+      <PageIcon.Provider value={open?.icon}>
+        <Switch>
+          {routes.map(({ path, pattern, screen }) => (
+            <Route key={path} path={pattern ?? path}>
+              {screen}
+            </Route>
+          ))}
+          <Route path={`${START_PATH}/:page?`}>
+            <Start />
+          </Route>
+          <Route path={INSTALL_PATH}>
+            <InstallHint />
+          </Route>
+          <Route path={DEVICES_PATH}>
+            <Devices />
+          </Route>
+          <Route path={OLD_CHARACTER_PATH}>
+            <Redirect to="/characters" replace />
+          </Route>
+          <Route>
+            <Redirect to={HOME} replace />
+          </Route>
+        </Switch>
+      </PageIcon.Provider>
+      {/* Install guidance under Home, until Cardea is installed or put away. */}
       <Route path={HOME}>
         <InstallCard />
       </Route>
-      <Switch>
-        {routes.map(({ path, pattern, screen }) => (
-          <Route key={path} path={pattern ?? path}>
-            {screen}
-          </Route>
-        ))}
-        <Route path={INSTALL_PATH}>
-          <InstallHint />
-        </Route>
-        <Route path={DEVICES_PATH}>
-          <Devices />
-        </Route>
-        <Route>
-          <Redirect to={HOME} replace />
-        </Route>
-      </Switch>
     </main>
   );
 
   return (
-    <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
+    <div
+      className={['shell', wide ? 'wide' : null, settingUp ? 'setting-up' : null].filter(Boolean).join(' ')}
+      data-layout={wide ? 'two-pane' : 'one-column'}
+    >
+      <a className="skip-link" href="#main">
+        Skip to the page
+      </a>
       <header className="shell-top">
         <span className="brand">
           <Mark />
-          Cardea
+          <span className="brand-word">Cardea</span>
         </span>
         <Switcher />
-        <div className="shell-actions">
-          <Link href={INSTALL_PATH} className="small">
-            Install
+        {settingUp || !wide ? null : (
+          <button
+            type="button"
+            className="go-to-open"
+            aria-label="Find a page"
+            aria-haspopup="dialog"
+            onClick={() => window.dispatchEvent(new Event(SHOW_GO_TO))}
+          >
+            <SearchIcon />
+            <span>Find a page</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        )}
+        {settingUp && someone ? (
+          <Link href={HOME} className="btn btn-quiet">
+            Leave setup
           </Link>
-          <Link href={DEVICES_PATH} className="small">
-            Devices
-          </Link>
-          {poppedOut ? null : (
-            <Button variant="secondary" onClick={() => popOut(base)}>
-              Pop out
-            </Button>
-          )}
-          <SignOutButton />
-        </div>
+        ) : null}
+        <AccountMenu
+          onPopOut={poppedOut ? null : () => popOut(base)}
+          onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
+        />
       </header>
       {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
-      {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+      {wide && !settingUp ? (
+        <aside aria-label="Navigation pane">
+          {nav}
+          <button
+            type="button"
+            className="nav-keys small"
+            aria-haspopup="dialog"
+            onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
+          >
+            <span>
+              <kbd>J</kbd> <kbd>K</kbd> next, previous
+            </span>
+            <span>
+              <kbd>/</kbd> search
+            </span>
+            <span>
+              <kbd>?</kbd> all shortcuts
+            </span>
+          </button>
+        </aside>
+      ) : null}
       {main}
-      {wide ? null : nav}
+      {wide || settingUp ? null : nav}
+      <Shortcuts />
+      <GoTo />
     </div>
   );
 }

@@ -53,9 +53,41 @@ const SHORT_WORDS = 3;
 /** A piece of a sentence this short, starting as one, is a fragment even as an answer. */
 const PIECE_WORDS = 4;
 
+/**
+ * The closed list of words that say a requested step is done (S21, plan 9.2). After a request they are an answer,
+ * never a fragment: "Restarted." after "Restart Cardea and tell me when it is back".
+ */
+export const DONE_WORDS: ReadonlySet<string> = new Set([
+  'done',
+  'ok',
+  'okay',
+  'restarted',
+  'finished',
+  'its on',
+  'it is on',
+  'yes',
+  'next',
+]);
+
+/** True when every part of what was said, fillers aside, is a done word: "Done.", "Okay, restarted." */
+export function saysDone(text: string): boolean {
+  const parts = clauses(text)
+    .map((part) =>
+      part
+        .split(' ')
+        .filter((word) => !FILLERS.has(word))
+        .join(' '),
+    )
+    .filter((part) => part !== '');
+  return parts.length > 0 && parts.every((part) => DONE_WORDS.has(part));
+}
+
 export interface FragmentContext {
   receptionistName: string;
-  /** What the receptionist asked and is still waiting for an answer to; undefined when it waits for nothing. */
+  /**
+   * What the receptionist asked, or asked somebody to do, and is still waiting for an answer to; undefined when it
+   * waits for nothing.
+   */
   asked: string | undefined;
 }
 
@@ -75,6 +107,7 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
   if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
+  if (asked !== undefined && saysDone(text)) return false;
   if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
     // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
     const question = new Set(plain(asked ?? '').split(' '));
@@ -209,3 +242,77 @@ export const deniesName = (text: string): boolean => DENIES.test(plain(text));
 /** A sentence that asks for something, with a question mark or without one ("Please tell me your name."). */
 export const asks = (sentence: string): boolean =>
   isQuestion(sentence) || /\b(?:tell me|may i|could you|can you|please|let me know)\b/.test(plain(sentence));
+
+const GREETING =
+  /^(?:hello|hi|hey|hiya|greetings|good (?:morning|afternoon|evening|day))(?: there| again| everyone| all)?\b/;
+/** A generic first question, said by somebody who has not been told anything yet. */
+const OPENER =
+  /^(?:(?:so|and|now) )?(?:how (?:can|may|could) i (?:help|assist)(?: you)?(?: today)?|what can i (?:do for|help) you(?: with)?(?: today)?|how can i be of (?:help|assistance)(?: today)?)$/;
+
+/**
+ * True when a sentence of a reply introduces the receptionist again (PANT-3314): a greeting ("Hello!"), saying
+ * who it is ("This is Ava, an AI assistant ...") or a first question ("How can I help you today?"). Its opening
+ * line did all of that already, so in the middle of a conversation it is a restart.
+ */
+/** True when words open with a greeting: "Hi, this is Riley", "Good morning, who is this?". */
+export const greets = (text: string): boolean => GREETING.test(plain(text));
+
+/** True for a short greeting on its own: "Hello!", "Good morning." */
+export function greetsOnly(sentence: string): boolean {
+  const said = plain(sentence);
+  return GREETING.test(said) && said.split(' ').filter(Boolean).length <= 4;
+}
+
+export function reintroduces(sentence: string, receptionistName: string): boolean {
+  const said = plain(sentence);
+  if (greetsOnly(sentence)) return true;
+  if (OPENER.test(said)) return true;
+  const name = plain(receptionistName);
+  if (name === '') return false;
+  return new RegExp(`^(?:(?:hello|hi|hey) )?(?:this is|i am|im|my name is|it is|its) ${name}\\b`).test(said);
+}
+
+/** A question that offers a reason for being there: "Do you need help with software?", "Is this about a job?". */
+const PROBES_WANT =
+  /^(?:(?:so|and|ok|okay|great|then) )*(?:(?:do|does|did) (?:you|they|he|she|your \w+) (?:need|want|require|have a need)|(?:are|is|were) (?:you|they|he|she) (?:looking for|interested in|after|in need of|hoping for|seeking)|would (?:you|they) like (?:help|support|assistance|some help|us|me)|(?:can|could|may) (?:i|we) help you with|(?:is|was) (?:this|it|that) (?:about|regarding|for)|are you (?:calling|here) (?:about|for|regarding))\b/;
+
+/** True when a sentence of a reply asks whether somebody wants one of the things it could help with. */
+export const probesWant = (sentence: string): boolean => isQuestion(sentence) && PROBES_WANT.test(plain(sentence));
+
+const STATES_WANT =
+  /\b(?:(?:i|we|they|he|she)(?: were| was| are| am| had| really| just)? (?:hope|hoped|hoping|want|wanted|wanting|need|needed|would like|d like|wish|wished|came to|are looking for|were looking for|was looking for|am looking for|looking for)|(?:the )?reason (?:is|was|for)|(?:im|i am|we are|were) (?:here|calling) (?:about|to|for|regarding)|(?:its|it is|this is) about)\b/;
+
+/**
+ * True when somebody said what they are there for (PANT-3314): "we hoped he would send us some work". A question
+ * that offers them a reason after that is not asked: the purpose in the settings is not a checklist.
+ */
+export const statesWant = (text: string): boolean => STATES_WANT.test(plain(text));
+
+const NOTED =
+  /\b(?:(?:i|we)(?: have| ve|ve)? (?:noted|made a note|taken (?:a )?note|got (?:that|those|it|your \w+) (?:noted|down))|noted (?:your|that|those|it|the)|(?:i|ive|i have) (?:written|put) (?:that|it|those) down)\b/;
+
+/** True when a sentence of a reply says that something was noted: worth saying once per new fact (PANT-3314). */
+export const saysNoted = (sentence: string): boolean => NOTED.test(plain(sentence));
+
+const LEAVING_NOW =
+  /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
+
+/** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold (PANT-3314). */
+export const saysLeaving = (sentence: string): boolean => LEAVING_NOW.test(plain(sentence));
+
+/** The parts of a goodbye: thanks, a farewell and the small words around them. */
+const GOODBYE_PART =
+  /^(?:(?:ok|okay|alright|all right|right|well|great|cool|so|perfect|lovely|wonderful|good|yes|yeah|sure|anyway|then|bye now) )*(?:thank you(?: (?:so|very) much)?(?: for (?:your|the) (?:time|help))?|thanks(?: (?:a lot|so much|very much))?(?: for (?:your|the) (?:time|help))?|cheers|bye(?: bye| now)?|goodbye|good bye|farewell|see you(?: later| soon)?|see ya|talk (?:to you )?(?:soon|later)|take care|have a (?:good|great|nice|lovely) (?:day|one|evening|weekend|afternoon)|thats (?:all|it)(?: for now)?|that is (?:all|it)(?: for now)?|nice (?:talking|speaking|meeting|chatting)(?: (?:to|with))?(?: you)?|(?:ok|okay|alright|great|cool|perfect|lovely|wonderful|good|yes|yeah|sure)|(?:i|we) (?:have to|need to|must|gotta|will|ll) (?:go|run|drop off|head off|leave)(?: now)?)(?: \w+)?$/;
+const FAREWELL_WORD = /\b(?:bye|goodbye|farewell|see you|see ya|talk (?:to you )?(?:soon|later)|take care|have a)\b/;
+
+/**
+ * True when what somebody said is only a goodbye (PANT-3314): "Thanks, bye", "OK, great, talk soon". Every part
+ * is thanks or a farewell, at least one is a farewell, and nothing is asked. It is answered with a short thanks
+ * and goodbye, never a cold "I am leaving now".
+ */
+export function saysGoodbye(text: string): boolean {
+  if (/[?？]\s*$/.test(text.trim())) return false;
+  const parts = clauses(text);
+  if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part))) return false;
+  return parts.every((part) => GOODBYE_PART.test(part));
+}

@@ -38,6 +38,17 @@ export function isPublicHttps(url: URL): boolean {
   );
 }
 
+// Checks the addresses the socket is given. A DNS preflight would leave a second, unchecked resolution.
+const publicLookup: https.RequestOptions['lookup'] = (host, options, done) => {
+  lookup(host, { all: true }, (error, addresses) => {
+    const allowed = addresses?.filter(({ address }) => ipaddr.parse(address).range() === 'unicast');
+    const first = allowed?.[0];
+    if (error || !first) return done(new PublicGetError(), '', 0);
+    if (options.all) done(null, allowed);
+    else done(null, first.address, first.family);
+  });
+};
+
 export function publicGet(url: URL, headers: Record<string, string>, limit: number): Promise<PublicAnswer> {
   return new Promise((resolve, reject) => {
     const refuse = () => reject(new PublicGetError());
@@ -47,16 +58,7 @@ export function publicGet(url: URL, headers: Record<string, string>, limit: numb
         headers,
         agent: false,
         signal: AbortSignal.timeout(PUBLIC_GET_TIMEOUT_MS),
-        // Checks the addresses the socket is given. A DNS preflight would leave a second, unchecked resolution.
-        lookup(host, options, done) {
-          lookup(host, { all: true }, (error, addresses) => {
-            const allowed = addresses?.filter(({ address }) => ipaddr.parse(address).range() === 'unicast');
-            const first = allowed?.[0];
-            if (error || !first) return done(new PublicGetError(), '', 0);
-            if (options.all) done(null, allowed);
-            else done(null, first.address, first.family);
-          });
-        },
+        lookup: publicLookup,
       },
       (res) => {
         const answer = {
@@ -90,5 +92,64 @@ export function publicGet(url: URL, headers: Record<string, string>, limit: numb
       },
     );
     req.on('error', refuse);
+  });
+}
+
+/** What `publicSend` got back: the status and the body whatever the status, up to the limit. */
+export interface PublicReply {
+  status: number;
+  body: Buffer;
+}
+
+/**
+ * One POST or DELETE to a public https address, with the same address check as `publicGet`. The body
+ * is read whatever the status, because an API answers its errors in it (Flayr's device link).
+ */
+export function publicSend(
+  url: URL,
+  request: { method: 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
+  limit: number,
+): Promise<PublicReply> {
+  return new Promise((resolve, reject) => {
+    const refuse = () => reject(new PublicGetError());
+    if (!isPublicHttps(url)) return refuse();
+    const payload = request.body === undefined ? undefined : Buffer.from(request.body, 'utf8');
+    const req = https.request(
+      url,
+      {
+        method: request.method,
+        headers: {
+          ...request.headers,
+          ...(payload !== undefined ? { 'content-length': String(payload.length) } : {}),
+        },
+        agent: false,
+        signal: AbortSignal.timeout(PUBLIC_GET_TIMEOUT_MS),
+        lookup: publicLookup,
+      },
+      (res) => {
+        if (Number(res.headers['content-length']) > limit) {
+          res.destroy();
+          refuse();
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('error', refuse);
+        res.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > limit) {
+            res.destroy();
+            refuse();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () =>
+          res.complete ? resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }) : refuse(),
+        );
+      },
+    );
+    req.on('error', refuse);
+    req.end(payload);
   });
 }

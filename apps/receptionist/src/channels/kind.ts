@@ -55,6 +55,11 @@ export interface ChannelContext
   extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   stayOut?(person: string, thread: string): Promise<boolean>;
+  /**
+   * The internal assistant's private replies on Slack (s18-operator-replies): true when a message was the verified
+   * operator's reply in the verified DM, which the conversation then never answers.
+   */
+  operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   mailbox?: {
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
     automatic?(
@@ -69,6 +74,11 @@ export interface ChannelContext
   triage?: import('../triage/mail.js').MailTriage;
   /** Lets a dispatch note a reply to a thread it started (PANT-2939), for a mail channel. */
   dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
+  /**
+   * Files the one-page summary a heard-out seller or would-be partner mailed (PANT-3540), for a mail channel:
+   * told each arriving message's sender and text, it files the page onto their record or does nothing.
+   */
+  onePager?: { inbound(mail: { sender: string; text: string }): Promise<void> };
   /** The connection's account label (PANT-2937); absent for the adapter's default account. */
   account?: string;
   /**

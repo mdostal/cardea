@@ -11,7 +11,7 @@ cardea init
 cardea doctor
 ```
 
-Set up the phone provider and answer yes to “Answer a phone number?” so the receptionist can dial into meetings. Choose a model under **Where it runs**. Skip integrations for now. You’ll add the calendar in the next step. Choose who gets put through to you during screening. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
+Choose a model under **The AI model**. Say no to **Talk to it first?**, then set up **Phone** and answer yes to “Answer a phone number?” so the receptionist can dial into meetings. Skip **Calendar and other tools** for now. You’ll add the calendar in the next step. Choose who gets put through to you during screening. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
 
 ## 2. Give it a calendar to read
 
@@ -54,7 +54,7 @@ cardea meetings list studio
 cardea meetings approve studio <meeting-id>
 ```
 
-Half a minute before the start the receptionist phones in. It says that it is an AI assistant and for whom, asks what the meeting is about, and puts you through or takes a message, as on a call. The audio is not recorded unless you turn that on for meetings.
+Half a minute before the start the receptionist phones in. It says its opening line (who it is and for whom; you choose it under Customize, First words), asks what the meeting is about, and puts you through or takes a message, as on a call. The audio is not recorded unless you turn that on for meetings.
 
 ## 5. See what came of it
 

@@ -21,6 +21,7 @@ const BOOTSTRAP = join('cli', 'main.ts');
 
 /** Files that may list a directory, each with what they list. None of it is an adapter. */
 const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
+  [join('assistants', 'starters.ts')]: "the starter personas, shipped and the operator's own (YAML words, no code)",
   [join('store', 'migrate.ts')]: 'the numbered .sql migration files',
   [join('store', 'slug.ts')]:
     'leftover work directories, the receptionist directories doctor checks and the tree of a receptionist directory being adopted',
@@ -32,6 +33,15 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
   [join('room-sound', 'clips.ts')]:
     "the operator's own room sound clips of a kind in the install (WAV files, never code)",
+  [join('update', 'source.ts')]: 'the release archives in a folder update source (data, verified before use)',
+  [join('update', 'verify.ts')]: 'the trusted Ed25519 public keys in release-keys/ (PEM files, never code)',
+  [join('operations', 'ops', 'host.ts')]:
+    'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
+  [join('character', 'library.ts')]: 'the character folders in the install library (data, never code)',
+  [join('operations', 'ops', 'character-starters.ts')]:
+    'the character folders inside a folder the operator names, for the starter gallery (data, never code)',
+  [join('share', 'install-index.ts')]:
+    'the text files of the character folders, read into the private index of a share (data, never code)',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];

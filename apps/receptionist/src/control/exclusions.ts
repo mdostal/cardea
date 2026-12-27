@@ -7,7 +7,8 @@ export interface SurfaceExclusion {
   why_not_mcp?: string;
 }
 
-const STEERED_BY_A_PERSON = 'a live call is steered by a person; an AI client can be misled by caller text';
+const STEERED_BY_A_PERSON =
+  'a live call is steered by a person: what the caller says could mislead an AI client into speaking, taking over or forwarding for them. It may end a call or give it back';
 
 const WRITTEN_BY_ANYONE =
   'an invitation is written by whoever sends it, and the MCP server hands out the confirmation text; a misled AI client could';
@@ -22,6 +23,23 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'Only local readers post signed messages. No model may impersonate a reader.',
   },
   {
+    name: 'desk.intake',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Only a signed local HTTP post has a loopback peer. Use desk paste for manual entry.',
+    why_not_mcp: 'Only the local desk reader posts signed messages. No model may impersonate it.',
+  },
+  {
+    name: 'desk.screen.resolve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded: the operator records the check from the terminal or the operator API.',
+    why_not_mcp:
+      "Only the operator's own independent check clears a suspected sender; an AI client can be misled by the sender's text.",
+  },
+  {
     name: 'init',
     cli: true,
     api: false,
@@ -29,7 +47,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'Runs before an instance home or operator token exists and creates secrets.env, so no authenticated API listener can serve it.',
     why_not_mcp:
-      'Creates the instance home and initial credentials on disk before any MCP client can authenticate or connect.',
+      'It takes protected values from files and settles a whole first setup in one unreviewed step. An MCP client does the same in parts, each with its own rules: setup.prepare, wizard.next and receptionist.add.',
+  },
+  {
+    name: 'setup.prepare',
+    cli: true,
+    api: false,
+    mcp: true,
+    why_not_cli_or_api:
+      'The operator API needs a prepared home and its token before it can listen, so there is nothing left for it to prepare.',
+    why_not_mcp: 'Not excluded there: it creates an empty home with no receptionist and returns no credential.',
   },
   {
     name: 'start',
@@ -63,7 +90,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Secret values are entered only at a masked terminal prompt or *_FILE reference, never inline in an API request body.',
+      'Secret values are entered at a masked terminal prompt or *_FILE reference, never as the input of an operation. The model key may also be given by a signed-in person in the browser (its own route, D110).',
     why_not_mcp: 'Secret values must never pass through a model or MCP tool arguments; MCP elicitation is deferred.',
   },
   {
@@ -72,9 +99,20 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Safety-critical approvals must be confirmed by a human at an interactive TTY, never applied over the HTTP API (D41).',
+      'A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does (D41).',
     why_not_mcp:
-      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
+      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
+  },
+  // PANT-3542: asking again for a change whose request ran out is a person's decision, like approving it.
+  {
+    name: 'ask-again',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A person asks again for a change that ran out, at an interactive TTY or in a signed-in browser session (the approval route, D110); a client with an API token never does (D41).',
+    why_not_mcp:
+      'A helper can never ask again for its own change or make its request last longer; only a person can (D41).',
   },
   // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.
@@ -118,7 +156,60 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: true,
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator starts a recording from the operator API and the CLI.',
-    why_not_mcp: 'a recording is started by a person; an AI client can be misled by caller text',
+    why_not_mcp:
+      'whether somebody is recorded is decided by a person; an AI client can be misled by caller text. It may stop a recording',
+  },
+  {
+    // s7-recording-playback: the operator UI plays it through GET /api/v1/calls/:slug/:id/recording instead.
+    name: 'calls.recording.fetch',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "binary audio does not fit the operator API's JSON envelope; the operator listener's playback route streams it to the UI behind the token and read_sensitive",
+    why_not_mcp: "a caller's recorded voice must not pass into a model or an MCP client's context",
+  },
+  {
+    // s20-camera-mirror: the operator UI shows it through GET /api/live/:session/camera on the operator
+    // listener; it is a route, not an operation, on no surface.
+    name: 'calls.live.camera',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a live picture is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's camera route serves it behind the token and read_sensitive",
+    why_not_mcp: "a picture of a live conversation must not pass into a model or an MCP client's context",
+  },
+  {
+    name: 'calls.live.voice',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "the character's live voice is relayed in memory to the operator's live view only, while the operator listens; a sound stream has no place in the operator API's JSON envelope or a terminal, and the operator listener's voice route streams it behind the token and read_sensitive without storing it",
+    why_not_mcp: "the sound of a live conversation must not pass into a model or an MCP client's context",
+  },
+  {
+    // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
+    // it is a route, not an operation, on no surface.
+    name: 'calls.live.room',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a picture of a meeting room is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's room route serves it behind the token and read_sensitive",
+    why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
+  },
+  {
+    // PANT-3421: the operator UI's live face reads the model through GET /api/v1/characters/:ref/model on the
+    // operator listener; it is a route, not an operation, on no surface.
+    name: 'characters.model',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a binary 3D model has no place in the operator API's JSON envelope or a terminal, and the character folder already holds the file; the operator listener's model route serves it to the live face behind the token and read",
+    why_not_mcp: 'a 3D model is art for the live face, not text a model or an MCP client can use',
   },
   {
     name: 'receptionist.release',
@@ -127,7 +218,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api:
       'No CLI command: it is the step `cardea receptionist remove` asks of the running service, which holds the live calls, and does nothing for a receptionist that is not already being removed.',
-    why_not_mcp: 'It ends live calls; only an approved removal calls it, never an AI client.',
+    why_not_mcp:
+      'It is one step of an approved removal and ends live calls; an AI client asks for the whole removal with receptionist.remove, which a person approves.',
   },
   {
     name: 'meetings.admit',
@@ -135,7 +227,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: true,
     mcp: false,
     why_not_cli_or_api: 'Operators control admission on the CLI and API.',
-    why_not_mcp: STEERED_BY_A_PERSON,
+    why_not_mcp:
+      'Whoever knocks writes the name shown at the door, so an AI client could be talked into letting a stranger in. A person decides.',
   },
   {
     name: 'meetings.decline',
@@ -143,7 +236,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: true,
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator declines a meeting from the operator API and the CLI.',
-    why_not_mcp: 'Declining or dismissing a meeting is a person decision; an AI client stays out of it.',
+    why_not_mcp:
+      'An invitation is written by whoever sends it, and declining deletes its link for good: a misled AI client could drop a real meeting. Only the operator takes a receptionist out of a meeting (D50).',
   },
   {
     name: 'meetings.intro.approve',
@@ -154,12 +248,33 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "It posts into a meeting in the operator's name; that is the operator's word, never an AI client's.",
   },
   {
-    name: 'meetings.intro.decline',
+    name: 'meetings.companion.reply.ask',
     cli: true,
     api: true,
     mcp: false,
-    why_not_cli_or_api: 'Not excluded there: the operator answers a waiting intro from the operator API and the CLI.',
-    why_not_mcp: 'It answers an ask made of the operator; an AI client stays out of it.',
+    why_not_cli_or_api: 'Not excluded there: the operator asks from the live view, the operator API and the CLI.',
+    why_not_mcp:
+      "It has the internal assistant ask the room in the operator's name; that is the operator's word, never an AI client's.",
+  },
+  {
+    name: 'meetings.companion.reply.say',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator says a line from the live view, the operator API and the CLI.',
+    why_not_mcp:
+      "It speaks in a meeting word for word in the operator's name, like calls.live.say; never an AI client's word.",
+  },
+  {
+    name: 'meetings.companion.room_line.approve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator says yes to a room line from the live view, the operator API and the CLI.',
+    why_not_mcp:
+      "It lets the internal assistant speak or post in a meeting in the operator's name; that is the operator's word, never an AI client's.",
   },
   {
     name: 'meetings.capture.start',
@@ -177,7 +292,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: true,
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator ends a live meeting from the operator API and the CLI.',
-    why_not_mcp: STEERED_BY_A_PERSON,
+    why_not_mcp:
+      'A live meeting is steered by a person: an AI client can be misled by what is said in it. It may send a receptionist in, never take it out (D50).',
   },
   {
     name: 'meetings.open',
@@ -186,5 +302,79 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator opens a meeting from the operator API and the CLI.',
     why_not_mcp: `${WRITTEN_BY_ANYONE} pass on the link or the code of a meeting`,
+  },
+  // s20-flayr-link (D112 b): a Flayr link stores a read key at once, so only a person starts one: at the
+  // terminal (`cardea character flayr link`) or in the signed-in browser's own route. Status and unlink are operations.
+  {
+    name: 'character.flayr.link',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A link stores a Flayr key the moment it is approved (D112), so a person starts it: at the terminal or in a signed-in browser session (its own route, D110); a client with an API token never does.',
+    why_not_mcp:
+      'A model must never start a link that stores a key; a misled AI client could hand someone a code that links their Flayr account to this install.',
+  },
+  // s24-own-notes (proposed D125): the operator's own notes on the call screen.
+  {
+    name: 'screen.note.add',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator adds their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.edit',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator edits their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.delete',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator deletes their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.pin',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator pins their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  }, // s24-ask-cardea (proposed D125 (3)): the operator's typed question to Cardea on the call screen.
+  {
+    name: 'screen.ask',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator asks Cardea from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      'The s22 boundary (D114): an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
+  },
+  // s24-research (proposed D125 (5)): a lookup on the call screen.
+  {
+    name: 'screen.lookup',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator presses Look up on the call screen, or runs it from the operator API and the CLI.',
+    why_not_mcp:
+      "A lookup sends a host heard in the call out of the install on the operator's own press; an AI client must never make the install reach out to a site, and a page's text must never come back to it as a tool result.",
   },
 ];

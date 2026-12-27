@@ -8,8 +8,12 @@ import { randomUUID } from 'node:crypto';
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
+  BOOKING_BLOCKERS_MAX,
   type BookedAppointment,
   type BookingAdapter,
+  type BookingBlocker,
+  type BookingBusy,
+  BookingBusyError,
   BookingError,
   type BookingErrorReason,
   type BookingEventType,
@@ -85,6 +89,51 @@ const CreatedEventSchema = z.object({
   end: z.object({ dateTime: z.iso.datetime({ offset: true }) }),
   hangoutLink: z.string().optional(),
 });
+
+/** One event of `events.list` as far as naming a blocker needs it (S21-03). */
+const BlockingEventSchema = z.object({
+  id: z.string().optional(),
+  status: z.enum(['confirmed', 'tentative', 'cancelled']).default('confirmed'),
+  summary: z.string().default(''),
+  eventType: z.string().optional(),
+  transparency: z.string().optional(),
+  start: z.object({ date: z.string().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
+  end: z.object({ date: z.string().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
+});
+
+const BlockingPageSchema = z.object({ items: z.array(z.unknown()).default([]) });
+
+/** Longest event title named in a blocker. */
+const BLOCKER_TITLE_MAX = 200;
+
+/**
+ * The events of one `events.list` page that make a time busy: not cancelled, not marked free, each with
+ * whether it lasts whole days and whether it is an out-of-office entry. The title is the event's own text.
+ */
+export function blockersOf(items: readonly unknown[], skip?: string): BookingBlocker[] {
+  const out: BookingBlocker[] = [];
+  for (const item of items) {
+    const { data } = BlockingEventSchema.safeParse(item);
+    if (data === undefined || data.status === 'cancelled' || data.transparency === 'transparent') continue;
+    if (skip !== undefined && data.id === skip) continue;
+    const allDay = data.start.dateTime === undefined;
+    const start = data.start.dateTime ?? data.start.date;
+    const end = data.end.dateTime ?? data.end.date;
+    if (start === undefined || end === undefined) continue;
+    out.push({
+      start: allDay ? start : new Date(start).toISOString(),
+      end: allDay ? end : new Date(end).toISOString(),
+      allDay,
+      outOfOffice: data.eventType === 'outOfOffice',
+      title: data.summary
+        .replace(/\p{Cc}+/gu, ' ')
+        .trim()
+        .slice(0, BLOCKER_TITLE_MAX),
+    });
+    if (out.length >= BOOKING_BLOCKERS_MAX) break;
+  }
+  return out;
+}
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -318,11 +367,32 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       }`,
     );
 
+  /** The events of the window that block it, read from this receptionist's calendar (S21-03). */
+  async function readBlockers(fromIso: string, toIso: string, signal: AbortSignal, skip?: string) {
+    const url = eventsUrl();
+    url.search = new URLSearchParams({
+      timeMin: fromIso,
+      timeMax: toIso,
+      singleEvents: 'true',
+      maxResults: String(BOOKING_BLOCKERS_MAX * 5),
+    }).toString();
+    const page = parseAnswer(BlockingPageSchema, await send(url, 'GET', undefined, signal));
+    return blockersOf(page.items, skip);
+  }
+
   /**
    * Checks free/busy on this receptionist's secondary calendar only. Moving an event checks the new time
-   * against everything but the event itself, which Google reports as busy at its old time only.
+   * against everything but the event itself, which Google reports as busy at its old time only. A busy
+   * time is refused with `slot_taken`; with `explain` the refusal names what blocks it, and with `book`
+   * (a new booking only) it is booked over.
    */
-  async function ensureFree(fromIso: string, toIso: string, signal: AbortSignal, moving?: string): Promise<void> {
+  async function ensureFree(
+    fromIso: string,
+    toIso: string,
+    signal: AbortSignal,
+    moving?: string,
+    onBusy: 'refuse' | 'explain' | 'book' = 'refuse',
+  ): Promise<void> {
     const startMs = Date.parse(fromIso);
     const endMs = Date.parse(toIso);
     const busy = await querySecondaryFreeBusy(options, {
@@ -331,17 +401,26 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       to: toIso,
       signal,
     });
-    if (busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
-      if (moving === undefined) throw new BookingError('slot_taken');
+    if (!busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) return;
+    if (moving !== undefined) {
       // Free/busy does not say which event is busy: ask for the moved event and ignore its own interval.
       const own = parseAnswer(CreatedEventSchema, await send(eventsUrl(moving), 'GET', undefined, signal));
       const ownStart = Date.parse(own.start.dateTime);
       const ownEnd = Date.parse(own.end.dateTime);
       const others = busy.filter((b) => !(Date.parse(b.start) === ownStart && Date.parse(b.end) === ownEnd));
-      if (others.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
-        throw new BookingError('slot_taken');
-      }
+      if (!others.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) return;
+      throw new BookingError('slot_taken');
     }
+    if (onBusy === 'book') return;
+    if (onBusy === 'refuse') throw new BookingError('slot_taken');
+    let blockers: BookingBlocker[] = [];
+    try {
+      blockers = await readBlockers(fromIso, toIso, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // The time is busy all the same; only its name could not be read.
+    }
+    throw new BookingBusyError({ blockers });
   }
 
   const appointment = (event: z.infer<typeof CreatedEventSchema>, eventTypeId: string): BookedAppointment => {
@@ -358,6 +437,32 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
 
   return Object.freeze({
     everyHour: true,
+    bookOverBusy: true,
+    defaultEventType: eventTypeId,
+
+    async busyAt(time, signal): Promise<BookingBusy | undefined> {
+      try {
+        const endIso = time.end ?? new Date(Date.parse(time.start) + slotMs).toISOString();
+        const startMs = Date.parse(time.start);
+        const endMs = Date.parse(endIso);
+        const busy = await querySecondaryFreeBusy(options, {
+          calendarId: options.calendarId,
+          from: time.start,
+          to: endIso,
+          signal,
+        });
+        if (!busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) return undefined;
+        let blockers: BookingBlocker[] = [];
+        try {
+          blockers = await readBlockers(time.start, endIso, signal);
+        } catch (error) {
+          if (signal.aborted) throw error;
+        }
+        return { blockers };
+      } catch (error) {
+        throw toBookingError(error);
+      }
+    },
 
     eventsSource: googleSource(options.calendarId),
 
@@ -404,7 +509,7 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
         const startMs = Date.parse(request.slot.start);
         const endIso = request.slot.end ?? new Date(startMs + slotMs).toISOString();
 
-        await ensureFree(request.slot.start, endIso, signal);
+        await ensureFree(request.slot.start, endIso, signal, undefined, request.onBusy);
 
         const meet = request.meetingLink ?? options.meetLink ?? true;
         const url = eventsUrl();

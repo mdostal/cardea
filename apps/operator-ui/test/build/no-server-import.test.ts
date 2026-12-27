@@ -1,5 +1,6 @@
 // @vitest-environment node
-// The UI bundle is built from `src` only and must not load anything from `apps/receptionist`. The
+// The UI bundle is built from `src` only and must not load anything from `apps/receptionist` but the
+// four live-face files named below, which import nothing. The
 // server's event types reach the UI's tests as a type-only import (`test/support/recorded.ts`).
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -28,6 +29,13 @@ function imports(text: string): { spec: string; typeOnly: boolean }[] {
   return found;
 }
 
+/**
+ * The one exception (PANT-3421): the live face's driver, voice reading and control names, and the 2D face drawn from
+ * layers (PANT-3430), so a face moves the same in the app as on the meeting camera. They are arithmetic for a page: the test below holds them to importing nothing.
+ */
+const FACE = fileURLToPath(new URL('../../../receptionist/src/character/live-face', import.meta.url));
+const SHARED_WITH_PAGES = ['driver', 'voice', 'controls', 'layered'].map((name) => join(FACE, name));
+
 const isServer = (file: string, spec: string) =>
   spec.startsWith('@cardea/receptionist') ||
   (spec.startsWith('.') && resolve(dirname(file), spec).includes(`${join('apps', 'receptionist')}`));
@@ -40,11 +48,13 @@ describe('UI bundle boundary', () => {
     expect(sources.length).toBeGreaterThan(10);
     for (const file of sources) {
       for (const { spec } of imports(readFileSync(file, 'utf8'))) {
+        if (spec.startsWith('.') && SHARED_WITH_PAGES.includes(resolve(dirname(file), spec))) continue;
         const outside = spec.startsWith('.') && relative(src, resolve(dirname(file), spec)).startsWith('..');
         if (outside || isServer(file, spec)) leaks.push(`${relative(src, file)}: ${spec}`);
       }
     }
     expect(leaks).toEqual([]);
+    for (const shared of SHARED_WITH_PAGES) expect(imports(readFileSync(`${shared}.ts`, 'utf8')), shared).toEqual([]);
 
     // The test bridge imports the server's code as types only (fixture JSON is data, not code).
     const bridge = join(support, 'recorded.ts');

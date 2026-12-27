@@ -3,14 +3,16 @@
 // the newest draft, and what the operator can do now. What came from outside (sender, subject, preview,
 // thread id) and what the model wrote (the draft) reach the screen only through `UntrustedText` or a
 // textarea's value, never as markup. The screen runs every action as an operation.
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { Confirm } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
+import { type RatedItem, ValueReasons } from '../value/ValueReasons';
 import { accountText, GMAIL_SEND_LATER, OWNER_TEXT, ROUTE_TEXT, ROUTE_TONE, SLOTS_LATER, signalText } from './text';
 
 /** What can be pressed on a card; the screen does it. */
@@ -29,14 +31,34 @@ export interface InboxCardProps {
   untrusted: Untrusted;
   /** An action of this card is under way. */
   busy: boolean;
-  /** The approval this card asked for, waiting at a terminal. */
+  /** The approval this card asked for, waiting to be decided on the card. */
   pending: string | null;
+  /** That approval was given or turned down here. */
+  onDecided(): void;
   /** What became of the last action, in words. */
   outcome: { tone: 'ok' | 'bad'; text: string } | null;
   act(what: InboxAct): Promise<void>;
+  /** Its value rating with reasons (s21), when rated; operator only. */
+  value?: RatedItem | null;
+  /** The outside text of `value.ratings.list`, which keys the rating's. */
+  valueUntrusted?: Untrusted;
+  /** The receptionist, which turns on the worth-it mark on the rating (s21-value-feedback). */
+  valueSlug?: string | null;
 }
 
-export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }: InboxCardProps) {
+export function InboxCard({
+  row,
+  index,
+  untrusted,
+  busy,
+  pending,
+  onDecided,
+  outcome,
+  act,
+  value = null,
+  valueUntrusted = {},
+  valueSlug = null,
+}: InboxCardProps) {
   const title = useId();
   const sendNote = useId();
   const at = `threads[${index}]`;
@@ -46,14 +68,21 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
   const subject = text('subject');
   const preview = text('preview');
   const draft = text('reply.edited_text') ?? text('reply.draft_text');
-  const [edit, setEdit] = useState(draft?.text ?? '');
-  useEffect(() => setEdit(draft?.text ?? ''), [draft?.text]);
+  const drafted = draft?.text ?? '';
+  const [edit, setEdit] = useState(drafted);
+  // A new draft fills the box while drawing, never in an effect: an effect also runs once just after
+  // the card appears, and wiped an edit made in between.
+  const [filledFrom, setFilledFrom] = useState(drafted);
+  if (filledFrom !== drafted) {
+    setFilledFrom(drafted);
+    setEdit(drafted);
+  }
 
   const reply = row.reply;
   const waiting = reply?.state === 'held';
   const fromCardea = reply?.sent_from === 'cardea';
   const quarantined = row.lane === 'quarantined';
-  const changed = edit.trim() !== (draft?.text ?? '').trim();
+  const changed = edit.trim() !== drafted.trim();
 
   return (
     <li
@@ -74,20 +103,11 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
       </StatusLine>
 
       <div className="inbox-from">
-        {senderName ? (
-          <UntrustedText inline label="Sender name, untrusted data" source="party" text={senderName.text} />
-        ) : null}
-        {sender ? (
-          <UntrustedText inline label="Sender address, untrusted data" source="party" text={sender.text} />
-        ) : null}
-        {subject ? <UntrustedText inline label="Subject, untrusted data" source="party" text={subject.text} /> : null}
+        {senderName ? <UntrustedText inline label="Sender name" source="party" text={senderName.text} /> : null}
+        {sender ? <UntrustedText inline label="Sender address" source="party" text={sender.text} /> : null}
+        {subject ? <UntrustedText inline label="Subject" source="party" text={subject.text} /> : null}
         {preview ? (
-          <UntrustedText
-            label="Message, untrusted data"
-            source="party"
-            text={preview.text}
-            truncated={preview.truncated}
-          />
+          <UntrustedText label="Message" source="party" text={preview.text} truncated={preview.truncated} />
         ) : null}
       </div>
 
@@ -115,6 +135,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
           ))}
         </ul>
       ) : null}
+      {value ? <ValueReasons rated={value} untrusted={valueUntrusted} slug={valueSlug} /> : null}
       {row.route === 'escalate_or_book' && !quarantined ? <p className="small muted">{SLOTS_LATER}</p> : null}
 
       {reply && draft ? (
@@ -126,7 +147,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
             </label>
           ) : (
             <UntrustedText
-              label={reply.state === 'sent' ? 'Sent reply, untrusted data' : 'Draft reply, untrusted data'}
+              label={reply.state === 'sent' ? 'Sent reply' : 'Draft reply'}
               source="assistant"
               text={draft.text}
               truncated={draft.truncated}
@@ -146,11 +167,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
         </div>
       ) : null}
 
-      {pending ? (
-        <StatusLine still tone="info">
-          Waiting for approval at a terminal: <code>cardea approve {pending}</code>. Nothing has changed yet.
-        </StatusLine>
-      ) : null}
+      {pending ? <ApproveHere id={pending} onApproved={onDecided} onRefused={onDecided} /> : null}
       {outcome ? (
         <p className={`status ${outcome.tone === 'ok' ? 'ok' : 'bad'} small`}>
           <span>{outcome.text}</span>

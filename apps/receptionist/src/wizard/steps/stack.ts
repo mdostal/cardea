@@ -2,7 +2,7 @@
 // under the receptionist. It comes after the four main choices, takes the recommended set when the
 // operator presses Enter or skips it, and asks each piece by hand on "choose each piece".
 //
-// Which section asks a piece. The voice runtime belongs to "Phone provider" and the model and memory
+// Which section asks a piece. The voice runtime belongs to "Phone", the model to "The AI model" and the memory
 // to "Where it runs" while those choices are set up: they are asked there, once, and listed here as
 // chosen there. Every other piece (speech to text, text to speech, embeddings, storage) belongs to
 // this choice. A piece whose own choice was skipped stays skipped under the recommended set, so
@@ -21,9 +21,9 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
-import { GEMINI_LIVE_MODELS } from '../../adapters/voice-runtime/gemini-live/descriptor.js';
+import { liveRuntimeKind } from '../../adapters/voice-runtime/live-runtimes.js';
 import { EMBEDDINGS_CAPABILITY } from '../../contracts/embeddings.js';
-import { GEMINI_LIVE_RUNTIME, unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
+import { unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
@@ -86,9 +86,9 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     title: STACK_TITLE,
     help: [
       // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
-      'The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.',
-      'Not sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.',
-      ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` — ${row.note}`}`),
+      'These are the technical parts, for those who want to know; you do not need to understand them.',
+      'Not sure? Keep the recommended set. It works as it is.',
+      ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` (${row.note})`}`),
     ].join('\n'),
     fields: [
       {
@@ -253,9 +253,10 @@ export function safetyRunConflict(llm: string, answers: Answers): string | undef
  * pair with its own model (the `model` answer of the adapter, else its default) is missing or over budget.
  */
 export function runtimeRunConflict(adapter: string, answers: Answers): string | undefined {
-  if (adapter !== GEMINI_LIVE_RUNTIME) return undefined;
+  const kind = liveRuntimeKind(adapter);
+  if (kind === undefined) return undefined;
   const given = ownAnswers(adapter, answers).model;
-  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : GEMINI_LIVE_MODELS[0];
+  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : kind.defaultModel;
   return unsafeRuntimeReason(adapter, model);
 }
 

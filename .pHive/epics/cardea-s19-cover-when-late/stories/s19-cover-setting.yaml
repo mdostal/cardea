@@ -1,0 +1,50 @@
+id: s19-cover-setting
+epic: cardea-s19-cover-when-late
+title: 'Notes only or cover for me: the mode, N and the operator names, per role and per meeting'
+status: done
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S19-W1
+action_id: S19-01
+ticket: PANT-3364
+proof:
+- apps/receptionist/test/meetings/cover/settings.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/operator-ui/test/screens/MeetingsCover.test.tsx
+description: |
+  WHAT. A role can be set to notes only (default) or cover for me, with N minutes, the names the operator joins under and the name it says. A single meeting can override the mode and N.
+  WHY. Every later story reads these settings, and the operator asked that every setting be an operation on the CLI, API, MCP and UI.
+
+  IN SCOPE.
+  - Role settings `meetings.cover.mode` (`notes` default, `cover`), `meetings.cover.after_minutes` (whole minutes 1 to 30, default 5), `meetings.cover.operator_names` (up to 5, 60 characters each) and `meetings.cover.operator_spoken_name` (40 characters, defaults to the first operator name), through `settings.set` and the role settings in the UI.
+  - Setting `meetings.cover.mode` to `cover` is protected (D41): at the terminal it asks for confirmation; over the API or MCP it creates a pending approval.
+  - A per-meeting override `meetings.cover` (`mode` notes, cover or unset; `after_minutes`), stored with the meeting in its own table like `meeting_networking`, set from the CLI, API, MCP and the Meetings screen. `cover` is refused for a meeting whose role does not allow cover (decision 1 (a)); `notes` is always allowed.
+  - `meetings.cover.status` (read): the effective mode and N for a meeting and where they come from.
+  - `docs/meetings.md` gets a section "Cover for me" with the settings table; `docs/settings.md` lists the keys.
+
+  OUT OF SCOPE. Seeing the operator (s19-operator-presence), asking them (s19-ask-first), hosting (s19-step-in).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.01: Given a new install, When a meeting is read with `meetings.cover.status`, Then the mode is `notes` and N is 5. Test: `apps/receptionist/test/meetings/cover/settings.test.ts`'
+- 'S19.02: Given `meetings.cover.mode cover` sent over MCP, Then a pending approval is created and the role stays `notes` until approved at the terminal. Test: `apps/receptionist/test/meetings/cover/settings.test.ts`'
+- 'S19.03: Given a role with notes only, When a meeting is set to cover, Then it is refused with the reason; setting a meeting to notes on a cover role is accepted. Test: `apps/receptionist/test/meetings/cover/settings.test.ts`'
+- 'S19.04: Given `after_minutes` 0, 31 or 2.5, Then it is refused; 1, 3 and 30 are accepted. Test: `apps/receptionist/test/meetings/cover/settings.test.ts`'
+- 'S19.05: Given the new operations, Then each is on all three surfaces or has a written exclusion, and the parity test passes. Test: `apps/receptionist/test/control/parity.test.ts`'
+- 'S19.06: Given the Meetings screen, When the operator picks cover for one meeting, Then the card shows it and the operation was called. Test: `apps/operator-ui/test/screens/MeetingsCover.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/meetings/networking/store.ts
+  - apps/receptionist/src/operations/ops/meetings-networking.ts
+  - apps/operator-ui/src/meetings/MeetingCard.tsx
+risks:
+- 'The per-meeting table must be erased with the meeting record by the existing retention (`keep_days`).'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)

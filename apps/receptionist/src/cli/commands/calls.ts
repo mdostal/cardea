@@ -8,6 +8,14 @@ import {
   callsNotesOperation,
   callsShowOperation,
 } from '../../operations/ops/calls.js';
+import { callsActionsSendOperation } from '../../operations/ops/calls-actions.js';
+import {
+  callsImproveAcceptOperation,
+  callsImproveApplyOperation,
+  callsImproveListOperation,
+  callsImproveOperation,
+  callsImproveUndoOperation,
+} from '../../operations/ops/calls-improve.js';
 import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -16,7 +24,11 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from '../../operations/ops/calls-live.js';
-import { callsRecordingStartOperation, callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
+import {
+  callsRecordingFetchOperation,
+  callsRecordingStartOperation,
+  callsRecordingStopOperation,
+} from '../../operations/ops/calls-recording.js';
 import {
   callsReviewExportOperation,
   callsReviewOperation,
@@ -47,6 +59,14 @@ export function registerCommands(program: Command): void {
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
     ],
   });
+  registerOperationCommand(calls, callsRecordingFetchOperation, {
+    name: 'recording',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--out <file>', field: 'out', description: 'the file to write the audio to (created private)' },
+    ],
+  });
   for (const [name, operation] of [
     ['judge', callsJudgeOperation],
     ['score', callsScoreOperation],
@@ -59,11 +79,52 @@ export function registerCommands(program: Command): void {
       ],
     });
   }
+  const slugOption = {
+    flags: '--slug <slug>',
+    field: 'slug',
+    description: 'receptionist (required for multiple receptionists)',
+  };
+  registerOperationCommand(calls, callsImproveOperation, {
+    name: 'improve',
+    arguments: [{ name: 'id', field: 'id', description: 'the scored call id, from cardea calls list' }],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveListOperation, { name: 'improve-list', options: [slugOption] });
+  registerOperationCommand(calls, callsImproveAcceptOperation, {
+    name: 'improve-accept',
+    arguments: [
+      { name: 'proposal', field: 'proposal', description: 'the proposal id, from cardea calls improve-list' },
+    ],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveUndoOperation, {
+    name: 'improve-undo',
+    arguments: [{ name: 'version', field: 'version', description: 'the change id, from cardea calls improve-list' }],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveApplyOperation, {
+    name: 'improve-apply',
+    arguments: [
+      { name: 'file', field: 'changes', description: 'a YAML file with slug and changes', read: 'yaml-input' },
+    ],
+  });
   registerOperationCommand(calls, callsNotesOperation, {
     name: 'notes',
     arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
     options: [
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+    ],
+  });
+  registerOperationCommand(calls, callsActionsSendOperation, {
+    name: 'send-actions',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      {
+        flags: '--actions <places>',
+        field: 'actions',
+        description: 'the items to send by place, 0 first, such as 0,2',
+      },
     ],
   });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
@@ -78,6 +139,11 @@ export function registerCommands(program: Command): void {
       { flags: '--rating <rating>', field: 'rating', description: 'good or needs_work' },
       { flags: '--note <text>', field: 'note', description: 'review note' },
       { flags: '--tags <tags>', field: 'tags', description: 'comma-separated tags (pitch,booking,memory,tone)' },
+      {
+        flags: '--areas <scores>',
+        field: 'areas',
+        description: 'your own score per scorecard area, 0 to 100, e.g. manner=40,ending=90',
+      },
     ],
   });
   registerOperationCommand(calls, callsReviewsOperation, {

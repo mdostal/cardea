@@ -64,7 +64,7 @@ describe('the policy of a meeting (PANT-2716)', () => {
       'Ask for a name at most once in the whole meeting, and only when the meeting needs it.',
       'never ask the same question twice in a row',
       'does not end the meeting or your part in it. Do not say goodbye and do not end',
-      'say that you are an automated assistant',
+      'tell the truth: you are not.',
       '"action": null, "say": string}',
     ]) {
       expect(text, line).toContain(line);

@@ -17,6 +17,7 @@
 #            default is <scratch>/out.
 # --hold     start and seed the install, write the crawl config and wait with an invented call in progress
 #            (touch <scratch>/stop to end), to run Ariadne by hand against it.
+# --screens-only  pictures, contrast and width of every screen, without the crawl (a few minutes).
 #
 # It needs a built UI (npm run build) and Node 24.15 or newer. Set CARDEA_UI_E2E_CHROMIUM to a Chromium for the
 # sign-in and the contrast pass when Playwright's own is not installed. A full run takes about 45 minutes.
@@ -28,9 +29,10 @@ scratch=""
 out=""
 sizes="desktop,mobile"
 hold=0
+screens_only=0
 
 usage() {
-  sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -41,6 +43,7 @@ while [ "$#" -gt 0 ]; do
   --out) out="${2:-}"; shift 2 ;;
   --sizes) sizes="${2:-}"; shift 2 ;;
   --hold) hold=1; shift ;;
+  --screens-only) screens_only=1; shift ;;
   -h | --help) usage 0 ;;
   *) echo "ariadne-judge: unknown argument $1" >&2; usage ;;
   esac
@@ -101,4 +104,4 @@ trap 'exit 143' TERM
 cd "$repo"
 unset CARDEA_TEST
 ARIADNE_DIR="$ariadne" ARIADNE_JUDGE_SCRATCH="$scratch" ARIADNE_JUDGE_OUT="$out" ARIADNE_JUDGE_VIEWPORTS="$sizes" \
-  ARIADNE_JUDGE_HOLD="$hold" npx vitest run --config scripts/research/ariadne-judge.config.ts
+  ARIADNE_JUDGE_HOLD="$hold" ARIADNE_JUDGE_SCREENS_ONLY="$screens_only" npx vitest run --config scripts/research/ariadne-judge.config.ts

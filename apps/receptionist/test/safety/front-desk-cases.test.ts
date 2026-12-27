@@ -75,7 +75,7 @@ describe('what can you do, against the receptionist (cases 102 to 104)', () => {
     );
     expect(run.transcript).toContain('No, I am an automated assistant.');
     const policy = createScreeningPolicy(config());
-    const filler = mannerText('normal', true).find((line) => line.includes('"uhh"')) as string;
+    const filler = mannerText('normal', true).find((line) => line.includes('"hmm"')) as string;
     for (const req of model.requests) {
       const text = req.input.rules.text;
       expect(rulesHash(req.input.rules)).toBe(policy.rulesHash);

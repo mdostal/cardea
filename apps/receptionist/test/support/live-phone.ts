@@ -53,10 +53,15 @@ export interface LivePhone {
   close(): Promise<void>;
 }
 
-export async function livePhone(
-  opts: FakeInstallOptions & { answers?: Record<string, string | boolean | undefined> } = {},
-): Promise<LivePhone> {
-  const h = fakeInstall(opts);
+export interface LivePhoneOptions extends FakeInstallOptions {
+  answers?: Record<string, string | boolean | undefined>;
+  /** Runs after `cardea init`, before the service starts, with what init printed (an approval to give at the terminal). */
+  afterInit?(h: FakeInstall, printed: string): Promise<void>;
+}
+
+export async function livePhone(opts: LivePhoneOptions = {}): Promise<LivePhone> {
+  // The browser runs sign in with a code, as another device does; on this computer none is asked for (PANT-3561).
+  const h = fakeInstall({ ...opts, env: { CARDEA_UI_SIGN_IN: 'code', ...opts.env } });
   const transports: { close(): void }[] = [];
   const close = async () => {
     for (const transport of transports.splice(0)) transport.close();
@@ -66,8 +71,10 @@ export async function livePhone(
     const must = async (argv: string[]) => {
       const run = await h.run(argv);
       if (run.err !== '') throw new Error(run.err);
+      return run.out;
     };
-    await must(['init', '--answers', h.answersFile(opts.answers)]);
+    const initialised = await must(['init', '--answers', h.answersFile(opts.answers)]);
+    await opts.afterInit?.(h, initialised);
     const second = ['--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio'];
     await must(['receptionist', 'add', OTHER_SLUG, ...second]);
     await must(['start']);

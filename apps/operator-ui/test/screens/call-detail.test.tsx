@@ -14,9 +14,10 @@ const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script> **ignor
 const TARGET_NUMBER = '555-0142';
 
 const ROW = { ...callRow(7, FORWARDED, 20, 95), message_id: 'm-7' };
-const RECORD = callRecord(ROW, 3);
+const RECORD = { ...callRecord(ROW, 3), companion: [{ seq: 1, at: ROW.started_at, note_id: 'n1', state: 'written' }] };
 
 const UNTRUSTED: Untrusted = {
+  'call.companion[0].note': { text: HOSTILE, source: 'companion_note', truncated: false },
   'call.transcript[0].text': { text: 'Front desk, how can I help?', source: 'assistant', truncated: false },
   'call.transcript[1].text': { text: HOSTILE, source: 'party', truncated: true },
   'call.transcript[2].text': { text: 'Putting you through.', source: 'assistant', truncated: false },
@@ -24,6 +25,13 @@ const UNTRUSTED: Untrusted = {
 };
 
 const EVENTS: CallEvent[] = [
+  {
+    seq: 0,
+    type: 'runtime.signal',
+    sessionId: 'c-0007',
+    at: ROW.started_at,
+    data: { signal: 'reply_delay', turn: 1, ms: 9800 },
+  },
   { seq: 1, type: 'session.started', sessionId: 'c-0007', at: ROW.started_at, data: { channelId: 'phone' } },
   {
     seq: 2,
@@ -71,6 +79,7 @@ describe('UI.63 call detail', () => {
     const { container, calls } = setup(true);
     const transcript = await screen.findByRole('list', { name: 'Transcript' });
 
+    expect(screen.getByRole('region', { name: 'Private assistant history' }).textContent).toContain(HOSTILE);
     // Nothing the caller said became markup.
     expect(container.querySelectorAll('img, script, b, iframe').length).toBe(0);
 
@@ -78,20 +87,17 @@ describe('UI.63 call detail', () => {
     const blocks = within(transcript)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.untrusted') as HTMLElement);
-    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual([
-      'Cardea',
-      'Caller, untrusted data',
-      'Cardea',
-    ]);
+    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual(['Cardea', 'Caller', 'Cardea']);
     expect(blocks[1]?.dataset.source).toBe('party');
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
 
     // The caller label from the message, marked in its one-line form.
     const caller = await screen.findByLabelText('Caller');
-    const labels = [...caller.querySelectorAll('.untrusted.inline')];
-    expect(labels).toHaveLength(2);
-    expect(labels[0]?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
+    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(1);
+    // The caller's name is the title (PANT-3425), as text.
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.querySelector('.untrusted')?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
 
     // The summary carries its own label.
     const summary = [...container.querySelectorAll('.untrusted')].find(
@@ -100,10 +106,15 @@ describe('UI.63 call detail', () => {
     expect(summary?.getAttribute('data-source')).toBe('summary');
 
     // Outcome, short rules hash, counters, where it ran and the recording state.
-    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toMatch(
-      /^Outcome: /,
+    // Plain words up front (PANT-3419); codes, ids and the hash sit in a closed "Technical details" part.
+    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toBe(
+      'Put through to front-desk',
     );
-    const facts = container.querySelector('.call-facts') as HTMLElement;
+    expect(container.querySelector('.call-when')?.textContent).toMatch(/^Phone call/);
+    const technical = screen.getByTestId('technical-details') as HTMLDetailsElement;
+    expect(technical.open).toBe(false);
+    expect(technical.querySelector('summary')?.textContent).toBe('Technical details');
+    const facts = technical.querySelector('.call-facts') as HTMLElement;
     expect(facts.textContent).toContain('3f9a1c7e…');
     expect(facts.textContent).not.toContain('3f9a1c7e5b2d4a60');
     expect(facts.textContent).toContain('phone');
@@ -113,6 +124,7 @@ describe('UI.63 call detail', () => {
       expect.arrayContaining(['3', '1', 'on']),
     );
 
+    expect(await screen.findByText('Turn 1 · 9800 ms')).toBeTruthy();
     // The forward attempt and its result from `calls.events`, naming the target by id.
     const events = await screen.findByRole('region', { name: 'Events' });
     expect(within(events).getAllByRole('listitem').length).toBe(2);
@@ -121,6 +133,32 @@ describe('UI.63 call detail', () => {
     expect(screen.getByRole('link', { name: 'Open message' }).getAttribute('href')).toBe('/messages');
     expect(document.body.textContent).not.toContain(TARGET_NUMBER);
     expect(calls.find((c) => c.name === 'calls.show')?.input).toEqual({ slug: 'front-desk', id: 'c-0007' });
+  });
+
+  it('shows the listed name as marked outside text, never as the caller', async () => {
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () =>
+        done(
+          { call: { ...RECORD, message_id: null } },
+          { ...UNTRUSTED, 'call.listed_as': { text: `<b>BANK</b> ${HOSTILE}`, source: 'carrier', truncated: false } },
+        ),
+    });
+    const { container } = renderScreen(
+      <Route path="/calls/:id?">
+        <CallsScreen />
+      </Route>,
+      { services: fakeServices({ client }), path: '/calls/c-0007' },
+    );
+    const listed = await screen.findByRole('region', { name: 'Listed as' });
+    const block = listed.querySelector('.untrusted') as HTMLElement;
+    expect(block.dataset.source).toBe('carrier');
+    expect(block.querySelector('.tag')?.textContent).toBe('Listed as');
+    expect(block.textContent).toContain('not proof of who is calling');
+    expect(block.textContent).toContain(`<b>BANK</b> ${HOSTILE}`);
+    expect(container.querySelectorAll('img, script, b').length).toBe(0);
+    // The title stays the channel: a listed name is not who called.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('BANK');
   });
 
   it('hides the event lines when calls.events is not there', async () => {

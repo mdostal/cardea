@@ -7,7 +7,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { ionosGuide } from '../provider-guides.js';
 
 export const IONOS = 'host.ionos';
 export const location = z.string().regex(/^[a-z]{2}\/[a-z]{3}$/);
@@ -126,9 +127,10 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
     async rent(offer, token) {
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== IONOS || offer.monthlyUsd !== current.monthlyUsd)
-        throw new Error('Offer changed. Request a new quote.');
+        throw new OrderNotPlaced('Offer changed. Request a new quote.');
       const key = (await (options.publicKey ?? defaultKey)()).trim();
-      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key)) throw new Error('No Ed25519 public key to install.');
+      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key))
+        throw new OrderNotPlaced('No Ed25519 public key to install.');
       const [contract] = contracts.parse(await request(`${cloud}/contracts`, token)).items;
       const template = templates
         .parse(await request(`${cloud}/templates?depth=1`, token))
@@ -142,8 +144,9 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
             i.properties.location === offer.region &&
             i.properties.imageAliases?.includes('debian:latest'),
         );
-      if (!contract || !template || !image) throw new Error('IONOS has no matching Cube template or Debian image.');
-      const name = `cardea-${offer.region.replace('/', '-')}`;
+      if (!contract || !template || !image)
+        throw new OrderNotPlaced('IONOS has no matching Cube template or Debian image.');
+      const name = offer.label ?? `cardea-${offer.region.replace('/', '-')}`;
       const { id: datacenter } = created.parse(
         await request(`${cloud}/datacenters`, token, 'POST', { properties: { name, location: offer.region } }),
       );
@@ -186,6 +189,7 @@ export const ionosDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: ionosGuide,
   wizardSteps: [
     {
       id: 'ionos',

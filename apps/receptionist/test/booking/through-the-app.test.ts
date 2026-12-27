@@ -4,6 +4,7 @@
 // books with is what the caller said and the model noted under the keys it was given.
 import { firstNumberLimits, type LlmAdapter, type LlmRequest, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { NO_EVENT_TYPE } from '../../src/booking/index.js';
 import type { BookingLinkMessage, LinkSender } from '../../src/booking/link.js';
 import { storedSettings } from '../../src/cli/services.js';
 import type { BookingAdapter } from '../../src/contracts/booking.js';
@@ -11,6 +12,7 @@ import { BookingError } from '../../src/contracts/booking.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { createBookingServices } from '../../src/core/booking.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
+import { machineTimeZone } from '../../src/meetings/chat/time.js';
 import { partyTurn } from '../calls/support.js';
 import { channelsHome } from '../channels/harness.js';
 import { baseInput } from '../screening/fixtures.js';
@@ -31,12 +33,20 @@ interface Step {
   pick?: boolean;
   link?: boolean;
   say?: string;
+  /** The model's reply names the first offered time (PANT-3423: a time is taken only once the caller heard it). */
+  offer?: boolean;
+}
+
+/** The label of the first offered time in a model request's notices, if any. */
+function firstOffer(req: LlmRequest<TurnDecision>): string | undefined {
+  const notices = req.input.context.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
+  return /- slot-1: (.+)/.exec(notices)?.[1];
 }
 
 async function receptionist(
   mode: 'hold' | 'book' | undefined,
   given: BookingAdapter,
-  options: { sender?: LinkSender; eventType?: string } = {},
+  options: { sender?: LinkSender; eventType?: string | null } = {},
 ) {
   // The call waits until the times have been fetched, not a fixed time, so a loaded machine does not
   // start the caller's turns before the offer exists.
@@ -58,7 +68,8 @@ async function receptionist(
   const settings = {
     'recording.audio_default': 'false',
     ...(mode ? { 'booking.mode': mode } : {}),
-    'booking.event_type': options.eventType ?? '101',
+    // `null`: no meeting type is chosen (PANT-3418).
+    ...(options.eventType === null ? {} : { 'booking.event_type': options.eventType ?? '101' }),
   };
   for (const [key, value] of Object.entries(settings)) {
     const set = await h.run(['settings', 'set', 'studio', key, value], h.person);
@@ -90,7 +101,11 @@ async function receptionist(
       // A turn also says whether the caller is pitching (the seller limits): never here.
       const decided = after ?? (decide(req as never) as object);
       const value = req.schema.parse(
-        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+        after ??
+          [decided, { ...decided, pitch: false }, { ...decided, brings: 'work' }].find(
+            (one) => req.schema.safeParse(one).success,
+          ) ??
+          decided,
       );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
@@ -108,11 +123,15 @@ async function receptionist(
     warn: () => {},
   });
   onCleanup(() => app.close());
-  const services = createBookingServices({ open: () => ({ ...runtime, close: async () => {} }) as never });
+  const services = createBookingServices({
+    open: () => ({ ...runtime, close: async () => {} }) as never,
+    now: () => NOW,
+  });
 
   return {
     asked,
     list: () => services.list(h.home, 'studio'),
+    cannotBook: () => services.cannotBook?.(h.home, 'studio'),
     approve: (id: string, email?: string) => services.approve(h.home, 'studio', id, email),
     refuse: (id: string) => services.refuse(h.home, 'studio', id),
     begin: () => app.host.begin({ channelSessionRef: 'line-1', contact: CALLER }),
@@ -125,8 +144,12 @@ async function receptionist(
       await new Promise((done) => setTimeout(done, 20));
       const said: string[] = [];
       for (const step of steps) {
-        decide = () => ({
-          say: step.say ?? 'One moment.',
+        decide = (req) => ({
+          say:
+            step.say ??
+            (step.offer && firstOffer(req) !== undefined
+              ? `I have ${firstOffer(req)}. Does that suit you?`
+              : 'One moment.'),
           action: step.link ? { type: 'send_link' } : step.pick ? { type: 'select', optionId: 'slot-1' } : null,
           facts: { ...step.note },
         });
@@ -153,6 +176,7 @@ async function provider(slots = [TEN, '2026-12-16T11:00:00.000Z']) {
 const WHO: Step = {
   caller: 'This is Alex Example from Example Retail. Can I come by?',
   note: { name: 'Alex Example', company: 'Example Retail' },
+  offer: true,
 };
 const PICK: Step = { caller: 'The first one, please.', pick: true };
 const ADDRESS: Step = {
@@ -214,6 +238,32 @@ describe('booking through the app', () => {
     });
   });
 
+  it('PANT-3418: Google booking with no meeting type chosen uses its one type and books', async () => {
+    const { adapter } = fakeGoogle();
+    const r = await receptionist(undefined, adapter, { eventType: null });
+    await r.call([WHO, PICK, ADDRESS, { caller: 'Yes.', pick: true }]);
+    expect(await r.list()).toMatchObject([{ state: 'requested', attendeeEmail: 'alex@example.com' }]);
+    expect(await r.cannotBook()).toBeNull();
+  });
+
+  it('PANT-3418: Cal.com with no meeting type chosen offers no times', async () => {
+    const { server, adapter } = await provider();
+    const r = await receptionist('book', adapter, { eventType: null });
+    await r.call([WHO], false);
+    const notices = JSON.stringify(r.asked.map((req) => req.input.context));
+    expect(notices).not.toContain('Available appointment times');
+    expect(await r.list()).toEqual([]);
+    expect(server.state.bookings.size).toBe(0);
+    // The app says so (booking.list `cannot_book`).
+    expect(await r.cannotBook()).toBe(NO_EVENT_TYPE);
+  });
+
+  it('PANT-3418: with a meeting type chosen, the app does not say it cannot book', async () => {
+    const { adapter } = await provider();
+    const r = await receptionist('book', adapter);
+    expect(await r.cannotBook()).toBeNull();
+  });
+
   it('D4.14: a caller picks a time, says an address, confirms it, and is booked', async () => {
     const { server, adapter } = await provider();
     const r = await receptionist('book', adapter);
@@ -223,7 +273,7 @@ describe('booking through the app', () => {
     expect(said[3]).toContain('You are booked for Tuesday, December 15');
     const [booked, ...more] = [...server.state.bookings.values()];
     expect(more).toEqual([]);
-    expect(booked?.attendee).toEqual({ name: 'Alex Example', email: 'alex@example.com', timeZone: 'UTC' });
+    expect(booked?.attendee).toEqual({ name: 'Alex Example', email: 'alex@example.com', timeZone: machineTimeZone() });
     expect((await r.list()).map(({ state }) => state)).toEqual(['booked']);
   });
 

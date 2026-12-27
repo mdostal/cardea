@@ -1,6 +1,6 @@
 // `cardea booking ...`: thin wrappers over the booking operations (d4-booking-contract, D27, PANT-2718).
 import { type Command, InvalidArgumentError } from 'commander';
-import { registerOperationCommand } from '../../operations/commander.js';
+import { parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {
   bookingApproveOperation,
   bookingCancelOperation,
@@ -8,6 +8,8 @@ import {
   bookingListOperation,
   bookingRefuseOperation,
   bookingRescheduleOperation,
+  briefRefreshOperation,
+  briefShowOperation,
 } from '../../operations/ops/booking.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -23,15 +25,14 @@ export function parseAttendee(value: string, previous: unknown): { name: string;
   return [...list, { name: match[1], email: match[2] }];
 }
 
-/** `--meeting-link yes|no`. */
-export function parseYesNo(value: string): boolean {
-  const v = value.trim().toLowerCase();
-  if (v === 'yes' || v === 'true') return true;
-  if (v === 'no' || v === 'false') return false;
-  throw new InvalidArgumentError(`write yes or no, not ${JSON.stringify(value)}`);
-}
-
 export function registerCommands(program: Command): void {
+  const brief = program.command('brief').description('Operator research on a booked meeting.');
+  registerOperationCommand(brief, briefShowOperation, { envelopeJson: true, name: 'show', arguments: [slug, id] });
+  registerOperationCommand(brief, briefRefreshOperation, {
+    envelopeJson: true,
+    name: 'refresh',
+    arguments: [slug, id],
+  });
   const group = bookingListOperation.name.split('.')[0] ?? 'bookings';
   const booking = program
     .command(group)
@@ -58,6 +59,17 @@ export function registerCommands(program: Command): void {
         description: 'add a video meeting link (default booking.meet_link)',
         parse: parseYesNo,
       },
+      {
+        flags: '--setup-link',
+        field: 'setup_link',
+        description: "booked on a setup link: the attendee's first one is the setup call",
+      },
+      {
+        flags: '--over-busy',
+        field: 'over_busy',
+        description:
+          "book over a busy time on the receptionist's own calendar; without it a busy time is held and named",
+      },
     ],
   });
   registerOperationCommand(booking, bookingApproveOperation, {
@@ -65,6 +77,12 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id],
     options: [
       { flags: '--email <address>', field: 'email', description: 'the address to book with, if the request has none' },
+      {
+        flags: '--over-busy',
+        field: 'over_busy',
+        description:
+          "book over a busy time on the receptionist's own calendar; without it a busy time is held and named",
+      },
     ],
   });
   registerOperationCommand(booking, bookingRefuseOperation, { name: 'refuse', arguments: [slug, id] });

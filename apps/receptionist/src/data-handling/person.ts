@@ -350,15 +350,27 @@ export async function deletePerson(
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
   await tx.run(`delete from booking_requests where contact_id in ${IN()}`, [contacts]);
+  await tx.run(
+    `delete from intake_interviews where exists
+       (select 1 from json_each(intake_interviews.contact_ids) c where c.value in ${IN()})`,
+    [contacts],
+  );
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from card_updates where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_notes where call_id in ${IN()}`, [callIds]);
+  await tx.run(`delete from call_research where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from conversation_index where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from conversation_vectors where contact_id in ${IN()} or call_id in ${IN()}`, [
     contacts,
     callIds,
   ]);
+  // The operator's own notes on the screen of a call with them (s24-own-notes); their meetings take the rest.
+  await tx.run(
+    `delete from screen_notes where meeting_id in (select meeting_id from calls where id in ${IN()})
+       or meeting_id in ${IN()}`,
+    [callIds, list(meetings)],
+  );
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
   // The person's contact review rows in meetings that stay, and the lines a later extraction would read.

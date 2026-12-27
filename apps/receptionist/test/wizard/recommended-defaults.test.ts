@@ -23,8 +23,8 @@ const fieldOf = (answers: Answers, name: string) =>
 const PHONE = { ...IDENTITY, 'phone.skip': false, [REACH_PHONE_KEY]: true } satisfies Answers;
 
 describe('PANT-3162 recommended answers', () => {
-  it('#2: with "Where it runs" set up and a hosted model, Gemini is suggested and the model is not called optional', () => {
-    const hosted = { ...IDENTITY, 'where.skip': false, 'where.models': 'hosted' };
+  it('#2: with "The AI model" set up and a hosted model, Gemini is suggested and the model is not called optional', () => {
+    const hosted = { ...IDENTITY, 'model.skip': false, 'where.models': 'hosted' };
     const model = fieldOf(hosted, 'adapters.llm');
     expect(model?.suggested).toBe('llm.google');
     // A script still takes no model.
@@ -32,8 +32,13 @@ describe('PANT-3162 recommended answers', () => {
     expect(stepOf(hosted, 'adapters.llm')?.help).not.toContain('Optional');
 
     // Skipped, or with a local model, nothing is suggested.
-    expect(fieldOf({ ...IDENTITY, 'where.skip': true }, 'adapters.llm')?.suggested).toBeUndefined();
+    expect(fieldOf({ ...IDENTITY, 'model.skip': true }, 'adapters.llm')?.suggested).toBeUndefined();
     expect(fieldOf({ ...hosted, 'where.models': 'local' }, 'adapters.llm')?.suggested).not.toBe('llm.google');
+    // Nor is a hosted provider marked: a person who chose their own computer picked it by its mark (PANT-3452).
+    const marks = (answers: Answers) =>
+      fieldOf(answers, 'adapters.llm')?.options?.filter((option) => option.label.endsWith('(recommended)')).length;
+    expect(marks(hosted)).toBe(1);
+    expect(marks({ ...hosted, 'where.models': 'local' })).toBe(0);
   });
 
   it('#3: "Phone provider" and "Where it runs" suggest skipping; after "set up now" the phone is suggested', () => {
@@ -69,8 +74,8 @@ describe('PANT-3162 recommended answers', () => {
     expect(fieldOf(numbers('use_existing'), PHONE_NUMBER_KEY)?.silent).toBeUndefined();
 
     const existing = stepOf(numbers('search_and_buy'), EXISTING_NUMBERS_STEP_ID);
-    expect(existing?.title).toBe('Keep your current number? (optional)');
-    expect(existing?.help).toContain("send your office line's calls on to the receptionist");
+    expect(existing?.title).toBe('Keep a number people already call?');
+    expect(existing?.help).toContain('send the calls of an old mobile or your office line on to the assistant');
   });
 
   it('#19: with a phone number, starting at boot is suggested', () => {

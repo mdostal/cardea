@@ -54,20 +54,36 @@ describe('migration 0011 (J3.28)', () => {
       "select name from sqlite_master where type = 'table' and name like 'meeting%' order by name",
     );
     expect(meetingTables.map((row) => row.name)).toEqual([
+      'meeting_assistants',
       'meeting_capture_segments',
       'meeting_captures',
       'meeting_chat',
+      'meeting_companion',
+      'meeting_companion_series',
       'meeting_contacts',
+      'meeting_cover',
+      'meeting_cover_say',
       'meeting_fallbacks',
       'meeting_followups',
       'meeting_intro',
       'meeting_networking',
+      'meeting_research',
       'meeting_states',
       'meeting_targets',
       'meetings',
     ]);
     expect(await store.all('select * from calls')).toEqual(
-      calls.map((row) => ({ ...row, meeting_id: null, leave_reason: null, caller_assurance: 'carrier_attested' })),
+      calls.map((row) => ({
+        ...row,
+        meeting_id: null,
+        leave_reason: null,
+        caller_assurance: 'carrier_attested',
+        audio_lead_ms: null,
+        assistant: null,
+        assistant_from: null,
+        number_check: null,
+        listed_name: null,
+      })),
     );
     expect(await store.all('select * from messages')).toEqual(messages);
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { untrustedPaths } from '../../../receptionist/src/control/untrusted.ts';
 import INDEX from '../../../receptionist/src/operations/index.ts?raw';
+import { BOOKING_OPERATIONS, bookingListOperation } from '../../../receptionist/src/operations/ops/booking.ts';
 import {
   callsCompareOperation,
   callsListOperation,
@@ -18,6 +19,7 @@ import {
 } from '../../../receptionist/src/operations/ops/calls.ts';
 import { callsScoreOperation } from '../../../receptionist/src/operations/ops/calls-judge.ts';
 import { callsReviewsOperation } from '../../../receptionist/src/operations/ops/calls-review.ts';
+import { channelsListOperation } from '../../../receptionist/src/operations/ops/channels.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
@@ -26,6 +28,8 @@ import {
 import { createOperationRegistry } from '../../../receptionist/src/operations/registry.ts';
 import type { CallResult } from '../../src/api/client';
 import type { Untrusted } from '../../src/api/operations';
+import { ConversationTabs } from '../../src/app/ConversationTabs';
+import { sections } from '../../src/app/routes';
 import { CallsScreen } from '../../src/screens/Calls';
 import { Messages } from '../../src/screens/Messages';
 import { createFakeClient, type Handlers } from '../support/fake-client';
@@ -48,6 +52,7 @@ import { renderScreen } from '../support/screens';
 // screens' operations are built into a registry the same way the index does, and the test checks the
 // index lists each of them.
 const SCREEN_OPERATIONS = {
+  channelsListOperation,
   callsListOperation,
   callsShowOperation,
   callsCompareOperation,
@@ -58,7 +63,7 @@ const SCREEN_OPERATIONS = {
   messagesShowOperation,
   messagesMarkReadOperation,
 };
-const operations = createOperationRegistry(Object.values(SCREEN_OPERATIONS));
+const operations = createOperationRegistry([...Object.values(SCREEN_OPERATIONS), bookingListOperation]);
 
 /** The operations these screens call. `calls.events` is checked only once the server registers it. */
 const USED = [
@@ -71,6 +76,8 @@ const USED = [
   'messages.list',
   'messages.show',
   'messages.mark_read',
+  'booking.list',
+  'channels.list',
 ] as const;
 const PENDING = ['calls.events'] as const;
 
@@ -88,6 +95,7 @@ const RECORD = {
   runtime_id: 'console',
   path: 'terminal' as const,
   vouched_by: 'terminal' as const,
+  research: [],
 };
 const CALL_UNTRUSTED: Untrusted = {
   'call.transcript[0].text': { text: 'Front desk.', source: 'assistant', truncated: false },
@@ -116,7 +124,10 @@ function recordingHandlers(log: Exchange[]): Handlers {
         {
           state: 'written',
           topics: [{ points: [{}] }],
-          actions: [{ owner: 'someone' }, { owner: 'caller', owner_name: null }],
+          actions: [
+            { owner: 'someone', kind: 'request', from: 'cardea' },
+            { owner: 'caller', owner_name: null, kind: 'agreed', words: null, said_by: null, from: 'circleback' },
+          ],
         },
         Object.fromEntries(
           [
@@ -124,6 +135,8 @@ function recordingHandlers(log: Exchange[]): Handlers {
             'topics[0].points[0].text',
             'actions[0].text',
             'actions[0].owner_name',
+            'actions[0].words',
+            'actions[0].said_by',
             'actions[1].text',
           ].map((path) => [path, { source: 'summary' as const, text: 'Example data', truncated: false }]),
         ),
@@ -142,6 +155,8 @@ function recordingHandlers(log: Exchange[]): Handlers {
         ),
       ),
     'calls.list': () => done({ calls: ROWS }),
+    'channels.list': () => done({ receptionist: 'front-desk', channels: [] }),
+    'booking.list': () => done({ bookings: [], cannot_book: null }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
     'calls.reviews': () => done({ reviews: [] }),
     'calls.score': () => done({ call_id: 'c-0001', score: null, review: null, other_notes: null }),
@@ -172,6 +187,11 @@ async function exercise(): Promise<Exchange[]> {
   const calls = createElement(Route, { path: '/calls/:id?' }, createElement(CallsScreen, { now: () => NOW }));
   const mount = (path: string, screen = calls) => renderScreen(screen, { services, path });
 
+  const section = sections.find((s) => s.path === '/calls');
+  if (!section) throw new Error('Missing Conversations');
+  renderScreen(createElement(ConversationTabs, { section, location: '/calls' }), { services, path: '/calls' });
+  await waitFor(() => expect(log.some((e) => e.name === 'booking.list')).toBe(true));
+  cleanup();
   mount('/calls');
   await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(3));
   cleanup();
@@ -239,6 +259,10 @@ describe('UI.67 calls and messages contract', () => {
     const listed = INDEX.slice(INDEX.indexOf('ALL_OPERATIONS'));
     for (const id of Object.keys(SCREEN_OPERATIONS))
       expect(listed, `${id} is in the registry index`).toContain(`  ${id},`);
+    // `booking.list`, read for the count of what waits at the top of Conversations (PANT-3615), is listed through
+    // its group.
+    expect(listed, 'BOOKING_OPERATIONS is in the registry index').toContain('  ...BOOKING_OPERATIONS,');
+    expect(BOOKING_OPERATIONS).toContain(bookingListOperation);
 
     const log = await exercise();
     expect(new Set(log.map((e) => e.name))).toEqual(new Set(USED));

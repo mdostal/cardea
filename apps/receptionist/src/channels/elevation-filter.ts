@@ -68,7 +68,15 @@ export interface ElevationFilter {
   mask(turn: Turn): string | undefined;
   /** True when the last line spoken was this filter's. */
   spokeLast(): boolean;
+  /**
+   * Whether the words heard so far may go to the model before the turn is final (PANT-3435): never when the
+   * turn is an attempt, or when its end could be the start of the passphrase still being said.
+   */
+  mayAnticipate(turn: Turn): boolean;
 }
+
+/** The shortest start of the passphrase that holds back an early model call; shorter ones say nothing of it. */
+const PHRASE_START_MIN = 3;
 
 // A spoken attempt names itself ("passphrase ...", "my code is ..."). A wrong phrase said with no such cue is
 // ordinary speech: nothing can tell it from any other line, so it is neither counted nor covered.
@@ -137,6 +145,17 @@ export function createElevationFilter(deps: {
   const phrase = settings.passphrase ? normalise(deps.passphrase?.reveal() ?? '') : '';
   const expected = phrase.length > 0 ? digestOf(phrase) : undefined;
   const phraseLength = phrase.length;
+  // The digests of the phrase's starts, so the words heard so far can be checked without keeping the phrase.
+  const starts = new Set<string>();
+  for (let length = Math.min(PHRASE_START_MIN, phraseLength); length > 0 && length <= phraseLength; length++) {
+    starts.add(digestOf(phrase.slice(0, length)).toString('hex'));
+  }
+  const endsWithStart = (text: string): boolean => {
+    for (let length = Math.min(PHRASE_START_MIN, phraseLength); length > 0 && length <= phraseLength; length++) {
+      if (text.length >= length && starts.has(digestOf(text.slice(text.length - length)).toString('hex'))) return true;
+    }
+    return false;
+  };
 
   let elevated = false;
   let outsidePartyPresent = deps.sharedRoom === true;
@@ -265,15 +284,21 @@ export function createElevationFilter(deps: {
     }
   }
 
+  const mask = (turn: Turn): string | undefined => {
+    if (settings.passphrase && attemptOf(turn) !== undefined) return PASSPHRASE_REDACTED;
+    if (SPOKEN_PREFIX.test(partyTextOf(turn))) return PASSPHRASE_REDACTED;
+    return undefined;
+  };
+
   return {
     handler: (inner) => (turn, signal) => handle(inner, turn, signal),
     recordsContact,
     isElevated: () => elevated,
     noteOutsideParty,
-    mask(turn) {
-      if (settings.passphrase && attemptOf(turn) !== undefined) return PASSPHRASE_REDACTED;
-      if (SPOKEN_PREFIX.test(partyTextOf(turn))) return PASSPHRASE_REDACTED;
-      return undefined;
+    mask,
+    mayAnticipate(turn) {
+      if (dtmfOf(turn) !== undefined || mask(turn) !== undefined) return false;
+      return !endsWithStart(normalise(partyTextOf(turn)));
     },
     spokeLast: () => mine,
   };

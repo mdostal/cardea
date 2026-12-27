@@ -1,0 +1,46 @@
+id: s20-give-to-assistant
+epic: cardea-s20-live-picture-and-characters
+title: 'Give a character to an assistant from the UI, with a side-by-side preview and an approval'
+status: done
+proof:
+- apps/receptionist/test/assistants/give-character.test.ts
+- apps/operator-ui/test/screens/give-character.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/operator-ui/test/contract/opening-line.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-characters-screen
+wave: S20-W3
+action_id: S20-08
+ticket: PANT-3380
+description: |
+  WHAT. "Wear this" or "Change" opens a chooser with a side-by-side preview; confirming requests `assistants.set` with the new character id, which waits for `cardea approve`.
+  WHY. The operator asked to give a character to an assistant from the UI.
+
+  IN SCOPE.
+  - Chooser with the library and a side-by-side preview of current and new in the assistant's meeting name and opening line.
+  - `assistants.set` with `character` stays approval-required; the UI shows the pending approval and the `cardea approve` line.
+  - Takes effect for calls that start after approval; a call in progress keeps its character (D108).
+  - Browser allowlist: `assistants.set` (request only), pinned in the contract test.
+
+  OUT OF SCOPE. Changing roles or names of assistants.
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.70: Given the operator confirms a new character in the browser, Then a pending approval is created and the assistant is unchanged until `cardea approve`. Test: `apps/receptionist/test/assistants/give-character.test.ts`'
+- 'S20.71: Given a call in progress when the approval lands, Then that call keeps its character and the next call uses the new one. Test: `apps/receptionist/test/assistants/give-character.test.ts`'
+- 'S20.72: Given the chooser, Then it shows both characters with the assistant''s meeting name. Test: `apps/operator-ui/test/screens/give-character.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/assistants.ts
+  - apps/receptionist/src/assistants/wear.ts
+  - apps/receptionist/src/control/ui/browser-operations.ts
+risks:
+- 'Adding `assistants.set` to the browser allowlist must not let the browser change anything else on an assistant without the approval.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D41, D108)

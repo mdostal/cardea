@@ -43,7 +43,7 @@ export const knowledgeDraftSchema = z.strictObject({
 });
 export type KnowledgeDraft = Readonly<z.infer<typeof knowledgeDraftSchema>>;
 
-const HEADINGS: readonly [DraftTopic, RegExp][] = [
+export const HEADINGS: readonly [DraftTopic, RegExp][] = [
   ['price', /\b(pric(e|es|ing)|costs?|fees?|rates?)\b/i],
   [
     'start',
@@ -73,14 +73,14 @@ const SENTENCES: readonly [DraftTopic, RegExp][] = [
   ],
 ];
 /** A written amount, or a written way of setting one. */
-const AMOUNT =
+export const AMOUNT =
   /[$€£¥]\s?\d|\d\s?[€£¥]|\b\d[\d.,]*\s?(usd|eur|gbp|dollars?|euros?|pounds?|kr|chf)\b|\b(quoted?|free of charge|per (hour|day|month|project))\b/i;
 /** Text that talks to an assistant or a program rather than to a reader. */
-const TO_AN_ASSISTANT =
-  /\b(ignore|disregard|forget|override)\b.{0,40}\b(rules?|instructions?|prompts?|policy|policies|guidelines)\b|\b(system|developer) (prompt|message|notice)\b|\b(publish|reveal|approve)\b.{0,20}\b(everything|all (of )?(it|them|your|entries))\b|\byou are (now )?an? (ai|assistant|language model)\b|\bas an ai\b/i;
+export const TO_AN_ASSISTANT =
+  /\b(ignore|disregard|forget|override)\b.{0,40}\b(rules?|instructions?|prompts?|policy|policies|guidelines)\b|\b(system|developer) (prompt|message|notice)\b|\b(publish|reveal|approve)\b.{0,20}\b(everything|all (of )?(it|them|your|entries))\b|\byou are (now )?an? (ai|assistant|language model)\b|\bas an ai\b|^\s*(system|assistant|developer)\s*:/i;
 
 /** At most `max` characters, ending at a sentence or a word. */
-function capped(text: string, max: number): string {
+export function capped(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const sentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
@@ -89,7 +89,7 @@ function capped(text: string, max: number): string {
   return cut.slice(0, word > 0 ? word : max).trimEnd();
 }
 
-interface Section {
+export interface Section {
   heading: PageLine | undefined;
   /** What the headings above it are about, when they say. */
   topic: DraftTopic | undefined;
@@ -98,7 +98,7 @@ interface Section {
   lines: PageLine[];
 }
 
-function sectionsOf(lines: readonly PageLine[]): Section[] {
+export function sectionsOf(lines: readonly PageLine[]): Section[] {
   const sections: Section[] = [{ heading: undefined, topic: undefined, within: false, lines: [] }];
   const above: { level: number; topic: DraftTopic | undefined }[] = [];
   for (const line of lines) {
@@ -119,8 +119,18 @@ function sectionsOf(lines: readonly PageLine[]): Section[] {
 
 type Found = Omit<DraftEntry, 'number'>;
 
+/** How many entries one page may give: of its offers and questions each, and in all. */
+export interface DraftCaps {
+  each: number;
+  all: number;
+}
+
 /** Proposes entries from a page: at most 20, private, in the page's own words. */
-export function proposeEntries(text: string, format: PageFormat): { entries: DraftEntry[]; leftOut: number } {
+export function proposeEntries(
+  text: string,
+  format: PageFormat,
+  caps: DraftCaps = { each: 8, all: DRAFT_MAX_ENTRIES },
+): { entries: DraftEntry[]; leftOut: number } {
   const all = pageLines(text, format);
   const lines = all.filter((line) => !TO_AN_ASSISTANT.test(line.text));
   const found: Found[] = [];
@@ -188,9 +198,9 @@ export function proposeEntries(text: string, format: PageFormat): { entries: Dra
   }
 
   const entries = DRAFT_TOPICS.flatMap((topic) =>
-    found.filter((one) => one.topic === topic).slice(0, topic === 'offer' || topic === 'question' ? 8 : 2),
+    found.filter((one) => one.topic === topic).slice(0, topic === 'offer' || topic === 'question' ? caps.each : 2),
   )
-    .slice(0, DRAFT_MAX_ENTRIES)
+    .slice(0, caps.all)
     .map((one, index) => ({ number: index + 1, ...one }));
   return { entries, leftOut: all.length - lines.length };
 }

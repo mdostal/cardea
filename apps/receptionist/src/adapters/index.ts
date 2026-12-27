@@ -31,16 +31,22 @@ import { characterLocalDescriptor } from './character/local.js';
 import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
+import { crmGigRadar } from './crm/gigradar.js';
+import { crmNone } from './crm/none.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { digitaloceanDescriptor } from './host/digitalocean.js';
 import { hetznerDescriptor } from './host/hetzner.js';
 import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
+import { vultrDescriptor } from './host/vultr.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
+import { lookupHomepage } from './lookup/homepage.js';
+import { lookupNone } from './lookup/none.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
@@ -60,11 +66,17 @@ import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
 import { deepgramListener } from './stt/deepgram.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
+import { cartesiaSpeech } from './tts/cartesia.js';
+import { deepgramSpeech } from './tts/deepgram.js';
+import { elevenlabsSpeech } from './tts/elevenlabs.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
+import { openaiCompatibleSpeech } from './tts/openai-compatible.js';
+import { xaiSpeech } from './tts/xai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
+import { xaiLiveDescriptor } from './voice-runtime/xai-live/descriptor.js';
 
 export { googleEmbeddings } from './embeddings/google.js';
 export { openaiEmbeddings } from './embeddings/openai.js';
@@ -94,7 +106,12 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
-export { loadMeetCamera, loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
+export {
+  loadMeetCamera,
+  loadMeetCameraConfig,
+  type MeetCameraConfig,
+  meetCameraFace,
+} from './channel/meet-browser/camera.js';
 export { openSignInView, type SignInView } from './channel/meet-browser/sign-in-view.js';
 export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
@@ -120,7 +137,12 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiCompatibleEmbeddings,
   deepgramListener,
   openaiSpeech,
+  xaiSpeech,
   googleSpeech,
+  elevenlabsSpeech,
+  deepgramSpeech,
+  cartesiaSpeech,
+  openaiCompatibleSpeech,
   numbersTwilioDescriptor(),
   numbersSignalWire,
   signalWireUnwired,
@@ -138,6 +160,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   carrierSpeechDescriptor,
   livekitUnwired,
   geminiLiveDescriptor,
+  xaiLiveDescriptor,
   translationLlmDescriptor,
   roomSoundClipsDescriptor,
   circleback,
@@ -170,9 +193,15 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkNone,
   contactsSinkRolodex,
   contactsSinkGigRadar,
+  crmNone,
+  crmGigRadar,
+  lookupHomepage,
+  lookupNone,
   ovhDescriptor,
   hetznerDescriptor,
   ionosDescriptor,
+  vultrDescriptor,
+  digitaloceanDescriptor,
 ]);
 
 export { proveDisplay } from './channel/meet-browser/attach.js';

@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { DEFAULT_FACE, drawnFace, FACES, faceOptions } from '../../assistants/face.js';
+import { readFaces } from '../../assistants/store.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, type MouthShape, resolveStateImage } from '../../character/format.js';
-import { backgroundId, backgroundOptions, placeImage, readInstalledCharacter } from '../../character/store.js';
+import { backgroundId, backgroundOptions, placeImage } from '../../character/store.js';
 import { OperationError } from '../registry.js';
-import type { Operation } from '../types.js';
-import { slugField } from './fields.js';
+import type { ApprovalCheck, Operation } from '../types.js';
+import { characterRef, characterRefFields } from './character-ref.js';
+import { faceNames, receptionistNames } from './plain-words.js';
 
 const imageId = z.string().regex(/^[a-f0-9]{64}$/);
 const stateName = z.enum(CHARACTER_STATES);
@@ -40,7 +43,8 @@ const galleryLayers = z.strictObject({
     })
     .optional(),
 });
-const gallery = z.strictObject({ slug: slugField, image: imageId.optional() });
+const faceName = z.enum(FACES);
+const gallery = z.strictObject({ ...characterRefFields, image: imageId.optional() });
 const view = z.strictObject({
   backgrounds: z.array(asset),
   background: asset.nullable(),
@@ -48,6 +52,18 @@ const view = z.strictObject({
   states: z.array(z.strictObject({ state: stateName, image: imageId, fallback: z.boolean() })),
   preview: z.string().nullable(),
   layers: galleryLayers.optional(),
+  /**
+   * With --slug, how the receptionist's own assistant (the one wearing this character) has its face drawn
+   * (PANT-3429): its choice, what is drawn before anything fails, and what each face needs.
+   */
+  face: z
+    .strictObject({
+      assistant: z.string(),
+      chosen: faceName,
+      drawn: faceName,
+      faces: z.array(z.strictObject({ face: faceName, available: z.boolean(), reason: z.string().nullable() })),
+    })
+    .optional(),
   profile: z
     .strictObject({
       age: z.literal('adult'),
@@ -60,18 +76,19 @@ const view = z.strictObject({
 });
 export const characterGalleryOperation: Operation<typeof gallery, typeof view> = {
   name: 'character.gallery',
-  description: 'List imported image IDs and state placements, optionally preview one validated image.',
+  description:
+    "List a character's image IDs and state placements, optionally preview one validated image. Name the character by its library id, or by --slug <receptionist> for the one that receptionist's own assistant wears.",
   input: gallery,
   output: view,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, image }) {
+  async handler(ctx, { id, slug, image }) {
     let preview: string | null = null;
-    const installed = readInstalledCharacter(ctx.home, slug, (id, bytes) => {
-      if (id === image) preview = bytes.toString('base64');
-    });
+    const installed = characterRef(ctx.home, { id, slug }, (imageId, bytes) => {
+      if (imageId === image) preview = bytes.toString('base64');
+    }).character;
     if (!installed) return { backgrounds: [], background: null, images: [], states: [], preview: null };
     const { images, manifest } = installed;
     const selected = images.find((i) => i.id === image);
@@ -126,6 +143,17 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
         };
       }
     }
+    let face: z.infer<typeof view>['face'];
+    if (slug !== undefined) {
+      const chosen = (await readFaces(ctx.home))[slug] ?? DEFAULT_FACE;
+      const options = faceOptions(installed);
+      face = {
+        assistant: slug,
+        chosen,
+        drawn: drawnFace(chosen, options),
+        faces: options.map((o) => ({ face: o.face, available: o.available, reason: o.reason ?? null })),
+      };
+    }
     const hasProfile = Boolean(manifest.sheet || installed.wiki.length > 0 || installed.models.length > 0 || layers);
     const mouthShapes = layers?.mouth ? (Object.keys(layers.mouth) as MouthShape[]) : [];
     return {
@@ -135,6 +163,7 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
       states,
       preview: selected && preview ? `data:image/${selected.format};base64,${preview}` : null,
       ...(layers ? { layers } : {}),
+      ...(face ? { face } : {}),
       ...(hasProfile
         ? {
             profile: {
@@ -150,11 +179,24 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
   },
 };
 
-const placement = z.strictObject({ slug: slugField, state: target, image: asset });
-const placed = z.strictObject({ receptionist: z.string(), state: target });
+const placement = z.strictObject({ ...characterRefFields, state: target, image: asset });
+const placed = z.strictObject({ receptionist: z.string().nullable(), character: z.string().nullable(), state: target });
+const placeText = ({ id, slug, state, image }: z.infer<typeof placement>): string =>
+  `Change the picture of ${id === undefined ? slug : `the face ${id}`} for "${state}" to ${image}.`;
+
+/** The same for whoever approves in the browser: whose face it is by name; the picture itself is in the details. */
+async function placeSummary(input: z.infer<typeof placement>, check?: ApprovalCheck): Promise<string> {
+  const whose =
+    input.id === undefined
+      ? `the face of ${(await receptionistNames(check, [input.slug ?? '']))(input.slug ?? '')}`
+      : (await faceNames(check))(input.id);
+  return `Change the picture of ${whose} for "${input.state}".`;
+}
+
 export const characterPlaceOperation: Operation<typeof placement, typeof placed> = {
   name: 'character.place',
-  description: 'Set a character state image or background after terminal approval.',
+  description:
+    'Set a character state image or background after terminal approval. The library character changes for every assistant that wears it.',
   input: placement,
   output: placed,
   surfaces: { cli: true, api: true, mcp: true },
@@ -162,15 +204,17 @@ export const characterPlaceOperation: Operation<typeof placement, typeof placed>
   scopes: ['write'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: placeSummary,
+  approvalDetails: ({ image }) => [`New picture: ${image}`],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, state, image }) => `Set ${slug} character state ${state} to ${image}.`,
+    describe: placeText,
   },
-  async handler(ctx, { slug, state, image }) {
-    const installed = readInstalledCharacter(ctx.home, slug);
-    if (!installed || !placeImage(installed, state, image))
+  async handler(ctx, { id, slug, state, image }) {
+    const ref = characterRef(ctx.home, { id, slug });
+    if (!ref.character || !placeImage(ref.character, state, image))
       throw new OperationError('Image unavailable. Reload the character.');
-    return { receptionist: slug, state };
+    return { receptionist: ref.receptionist, character: ref.id, state };
   },
 };

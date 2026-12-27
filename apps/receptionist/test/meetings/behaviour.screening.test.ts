@@ -3,7 +3,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConvoScript } from '../../src/channels/scripted.js';
-import { FILLERS_RULES_SUFFIX, MEETING_RULES_SUFFIX, RULES_VERSION } from '../../src/screening/index.js';
+import {
+  FILLERS_RULES_SUFFIX,
+  HEAR_OUT_RULES_SUFFIX,
+  MEETING_RULES_SUFFIX,
+  RULES_VERSION,
+} from '../../src/screening/index.js';
 import { conversationFixture, runScriptedConversation } from '../support/scripted-conversation.js';
 import { type BehaviourHome, behaviourHome } from './behaviour-rig.js';
 
@@ -37,8 +42,11 @@ describe('screening in a meeting (J3.80)', () => {
     expect(texts.size).toBe(1);
     const [rules] = [...texts] as [string];
     // A meeting is spoken: fillers are on unless the operator turned them off (PANT-3003).
-    expect(rules.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`);
-    expect(rules).toContain('has joined a meeting');
+    // A meeting it screens hears a seller or a would-be partner out (PANT-3540).
+    expect(rules.split('\n')[0]).toBe(
+      `Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
+    );
+    expect(rules).toContain('have joined a meeting');
     expect(rules).not.toContain('answering calls');
     expect(call.rules_hash).toBe(createHash('sha256').update(rules, 'utf8').digest('hex'));
     // Code chose the text by the path: nothing about the meeting is told to the model as a part.

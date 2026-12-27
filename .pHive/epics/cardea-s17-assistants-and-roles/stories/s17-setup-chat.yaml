@@ -1,0 +1,16 @@
+ticket: PANT-3394
+status: done
+proof:
+- apps/receptionist/test/setup-chat/setup-chat.test.ts
+- apps/operator-ui/test/setup/setup-chat.test.tsx
+title: Set up a brand new install by chat in the browser; the assistant drafts it and Create makes it
+plan:
+  - The first page of a new install offers "Tell me what you want" (a chat) and "Step by step" (the wizard).
+  - setup.chat.start, say, show, edit and finish work on the install, with no receptionist yet, on the CLI, the API, MCP and the signed-in browser. They reuse the interview engine (D105).
+  - The chat asks for the assistants first (name, manner, character), then what each does, then which assistant holds which role; several assistants may share a role.
+  - The draft shows beside the chat, changes as the chat goes, and every field can be edited by hand; a hand edit is never replaced by a guess.
+  - Create makes the assistants and receptionists through receptionist.add, the way the browser wizard does, then opens a test talk with the new assistant on the same page.
+acceptance:
+  - Words in the chat are data and change nothing but the draft; no password, key or number is kept in the chat, the draft or what the model sees.
+  - The model key is set only at the terminal (cardea setup model); the browser shows that one command when no model is set.
+  - Answering outside callers stays off after Create; a role for the team or a manner waits for a person to approve it.

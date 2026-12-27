@@ -120,17 +120,34 @@ export type SignInResult = { ok: true; record: SignedIn } | { ok: false; message
 
 const SIGN_IN_FAILED = 'Signing in did not work. Run `cardea ui pair` for a new code.';
 
+/** Whether the page was opened on the computer itself; another device is never asked about. */
+export function onThisComputer(hostname: string): boolean {
+  return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
+}
+
+/** Signs in without a code on the computer Cardea runs on (PANT-3561); the server decides whether it may. */
+export function signInHere(input: { installed?: boolean }, doFetch?: typeof fetch): Promise<SignInResult> {
+  return postSignIn({ this_computer: true, ...(input.installed === true ? { installed: true } : {}) }, doFetch);
+}
+
 /**
  * Exchanges a pairing code for a token. The code goes in the JSON body only; the request carries no
  * cookie and no referrer, and the answer's message is the server's fixed text.
  */
-export async function exchangePairingCode(
+export function exchangePairingCode(
   input: { code: string; device?: string; remember: boolean; installed?: boolean },
-  doFetch: typeof fetch = (...args) => fetch(...args),
+  doFetch?: typeof fetch,
 ): Promise<SignInResult> {
   const body: Record<string, unknown> = { code: input.code.trim(), remember: input.remember };
   if (input.device?.trim()) body.device = input.device.trim();
   if (input.installed === true) body.installed = true;
+  return postSignIn(body, doFetch);
+}
+
+async function postSignIn(
+  body: Record<string, unknown>,
+  doFetch: typeof fetch = (...args) => fetch(...args),
+): Promise<SignInResult> {
   let response: Response;
   try {
     response = await doFetch(SESSION_ROUTE, {

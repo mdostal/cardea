@@ -19,6 +19,7 @@
 // killed run left half made. A directory with no row that still holds `setup.pending` is never
 // adopted, because its protected values were never stored: when it passes the adoption checks it is
 // removed and built again, and when it does not it is refused and left as it is.
+
 import { closeSync, constants, lstatSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DoctorFinding } from '@cardea/conversation';
@@ -28,6 +29,7 @@ import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
+import { createIntakeStore, type IntakeStore } from '../intake/store.js';
 import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -38,6 +40,7 @@ import type {
   OperationServices,
   ReceptionistSummary,
 } from '../operations/types.js';
+import { improveStore } from '../settings/improve-store.js';
 import type { TypeId } from '../settings/schema.js';
 import { type SeedChoices, seedSettings } from '../settings/service.js';
 import {
@@ -119,7 +122,7 @@ function lstatOrUndefined(path: string): Stats | undefined {
 }
 
 /** Why `home` cannot be an instance home, or undefined when it is a real directory or does not exist yet. */
-function homeProblem(home: HomePath): string | undefined {
+export function homeProblem(home: HomePath): string | undefined {
   const stat = lstatOrUndefined(home);
   if (stat === undefined || (stat.isDirectory() && !stat.isSymbolicLink())) return undefined;
   return `${home} is not a directory. Move it aside or choose another home with --home or CARDEA_HOME.`;
@@ -520,17 +523,30 @@ export async function unfinishedSetups(home: HomePath): Promise<UnfinishedSetup[
   }
 }
 
-/** Marks an unfinished setup as finished: the receptionist becomes `ready`, then its `setup.pending` goes. */
-export async function finishSetup(home: HomePath, slug: Slug): Promise<void> {
+/**
+ * Marks unfinished setups as finished: every receptionist named becomes `ready`, then each `setup.pending`
+ * goes. When one cannot be marked, those already marked are put back as unfinished before it throws, so a run
+ * that made several can still take all of them back (PANT-3395).
+ */
+export async function finishSetup(home: HomePath, ...slugs: readonly Slug[]): Promise<void> {
   const registry = await openSystemStore(home);
+  const done: ReceptionistRow[] = [];
   try {
-    const row = await registry.getReceptionist(slug);
-    if (row === undefined || !isUnfinished(row)) return;
-    await registry.setReceptionistState(row.id, 'ready', null);
+    for (const slug of slugs) {
+      const row = await registry.getReceptionist(slug);
+      if (row === undefined || !isUnfinished(row)) continue;
+      await registry.setReceptionistState(row.id, 'ready', null);
+      done.push(row);
+    }
+  } catch (error) {
+    for (const row of done) await registry.setReceptionistState(row.id, 'blocked', SETUP_INCOMPLETE);
+    await registry.close();
+    throw error;
+  }
+  await registry.close();
+  for (const { slug } of done) {
     const dir = containedReceptionistDir(home, slug, { mustExist: true });
     if (dir.ok) rmSync(join(dir.dir, SETUP_PENDING), { force: true });
-  } finally {
-    await registry.close();
   }
 }
 
@@ -795,7 +811,8 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
  * registry and the receptionist handles of a home stay open until `close`, one set per home, and only
  * the named receptionist's own file is opened (D10).
  */
-export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> & {
+export function createCallRecordsService(): Pick<OperationServices, 'callRecords' | 'improveHistory'> & {
+  intakes(home: HomePath, slug: Slug): Promise<IntakeStore>;
   publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
   /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
   publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
@@ -816,7 +833,9 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
   };
   return {
     callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
+    intakes: async (home, slug) => createIntakeStore(await (await storesOf(home)).get(slug)),
     publicKnowledge: async (home, slug) => publicKnowledgeFor(await (await storesOf(home)).get(slug)),
+    improveHistory: async (home, slug, by, callId) => improveStore(await (await storesOf(home)).get(slug), by, callId),
     async publicKnowledgeFindings(home, { fix = false } = {}) {
       const stores = await storesOf(home);
       const findings: DoctorFinding[] = [];
@@ -879,10 +898,12 @@ export const { publicKnowledgeFindings, publicKnowledge } = records;
  */
 export const coreServices: Pick<
   OperationServices,
-  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix'
+  'listReceptionists' | 'callRecords' | 'intakes' | 'publicKnowledge' | 'doctorFix' | 'improveHistory'
 > = {
   listReceptionists,
   callRecords: records.callRecords,
+  intakes: records.intakes,
+  improveHistory: records.improveHistory,
   publicKnowledge: records.publicKnowledge,
   doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),
 };

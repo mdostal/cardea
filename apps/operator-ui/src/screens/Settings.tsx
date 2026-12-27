@@ -3,32 +3,74 @@
 // ConfirmButton with `settings.set`. A setting in the approval-required class (D41) carries a lock
 // and the note that it takes effect only after approval at a terminal: changing it answers 202, the
 // screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
-// the wizard for one capability; adapters change there, never by name here.
+// the wizard for one capability; adapters change there, never by name here. How it books comes first, in
+// plain words ("Ask me first" or "Book it straight away", PANT-3416), then who takes a booking and how far
+// Cardea assigns on its own (PANT-3506): saving the policy or raising a level is approved in the page.
 //
 // A protected meeting setting is stricter: it is shown with the command that changes it and has no
-// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do.
+// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do. Where the internal
+// assistant's private notes go is set and verified here (PANT-3505), each step approved in the page.
 //
-// The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
+// The first page holds what is changed most (the name and the answering switch) and the way to every other area, each
+// at an address of its own (PANT-3612): one page with all of it ran to five thousand pixels.
+//
+// The same route carries the browser wizard: `/settings/setup` sets up a new receptionist,
+// `/settings/setup/<receptionist>` another one for the same business (PANT-3519), and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
+import { ApproveHere } from '../app/ApproveHere';
+import { NameSetting } from '../app/RenameReceptionist';
+import { useReceptionists } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
+import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { customizeRolePath } from '../customize/paths';
+import { BookingSetting } from '../meetings/BookingMode';
+import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { ImproveForOthers } from '../share/ImproveForOthers';
+import { ThinkingPart } from '../thinking/ThinkingPart';
+import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
+import { Answering } from './Answering';
+import { ConnectCalendar } from './ConnectCalendar';
+import { ConnectionList } from './ConnectionList';
+import { isCalendarToBook } from './connect-next';
+import { HowItFits } from './HowItFits';
 import { JoinerSignIn } from './JoinerSignIn';
+import { SHARED_BEFORE } from './Knowledge';
+import { PhoneLine } from './PhoneLine';
+import { addAnotherPath, SETUP_PATH } from './setup-paths';
+import { VoicesAndModels } from './VoicesAndModels';
+import { WhereItRuns } from './WhereItRuns';
+import { RULES_PATH, YourRules } from './YourRules';
 
 export const SETTINGS_PATH = '/settings';
-export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
+export { SETUP_PATH };
+/** Getting a phone number: company, keys, number, restart (PANT-3453). */
+export const PHONE_PATH = `${SETTINGS_PATH}/phone`;
+/** From this computer to a server, the steps of docs/deploy.md (PANT-3529). */
+export const WHERE_PATH = `${SETTINGS_PATH}/where`;
+/** What each voice and model changes, with samples (PANT-3529). */
+export const VOICES_PATH = `${SETTINGS_PATH}/voices`;
+/** How it books and who takes a booking. */
+export const BOOKINGS_PATH = `${SETTINGS_PATH}/bookings`;
+export const THINKING_PATH = `${SETTINGS_PATH}/thinking`;
+/** What it is connected to: the phone, the calendar, the model and the rest. */
+export const CONNECTIONS_PATH = `${SETTINGS_PATH}/connections`;
+export const SHARE_PATH = `${SETTINGS_PATH}/share`;
+/** The full list by technical name. */
+export const EVERY_PATH = `${SETTINGS_PATH}/all`;
 export const DEVICES_PATH = '/devices';
 export const reconfigurePath = (capability: string) => `${SETTINGS_PATH}/reconfigure/${encodeURIComponent(capability)}`;
 
@@ -54,11 +96,14 @@ function SettingRow({
   value,
   locked,
   save,
+  changed,
 }: {
   name: string;
   value: Value | null;
   locked: boolean;
   save(value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+  /** The change was approved here and took effect. */
+  changed(): void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
@@ -117,13 +162,8 @@ function SettingRow({
       {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
       {saved.kind === 'pending' ? (
         <div className="pending-approval" data-approval={saved.approval.id}>
-          <StatusLine tone="warn">
-            {WAITING}: {saved.approval.id}
-          </StatusLine>
-          <p className="small">
-            Approve it at a terminal with <code>cardea approve {saved.approval.id}</code>.{' '}
-            <Link href={APPROVALS_PATH}>See approvals</Link>
-          </p>
+          <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
+          <ApproveHere id={saved.approval.id} onApproved={changed} />
         </div>
       ) : null}
       {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
@@ -160,9 +200,24 @@ type Loaded =
   | { kind: 'failed' }
   | { kind: 'ready'; settings: SettingsView; install: Record<string, string | null> | null };
 
-function ReceptionistSettings({ slug }: { slug: string }) {
+/** A group's name as a heading: "Response rules" for `response_rules`. */
+const areaName = (group: string) => `${group.charAt(0).toUpperCase()}${group.slice(1)}`.replaceAll(/[_-]/g, ' ');
+
+/** The areas with a page of their own under Settings; the first page keeps the name and the switch. */
+const AREAS = {
+  bookings: 'Bookings',
+  thinking: 'How it thinks',
+  connections: 'Connections',
+  share: 'Improve for others',
+  all: 'Every setting',
+} as const;
+type Area = keyof typeof AREAS;
+const isArea = (page: string | undefined): page is Area => page !== undefined && page in AREAS;
+
+function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   const { client } = useServices();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [find, setFind] = useState('');
 
   const load = useCallback(async () => {
     const shown = await client.call('settings.show', { slug });
@@ -180,6 +235,8 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     load().catch(() => setLoaded({ kind: 'failed' }));
   }, [load]);
 
+  const reload = () => void load().catch(() => {});
+
   /** After a change that took effect the values are read again; a pending one changes nothing. */
   const saving =
     (send: (value: string, confirm: Confirm) => Promise<CallResult<unknown>>) =>
@@ -189,118 +246,308 @@ function ReceptionistSettings({ slug }: { slug: string }) {
       return result;
     };
 
-  if (loaded.kind === 'loading') return <p className="muted">Loading settings…</p>;
-  if (loaded.kind === 'failed') return <StatusLine tone="warn">Settings unavailable</StatusLine>;
+  if (loaded.kind === 'loading') return <Loading what="settings" lines={6} />;
+  if (loaded.kind === 'failed') {
+    const retry = () => {
+      setLoaded({ kind: 'loading' });
+      load().catch(() => setLoaded({ kind: 'failed' }));
+    };
+    return <Failed retry={retry}>The settings could not be read.</Failed>;
+  }
 
   const { settings, install } = loaded;
+  const setOne = (key: string, value: string, confirm: Confirm) =>
+    saving((v: string, c) => client.call('settings.set', { slug, key, value: v }, { confirm: c }))(value, confirm);
   const groups = new Map<string, SettingsView['settings']>();
   for (const row of settings.settings) {
     const group = groupOf(row.setting);
     groups.set(group, [...(groups.get(group) ?? []), row]);
   }
 
-  return (
-    <>
-      {settings.knowledge_entries?.length ? (
-        <section className="card settings-group" aria-label="Knowledge entries">
-          <h2>Knowledge entries</h2>
+  if (area === 'bookings') {
+    return (
+      <>
+        <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
+        <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
+      </>
+    );
+  }
+  if (area === 'thinking') return <ThinkingPart key={`thinking-${slug}`} slug={slug} />;
+  if (area === 'share') return <ImproveForOthers key={`share-${slug}`} slug={slug} />;
+  if (area === 'connections') {
+    return (
+      <>
+        <section className="card">
+          <h2>Mail threads</h2>
+          <p>
+            Use the email section of the channels guide to find your adapter name and prepare its settings file. At the
+            terminal, replace the placeholders in{' '}
+            <code>cardea channels connect {slug} &lt;adapter&gt; --settings &lt;file&gt;</code>. Enter secrets only when
+            prompted.
+          </p>
+        </section>
+        <HowItFits adapters={settings.adapters} />
+        <ConnectionList adapters={settings.adapters} />
+      </>
+    );
+  }
+  if (area === 'all') {
+    return (
+      <div className="every-setting">
+        {settings.knowledge_entries?.length ? (
+          <section className="card settings-group" aria-label="Knowledge entries">
+            <h2>Knowledge entries</h2>
+            <ul className="settings">
+              {settings.knowledge_entries.map(({ id, level }) => (
+                <li className="setting" key={id}>
+                  <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <label className="filter-search">
+          <span className="small muted">Find a setting </span>
+          <input
+            className="field"
+            type="search"
+            placeholder="A word, like booking or voice"
+            value={find}
+            onChange={(event) => setFind(event.target.value)}
+          />
+        </label>
+        {[...groups].map(([group, all]) => {
+          const words = find.trim().toLowerCase();
+          const rows = all.filter((row) => `${group} ${row.setting}`.toLowerCase().includes(words));
+          if (rows.length === 0) return null;
+          return (
+            // Closed until opened or searched: the page is a list of areas first.
+            <details
+              key={`${group}-${words === ''}`}
+              open={words !== ''}
+              className="card settings-group"
+              data-group={group}
+            >
+              <summary>
+                <h2>{areaName(group)}</h2>{' '}
+                <span className="small muted">{rows.length === 1 ? '1 setting' : `${rows.length} settings`}</span>
+              </summary>
+              <ul className="settings">
+                {rows.map((row) =>
+                  isTerminalOnly(row.setting) ? (
+                    <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
+                  ) : (
+                    <SettingRow
+                      changed={reload}
+                      key={row.setting}
+                      name={row.setting}
+                      value={row.value}
+                      locked={isProtected(row.setting)}
+                      save={saving((value, confirm) =>
+                        client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                      )}
+                    />
+                  ),
+                )}
+              </ul>
+            </details>
+          );
+        })}
+        {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
+          <JoinerSignIn key={slug} slug={slug} />
+        ) : null}
+        <NotesDestination key={`notes-${slug}`} slug={slug} />
+        <section className="card settings-group" aria-label="adapters" data-group="adapters">
+          <h2>adapters</h2>
+          <p className="small muted">
+            <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
+          </p>
           <ul className="settings">
-            {settings.knowledge_entries.map(({ id, level }) => (
-              <li className="setting" key={id}>
-                <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
+            {settings.adapters.map((row) => (
+              <li key={row.capability} className="setting" data-capability={row.capability} data-protected="yes">
+                <div className="setting-h">
+                  <span className="setting-name">{row.capability}</span>
+                  <span className="setting-value">{row.adapter ?? 'none'}</span>
+                  <Lock />
+                </div>
+                <Link href={reconfigurePath(row.capability)} aria-label={`Reconfigure ${row.capability}`}>
+                  Reconfigure
+                </Link>
               </li>
             ))}
           </ul>
         </section>
-      ) : null}
-      {[...groups].map(([group, rows]) => (
-        <section key={group} className="card settings-group" aria-label={group} data-group={group}>
-          <h2>{group}</h2>
-          <ul className="settings">
-            {rows.map((row) =>
-              isTerminalOnly(row.setting) ? (
-                <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
-              ) : (
+        {install ? (
+          <section className="card settings-group" aria-label="install" data-group="install">
+            <h2>install</h2>
+            <ul className="settings">
+              {Object.entries(install).map(([key, value]) => (
                 <SettingRow
-                  key={row.setting}
-                  name={row.setting}
-                  value={row.value}
-                  locked={isProtected(row.setting)}
-                  save={saving((value, confirm) =>
-                    client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                  changed={reload}
+                  key={key}
+                  name={key}
+                  value={value}
+                  locked
+                  save={saving((next, confirm) =>
+                    client.call('settings.install.set', { key, value: next }, { confirm }),
                   )}
                 />
-              ),
-            )}
-          </ul>
-        </section>
-      ))}
-      {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
-        <JoinerSignIn key={slug} slug={slug} />
-      ) : null}
-      <section className="card settings-group" aria-label="adapters" data-group="adapters">
-        <h2>adapters</h2>
-        <p className="small muted">
-          <Lock /> Changing an adapter {PROTECTED_NOTE}; keys are typed at the terminal.
-        </p>
-        <ul className="settings">
-          {settings.adapters.map((row) => (
-            <li key={row.capability} className="setting" data-capability={row.capability} data-protected="yes">
-              <div className="setting-h">
-                <span className="setting-name">{row.capability}</span>
-                <span className="setting-value">{row.adapter ?? 'none'}</span>
-                <Lock />
-              </div>
-              <Link href={reconfigurePath(row.capability)} aria-label={`Reconfigure ${row.capability}`}>
-                Reconfigure
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {install ? (
-        <section className="card settings-group" aria-label="install" data-group="install">
-          <h2>install</h2>
-          <ul className="settings">
-            {Object.entries(install).map(([key, value]) => (
-              <SettingRow
-                key={key}
-                name={key}
-                value={value}
-                locked
-                save={saving((next, confirm) => client.call('settings.install.set', { key, value: next }, { confirm }))}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <NameSetting slug={slug} />
+      <Answering
+        settings={settings.settings}
+        set={setOne}
+        share={
+          settings.knowledge_entries?.some(({ level }) => level === 'public')
+            ? (confirm) =>
+                client.call(
+                  'knowledge.facts.share',
+                  { slug, list: SHARED_BEFORE, others: [], answering: true },
+                  { confirm },
+                )
+            : undefined
+        }
+        changed={reload}
+      />
     </>
   );
 }
 
+/** One line of the first page: where it goes, and what is there. */
+function AreaLink({ href, title, children }: { href: string; title: string; children: ReactNode }) {
+  return (
+    <li>
+      <Link href={href}>{title}</Link>
+      <span className="small muted">{children}</span>
+    </li>
+  );
+}
+
+/** Every other part of Settings, grouped by what a person comes here for. */
+function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }) {
+  return (
+    <nav aria-label="More settings" className="setting-areas">
+      {slug ? (
+        <section className="card" aria-labelledby="areas-receptionist">
+          <h2 id="areas-receptionist">This receptionist</h2>
+          <ul>
+            <AreaLink href={customizeRolePath(slug)} title="Voice, manner and face">
+              How it sounds, its first words and its face.
+            </AreaLink>
+            <AreaLink href={RULES_PATH} title="Your rules">
+              Who gets through, what is urgent and what sellers hear.
+            </AreaLink>
+            <AreaLink href={BOOKINGS_PATH} title="Bookings">
+              Ask you first or book at once, and who takes the meeting.
+            </AreaLink>
+            <AreaLink href={THINKING_PATH} title="How it thinks">
+              A quick model, with or without a deeper one behind it.
+            </AreaLink>
+            <AreaLink href={CONNECTIONS_PATH} title="Connections">
+              Phone, calendar, model and email. For Mail threads, follow the instructions here to connect a mailbox.
+            </AreaLink>
+          </ul>
+        </section>
+      ) : null}
+      <section className="card" aria-labelledby="areas-install">
+        <h2 id="areas-install">Your Cardea</h2>
+        <ul>
+          <AreaLink href={addAnother} title="Add another receptionist">
+            For another job or another business.
+          </AreaLink>
+          {slug ? (
+            <>
+              <AreaLink href={WHERE_PATH} title="Where it runs">
+                This computer or a server, updates and backups.
+              </AreaLink>
+              <AreaLink href={VOICES_PATH} title="How it runs">
+                Who runs the call, the model, the voices: speed, cost and who hears it.
+              </AreaLink>
+            </>
+          ) : null}
+          <AreaLink href={DEVICES_PATH} title="Devices">
+            Phones and computers that are signed in.
+          </AreaLink>
+          {slug ? (
+            <>
+              <AreaLink href={SHARE_PATH} title="Improve for others">
+                Off unless you switch it on.
+              </AreaLink>
+              <AreaLink href={EVERY_PATH} title="Every setting">
+                The full list by technical name, for fine tuning.
+              </AreaLink>
+            </>
+          ) : null}
+        </ul>
+      </section>
+    </nav>
+  );
+}
+
+/** Setup for the business a receptionist already answers for: it starts once the list says which one that is. */
+function AddAnother({ of }: { of: string }) {
+  const { list, failed } = useReceptionists();
+  if (!list && !failed) return <Loading what="the receptionist" />;
+  const company = list?.find((one) => one.slug === of)?.organisation;
+  return <Wizard key={of} company={company || undefined} />;
+}
+
 export function Settings() {
   const { slug } = useSelection();
+  const own = useReceptionists().list?.find((one) => one.slug === slug);
   const params = useParams<{ page?: string; capability?: string }>();
 
-  if (params.page === 'setup') return <Wizard />;
+  if (params.page === 'setup') return params.capability ? <AddAnother of={params.capability} /> : <Wizard />;
+  if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
+  if (params.page === 'where' && slug) return <WhereItRuns key={slug} slug={slug} />;
+  if (params.page === 'voices' && slug) return <VoicesAndModels key={slug} slug={slug} />;
+  if (params.page === 'rules') return <YourRules />;
+  if (params.page === 'reconfigure' && params.capability && isCalendarToBook(params.capability) && slug) {
+    return <ConnectCalendar key={slug} slug={slug} />;
+  }
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
+  }
+
+  if (isArea(params.page)) {
+    return (
+      <section aria-labelledby="screen-title" className="settings-screen">
+        <p className="back">
+          <Link href={SETTINGS_PATH}>Back to Settings</Link>
+        </p>
+        <h1 id="screen-title">{AREAS[params.page]}</h1>
+        {slug ? (
+          <ReceptionistSettings key={slug} slug={slug} area={params.page} />
+        ) : (
+          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        )}
+        {params.page === 'all' ? (
+          <p className="small muted">
+            <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
+          </p>
+        ) : null}
+      </section>
+    );
   }
 
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">Settings</h1>
-      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
-      {/* Above the settings list, which runs to dozens of rows: at the end of it, the way into the
-          wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
-      <nav className="actions" aria-label="More settings">
-        <Link href={SETUP_PATH}>Set up another receptionist</Link>
-        <Link href={DEVICES_PATH}>Devices</Link>
-      </nav>
-      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
-      <p className="small muted">
-        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
-      </p>
+      {slug ? (
+        <ReceptionistSettings key={slug} slug={slug} />
+      ) : (
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+      )}
+      <Areas slug={slug} addAnother={addAnotherPath(own?.organisation ? own.slug : undefined)} />
     </section>
   );
 }

@@ -16,7 +16,10 @@ import {
   type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
+  createEarlyModel,
+  type EarlyAsk,
   type ExchangedLine,
+  hookParts,
   type LlmAdapter,
   LlmError,
   type OutputGuard,
@@ -32,6 +35,7 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -39,8 +43,10 @@ import {
   NEVER_SILENT_LINES,
   type OutcomeSink,
   type ScreeningConfig,
+  WAIT_LINES,
 } from '../contracts/index.js';
 import type { InboundRoute } from '../contracts/recipient.js';
+import { beginIntake, type IntakeRun } from '../intake/host.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -57,6 +63,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -79,6 +86,10 @@ export const BRAIN_RECALL_WAIT_MS = 2000;
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
   readonly judgement?: ReadonlySet<string>;
+  /** The public knowledge the current turn was given, which a reply may repeat even where the rules hold it too. */
+  readonly sayable?: () => readonly string[];
+  /** What the caller said so far; a figure of theirs may be said back as theirs (PANT-3530). */
+  readonly partySaid?: () => readonly string[];
   sessionId: string;
   contact: ContactRef;
   mode: HostMode;
@@ -90,15 +101,22 @@ export interface HostSessionInfo {
   config: ScreeningConfig;
   /** Phrases the operator never wants said (`response_rules.answers.never_say`). */
   neverSay: readonly string[];
+  /** This session's own limits and refusal line, where they are not the host's (a setup interview). */
+  limits?: ConversationLimits;
+  refusal?: string;
 }
 
 /** Everything the host needs; each session reads the config and builds its policy afresh. */
 export interface ConversationHostDeps {
-  /** The receptionist's screening config: target ids and labels only. */
-  loadConfig(): Promise<ScreeningConfig>;
+  /**
+   * The receptionist's screening config: target ids and labels only. `contact` is who the conversation is with,
+   * so a role with several assistants gives the same person the same one (PANT-3359).
+   */
+  loadConfig(ctx?: { contact: ContactRef; trying?: TriedAssistant }): Promise<ScreeningConfig>;
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
+  recordSummary?: import('../calls/finish.js').FinishDeps['recordSummary'];
   /**
    * The background brain as stored now (PANT-2904): its model and budget, or undefined while it is
    * off. Read once per conversation. Not used on a speech-to-speech path, which has no turn loop.
@@ -120,6 +138,11 @@ export interface ConversationHostDeps {
   receptionistType?(): Promise<ReceptionistTypeId>;
   /** `memory.mention_first` as stored now: whether it may speak of an earlier conversation first. Absent: it waits. */
   mentionFirst?(): Promise<boolean>;
+  /**
+   * `speech.early_answer` as stored now (PANT-3435): whether a turn may start the model on the words heard
+   * so far while the end of the turn is still being decided. Absent, or failing: off. Never on a Live session.
+   */
+  earlyAnswer?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   /** Receptionist id, used to filter install memory when `callers.shared_memory` is off. */
@@ -163,6 +186,8 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
+  /** Opens a setup interview (S16-09) by its name; absent where a path runs none. */
+  intake?(info: { name: string; sessionId: string; contact: ContactRef }): Promise<IntakeRun>;
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
   booking?(info: {
@@ -195,6 +220,24 @@ export interface ConversationHostDeps {
    * replies already kept.
    */
   sellerState?(): SellerTurnState;
+  /** Whether the seller limits hold right now (a meeting where it is a guest: no); always, by default. */
+  sellersActive?(): boolean;
+  /**
+   * Files what a heard-out seller or would-be partner left (PANT-3540): a draft contact and a held ask for one
+   * page. Called once the conversation is written, only when one was heard out.
+   */
+  heardOut?(
+    heard: import('../calls/hear-out-intake.js').HeardOut,
+    /** `onePager`: they were asked for a one-page summary (`house_rules.ask_one_pager`). */
+    call: { sessionId: string; contactId: string; endedAt: string; onePager: boolean },
+  ): Promise<void>;
+  /**
+   * Hears the seller and partner state of each session under `sellers.handling: decline` as it starts; the objects
+   * change as the conversation goes on, so what they hold when it ends says who it was with (the one-pager after a
+   * call, PANT-3530). Not called when sellers are heard out (`heardOut` files those) or sent through, so one call
+   * never files two contacts or holds two emails.
+   */
+  turnStates?(sessionId: string, states: { seller?: SellerTurnState; partner?: PartnerTurnState }): void;
   /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
@@ -212,6 +255,8 @@ export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
+  /** In a setup interview: names spelled right, for the speech recognition to expect. */
+  readonly names?: readonly string[];
   /** True while the session has unlocked the contact's own records (D94). */
   isElevated?(): boolean;
   /** A speech-to-speech session's instructions: the session's rules text. */
@@ -228,6 +273,12 @@ export interface HostedConversationHost extends ConversationHost {
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
     inbound?: InboundRoute;
+    /** Holds a setup interview of this name in place of a call (S16-09). */
+    intake?: string;
+    /** Answers as this unsaved assistant (PANT-3532). */
+    trying?: TriedAssistant;
+    /** The signed-in operator tries it out on the Talk page: it answers although answering callers is still off. */
+    practice?: boolean;
   }): Promise<HostedConversation>;
 }
 
@@ -235,13 +286,44 @@ export interface HostedConversationHost extends ConversationHost {
 const partyText = (turn: Turn): string =>
   turn.parts.map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : '')).join(' ');
 
+/** The one more ask for a way back, when a message holds none (PANT-3423). */
+const ASK_FOR_CONTACT = 'Before I pass this on, what number or email can they reach you on?';
+
+/** Whether the receptionist's last line asked how the caller can be reached ("how can they reach you?"). */
+function askedHowToReach(history: readonly { role: string; text: string }[]): boolean {
+  const last = history.findLast((line) => line.role === 'assistant');
+  return last !== undefined && CONTACT_QUESTION.test(last.text);
+}
+/** Whether nobody has asked them so far, which a message waits for (PANT-3537). */
+const neverAskedHowToReach = (history: readonly { role: string; text: string }[]): boolean =>
+  !history.some((line) => line.role === 'assistant' && CONTACT_QUESTION.test(line.text));
+const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|contact (?:you|details))\b/i;
+
+/** Whether any of `values` holds an email address or a phone number, or points at the number they call from. */
+function reachable(values: readonly string[]): boolean {
+  return values.some(
+    (value) =>
+      /\bthis (?:same )?number\b/i.test(value) ||
+      /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) ||
+      (value.match(/\d/g)?.length ?? 0) >= 7,
+  );
+}
+
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
+/** How long a reply waits for free times still being looked up before it goes on without them. */
+const BOOKING_LOOKUP_WAIT_MS = 1_000;
+
+/**
+ * Said when the model gave no usable answer in time (PANT-3314). It was heard: the line does not claim it
+ * misheard, it says the answer was slow.
+ */
+export const HOST_APOLOGY = 'Sorry, that took me too long. Could you say it once more?';
 
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
   return Object.freeze({
-    apology: 'Sorry, that took me too long. Could you say it once more?',
+    apology: HOST_APOLOGY,
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
@@ -261,6 +343,7 @@ export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
   ...Object.values(hostScriptedLines(config)).filter((line): line is string => typeof line === 'string'),
   ...Object.values(config.closingLines),
   ...Object.values(NEVER_SILENT_LINES),
+  ...WAIT_LINES,
 ];
 
 /** A summary model that always fails, so the summary is the deterministic template. */
@@ -271,13 +354,36 @@ const noSummaryModel: LlmAdapter = Object.freeze({
   },
 });
 
+/** The setup for a caller who may only leave a message: a seller among them is declined, and nobody is asked for a page. */
+function onlyMessage(config: ScreeningConfig): ScreeningConfig {
+  return config.sellers === undefined
+    ? config
+    : { ...config, sellers: { ...config.sellers, handling: 'decline', askOnePager: false } };
+}
+
 export function createConversationHost(deps: ConversationHostDeps): HostedConversationHost {
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound }) {
+    async begin({
+      channelSessionRef,
+      contact,
+      mode: requestedMode = 'screen',
+      internalCall,
+      identity,
+      inbound,
+      intake,
+      practice = false,
+      trying,
+    }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
-      const config = await deps.loadConfig();
+      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
+      const loaded = await deps.loadConfig({ contact, ...(trying === undefined ? {} : { trying }) });
+      // A caller on the operator's never list only leaves a message, before anything else is decided: no forward, no
+      // booking, and as a seller or partner nobody hears them out or asks them for a page (PANT-3530).
+      const neverThrough = loaded.houseRules?.caller === 'never';
+      const config = neverThrough ? onlyMessage(loaded) : loaded;
+      const mode: HostMode = neverThrough ? 'message_only' : requestedMode;
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined
@@ -297,7 +403,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const kinds = new Map(effective.questions.map((question) => [question.id, answerKind(question)]));
       const type = deps.receptionistType === undefined ? undefined : await deps.receptionistType();
       const knowledge = type === undefined ? 'public' : behaviourOf(type).knowledge;
-      const started = knowledge === 'none' ? undefined : await deps.answers?.atStart();
+      const started = knowledge === 'none' ? undefined : await deps.answers?.atStart({ practice });
       const publicAnswering = mode === 'screen' && knowledge !== 'none' ? started?.answering : undefined;
       const accountsActive =
         mode === 'screen' && knowledge === 'account' && deps.accounts !== undefined
@@ -312,16 +418,29 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
-      const contextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
+      let publicTexts: readonly string[] = [];
+      const partySaid: string[] = [];
+      /** What they brought is being thought about, and no considered reply was given yet. */
+      let weighing = false;
+      /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
+      const brainTexts = new Set<string>();
+      const contextHook:
+        | ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>)
+        | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
-          : async (turn: Turn): Promise<readonly ContentPart[]> => {
+          : async (turn: Turn, release): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
                 parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect)));
+                parts.push(
+                  ...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect, {
+                    practice,
+                    release,
+                  })),
+                );
               }
               return parts;
             };
@@ -348,7 +467,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
-      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
+      const mayBook = !neverThrough && (inbound === undefined || inbound.route === 'escalate_or_book');
       // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
       const bookingSession = mayBook
         ? await deps.booking?.({
@@ -363,7 +482,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
-          ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
+          ? {
+              ...answering,
+              mentionFirst,
+              booking: bookingSession !== undefined,
+              sellers: config.sellers !== undefined,
+              hearOut: config.sellers?.handling === 'hear_out',
+              onePager: config.sellers?.askOnePager !== false,
+            }
           : answering,
       );
       const rules = policy.rules();
@@ -378,9 +504,30 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
       const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
-      const model = await deps.llm();
+      // The early model call (PANT-3435) sits closest to the model, so every wrapper above it sees only the
+      // answer the turn takes: a dropped early answer never reaches the seller state or the recording.
+      const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
+      const turnModel = await deps.llm();
+      const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
+      // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
+      const referral = config.desk?.referral;
+      const partner: PartnerTurnState | undefined =
+        referral === undefined || config.houseRules?.partnerDirection !== true ? undefined : {};
+      const withSellers =
+        config.sellers === undefined || sellers === undefined
+          ? model
+          : sellerTurn(model, config.sellers, sellers, {
+              active: deps.sellersActive,
+              live: deps.threadHistory === undefined && identity === undefined,
+              ...(partner === undefined || referral === undefined ? {} : { partner: { state: partner, referral } }),
+            });
       const llm =
-        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+        partner === undefined || referral === undefined ? withSellers : partnerTurn(withSellers, referral, partner);
+      const hearsOut = config.sellers?.handling === 'hear_out';
+      if (sellers !== undefined && !hearsOut && !neverThrough)
+        deps.turnStates?.(sessionId, { seller: sellers, ...(partner === undefined ? {} : { partner }) });
+      const { heardOut } = deps;
+      const onePager = config.sellers?.askOnePager !== false;
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -389,6 +536,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
+        sayable: () => (brainTexts.size === 0 ? publicTexts : [...publicTexts, ...brainTexts]),
+        partySaid: () => partySaid,
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
@@ -401,23 +550,51 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
+      // The same, as an early model call last saw them (PANT-3435); an early call moves nothing the turn reads.
+      let earlyFacts: Readonly<Record<string, unknown>> = {};
       let nextNotice: string | undefined;
-      const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
+      let nextData: string | undefined;
+      const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
+        if (early === undefined) partySaid.push(partyText(turn));
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
-        nextNotice = undefined;
+        if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
+        // An early call reads the notice; only the turn's own call takes it.
+        if (early === undefined) {
+          nextData = undefined;
+          nextNotice = undefined;
+        }
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && !weighing && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
-          const left = asked.askable(progressFacts, partyText(turn));
+          const left = asked.askable(early === undefined ? progressFacts : earlyFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
         }
-        if (contextHook) parts.push(...(await contextHook(turn)));
+        // Speculative requests can finish after the real turn. Only its own lookup grants exceptions.
+        const texts: string[] = [];
+        const pending: readonly string[] = [];
+        if (!early) publicTexts = pending;
+        if (contextHook) {
+          parts.push(...(await contextHook(turn, (text) => texts.push(text))));
+        }
         if (bookingSession) {
-          bookingSession.heard(partyText(turn));
+          // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call
+          // neither waits nor tells the booking what was heard: the answer it gets is dropped if that changes.
+          if (early === undefined) {
+            await bookingSession.settle(BOOKING_LOOKUP_WAIT_MS);
+            bookingSession.heard(partyText(turn));
+          }
           parts.push(...bookingSession.contextParts());
         }
         parts.push(...policyParts);
+        // A cancelled lookup may finish after the next turn starts. Live applies its own memory-only
+        // budget in the governor. For ordinary turns, notices and account data can crowd out an entry.
+        if (publicTexts === pending && texts.length) {
+          const kept = deps.realtime ? parts : hookParts(parts);
+          publicTexts = texts.filter((text) =>
+            kept.some((part) => part.type === 'text' && part.origin === 'memory' && part.text.includes(text)),
+          );
+        }
         return parts;
       };
 
@@ -447,106 +624,184 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ? undefined
           : {
               ...brainModel,
-              // Searched with the thought's question: the front model's words over the caller's, data either way.
-              ...(brainRecall === undefined
-                ? {}
-                : {
-                    context: (question: string, turn: Turn) =>
-                      brainRecall({ ...turn, parts: [{ type: 'text', text: question, origin: 'party' }] }),
-                  }),
-              onThought: (event) => deps.onThought?.(sessionId, event),
+              // Notes for the talk are made before anybody asks, on a screening; a call that only takes a message
+              // has nothing to weigh (PANT-3537).
+              prepare: mode === 'screen',
+              // Everything it may read (D58): what this receptionist knows, by the same switches, levels and leak
+              // protection as the front's own look-up, and the same caller's earlier conversations. Searched with
+              // the question of the job: the front model's words over the caller's, data either way.
+              context: async (question: string, turn: Turn) => {
+                const asking: Turn = {
+                  ...turn,
+                  contact: recordsContact(),
+                  parts: [{ type: 'text', text: question, origin: 'party' }],
+                };
+                const [known, remembered] = await Promise.all([
+                  publicAnswering === undefined
+                    ? []
+                    : (deps.answers?.everything?.(asking, protect, {
+                        practice,
+                        release: (text) => brainTexts.add(text),
+                      }) ?? []),
+                  brainRecall?.({ ...asking, contact: turn.contact }) ?? [],
+                ]);
+                return [...remembered, ...known];
+              },
+              onThought: (event) => {
+                if (event.thought.kind === 'prepare') {
+                  weighing = event.thought.closed === undefined && event.type !== 'failed';
+                }
+                deps.onThought?.(sessionId, event);
+              },
             };
 
-      const calls = createCallHost({
-        engine: {
-          rules,
-          ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
-          onSignal: (signal) => deps.onSignal?.(sessionId, signal),
-          limits: deps.limits,
-          llm: recording ? recording.llm(llm) : llm,
-          guard,
-          clock: deps.clock,
-          allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
-          ...(bookingSession
-            ? {
-                allowedOptions: () => bookingSession.allowedOptions(),
-                onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
-                onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
-                onSendLink: (state) => bookingSession.onSendLink(state),
-              }
-            : {}),
-          gate: (action, state) => {
-            stated = state.facts;
-            return policy.gate(action, state, known);
+      const summaryLlm = deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel;
+      type BookingSession = typeof bookingSession;
+      // The engine for this session, and for the message-only conversation a live handover falls back to
+      // (s12-push): the same session, memory and recording, with the no-target rules and no booking.
+      const callsFor = (
+        policy: ReturnType<typeof makePolicy>,
+        effective: ScreeningConfig,
+        bookingSession: BookingSession,
+      ) => {
+        const rules = policy.rules();
+        const { rulesTexts } = policy;
+        const otherRulesTexts = (rulesTexts ?? []).map(({ text }) => text).filter((text) => text !== rules.text);
+        return createCallHost({
+          engine: {
+            rules,
+            ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
+            onSignal: (signal) => deps.onSignal?.(sessionId, signal),
+            limits: deps.limits,
+            llm: recording ? recording.llm(llm) : llm,
+            guard,
+            clock: deps.clock,
+            allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
+            ...(bookingSession
+              ? {
+                  allowedOptions: () => bookingSession.allowedOptions(),
+                  onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
+                  onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                  onSendLink: (state) => bookingSession.onSendLink(state),
+                }
+              : {}),
+            gate: (action, state) => {
+              stated = state.facts;
+              return policy.gate(action, state, known);
+            },
+            factKeys: [
+              ...new Set([
+                ...effective.questions.map(({ id }) => id),
+                ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+                ...(policy.factKeys ?? []),
+              ]),
+            ],
+            // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
+            acceptFact: (key, value, said) =>
+              isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
+            // Counted when it is said: the engine passes the line through `shapeReply`.
+            askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
+            // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
+            // stands. A caller whose number the line vouches for, or who writes in a thread, can be reached (PANT-3537).
+            askBeforeMessage: (state, message, party) =>
+              policy.takingPart ||
+              identity !== undefined ||
+              !(
+                askedHowToReach(state.history) ||
+                (brain !== undefined &&
+                  contact.assurance === 'claimed' &&
+                  deps.threadHistory === undefined &&
+                  neverAskedHowToReach(state.history))
+              ) ||
+              reachable([
+                ...Object.values(message),
+                ...Object.values(state.facts),
+                party,
+                ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
+              ])
+                ? undefined
+                : ASK_FOR_CONTACT,
+            progressNotice: (state, party, early) => {
+              if (early === undefined) progressFacts = state.facts;
+              else earlyFacts = state.facts;
+              const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
+              const progress = policy.progressNotice(state.facts, known, weighing);
+              return turn === undefined ? progress : `${progress} ${turn}`;
+            },
+            shapeReply: (text, state, party) =>
+              policy.takingPart ? text : asked.shape(text, state.facts, party, weighing),
+            context: combinedContextHook,
+            ...(earlyAnswer ? { early: true } : {}),
+            ...(recall === undefined ? {} : { rememberedContext: recall }),
+            ...(brain === undefined ? {} : { brain }),
+            monitor,
+            scriptedLines: hostScriptedLines(config),
+            // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
+            protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
+              deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
+            ),
           },
-          factKeys: [
-            ...new Set([
-              ...effective.questions.map(({ id }) => id),
-              ...(bookingSession === undefined ? [] : BOOKING_FACTS),
-              ...(policy.factKeys ?? []),
-            ]),
-          ],
-          // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
-          acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
-          // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
-          progressNotice: (state, party) => {
-            progressFacts = state.facts;
-            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
-            const progress = policy.progressNotice(state.facts, known);
-            return turn === undefined ? progress : `${progress} ${turn}`;
+          ...(deps.memory ? { memory: deps.memory } : {}),
+          ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
+          ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
+          finish: {
+            summary: { llm: summaryLlm },
+            ...(deps.recordSummary && { recordSummary: deps.recordSummary }),
+            sink: deps.outcomeSink,
+            newMessageId: deps.newId,
+            now: () => new Date(deps.clock.now()).toISOString(),
+            ...(sellers === undefined
+              ? {}
+              : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
+            ...(sellers === undefined || heardOut === undefined || !hearsOut
+              ? {}
+              : {
+                  heardOut: {
+                    kind: () => sellers.kind,
+                    file: (heard, call) => heardOut(heard, { ...call, onePager }),
+                  },
+                }),
           },
-          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
-          context: combinedContextHook,
-          ...(recall === undefined ? {} : { rememberedContext: recall }),
-          ...(brain === undefined ? {} : { brain }),
-          monitor,
-          scriptedLines: hostScriptedLines(config),
-          // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
-          protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
-            deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
-          ),
-        },
-        ...(deps.memory ? { memory: deps.memory } : {}),
-        ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
-        ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
-        finish: {
-          summary: { llm: deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel },
-          sink: deps.outcomeSink,
-          newMessageId: deps.newId,
-          now: () => new Date(deps.clock.now()).toISOString(),
-          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
-        },
-        newSessionId: () => sessionId,
-        ...(deps.realtime === undefined
-          ? {}
-          : {
-              realtime: {
-                costMapping: deps.realtime.costMapping,
-                guard: deps.realtime.guardOptions(info),
-                instructions: speechRulesText(rules.text),
-                // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
-                // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
-                checkReply: (text, state) =>
-                  speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
-                noteSaid: (text) => asked.noteSaid(text),
-                // The transcript keeps what the caller said and heard, as the handler does on the turn path.
-                wrap: (governor) =>
-                  recording === undefined
-                    ? governor
-                    : tapRealtime(governor, {
-                        heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
-                        spoke: (text) => recording.noteLine('assistant', text),
-                      }),
-              },
-            }),
-      });
-      // What wraps the engine (a meeting's rules) can add a notice to the next turn.
+          newSessionId: () => sessionId,
+          ...(deps.realtime === undefined
+            ? {}
+            : {
+                realtime: {
+                  costMapping: deps.realtime.costMapping,
+                  guard: deps.realtime.guardOptions(info),
+                  instructions: speechRulesText(rules.text),
+                  // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
+                  // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
+                  checkReply: (text, state) =>
+                    speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
+                  noteSaid: (text) => asked.noteSaid(text),
+                  // The transcript keeps what the caller said and heard, as the handler does on the turn path.
+                  wrap: (governor) =>
+                    recording === undefined
+                      ? governor
+                      : tapRealtime(governor, {
+                          heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
+                          spoke: (text) => recording.noteLine('assistant', text),
+                        }),
+                },
+              }),
+        });
+      };
+      const calls = callsFor(policy, effective, bookingSession);
+      let messageCalls: typeof calls | undefined;
+      const messageEngine = (): typeof calls => {
+        const noTarget: ScreeningConfig = Object.freeze({ ...config, forwardTargets: Object.freeze([]) });
+        messageCalls ??= callsFor(makePolicy(noTarget), noTarget, undefined);
+        return messageCalls;
+      };
+      // What wraps the engine (a meeting's rules) can add a notice to the next turn. Asked for a
+      // message-only conversation in a screening, it begins one on the no-target engine (s12-push).
       const noted: typeof calls = {
         ...calls,
         begin: async (init) => ({
-          ...(await calls.begin(init)),
-          noteForModel: (notice: string) => {
+          ...(await (init.mode === 'message_only' && mode === 'screen' ? messageEngine() : calls).begin(init)),
+          noteForModel: (notice: string, data?: string) => {
+            nextData = data;
             nextNotice = notice;
           },
         }),
@@ -561,6 +816,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let firstSpeaker: string | undefined;
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(config.assistantPick && { answeringAssistant: config.assistantPick.assistant }),
         ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
@@ -577,6 +833,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        // Only words that hold no passphrase or start of one go to the model early (PANT-3435); a keyed pairing code
+        // is never text, and the engine starts nothing early on a keyed turn, but it is refused here as well.
+        ...(earlyAnswer && live.anticipate !== undefined
+          ? {
+              anticipate: (turn: Turn) => {
+                if (pairing?.mask(turn) !== undefined) return;
+                if (elevation !== undefined && !elevation.mayAnticipate(turn)) return;
+                live.anticipate?.(turn);
+              },
+            }
+          : {}),
         // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),

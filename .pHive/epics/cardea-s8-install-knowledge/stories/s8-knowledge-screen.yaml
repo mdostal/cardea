@@ -1,0 +1,37 @@
+id: s8-knowledge-screen
+epic: cardea-s8-install-knowledge
+title: 'The Knowledge screen: read my site, check the facts, fill the gaps, approve once'
+status: done
+ticket: PANT-3520
+proof:
+- apps/receptionist/test/knowledge/site.test.ts
+- apps/receptionist/test/knowledge/site-look.test.ts
+- apps/receptionist/test/knowledge/facts.test.ts
+- apps/receptionist/test/intake/interview.test.ts
+- apps/operator-ui/test/screens/knowledge.test.tsx
+- apps/operator-ui/e2e/real-service.e2e.ts
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  WHAT. A Knowledge entry in the main menu that starts with the web address, reads the important pages of the site
+  under its robots rules, shows one checked list of facts with their pages, asks only what is missing, and shares the
+  kept facts with every chosen receptionist through one browser approval that also switches on answering.
+  WHY. The operator asked for it as the top priority on 25 December 2026. On a real install every receptionist was of
+  the type `incoming-calls`, so an approval with answering failed after the person approved it, and one that was never
+  granted the level `public` silently missed the shared facts.
+
+  OUT OF SCOPE. Using the kept name, logo and colour on a screen.
+acceptance_criteria:
+- 'Whole-site reading: at most 40 pages, robots rules and the private-network guard for every page and redirect, can be stopped. Test: `apps/receptionist/test/knowledge/site.test.ts`'
+- 'The list groups the facts with their pages, leaves out lines that talk to an assistant, shows only what changed on another reading and never overwrites a person. Test: `apps/receptionist/test/knowledge/facts.test.ts`'
+- 'One approval shares the facts with all chosen receptionists and does whatever answering needs; an approval of a replaced list is outdated. Test: `apps/receptionist/test/knowledge/facts.test.ts`'
+- 'From an address to a spoken-ready answer in a browser, with one page of eight that lies. Test: `apps/operator-ui/e2e/real-service.e2e.ts`'
+context:
+  key_files:
+  - apps/operator-ui/src/screens/Knowledge.tsx
+  - apps/receptionist/src/operations/ops/knowledge-facts.ts
+  - apps/receptionist/src/operations/ops/knowledge-answering.ts
+  - apps/receptionist/src/knowledge/site.ts
+  - apps/receptionist/src/knowledge/facts-store.ts
+  - docs/knowledge.md

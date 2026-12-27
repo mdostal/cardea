@@ -12,7 +12,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
 import { fakeHost } from '../support/fake-host.js';
-import { fakeOvh, service } from '../support/fake-ovh.js';
+import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
@@ -166,6 +166,12 @@ describe('S11.09 your own server', () => {
   });
 });
 
+const TYPED: Record<string, string> = {
+  ovhApplicationKey: KEYS[0],
+  ovhApplicationSecret: KEYS[1],
+  ovhConsumerKey: KEYS[2],
+};
+
 describe('PANT-3022 host rental', () => {
   it('quotes before spending, installs only on terminal approval and confirms release by email token', async () => {
     const remote = fakeServer();
@@ -178,7 +184,7 @@ describe('PANT-3022 host rental', () => {
           ? email
             ? Secret.of('sample-email')
             : undefined
-          : Secret.of('sample-access'),
+          : Secret.of(TYPED[field.name] ?? ''),
       deps: {
         host: ovh.host,
         prepareServer: (host) =>
@@ -216,7 +222,8 @@ describe('PANT-3022 host rental', () => {
     expect(remote.host.calls).toHaveLength(0);
     const approved = await h.cli(['approve', id, '--json']);
     expect(approved.err).toBe('');
-    expect(approved.out).not.toContain('sample-access');
+    for (const key of KEYS) expect(approved.out).not.toContain(key);
+    expect(ovh.calls).toContain('GET /me/payment/method?status=VALID');
     expect(commands[0]).toEqual(
       expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
     );
@@ -238,6 +245,57 @@ describe('PANT-3022 host rental', () => {
     email = true;
     expect((await h.cli(['host', 'release', service, '--json'])).out).toContain('confirmed');
     expect(ovh.released()).toBe(true);
+  });
+  it('a key or payment problem stops before the approval is used up, so the same approval rents once fixed (PANT-3392)', async () => {
+    const remote = fakeServer();
+    const ovh = fakeOvh();
+    ovh.noPayment();
+    ovh.credential.rules = ovh.credential.rules.filter((rule) => rule.path !== '/me/*');
+    const h = whereHome({
+      askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
+      deps: {
+        host: ovh.host,
+        prepareServer: (host) => prepareServer(host, () => true),
+        ssh: (host) => {
+          if (host !== `debian@${service}`) throw new Error('Wrong destination');
+          return remote.host;
+        },
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const id = (made.ok ? (made.where ?? []).join(' ') : made.reason).match(/cardea approve (\S+)/)?.[1] ?? '';
+    expect(id).not.toBe('');
+
+    const noRights = await h.cli(['approve', id]);
+    expect(noRights.code).not.toBe(0);
+    expect(`${noRights.out}${noRights.err}`).toMatch(
+      /lack rights Cardea needs: GET \/me\/payment\/method, GET \/me\/order\/\*\/details.*step 3/,
+    );
+
+    ovh.credential.rules.push({ method: 'GET', path: '/me/*' });
+    const noPayment = await h.cli(['approve', id]);
+    expect(noPayment.code).not.toBe(0);
+    expect(`${noPayment.out}${noPayment.err}`).toMatch(/Nothing was ordered or changed\..*no payment method.*step 2/);
+    expect(ovh.ordered()).toBe(false);
+
+    ovh.pay();
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service });
+    for (const key of KEYS) expect(approved.out).not.toContain(key);
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
   });
   it('refuses both catalog drift and a changed checkout total', async () => {
     const ovh = fakeOvh(11);

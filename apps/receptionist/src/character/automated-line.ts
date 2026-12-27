@@ -3,6 +3,8 @@
 // deny it and must not claim to be a person. A line that fails is refused by the format and dropped by the Flayr
 // adapter; the fixed rule that the receptionist says it is an automated assistant stays above it either way (D52).
 
+import { claimsHuman } from '@cardea/conversation';
+
 export const AUTOMATED_LINE_RULE = 'automated_line must say it is automated, for example "I\'m an automated assistant"';
 
 const TERM = String.raw`(?:automated|artificial\s+intelligence|ai|chatbot|bot|robot|virtual\s+assistant)\b`;
@@ -29,6 +31,23 @@ function claimsPerson(s: string): boolean {
       return !NEGATION.test(before) && !NEGATION.test(m[1] ?? '');
     }),
   );
+}
+
+// "I'm not a person", said of itself; "not a person who gives up" is about something else.
+const NOT_A_PERSON =
+  /(?:\bnot|n['’]t|\bnever)\s+(?:(?:actually|really|been)\s+)*(?:a\s+|an\s+)?(?:real\s+|live\s+|actual\s+)?(?:person|human)(?:\s+being)?\b(?!\s+(?:who|whom|that|to|you|of)\b)/i;
+
+export const PERSON_ANSWER_RULE =
+  'the answer to "are you a person?" must say that it is not one, for example "I\'m not a person, no."';
+
+/**
+ * Does the operator's answer to "are you a person?" tell the truth (PANT-3621)? Their own words, as long as the
+ * line says that it is not a person, or that it is automated, and claims nothing else.
+ */
+export function tellsTheTruth(line: string): boolean {
+  const s = line.trim();
+  if (!s || WAVED_OFF.test(s) || claimsPerson(s) || claimsHuman(s)) return false;
+  return NOT_A_PERSON.test(s) || saysAutomated(s);
 }
 
 /** Does the line say it is automated, without denying it or claiming to be a person? */

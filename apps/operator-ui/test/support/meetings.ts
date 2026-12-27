@@ -3,11 +3,14 @@
 // its exact text, and what an action changed is what the next `meetings.list` says. Placeholder titles,
 // example domains, invented links and the fictional number range only.
 
+import { coverRefusal, effectiveCover } from '../../../receptionist/src/meetings/cover/settings.ts';
+import type { MeetingCoverOverride } from '../../../receptionist/src/meetings/cover/store.ts';
 import { followUpShow } from '../../../receptionist/src/operations/ops/meeting-contacts.ts';
 import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
+  meetingsHereOperation,
   meetingsJoinOperation,
   meetingsLeaveOperation,
   meetingsListOperation,
@@ -23,6 +26,20 @@ import {
   meetingsChatImportOperation,
   meetingsChatListOperation,
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
+import {
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-companion.ts';
+import {
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplySayOperation,
+} from '../../../receptionist/src/operations/ops/meetings-companion-replies.ts';
+import {
+  meetingsCoverOperation,
+  meetingsCoverReplyOperation,
+  meetingsCoverStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-cover.ts';
 import {
   meetingsFallbackDismissOperation,
   meetingsFallbackReportOperation,
@@ -42,6 +59,7 @@ export const MEETING_OPERATIONS = {
   meetingsDeclineOperation,
   meetingsJoinOperation,
   meetingsAdmitOperation,
+  meetingsHereOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
@@ -54,6 +72,14 @@ export const MEETING_OPERATIONS = {
   meetingsFallbackReportOperation,
   meetingsFallbackDismissOperation,
   meetingsFallbackStatusOperation,
+  meetingsCoverOperation,
+  meetingsCoverReplyOperation,
+  meetingsCoverStatusOperation,
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplySayOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -147,6 +173,12 @@ export interface MeetingsServer {
   captures: Record<string, FakeCapture>;
   /** The notetaker fallback, by meeting id. */
   fallbacks: Record<string, FakeFallback>;
+  /** The role's `meetings.cover` settings (s19). */
+  cover: { mode: 'notes' | 'cover'; after_minutes: number; operator_names: string[] };
+  /** Each meeting's own cover, by meeting id. */
+  covers: Record<string, MeetingCoverOverride>;
+  /** Each meeting's own companion switch (s18-sit-in), by meeting id; off by default. */
+  companions: Record<string, 'on' | 'off'>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -192,6 +224,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
+      case 'meetings.here':
       case 'meetings.admit':
         return { data: { id: input.id, state: 'in_meeting', changed: true }, untrusted: {} };
       case 'meetings.leave':
@@ -379,6 +412,44 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       }
       case 'meetings.fallback.status':
         return { data: fallbackOf(String(input.id), false), untrusted: {} };
+      case 'meetings.cover': {
+        const at = String(input.id);
+        const next: MeetingCoverOverride = { ...server.covers[at] };
+        for (const field of ['mode', 'after_minutes'] as const) {
+          if (input[field] === 'unset') delete next[field];
+          else if (input[field] !== undefined) Object.assign(next, { [field]: input[field] });
+        }
+        server.covers[at] = next;
+        return { data: { cover: { id: at, ...effectiveCover(server.cover, next) }, changed: true }, untrusted: {} };
+      }
+      case 'meetings.cover.status': {
+        const at = String(input.id);
+        return { data: { cover: { id: at, ...effectiveCover(server.cover, server.covers[at] ?? {}) } }, untrusted: {} };
+      }
+      case 'meetings.companion': {
+        const at = String(input.id);
+        const companion = input.companion === 'on' ? 'on' : 'off';
+        const changed = server.companions[at] !== companion;
+        server.companions[at] = companion;
+        return { data: { id: at, companion, source: 'meeting', changed }, untrusted: {} };
+      }
+      case 'meetings.companion.status': {
+        const at = String(input.id);
+        const own = server.companions[at];
+        return { data: { id: at, companion: own ?? 'off', source: own ? 'meeting' : 'default' }, untrusted: {} };
+      }
+      case 'meetings.companion.reply':
+      case 'meetings.companion.reply.ask':
+      case 'meetings.companion.reply.say': {
+        const reply = name.endsWith('.ask') ? 'ask_about' : name.endsWith('.say') ? 'say' : String(input.reply);
+        const data = { id: String(input.id), reply, quiet: reply === 'stay_quiet', message: 'Done.' };
+        return { data, untrusted: {} };
+      }
+      case 'meetings.cover.reply': {
+        const phase = input.answer === 'notes_only' ? 'notes' : input.answer === 'cancel' ? 'left' : 'hosting';
+        const data = { id: String(input.id), phase, starts_at: minutes(0), waits_left: 3 };
+        return { data: input.answer === 'wait_5' ? { ...data, phase: 'waiting' } : data, untrusted: {} };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -402,6 +473,9 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     followups: {},
     captures: {},
     fallbacks: {},
+    cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
+    covers: {},
+    companions: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -432,7 +506,10 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       if (expected !== undefined && confirm !== expected) {
         return json(409, { error: { code: 'confirm_required', message: 'Confirmation required', confirm: expected } });
       }
-      const refusal = refusals.get(name);
+      // The real server's own sentence for cover on a role that only takes notes (s19, decision 1(a)).
+      const notesOnly =
+        name === 'meetings.cover' ? coverRefusal(server.cover, parsed.data as MeetingCoverOverride) : undefined;
+      const refusal = refusals.get(name) ?? notesOnly;
       if (refusal !== undefined) {
         refusals.delete(name);
         return json(400, { error: { code: 'invalid_input', message: refusal } });
@@ -459,6 +536,8 @@ export const actions = (server: MeetingsServer): Ran[] =>
         'meetings.followup.show',
         'meetings.capture.status',
         'meetings.fallback.status',
+        'meetings.cover.status',
+        'meetings.companion.status',
       ].includes(name),
   );
 
@@ -471,6 +550,17 @@ export const meetingState = (meetingId: string, state: string, data: Record<stri
   meetingId,
   at: new Date().toISOString(),
   data: { state, ...data },
+  untrusted: {},
+});
+
+/** A `meeting.cover` as it comes off the stream: numbers and codes only. */
+export const meetingCover = (meetingId: string, data: Record<string, unknown>): StreamEvent => ({
+  seq: ++seq,
+  type: 'meeting.cover',
+  sessionId: '',
+  meetingId,
+  at: new Date().toISOString(),
+  data,
   untrusted: {},
 });
 

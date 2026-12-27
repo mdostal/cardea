@@ -146,6 +146,13 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  */
 export const MEETING_ACTION = 'meeting_action';
 export const MEETING_ACTIONS = [
+  'end_for_all',
+  'remove_person',
+  'remove_recorders',
+  'disruption',
+  'overstay',
+  'warned',
+  'removed',
   'approve',
   'decline',
   'join',
@@ -172,6 +179,56 @@ export const MEETING_ACTIONS = [
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
+  // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
+  'cover_notes',
+  'cover_cover',
+  'cover_unset',
+  'cover_minutes',
+  'cover_here',
+  // Cover for me, ask first (s19): the operator answered the ask, or said ahead of time how it goes.
+  'cover_reply_start_now',
+  'cover_reply_wait_5',
+  'cover_reply_notes_only',
+  'cover_reply_cancel',
+  'cover_reply_hand_back',
+  'cover_reply_carry_on',
+  'cover_say_late',
+  'cover_say_wait',
+  // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
+  'companion_on',
+  'companion_off',
+  // On, with where a room line may go in the meeting (s18-speak-up).
+  'companion_private',
+  'companion_voice',
+  'companion_chat',
+  'companion_series_on',
+  'companion_series_off',
+  /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */
+  'companion_sit_in',
+  /** The outside step was handed inside text and refused before the model (s18-room-writer, proposed D120). */
+  'companion_wall_refused',
+  // The operator's private replies to the internal assistant (s18-operator-replies): the reply, never its text.
+  'companion_reply_stay_quiet',
+  'companion_reply_more',
+  'companion_reply_less',
+  'companion_reply_useful',
+  'companion_reply_read',
+  'companion_reply_decline',
+  'companion_reply_not_useful',
+  'companion_reply_ask_about',
+  'companion_reply_say',
+  /** A reply that asked for what a reply never changes, came after "stay quiet", or could not be said. */
+  'companion_reply_refused',
+  /** A reply-like message from anybody but the verified operator, from a channel, or from the meeting chat. */
+  'companion_reply_ignored',
+  // The room voice (s18-speak-up, proposed D127): one line of the outside step, never its text.
+  /** The operator said yes to a line in time. */
+  'companion_room_line_approved',
+  /** A line was said aloud, or posted to the meeting chat. */
+  'companion_room_line_said',
+  'companion_room_line_posted',
+  /** A line was dropped: no yes in time, a limit, a repeat, the room voice off, or "stay quiet". */
+  'companion_room_line_dropped',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -337,14 +394,26 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   // What a connection may do on its own (PANT-2940): one of the modes, never the connection's address.
   [/^channels\.autonomy$/, z.enum(['observe_only', 'draft_only', 'approve_before_send', 'auto_screen'])],
-  [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
+  [/^notices\.include_(summary|brief)$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
+  // The companion's choices (s18-sit-in); its two lines are operator wording and never recorded.
+  // `ask_first` and `within_limits` are rows from before the room voice existed (s18-speak-up).
+  [/^meetings\.companion\.room_voice$/, z.enum(['off', 'ask', 'auto', 'ask_first', 'within_limits'])],
+  [/^meetings\.companion\.ask_about$/, z.enum(['own_line', 'word_for_word'])],
+  [/^meetings\.companion\.sit_in$/, z.enum(['switched_on', 'every_attended'])],
+  [/^meetings\.companion\.slack$/, z.enum(['full_note', 'link_only'])],
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
+  // Who a role serves (PANT-3336): one of the two audiences, or none set before.
+  [/^persona\.audience$/, z.enum(['outside', 'inside', 'not_chosen'])],
+  // Research in calls it hosts (PANT-3342): when, how deep, and whether it may steer; never a finding.
+  [/^research\.in_calls$/, z.enum(['off', 'when_hosting', 'always'])],
+  [/^research\.depth$/, z.enum(['basic', 'deep'])],
+  [/^research\.drive$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
@@ -358,9 +427,13 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.when_not_ready$/, z.enum(['join', 'hold'])],
   [/^meetings\.few_entries_ok$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.room_picture$/, z.enum(['off', 'ask'])],
   // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
   [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
   [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
+  // Cover for me (s19): the mode and N; the operator's names are operator wording, never recorded.
+  [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
+  [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],

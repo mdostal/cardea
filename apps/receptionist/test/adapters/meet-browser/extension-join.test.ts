@@ -143,7 +143,7 @@ it('joins, hears captions, reads and writes chat, follows breakout rooms and lea
     // The room only, no account selector; the voice goes in before Meet's code; the mic on, then Join now.
     expect(x.opened).toEqual([{ url: link, inject: ['installVoice'], relay: false }]);
     expect(x.pressed.slice(0, 2)).toEqual(['Turn on microphone', 'Join now']);
-    expect(spoken[0]).toMatch(/AI assistant/);
+    expect(spoken[0]).toMatch(/^Hello, this is Example Desk/);
     expect(rig.fake.conversations[0]?.turns.map((turn) => turn.parts)).toEqual([
       [{ type: 'text', text: 'Is anyone from the studio here?', origin: 'party' }],
     ]);

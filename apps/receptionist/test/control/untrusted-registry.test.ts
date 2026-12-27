@@ -82,6 +82,7 @@ describe('R0.18 untrusted registry (B6b.16)', () => {
   it('registry lists the untrusted paths', () => {
     expect(operations.untrustedPaths('receptionist.list')).toEqual([
       { path: 'receptionists[].brand', source: 'operator' },
+      { path: 'receptionists[].name', source: 'operator' },
     ]);
     expect(operations.untrustedPaths('status.get')).toEqual([{ path: 'receptionists[].brand', source: 'operator' }]);
     expect(operations.untrustedPaths('calls.show')).toContainEqual({ path: 'call.summary', source: 'summary' });

@@ -79,9 +79,9 @@ export const MeetBrowserSettingsSchema = z.strictObject({
   /** The loopback port the Cardea extension connects to Cardea on, in extension mode. Omit for a free port. */
   extension_port: z.number().int().min(1024).max(65_535).optional(),
   /**
-   * What the Google Meet camera draws. `stills` (the default): the character's images for each state.
-   * `character.live-face`: the character's own rigged 3D model, moved by the conversation state and the
-   * voice, with the images whenever a frame misses the 15 fps budget (PANT-3170, a prototype).
+   * What the Google Meet camera draws. `stills` (the default): what each assistant's face is set to, picture,
+   * 2D or 3D (`cardea assistants face`, PANT-3429). `character.live-face`: the 3D face for every assistant, with
+   * the 2D art or the images whenever a frame misses the 15 fps budget; for trying a test model (PANT-3170).
    */
   meet_camera: z.enum(MEET_CAMERA_MODES).default('stills'),
   /** How it hears and speaks in Google Meet (`MEET_SPEECH_MODES`); `captions` is today's way and the default. */

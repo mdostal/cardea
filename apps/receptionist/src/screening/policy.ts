@@ -3,6 +3,7 @@
 // operator config.
 import type { ConversationState, DecisionAction, TrustedRules } from '@cardea/conversation';
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
+import { renderGreeting } from './config.js';
 import { createActionGate, type PolicyGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
 import {
@@ -19,7 +20,7 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   readonly rulesHash: string;
   sanitiseFacts(facts: Readonly<Record<string, unknown>>): Record<string, string>;
   /** Which screening questions are answered and which are left, by id only. */
-  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string;
+  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean): string;
   /** The operator's wording of the first required question without an answer, if one is left. */
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string | undefined;
   /** Fact keys the model may record besides the screening question ids. */
@@ -38,8 +39,10 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
   const provider =
     answering === undefined ? createScreeningRulesProvider(config) : createAnsweringRulesProvider(config, answering);
   const { receptionistName } = config;
-  const messageOnly = `Hello, this is the automated assistant for ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
-  return policyOver(config, provider, (mode) => (mode === 'screen' ? config.greeting : messageOnly));
+  const messageOnly = `Hello, you have reached ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
+  return policyOver(config, provider, (mode) =>
+    mode === 'screen' ? renderGreeting(config.greeting, receptionistName) : messageOnly,
+  );
 }
 
 /**
@@ -50,7 +53,8 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
  * said they were dropping off. With the stance `meeting` it takes part instead: no screening question is
  * asked, only an opted-in appointment request may pass, and the notice says whether a name is already recorded.
  * With the stance `host` (PANT-3281) it runs the meeting: ending its part and taking a message pass too, and
- * nobody is put through.
+ * nobody is put through. Its end is held back while `proposeEnd` returns true: the meeting then asks first
+ * whether there is anything else, and ends the call itself after a short quiet (PANT-3307).
  *
  * `stance` as a function is `meetings.stance` `auto`: read at every use, so that a meeting that grows from one
  * other person to several changes from the host's rules and gate to the guest's, both at once.
@@ -58,8 +62,21 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
   stance: MeetingStance | (() => 'host' | 'meeting'),
+  proposeEnd?: () => boolean,
+  allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean,
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
-  if (typeof stance === 'function') return changingPolicy(openingLine, stance);
+  if (allowed)
+    return (config, answering) => {
+      const base = meetingScreeningPolicy(openingLine, stance, proposeEnd)(config, answering);
+      const gate = (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) => {
+        const decision = base.gate(action, state, known);
+        if (!decision || decision.type === 'end') return decision;
+        const tool = decision.type === 'forward' || decision.type === 'take_message' ? decision.type : 'book';
+        return allowed(tool) ? decision : null;
+      };
+      return { ...base, gate: Object.assign(gate, { check: base.gate.check }) };
+    };
+  if (typeof stance === 'function') return changingPolicy(openingLine, stance, proposeEnd);
   return (config, answering) => {
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);
     const { gate: screening } = handle;
@@ -72,6 +89,8 @@ export function meetingScreeningPolicy(
       ...handle,
       gate: Object.assign(
         (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>): DecisionAction | null => {
+          // A host's own end first asks whether there is anything else, where the meeting can do that (PANT-3307).
+          if (stance === 'host' && action.type === 'end' && proposeEnd?.() === true) return null;
           // What a host may do. A time is only ever requested here, and no question has to be answered first.
           if (stance === 'host' && (action.type === 'end' || action.type === 'take_message')) return action;
           if (!answering?.booking || action.type !== 'select') return null;
@@ -93,9 +112,10 @@ export function meetingScreeningPolicy(
 function changingPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
   stance: () => 'host' | 'meeting',
+  proposeEnd?: () => boolean,
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
   return (config, answering) => {
-    const host = meetingScreeningPolicy(openingLine, 'host')(config, answering);
+    const host = meetingScreeningPolicy(openingLine, 'host', proposeEnd)(config, answering);
     const guest = meetingScreeningPolicy(openingLine, 'meeting')(config, answering);
     const now = () => (stance() === 'host' ? host : guest);
     return Object.freeze({
@@ -133,8 +153,8 @@ function policyOver(
     gate: createActionGate(config),
     openingLine,
     sanitiseFacts: (facts: Readonly<Record<string, unknown>>) => sanitiseFacts(config, facts),
-    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
-      progressNotice(config, facts, known),
+    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean) =>
+      progressNotice(config, facts, known, weighing),
     nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
       nextRequiredQuestion(config, facts, known),
   });

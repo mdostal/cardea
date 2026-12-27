@@ -1,3 +1,4 @@
+import type { TriedAssistant } from '../../../contracts/channel.js';
 import type { VoiceRuntimeAdapter } from '../../../contracts/index.js';
 import { handoffFor } from '../carrier-speech/session.js';
 import type { LiveMedia } from '../gemini-live/runtime.js';
@@ -12,6 +13,19 @@ export interface PhoneServer {
   caller(room: string): JoinCaller;
   /** The join for a meeting bot page (`meet-` rooms, s1-livekit-meetings). */
   page?(room: string): Promise<TalkJoin>;
+  /** A new `talk-` room for the operator's voice on the Talk page (PANT-3415). */
+  talk?(trying?: TriedAssistant): TalkLeg;
+}
+
+/** The operator's voice leg into a new `talk-` room: agent audio at 16 kHz, the operator's at 16 kHz. */
+export interface TalkLeg {
+  join: JoinCaller;
+  /** The engine session id, once the worker's job in the room is bound to a conversation. */
+  session: Promise<string>;
+  /** Resolves when that conversation has finished, or the room was given up. */
+  ended: Promise<void>;
+  /** Gives up the room before its conversation started. */
+  cancel(): void;
 }
 
 /** Shared by the stored Plivo channel and the supervised pair for this desk only.

@@ -75,6 +75,7 @@ describe('a browser signed in with a pairing code', () => {
     const shown = await browser.call('calls.show', { slug: SLUG, id });
     expect(shown.status).toBe(200);
     expect(shown.body.data.call.sensitive_withheld).toBe(false);
+    expect((await browser.call('channels.list', { slug: SLUG })).status).toBe(200);
     expect((await browser.call('messages.list', { slug: SLUG })).status).toBe(200);
 
     expect((await browser.call('settings.show', { slug: SLUG })).body.data.receptionist).toBe(SLUG);
@@ -84,6 +85,26 @@ describe('a browser signed in with a pairing code', () => {
     expect(await pending(browser)).toEqual([]);
     expect((await browser.call('talk.voice', { slug: SLUG })).status).toBe(200);
     expect((await browser.call('ui.sessions.list')).body.data.sessions[0].id).toBe(browser.id);
+  });
+
+  it('only counts knowledge for the paired receptionist without disclosing entries (PANT-3518)', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p, '--receptionist', SLUG);
+    const input = { slug: SLUG };
+    expect((await browser.call('knowledge.list', input)).body.data).toEqual({ count: 0 });
+    const added = await p.confirmed('knowledge.add', {
+      ...input,
+      kind: 'info',
+      title: 'Workshop hours',
+      body: 'We open at nine.',
+    });
+    expect(added.status).toBe(200);
+    const listed = await browser.call('knowledge.list', input);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ data: { count: 1 }, untrusted: {} });
+    expect((await browser.call('knowledge.list', { ...input, public: false })).status).toBe(400);
+    expect((await browser.call('knowledge.list', { slug: OTHER_SLUG })).status).toBe(403);
+    expect((await p.api('knowledge.list', input)).body.data.entries).toHaveLength(1);
   });
 
   it('follows the event stream of a live call and steers the call', async () => {
@@ -164,13 +185,15 @@ describe('a browser signed in with a pairing code', () => {
       'scenario.apply': { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
       'setup.apply': { slug: SLUG, answers: {} },
       'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
-      'status.get': {},
       'doctor.run': {},
       'setup.chrome': {},
       'token.rotate': { confirm: 'rotate the operator token' },
       'trust.promote': { slug: SLUG, route: 'request_context_first', kind: 'text' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
+      'where.pack': { to: '/nonexistent' },
+      'where.unpack': { from: '/nonexistent' },
+      'where.answer': {},
       'operator_address.get': {},
       'operator_address.set': { provider: 'none' },
       'host.quote': {},
@@ -182,7 +205,18 @@ describe('a browser signed in with a pairing code', () => {
       'where.service.remove': {},
       'where.move': { slug: SLUG, host: 'server.example.org' },
       'where.receive': { from: '/nonexistent' },
+      'update.check': {},
+      'update.apply': {},
+      'update.mode': { mode: 'auto' },
+      'update.window': { minutes: 30 },
+      'update.source': { source: 'github:example/cardea' },
+      'update.quiet': {},
+      'update.pending': {},
+      'update.migrate': {},
+      'update.auto': {},
     };
+    // The call card reads the signed-in receptionist's knowledge to show an empty-state hint.
+    expect((await browser.call('knowledge.list', { slug: SLUG })).status).toBe(200);
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
       'a2a.peers.add',
@@ -192,15 +226,25 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
+      // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
+      'assistants.remove',
       'booking.reschedule',
+      // Daily brief (PANT-3340): set and sent at the terminal, CLI, API or MCP; no screen yet.
+      'brief.daily.send',
+      'brief.daily.set',
+      'brief.daily.show',
+      'brief.refresh',
+      'brief.show',
+      'calls.improve',
+      'calls.improve.accept',
+      'calls.improve.apply',
+      'calls.improve.list',
+      'calls.improve.undo',
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
-      'channels.list',
-      'character.import',
-      'character.refresh',
       'character.remove',
-      'character.show',
+      'character.starters',
       'character.validate',
       'contacts.add',
       'contacts.find',
@@ -214,11 +258,18 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.show',
       'contacts.sink.propose',
       'contacts.sink.show',
-      // Install desk rules (PANT-3239) are on the CLI, API and MCP; no screen shows them yet.
+      // The install desk (PANT-3239, PANT-3240) is on the CLI, API and MCP; the Inbox shows its backlog (S13.19).
+      'desk.connection.configure',
+      'desk.connection.show',
+      'desk.intake',
+      'desk.item.show',
+      'desk.paste',
       'desk.rules.set',
       'desk.rules.show',
+      'desk.screen.resolve',
       'dispatch.cancel',
       'dispatch.list',
+      'dispatch.one_pager',
       'dispatch.show',
       'dispatch.submit',
       'dispatch.webhook.clear',
@@ -233,23 +284,27 @@ describe('a browser signed in with a pairing code', () => {
       'handover.out',
       'handover.show',
       'host.inspect',
-      'host.quote',
       'host.release',
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
       'inbound.cheatsheet',
-      'knowledge.add',
+      // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
+      'intake.draft',
+      // The rehearsal and the setup page lines (PANT-3292) are on the CLI, API and MCP; no screen shows them yet.
+      'intake.rehearse',
+      'intake.remove',
+      'intake.ways',
       'knowledge.approve',
       'knowledge.draft',
       'knowledge.drafts',
       'knowledge.import',
-      'knowledge.list',
       'knowledge.public',
-      'knowledge.remove',
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',
+      'meetings.assistant',
       'meetings.chat.live',
+      'meetings.companion.room_line.approve',
       'meetings.contacts.approve',
       'meetings.contacts.edit',
       'meetings.contacts.extract',
@@ -262,6 +317,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.joiners.sign_in',
       'meetings.joiners.status',
       'meetings.mode',
+      // One meeting's research override (PANT-3342) is on the CLI, API and MCP.
+      'meetings.research',
       'meetings.test_call',
       'meetings.test_call.correct',
       'meetings.test_call.result',
@@ -272,15 +329,17 @@ describe('a browser signed in with a pairing code', () => {
       'memory.cards.build',
       'memory.export',
       'memory.move',
+      'numbers.assign',
+      'numbers.assistant',
       'numbers.bind',
       'numbers.buy',
       'numbers.existing.add',
       'numbers.existing.list',
       'numbers.existing.retire',
       'numbers.existing.verify',
+      'numbers.name_lookup',
+      'numbers.release',
       'numbers.search',
-      'operator_address.get',
-      'operator_address.set',
       'outcomes.add',
       'outcomes.list',
       'outreach.mark',
@@ -289,21 +348,19 @@ describe('a browser signed in with a pairing code', () => {
       'policy.show',
       'quarantine.list',
       'quarantine.show',
-      'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',
       'receptionist.restore',
       'retention.run',
+      'roles.templates',
       'room_sound.add',
       'room_sound.set',
       'room_sound.show',
       'scenario.apply',
       'settings.adapter',
-      'settings.rules.set',
-      'settings.rules.show',
       'setup.apply',
       'setup.chrome',
-      'status.get',
+      'setup.overview',
       'storage.backup',
       'storage.backups',
       'storage.connect',
@@ -311,13 +368,20 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
+      'update.auto',
+      'update.migrate',
+      'update.mode',
+      'update.quiet',
+      'update.source',
+      'update.window',
       'usage.list',
-      'where.model.check',
-      'where.move',
+      'value.rating.get',
+      // Moving a whole install (PANT-2886): the page shows the commands, a person types them.
+      'where.answer',
+      'where.pack',
       'where.receive',
-      'where.service.install',
       'where.service.remove',
-      'where.show',
+      'where.unpack',
       'wizard.stack',
     ]);
     // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.
@@ -343,8 +407,11 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const before = (await browser.call('settings.show', { slug: SLUG })).body.data;
     const install = (await browser.call('settings.install.show')).body.data;
+    const roles = (await browser.call('roles.show')).body.data;
 
     for (const [name, input] of [
+      // A pairing change that crosses no wall still only waits for a person (PANT-3388).
+      ['roles.assign', { role: SLUG, audience: 'outside', default_assistant: SLUG, allowed: [], pick: 'one' }],
       ['settings.set', { slug: OTHER_SLUG, key: 'response_rules.may_respond', value: 'true' }],
       ['settings.set', { slug: SLUG, key: 'recording.audio_default', value: 'false' }],
       ['settings.install.set', { key: 'public_base_url', value: 'https://calls.example.com' }],
@@ -360,6 +427,7 @@ describe('a browser signed in with a pairing code', () => {
     }
     const waiting = await pending(browser);
     expect(waiting.map((a) => a.operation).sort()).toEqual([
+      'roles.assign',
       'settings.install.set',
       'settings.set',
       'settings.set',
@@ -372,6 +440,9 @@ describe('a browser signed in with a pairing code', () => {
     }
     expect((await browser.call('settings.show', { slug: SLUG })).body.data).toEqual(before);
     expect((await browser.call('settings.install.show')).body.data).toEqual(install);
+    expect((await browser.call('roles.show')).body.data).toEqual(roles);
+    expect(roles.roles.map((r: { role: string }) => r.role)).toContain(SLUG);
+    expect((await browser.call('assistants.compare', { role: SLUG })).status).toBe(200);
     // The terminal shows the same list.
     const listed = JSON.parse((await p.h.run(['approvals', 'list', '--json'])).out) as { approvals: unknown[] };
     expect(listed.approvals).toEqual((await browser.call('approvals.list')).body.data.approvals);
@@ -432,6 +503,7 @@ describe('a browser signed in with a pairing code', () => {
       ['calls.list', { slug: SLUG }],
       ['calls.show', { slug: SLUG, id }],
       ['calls.events', other],
+      ['channels.list', { slug: SLUG }],
       ['messages.list', { slug: SLUG }],
       ['messages.show', { slug: SLUG, id: 'm1' }],
       ['messages.mark_read', { slug: SLUG, id: 'm1' }],
@@ -445,6 +517,11 @@ describe('a browser signed in with a pairing code', () => {
       ['talk.voice', { slug: SLUG }],
       // It does not reach every receptionist of the install, so it adds none.
       ['receptionist.add', { slug: 'third-desk', brand: 'Third', blurb: 'Third.', 'recording.audio_default': false }],
+      // Nor does it see the install desk backlog or its report, not even the counts (S13.19).
+      ['desk.backlog.list', {}],
+      ['desk.backlog.list', { waiting: true }],
+      ['desk.backlog.report', {}],
+      ['desk.backlog.report', { day: '2026-01-01', category: 'scam' }],
     ] as const) {
       const answer = await browser.confirmed(name, input);
       expect(answer.status, `${name} ${JSON.stringify(input)}`).toBe(403);
@@ -473,6 +550,28 @@ describe('a browser signed in with a pairing code', () => {
     // Another browser, paired before, does not gain it.
     const second = await signInBrowser(p, '--receptionist', SLUG);
     expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
+  });
+
+  it('a session that reaches every receptionist reads the install desk backlog and report; one for some does not (S13.19, D110)', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const list = await browser.call('desk.backlog.list', { limit: 10 });
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(list.body.data).toEqual({ items: [], next: null });
+    const report = await browser.call('desk.backlog.report', { day: '2026-01-01' });
+    expect(report.status).toBe(200);
+    expect(report.body.data.totals).toEqual({
+      items: 0,
+      categories: { scam: 0, lead: 0, reverse_call_check: 0, other: 0, unrouted: 0 },
+      waiting: 0,
+    });
+    const scoped = await signInBrowser(p, '--receptionist', SLUG);
+    for (const name of ['desk.backlog.list', 'desk.backlog.report'] as const) {
+      const refused = await scoped.call(name, {});
+      expect(refused.status, name).toBe(403);
+      expect(refused.body.error.code).toBe('forbidden');
+      expect(JSON.stringify(refused.body)).not.toMatch(/items|totals|waiting/);
+    }
   });
 
   it('adds a receptionist with a model and browser voice: no key can come from here, so each waits for the terminal', async () => {

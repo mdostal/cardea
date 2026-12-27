@@ -2,14 +2,15 @@
 // `@livekit/agents` and its plugins. It runs as a child process the supervisor
 // starts (`node worker.js start`); LiveKit Agents runs each room's job in a
 // process of its own. A job does the speech: voice activity detection
-// (Silero), speech to text and text to speech (OpenAI). It never calls a
+// (Silero), speech to text and text to speech (OpenAI, or a speech server of
+// your own that speaks the OpenAI audio API, PANT-3460). It never calls a
 // model: the agent's `llmNode` sends each final transcript over the loopback
 // link to Cardea, where the engine answers, and speaks the reply text that
 // comes back.
 //
 // No turn-detector model: its licence (LiveKit Model License) allows use only
-// with LiveKit Agents and it is not vendored into this MIT repository; plain
-// voice-activity endpointing is used instead.
+// with LiveKit Agents and it is not vendored into this MIT repository; a trailing
+// conjunction extends the voice activity detector’s pause up to its configured maximum.
 //
 // Read at build time (2026-12-12) from @livekit/agents 1.12.0: the pipeline
 // calls `Agent.llmNode` only when the session has an `llm.LLM` instance, so
@@ -18,7 +19,9 @@
 // Environment (set by the supervisor, nothing else is inherited):
 //   LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET   the local dev server and this run's keys
 //   CARDEA_VOICE_LINK_PORT, CARDEA_VOICE_LINK_KEY      the loopback link back to Cardea
-//   OPENAI_API_KEY                                     the speech provider's key
+//   OPENAI_API_KEY                                     OpenAI's key, when OpenAI is the speech provider
+//   CARDEA_SPEECH_BASE_URL, CARDEA_SPEECH_KEY          a speech server of your own and its key (may be empty);
+//                                                      set instead of OPENAI_API_KEY, never with it
 //   CARDEA_STT_MODEL, CARDEA_TTS_MODEL, CARDEA_TTS_VOICE, CARDEA_ENDPOINTING_MS
 
 import { ReadableStream, type ReadableStreamDefaultController } from 'node:stream/web';
@@ -41,8 +44,10 @@ import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
 import { AudioFrame } from '@livekit/rtc-node';
 import type { StreamingStt } from '../../../contracts/meeting.js';
+import { unfinishedClause } from '../../unfinished-clause.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
+import { LOCAL_SPEECH } from './speech-server.js';
 
 /** The worker's settings, read once from its environment. */
 export interface WorkerEnv {
@@ -52,6 +57,8 @@ export interface WorkerEnv {
   ttsModel: string;
   ttsVoice: string;
   endpointingDelayMs: number;
+  /** A speech server of your own: its address and key ('' when it asks for none). Absent for OpenAI. */
+  speechServer?: { baseUrl: string; key: string };
 }
 
 export function readWorkerEnv(env: NodeJS.ProcessEnv): WorkerEnv {
@@ -70,6 +77,38 @@ export function readWorkerEnv(env: NodeJS.ProcessEnv): WorkerEnv {
     ttsModel: need('CARDEA_TTS_MODEL'),
     ttsVoice: need('CARDEA_TTS_VOICE'),
     endpointingDelayMs: Number.isFinite(endpointing) && endpointing >= 0 ? endpointing : 500,
+    ...(env.CARDEA_SPEECH_BASE_URL
+      ? { speechServer: { baseUrl: env.CARDEA_SPEECH_BASE_URL, key: env.CARDEA_SPEECH_KEY ?? '' } }
+      : {}),
+  };
+}
+
+/** The worker's health server port: `CARDEA_VOICE_WORKER_PORT` when the service set one, else 0 (a free one). */
+export function workerHealthPort(env: NodeJS.ProcessEnv): number {
+  const port = Number(env.CARDEA_VOICE_WORKER_PORT ?? '0');
+  return Number.isInteger(port) && port > 0 && port <= 65_535 ? port : 0;
+}
+
+/**
+ * The OpenAI client needs a key string even for a server that asks for none; this placeholder goes only
+ * to that server and is never an OpenAI key.
+ */
+const NO_KEY = 'no-key';
+
+/**
+ * The session's speech to text and text to speech. With a speech server of your own both are pointed at
+ * its address and nothing else; its speech to text is the non-streaming one, which the session runs
+ * behind the voice activity detector, since such servers rarely offer OpenAI's realtime socket.
+ */
+export function sessionSpeech(env: WorkerEnv): { stt: openai.STT; tts: openai.TTS } {
+  const voice = env.ttsVoice as openai.TTSOptions['voice'];
+  const server = env.speechServer;
+  if (server === undefined)
+    return { stt: new openai.STT({ model: env.sttModel }), tts: new openai.TTS({ model: env.ttsModel, voice }) };
+  const own = { baseURL: server.baseUrl, apiKey: server.key || NO_KEY };
+  return {
+    stt: new openai.STT({ ...own, model: env.sttModel, useRealtime: false }),
+    tts: new openai.TTS({ ...own, model: env.ttsModel, voice }),
   };
 }
 
@@ -158,12 +197,20 @@ export default defineAgent({
     const link = await connectLink({ port: env.linkPort, key: env.linkKey, room: ctx.room.name ?? '' });
     const replies = new Replies(link);
 
+    const speech = sessionSpeech(env);
     const session = new voice.AgentSession({
       vad: ctx.proc.userData.vad as VAD,
-      stt: new openai.STT({ model: env.sttModel }),
-      tts: new openai.TTS({ model: env.ttsModel, voice: env.ttsVoice as openai.TTSOptions['voice'] }),
+      ...speech,
       llm: new EngineOnlyLlm(),
-      turnDetection: 'vad',
+      // llmNode commits a real engine turn. Never invoke it on tentative speech.
+      preemptiveGeneration: false,
+      turnDetection: {
+        model: 'unfinished-clause',
+        provider: 'cardea',
+        supportsLanguage: async () => true,
+        unlikelyThreshold: async () => 0.5,
+        predictEndOfTurn: async (context: llm.ChatContext) => (unfinishedClause(lastUserText(context)) ? 0 : 1),
+      },
       voiceOptions: { minEndpointingDelay: env.endpointingDelayMs, maxEndpointingDelay: env.endpointingDelayMs * 4 },
     });
 
@@ -208,6 +255,12 @@ export default defineAgent({
 
     link.onMessage((message) => {
       switch (message.t) {
+        case 'voice':
+          speech.tts.updateOptions({
+            voice: message.voice as openai.TTSOptions['voice'],
+            ...(message.model && { model: message.model }),
+          });
+          return;
         case 'chunk':
         case 'turn_done':
           replies.onMessage(message);
@@ -246,28 +299,51 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       apiKey: process.env.LIVEKIT_API_KEY,
       apiSecret: process.env.LIVEKIT_API_SECRET,
       host: '127.0.0.1',
-      port: 0,
+      // The worker's health server: the port the service picked for it (PANT-3634), or a free one.
+      port: workerHealthPort(process.env),
       numIdleProcesses: 1,
     }),
   );
 }
 
-// Browser meetings already supply isolated audio, so no room or agent job is needed.
-export function meetingStt(key: Secret, settings: LiveKitSettings): StreamingStt {
+let meetingVad: Promise<VAD> | undefined;
+
+/**
+ * Browser meetings already supply isolated audio, so no room or agent job is needed. `key` is OpenAI's key,
+ * or with a speech server of your own that server's key (undefined when it asks for none); a speech server
+ * of your own is reached at its address only, behind a local voice activity detector.
+ */
+export function meetingStt(key: Secret | undefined, settings: LiveKitSettings): StreamingStt {
   if (!loggerOptions()) initializeLogger({ pretty: false, level: 'silent' });
+  const server = settings.stt.provider === LOCAL_SPEECH ? settings.speechServer : null;
   return (final, failed) => {
-    const provider = new openai.STT({
-      apiKey: key.reveal(),
-      model: settings.stt.model,
-      useRealtime: true,
-      detectLanguage: true,
-      turnDetection: { type: 'server_vad', silence_duration_ms: settings.endpointingDelayMs },
-    });
+    let provider: stt.STT;
+    let vad: Promise<VAD> | undefined;
+    if (server) {
+      provider = new openai.STT({
+        baseURL: server.baseUrl,
+        apiKey: key?.reveal() || NO_KEY,
+        model: settings.stt.model,
+        useRealtime: false,
+        detectLanguage: true,
+      });
+      meetingVad ??= silero.VAD.load();
+      vad = meetingVad;
+    } else {
+      provider = new openai.STT({
+        apiKey: key?.reveal(),
+        model: settings.stt.model,
+        useRealtime: true,
+        detectLanguage: true,
+        turnDetection: { type: 'server_vad', silence_duration_ms: settings.endpointingDelayMs },
+      });
+    }
     let closed = false;
     provider.on('error', () => {
       if (!closed) failed();
     });
-    const stream = provider.stream({ connOptions: { maxRetry: 0, retryIntervalMs: 0, timeoutMs: 3000 } });
+    const connOptions = { maxRetry: 0, retryIntervalMs: 0, timeoutMs: 3000 };
+    const stream = vad ? bufferedStream(vad, provider, connOptions) : provider.stream({ connOptions });
     async function read() {
       for await (const event of stream) {
         if (closed) return;
@@ -291,5 +367,40 @@ export function meetingStt(key: Secret, settings: LiveKitSettings): StreamingStt
         void provider.close().catch(() => {});
       },
     };
+  };
+}
+
+type MeetingStream = Pick<stt.SpeechStream, 'pushFrame' | 'close'> & AsyncIterable<stt.SpeechEvent>;
+
+/**
+ * A non-streaming speech to text behind the voice activity detector, which loads once; frames pushed
+ * before it is ready are kept and pushed when it is.
+ */
+function bufferedStream(
+  vad: Promise<VAD>,
+  provider: stt.STT,
+  connOptions: { maxRetry: number; retryIntervalMs: number; timeoutMs: number },
+): MeetingStream {
+  let inner: stt.SpeechStream | undefined;
+  let closed = false;
+  const held: AudioFrame[] = [];
+  const ready = vad.then((loaded) => {
+    inner = new stt.StreamAdapter(provider, loaded).stream({ connOptions });
+    for (const frame of held.splice(0)) inner.pushFrame(frame);
+    if (closed) inner.close();
+    return inner;
+  });
+  return {
+    pushFrame(frame) {
+      if (inner) inner.pushFrame(frame);
+      else held.push(frame);
+    },
+    close() {
+      closed = true;
+      inner?.close();
+    },
+    async *[Symbol.asyncIterator]() {
+      yield* await ready;
+    },
   };
 }

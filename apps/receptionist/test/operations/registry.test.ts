@@ -20,6 +20,10 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * the field); the token itself is never in the output.
  */
 const NOT_SECRET: Record<string, readonly string[]> = {
+  // The commands that ask for a role's missing keys at a terminal (PANT-3395), never a value.
+  init: ['key_commands'],
+  setup: ['key_commands'],
+  'receptionist.add': ['key_commands'],
   'settings.rules.show': ['keys'],
   'memory.account.set': ['key'],
   'memory.account.show': ['key'],
@@ -30,11 +34,23 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   // The names of the secrets to type in on the server (`<adapter>:<name>`), never a value.
   'where.move': ['secrets_to_enter'],
   'where.receive': ['required_secrets'],
+  // The names of the keys to paste again after a move, never a value (PANT-2886).
+  'where.show': ['keys'],
+  'where.pack': ['keys'],
+  'where.unpack': ['keys'],
   // The label of a context item the pipeline sent with its list, never a credential.
   'dispatch.show': ['key'],
   // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
   'inbound.cheatsheet': ['key'],
+  // The settings key a suggested rule would change (`answers.never_say`, `sellers.ask_one_pager`), never a value (PANT-3530).
+  'rules.learn': ['key'],
+  // The install's public VAPID key, which every browser that subscribes to push is given (s12-push).
+  'ui.push.key': ['public_key'],
   // Which things to try a test call has to pass, and whether it did: marks, never a password.
+  // Whether a read-only token for a private update source is stored, never the token (PANT-3318).
+  'update.mode': ['tokenStored'],
+  'update.window': ['tokenStored'],
+  'update.source': ['tokenStored'],
   'meetings.test_call': ['pass_numbers', 'passed'],
   'meetings.test_call.correct': ['pass_numbers', 'passed'],
   'meetings.test_call.result': ['pass_numbers', 'passed'],
@@ -222,12 +238,12 @@ describe('invoking an operation through the registry', () => {
     await expect(call).rejects.toThrow('the home is not writable; fix X');
   });
 
-  it('lists slug, brand and state only', async () => {
+  it('lists slug, brand, name and state only', async () => {
     const ctx = createOperationContext({ home, via: 'mcp', services: stubServices() });
     expect(await operations.invoke(ctx, 'receptionist.list', {})).toEqual({
       receptionists: [
-        { slug: 'studio', brand: 'Example Studio', state: 'ready' },
-        { slug: 'personal', brand: 'Example Studio', state: 'blocked' },
+        { slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' },
+        { slug: 'personal', brand: 'Example Studio', name: 'personal', named: false, state: 'blocked' },
       ],
     });
   });

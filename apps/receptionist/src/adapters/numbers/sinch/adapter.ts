@@ -1,6 +1,15 @@
+import { getCountryCallingCode, isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
-import { NUMBERS_SEARCH_CAP, type NumbersAdapter, NumbersError, type OwnedNumber } from '../../../contracts/numbers.js';
+import {
+  type NumberFilters,
+  type NumberOffer,
+  type NumbersAdapter,
+  NumbersError,
+  type OwnedNumber,
+} from '../../../contracts/numbers.js';
+import { regionOfNumber } from '../../../phone/area-codes.js';
 import type { SinchVoice } from '../../channel/phone-sinch/protocol.js';
+import { checkedQuery, pageBySize } from '../search.js';
 
 export interface SinchKeys {
   projectId: string;
@@ -17,7 +26,15 @@ const VOICE = 'https://voice.api.sinch.com/v2/projects';
 const money = z.object({ currencyCode: z.string().regex(/^[A-Z]{3}$/), amount: z.string() }).optional();
 const available = z.object({
   availableNumbers: z
-    .array(z.object({ phoneNumber: z.string(), capability: z.array(z.string()).optional(), monthlyPrice: money }))
+    .array(
+      z.object({
+        phoneNumber: z.string(),
+        capability: z.array(z.string()).optional(),
+        monthlyPrice: money,
+        setupPrice: money,
+        supportingDocumentationRequired: z.boolean().optional(),
+      }),
+    )
     .optional(),
 });
 const active = z.object({
@@ -32,6 +49,22 @@ const service = z.object({
 });
 const failed = () =>
   new NumbersError('unavailable', 'Sinch could not confirm this operation. Check the project before retrying.');
+
+// GET /v1/projects/{projectId}/availableNumbers, read on 25 December 2026 at
+// https://developers.sinch.com/docs/numbers/api-reference/numbers/available-number/numberservice_listavailablenumbers:
+// regionCode, type (LOCAL, MOBILE, TOLL_FREE), capabilities, size and numberPattern with START, CONTAINS or END.
+// It has no filter for a town or a state and no page. Its answer names no town. Toll free numbers can be searched but
+// not bought here: the rent call this adapter makes supports "only US LOCAL numbers" by the same page.
+export const sinchFilters = (country: string): NumberFilters => ({
+  areaCode: isSupportedCountry(country),
+  town: false,
+  region: false,
+  townNeedsRegion: false,
+  digits: true,
+  tollFree: false,
+});
+const priceOf = (given: z.infer<typeof money>) =>
+  given && /^\d+(\.\d+)?$/.test(given.amount) ? { currency: given.currencyCode, amount: given.amount } : undefined;
 
 export type SinchNumbers = NumbersAdapter & SinchVoice;
 
@@ -112,40 +145,49 @@ export function sinchNumbers(keys: SinchKeys, fetcher: typeof fetch = fetch): Si
       // Sinch has no trial flag on the project; a trial account shows in its dashboard only.
       return { accountLabel: 'Sinch', trial: false };
     },
-    async search(q) {
-      const country = q.country.toUpperCase();
-      if (
-        !/^[A-Z]{2}$/.test(country) ||
-        (q.areaCode !== undefined && !/^\d{2,5}$/.test(q.areaCode)) ||
-        (q.contains !== undefined && !/^\+?\d{1,15}$/.test(q.contains))
-      )
-        throw new NumbersError('invalid', 'Use a country code and numeric search pattern.');
-      const limit = Math.min(NUMBERS_SEARCH_CAP, Math.max(1, Math.floor(q.limit) || 1));
-      const params = new URLSearchParams({
-        regionCode: country,
-        type: 'LOCAL',
-        capabilities: 'VOICE',
-        size: String(limit),
-      });
-      if (q.contains) {
-        params.set('numberPattern.pattern', q.contains);
-        params.set('numberPattern.searchPattern', q.contains.startsWith('+') ? 'START' : 'CONTAINS');
-      } else if (q.areaCode && country === 'US') {
-        params.set('numberPattern.pattern', `+1${q.areaCode}`);
-        params.set('numberPattern.searchPattern', 'START');
-      }
-      const result = await request(`${numbersBase}/availableNumbers?${params}`, available);
-      return (result.availableNumbers ?? [])
-        .filter((r) => E164.test(r.phoneNumber) && voice(r))
-        .slice(0, limit)
-        .map((r) => ({
-          offerId: r.phoneNumber,
-          e164: r.phoneNumber,
-          capabilities: { voice: true },
-          ...(r.monthlyPrice && /^\d+(\.\d+)?$/.test(r.monthlyPrice.amount)
-            ? { monthlyPrice: { currency: r.monthlyPrice.currencyCode, amount: r.monthlyPrice.amount } }
-            : {}),
-        }));
+    filters: sinchFilters,
+    async search(query) {
+      const q = checkedQuery('Sinch', sinchFilters, query);
+      const area =
+        q.areaCode && isSupportedCountry(q.country) ? `+${getCountryCallingCode(q.country)}${q.areaCode}` : undefined;
+      const start = q.exact ?? area;
+      const { digits } = q;
+      // One pattern a search: with an area code as well, the digits are looked for in the answer.
+      const keep = digits && start ? (offer: NumberOffer) => offer.e164.slice(1).includes(digits) : undefined;
+      return pageBySize(
+        q,
+        async (size) => {
+          const params = new URLSearchParams({
+            regionCode: q.country,
+            type: 'LOCAL',
+            capabilities: 'VOICE',
+            size: String(size),
+          });
+          const pattern = start ?? digits;
+          if (pattern) {
+            params.set('numberPattern.pattern', pattern);
+            params.set('numberPattern.searchPattern', start ? 'START' : 'CONTAINS');
+          }
+          const result = await request(`${numbersBase}/availableNumbers?${params}`, available);
+          return (result.availableNumbers ?? [])
+            .filter((r) => E164.test(r.phoneNumber) && voice(r))
+            .map((r): NumberOffer => {
+              const region = regionOfNumber(r.phoneNumber);
+              const monthlyPrice = priceOf(r.monthlyPrice);
+              const oneOffPrice = priceOf(r.setupPrice);
+              return {
+                offerId: r.phoneNumber,
+                e164: r.phoneNumber,
+                capabilities: { voice: true, ...(r.capability ? { sms: r.capability.includes('SMS') } : {}) },
+                ...(region ? { region } : {}),
+                ...(monthlyPrice ? { monthlyPrice } : {}),
+                ...(oneOffPrice && Number(oneOffPrice.amount) > 0 ? { oneOffPrice } : {}),
+                ...(r.supportingDocumentationRequired ? { needs: 'papers' } : {}),
+              };
+            });
+        },
+        { keep },
+      );
     },
     async list() {
       const owned: OwnedNumber[] = [];

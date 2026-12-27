@@ -13,6 +13,7 @@ import {
   unsafeRuntimeReason,
 } from '../../../safety/model-runs.js';
 import { LLM_KEY_SECRET } from '../../llm/descriptor-common.js';
+import { geminiLiveCost, googleKeyGuide } from '../../provider-guides.js';
 import { GATE_MODES } from './gate.js';
 import { createGeminiLiveRuntime, GEMINI_LIVE_RUNTIME_ID } from './runtime.js';
 import { DEFAULT_LIVE_VOICE, GEMINI_LIVE_VOICES, liveVoiceName, liveVoiceRefusal } from './voices.js';
@@ -22,11 +23,15 @@ import { createLiveWire } from './wire.js';
 export const GEMINI_LIVE_REUSE_FIELD = 'reuse_model_account';
 
 /**
- * Live models that answer in audio only (PANT-2922, measured): Google closes a session that asks one for text
- * with code 1007, "the requested combination of response modalities (TEXT) is not supported", so the
- * `text_out` gate cannot run on them. A model not listed here is tried as asked.
+ * Live models that answer in audio only (PANT-2922 and PANT-3270, measured): Google closes a session that asks
+ * one for text with code 1007, "the requested combination of response modalities (TEXT) is not supported", so
+ * the `text_out` gate cannot run on them. A model not listed here is tried as asked.
  */
-export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze(['gemini-3.1-flash-live-preview']);
+export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze([
+  'gemini-3.1-flash-live-preview',
+  'gemini-3.8-live',
+  'gemini-4-live',
+]);
 
 /** Why `text_out` is refused for a model that answers in audio only. */
 export const textOutRefusal = (model: string): string =>
@@ -142,6 +147,7 @@ export const geminiLiveDescriptor: AdapterDescriptor<'voice_runtime'> = {
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'Google API key used for this receptionist’s Gemini Live calls', required: true },
   ]),
+  guide: googleKeyGuide('API_KEY', geminiLiveCost),
   wizardSteps: GEMINI_LIVE_WIZARD_STEPS,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) {

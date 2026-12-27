@@ -32,6 +32,7 @@ export {
   mapDiscordEvent,
 } from './discord.js';
 export { redactSecrets } from './redact.js';
+export { createSlackConnection } from './slack-connection.js';
 export { TELEGRAM_IDENTITY, TELEGRAM_MAX_TEXT_LENGTH } from './telegram.js';
 
 export type {
@@ -43,6 +44,7 @@ export type {
   DiscordRawEvent,
   DiscordTransport,
   SlackChatSdkConfig,
+  SlackConversationInfo,
   SlackRawEvent,
   SlackTransport,
   TelegramChatSdkConfig,
@@ -179,6 +181,18 @@ function createSlackBoundaryChannel(options: SlackChatSdkConfig): ChatSdkChannel
     const teamId = envelope.team_id ?? transport.teamId?.() ?? 'T0UNKNOWN';
     const mapped = mapSlackEvent(envelope, botId, teamId);
     if (!mapped) return;
+    // The operator's private reply to the internal assistant is read first and never answered as a guest.
+    const user = envelope.event?.user;
+    const channel = envelope.event?.channel;
+    if (mapped.type === 'message' && options.operatorReply && user && channel) {
+      const taken = await options
+        .operatorReply({ user, channel, direct: mapped.direct === true, text: mapped.text })
+        .catch((error: unknown) => {
+          options.onError?.(error);
+          return false;
+        });
+      if (taken) return;
+    }
     await activeSink(mapped);
   };
 

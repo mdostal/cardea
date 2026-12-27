@@ -17,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 import {
   type AdapterDescriptor,
   createDoctorContext,
-  createScopedSecrets,
   type DoctorFinding,
   type SecretBackend,
 } from '@cardea/conversation';
@@ -30,6 +29,7 @@ import {
   STORAGE_RESTIC_ID,
   storageRestic,
 } from '../adapters/storage/restic.js';
+import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -48,8 +48,16 @@ import { openSqlite, openStore } from '../store/sqlite.js';
 import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
 import { installStorageSecrets } from './install-storage.js';
-import { type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
+import { DEFAULT_PUBLIC_PORT, type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
+import { adapterSecrets } from './model-key.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRoom } from './seat-memory.js';
+import {
+  receptionistVoicePorts,
+  resolveVoicePorts,
+  VOICE_PORTS_PER_RECEPTIONIST,
+  type VoicePorts,
+  voicePortList,
+} from './voice-ports.js';
 
 const REDACTED = '[redacted]';
 const LEVELS: readonly DoctorFinding['level'][] = ['ok', 'note', 'warn', 'fail'];
@@ -120,6 +128,7 @@ export interface AdapterInspection {
 export async function inspectAdapter(target: AdapterDoctorTarget): Promise<AdapterInspection> {
   const { receptionist, adapter } = target;
   const installDefaults = new Set<string>();
+  const modelKeys = new Map<string, string>();
   const values = new Set<string>();
   const raw: unknown[] = [];
 
@@ -140,12 +149,13 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
   };
 
   try {
-    const secrets = createScopedSecrets({
+    const secrets = adapterSecrets({
       scopeId: receptionist,
       adapterId: adapter.id,
       specs: adapter.secrets,
       backend: target.backend,
       onInstallDefaultUse: (name) => installDefaults.add(name),
+      onModelKeyUse: (name, model) => modelKeys.set(name, model),
     });
     // Reading every declared name finds each install-default use and the values to keep out of findings.
     for (const spec of adapter.secrets) {
@@ -190,6 +200,12 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
     raw.push({
       level: 'note',
       message: `${adapter.id}: ${spec.name} is read from the install default; ${receptionist} has no value of its own`,
+    });
+  }
+  for (const [name, model] of modelKeys) {
+    raw.push({
+      level: 'note',
+      message: `${adapter.id}: ${name} is the one of ${model}; ${receptionist} has no other for this adapter`,
     });
   }
   return { findings: raw.map(clean), scrub };
@@ -472,6 +488,59 @@ const listenCheck: Check = async ({ home, env }) => {
         message: `The operator listener binds ${host}; its port must never be published to the internet.`,
       });
     }
+  }
+  return findings;
+};
+
+/**
+ * The local voice runtime's ports (PANT-3634) against the install's listeners and each other. Every
+ * receptionist in the home is counted, since any of them may have local voice; three ports each from
+ * `CARDEA_VOICE_PORT_BASE` (default 7880) and, when set, from `CARDEA_VOICE_LINK_PORT`.
+ */
+const voicePortsCheck: Check = ({ home, env }) => {
+  let listen: ListenConfig;
+  try {
+    listen = resolveListenConfig(env);
+  } catch {
+    // The listener check reports the bad setting.
+    return [];
+  }
+  let ports: VoicePorts;
+  try {
+    ports = resolveVoicePorts(env);
+  } catch (error) {
+    if (!(error instanceof ListenConfigError)) throw error;
+    return [{ level: 'fail', message: error.message, fix: 'Correct the variable and run cardea doctor again.' }];
+  }
+  const count = Math.max(1, statOrUndefined(home)?.isDirectory() === true ? receptionistDirs(home).length : 0);
+  const taken = new Map<number, string>([[listen.operator.port, 'the operator listener (CARDEA_PORT)']]);
+  if (listen.public !== undefined) taken.set(listen.public.port, 'the public listener (CARDEA_PUBLIC_PORT)');
+  else taken.set(DEFAULT_PUBLIC_PORT, `the public listener's default port, used once a phone channel is set up`);
+  const findings: DoctorFinding[] = [];
+  try {
+    for (let i = 0; i < count; i++) receptionistVoicePorts(ports, i, DEFAULT_SIGNAL_PORT);
+  } catch (error) {
+    if (!(error instanceof ListenConfigError)) throw error;
+    return [{ level: 'fail', message: error.message, fix: 'Correct the variable and run cardea doctor again.' }];
+  }
+  for (const { port, variable } of voicePortList(ports, count, DEFAULT_SIGNAL_PORT)) {
+    const holder = taken.get(port);
+    if (holder !== undefined) {
+      findings.push({
+        level: 'fail',
+        message: `Local voice port ${port} (from ${variable}) is also ${holder}.`,
+        fix: `Set ${variable} so its ${VOICE_PORTS_PER_RECEPTIONIST * count} ports clear the install's other ports.`,
+      });
+    } else {
+      taken.set(port, `local voice port ${port} (from ${variable})`);
+    }
+  }
+  const set = ports.basePort !== undefined || ports.linkPort !== undefined;
+  if (findings.length === 0 && set) {
+    findings.push({
+      level: 'ok',
+      message: `Local voice ports for ${count} receptionist${count === 1 ? '' : 's'} clear the install's other ports`,
+    });
   }
   return findings;
 };
@@ -767,6 +836,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'instance home', run: homeCheck },
   { name: 'file modes', run: modesCheck },
   { name: 'listeners', run: listenCheck },
+  { name: 'voice ports', run: voicePortsCheck },
   { name: 'public base URL', run: publicBaseUrlCheck },
   { name: 'storage', run: storageCheck },
   { name: 'meeting seats', run: seatsCheck },

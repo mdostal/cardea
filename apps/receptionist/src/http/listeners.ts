@@ -34,6 +34,14 @@ export interface StartListenersOptions {
   ui?: OperatorUiMount;
   /** The operator address check route (D92), for the operator listener only. */
   addressCheck?: OperatorRouteMount;
+  /** The certificate question of the web server on this machine (PANT-2886), for the operator listener only. */
+  certificateGate?: OperatorRouteMount;
+  /** Recording playback (s7-recording-playback), for the operator listener only. */
+  recordings?: OperatorRouteMount;
+  /** The live camera route (s20-camera-mirror), for the operator listener only. */
+  liveMedia?: OperatorRouteMount;
+  /** The character model route (PANT-3421), for the operator listener only. */
+  characterModels?: OperatorRouteMount;
   control?: FastifyPluginAsync;
 }
 
@@ -72,6 +80,10 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),
     ...(opts.addressCheck === undefined ? {} : { addressCheck: opts.addressCheck }),
+    ...(opts.certificateGate === undefined ? {} : { certificateGate: opts.certificateGate }),
+    ...(opts.recordings === undefined ? {} : { recordings: opts.recordings }),
+    ...(opts.liveMedia === undefined ? {} : { liveMedia: opts.liveMedia }),
+    ...(opts.characterModels === undefined ? {} : { characterModels: opts.characterModels }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

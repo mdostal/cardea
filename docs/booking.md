@@ -1,10 +1,12 @@
 # Booking an appointment on a call
 
-A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Meetings. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Calendar. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-Choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
+**On the page (PANT-3608).** Open **Calendar** and press **Connect your calendar**; Home and the finished setup lead there too. Pick Cal.com or Calendly, open the link to make a key, paste it and press **Connect**. Cardea shows the event types and hours of that account. Pick what callers can book, look at the next free times it would really offer, and press **Use this for bookings**. You can use it for your other receptionists in the same step, and a receptionist added later can take the same account without the key. Hours, breaks and days off stay in Cal.com or Calendly. A Cal.com booking page on your own web address needs nothing extra: it is still a Cal.com account. Only a Cal.com that runs on a server of your own needs its address, under "I run my own Cal.com server". Every request a caller makes waits for your yes.
+
+In a terminal, choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
 
 For scripted setup, include these answers alongside the other receptionist settings. Replace the example event ID with one from your account.
 
@@ -15,17 +17,17 @@ booking.event_type: "101"
 booking.time_zone: Europe/Paris
 ```
 
-For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid.
+For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid. With no meeting type chosen and none of the calendar's own, doctor fails and says how to choose one, and the Meetings screen says "It cannot book yet" with a link to the booking setting.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
-| `booking.event_type` | none | The event ID or Calendly event type URI |
+| `booking.event_type` | none | The event ID or Calendly event type URI. Google booking uses its one meeting type when none is chosen |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
-| `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
-| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. Even in `book` mode a meeting cannot send a link or book immediately, since several people can speak. Change this at the terminal. |
+| `booking.time_zone` | this machine's | The zone times are said in, named to the caller. Setup saves the one given, or this machine's, and shows it in the review |
+| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D113). Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
@@ -34,13 +36,14 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 ## What the caller hears
 
 1. The required screening questions come first. A caller who has not answered them cannot book; code checks that, not the model.
-2. Up to three free times, with the day. Only free times: nothing else on the calendar, and no other caller.
-3. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
-4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ...".
+2. Up to three free times, with the day, spread over mornings and afternoons. A wish such as "Tuesday afternoon" gets up to two exact times that fit ("Wednesday I have 12:00 PM or 2:00 PM. Which one suits you?"). Only free times: nothing else on the calendar, no other caller, and no time held for a request that waits for your yes; a held time comes back when you turn the request down or it expires. Times are offered only to a caller who wants a meeting, never for a message or a lost item.
+3. A time is taken only once the caller heard it exactly. A caller who only named a day or a part of one hears the exact times first; when just one fits, it is said back together with the email question ("Wednesday at 2:30 PM. What email address ...").
+4. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
+5. The result, as a fixed sentence: "You are booked for ..." or "I have requested ... That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved."
 
 If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
 
-The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist takes a message as it would without booking.
+The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist goes on with its next question or says it is checking; it says it cannot see free times only when the lookup failed or found none.
 
 ## A link instead of a time
 
@@ -51,13 +54,15 @@ A caller who would rather choose a time themselves can get a one-use booking lin
 3. The link is never read aloud. The caller hears a fixed sentence: that a link was sent to the address they confirmed, or that it could not be sent.
 4. One link per call. Asked again, the caller hears that one was already sent.
 
-Every link appears under Meetings as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
+Every link appears under Calendar as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
 
 Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Phone calls use the receptionist’s email adapter for delivery. This build has no built-in sender. Without a sender, callers can still pick a time. The scripted tests use a fake sender and check that even a repeated request results in one delivery. A separate test checks that approving a held request sends one Google invitation with a Meet link.
 
 ## Your side
 
-Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request under Meetings. Replies such as "approve" do nothing. Use Meetings, the commands below, the API or MCP to decide.
+A held request is hard to miss in the app: Home in the menu shows how many wait, and Home and Approvals list them first with **Approve** and **Turn it down** (PANT-3419), and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
+
+Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request in the app. Replies such as "approve" do nothing. Use Home, the commands below, the API or MCP to decide.
 
 By default the notice contains no caller text. Turning on `notices.include_summary` shares the name and email, when available, as one plain line capped at 500 characters. If `cardea doctor` warns that held bookings will wait unseen, check `cardea booking list <slug>` and [set up an operator channel](channels.md).
 
@@ -75,6 +80,8 @@ After reviewing the first few bookings, check that the times, event type and dai
 cardea settings set <slug> booking.mode book
 ```
 
+In the browser, Settings offers the same choice in plain words, per receptionist: **Ask me first** (`hold`, the default) or **Book it straight away** (`book`). Choosing it creates a pending approval that a signed-in person approves on the page (D110).
+
 If you already requested the change over the API or MCP, run `cardea approve <id>` at the terminal with the pending approval id. To return to reviewing every request, set `booking.mode` to `hold`.
 
 Approving twice books once. A request in the state `booking` had no clear answer from the provider, so the booking may exist there. Cardea does not try it again by itself: look in the calendar, then clear it with `refuse`.
@@ -83,16 +90,26 @@ Approving twice books once. A request in the state `booking` had no clear answer
 
 ## Meetings you create
 
-You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Meetings screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
+You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Calendar screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
 
 ```sh
 cardea booking create <slug> --title "Project kickoff" --start 2026-12-18T14:00:00Z \
   --attendee "Alex Example <alex@example.com>" --attendee "Sam Example <sam@example.com>" \
-  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no]
+  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no] [--over-busy]
+cardea booking approve <slug> <id> [--email <address>] [--over-busy]
 cardea booking reschedule <slug> <id> --start <time> [--end <time>]
 ```
 
 The meeting is held for your approval, like a caller's request, unless `booking.create_mode` is `book`. Over MCP it is always held, whatever the setting. Held meetings show the title, the attendees and whether invitations go out; approve them as any other request. A video meeting link is added when `--meeting-link` says so, otherwise when `booking.meet_link` is on.
+
+### When the time is busy
+
+When the time you ask for is busy, the reply says what blocks it under `busy`, and the meeting stays held (state `requested`) instead of being booked:
+
+- **Google** (secondary calendar): each event in the way, with its start and end, whether it is all-day or out of office, and its title. Book over it with `--over-busy` on `booking create` or `booking approve` (`over_busy` on the operator API). Only the receptionist's own booking calendar is read and booked over, never the main calendar, and what counts as busy is what Google's free/busy says.
+- **Cal.com** and **Calendly**: the provider's own reason for refusing the time, under `busy.provider_reason`. They decide what is free themselves, so nothing books over it there: choose another time.
+
+Over MCP, `over_busy` only holds the meeting and shows what blocks it; approving it over the busy time needs you at the terminal or the operator API (MCP's `booking.approve` refuses `over_busy`). A caller is never told what blocks a time and never books over it: their time is simply taken and other times are offered. Event titles and the provider's words come from outside, so the API and MCP return them only under `untrusted`.
 
 What each calendar does:
 
@@ -116,7 +133,7 @@ It asks for the OAuth client id and secret, then shows an address to open in a b
 | `booking.google.calendar` | The id of the receptionist's calendar; `primary` is refused |
 | `booking.google.slotMinutes` | Length of a meeting, 5 to 240 minutes, default 30 |
 
-The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); set `booking.event_type` to it. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
+The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); with no `booking.event_type` set, it is used, and setup saves none. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
 
 Not done yet: Google has no one-use booking link, so on a call the receptionist does not send one to a caller who would rather choose for themselves.
 
@@ -183,8 +200,10 @@ With booking on, five instructions are added to the fixed rules (`BOOKING` in `a
 | --- | --- |
 | Offer the listed times after the required questions, and do not take a message for it. The one exception to the rules about availability, schedule, dates and commitments | The other rules forbid giving availability, so without this the model says that it cannot make appointments |
 | Name only listed times, with the day | A time nobody offered cannot be kept. Code replaces a reply that names another one |
+| Offer no times for a message, a lost or forgotten item or a question it can answer | A caller with a message did not ask for a meeting (PANT-3423) |
+| For a named day or part of a day, say up to two listed times that fit and let the caller choose | A day is not a time: the caller must hear the exact time before it is taken (PANT-3423) |
 | Use `booking_reschedule` only for the caller’s own appointment and an offered slot | A new booking would leave the old invitation in place |
-| Pick with the action `select`, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
+| Pick with the action `select` only once the caller agreed to an exact time they heard, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
 | Without the list, say that no times can be seen and take a message | The provider may be slow or down |
 
 ### Tried on real models

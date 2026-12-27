@@ -9,6 +9,7 @@
 // `cardea talk-session …` (ui-talk-page): thin wrappers over the talk operations the talk page calls.
 // The sessions live in the operator service, so in a one-shot CLI process start, say and end fail
 // naming the fix; they are here so every operation has its CLI form.
+
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runTalk } from '../../operations/interactive/talk.js';
@@ -19,6 +20,7 @@ import {
   talkStartOperation,
   talkVoiceOperation,
 } from '../../operations/ops/talk.js';
+import { OperationError } from '../../operations/registry.js';
 import { formatError } from '../output.js';
 
 interface TalkFlags {
@@ -27,6 +29,7 @@ interface TalkFlags {
   config?: string;
   voice?: boolean;
   vouched?: boolean;
+  intake?: string;
   home?: string;
 }
 
@@ -46,6 +49,10 @@ export function registerCommands(program: Command): void {
       '--vouched',
       "vouch for --caller yourself, at this terminal: the session reads and writes that caller's memory card (default: a claim, no memory)",
     )
+    .option(
+      '--intake <name>',
+      'hold a setup interview in place of a call: you say what receptionists you want, and it drafts them; the same name goes on where it stopped',
+    )
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .action(async (slug: string | undefined, flags: TalkFlags, self: Command) => {
       const runtime = cliRuntimeOf(self);
@@ -62,7 +69,12 @@ export function registerCommands(program: Command): void {
           process.once('SIGTERM', abort);
           try {
             await runTalkVoice(
-              { slug, config: flags.config, home: flags.home },
+              {
+                slug,
+                config: flags.config,
+                home: flags.home,
+                ...(flags.intake === undefined ? {} : { intake: flags.intake }),
+              },
               {
                 env: runtime.env,
                 write: (line) => runtime.stdout(`${line}\n`),
@@ -85,6 +97,7 @@ export function registerCommands(program: Command): void {
             config: flags.config,
             home: flags.home,
             ...(flags.vouched === true ? { vouched: true } : {}),
+            ...(flags.intake === undefined ? {} : { intake: flags.intake }),
           },
           {
             env: runtime.env,
@@ -101,6 +114,14 @@ export function registerCommands(program: Command): void {
   registerSessionCommands(program);
 }
 
+/** `--try name=Rosie`, repeatable, into `{ name: 'Rosie' }`; the operation checks the fields. */
+const tryField = (value: string, previous: unknown): Record<string, string> => {
+  const at = value.indexOf('=');
+  if (at < 1) throw new OperationError(`--try takes field=value, e.g. name=Rosie; got "${value}".`);
+  const known = typeof previous === 'object' && previous !== null ? (previous as Record<string, string>) : {};
+  return { ...known, [value.slice(0, at).trim()]: value.slice(at + 1).trim() };
+};
+
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const sessionArg = {
   name: 'session',
@@ -115,12 +136,30 @@ function registerSessionCommands(program: Command): void {
   registerOperationCommand(session, talkStartOperation, {
     name: 'start',
     arguments: [slugArg],
-    options: [{ flags: '--caller <label>', field: 'caller_label', description: 'who you are playing' }],
+    options: [
+      { flags: '--caller <label>', field: 'caller_label', description: 'who you are playing' },
+      { flags: '--interview <name>', field: 'interview', description: 'hold a setup interview in place of a call' },
+      {
+        flags: '--try <field=value>',
+        field: 'trying',
+        description:
+          'answer as an assistant that is not saved, e.g. --try name=Rosie --try tone="Warm and brief" (repeat; fields as in assistants set)',
+        parse: tryField,
+      },
+    ],
   });
   registerOperationCommand(session, talkSayOperation, {
     name: 'say',
     arguments: [sessionArg, { name: 'text', field: 'text', description: 'what the caller says' }],
   });
   registerOperationCommand(session, talkEndOperation, { name: 'end', arguments: [sessionArg] });
-  registerOperationCommand(session, talkVoiceOperation, { name: 'voice', arguments: [slugArg] });
+  registerOperationCommand(session, talkVoiceOperation, {
+    name: 'voice',
+    arguments: [slugArg],
+    options: [
+      { flags: '--provider <id>', field: 'voice_provider', description: 'ask about this speech provider' },
+      { flags: '--model <name>', field: 'voice_model', description: 'with this speech model' },
+      { flags: '--voice <voice>', field: 'voice', description: 'and this voice' },
+    ],
+  });
 }

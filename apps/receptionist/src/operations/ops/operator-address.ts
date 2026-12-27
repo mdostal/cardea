@@ -67,10 +67,10 @@ const setOutput = z.strictObject({
 function setSummary(input: z.infer<typeof setInput>): string {
   const label = OPERATOR_ADDRESS_LABELS[input.provider];
   return input.provider === 'own_url' && input.url !== undefined
-    ? `Set the operator address to ${input.url} (${label}), after checking it reaches this operator listener.`
+    ? `Open Cardea from your other devices at ${input.url}, after checking that the address leads here.`
     : input.provider === 'none'
-      ? 'Set the operator address to none: the operator UI is reached from this machine only.'
-      : `Set the operator address to ${label}, after checking it reaches this operator listener.`;
+      ? 'Open Cardea on this machine only, not from your other devices.'
+      : `Open Cardea from your other devices through ${label}, after checking that it leads here.`;
 }
 
 export const operatorAddressSetOperation: Operation<typeof setInput, typeof setOutput> = {

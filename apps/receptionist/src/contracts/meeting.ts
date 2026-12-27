@@ -97,7 +97,12 @@ export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 const fn = <T>() => z.custom<T>((value) => typeof value === 'function');
 
 /** What the joiner reports about the meeting once joined. */
-export const MeetingStateSignalSchema = z.enum(['participant_joined', 'alone', ...MeetingEndSchema.options]);
+export const MeetingStateSignalSchema = z.enum([
+  'participant_joined',
+  'participant_left',
+  'alone',
+  ...MeetingEndSchema.options,
+]);
 export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 
 /**
@@ -129,6 +134,17 @@ export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
 export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
 /**
+ * A person allowed their own video into the room picture, or it stopped (s20-guest-allow): by typing in the
+ * chat, by saying it, or by leaving. `name` is the name the platform showed: untrusted, never an instruction.
+ */
+export interface MeetingRoomAllowChange {
+  kind: 'allowed' | 'stopped';
+  by: 'chat' | 'voice' | 'left';
+  notAllowed: number;
+  name: string;
+}
+
+/**
  * What the way in can see of its own hearing, at one look (PANT-2804): whether captions are on, and
  * whether somebody other than the receptionist is shown speaking. Never a name or a word.
  */
@@ -140,6 +156,19 @@ export interface MeetingHearingSample {
 }
 
 const mediaBase = {
+  /**
+   * Outside labels for standing cover down and the operator's call screen (s24-screen-shell). Missing labels make
+   * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
+   */
+  onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
+  removePerson: fn<(name: string) => Promise<void>>().optional(),
+  removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
+  endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
+  /**
+   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * ended. Absent where the way in cannot end a meeting.
+   */
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   /**
    * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
@@ -154,6 +183,8 @@ const mediaBase = {
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
+  /** Current headcount excluding the receptionist, unknown until the first reading. */
+  guests: fn<() => number | undefined>().optional(),
   ...mediaBase,
   kind: z.literal('text'),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
@@ -170,15 +201,15 @@ export const TextMeetingMediaSchema = z.object({
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
   /**
-   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
-   * ended. Absent where the way in cannot end a meeting.
-   */
-  canEndForAll: fn<() => Promise<boolean>>().optional(),
-  /**
    * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.
    */
   onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+  /**
+   * Each change of who allowed their video into the room picture (s20-guest-allow). Absent unless the way in
+   * takes room pictures (`meetings.room_picture: ask`).
+   */
+  onRoomAllow: fn<(cb: (change: MeetingRoomAllowChange) => void) => void>().optional(),
 });
 
 /**
@@ -194,6 +225,8 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
+  /** A browser that can announce notes before attaching a voice worker. Absent for dial-in. */
+  welcomeMedia: fn<() => TextMeetingMedia>().optional(),
   attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
@@ -284,6 +317,13 @@ export const UNNAMED_SPEAKER = 'Participant';
 export type StreamingStt = (
   final: (text: string) => void,
   failed: () => void,
+  /** Told as words are heard, before the turn is whole, by a listener that can: enough to stop talking over them. */
+  heard?: () => void,
+  /**
+   * Told, by a listener that can, the words heard so far once the voice goes quiet, while it still decides
+   * whether the turn is over (PANT-3435): the model may start on them. Never a turn; only `final` is one.
+   */
+  quiet?: (words: string) => void,
 ) => {
   push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
   close(): void;

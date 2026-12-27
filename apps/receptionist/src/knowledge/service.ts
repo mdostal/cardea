@@ -306,6 +306,13 @@ export interface KnowledgeService {
   saveDraft(draft: KnowledgeDraft): Promise<WaitingDraft>;
   /** Makes the entries of exactly this list public, but for the numbers left out, and clears the list. */
   approveDraft(id: string, except: readonly number[]): Promise<{ added: KnowledgeEntry[]; skipped: number[] }>;
+  /**
+   * Makes facts a person approved public (PANT-3520), in order, and answers their entry ids: the entry of `entryId` is
+   * changed, words that are public already keep their entry, and everything else gets an entry of its own.
+   */
+  publishFacts(
+    facts: readonly { entryId: string | null; kind: EntryKind; title: string; body: string }[],
+  ): Promise<string[]>;
   /** The memory adapter contacts go to. */
   readonly contactsAdapter: string;
   addContact(kind: ContactKind, name: string, keys: ContactKeysInput): Promise<{ contact: Contact; created: boolean }>;
@@ -733,6 +740,33 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       }
       await deps.draft?.clear();
       return { added, skipped: wanted.filter((entry) => entry.known).map((entry) => entry.number) };
+    },
+
+    async publishFacts(facts) {
+      const entries = await allEntries();
+      const taken = new Set(entries.map((entry) => entry.id));
+      const ids: string[] = [];
+      let written = false;
+      try {
+        for (const { entryId, kind, title, body } of facts) {
+          const own = entries.find((entry) => entry.id === entryId);
+          const same = entries.find((entry) => entry.public && entry.title === title && entry.body === body);
+          if (own === undefined && same !== undefined) {
+            ids.push(same.id);
+            continue;
+          }
+          const id = own?.id ?? freeId(title, taken);
+          taken.add(id);
+          ids.push(id);
+          if (own !== undefined && own === same) continue;
+          const entry = { id, kind, title, body, tags: own?.tags ?? [], ...placement({ kind, public: true }) };
+          await writeEntry(entry, own?.import_file ?? null, own?.public === true, true);
+          written = true;
+        }
+      } finally {
+        if (written) await deps.syncPublic?.();
+      }
+      return ids;
     },
 
     contactsAdapter: deps.contacts.adapterId,

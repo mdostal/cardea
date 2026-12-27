@@ -1,0 +1,50 @@
+id: s21-value-policy
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'The operator''s value policy decides the outcome and the pair, through the path rules'
+status: done
+proof:
+- apps/receptionist/test/value/policy.test.ts
+- apps/receptionist/test/value/policy-walls.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s21-value-rating
+wave: S21-W2
+action_id: S21-02
+ticket: PANT-3403
+description: |
+  WHAT. One versioned install-wide value policy: thresholds, per-kind rules (exact match on event type, source, kind), the role and assistant pair per outcome, calendar limits and weights. From it each rated item gets an outcome (operator, together, assistant, decline_hold) and, except for `operator`, a pair.
+  WHY. The rules are the operator's; Cardea applies them.
+
+  IN SCOPE.
+  - Defaults (D117, operator decision 2026-12-25, overrides decision 4): operator from 70, assistant below, automatically and with no confirmation (scored afterwards under D106; nothing new built for that). No together band by default: the operator can switch one on with its own threshold (45 offered). A low number never gives `decline_hold`; only the scam hold does.
+  - All scoring is a browser setting (D117): the thresholds, the points per fact and per kind (`weights`, `kind_weights`) and what each band does are in the policy. A guest's own claim of size or budget is shown and adds no points.
+  - The pair is checked against the role's allowed list when the policy is proposed, applied and used (PANT-3337). An outside item never gets an inside role (PANT-3339's check also runs on the call).
+  - Calendar limits: N operator and together calls a day and a week, and blocks that take none. Over the limit the item is "over your limit" and waits; it is never moved down.
+  - Proposal as a whole new version against a base revision. Applying is approval-required: a signed-in person approves it in the browser (D110, D117) or the operator at the terminal; API, MCP and the setup chat only propose.
+  - For a booking, the outcome sets the meeting's role and `path.assistant`. For a mail thread, it picks which booking link the draft offers, under the route's D88 mode. Both are only computed and shown here (`value.rating.get` carries the outcome); applying them is s21-suggest-confirm.
+  - `value.policy.get`, `value.policy.propose`, `value.policy.apply` on every surface.
+  - Until s18 and PANT-3342 ship, `together` runs as `operator` with the note "sit-in not built yet", and `assistant` runs as host with no research (plan section 6.3).
+  - Kept as before (D117): an unanswered operator call runs as without this epic (the assistant takes it); the scam hold, the thin-rating wait and the inside/outside wall hold; hold for approval (D95, D113) is unchanged and separate.
+  - Interpretations (PANT-3403): outcomes are stored install-wide in the registry, so the day and week limits count across receptionists; "the role's default outside pair" is the item's own (outside) receptionist with its default assistant, and if that receptionist is inside the item goes to the operator; a thread has no time yet, so the day and week limits and blocks do not apply to it.
+
+  OUT OF SCOPE. Confirmation and notices (s21-suggest-confirm): in this story an outcome is computed and shown, not yet applied.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.6: Given the default policy (operator from 70, assistant below, no together band, D117) and the fixture set, Then each item gets its expected outcome and pair, and a low number never declines. Test: `apps/receptionist/test/value/policy.test.ts`'
+- 'S21.7: Given a policy that pairs an inside role with an outside item, When it is proposed, Then it is refused; and if one reaches a call, Then the role''s default outside pair answers. Test: `apps/receptionist/test/value/policy-walls.test.ts`'
+- 'S21.8: Given the operator''s daily limit is reached, When a new high-value item arrives, Then it is marked over the limit, waits, and is not assigned to assistant. Test: `apps/receptionist/test/value/policy.test.ts`'
+- 'S21.9: Given a stale base revision, When a policy is applied (approved at the terminal or in the browser), Then it is rejected and audited. Test: `apps/receptionist/test/value/policy.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/desk/rules.ts
+  - apps/receptionist/src/assistants/audience.ts
+  - apps/receptionist/src/assistants/store.ts
+  - apps/receptionist/src/calendar/busy.ts
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109, D110, D117)

@@ -10,8 +10,11 @@ import type {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
+import { SPEECH_MINUTE } from '../prices.js';
+import { openaiKeyGuide } from '../provider-guides.js';
 import { createOpenAiSpeech } from './ai-sdk-speech.js';
-import type { TtsVoice, TtsVoiceList } from './voices.js';
+import { WHERE_THIS_VOICE_SPEAKS } from './byo-voice.js';
+import type { TtsCost, TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_OPENAI_ID = 'tts.openai';
 
@@ -43,9 +46,8 @@ const STEPS: readonly WizardStep[] = Object.freeze([
     id: 'voice',
     title: 'The voice',
     help: [
-      'Only a channel whose service plays finished audio uses this voice. Phone calls and the browser',
-      `voice page have their own. ${SPEECH_MODELS[0]} is the default model. What the receptionist says is sent to`,
-      'OpenAI, which charges for it.',
+      WHERE_THIS_VOICE_SPEAKS,
+      `${SPEECH_MODELS[0]} is the default model. What the receptionist says is sent to OpenAI, which charges for it.`,
     ].join('\n'),
     fields: [
       { name: 'model', label: 'Speech model', kind: 'choice', required: true, choices: [...SPEECH_MODELS] },
@@ -67,7 +69,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.freeze({
+export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList & TtsCost = Object.freeze({
   descriptorVersion: 1,
   id: TTS_OPENAI_ID,
   capability: 'tts',
@@ -75,10 +77,12 @@ export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.free
   summary: 'Speaks replies with an OpenAI voice and your own key, where a channel plays finished audio.',
   firstParty: true,
   settingsVersion: 1,
+  usdPerMinute: SPEECH_MINUTE.openai,
   settingsSchema: OpenAiSpeechSettingsSchema,
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'OpenAI API key used to speak this receptionist’s replies', required: true },
   ]),
+  guide: openaiKeyGuide('API_KEY'),
   wizardSteps: STEPS,
   /** The voices every one of these models has; OpenAI documents no short description for them. */
   voices: () => OPENAI_VOICE_LIST,

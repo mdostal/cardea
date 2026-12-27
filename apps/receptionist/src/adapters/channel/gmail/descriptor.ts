@@ -5,6 +5,7 @@ import { runTextChannel, type TextChannel } from '../../../channels/text/runner.
 import { emitSafely } from '../../../events/bus.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
+import { googleClientGuide } from '../../provider-guides.js';
 import { gmailApi } from './api.js';
 import { gmailChannel, type MailApi, type MailboxContext } from './channel.js';
 import { GMAIL, GMAIL_GRANT, GmailSettings, gmailStep, type MailSettings } from './settings.js';
@@ -24,14 +25,26 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
   settingsSchema: GmailSettings,
   secrets: [
     { name: GOOGLE_CLIENT_SECRET, purpose: 'Google Desktop client secret', required: true, receptionistOnly: true },
-    { name: GMAIL_GRANT, purpose: 'Gmail permission granted in the terminal', required: true, receptionistOnly: true },
+    {
+      name: GMAIL_GRANT,
+      purpose: "Gmail permission granted on Google's consent page",
+      required: true,
+      receptionistOnly: true,
+    },
   ],
+  guide: googleClientGuide({ api: 'Gmail API', secretField: GOOGLE_CLIENT_SECRET }),
   wizardSteps: [gmailStep],
   async doctor(ctx) {
     const ready = (await ctx.hasSecret(GOOGLE_CLIENT_SECRET)) && (await ctx.hasSecret(GMAIL_GRANT));
     return ready
       ? [{ level: 'ok', message: 'Gmail credentials present.' }]
-      : [{ level: 'fail', message: 'Gmail credentials missing.', fix: 'Connect Gmail at the terminal.' }];
+      : [
+          {
+            level: 'fail',
+            message: 'Gmail credentials missing.',
+            fix: 'Connect Gmail again: approve it under Approvals in the browser, or at the terminal.',
+          },
+        ];
   },
   create: createGmail,
 };
@@ -153,6 +166,8 @@ export function runMailbox(
     sendHeld: mail.sendHeld,
     /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
     compose: mail.compose,
+    /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */
+    toSelf: mail.toSelf,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
       signal.addEventListener('abort', () => stop.abort(), { once: true });
       await runner.run(host, signal);

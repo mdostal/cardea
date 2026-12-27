@@ -1,5 +1,6 @@
 // UI.30: with the operator UI mounted, the routes that take no bearer token are exactly `/health`
-// (F3a's liveness probe), the UI shell and the pairing exchange, each listed with its reason. Every
+// (F3a's liveness probe), the UI shell, the pairing exchange and the Talk page voice socket (which
+// checks the browser session in its first message), each listed with its reason. Every
 // other route answers 401 without the header, and a token in a query string or a cookie does not count.
 import { describe, expect, it } from 'vitest';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
@@ -12,25 +13,48 @@ function pathOf(url: string): string {
 }
 
 describe('UI.30 route inventory', () => {
-  it('bearer-less routes are exactly the shell and the pairing exchange', async () => {
+  it("bearer-less routes are exactly the shell, the pairing exchange and Google's consent answer", async () => {
     const home = await initialised();
     const server = uiServer(home);
     await server.ready();
 
     const open = openOperatorRoutes(server);
-    expect(open.map((route) => route.url).sort()).toEqual(['/api/v1/ui/session', '/health', '/ui', '/ui/', '/ui/*']);
+    expect(open.map((route) => route.url).sort()).toEqual([
+      '/',
+      '/api/v1/ui/dictation',
+      '/api/v1/ui/google/return',
+      '/api/v1/ui/session',
+      '/api/v1/ui/voice',
+      '/health',
+      '/ui',
+      '/ui/',
+      '/ui/*',
+    ]);
     for (const route of open) expect(route.reason.length, route.url).toBeGreaterThan(20);
 
     const routes = operatorRoutes(server);
     expect(routes).toEqual([
+      { method: 'GET', url: '/' },
       { method: 'GET', url: '/api/v1/openapi.json' },
       ...operations.operations
-        .filter((op) => op.name !== 'init')
+        .filter((op) => op.surfaces.api)
         .map((op) => ({ method: 'POST', url: `/api/v1/operations/${op.name}` }))
         .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
+      { method: 'POST', url: '/api/v1/ui/approval' },
+      { method: 'POST', url: '/api/v1/ui/booking' },
+      { method: 'POST', url: '/api/v1/ui/device' },
+      { method: 'GET', url: '/api/v1/ui/dictation' },
+      { method: 'POST', url: '/api/v1/ui/flayr' },
+      { method: 'GET', url: '/api/v1/ui/google/return' },
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },
+      { method: 'POST', url: '/api/v1/ui/key' },
+      { method: 'POST', url: '/api/v1/ui/model' },
+      { method: 'POST', url: '/api/v1/ui/phone' },
+      { method: 'POST', url: '/api/v1/ui/remove-setup-helper' },
       { method: 'POST', url: '/api/v1/ui/session' },
+      { method: 'POST', url: '/api/v1/ui/setup-follow-up' },
+      { method: 'GET', url: '/api/v1/ui/voice' },
       { method: 'GET', url: '/health' },
       { method: 'GET', url: '/ui' },
       { method: 'GET', url: '/ui/' },

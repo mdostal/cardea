@@ -15,13 +15,21 @@ const rulesOf = (booking?: boolean, targets = true) => {
 describe('the rules with booking on', () => {
   it.each([true, false])('let the model offer and pick a time (a forward target: %s)', (targets) => {
     const text = rulesOf(true, targets);
-    expect(text.split('\n')[0]).toMatch(/\+booking\/2$/);
+    expect(text.split('\n')[0]).toMatch(/\+booking\/4$/);
     expect(text).toContain('You may arrange an appointment with the operator.');
     expect(text).toContain('one exception to the rules about availability, schedule, dates and commitments');
     expect(text).toContain('Your only actions are: select an offered time by its id, ');
     expect(text).toContain('"action": null | {"type": "select", "optionId": string} | ');
     expect(text).toContain('{"type": "booking_reschedule", "optionId": string}');
     expect(text).toMatch(/take a message, unless they want a time\./);
+    // PANT-3418: a slow lookup is not a calendar out of reach.
+    expect(text).toContain(
+      'While a notice says that free times are still being looked up, go on with the next required question',
+    );
+    expect(text).toContain(
+      'Only when a notice says that the calendar could not be read, or that there are no free times',
+    );
+    expect(text).not.toContain('While there is no such notice, no times are known');
   });
 
   it('do not change for a receptionist that does not book, or in a meeting by default', () => {

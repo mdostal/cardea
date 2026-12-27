@@ -4,12 +4,15 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
 import {
+  whereAnswerOperation,
   whereModelCheckOperation,
   whereMoveOperation,
+  wherePackOperation,
   whereReceiveOperation,
   whereServiceInstallOperation,
   whereServiceRemoveOperation,
   whereShowOperation,
+  whereUnpackOperation,
 } from '../../operations/ops/where.js';
 
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
@@ -19,17 +22,19 @@ export function registerCommands(program: Command): void {
   const provider = {
     flags: '--provider <provider>',
     field: 'provider',
-    description: 'host.ovh-us (default), host.hetzner or host.ionos',
+    description: 'host.ovh-us (default), host.hetzner, host.ionos, host.vultr or host.digitalocean',
   };
   const region = {
     flags: '--region <region>',
     field: 'region',
-    description: 'US-EAST-VA (default) or US-WEST-OR; a Hetzner location such as ash; an IONOS location such as us/las',
+    description:
+      'US-EAST-VA (default) or US-WEST-OR; a Hetzner location such as ash; an IONOS location such as us/las; a Vultr region such as ewr; a DigitalOcean region such as nyc3',
   };
   const serviceName = {
     name: 'service',
     field: 'service',
-    description: 'OVH US service name, Hetzner server ID or IONOS data center ID',
+    description:
+      'OVH US service name, Hetzner server ID, IONOS data center ID, Vultr instance ID or DigitalOcean Droplet ID',
   };
   registerOperationCommand(host, hostQuote, { name: 'quote', options: [provider, region] });
   registerOperationCommand(host, hostRent, {
@@ -41,7 +46,8 @@ export function registerCommands(program: Command): void {
       {
         flags: '--plan <plan>',
         field: 'plan',
-        description: 'Plan from host quote (Hetzner server type or IONOS Cube template)',
+        description:
+          'Plan from host quote (Hetzner server type, IONOS Cube template, Vultr plan ID or DigitalOcean size slug)',
       },
       { flags: '--ssh-id <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
       {
@@ -78,6 +84,18 @@ export function registerCommands(program: Command): void {
     name: 'receive',
     options: [{ flags: '--from <dir>', field: 'from', description: 'the copy where.move left on this server' }],
   });
+  registerOperationCommand(where, wherePackOperation, {
+    name: 'pack',
+    options: [
+      { flags: '--to <dir>', field: 'to', description: 'a private folder the copy goes into' },
+      { flags: '--keep', field: 'keep', description: 'go on answering here; the copy leaves the phone numbers alone' },
+    ],
+  });
+  registerOperationCommand(where, whereUnpackOperation, {
+    name: 'unpack',
+    options: [{ flags: '--from <dir>', field: 'from', description: 'the folder cardea where pack named' }],
+  });
+  registerOperationCommand(where, whereAnswerOperation, { name: 'answer' });
   const model = where.command('model').description('The model a receptionist uses, where it runs.');
   registerOperationCommand(model, whereModelCheckOperation, { name: 'check', arguments: [SLUG] });
 }

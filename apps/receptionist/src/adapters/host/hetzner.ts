@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { hetznerGuide } from '../provider-guides.js';
 
 export const HETZNER = 'host.hetzner';
 export const resourceId = z
@@ -66,10 +67,11 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
     async rent(offer, token) {
       const key = Number(resourceId.parse(offer.sshKey));
       const current = await quote(offer.region, token, offer.plan);
-      if (offer.provider !== HETZNER || current.monthlyUsd !== offer.monthlyUsd) throw new Error('Offer changed');
+      if (offer.provider !== HETZNER || current.monthlyUsd !== offer.monthlyUsd)
+        throw new OrderNotPlaced('Offer changed');
       const { server } = z.object({ server: z.object({ id }) }).parse(
         await request(token, '/servers', 'POST', {
-          name: `cardea-${randomUUID()}`,
+          name: offer.label ?? `cardea-${randomUUID()}`,
           server_type: offer.plan,
           location: offer.region,
           image: 'debian-12',
@@ -119,6 +121,7 @@ export const hetznerDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: hetznerGuide,
   wizardSteps: [
     {
       id: 'hetzner',

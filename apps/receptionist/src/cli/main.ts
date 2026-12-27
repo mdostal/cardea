@@ -21,12 +21,14 @@ const seams = pack.seams;
 
 const { setPrivateUmask } = await import('../home/guards.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
-const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } = await import(
-  './services.js'
-);
+const { cliWiring, cliStartService, cliMcpServices, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } =
+  await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
+const { restartOnNewProgram, runThisCommandAgain } = await import('./restart.js');
+const { localShell } = await import('../where/host.js');
+type StartedService = Awaited<ReturnType<typeof start>>;
 
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
@@ -51,27 +53,49 @@ const program = createProgram({
   services,
   collect,
   // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
-  startService: async (home) => {
-    const service = await start(home);
+  // A program scripts/install puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
+  startService: async (home, opts) => {
+    let service: StartedService | undefined;
     const stop = () => {
-      void service.close().finally(() => process.exit(0));
+      void (service?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     };
+    const restartForUpdate = () =>
+      restartOnNewProgram({
+        env: process.env,
+        platform: process.platform,
+        shell: localShell(process.env),
+        close: async () => {
+          process.off('SIGINT', stop);
+          process.off('SIGTERM', stop);
+          await service?.close();
+        },
+        write: (text) => void process.stdout.write(text),
+        exit: (code) => process.exit(code),
+        runAgain: runThisCommandAgain,
+      });
+    service = await start(home, { ...opts, ...(pack.on ? {} : { restartForUpdate }) });
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     return service;
   },
   startMcp: async (home, scope) => {
+    const mcp = cliMcpServices(home, process.env, seams, (line) => void process.stderr.write(`${line}\n`));
     const result = await startMcpStdio({
       home,
       ops: operations,
-      services,
+      services: mcp.services,
       scope,
       stderr: (text) => void process.stderr.write(text),
     });
     if (!result.ok) return result.exitCode;
     const stop = () => {
-      void result.close().finally(() => process.exit(0));
+      void result
+        .close()
+        .then(() => mcp.close())
+        .finally(() => process.exit(0));
     };
+    // A client that goes away closes the pipe; what this process holds open must not keep it alive.
+    process.stdin.once('end', stop);
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     return 0;

@@ -48,7 +48,7 @@ describe('UI.38 header', () => {
     if (!started) throw new Error('fixture changed');
     push(services, [started]);
     const meta = container.querySelector('.live-meta')?.textContent;
-    expect(meta).toBe('call stub-1 · phone · monitor ok');
+    expect(meta).toBe('call stub-1 · Phone call · monitor ok');
     expect(screen.getByRole('timer').textContent).toBe('00:05');
 
     push(services, [

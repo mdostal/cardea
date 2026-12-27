@@ -165,7 +165,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
           messages,
           output: Output.object({ schema: req.schema }),
           maxOutputTokens: req.maxOutputTokens,
-          reasoning: REASONING[providerId],
+          reasoning: REASONING[providerId] === 'none' ? (req.thinking ?? 'none') : REASONING[providerId],
           abortSignal: AbortSignal.any([req.signal, deadline]),
           // The engine decides about retries from `LlmError.retryable`.
           maxRetries: 0,

@@ -1,5 +1,5 @@
 // PANT-3161 (walkthrough findings #1 and #5 of PANT-3147): the integrations are one checklist whose ticked
-// boxes alone open a picker, the rarer ones under "More integrations"; meetings are asked once, no by
+// boxes alone open a picker, the rarer ones under "More tools"; meetings are asked once, no by
 // default on the phone path, and their screens follow a yes only; every section step says where it is.
 import type { Answers } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
@@ -42,15 +42,15 @@ describe('PANT-3161 wizard: integrations as one checklist', () => {
     expect(withCalendar).not.toContain('adapters.booking');
   });
 
-  it('keeps translation, notes, outreach and contacts under "More integrations", closed by default', () => {
+  it('keeps translation, notes, outreach and contacts under "More tools", closed by default', () => {
     expect(ids(PHONE)).not.toContain('integrations_more');
     const more = step({ ...PHONE, 'integrations.more': true }, 'integrations_more');
-    expect(more?.title).toBe('More integrations');
+    expect(more?.title).toBe('More tools');
     expect(more?.fields.map((f) => [f.name, f.default])).toEqual([
       ['integrations.translation', false],
       ['integrations.contacts_sink', false],
     ]);
-    // Closing "More integrations" again closes what was ticked under it.
+    // Closing "More tools" again closes what was ticked under it.
     const closed = { ...PHONE, 'integrations.more': false, 'integrations.translation': true };
     expect(ids(closed)).not.toContain('adapters.translation');
     expect(ids({ ...closed, 'integrations.more': true })).toContain('adapters.translation');
@@ -70,13 +70,13 @@ describe('PANT-3161 wizard: meetings asked once', () => {
     const answers = { ...PHONE, ...CALENDAR };
     const join = step(answers, 'meetings_join');
     expect(join?.fields.map((f) => [f.name, f.default])).toEqual([['meetings.join', false]]);
-    expect(join?.title).toBe('Online meetings');
+    expect(join?.title).toBe('Join online meetings?');
     for (const id of MEETING_SCREENS) expect(ids(answers)).not.toContain(id);
   });
 
   it('shows the participant audio provider notice only after opting into meetings', () => {
     const answers = { ...PHONE, ...CALENDAR };
-    const notice = 'Google Meet participant audio goes to Google with Gemini Live or to OpenAI';
+    const notice = 'sends the sound of the meeting to the voice company you set up (Google or OpenAI)';
     for (const join of [false, true]) {
       const screens = plan({ ...answers, 'meetings.join': join }).steps;
       expect(screens.filter((screen) => screen.help?.includes(notice)).map((screen) => screen.id)).toEqual(
@@ -97,7 +97,7 @@ describe('PANT-3161 wizard: meetings asked once', () => {
     expect(shown).toContain('meeting_recording');
     expect(ids({ ...answers, 'meetings.select': 'attendee' })).toContain('invite_address');
     expect(step(answers, 'meeting_opening_line')?.help).toContain(
-      'It will sound like: "Hello, this is the AI assistant for Example Studio."',
+      'It will sound like: "Hello, this is the assistant for Example Studio."',
     );
   });
 

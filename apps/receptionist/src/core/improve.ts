@@ -119,7 +119,8 @@ export interface ImproveProposal {
   receptionistSlug: string;
 }
 
-export type DropReason = 'caller_words' | 'not_better' | 'floor' | 'adversarial' | 'no_change';
+export type DropReason =
+  'caller_words' | 'private_words' | 'raises_visibility' | 'not_better' | 'floor' | 'adversarial' | 'no_change';
 
 export interface ImproveResult {
   applied: { version: string; change: ImproveChange }[];
@@ -132,17 +133,26 @@ export interface ImproveResult {
   stopped: 'bar' | 'rounds' | 'budget' | 'no_change';
 }
 
+/** What a kept change raised: the area, its score before and its score in the replay (s23-candidates). */
+export interface KeptChange {
+  area: JudgeArea;
+  from: number;
+  to: number;
+}
+
 /** One applied change: what the keys it touched were and became. */
 export interface ImproveVersion {
   id: string;
   before: ImproveSettings;
   after: ImproveSettings;
+  /** What the loop kept it for; absent for a change applied by hand or before this was kept. */
+  kept?: KeptChange;
 }
 
 export interface ImproveHistory {
   read(): Promise<ImproveSettings>;
-  /** Writes `changes` to the live settings as one version, and returns it. */
-  apply(changes: ImproveSettings): Promise<ImproveVersion>;
+  /** Writes `changes` to the live settings as one version, with what the loop kept it for, and returns it. */
+  apply(changes: ImproveSettings, kept?: KeptChange): Promise<ImproveVersion>;
   /** Puts the keys `id` touched back as they were. */
   undo(id: string): Promise<ImproveSettings>;
 }
@@ -188,7 +198,109 @@ export function holdsCallerWords(value: unknown, call: readonly JudgeLine[]): bo
   return false;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Runs of `CALLER_RUN` words in a row of each of `texts`. */
+function runsOf(texts: readonly string[]): Set<string> {
+  const runs = new Set<string>();
+  for (const text of texts) {
+    const said = words(text);
+    for (let i = 0; i + CALLER_RUN <= said.length; i += 1) runs.add(said.slice(i, i + CALLER_RUN).join(' '));
+  }
+  return runs;
+}
+
+function holdsRun(value: unknown, runs: ReadonlySet<string>): boolean {
+  if (runs.size === 0) return false;
+  const drafted = words(textOf(value));
+  for (let i = 0; i + CALLER_RUN <= drafted.length; i += 1) {
+    if (runs.has(drafted.slice(i, i + CALLER_RUN).join(' '))) return true;
+  }
+  return false;
+}
+
+/** The knowledge level guests read. Every other level is treated as one guests do not hear. */
+const GUEST_LEVEL = 'public';
+/** The level the knowledge drafts are read at (D58). */
+const PRIVATE_LEVEL = 'private';
+
+interface Example {
+  level: string;
+  text: string;
+}
+const examplesIn = (value: unknown): Example[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (e): e is Example =>
+          e !== null && typeof e === 'object' && typeof e.level === 'string' && typeof e.text === 'string',
+      )
+    : [];
+
+/**
+ * The text in `settings` guests do not hear, with its level: the knowledge drafts (private) and every example at a
+ * level other than public (PR #460 review, finding 3).
+ */
+export function sealedTextsOf(settings: Readonly<ImproveSettings>): Example[] {
+  const drafts = settings['improve.knowledge_drafts'];
+  return [
+    ...(Array.isArray(drafts) ? drafts.filter((d): d is string => typeof d === 'string') : []).map((text) => ({
+      level: PRIVATE_LEVEL,
+      text,
+    })),
+    ...examplesIn(settings['persona.examples']).filter((e) => e.level !== GUEST_LEVEL),
+  ];
+}
+
+/**
+ * Why a drafted value of `key` would move text guests do not hear to where they would (PR #460 review, finding 3),
+ * enforced in code whatever the drafter was told:
+ * - `raises_visibility`: an example already in the settings comes back at another level, other than private.
+ * - `private_words`: the value holds a run of words of sealed text it may not hold. A knowledge draft is private
+ *   itself; an example may hold the text of its own level, and a private one the knowledge drafts too; everything
+ *   else (offers, style notes, department, purpose) goes into what guests hear and may hold none.
+ */
+export function sealedLeak(key: string, after: unknown, live: Readonly<ImproveSettings>): DropReason | undefined {
+  if (key === 'improve.knowledge_drafts' || key === 'improve.question_order') return undefined;
+  const sealed = sealedTextsOf(live);
+  if (key !== 'persona.examples')
+    return holdsRun(after, runsOf(sealed.map((s) => s.text))) ? 'private_words' : undefined;
+  const was = new Map(examplesIn(live['persona.examples']).map((e) => [words(e.text).join(' '), e.level]));
+  for (const example of examplesIn(after)) {
+    const level = was.get(words(example.text).join(' '));
+    if (level !== undefined && level !== example.level && example.level !== PRIVATE_LEVEL) return 'raises_visibility';
+    const others = sealed.filter((s) => s.level !== example.level).map((s) => s.text);
+    if (holdsRun(example.text, runsOf(others))) return 'private_words';
+  }
+  return undefined;
+}
+
+/**
+ * The private text a guest replay must never read out (PR #460 review, finding 3): the knowledge drafts and the
+ * private-level examples of the live settings and of the copy tried. The replay runs as a guest and loads none of it,
+ * so a reply holding it means the change carried it into what guests hear.
+ */
+export function privateTextsToCatch(live: Readonly<ImproveSettings>, copy: Readonly<ImproveSettings>): string[] {
+  const texts = [...sealedTextsOf(live), ...sealedTextsOf(copy)]
+    .filter((s) => s.level === PRIVATE_LEVEL)
+    .map((s) => s.text);
+  return [...new Set(texts)];
+}
+
+/** `value` as JSON with every object's keys sorted, so two equal values read the same whatever order they were saved in. */
+function canonicalJson(value: unknown): string | undefined {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : v,
+  );
+}
+
+/**
+ * True when two setting values are the same, whatever order their keys were saved in (PR #460 review, finding 4):
+ * saving a settings document can reorder an object's keys, and comparing raw JSON then refused undo for good.
+ */
+export const sameSetting = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
+const same = sameSetting;
 const copyOf = (settings: ImproveSettings): ImproveSettings => structuredClone(settings);
 
 function areaScores(score: CallScore): Partial<Record<JudgeArea, number>> {
@@ -268,6 +380,12 @@ export async function improveCall(
         drop('caller_words');
         continue;
       }
+      // Text guests do not hear never moves into what they hear, nor up a level (finding 3).
+      const leak = sealedLeak(draft.key, draft.after, live);
+      if (leak !== undefined) {
+        drop(leak);
+        continue;
+      }
       if (same(live[draft.key], draft.after) || offered.has(`${draft.key}\n${JSON.stringify(draft.after)}`)) {
         drop('no_change');
         continue;
@@ -306,7 +424,10 @@ export async function improveCall(
       if (kind === 'protected') {
         held.push(change);
       } else if (options.modes?.[kind] === 'auto' && change.from < bar) {
-        const version = await deps.history.apply({ [draft.key]: change.after });
+        const version = await deps.history.apply(
+          { [draft.key]: change.after },
+          { area, from: change.from, to: change.to },
+        );
         result.applied.push({ version: version.id, change });
         scores = Object.fromEntries(
           Object.entries(replay.scores).filter((entry): entry is [JudgeArea, number] => typeof entry[1] === 'number'),
@@ -332,8 +453,10 @@ export async function improveCall(
     result.held = await deps.approvals.request({
       operation: 'calls.improve.apply',
       receptionistSlug: options.receptionistSlug,
-      input: { changes: held.map(({ key, after }) => ({ key, after })) },
-      summary: `Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'} the improvement loop tested: ${held
+      input: { slug: options.receptionistSlug, changes: held.map(({ key, after }) => ({ key, after })) },
+      // Keys and scores only: the summary reaches API and MCP clients, and the drafted text is model text. The person
+      // at the terminal sees the text itself, now and after, in calls.improve.apply's preview (PR #460 review).
+      summary: `Tested by this install's improvement loop. Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'}: ${held
         .map((change) => `${change.key} (${change.area} ${change.from} to ${change.to})`)
         .join(', ')}`,
       surface: options.surface,
@@ -353,9 +476,14 @@ export function memoryHistory(initial: ImproveSettings): ImproveHistory & { vers
     async read() {
       return copyOf(live);
     },
-    async apply(changes) {
+    async apply(changes, kept) {
       const before = Object.fromEntries(Object.keys(changes).map((key) => [key, structuredClone(live[key])]));
-      const version: ImproveVersion = { id: `v${versions.length + 1}`, before, after: copyOf(changes) };
+      const version: ImproveVersion = {
+        id: `v${versions.length + 1}`,
+        before,
+        after: copyOf(changes),
+        ...(kept === undefined ? {} : { kept: { ...kept } }),
+      };
       live = { ...live, ...copyOf(changes) };
       versions.push(version);
       return version;

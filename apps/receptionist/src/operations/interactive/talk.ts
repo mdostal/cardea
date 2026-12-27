@@ -28,8 +28,10 @@ import { createConversationHost, type HostMode } from '../../channels/host.js';
 import { consoleDevSalt, loadConvoScript, scriptedLlm } from '../../channels/scripted.js';
 import type { CallOutcome, ConversationHost, ScreeningConfig } from '../../contracts/index.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
+import { INTAKE_NAME, INTAKE_NAME_RULE } from '../../intake/store.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
+import { SETUP_CHAT_INTAKE, SETUP_CHAT_PAGE_PATH } from '../../setup-chat/call.js';
 import { parseSlug, type Slug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 
@@ -51,6 +53,8 @@ export interface TalkOptions {
   mode?: HostMode;
   /** The operator vouches for `caller` at the terminal: the session reads and writes its memory card. */
   vouched?: boolean;
+  /** Holds the setup interview of this name (S16-09): the person typing is interviewed, not a caller. */
+  intake?: string;
 }
 
 /** A stored receptionist opened for one terminal session; `close` releases its files. */
@@ -172,6 +176,23 @@ function vouchable(opts: TalkOptions, io: TalkIo): string {
   return label;
 }
 
+/** A setup interview runs on the stored receptionist's own model, and is kept in its file. */
+/** What a talk with an interview says first: where its result is read. */
+export function intakeBanner(slug: string, intake: string): string {
+  return intake === SETUP_CHAT_INTAKE
+    ? `Setting up on this call: the plan fills in on the start page in your browser (${SETUP_CHAT_PAGE_PATH}), and Create is pressed there.`
+    : `Setup interview ${intake}. Read it afterwards with: cardea intake show ${slug} ${intake}`;
+}
+
+export function checkIntake(opts: { intake?: string; config?: string; script?: string }): void {
+  if (!INTAKE_NAME.test(opts.intake ?? '')) throw new TalkError(INTAKE_NAME_RULE);
+  if (opts.config !== undefined || opts.script !== undefined) {
+    throw new TalkError(
+      'cardea talk --intake interviews somebody on the stored receptionist; drop --config and --script',
+    );
+  }
+}
+
 /** Runs one console session and returns its outcome; the transcript and the outcome line go to `io.write`. */
 export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcome> {
   if (opts.slug === undefined || opts.slug === '') {
@@ -181,6 +202,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
   }
   const slug = parseSlug(opts.slug);
   if (!slug.ok) throw new TalkError(`cardea talk: ${slug.reason}`);
+  if (opts.intake !== undefined) checkIntake(opts);
   const vouchedLabel = opts.vouched === true ? vouchable(opts, io) : undefined;
   const script = opts.script === undefined ? undefined : await loadConvoScript(opts.script);
   async function* listed(lines: readonly string[]): AsyncIterable<string> {
@@ -197,6 +219,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
       mode: opts.mode ?? script?.mode ?? 'screen',
       sessionRef: script ? `script:${script.name}` : `talk:${slug.slug}`,
       ...(vouchedLabel === undefined ? {} : { vouched: true }),
+      ...(opts.intake === undefined ? {} : { intake: opts.intake }),
     });
 
   if (opts.config === undefined) {
@@ -219,6 +242,9 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
         io.write(`Treating ${vouchedLabel} as vouched: this session reads and writes that caller's memory card.`);
       }
       const channel = session(stored.salt);
+      if (opts.intake !== undefined) {
+        io.write(intakeBanner(slug.slug, opts.intake));
+      }
       await channel.run(stored.host, io.signal ?? new AbortController().signal);
       if (!channel.outcome) throw new TalkError('cardea talk: the session ended without an outcome');
       // The caller's card is written before the process ends, so the next vouched session reads it.

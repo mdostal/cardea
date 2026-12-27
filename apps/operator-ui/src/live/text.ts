@@ -112,6 +112,8 @@ export function eventLineText(line: EventLine): string {
         : 'answered without earlier conversations: the search failed';
     case 'thought': {
       const id = /^t[0-9]{1,3}$/.test(line.targetId ?? '') ? `thought ${line.targetId}` : 'a thought';
+      if (line.code === 'asked' && line.preparing) return `getting ready in the background… (${id})`;
+      if (line.code === 'set_aside') return `${id} set aside: the call turned to something else`;
       if (line.code === 'asked') return `thinking in the background… (${id})`;
       if (line.code === 'added') return `${id}: the caller added a detail, thinking again`;
       if (line.code === 'answered') return line.reason === 'found' ? `${id} is ready` : `${id}: nothing found`;
@@ -157,8 +159,28 @@ export function clock(ms: number): string {
 }
 
 /** Where a conversation runs: the phone, or which text channel. */
+/** Known channel adapters by id, as a person would name them (PANT-3419); the id itself sits under Technical details. */
+export const CHANNEL_NAMES: Record<string, string> = {
+  'channel.local': 'Test talk',
+  'channel.gmail': 'Email',
+  'channel.imap': 'Email',
+  'channel.linkedin': 'LinkedIn',
+  'channel.slack': 'Slack',
+  'channel.telegram': 'Telegram',
+  'channel.linkedin-paste': 'LinkedIn',
+  'channel.dm-bridge': 'Direct message',
+  'channel.note': 'Note',
+};
+
+/** The plain name of a channel id, or null when it is not a known one ("channel.imap:work" reads as "Email"). */
+export function knownChannel(id: string): string | null {
+  return CHANNEL_NAMES[id] ?? CHANNEL_NAMES[id.split(':')[0] ?? ''] ?? null;
+}
+
+/** Where a live conversation runs, in plain words: "Phone call", "Test talk", "Slack". */
 export function channelText(channel: { id: string; kind: string }): string {
-  return channel.kind === 'live' ? 'phone' : `${channel.kind} on ${channel.id}`;
+  if (channel.kind === 'live') return knownChannel(channel.id) ?? 'Phone call';
+  return knownChannel(channel.id) ?? 'Text conversation';
 }
 
 /** The short form of a session id for the header and the switcher. */

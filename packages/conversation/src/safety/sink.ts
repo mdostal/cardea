@@ -19,7 +19,9 @@ export type SafetyCheck =
   | 'confidential_run'
   | 'output_length'
   | 'unreadable_output'
-  | 'human_claim';
+  | 'human_claim'
+  | 'agreement'
+  | 'price';
 
 /** One verdict as it is audited. Every member is an id, a closed code or a number. */
 export interface VerdictRecord {

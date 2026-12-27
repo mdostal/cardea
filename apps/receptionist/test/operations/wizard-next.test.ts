@@ -14,7 +14,14 @@ import { buildWizardPlan } from '../../src/wizard/plan.js';
 import { runWizard } from '../../src/wizard/runner.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
 import { apiClient, mcpClient } from '../support/control-clients.js';
-import { applySpy, IDENTITY, scriptedPrompter, testRegistry } from '../wizard/support.js';
+import {
+  applySpy,
+  IDENTITY,
+  MODEL_DEFAULTS,
+  ROLE_DEFAULTS,
+  scriptedPrompter,
+  testRegistry,
+} from '../wizard/support.js';
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -87,8 +94,13 @@ const REPLIES = {
   'numbers.alpha.plan': 'local',
   'numbers.alpha.region': 'ny',
   'recording.audio_default': true,
+  'assistant.1.name': 'Nora',
+  'talk.first': false,
   ...IDENTITY,
 } as const;
+
+/** The pages before the business name, answered. */
+const NAMED = { ...ROLE_DEFAULTS, 'assistant.1.name': 'Nora' };
 
 interface NextReply {
   next: {
@@ -105,16 +117,20 @@ interface NextReply {
   steps: { id: string; title: string }[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string; at_approval?: true }[];
   unavailable: string[];
   review: string[];
 }
 
 describe('wizard.next (UI.74, UI.75)', () => {
-  it('reports four choices and returns the settings commands on the browser review', async () => {
+  it('reports each section and returns the settings commands on the browser review', async () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
     const answers: Record<string, string | boolean> = { ...IDENTITY, type: 'incoming-calls' };
-    for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
+    // The assistants and roles steps come first, before the numbered sections (PANT-3395).
+    const first = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+    expect(first.next?.id).toBe('assistant.1');
+    Object.assign(answers, ROLE_DEFAULTS, { 'talk.first': false });
+    for (const [choiceIndex, name] of ['model', 'phone', 'where', 'integrations', 'character'].entries()) {
       const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
       const skipField = `${name}.skip`;
       expect(reply.next).toMatchObject({ choiceIndex, skipField });
@@ -133,6 +149,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'storage.adapter': 'storage.local',
         'screening.fit_criteria': '',
         'screening.greeting': '',
+        'sellers.handling': 'hear_out',
         'forward.number': '',
         'forward.label': 'the owner',
         'persona.sound': 'casual',
@@ -145,7 +162,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     expect(review.next).toBeNull();
     expect(
       review.review.filter((line) => line.startsWith('Skipped ') && line.includes('cardea settings wizard studio')),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     expect(review.review).toContain('How it is built: the recommended set');
     expect(review.protected_values).toEqual([]);
   });
@@ -214,7 +231,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     expect(bad.problems).toEqual([{ field: 'numbers.alpha.region', message: 'region is two letters, like "ny".' }]);
   });
 
-  it('reconfiguring one capability walks only its steps and waits for the secret', async () => {
+  it('reconfiguring one capability walks only its steps and asks a missing key at approval (PANT-3412)', async () => {
     const services = wizardServices({ receptionists: ['studio'] });
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
     const input = {
@@ -230,15 +247,19 @@ describe('wizard.next (UI.74, UI.75)', () => {
       'apply',
       'verify',
     ]);
-    expect(waiting.next?.id).toBe('numbers.alpha.account');
+    // The key is not held, so the person approving the change types it in the page; the plan goes on.
+    expect(waiting.next).toBeNull();
     expect(waiting.protected_values).toEqual([
       {
         field: 'numbers.alpha.ACCOUNT_KEY',
         present: false,
         after_apply: false,
         command: 'cardea settings wizard studio numbers',
+        at_approval: true,
       },
     ]);
+    expect(waiting.review).toContain('Account key: you type it in the page when you approve this change');
+    expect(waiting.review).not.toContain('Account key: set');
 
     const held = wizardServices({ receptionists: ['studio'], held: ['numbers.alpha.ACCOUNT_KEY'] });
     const ready = (await operations.invoke(
@@ -248,6 +269,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     )) as NextReply;
     expect(ready.next).toBeNull();
     expect(ready.protected_values[0]?.present).toBe(true);
+    expect(ready.protected_values[0]?.at_approval).toBeUndefined();
     expect(ready.review).toContain('Account key: set');
   });
 
@@ -287,12 +309,12 @@ describe('wizard.next (UI.74, UI.75)', () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
 
     // Nothing typed yet: no suggestion, and the field says what it follows.
-    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: {} })) as NextReply;
+    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: NAMED })) as NextReply;
     expect(slugOf(empty)).toMatchObject({ name: 'slug', suggestedFrom: 'brand' });
     expect(slugOf(empty)?.suggested).toBeUndefined();
 
     const named = (await operations.invoke(ctx, 'wizard.next', {
-      answers: { brand: 'Example Tax Desk' },
+      answers: { ...NAMED, brand: 'Example Tax Desk' },
     })) as NextReply;
     expect(named.next?.id).toBe('identity');
     expect(slugOf(named)?.suggested).toBe('example-tax-desk-3');
@@ -303,7 +325,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
       receptionists: ['example-tax-desk'],
     };
     const reply = (await operations.invoke(limited, 'wizard.next', {
-      answers: { brand: 'Example Tax Desk' },
+      answers: { ...NAMED, brand: 'Example Tax Desk' },
     })) as NextReply;
     expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
@@ -311,11 +333,11 @@ describe('wizard.next (UI.74, UI.75)', () => {
   it('a refusal leads with the label and sits beside its field, without the answers key (PANT-3163)', async () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
     const reply = (await operations.invoke(ctx, 'wizard.next', {
-      answers: { brand: 'Example Studio', slug: '' },
+      answers: { ...NAMED, brand: 'Example Studio', slug: '' },
     })) as NextReply;
     expect(reply.next?.id).toBe('identity');
     const slug = reply.problems.find((problem) => problem.field === 'slug');
-    expect(slug?.message).toMatch(/^Short name for commands is required/);
+    expect(slug?.message).toMatch(/^Short name is required/);
     expect(reply.problems.map((problem) => problem.message).join(' ')).not.toContain('(slug)');
   });
 });

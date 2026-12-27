@@ -42,11 +42,29 @@ export const DEEPGRAM_PRICE = Object.freeze({
   speakMinute: 0.0108,
 });
 
+/** About what a minute of finished speech costs with each provider's default speech model (PANT-3532). */
+export const SPEECH_MINUTE = Object.freeze({
+  // ai.google.dev/gemini-api/docs/pricing (2026-12-25): Gemini 3.8 Flash TTS, $18 per million audio tokens from
+  // 1 January 2027 ($9 until then), 25 tokens a second.
+  google: 0.027,
+  // developers.openai.com/api/docs/pricing (2026-12-25): gpt-4o-mini-tts, OpenAI's own estimate.
+  openai: 0.015,
+  // docs.x.ai/developers/pricing (2026-12-26): $15 per million characters, about 850 characters a spoken minute.
+  xai: 0.013,
+});
+
 /** What Google typically charges a minute of a Gemini Live call, audio in and out. */
 export const GEMINI_LIVE_PRICE = Object.freeze({
   name: 'Google',
   // docs/research/voice-runtime-comparison.md §3.7 (2026-12-12): $0.005/min audio in plus $0.018/min audio out.
   minute: 0.023,
+});
+
+/** What xAI charges a minute of a live voice call. */
+export const XAI_LIVE_PRICE = Object.freeze({
+  name: 'xAI',
+  // docs.grok.com/developers/pricing (2026-12-26): "Speech to Speech (grok-voice-3.0)", $0.08 a minute.
+  minute: 0.08,
 });
 
 /** Dollars as the wizard prints them: to the cent from ten cents up, otherwise to a hundredth of a cent. */
@@ -72,4 +90,48 @@ export function deepgramPriceLine(): string {
     `${usd(DEEPGRAM_PRICE.speakMinute)} a minute more when its voice speaks the replies (typical prices as of`,
     `${PRICES_AS_OF}; billed by Deepgram, not Cardea).`,
   ].join(' ');
+}
+
+/** What a speech provider charges for the replies it speaks, per 1,000 characters, and where that was read. */
+export interface SpeechPrice {
+  name: string;
+  /** US dollars per 1,000 characters at the default model or plan, pay as you go or the first paid plan. */
+  perThousandChars: number;
+  /** The plan or model the figure is for, as the provider names it. */
+  plan: string;
+  /** The page the figure was read on, and the date. */
+  source: string;
+}
+
+export const SPEECH_PRICES: Readonly<Record<string, SpeechPrice>> = Object.freeze({
+  // https://elevenlabs.io/pricing/api, read 2026-12-25: Flash and Turbo $0.04 per 1K characters; Multilingual
+  // v2, v3 and v4 $0.08. The default model here is a Flash one.
+  'tts.elevenlabs': {
+    name: 'ElevenLabs',
+    perThousandChars: 0.04,
+    plan: 'Flash models ($0.08 for Multilingual v2, v3 and v4)',
+    source: 'elevenlabs.io/pricing/api, read 2026-12-25',
+  },
+  // https://deepgram.com/pricing, read 2026-12-25: Aura-2 $0.030 per 1K characters pay as you go.
+  'tts.deepgram': {
+    name: 'Deepgram',
+    perThousandChars: 0.03,
+    plan: 'Aura-2, pay as you go',
+    source: 'deepgram.com/pricing, read 2026-12-25',
+  },
+  // https://cartesia.ai/pricing, read 2026-12-25: one character is one credit; Pro is $5 a month for 100K
+  // credits, so $0.05 per 1K characters inside the plan. There is a free plan of 20K credits a month.
+  'tts.cartesia': {
+    name: 'Cartesia',
+    perThousandChars: 0.05,
+    plan: 'Pro plan, $5 a month for 100,000 characters',
+    source: 'cartesia.ai/pricing, read 2026-12-25',
+  },
+});
+
+/** One speech provider's price in one line, said where its key is asked for. */
+export function speechPriceLine(adapterId: string): string | undefined {
+  const price = SPEECH_PRICES[adapterId];
+  if (price === undefined) return undefined;
+  return `${price.name} costs about ${usd(price.perThousandChars)} per 1,000 characters spoken on the ${price.plan} (${price.source}; billed by ${price.name}, not Cardea).`;
 }

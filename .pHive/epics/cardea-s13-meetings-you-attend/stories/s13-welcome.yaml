@@ -1,0 +1,17 @@
+id: s13-welcome
+epic: cardea-s13-meetings-you-attend
+title: Wait for guests before opening a meeting
+ticket: PANT-3306
+status: done
+methodology: bdd
+proof:
+- apps/receptionist/test/meetings/welcome.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
+acceptance_criteria:
+- Stay silent until a guest is present on a connection that reports headcounts.
+- Announce notes before accepting speech and ask whether anyone else is expected.
+- When the invitation lists more guests, begin on request, on full attendance or after two minutes.
+- Enable the welcome by default and allow the operator to turn it off.
+references:
+- ../../../../docs/meeting-welcome.md

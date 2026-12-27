@@ -1,0 +1,105 @@
+name: cardea-s22-workspace-assistant
+title: 'The internal assistant works with the operator''s workspace: it looks things up and starts work while they talk'
+status: planned   # planned 2026-12-24 by one author, grilled by the author and one independent reviewer; the operator has not reviewed it; open decisions in docs/plan.md section 9
+ticket: PANT-3417
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s16-conversation-and-intake
+- cardea-s17-assistants-and-roles
+starts_when:
+- 'the operator agrees proposed D114 and answers decisions 1, 2 and 4 of docs/plan.md section 9'
+- 'for s22-pantheon-run only: core-api can give Cardea a credential of its own (decision 5)'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D9, D16, D17, D18, D19, D22, D27, D38, D41, D42, D58, D104, D108, D110, D114-proposed]
+done_when: >-
+  A scripted talk on an inside role, opened from the terminal or a signed-in browser, asks the fake MCP server a look-up,
+  keeps talking and gets the answer on a later turn; starts one action only after a code-written read-back and the
+  operator's yes; and asks its status in a later conversation. A guest channel, a phone number, a talk opened with an API
+  token or over MCP, a meeting with a guest, and planted text in an answer or a tool description reach nothing and start
+  nothing. Setup in the browser takes the address, a credential of its own, the allowed tools and a test. One run against
+  the operator's own Pantheon on a test install is recorded in docs/live-checks.yaml.
+tracks:
+  C:
+    name: Contract and gate
+    stories: [s22-workspace-contract, s22-inside-gate, s22-workspace-setup]
+  T:
+    name: While you talk
+    stories: [s22-ask-while-talking, s22-start-after-yes, s22-answers-are-data, s22-audit-and-record]
+  P:
+    name: Proof
+    stories: [s22-scripted-walk, s22-pantheon-run]
+  L:
+    name: Later
+    stories: [s22-meetings-alone]
+critical_path: [s22-workspace-contract, s22-inside-gate, s22-ask-while-talking, s22-start-after-yes, s22-scripted-walk, s22-pantheon-run]
+stories:
+- id: s22-workspace-contract
+  title: 'A workspace capability with an MCP adapter, tested against a fake MCP server'
+  complexity: high
+  depends_on: []
+- id: s22-inside-gate
+  title: 'Only the operator, on their own verified path, can reach the workspace'
+  complexity: high
+  depends_on: [s22-workspace-contract]
+- id: s22-workspace-setup
+  title: 'Set it up in the browser: address, credential, which tools, a test button'
+  complexity: medium
+  depends_on: [s22-workspace-contract, s22-inside-gate]
+- id: s22-ask-while-talking
+  title: 'Ask, keep talking, get the answer'
+  complexity: high
+  depends_on: [s22-inside-gate]
+- id: s22-start-after-yes
+  title: 'Start work after a yes, and ask its status later'
+  complexity: high
+  depends_on: [s22-ask-while-talking]
+- id: s22-answers-are-data
+  title: 'Text inside a workspace answer cannot steer it'
+  complexity: medium
+  depends_on: [s22-ask-while-talking]
+- id: s22-audit-and-record
+  title: 'An audit row per call, live events, the call record and budgets'
+  complexity: medium
+  depends_on: [s22-ask-while-talking]
+- id: s22-scripted-walk
+  title: 'The ticket walk, end to end, against the fake server'
+  complexity: medium
+  depends_on: [s22-start-after-yes, s22-answers-are-data, s22-audit-and-record, s22-workspace-setup]
+- id: s22-pantheon-run
+  title: 'One run against the operator''s own Pantheon on a test install, by the shepherd'
+  complexity: low
+  depends_on: [s22-scripted-walk]
+- id: s22-meetings-alone
+  title: 'Later: in a meeting where the operator is the only other person'
+  complexity: medium
+  depends_on: [s22-pantheon-run]
+grill:
+- challenge: 'talk.say is open to the API token and MCP; an AI client could drive the internal assistant and type yes.'
+  answer: 'callerKind is added to the operation context by the control layers; the gate is a fixed list of channel and opener pairs, checked on every turn including the yes; API-token and MCP talks keep the guest view (G1, R2-2, R2-9).'
+- challenge: 'Planted text in a workspace answer could make the next request chain look-ups or start an action.'
+  answer: 'Answers are origin tool data; no request until the operator speaks again; guest-derived knowledge drafts are not read on a workspace session; an action always needs a code-matched yes (G2, R2-8).'
+- challenge: 'The server''s tool list and descriptions are outside text and can change after setup.'
+  answer: 'Descriptions never reach the model, the operator''s labels do; tools are fingerprinted at setup and a changed one is not called until looked at again (G3).'
+- challenge: 'A model-phrased read-back or a model-judged yes can be steered.'
+  answer: 'Code writes the read-back and matches the yes against a closed list on the next operator turn only; the app also offers Do it and Cancel (G4).'
+- challenge: 'A meeting can gain a guest mid-way.'
+  answer: 'No meetings in this epic; s22-meetings-alone comes later and only with a reliable roster (G5).'
+- challenge: 'Using the operator''s own Pantheon token would give Cardea everything the operator can do.'
+  answer: 'A credential of its own, typed in the browser into the secret store, never read back; the live run is blocked until core-api can mint one (G6).'
+- challenge: 'The Talk page is opened as a guest path today, shared by every talk.start caller.'
+  answer: 'The inside view is chosen per session from its opener (R2-1).'
+- challenge: 'Do it, allow-list changes and server schemas were open doors (MCP confirm, re-marking an action, schema text to the model).'
+  answer: 'Do it is a person route and a D27 exclusion; allow-list changes are protected; offered schemas are rebuilt in code without free text (R2-3, R2-4, R2-5).'
+- challenge: 'The MCP server could ask Cardea''s model to answer it (sampling), or stream without end.'
+  answer: 'The client declares no capabilities and caps bytes while streaming (R2-6).'
+deferred:
+- 'Meetings, even with the operator alone (s22-meetings-alone, decision 3)'
+- 'Phone calls from the operator''s own number: caller id can be spoofed, so never'
+- 'Outside roles, ever'
+- 'More than one workspace server per install'
+- 'Tools that cost money, merge, deploy, release, delete or approve: never'

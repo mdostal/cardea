@@ -11,10 +11,8 @@ import {
   stableChrome,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
-import { GeminiLiveSettingsSchema, liveVoiceOf } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { probeTurn } from '../adapters/voice-runtime/gemini-live/probe.js';
-import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
-import { createLiveWire } from '../adapters/voice-runtime/gemini-live/wire.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import type { HomePath } from '../home/resolve.js';
 import { meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
@@ -156,18 +154,22 @@ export async function meetingDoctor(home: HomePath, slug: Slug, core: Pick<Adapt
         meetings.auto_join !== 'off' && meetings.select === 'attendee' && !meetings.invite_address,
       ),
     );
+    let live = 'Gemini Live';
     const answered = await attempt(async () => {
       const voice = await choice('voice_runtime');
-      if (voice?.adapterId !== GEMINI_LIVE_RUNTIME_ID) return false;
-      const config = GeminiLiveSettingsSchema.parse(voice.settings ?? {});
+      const kind = liveRuntimeKind(voice?.adapterId);
+      if (!voice || kind === undefined) return false;
+      live = kind.title;
       const key = await secrets(voice).get(LLM_KEY_SECRET);
-      return key && probeTurn(await createLiveWire({ apiKey: key.reveal(), model: config.model }), liveVoiceOf(config));
+      if (!key) return false;
+      const probe = await kind.probe(voice.settings ?? {}, key.reveal());
+      return probeTurn(probe.wire, probe.voice);
     });
     findings.push(
       answered
-        ? ok('Gemini Live answered one voice turn.')
+        ? ok(`${live} answered one voice turn.`)
         : fail(
-            'Gemini Live did not answer a voice turn.',
+            `${live} did not answer a voice turn.`,
             `Check the key and model with cardea settings wizard ${slug} voice_runtime.`,
           ),
     );

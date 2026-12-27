@@ -32,11 +32,12 @@ import {
   type TextLimits,
 } from '../settings/schema.js';
 import type { Store } from '../store/sqlite.js';
-import { storeForScopeStorage } from '../store/storage.js';
+import { installMemoryForScopeStorage, storeForScopeStorage } from '../store/storage.js';
 import { threadOwners } from '../threads/owners.js';
 import type { MailTriage } from '../triage/mail.js';
 import type { HomeRuntime } from './adapters.js';
 import { accountDescriptor, accountScope } from './connection-secrets.js';
+import { fileMailedOnePager } from './one-pager-mail.js';
 import { outreachGuard } from './outreach.js';
 
 /** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
@@ -83,6 +84,11 @@ export interface ChannelInstance {
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
+  /**
+   * Sends one mail to the connection's own mailbox address and nobody else (the daily brief, PANT-3340).
+   * Present on a Gmail connection.
+   */
+  toSelf?(subject: string, text: string): Promise<void>;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
   /** Its connection to the platform, for an adapter that keeps one: `stopped` is one it gave up. */
@@ -125,6 +131,8 @@ export interface ConnectedChannelsDeps {
   peers?: AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
+  /** The internal assistant's private replies on Slack (s18-operator-replies), read before the conversation. */
+  operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
   /**
@@ -268,6 +276,9 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
         ...(deps.peers === undefined ? {} : { peers: deps.peers }),
         ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
+        ...(deps.operatorReply === undefined || adapter.id !== 'channel.slack'
+          ? {}
+          : { operatorReply: deps.operatorReply }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
         ...(account === undefined ? {} : { account }),
         outbound: async (draft) => {
@@ -298,6 +309,16 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
         if (store) context.threads = threadOwners(store, key);
         if (store) context.dispatch = { inbound: (event) => noteInbound(store, { connection: key, ...event }) };
+        // A heard-out seller's or would-be partner's mailed page goes onto their record (PANT-3540).
+        const memory = installMemoryForScopeStorage(scope.storage);
+        if (store && memory) {
+          const receptionistId = (store as { receptionistId?: string }).receptionistId ?? deps.slug;
+          context.onePager = {
+            inbound: async (mail) => {
+              await fileMailedOnePager(memory, receptionistId, mail, new Date(clock.now()).toISOString());
+            },
+          };
+        }
         if (store && deps.triage) context.triage = deps.triage(store, key);
       }
       const instance = await create(scope, settings, context);

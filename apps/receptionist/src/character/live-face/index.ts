@@ -2,13 +2,17 @@
 // conversation state and the voice, with the still images whenever a frame misses its 15 fps budget.
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
-import { readInstalledCharacter } from '../store.js';
+import { readCharacter } from '../store.js';
 import { createFaceDriver, createFrameBudget } from './driver.js';
+import { layeredFace } from './layered.js';
 import { readFaceModel } from './model.js';
 import { faceModelPayload, type LiveFacePayload } from './payload.js';
 import { createFaceRenderer } from './renderer.js';
+import { createVoiceAnalyser } from './voice.js';
 
+export { type LayeredFrame, type LayeredParts, type LayeredPose, layeredFace } from './layered.js';
 export type { LiveFacePayload } from './payload.js';
+export { createVoiceAnalyser, phonemeVisemes, type VoiceAnalyser, type VoiceFrame } from './voice.js';
 
 export const LIVE_FACE_ID = 'character.live-face';
 /** The camera's frame budget at 15 fps. */
@@ -27,11 +31,11 @@ export type LiveFaceLoad = { ok: true; payload: LiveFacePayload; source: string 
 
 /** Reads the receptionist's character model (or the test model) into the camera's live-face payload. */
 export function loadLiveFace(
-  home: Parameters<typeof readInstalledCharacter>[0],
+  home: Parameters<typeof readCharacter>[0],
   slug: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): LiveFaceLoad {
-  const character = readInstalledCharacter(home, slug);
+  const character = readCharacter(home, slug);
   const model = character?.models[0];
   if (character && model) {
     const path = join(character.dir, model.path);
@@ -43,14 +47,14 @@ export function loadLiveFace(
         return { ok: false, reason: 'the model is outside the character' };
       bytes = readFileSync(real);
     } catch {
-      return { ok: false, reason: 'the character model cannot be read' };
+      return { ok: false, reason: 'the face model cannot be read' };
     }
     const read = readFaceModel(bytes);
-    if (!read.ok) return { ok: false, reason: `the character model cannot be drawn: ${read.reason}` };
+    if (!read.ok) return { ok: false, reason: `the face model cannot be drawn: ${read.reason}` };
     return { ok: true, payload: faceModelPayload(read.model), source: model.path };
   }
   const test = env[LIVE_FACE_TEST_MODEL_ENV];
-  if (!test) return { ok: false, reason: 'the character has no 3D model' };
+  if (!test) return { ok: false, reason: 'the face has no 3D model' };
   let bytes: Buffer;
   try {
     bytes = readFileSync(test);
@@ -67,6 +71,9 @@ export interface LiveFaceKit {
   createFaceDriver: typeof createFaceDriver;
   createFrameBudget: typeof createFrameBudget;
   createFaceRenderer: typeof createFaceRenderer;
+  createVoiceAnalyser: typeof createVoiceAnalyser;
+  /** Picks the 2D face's layers for a pose (PANT-3430). */
+  layeredFace: typeof layeredFace;
 }
 
 /** The page script that gives the Meet camera the live-face pieces as `window.cardeaLiveFaceKit`. */
@@ -77,6 +84,8 @@ export function liveFaceKitScript(): string {
     `    createFaceDriver: ${createFaceDriver.toString()},`,
     `    createFrameBudget: ${createFrameBudget.toString()},`,
     `    createFaceRenderer: ${createFaceRenderer.toString()},`,
+    `    createVoiceAnalyser: ${createVoiceAnalyser.toString()},`,
+    `    layeredFace: ${layeredFace.toString()},`,
     '  };',
     '}',
   ].join('\n');

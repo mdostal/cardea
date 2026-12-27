@@ -10,20 +10,34 @@
 // `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import type { CallResult, Confirm } from '../api/client';
-import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished } from './Finished';
+import { Finished, leftForLater, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 
-/** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
-function missingKeyCommands(values: WizardNext['protected_values']): string[] {
-  return [...new Set(values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command))];
+/** The keys the new receptionists still lack; a calendar link has its own note. */
+function missingKeys(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): MissingKey[] {
+  const own = values
+    .filter((v) => !v.present && !v.held_for_approval && !v.optional)
+    .filter((v) => !v.at_approval)
+    .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command, slug }));
+  // The other roles name the same keys, each with its own short name in the command (PANT-3395).
+  const adapterOf = (command: string, other: string) =>
+    own.find((key) => key.command.replace(` ${slug} `, ` ${other} `) === command)?.adapter ?? '';
+  const others = made
+    .filter((one) => one.slug !== slug)
+    .flatMap((one) =>
+      one.key_commands.map((command) => ({ adapter: adapterOf(command, one.slug), command, slug: one.slug })),
+    );
+  return [...own, ...others];
 }
 
 export interface WizardProps {
@@ -31,6 +45,27 @@ export interface WizardProps {
   slug?: string;
   /** Reconfigure only this capability (needs `slug`). */
   capability?: string;
+  /** Answers given already on the page the wizard sits in: their questions are not asked. */
+  start?: WizardAnswers;
+  /** True inside another page, which has the title already. */
+  inside?: boolean;
+  /** The business a new receptionist answers for, already known: it is not asked again (PANT-3519). */
+  company?: string;
+}
+
+/** The answer that names the business. */
+const BRAND = 'brand';
+const asksBrand = (step: WizardStepView | null) => step?.fields.some((field) => field.name === BRAND) === true;
+
+/** The step that asks for the business, once that is known: only the short name is left to look at. */
+function withoutCompany(step: WizardStepView): WizardStepView {
+  if (!asksBrand(step)) return step;
+  return {
+    ...step,
+    title: 'A short name for this one',
+    help: undefined,
+    fields: step.fields.filter((field) => field.name !== BRAND),
+  };
 }
 
 /** The answer a step starts from: an earlier answer, else the suggestion, else the default. */
@@ -79,13 +114,39 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability }: WizardProps) {
+/**
+ * What a change under Settings ends with. A run that kept everything as it was says so: it used to read "Applied",
+ * and the page before it offered the same step again (PANT-3608).
+ */
+function SettingApplied({ changed, notes }: { changed: boolean; notes: readonly string[] }) {
+  return (
+    <>
+      {changed ? (
+        <StatusLine tone="ok">Saved. It is in use now.</StatusLine>
+      ) : (
+        <StatusLine tone="info">Nothing changed: what you chose is how it is set up already.</StatusLine>
+      )}
+      {notes.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+      <p className="links">
+        <Link href="/home">Home</Link> <Link href="/settings">All settings</Link>
+      </p>
+    </>
+  );
+}
+
+export function Wizard({ slug, capability, company, start, inside = false }: WizardProps) {
   const { client } = useServices();
-  const [answers, setAnswers] = useState<WizardAnswers>({});
+  const nameOf = useNameOf();
+  const [begin] = useState<WizardAnswers>(start ?? {});
+  const [answers, setAnswers] = useState<WizardAnswers>(begin);
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
   const [calendarNotes, setCalendarNotes] = useState<readonly string[]>([]);
+  /** Every role `receptionist.add` made and who does it, for the finished page (PANT-3395). */
+  const [made, setMade] = useState<readonly MadeRole[]>([]);
   /** The label each held value was typed under, so the review names it in words. */
   const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
@@ -105,16 +166,26 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const ask = useCallback(
     async (given: WizardAnswers) => {
-      const input = {
-        answers: given,
-        ...(slug ? { slug } : {}),
-        ...(capability ? { capability } : {}),
+      const send = async (answers: WizardAnswers) => {
+        const input = {
+          answers,
+          ...(slug ? { slug } : {}),
+          ...(capability ? { capability } : {}),
+        };
+        const result = await client.call('wizard.next', input);
+        if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
+        return result.data;
       };
-      const result = await client.call('wizard.next', input);
-      if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
-      return result.data;
+      const data = await send(given);
+      // The known business is answered where the plan asks for it, not before: given up front, the plan takes the
+      // run for a script and stops asking for the assistant's name.
+      if (!company || given[BRAND] !== undefined || !asksBrand(data.next)) return data;
+      const known = await send({ ...given, [BRAND]: company });
+      if (!known.next) return known;
+      const fields = known.next.fields.map((f) => (f.name === BRAND ? { ...f, suggested: company } : f));
+      return { ...known, next: { ...known.next, fields } };
     },
-    [client, slug, capability],
+    [client, slug, capability, company],
   );
 
   const show = useCallback((data: WizardNext, given: WizardAnswers) => {
@@ -125,9 +196,9 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   useEffect(() => {
     let live = true;
-    ask({}).then(
+    ask(begin).then(
       (data) => {
-        if (live) show(data, {});
+        if (live) show(data, begin);
       },
       (error: unknown) => {
         if (live) setFailed(error instanceof Error ? error.message : 'The wizard is unavailable.');
@@ -136,7 +207,7 @@ export function Wizard({ slug, capability }: WizardProps) {
     return () => {
       live = false;
     };
-  }, [ask, show]);
+  }, [ask, show, begin]);
 
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 
@@ -309,6 +380,15 @@ export function Wizard({ slug, capability }: WizardProps) {
       .map((value) => [value.field, heldValues[value.field] ?? '']),
   );
 
+  /** What `receptionist.add` answered, at once or after the approval: the roles, the calendar's notes, what is next. */
+  const taken = (data: { next?: string; roles?: MadeRole[]; calendar_notes?: string[] }): string => {
+    const next = data.next ?? '';
+    if (data.roles) setMade(data.roles);
+    if (!data.calendar_notes?.length) return next;
+    setCalendarNotes(data.calendar_notes);
+    return next;
+  };
+
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
     const result = await client.call(
@@ -324,28 +404,47 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
-    if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
-    if (!slug) {
-      setCalendarNotes(result.data.calendar_notes);
-      return result;
-    }
-    return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
+    if (result.kind !== 'done') return result;
+    return { ...result, data: { ...result.data, next: taken(result.data) } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
-  const held = Object.keys(heldToSend).map(
-    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
-  );
+  const held = Object.keys(heldToSend).map((field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()}`);
   const reviewCards: ReviewCard[] = [
     ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
     ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
+  // A new step takes the focus with its title; an answer that was not taken takes it to the box that needs a look.
+  const place = useRef<HTMLElement>(null);
+  const shownId = plan ? (shown?.id ?? 'review') : undefined;
+  const lastId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (shownId === undefined || lastId.current === shownId) return;
+    const first = lastId.current === undefined;
+    lastId.current = shownId;
+    const title = first ? null : place.current?.querySelector<HTMLElement>('#step-title, h2');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
+  }, [shownId]);
+  useEffect(() => {
+    if (problems.length > 0) place.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problems]);
+
   const all = plan?.steps ?? [];
+  // Talk first defers every section after the model on the server, without asking its skip question.
+  const { connect, later } = leftForLater(all, answers);
+  const stillMissing = useMemo(
+    () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
+    [plan, answers.slug, made],
+  );
   const choices = all.filter((step) => step.skipField);
   const steps = choices.length ? choices : all;
   const current = plan?.progress.index ?? 0;
+  /** The sections already passed. A page that is in none sits after them: before the first, between two, or last. */
+  const passedChoices = all.slice(0, current).filter((step) => step.skipField).length;
   const at = choices.length
-    ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
+    ? (shown?.choiceIndex ?? (passedChoices === choices.length ? choices.length : passedChoices - 1))
     : current;
   const section = shown?.section;
   const progressLabel =
@@ -353,16 +452,29 @@ export function Wizard({ slug, capability }: WizardProps) {
       ? 'Review'
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
-        : at < 0
-          ? 'Name and type'
+        : choices.length > 0 && shown.choiceIndex === undefined && passedChoices < choices.length
+          ? // After the first section (the model) comes the test talk; the pages between later ones are settings.
+            passedChoices <= 1
+            ? 'Try it first'
+            : 'A few settings'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
-  const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
+  const title = capability
+    ? `Reconfigure ${capability}`
+    : company
+      ? 'Add another receptionist'
+      : 'Set up your assistants';
 
   return (
-    <section aria-labelledby="screen-title" className="wizard">
-      <h1 id="screen-title">{title}</h1>
-      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
+    <section
+      aria-label={inside ? title : undefined}
+      aria-labelledby={inside ? undefined : 'screen-title'}
+      className="wizard"
+      ref={place}
+    >
+      {inside ? null : <h1 id="screen-title">{title}</h1>}
+      {slug && !inside ? <p className="small muted">{nameOf(slug)}</p> : null}
+      {company ? <p className="small muted">For {company}, the business you already set up.</p> : null}
       {plan ? (
         <>
           <p className="small muted wizard-progress">
@@ -376,16 +488,9 @@ export function Wizard({ slug, capability }: WizardProps) {
               value={shown === null ? total : Math.min(current, total)}
             />
           ) : null}
-          <ol className="dots" aria-label="Progress">
+          <ol className="dots" aria-hidden="true">
             {steps.map((step, index) => (
-              <li
-                key={step.id}
-                className={index <= at ? 'step-dot on' : 'step-dot'}
-                aria-current={index === at ? 'step' : undefined}
-                title={step.title}
-              >
-                <span className="sr-only">{step.title}</span>
-              </li>
+              <li key={step.id} className={index <= at ? 'step-dot on' : 'step-dot'} />
             ))}
           </ol>
         </>
@@ -393,7 +498,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       {failed ? <StatusLine tone="bad">{failed}</StatusLine> : null}
       {plan && shown ? (
         <StepForm
-          step={shown}
+          step={company ? withoutCompany(shown) : shown}
           answers={answers}
           onChange={change}
           problems={problems}
@@ -413,20 +518,27 @@ export function Wizard({ slug, capability }: WizardProps) {
       {plan && shown === null ? (
         <Review
           cards={reviewCards}
-          label={slug ? 'Apply' : 'Create the receptionist'}
+          label={slug ? 'Apply' : 'Create'}
           apply={apply}
+          taken={(data) => taken(data) || null}
           onBack={history.length > 0 ? back : undefined}
           // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
           {...(slug
-            ? {}
+            ? { after: (changed: boolean) => <SettingApplied changed={changed} notes={calendarNotes} /> }
             : {
                 finished: (next: string | null) => (
                   <Finished
+                    company={text(answers.brand)}
                     slug={text(answers.slug)}
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}
                     notes={calendarNotes}
-                    keyCommands={missingKeyCommands(plan?.protected_values ?? [])}
+                    made={made}
+                    later={later}
+                    connect={connect}
+                    modelSkipped={answers['model.skip'] === true}
+                    keys={stillMissing}
+                    assistant={text(answers['assistant.1.name']) || undefined}
                   />
                 ),
               })}

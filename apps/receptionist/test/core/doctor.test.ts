@@ -237,6 +237,30 @@ describe('runDoctor', () => {
     finding(findings, 'fail', /CARDEA_PORT/);
   });
 
+  it('fails a voice port that collides with the operator port (PANT-3634)', async () => {
+    const findings = await doctor(await initialisedHome(), {
+      CARDEA_PORT: '40010',
+      CARDEA_VOICE_PORT_BASE: '40008',
+    });
+    expect(finding(findings, 'fail', /Local voice port 40010 \(from CARDEA_VOICE_PORT_BASE\)/).fix).toMatch(
+      /CARDEA_VOICE_PORT_BASE/,
+    );
+  });
+
+  it('fails a voice link port on the public port, and a bad voice setting (PANT-3634)', async () => {
+    const home = await initialisedHome();
+    finding(await doctor(home, { CARDEA_VOICE_LINK_PORT: '8753' }), 'fail', /8753 \(from CARDEA_VOICE_LINK_PORT\)/);
+    finding(await doctor(home, { CARDEA_VOICE_LINK_PORT: 'high' }), 'fail', /CARDEA_VOICE_LINK_PORT must be/);
+  });
+
+  it('reports voice ports that clear the install’s other ports (PANT-3634)', async () => {
+    const findings = await doctor(await initialisedHome(), {
+      CARDEA_VOICE_PORT_BASE: '41000',
+      CARDEA_VOICE_LINK_PORT: '41003',
+    });
+    finding(findings, 'ok', /Local voice ports for 1 receptionist clear/);
+  });
+
   it('fails a registry row whose receptionist directory is missing', async () => {
     const home = await initialisedHome();
     rmSync(join(home, 'receptionists', 'studio'), { recursive: true });

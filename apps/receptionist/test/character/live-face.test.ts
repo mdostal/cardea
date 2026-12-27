@@ -15,7 +15,7 @@ import {
 } from '../../src/character/live-face/index.js';
 import { LIVE_FACE_MAX_VERTICES, readFaceModel } from '../../src/character/live-face/model.js';
 import { faceFrame, faceModelPayload } from '../../src/character/live-face/payload.js';
-import { characterDirOf, importCharacterFromFolder } from '../../src/character/store.js';
+import { importCharacterFromFolder, readInstalledCharacter } from '../../src/character/store.js';
 import { resolveHome } from '../../src/home/resolve.js';
 import { FACE_MODEL_MORPHS, faceModelBytes } from '../support/face-model.js';
 
@@ -167,7 +167,8 @@ describe('loadLiveFace (PANT-3170)', () => {
     if (!load.ok) return;
     expect(load.source).toBe('head.glb');
     expect(load.payload.notice).toBeUndefined();
-    expect(load.payload.controls.jawOpen).toBeDefined();
+    expect(load.payload.controls.aa).toBeDefined();
+    expect(load.payload.controls.jawOpen).toBeUndefined();
   });
 
   it('names a stand-in model on the camera even when it is the character model', () => {
@@ -178,7 +179,7 @@ describe('loadLiveFace (PANT-3170)', () => {
 
   it('falls back to the test model from the environment, always with a notice', () => {
     const { home, dir } = installWithModel();
-    expect(loadLiveFace(home, 'studio', {})).toEqual({ ok: false, reason: 'the character has no 3D model' });
+    expect(loadLiveFace(home, 'studio', {})).toEqual({ ok: false, reason: 'the face has no 3D model' });
     const test = join(dir, 'test.glb');
     writeFileSync(test, faceModelBytes());
     const load = loadLiveFace(home, 'studio', { [LIVE_FACE_TEST_MODEL_ENV]: test });
@@ -204,7 +205,7 @@ describe('loadLiveFace (PANT-3170)', () => {
     const { home, dir } = installWithModel(faceModelBytes());
     const outside = join(dir, 'outside.glb');
     writeFileSync(outside, faceModelBytes({ color: [1, 0, 0, 1] }));
-    const installed = join(characterDirOf(home, 'studio'), 'head.glb');
+    const installed = join(readInstalledCharacter(home, 'studio')?.dir ?? '', 'head.glb');
     rmSync(installed);
     symlinkSync(outside, installed);
     const load = loadLiveFace(home, 'studio', {});

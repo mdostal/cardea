@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { Settings } from '../../src/screens/Settings';
+import { openEverySetting } from '../support/every-setting';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
 import { clientOver, needsConfirm, ok } from '../support/wizard';
@@ -69,9 +70,10 @@ describe('J3.117 the meeting settings', () => {
       <Route path="/settings/:page?/:capability?">
         <Settings />
       </Route>,
-      { services: fakeServices({ client }), path: '/settings' },
+      { services: fakeServices({ client }), path: '/settings/all' },
     );
     const row = (name: string) => container.querySelector(`[data-setting="${name}"]`) as HTMLElement;
+    await openEverySetting(container);
     await waitFor(() => expect(row('meetings.auto_join')).toBeTruthy());
     expect(screen.getByText('Open sign-in view')).toBeTruthy();
 

@@ -12,7 +12,13 @@ import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { buildWizardPlan, type PlanField } from '../../src/wizard/plan.js';
-import { KEYS_SECTION_TITLE, presetOf, reviewText } from '../../src/wizard/steps/core.js';
+import {
+  CONNECT_SECTION_TITLE,
+  CREATE_SECTION_TITLE,
+  KEYS_SECTION_TITLE,
+  presetOf,
+  reviewText,
+} from '../../src/wizard/steps/core.js';
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -93,8 +99,13 @@ describe('the review as short decision cards', () => {
     const cards = reply.review_sections;
     const text = reply.review.join('\n');
 
-    // The flat review is the cards as the terminal prints them; every card has a title and a decision.
-    expect(reply.review).toEqual(reviewText(cards));
+    expect(reviewText(cards).join('\n')).not.toMatch(/terminal|cardea settings/i);
+    expect(text).toContain('cardea settings wizard');
+    // The keys, the stack, what Create does and what to connect next have the browser's own words (PANT-3458).
+    const browserOnly = new Set([KEYS_SECTION_TITLE, 'How it is built', CREATE_SECTION_TITLE, CONNECT_SECTION_TITLE]);
+    for (const card of cards.filter((one) => !browserOnly.has(one.title))) {
+      expect(text).toContain(card.lines.join('\n'));
+    }
     expect(new Set(cards.map((card) => card.title)).size).toBe(cards.length);
     for (const card of cards) expect(card.lines.length, card.title).toBeGreaterThan(0);
 
@@ -111,7 +122,7 @@ describe('the review as short decision cards', () => {
     }
 
     // The phone card reads as the decisions taken.
-    const phone = cards.find((card) => card.title === 'Phone provider')?.lines ?? [];
+    const phone = cards.find((card) => card.title === 'Phone')?.lines ?? [];
     expect(phone).toEqual(
       expect.arrayContaining([
         'Carrier: Plivo',
@@ -122,8 +133,8 @@ describe('the review as short decision cards', () => {
     );
 
     // The character reads the mode chosen, never "None" beside it.
-    const character = cards.find((card) => card.title === 'Character')?.lines ?? [];
-    expect(character).toEqual(['Does this receptionist have a character: Cardea’s plain character']);
+    const character = cards.find((card) => card.title === 'Face')?.lines ?? [];
+    expect(character).toEqual(['Which face: Cardea’s plain face']);
 
     // The calendar policy is in the docs, not on the review.
     expect([...reply.review, ...notes].join('\n')).not.toContain('cardea policy import');
@@ -132,12 +143,13 @@ describe('the review as short decision cards', () => {
     const keys = cards.find((card) => card.title === KEYS_SECTION_TITLE)?.lines ?? [];
     expect(keys.filter((line) => line.includes('Cal.com API key'))).toHaveLength(1);
 
-    // About a third of the walkthrough's 95 lines, nearly all of them the keys still to type.
-    expect(reply.review.length).toBeLessThan(70);
+    // About a third of the walkthrough's 95 lines, nearly all of them the keys still to type. The assistants
+    // and roles card (PANT-3336) and the model's own card (PANT-3395) add a few.
+    expect(reply.review.length).toBeLessThan(76);
   });
 
   it('reads back Google listening, which costs money, and not the captions it starts with', async () => {
-    const line = /^How to listen in Google Meet: /m;
+    const line = /^How it listens in Google Meet: /m;
     expect((await browserReview(WALKTHROUGH)).reply.review.join('\n')).not.toMatch(line);
     const google = await browserReview({ ...WALKTHROUGH, 'meetings.hearing': 'stt.google' });
     expect(google.reply.review.join('\n')).toMatch(line);
@@ -145,9 +157,9 @@ describe('the review as short decision cards', () => {
 
   it('reads a character turned off as off, with no adapter line', async () => {
     const { reply } = await browserReview({ ...WALKTHROUGH, 'character.mode': 'none' });
-    const character = reply.review_sections.find((card) => card.title === 'Character')?.lines ?? [];
+    const character = reply.review_sections.find((card) => card.title === 'Face')?.lines ?? [];
     expect(character).toHaveLength(1);
-    expect(character[0]).toMatch(/^Does this receptionist have a character: /);
+    expect(character[0]).toMatch(/^Which face: /);
     expect(reply.review).not.toContain('Character: None');
   });
 });

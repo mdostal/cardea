@@ -9,6 +9,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 
 const person = {
   phone: z
@@ -90,6 +91,9 @@ const forgetOutput = z.strictObject({
   notes: z.array(z.string()),
 });
 
+const forgetText = (input: z.infer<typeof forgetInput>): string =>
+  `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages${input.email === undefined ? ' and recordings' : ', recordings and the meetings they organised'}. It cannot be undone.`;
+
 export const contactsForgetOperation: Operation<typeof forgetInput, typeof forgetOutput> = {
   name: 'contacts.forget',
   description:
@@ -101,11 +105,11 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(forgetText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: (input) =>
-      `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages${input.email === undefined ? ' and recordings' : ', recordings and the meetings they organised'}. It cannot be undone.`,
+    describe: forgetText,
     preview: (ctx, input) =>
       withData(ctx, input.slug, async (data) => {
         const found = await data.count(refOf(input));
@@ -114,6 +118,8 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
   },
   async handler(ctx, input) {
     const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx)));
+    // Database copies kept from earlier updates still hold the person: they go too (PANT-3318).
+    const copies = result.found ? await discardUpdateCopies(ctx) : [];
     return {
       receptionist: input.slug,
       found: result.found,
@@ -121,10 +127,24 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
       erased: result.erased,
       recordings: { deleted: result.recordings.deleted, held_by_provider_not_erased: result.recordings.held },
       held_recording_ids: result.heldRecordingIds,
-      notes: result.notes,
+      notes: [...result.notes, ...copies],
     };
   },
 };
+
+/** Deletes the database copies earlier updates kept; returns a note when one has to stay. */
+async function discardUpdateCopies(ctx: OperationContext): Promise<string[]> {
+  try {
+    const { pendingKept } = (await ctx.services.update?.discardBackups(ctx.home)) ?? { pendingKept: false };
+    return pendingKept
+      ? [
+          'An update that has not finished keeps a database copy that still holds this person; it is deleted when the update ends.',
+        ]
+      : [];
+  } catch (error) {
+    return [`The database copies kept from earlier updates could not be deleted: ${(error as Error).message}`];
+  }
+}
 
 // --- memory.export -----------------------------------------------------------------------------
 
@@ -146,6 +166,9 @@ const exportOutput = z.strictObject({
   notes: z.array(z.string()),
 });
 
+const exportText = (input: z.infer<typeof exportInput>): string =>
+  `Write ${named(input as PersonRef) === 1 ? `what ${input.slug} holds about one person` : `everything ${input.slug} knows, with the names and numbers of contacts,`} to the file ${input.to}.`;
+
 export const memoryExportOperation: Operation<typeof exportInput, typeof exportOutput> = {
   name: 'memory.export',
   description:
@@ -157,12 +180,12 @@ export const memoryExportOperation: Operation<typeof exportInput, typeof exportO
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(exportText),
   confirm: {
     // At the terminal the person typed the file themselves; an approval shows them where it would go.
     required: () => false,
     scriptable: true,
-    describe: (input) =>
-      `Write ${named(input as PersonRef) === 1 ? 'what is stored about one person' : 'the whole knowledge, with the names and numbers of contacts,'} of ${input.slug} to ${input.to}.`,
+    describe: exportText,
   },
   async handler(ctx, input) {
     const one = named(input as PersonRef) === 1;

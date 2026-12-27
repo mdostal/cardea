@@ -231,6 +231,11 @@ export function makeAsk({ llm, engine, z, maxOutputTokens = 900, timeoutMs = 60_
 
 // --- Screens ----------------------------------------------------------------------------------------
 
+/** Browser participants see the cards, including each heading, not the terminal transcript. */
+export function browserReview(out) {
+  return out.review_sections.flatMap((card) => [card.title, ...card.lines]);
+}
+
 /** The README's install block, as every persona reads it first. */
 export function installScreen(readme) {
   const [, rest = ''] = readme.split('\n## Install in five minutes\n');
@@ -307,14 +312,16 @@ export function browserScreen(out, values, refused = []) {
   });
   for (const field of step.fields.filter((f) => f.kind === 'secret' && !f.silent)) {
     const held = out.protected_values.find((value) => value.field === field.name);
+    if (held?.after_apply && !held.present) {
+      const next = 'Nothing to do here: you paste this key on the page after setup. Have it ready, or add it later.';
+      // SecretHandOff draws a card of text here, with nothing to type into.
+      lines.push('', `${field.label} (a note, with no box to type in). ${next}`);
+      continue;
+    }
     lines.push(
       '',
       `Box: ${field.label}: needs the terminal. Secrets are typed at a terminal, never in a browser. Run: ${held?.command ?? ''}`,
-      held?.present
-        ? '  Set.'
-        : held?.after_apply
-          ? '  Run it once the receptionist is created; setup goes on without it.'
-          : '  Not set yet.',
+      held?.present ? '  Set.' : '  Not set yet.',
     );
   }
   for (const problem of refused) lines.push('', `Shown in red: ${problem}`);
@@ -450,7 +457,7 @@ async function browserRun({ persona, deps, run }) {
   let backs = 0;
   for (let shown = 0; shown < 80; shown += 1) {
     const out = await deps.next(answers);
-    if (out.next === null) return out.review;
+    if (out.next === null) return browserReview(out);
     const step = out.next;
     if (history.at(-1)?.step !== step.id) history.push({ step: step.id, answers });
     const refused = refusedStep === step.id ? out.problems.map((p) => p.message) : [];
@@ -647,15 +654,16 @@ async function terminalRun({ persona, deps, run }) {
 }
 
 /**
- * The terminal shows a step by its title; the browser and the findings name it by its id. The id is
- * read from the plan `wizard.next` gives for the answers typed before the step.
+ * The terminal shows a step by its title; the browser and the findings name it by its id.
+ * In a section of several steps the title starts with the section and the step's place in it. The id
+ * is read from the plan `wizard.next` gives for the answers typed before the step.
  */
 async function nameSteps(run, snapshots, deps) {
   const ids = new Map();
   for (const [title, answers] of snapshots) {
     try {
       const out = await deps.next(answers);
-      const found = out.steps.find((step) => step.title === title);
+      const found = out.steps.find((step) => title === step.title || title.endsWith(` · ${step.title}`));
       if (found !== undefined) ids.set(title, found.id);
     } catch {
       // An answer the plan does not take leaves the step under its title.

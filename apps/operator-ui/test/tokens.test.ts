@@ -44,6 +44,7 @@ describe('UI.21 design tokens', () => {
     expect(Object.keys(tokens.color.dark).sort()).toEqual(Object.keys(tokens.color.light).sort());
 
     for (const key of Object.keys(tokens.spacing)) expect(lightVars.has(`--space-${key}`), key).toBe(true);
+    for (const key of Object.keys(tokens.motion)) expect(lightVars.has(`--motion-${key}`), key).toBe(true);
     for (const key of Object.keys(tokens['border-radius'])) expect(lightVars.has(`--radius-${key}`), key).toBe(true);
     for (const key of Object.keys(tokens.typography)) {
       const name = key

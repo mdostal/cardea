@@ -1,13 +1,21 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { readInstalledCharacter } from '../../src/character/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { approvalRequiredList, createOperationRegistry } from '../../src/operations/registry.js';
 import type { OperationServices } from '../../src/operations/types.js';
+import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { fakeFlayr, install } from '../adapters/flayr-fake.js';
+import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { settingsHome } from '../settings/helpers.js';
+import { exchange, pair, SAME_ORIGIN, signIn, uiServer } from './ui/support.js';
 
 const stubDeps = {
   home: '/tmp/cardea-surface-test' as HomePath,
@@ -46,6 +54,22 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "assistants.set",
+          "when": "always",
+        },
+        {
+          "operation": "brief.daily.set",
+          "when": "choosing or changing the destination, or include_text on",
+        },
+        {
+          "operation": "calls.improve.accept",
+          "when": "a proposal for persona.*, improve.style_notes or improve.knowledge_drafts",
+        },
+        {
+          "operation": "calls.improve.apply",
+          "when": "always",
+        },
+        {
           "operation": "channels.audience",
           "when": "audience=guests",
         },
@@ -54,8 +78,12 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
-          "operation": "character.import",
+          "operation": "character.flayr.unlink",
           "when": "always",
+        },
+        {
+          "operation": "character.import",
+          "when": "onto a receptionist (--slug) or from a local folder",
         },
         {
           "operation": "character.place",
@@ -83,6 +111,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "contacts.sink.propose",
+          "when": "always",
+        },
+        {
+          "operation": "desk.connection.configure",
           "when": "always",
         },
         {
@@ -114,6 +146,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "intake.apply",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
@@ -122,12 +158,28 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always: it makes entries public",
         },
         {
+          "operation": "knowledge.facts.share",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.import",
           "when": "public or level assigned, except dry runs",
         },
         {
+          "operation": "knowledge.publish",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.update",
           "when": "public=true",
+        },
+        {
+          "operation": "meetings.companion.slack.set",
+          "when": "always",
+        },
+        {
+          "operation": "meetings.companion.slack.verify",
+          "when": "always",
         },
         {
           "operation": "meetings.joiners.add",
@@ -136,6 +188,10 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "meetings.joiners.sign_in",
           "when": "always",
+        },
+        {
+          "operation": "meetings.research",
+          "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },
         {
           "operation": "memory.account.import",
@@ -158,6 +214,18 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "numbers.assign",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.name_lookup",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.release",
+          "when": "always",
+        },
+        {
           "operation": "operator_address.set",
           "when": "always",
         },
@@ -170,12 +238,16 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "public_address.set",
+          "when": "always",
+        },
+        {
           "operation": "quarantine.release",
           "when": "always",
         },
         {
           "operation": "receptionist.add",
-          "when": "persona.sound other than casual, persona.offers given, or any context_asks line given",
+          "when": "persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words",
         },
         {
           "operation": "receptionist.backup",
@@ -188,6 +260,10 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "receptionist.restore",
           "when": "always",
+        },
+        {
+          "operation": "roles.assign",
+          "when": "an assistant would hold both an outside and an inside role",
         },
         {
           "operation": "room_sound.add",
@@ -211,7 +287,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
@@ -224,6 +300,18 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "setup.chrome",
           "when": "always",
+        },
+        {
+          "operation": "share.approve",
+          "when": "always",
+        },
+        {
+          "operation": "share.repository",
+          "when": "setting the address",
+        },
+        {
+          "operation": "share.set",
+          "when": "switching it on",
         },
         {
           "operation": "storage.backup",
@@ -246,11 +334,51 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "update.apply",
+          "when": "always",
+        },
+        {
+          "operation": "update.auto",
+          "when": "always",
+        },
+        {
+          "operation": "update.mode",
+          "when": "mode=auto",
+        },
+        {
+          "operation": "update.source",
+          "when": "always",
+        },
+        {
+          "operation": "update.window",
+          "when": "minutes=<fewer than now>",
+        },
+        {
+          "operation": "value.autonomy.set",
+          "when": "a level above the one in force for that kind",
+        },
+        {
+          "operation": "value.policy.apply",
+          "when": "always",
+        },
+        {
+          "operation": "where.answer",
+          "when": "always",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },
         {
+          "operation": "where.pack",
+          "when": "always",
+        },
+        {
           "operation": "where.receive",
+          "when": "always",
+        },
+        {
+          "operation": "where.unpack",
           "when": "always",
         },
       ]
@@ -318,5 +446,107 @@ describe('R0.18 approval-required surfaces', () => {
     });
     expect(directRes.json().error.code).toBe('unsupported_surface');
     await app.close();
+  });
+
+  it('S20.23: meetings.room_picture=ask over the API waits for `cardea approve`', async () => {
+    const h = await settingsHome();
+    const roomPicture = async () => meetingsOf((await h.stored('studio')).document as SettingsDocument).room_picture;
+    expect(await roomPicture()).toBe('off');
+    const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.service as never });
+    const app = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home: h.home, services: h.service as never, approvals }),
+    });
+    await app.ready();
+    const set = await app.inject({
+      method: 'POST',
+      url: '/api/v1/operations/settings.set',
+      headers: bearer(TOKEN),
+      payload: { slug: 'studio', key: 'meetings.room_picture', value: 'ask' },
+    });
+    await app.close();
+    expect(set.statusCode, set.body).toBe(202);
+    const id = set.json().data.pending_approval.id as string;
+    expect(id).toEqual(expect.any(String));
+    expect(await roomPicture()).toBe('off');
+
+    const approved = await h.run(['approve', id], {
+      isTerminal: true,
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
+      confirm: async () => true,
+    });
+    expect(approved.code, approved.err).toBe(0);
+    expect(await roomPicture()).toBe('ask');
+  });
+
+  it('S20.92: a worn character refresh waits for browser approval from a session covering the install', async () => {
+    const { bible } = fakeFlayr();
+    const { h } = await install();
+    const worn = readInstalledCharacter(h.home, 'studio');
+    const id = worn?.id ?? '';
+    expect(id).not.toBe('');
+    const added = await h.run([
+      'receptionist',
+      'add',
+      'annex',
+      '--brand',
+      'Example Annex',
+      '--blurb',
+      'Front desk.',
+      '--no-record-audio',
+      '--yes',
+    ]);
+    expect(added.code, added.err).toBe(0);
+    const app = uiServer(h.home, { services: h.services as never });
+    try {
+      const { token } = await signIn(app, h.home);
+      const post = (url: string, payload: object, bearer = token) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/v1/${url}`,
+          headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+          payload,
+        });
+      bible.identity.name = 'Example Desk Renamed';
+      const changes = await post('operations/character.flayr.changes', { id });
+      expect(changes.statusCode, changes.body).toBe(200);
+      expect(changes.json().data).toMatchObject({
+        id,
+        worn_by: expect.arrayContaining(['studio']),
+        changed: expect.arrayContaining(['name']),
+      });
+
+      const fingerprint = changes.json().data.expect;
+      for (const input of [{ id }, { slug: 'studio', expect: fingerprint }]) {
+        const request = await post('operations/character.refresh', input);
+        expect(request.statusCode, request.body).toBe(202);
+        const approval = request.json().data.pending_approval.id;
+        const blocked = await post('ui/approval', { id: approval, decision: 'approve' });
+        expect(blocked.statusCode, blocked.body).toBe(403);
+        expect(blocked.json().error.message).toContain('terminal');
+      }
+      const asked = await post('operations/character.refresh', { id, expect: fingerprint });
+      expect(asked.statusCode, asked.body).toBe(202);
+      const pending = asked.json().data.pending_approval.id as string;
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+      const { code } = await pair(h.home, '--receptionist', 'annex');
+      const limited = await exchange(app, { code, device: 'Annex only' });
+      expect(limited.statusCode).toBe(200);
+      const decision = { id: pending, decision: 'approve' };
+      const refused = await post('ui/approval', decision, limited.json().token);
+      expect(refused.statusCode, refused.body).toBe(403);
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+
+      expect((await post('ui/approval', { id: pending, decision: 'show' })).json().terminal_only).toBe(false);
+      const approved = await post('ui/approval', decision);
+      expect(approved.statusCode, approved.body).toBe(200);
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe('Example Desk Renamed');
+    } finally {
+      await app.close();
+    }
   });
 });

@@ -25,6 +25,7 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
+    number_check: null,
   };
 }
 
@@ -40,6 +41,7 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     transcript_stopped_at_turn: null,
     audio_recording_id: null,
     more_audio_recording_ids: [],
+    audio_lead_ms: null,
     memory: null,
     sensitive_withheld: false,
     summary: null,

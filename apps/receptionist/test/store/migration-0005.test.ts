@@ -73,7 +73,7 @@ describe('migration 0005 (UI.8)', () => {
     const versions = await store.all<{ version: string }>('select version from schema_migrations order by version');
     expect(versions.map((v) => v.version)).toContain('0005');
     // 0006 (s1-recording-minimum) adds two columns to `calls`; a call written before it holds null in both.
-    // 0009 (ui-recording-toggle) adds a third, and 0011 (j3-meetings-store-policy-ops) two more.
+    // 0009 (ui-recording-toggle) adds a third, 0011 (j3-meetings-store-policy-ops) two more, 0051 the audio lead.
     expect(await store.all('select * from calls')).toEqual(
       (callsBefore as Record<string, unknown>[]).map((row) => ({
         ...row,
@@ -83,6 +83,11 @@ describe('migration 0005 (UI.8)', () => {
         meeting_id: null,
         leave_reason: null,
         caller_assurance: 'carrier_attested',
+        audio_lead_ms: null,
+        assistant: null,
+        assistant_from: null,
+        number_check: null,
+        listed_name: null,
       })),
     );
     expect(await store.all('select * from call_events')).toEqual([]);

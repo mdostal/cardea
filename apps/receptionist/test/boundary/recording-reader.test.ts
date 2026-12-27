@@ -25,6 +25,8 @@ describe('S1.119 recording boundary', () => {
     // The stored block is read by `recording/reader.ts` only. The wizard's two modules write it,
     // and the setup operation maps the `--record-audio` flags to the wizard's answer key.
     const WRITERS = [
+      // Says, to the person approving, whether the answers ask for call audio to be recorded.
+      join('operations', 'ops', 'receptionist.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),

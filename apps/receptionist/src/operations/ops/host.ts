@@ -1,10 +1,22 @@
-import { writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
-import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
-import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { DIGITALOCEAN, digitaloceanDescriptor, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
+import { code, HETZNER, hetznerDescriptor, resourceId } from '../../adapters/host/hetzner.js';
+import {
+  cubePlan,
+  datacenterId,
+  IONOS,
+  ionosDescriptor,
+  location as ionosLocation,
+} from '../../adapters/host/ionos.js';
+import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
+import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
+import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -13,13 +25,13 @@ export { HOST_CAPABILITY } from '../../adapters/planned.js';
 
 const surfaces = { cli: true, api: true, mcp: true };
 const location = {
-  provider: z.enum([OVH, HETZNER, IONOS]).default(OVH),
-  region: z.union([z.enum(regions), code, ionosLocation]).default(regions[0]),
+  provider: z.enum([OVH, HETZNER, IONOS, VULTR, DIGITALOCEAN]).default(OVH),
+  region: z.union([z.enum(regions), code, ionosLocation, vultrRegion, doRegion]).default(regions[0]),
 };
 const quoteInput = z.strictObject(location);
 const offer = z.strictObject({
   ...location,
-  plan: z.union([z.literal('VPS-2'), code, cubePlan]).default('VPS-2'),
+  plan: z.union([z.literal('VPS-2'), code, cubePlan, vultrPlan, doSize]).default('VPS-2'),
   monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
 });
 const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
@@ -31,10 +43,14 @@ const rentInput = offer
         ? v.sshKey !== undefined && code.safeParse(v.plan).success && code.safeParse(v.region).success
         : v.provider === IONOS
           ? v.sshKey === undefined && ionosLocation.safeParse(v.region).success && v.plan !== 'VPS-2'
-          : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
+          : v.provider === VULTR
+            ? v.sshKey === undefined && vultrRegion.safeParse(v.region).success && vultrPlan.safeParse(v.plan).success
+            : v.provider === DIGITALOCEAN
+              ? v.sshKey === undefined && doRegion.safeParse(v.region).success && doSize.safeParse(v.plan).success
+              : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
     'Check provider, region, plan and SSH key ID.',
   );
-const serviceId = z.union([serviceName, resourceId, datacenterId]);
+const serviceId = z.union([serviceName, resourceId, datacenterId, instanceId, dropletId]);
 const rentOutput = z.strictObject({
   order: z.number(),
   service: serviceId.optional(),
@@ -48,44 +64,86 @@ const target = z
       ? resourceId.safeParse(v.service).success
       : v.provider === IONOS
         ? datacenterId.safeParse(v.service).success
-        : serviceName.safeParse(v.service).success,
+        : v.provider === VULTR
+          ? instanceId.safeParse(v.service).success
+          : v.provider === DIGITALOCEAN
+            ? dropletId.safeParse(v.service).success
+            : serviceName.safeParse(v.service).success,
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
-const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
+// The three values OVH's key page shows (PANT-3358).
+const ovhFields = [
+  { name: 'ovhApplicationKey', label: 'OVH application key', required: true },
+  { name: 'ovhApplicationSecret', label: 'OVH application secret', required: true },
+  { name: 'ovhConsumerKey', label: 'OVH consumer key', required: true },
+];
 const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token', required: true };
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
+const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
+const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
+const fields = (provider: string) => (provider === OVH ? ovhFields : [field(provider)]);
 function field(provider: string) {
-  return provider === HETZNER ? projectToken : provider === IONOS ? ionosToken : tokenField;
+  return provider === HETZNER
+    ? projectToken
+    : provider === IONOS
+      ? ionosToken
+      : provider === VULTR
+        ? vultrKey
+        : doToken;
+}
+function hostDescriptor(provider: string) {
+  return provider === HETZNER
+    ? hetznerDescriptor
+    : provider === IONOS
+      ? ionosDescriptor
+      : provider === VULTR
+        ? vultrDescriptor
+        : provider === DIGITALOCEAN
+          ? digitaloceanDescriptor
+          : ovhDescriptor;
 }
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
-  terminalSecrets: ({ provider }: { provider: string }) => [field(provider)],
-  terminalHelp: ({ provider }: { provider: string }) =>
-    provider === HETZNER
-      ? 'Use a Hetzner project token. Cardea does not save it.'
-      : provider === IONOS
-        ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
-        : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+  terminalSecrets: ({ provider }: { provider: string }) => fields(provider),
+  terminalHelp: ({ provider }: { provider: string }) => guideLines(hostDescriptor(provider)).join('\n'),
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
+  const where = ctx.services.where;
   const adapter =
     provider === HETZNER
-      ? ctx.services.where?.hetzner
+      ? where?.hetzner
       : provider === IONOS
-        ? ctx.services.where?.ionos
-        : ctx.services.where?.host;
+        ? where?.ionos
+        : provider === VULTR
+          ? where?.vultr
+          : provider === DIGITALOCEAN
+            ? where?.digitalocean
+            : where?.host;
   if (!adapter) throw new OperationError('No host provider available.');
   return adapter;
 }
+const TYPE_THE_KEYS = 'Approve and enter the provider token at the terminal.';
 function credential(ctx: OperationContext, provider: string, approve = true) {
-  const token = ctx.secrets?.get(field(provider).name);
+  const typed = fields(provider).map(({ name }) => ctx.secrets?.get(name)?.reveal() ?? '');
+  if (typed.some((value) => value.trim() === '')) throw new OperationError(TYPE_THE_KEYS);
+  const [first = '', second = '', third = ''] = typed;
+  const token = provider === OVH ? Secret.of(ovhKeys(first, second, third)) : ctx.secrets?.get(field(provider).name);
   if (ctx.via !== 'cli' || (approve && ctx.confirmedVia !== 'prompt') || !token?.reveal().trim())
-    throw new OperationError('Approve and enter the provider token at the terminal.');
+    throw new OperationError(TYPE_THE_KEYS);
+  return token;
+}
+/**
+ * Wrong, expired or under-permitted keys, or (to rent) no way to pay, found before anything is ordered or changed.
+ * Run before an approval is used up, so the same approval works again once the keys or payment are fixed (PANT-3392).
+ */
+async function checked(ctx: OperationContext, provider: string, need: 'rent' | 'inspect' | 'release') {
+  const token = credential(ctx, provider);
+  await call(async () => adapterFor(ctx, provider).check?.(need, token));
   return token;
 }
 // Never return a provider response body or transport exception to a caller.
@@ -94,10 +152,42 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof OperationError) throw error;
+    // Cardea's own sentence naming the step to redo, never the provider's words.
+    if (error instanceof OrderNotPlaced && error.tell !== undefined)
+      throw new OperationError(`Nothing was ordered or changed. ${error.tell}`);
     throw new OperationError(
       'The provider could not complete the request. Check the offer, permissions and order status before retrying.',
     );
   }
+}
+// A rent order whose outcome is unknown: written before the provider is asked to buy, removed once it answers.
+const PENDING = 'host-pending-';
+const pendingRecord = z.strictObject({ label: z.string(), provider: z.string(), region: z.string(), plan: z.string() });
+async function pendingOrders(home: string): Promise<z.infer<typeof pendingRecord>[]> {
+  const names = await readdir(home).catch(() => [] as string[]);
+  const orders = [];
+  for (const name of names.filter((n) => n.startsWith(PENDING) && n.endsWith('.json')).sort()) {
+    const read = pendingRecord.safeParse(
+      await readFile(join(home, name), 'utf8')
+        .then(JSON.parse)
+        .catch(() => undefined),
+    );
+    if (read.success) orders.push(read.data);
+  }
+  return orders;
+}
+async function rentWarning(ctx: OperationContext): Promise<string> {
+  const orders = await pendingOrders(ctx.home);
+  if (orders.length === 0) return '';
+  const list = orders.map((o) => `${o.label} (${o.provider} ${o.region} ${o.plan})`).join(', ');
+  return `Warning: an earlier order has an unknown outcome: ${list}. Check the provider for it before renting again, then delete ${PENDING}<label>.json from the Cardea home.`;
+}
+function unknownOutcome(provider: string, label: string): string {
+  if (provider === OVH)
+    return `OVH US order ${label} has an unknown outcome. Check your OVH US orders for one placed now before renting again.`;
+  const where =
+    provider === HETZNER ? 'a Hetzner server' : provider === IONOS ? 'an IONOS data center' : 'a Vultr instance';
+  return `Order ${label} has an unknown outcome. Look for ${where} named ${label} before renting again.`;
 }
 export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   name: 'host.quote',
@@ -107,13 +197,15 @@ export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   surfaces,
   scopes: ['read'],
   mutates: false,
-  terminalSecrets: ({ provider }) => (provider === OVH ? [] : [field(provider)]),
+  terminalSecrets: ({ provider }) => (provider === OVH || provider === VULTR ? [] : fields(provider)),
   handler: (ctx, { provider, region }) =>
     call(async () => {
       const adapter = adapterFor(ctx, provider);
       if (provider === OVH) return offer.parse(await adapter.quote(region));
       if (!adapter.list) throw new OperationError('No provider catalog available.');
-      return quoteOutput.parse({ offers: await adapter.list(credential(ctx, provider, false)) });
+      // Vultr shows its plans and prices without an account; Hetzner, IONOS and DigitalOcean only to the token's account.
+      const token = provider === VULTR ? undefined : credential(ctx, provider, false);
+      return quoteOutput.parse({ offers: await adapter.list(token) });
     }),
 };
 export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
@@ -123,7 +215,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   slugArg: 'slug',
   input: rentInput,
   output: rentOutput,
-  confirm: { required: () => true, scriptable: false, describe: rentSummary },
+  confirm: { required: () => true, scriptable: false, describe: rentSummary, preview: rentWarning },
   async handler(ctx, input) {
     const token = credential(ctx, input.provider);
     const adapter = adapterFor(ctx, input.provider);
@@ -132,6 +224,8 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     const rows = await ctx.services.listReceptionists(ctx.home);
     if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
       throw new OperationError('Choose an existing receptionist before renting.');
+    // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
+    await checked(ctx, input.provider, 'rent');
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
@@ -141,7 +235,25 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
         throw new OperationError('Cannot claim this order. Check provider orders before requesting another rental.');
       }
     }
-    const order = await call(() => adapter.rent(input, token));
+    // Each order has its own name at the provider, so one whose answer is lost can be found there (PANT-3323).
+    const label = `cardea-${input.slug}-${randomBytes(4).toString('hex')}`;
+    const pending = join(ctx.home, `${PENDING}${label}.json`);
+    const record = { label, provider: input.provider, region: input.region, plan: input.plan };
+    await writeFile(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
+    let order: Awaited<ReturnType<typeof adapter.rent>>;
+    try {
+      order = await adapter.rent({ ...input, label }, token);
+    } catch (error) {
+      // Never return a provider response body or transport exception to a caller.
+      if (!(error instanceof OrderNotPlaced)) throw new OperationError(unknownOutcome(input.provider, label));
+      await rm(pending, { force: true });
+      throw new OperationError(
+        error.tell !== undefined
+          ? `Nothing was bought. ${error.tell}`
+          : 'The provider did not take the order; nothing was bought. Check the offer and permissions before retrying.',
+      );
+    }
+    await rm(pending, { force: true });
     if (input.provider === HETZNER)
       return {
         ...order,
@@ -156,6 +268,22 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
         installed: false,
         lines: [
           `IONOS data center ${order.service} on contract ${order.order}. Do not order again. Find the server address in the IONOS console, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
+    if (input.provider === VULTR)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `Vultr instance ${order.service}. Do not order again. When cardea host inspect ${order.service} --provider host.vultr shows running, find its address in the Vultr console, log in as root with your key, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
+    if (input.provider === DIGITALOCEAN)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `DigitalOcean Droplet ${order.service}. Do not order again. When cardea host inspect ${order.service} --provider host.digitalocean shows active, find its address in the DigitalOcean console, log in as root with your key, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
         ],
       };
     const lines = [`OVH US order ${order.order}. Do not order again.`];
@@ -188,8 +316,10 @@ export const hostInspect: Operation<typeof target, typeof inspection> = {
     scriptable: false,
     describe: ({ service, provider }) => `Inspect ${provider} server ${service}.`,
   },
-  handler: (ctx, { service, provider }) =>
-    call(() => adapterFor(ctx, provider).inspect(service, credential(ctx, provider))),
+  handler: async (ctx, { service, provider }) => {
+    const token = await checked(ctx, provider, 'inspect');
+    return call(() => adapterFor(ctx, provider).inspect(service, token));
+  },
 };
 export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
   ...protectedCall,
@@ -201,7 +331,7 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     provider !== OVH
       ? [field(provider)]
       : [
-          tokenField,
+          ...ovhFields,
           {
             name: 'terminationToken',
             label: 'Email confirmation token (leave blank to request termination)',
@@ -214,8 +344,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     describe: ({ service, provider }) => `Terminate ${provider} server ${service}. Data on this server will be lost.`,
   },
   async handler(ctx, { service, provider }) {
+    const token = await checked(ctx, provider, 'release');
     const termination = await call(() =>
-      adapterFor(ctx, provider).release(service, credential(ctx, provider), ctx.secrets?.get('terminationToken')),
+      adapterFor(ctx, provider).release(service, token, ctx.secrets?.get('terminationToken')),
     );
     return {
       termination,
@@ -224,9 +355,13 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
           ? 'Check deletion in the Hetzner console.'
           : provider === IONOS
             ? 'Check in the IONOS console that the data center is gone.'
-            : termination === 'confirmed'
-              ? 'Check the termination date at OVH.'
-              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+            : provider === VULTR
+              ? 'Check in the Vultr console that the instance is gone; billing stops then.'
+              : provider === DIGITALOCEAN
+                ? 'Check in the DigitalOcean console that the Droplet is gone; billing stops then.'
+                : termination === 'confirmed'
+                  ? 'Check the termination date at OVH.'
+                  : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };

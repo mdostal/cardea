@@ -41,7 +41,7 @@ describe('from the calendar into the meeting (J3.67)', () => {
     await expect.poll(() => h?.states()).toEqual([['in_meeting', null]]);
     expect(h.link.joinCalls).toBe(1);
     await expect.poll(() => h?.media().spoken.length).toBe(1);
-    expect(h.media().spoken[0]).toMatch(/AI assistant/i);
+    expect(h.media().spoken[0]).toMatch(/Hello, this is /);
     expect(h.media().spoken[0]).toContain('Example Studio');
 
     h.media().hear('Hello, this is Riley Sample.', 'Riley');

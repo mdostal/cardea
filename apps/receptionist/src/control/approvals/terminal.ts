@@ -3,9 +3,10 @@
 // through the operations registry with `via: 'cli'` and `confirmedVia: 'prompt'`.
 import type { HomePath } from '../../home/resolve.js';
 import { createOperationContext } from '../../operations/context.js';
-import { RejectedApprovalError } from '../../operations/registry.js';
+import { RefusedOperationError, RejectedApprovalError } from '../../operations/registry.js';
 import type { OperationRegistry, OperationServices } from '../../operations/types.js';
-import type { ApprovalRequest, ApprovalResult, ApprovalsPort, PendingApproval } from './port.js';
+import { gateApprovalRequired } from './gate.js';
+import type { ApprovalRequest, ApprovalResult, ApprovalsPort, AskAgainResult, PendingApproval } from './port.js';
 import { type ApprovalStore, withApprovalsStore } from './store.js';
 
 export interface TerminalApprovalsDeps {
@@ -26,13 +27,80 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
     return withApprovalsStore(deps.home, fn, now);
   }
 
-  return {
+  const port: ApprovalsPort = {
     request(req: ApprovalRequest): Promise<PendingApproval> {
       return run((store) => store.request(req));
     },
 
     list(): Promise<PendingApproval[]> {
       return run((store) => store.listPending());
+    },
+
+    ranOut(): Promise<PendingApproval[]> {
+      return run((store) => store.listRanOut());
+    },
+
+    async askAgain(id, by): Promise<AskAgainResult> {
+      let record = await run((store) => store.get(id));
+      if (record === undefined) return { ok: false, reason: 'not_found', message: `No approval with id "${id}".` };
+      if (record.status === 'pending' && record.expiresAt <= now()) {
+        record = await run((store) => store.markExpired(id, by));
+      }
+      if (record.status !== 'expired') {
+        return {
+          ok: false,
+          reason: 'not_ran_out',
+          message: `Approval "${id}" did not run out; only a request that ran out can be asked again.`,
+        };
+      }
+      if (record.askedAgainAs != null) {
+        return {
+          ok: false,
+          reason: 'asked_again',
+          message: `Approval "${id}" was already asked again as "${record.askedAgainAs}".`,
+        };
+      }
+      if (record.ranOutUntil == null || record.ranOutUntil <= now()) {
+        return {
+          ok: false,
+          reason: 'gone',
+          message: `Approval "${id}" ran out more than 30 days ago and its change is gone; ask for it again where it was asked.`,
+        };
+      }
+      const operation = deps.ops.get(record.operation);
+      if (operation === undefined) {
+        return { ok: false, reason: 'refused', message: `${record.operation} no longer exists; nothing was asked.` };
+      }
+      const input: unknown = JSON.parse(record.inputJson);
+      if (!operation.input.safeParse(input).success) {
+        return {
+          ok: false,
+          reason: 'refused',
+          message: `The change of approval "${id}" is no longer valid for ${record.operation}; nothing was asked.`,
+        };
+      }
+      // Checked again against today's settings, exactly as a new request would be; it only ever waits for a person.
+      let gated: Awaited<ReturnType<typeof gateApprovalRequired>>;
+      try {
+        gated = await gateApprovalRequired({
+          op: operation,
+          input,
+          surface: record.surface,
+          approvals: port,
+          check: { home: deps.home, services: deps.services },
+          always: true,
+          ...(record.requester == null ? {} : { requester: record.requester }),
+        });
+      } catch (error) {
+        if (error instanceof RefusedOperationError) return { ok: false, reason: 'refused', message: error.message };
+        throw error;
+      }
+      if (!gated.gated) throw new Error('An approval asked again always waits for a person.');
+      const newId = gated.payload.data.pending_approval.id;
+      await run((store) => store.markAskedAgain(id, newId));
+      const fresh = await run((store) => store.get(newId));
+      if (fresh === undefined) throw new Error(`Approval ${newId} not found`);
+      return { ok: true, approval: fresh };
     },
 
     async approve(id, approver, opts): Promise<ApprovalResult> {
@@ -97,6 +165,7 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
       return { ok: true, approval: updated, output: { refused: true, id } };
     },
   };
+  return port;
 
   /** The approval `id` while it can still be decided; an expired one is marked so on the way. */
   async function stillPending(

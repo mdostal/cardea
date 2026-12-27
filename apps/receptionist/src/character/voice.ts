@@ -5,8 +5,14 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
+import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
+import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
+import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
+import { TTS_XAI_ID } from '../adapters/tts/xai.js';
+import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
@@ -42,12 +48,25 @@ export function hasCharacterVoice(voice: CharacterVoice | undefined): voice is C
   );
 }
 
+/** The voices an operator brings with a key or a server of their own (PANT-3533), by adapter id. */
+const BRING_YOUR_OWN_VOICE: readonly string[] = [
+  TTS_ELEVENLABS_ID,
+  TTS_DEEPGRAM_ID,
+  TTS_CARTESIA_ID,
+  TTS_OPENAI_COMPATIBLE_ID,
+];
+
 /** Maps a character's `voice.provider` label to a Cardea TTS adapter id, if recognised. */
 export function ttsAdapterIdForProvider(provider: string | undefined): string | undefined {
   if (provider === undefined) return undefined;
   const normalized = provider.trim().toLowerCase();
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
+  if (normalized === 'xai') return TTS_XAI_ID;
+  const own = BRING_YOUR_OWN_VOICE.find((id) => normalized === id.slice('tts.'.length));
+  if (own !== undefined) return own;
+  // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
+  if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
   return undefined;
 }
 
@@ -91,6 +110,8 @@ export function applyCharacterVoiceToTtsChoice(
 /**
  * Wraps a `choose` function so `tts` resolution applies the receptionist's installed character voice
  * when one is present, and leaves all other capabilities and characters without a voice untouched.
+ * A role paired with an assistant speaks with the assistant's voice instead, on every role it holds
+ * (PANT-3338); its own character's voice is not used then.
  */
 export function withCharacterVoice<
   TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
@@ -100,9 +121,42 @@ export function withCharacterVoice<
     if (capability !== 'tts') return base;
     const parsed = parseSlug(scopeId);
     if (!parsed.ok) return base;
-    const installed = readInstalledCharacter(home, parsed.slug);
-    return applyCharacterVoiceToTtsChoice(base, installed?.manifest.voice);
+    const paired = await pairedPresence(home, parsed.slug);
+    const voice = paired === undefined ? readInstalledCharacter(home, parsed.slug)?.manifest.voice : paired.voice;
+    return applyCharacterVoiceToTtsChoice(base, voice);
   }) as TChoose;
+}
+
+/** The scope of one assistant's voice on one role (PANT-3386): a resolver key, never a receptionist slug. */
+export function assistantVoiceScope(role: string, assistant: string): string {
+  return JSON.stringify([role, assistant]);
+}
+
+/** Whether a resolver scope id is an `assistantVoiceScope` (a JSON pair) rather than a receptionist slug. */
+export function isAssistantVoiceScope(scopeId: string): boolean {
+  return scopeId.startsWith('[');
+}
+
+/** The role of an `assistantVoiceScope`, whose own settings and secrets the voice uses. */
+export function roleOfVoiceScope(scopeId: string): string {
+  return (JSON.parse(scopeId) as [string, string])[0];
+}
+
+/**
+ * The `tts` choice of a role spoken in one assistant's voice (PANT-3386): a mixed role whose call picked an
+ * assistant other than its default speaks that call with the picked one's voice. Scope ids are
+ * `assistantVoiceScope`; an assistant the role does not allow, or one without a voice, keeps the role's choice.
+ */
+export function assistantVoiceChoose<
+  TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
+>(home: HomePath, inner: TChoose): (scopeId: string, capability: string) => Promise<ResolverChoice | null> {
+  return async (scopeId, capability) => {
+    if (capability !== 'tts') return null;
+    const [role, assistant] = JSON.parse(scopeId) as [string, string];
+    const base = await inner(role, capability);
+    const presence = await assistantPresence(home, role, assistant);
+    return applyCharacterVoiceToTtsChoice(base, presence?.voice);
+  };
 }
 
 /** Resolved voice settings for the joinly meeting bot (`--tts google --tts-arg ...`). */
@@ -117,7 +171,11 @@ export interface MeetingBotVoiceSpec {
  * when the character has no Google/Gemini voice configured.
  */
 export function meetingBotVoiceOf(character: InstalledCharacter | null): MeetingBotVoiceSpec | undefined {
-  const voice = character?.manifest.voice;
+  return meetingBotVoiceFrom(character?.manifest.voice);
+}
+
+/** The joinly meeting-bot Google voice spec for a voice (a character's or an assistant's), if it is Google's. */
+export function meetingBotVoiceFrom(voice: CharacterVoice | undefined): MeetingBotVoiceSpec | undefined {
   if (!hasCharacterVoice(voice)) return undefined;
   const adapterId = ttsAdapterIdForProvider(voice.provider);
   if (adapterId !== undefined && adapterId !== TTS_GOOGLE_ID) return undefined;

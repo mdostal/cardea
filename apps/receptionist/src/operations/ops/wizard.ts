@@ -4,25 +4,35 @@
 // naming the field and never repeating the value, and the reply only says whether one is held.
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { FLAYR } from '../../adapters/character/flayr.js';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
+import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
+import { guideLines, guideStepId } from '../../wizard/guide.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
+  adapterFieldKey,
   adapterTitles,
   buildWizardPlan,
   fieldWords,
   type PlanField,
   type PlanStep,
+  SECRET_AT_APPROVAL,
   SECRET_PROVIDED,
   stepProblems,
 } from '../../wizard/plan.js';
+import { readRolesOnFile } from '../../wizard/roles-on-file.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
+  CREATE_SECTION_TITLE,
+  createSectionLines,
+  isOptionalKey,
+  NOTES_SECTION_TITLE,
   presetOf,
   REVIEW_STEP_ID,
   reviewSections,
@@ -31,10 +41,12 @@ import {
   TYPE_PRESETS,
   VERIFY_STEP_ID,
 } from '../../wizard/steps/core.js';
+import { normalizeRoleAnswers, type RolesOnFile } from '../../wizard/steps/roles.js';
 import { normalizeStackAnswers } from '../../wizard/steps/stack.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
 import { slugField } from './fields.js';
+import { answerAsGiven } from './setup.js';
 
 const answerValue = z.union([z.string().max(2000), z.boolean()]);
 
@@ -51,7 +63,8 @@ const nextInput = z.strictObject({
 const fieldOutput = z.strictObject({
   name: z.string(),
   label: z.string(),
-  kind: z.enum(['text', 'secret', 'choice', 'boolean', 'number']),
+  /** `multi` is a set of tick boxes: any of `choices`, answered as their ids in one comma-separated text. */
+  kind: z.enum(['text', 'secret', 'choice', 'multi', 'boolean', 'number']),
   required: z.boolean(),
   choices: z.array(z.string()).optional(),
   help: z.string().optional(),
@@ -97,7 +110,7 @@ const stackRowOutput = z.strictObject({
   recommendedLabel: z.string(),
 });
 
-/** Where a step stands in its section (PANT-3161): "Phone provider · step 3 of 9". */
+/** Where a step stands in its section (PANT-3161): "Phone · step 3 of 9". */
 const sectionOutput = z.strictObject({ title: z.string(), step: z.number().int(), of: z.number().int() });
 
 const stepOutput = z.strictObject({
@@ -109,6 +122,13 @@ const stepOutput = z.strictObject({
   help: z.string().optional(),
   fields: z.array(fieldOutput),
   stack: z.array(stackRowOutput).optional(),
+  /**
+   * Set on a step that reads best as one table (PANT-3395): per row, the `multi` field with who may do it and
+   * the `choice` field with the usual one. Both are ordinary fields of the step too.
+   */
+  grid: z
+    .strictObject({ rows: z.array(z.strictObject({ label: z.string(), pick: z.string(), usual: z.string() })) })
+    .optional(),
 });
 
 const nextOutput = z.strictObject({
@@ -131,6 +151,9 @@ const nextOutput = z.strictObject({
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
    * it does, so the plan goes on without it. `held_for_approval` marks a new receptionist's calendar
    * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
+   * `optional` marks a model's key that the model may not need, as a local one does not. `at_approval` marks
+   * a key a Settings change of a carrier, calendar, joiner or channel still needs: the signed-in person types
+   * it in the page while approving the change (PANT-3412), so the plan goes on without it.
    */
   protected_values: z.array(
     z.strictObject({
@@ -139,6 +162,8 @@ const nextOutput = z.strictObject({
       after_apply: z.boolean(),
       command: z.string(),
       held_for_approval: z.literal(true).optional(),
+      optional: z.literal(true).optional(),
+      at_approval: z.literal(true).optional(),
     }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
@@ -155,9 +180,43 @@ function wizardServices(ctx: OperationContext): WizardServices {
   return wizard;
 }
 
+/**
+ * The guide of the adapter a step belongs to, when its key step is not the step shown and that step's
+ * keys wait for the terminal: the browser never shows a key step, so the guide would otherwise be lost.
+ * Only a step that itself asks for a key carries it: a page that asks for none (the local voice server's,
+ * say) never shows how to get one (PANT-3460).
+ */
+export function deferredGuide(
+  registry: Registry,
+  shown: { id: string; fields: readonly { kind: string }[] },
+  held: ReadonlyMap<string, { after_apply: boolean }>,
+): string[] | undefined {
+  const stepId = shown.id;
+  if (!shown.fields.some((field) => field.kind === 'secret')) return undefined;
+  const adapter = registry.capabilities
+    .flatMap((capability) => registry.byCapability(capability))
+    .find((candidate) => stepId.startsWith(`${candidate.id}.`));
+  const keyStep = adapter === undefined ? undefined : guideStepId(adapter);
+  if (adapter === undefined || keyStep === undefined || stepId === adapterFieldKey(adapter.id, keyStep))
+    return undefined;
+  const keys = adapter.wizardSteps.find((step) => step.id === keyStep)?.fields.filter((f) => f.kind === 'secret') ?? [];
+  if (!keys.some((field) => held.get(adapterFieldKey(adapter.id, field.name))?.after_apply === true)) return undefined;
+  return guideLines(adapter);
+}
+
+/**
+ * True when the key of `adapterId` may be typed by the person approving a Settings change in the page: not the
+ * model's (its own form), a rented host's or remote backup's (money and their terminal rules, D110), nor
+ * Flayr's (linked, never typed).
+ */
+const KEYS_AT_APPROVAL = (capability: string, adapterId: string): boolean =>
+  !['llm', 'host', 'storage'].includes(capability) && adapterId !== FLAYR;
+
 /** The terminal command that sets the protected values of one capability. */
 function secretCommand(slug: string | undefined, capability: string): string {
-  return `cardea settings wizard ${slug ?? '<slug>'} ${capability}`;
+  // One model key serves the whole install.
+  if (capability === 'llm') return `${cardeaCommand()} setup model`;
+  return `${cardeaCommand()} settings wizard ${slug ?? '<slug>'} ${capability}`;
 }
 
 /** The steps one capability's reconfiguration walks: its adapter choice, that adapter's steps, then review to verify. */
@@ -213,6 +272,7 @@ function stepView(step: PlanStep): z.infer<typeof stepOutput> {
     ...(step.help === undefined ? {} : { help: step.help }),
     fields: step.fields.map(fieldView),
     ...(step.stack === undefined ? {} : { stack: step.stack.map((row) => ({ ...row })) }),
+    ...(step.grid === undefined ? {} : { grid: { rows: step.grid.rows.map((row) => ({ ...row })) } }),
   };
 }
 
@@ -230,6 +290,14 @@ async function reachableSlugs(
     return rows.map((row) => row.slug).filter((slug) => mayReach(ctx, slug));
   } catch {
     return [];
+  }
+}
+
+async function storedRoles(ctx: OperationContext): Promise<{ roles?: RolesOnFile }> {
+  try {
+    return { roles: await readRolesOnFile(ctx.home) };
+  } catch {
+    return {};
   }
 }
 
@@ -278,9 +346,13 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       );
     }
 
-    const normalized = normalizeStackAnswers(input.answers);
+    const normalized = normalizeStackAnswers(
+      Object.fromEntries(Object.entries(input.answers).map(([key, value]) => [key, answerAsGiven(key, value)])),
+    );
     if (!normalized.ok) throw new OperationError(normalized.reason);
-    const answers: Record<string, AnswerValue> = { ...normalized.answers };
+    const withRoles = normalizeRoleAnswers(normalized.answers);
+    if (!withRoles.ok) throw new OperationError(withRoles.reason);
+    const answers: Record<string, AnswerValue> = { ...withRoles.answers };
     if (input.preset !== undefined && answers[TYPE_KEY] === undefined) answers[TYPE_KEY] = input.preset;
     if (input.slug !== undefined) answers.slug = input.slug;
     const slug = typeof answers.slug === 'string' && answers.slug !== '' ? answers.slug : undefined;
@@ -297,6 +369,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       settings: input.capability !== undefined,
       takenSlugs: await reachableSlugs(ctx, answers),
       mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
+      // The assistants and pairings already stored (PANT-3336). A limited caller is offered none: they name
+      // other receptionists. Apply reads them itself, so its pairing choices only grow.
+      ...(ctx.receptionists === undefined ? await storedRoles(ctx) : {}),
     };
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
@@ -326,6 +401,12 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           row !== undefined
             ? await secretPresent(ctx.home, { slug: row.slug, adapterId: secret.adapterId, name: secret.name })
             : false;
+        // A Settings change asks a missing key of the person approving it, in the page (PANT-3412).
+        const atApproval =
+          registered &&
+          !present &&
+          input.capability !== undefined &&
+          KEYS_AT_APPROVAL(secret.capability, secret.adapterId);
         held.set(field.name, {
           field: field.name,
           present,
@@ -334,8 +415,10 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           ...(!registered && input.capability === undefined && secret.capability === CALENDAR_CAPABILITY
             ? { held_for_approval: true as const }
             : {}),
+          ...(isOptionalKey(field) ? { optional: true as const } : {}),
+          ...(atApproval ? { at_approval: true as const } : {}),
         });
-        if (present || !registered) answers[field.name] = SECRET_PROVIDED;
+        if (present || !registered || atApproval) answers[field.name] = SECRET_PROVIDED;
       }
     }
 
@@ -362,6 +445,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         required: true,
       });
     }
+    // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead (PANT-3360).
+    if (shown !== null) {
+      const guided = deferredGuide(registry, shown, held);
+      if (guided !== undefined) shown.help = [...guided, shown.help].filter(Boolean).join('\n');
+    }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
       next === null
@@ -370,8 +458,24 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             attribute(next, problem),
           );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
-    const sections =
-      next === null ? reviewSections(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [];
+    const atApproval = [...held.values()].filter((value) => value.at_approval).map((value) => value.field);
+    const reviewed = {
+      ...answers,
+      ...pendingAfterApply(held),
+      ...Object.fromEntries(atApproval.map((field) => [field, SECRET_AT_APPROVAL])),
+    };
+    // The terminal's words for `review`, the browser's for its cards (PANT-3411).
+    const sections = next === null ? reviewSections(steps, reviewed, adapterTitles(registry)) : [];
+    const cards = next === null ? reviewSections(steps, reviewed, adapterTitles(registry), 'browser') : [];
+    // What the terminal says under its review: what else is made, what waits for a person (PANT-3395).
+    if (next === null && input.capability === undefined && plan.notes !== undefined) {
+      sections.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
+      cards.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
+    }
+    // A new receptionist's browser review opens with what pressing Create does (PANT-3458, f77).
+    if (next === null && input.capability === undefined && input.slug === undefined) {
+      cards.unshift({ title: CREATE_SECTION_TITLE, lines: createSectionLines(answers) });
+    }
 
     return {
       next: shown,
@@ -387,7 +491,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
       // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
       review: reviewText(sections),
-      review_sections: sections,
+      review_sections: cards,
     };
   },
 };

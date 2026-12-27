@@ -36,18 +36,23 @@ export {
   type SecretBackend,
 } from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
+export { createEarlyModel } from './early-model.js';
 export {
+  type EarlyCall,
+  type EarlyLlmAdapter,
   type HistoryMessage,
   type LlmAdapter,
   LlmError,
   type LlmErrorKind,
   type LlmRequest,
   type LlmResponse,
+  startsEarly,
 } from './llm.js';
 export {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
+  type FrontMove,
   THOUGHT_CAPS,
   type ThoughtDecision,
   type TurnDecision,
@@ -55,7 +60,6 @@ export {
 } from './loop/actions.js';
 export {
   BRAIN_DEFAULTS,
-  type BrainAnswer,
   type BrainConfig,
   isFollowUp,
   type ThoughtEvent,
@@ -68,11 +72,15 @@ export {
   type ConversationMemory,
   createConversation,
   DEFAULT_MODEL_TIMEOUT_MS,
+  type EarlyAsk,
   type ExchangedLine,
+  hookParts,
   MEMORY_PART_MAX_CHARS,
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
+export { beforeParting } from './loop/holding.js';
+export type { BrainAnswer, JobKind, PreparedNotes } from './loop/jobs.js';
 export {
   costUnits,
   createLimitCounter,
@@ -151,6 +159,7 @@ export {
   routesViolation,
 } from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { agreesToTerms } from './safety/agreement.js';
 export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
 export {
   createOutputGuard,
@@ -165,6 +174,7 @@ export {
 export { claimsHuman } from './safety/human-claim.js';
 export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
+export { commitsToFigure, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './safety/prices.js';
 export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {
   type Action,
@@ -226,4 +236,13 @@ export type {
   TurnHandler,
 } from './turn.js';
 export { TERMINATE_DEADLINE_MS, type TerminateOptions, type VoiceRuntimeContract } from './voice-runtime.js';
-export type { Answers, WizardField, WizardStep } from './wizard-types.js';
+export type {
+  AdapterGuide,
+  Answers,
+  GuideCheckResult,
+  GuideFetch,
+  GuideStep,
+  GuideValue,
+  WizardField,
+  WizardStep,
+} from './wizard-types.js';

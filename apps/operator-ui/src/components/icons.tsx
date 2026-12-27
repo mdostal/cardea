@@ -18,6 +18,15 @@ export function CheckIcon() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeLinecap="round">
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="M10.5 10.5L14 14" />
+    </svg>
+  );
+}
+
 export function PauseIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeWidth={2.5} strokeLinecap="round">
@@ -40,6 +49,69 @@ export function InfoIcon() {
     <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeLinecap="round">
       <circle cx="8" cy="8" r="6" />
       <path d="M8 7.5v4M8 4.75v.01" />
+    </svg>
+  );
+}
+
+/** The menu's icons (PANT-3612): one drawing per entry, on a 20 by 20 grid. The word beside it carries the meaning. */
+const MENU_ICONS = {
+  home: <path d="M3 9l7-6 7 6v7.5a.5.5 0 01-.5.5H12v-5H8v5H3.5a.5.5 0 01-.5-.5z" />,
+  talk: (
+    <>
+      <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />
+      <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" />
+    </>
+  ),
+  calls: (
+    <>
+      <path d="M3 4.5h10v7H7l-2.5 2.5v-2.5H3z" />
+      <path d="M15.5 8H17v7h-1.5v2L13 15H9.5" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="4.5" width="14" height="12.5" rx="1.5" />
+      <path d="M3 8.5h14M7 2.5v3.5M13 2.5v3.5" />
+    </>
+  ),
+  contacts: (
+    <>
+      <circle cx="10" cy="6.5" r="3.25" />
+      <path d="M3.5 17a6.5 6.5 0 0113 0" />
+    </>
+  ),
+  knowledge: <path d="M10 5.5C8.5 4 6 3.5 3 3.5v12c3 0 5.5.5 7 2 1.5-1.5 4-2 7-2v-12c-3 0-5.5.5-7 2zm0 0v12" />,
+  roles: (
+    <>
+      <path d="M4 16.5V9a6 6 0 0112 0v7.5" />
+      <path d="M7.5 10v3M10 8.5v6M12.5 10v3" />
+    </>
+  ),
+  numbers: <path d="M5 3h2.5l1.5 4-2 1.5a9 9 0 004.5 4.5l1.5-2 4 1.5V15a2 2 0 01-2 2A12.5 12.5 0 013 5a2 2 0 012-2z" />,
+  settings: (
+    <>
+      <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />
+      <circle cx="12" cy="6" r="2" />
+      <circle cx="8" cy="14" r="2" />
+    </>
+  ),
+  more: <path d="M4.5 10h.01M10 10h.01M15.5 10h.01" strokeWidth={2.5} />,
+} as const;
+
+export type MenuIconName = keyof typeof MENU_ICONS;
+
+export function MenuIcon({ name }: { name: MenuIconName }) {
+  return (
+    <svg
+      className="menu-icon"
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      {...stroke}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {MENU_ICONS[name]}
     </svg>
   );
 }

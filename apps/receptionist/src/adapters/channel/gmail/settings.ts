@@ -6,6 +6,16 @@ import type { GoogleLimits } from '../../calendar/google/tokens.js';
 
 export const GMAIL = 'channel.gmail';
 export const GMAIL_GRANT = 'GMAIL_GRANT';
+/**
+ * The Google client id typed in the browser while approving a connect (PANT-3413). It is not secret; it travels
+ * with the approval's typed values and becomes the connection's `client_id` setting, never a stored secret.
+ */
+export const GMAIL_CLIENT_ID = 'GMAIL_CLIENT_ID';
+/** What Gmail asks Google for: reading the inbox and composing drafts, nothing more. */
+export const GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
+] as const;
 export const POLL_SECONDS = { min: 60, max: 180, default: 90 } as const;
 const presentation = z
   .string()
@@ -52,7 +62,7 @@ export const gmailStep: WizardStep = {
   help: [
     'Your chosen model provider reads the mail Cardea handles. Replies wait as drafts. Review, edit, send or delete them in Gmail.',
     'In https://console.cloud.google.com/apis/library enable Gmail API in your own project. Choose Personal in Google Auth Platform and create a Desktop app at https://console.cloud.google.com/auth/clients or reuse your Google Calendar client.',
-    'Supply client_id, operator and organisation in channel settings. Enter the client secret here. Open the link on this computer and allow reading mail and composing drafts. Google also allows sending under compose. Cardea waits for approval unless you explicitly promote a reply kind in auto_screen.',
+    'Supply client_id, operator and organisation in channel settings. Enter the client secret here. At a terminal, open the link on this computer; approving the connection in the browser sends you to Google in that browser instead (add its return address to the client when it is not http://127.0.0.1). Allow reading mail and composing drafts. Google also allows sending under compose. Cardea waits for approval unless you explicitly promote a reply kind in auto_screen.',
     'Once connected, Cardea reads the inbox and keeps a session per thread without drafting anything (observe). Approve the guests audience to let it prepare drafts.',
     'To let Cardea send each draft you approve, run cardea settings set <slug> autonomy.channel.gmail approve_before_send at this terminal (draft_only keeps sending in Gmail; observe_only drafts nothing).',
     'For automatic replies choose auto_screen and review cardea trust list <slug>. After five unchanged approvals use cardea trust promote <slug> <route> <kind> at the terminal. Use cardea trust demote with the same arguments to stop. Operator-only notice channels receive alerts and a UTC digest. Run cardea inbound report <slug> to read it.',
@@ -75,6 +85,6 @@ export async function grantGmail(
     limits,
     show,
     signal: new AbortController().signal,
-    scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.compose'],
+    scopes: GMAIL_SCOPES,
   });
 }

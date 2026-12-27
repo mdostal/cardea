@@ -19,9 +19,24 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 
 /** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
+  'assistants.set': { assistant: 'front', name: 'Ada' },
+  'brief.daily.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+  'assistants.remove': { assistant: 'front' },
+  'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
+  'numbers.assign': { number: '+14155550100', receptionist: 'studio' },
+  'numbers.release': { number: '+14155550100' },
+  'numbers.name_lookup': { number: '+14155550100', state: 'on' },
+  'numbers.assistant': { slug: 'studio', assistant: 'front' },
+  'meetings.assistant': { slug: 'studio', id: 'meeting-1', assistant: 'front' },
+  'meetings.research': { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
+  'update.mode': { mode: 'notify' },
+  'update.window': { minutes: 90 },
   'settings.rules.set': { slug: 'studio', block: 'answers', never_say_add: 'home address' },
+  'intake.remove': { slug: 'studio', name: 'first-interview' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
+  'calls.improve.accept': { slug: 'studio', proposal: 'p1' },
+  'calls.improve.undo': { slug: 'studio', version: 'v1' },
   'calls.recording.start': { slug: 'studio', session_id: 'call-1' },
   'calls.live.take': { slug: 'studio', session_id: 'call-1' },
   'calls.live.forward': { slug: 'studio', session_id: 'call-1', target_id: 'operator' },
@@ -34,9 +49,12 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+  'meetings.tool': { slug: 'studio', id: 'meeting-1', action: 'end_for_all' },
   'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
+  'meetings.companion.slack.clear': { slug: 'studio' },
+  'meetings.companion': { slug: 'studio', id: 'meeting-1', companion: 'on' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
@@ -44,6 +62,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.followup.build': { slug: 'studio', id: 'meeting-1' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
+  'dispatch.one_pager': { slug: 'studio', to: 'quinn@northbridge-partners.example' },
   'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
@@ -57,6 +76,10 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'knowledge.publish': {
+    review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
+  },
+  'knowledge.facts.share': { slug: 'studio', list: '0123456789abcdef', others: [], answering: true },
   'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
@@ -69,6 +92,17 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'memory.cards.build': { slug: 'studio', dry_run: false },
   'memory.move': { slug: 'studio', to: 'memory.mnemosyne' },
   'where.service.remove': {},
+  // Into the library only: confirmed (s20-flayr-pick-import); onto a receptionist or from a folder it asks.
+  'character.import': { flayr: 'two' },
+  'value.suggestion.confirm': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
+  'value.suggestion.change': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567', outcome: 'operator' },
+  'value.suggestion.drop': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
+  'value.autonomy.set': { slug: 'frontdesk', kind: 'buy', level: 'assign_and_tell' },
+  // Switching off deletes the shares not approved; switching on is approved elsewhere.
+  'share.set': { on: false },
+  'share.drop': { id: '0123456789abcdef' },
+  // Setting the address is confirmed (and approved elsewhere); clearing it takes effect at once.
+  'share.repository': { repository: 'example-org/lessons' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -186,6 +220,31 @@ function makeRecordingRegistry(op: AnyOperation) {
           next: 'cardea settings show studio',
         };
       }
+      if (op.name === 'assistants.set') return { slug: 'front', status: 'stored' };
+      if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
+      if (op.name === 'numbers.assign')
+        return { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] };
+      if (op.name === 'numbers.release') return { number: '+14155550100', note: 'ok' };
+      if (op.name === 'numbers.name_lookup') return { number: '+14155550100', name_lookup: true, note: 'ok' };
+      if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
+      if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
+      if (op.name === 'meetings.research')
+        return { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } };
+      if (op.name === 'roles.assign') {
+        return {
+          status: 'stored',
+          role: {
+            role: 'studio',
+            audience: 'outside',
+            default_assistant: 'front',
+            allowed: [],
+            derived: false,
+            pick: 'one',
+            mix: null,
+          },
+          warning: null,
+        };
+      }
       if (op.name === 'meetings.chat.import') {
         return {
           meeting: 'meeting-1',
@@ -222,10 +281,79 @@ function makeRecordingRegistry(op: AnyOperation) {
           audio_kept: false,
         };
       }
+      if (op.name === 'meetings.tool') return { result: 'ended' };
+      if (op.name === 'value.autonomy.set')
+        return {
+          kind: 'buy',
+          from: 'assistant_calls',
+          to: 'assign_and_tell',
+          changed: true,
+          next: 'cardea value autonomy frontdesk',
+        };
+      if (op.name === 'share.set') return { on: false, changed: true, deleted: 0, next: 'cardea share list' };
+      if (op.name === 'share.drop') return { id: '0123456789abcdef', state: 'dropped', next: 'cardea share list' };
+      if (op.name === 'share.repository')
+        return { repository: 'example-org/lessons', changed: true, next: 'cardea share export <id>' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
+      if (op.name.startsWith('value.suggestion.'))
+        return {
+          suggestion: {
+            id: 'vs_0123456789abcdef01234567',
+            item: 'booking',
+            connection: '',
+            item_id: 'booking-1',
+            kind: 'other',
+            score: 75,
+            rating_version: 1,
+            policy_revision: 0,
+            proposed: 'operator',
+            proposed_to: null,
+            waits: true,
+            told: false,
+            state: 'confirmed',
+            assigned: 'operator',
+            assigned_to: null,
+            rating: null,
+            created_at: '2026-12-25T10:00:00.000Z',
+            answered_at: '2026-12-25T10:01:00.000Z',
+          },
+          in_force: null,
+          meetings: [],
+        };
+      if (op.name === 'meetings.companion.slack.clear') return { cleared: true };
+      if (op.name === 'meetings.companion')
+        return { id: 'meeting-1', companion: 'on', source: 'meeting', room: 'voice', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
+      if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };
+      if (op.name === 'character.import') {
+        return {
+          receptionist: null,
+          id: 'chr_0123456789abcdef',
+          name: 'Two',
+          adapter: 'character.flayr',
+          source: 'two',
+          credit: null,
+          fallbacks: [],
+          next: 'cardea character list',
+        };
+      }
+      if (op.name === 'calls.improve.accept') {
+        return { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' };
+      }
+      if (op.name === 'calls.improve.undo')
+        return { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'knowledge.publish') return { added: 1 };
+      if (op.name === 'knowledge.facts.share') {
+        return {
+          receptionist: 'studio',
+          shared: 1,
+          rules: 0,
+          receptionists: [],
+          next: 'cardea knowledge public studio',
+        };
+      }
       if (op.name === 'knowledge.approve') {
         return {
           receptionist: 'studio',
@@ -273,9 +401,36 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'dispatch.cancel') return { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 };
       if (op.name === 'dispatch.webhook.clear') return { cleared: true };
+      if (op.name === 'dispatch.one_pager')
+        return {
+          receptionist: 'studio',
+          dispatch: 'dsp_0123456789abcdef',
+          person: 'dit_0123456789abcdef',
+          state: 'drafted',
+          skip_reason: null,
+          reply: 'rpl_0123456789abcdef',
+          send: 'on_approval',
+          next: 'cardea replies show studio rpl_0123456789abcdef',
+        };
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
+      }
+      if (op.name === 'brief.daily.set') {
+        return {
+          settings: {
+            on: true,
+            destination: { kind: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+            time: '08:00',
+            zone: 'UTC',
+            missed: 'late',
+            empty: 'send',
+            include_text: false,
+          },
+        };
+      }
+      if (op.name === 'update.mode' || op.name === 'update.window') {
+        return { mode: 'notify', source: 'github:mdostal/cardea', meetingWindowMinutes: 90, tokenStored: false };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },

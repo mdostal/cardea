@@ -45,6 +45,18 @@ A person is skipped, with a fixed reason, when they opted out, are marked as han
 
 An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
 
+## Asking a partner for a one-pager (PANT-3326)
+
+Someone who wants to partner can be asked for a one-pager by email:
+
+```
+cardea dispatch one-pager <slug> <to> [--name <name>] [--connection <id>] [--subject <text>] [--wording-file <path>]
+```
+
+This is a one-person dispatch from the source `partner_intake` on the receptionist's email connection (`channel.gmail` by default). It **only holds a draft**, so it needs no terminal approval: the confirm prompt says what will be held, and a script may pass `--yes`. The draft leaves only when the operator approves it (`cardea replies approve <slug> <reply>`) or sends it from Gmail. The command prints the held reply to review next.
+
+The subject and wording are a fixed default unless the operator gives their own; `{name}` is filled in, and no model writes the text. The usual autonomy modes and refusals apply: on an observe-only connection, for a person marked as handled by another tool, or for someone who already has a waiting draft, the person is `skipped` and nothing is held. Fetching what the partner attaches in reply is not part of this yet.
+
 ## Outbound calls
 
 Use the phone wizard (`cardea settings wizard <slug> phone`) to set up Plivo and the receptionist’s own number. The receptionist must be responding with `may_respond` enabled. A shared-line destination without its own number cannot dial.
@@ -70,6 +82,7 @@ The assistant identifies itself as automated before speaking the approved wordin
 
 ```
 cardea dispatch submit <slug> --file list.json
+cardea dispatch one-pager <slug> <to> [--name <name>] [--wording-file <path>]
 cardea dispatch list <slug>
 cardea dispatch show <slug> <dispatch>
 cardea dispatch cancel <slug> <dispatch>
@@ -80,7 +93,7 @@ cardea dispatch webhook show|set|clear <slug>
 cardea dispatch webhook secret <slug>        # terminal only, shows the secret once
 ```
 
-The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.add`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
+The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.one_pager`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.add`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
 
 ## Outcomes
 
@@ -103,6 +116,26 @@ Notes and the thread id are untrusted text.
 `dispatch webhook set` (terminal approval; a pending approval over API/MCP) sends every outcome as a `POST` to an address you give: `https`, or `http` to this machine only, no credentials in the address. The secret is made by Cardea and shown **once** at the terminal with `cardea dispatch webhook secret`; no operation returns it.
 
 Headers: `x-cardea-timestamp` (seconds), `x-cardea-signature` (`v1=` + hex HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `x-cardea-delivery` (outcome id). Verify the signature over the raw body, reject a timestamp more than five minutes old, and treat `x-cardea-delivery` as an idempotency key. A non-2xx answer or a redirect is a failure: Cardea retries with a growing pause (up to eight attempts) and keeps outcomes in order. Text from the pipeline inside the body is under `untrusted`.
+
+## Action items of a call (PANT-3400)
+
+The action items of a call's notes (what was agreed, and each request and complaint in the words used) can be sent on to the same webhook, where a pipeline can make tickets of them: `cardea calls send-actions <id> [--slug <slug>] [--actions 0,2]`, the `calls.actions.send` operation, or **Send to dispatch** under the notes in the operator UI. It needs a webhook set as above and `read_sensitive`. It is one signed `POST`, with the same headers:
+
+```json
+{
+  "id": "call-actions-…",
+  "kind": "call.actions",
+  "at": "2026-12-23T10:00:00.000Z",
+  "receptionist": "front",
+  "call": "call-123",
+  "actions": [{ "index": 0, "kind": "request", "owner": "operator", "from": "cardea" }],
+  "untrusted": {
+    "actions": [{ "index": 0, "text": "Offer setup in the browser.", "owner_name": null, "words": "set it up in the browser", "said_by": "Caller (Alex)" }]
+  }
+}
+```
+
+`kind` is `request`, `complaint` or `agreed`; `from` is `circleback` for an item only the Circleback notes of the same call had. The `id` (and `x-cardea-delivery`) is the same for the same items of the same call, so a receiver that keys on it makes each ticket once. A failure is not retried: the command says so and the operator sends again.
 
 ## What builds on this
 

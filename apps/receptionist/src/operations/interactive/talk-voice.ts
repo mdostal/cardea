@@ -18,6 +18,7 @@ import { createConversationHost } from '../../channels/host.js';
 import type { VoiceReceptionist } from '../../channels/local/voice-start-hook.js';
 import { consoleDevSalt } from '../../channels/scripted.js';
 import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
+import { resolveVoicePorts } from '../../core/voice-ports.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
@@ -26,12 +27,14 @@ import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
 import type { Fetcher } from '../../tunnel/check.js';
 import type { CloudflaredPins } from '../../tunnel/pins.js';
-import { TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
+import { checkIntake, intakeBanner, TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
 
 export interface TalkVoiceOptions {
   slug?: string;
   config?: string;
   home?: string;
+  /** Holds the setup interview of this name (S16-09). */
+  intake?: string;
 }
 
 export interface TalkVoiceIo {
@@ -102,11 +105,15 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
   }
   const slug = parseSlug(opts.slug);
   if (!slug.ok) throw new TalkError(`cardea talk: ${slug.reason}`);
+  if (opts.intake !== undefined) checkIntake(opts);
   const home = resolveHome({ flag: opts.home, env: io.env });
   if (opts.config === undefined && io.openStored) {
     const desk = await io.openStored(home, slug.slug, io.signal);
+    const { intake } = opts;
     try {
-      return await serveVoice(desk, io);
+      if (intake === undefined) return await serveVoice(desk, io);
+      io.write(intakeBanner(slug.slug, intake));
+      return await serveVoice({ ...desk, host: { begin: (init) => desk.host.begin({ ...init, intake }) } }, io);
     } finally {
       await desk.close();
     }
@@ -190,7 +197,11 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
 
 async function serveVoice(desk: VoiceReceptionist, io: TalkVoiceIo): Promise<CallOutcome[]> {
   const outcomes: CallOutcome[] = [];
+  // The install's voice ports (PANT-3634), as the service would use for its first receptionist.
+  const blocks = resolveVoicePorts(io.env);
   const voice = await startLocalVoice({
+    ...(blocks.basePort === undefined ? {} : { port: blocks.basePort }),
+    ...(blocks.linkPort === undefined ? {} : { linkPort: blocks.linkPort }),
     ...desk,
     ...(io.port === undefined ? {} : { port: io.port }),
     ...(io.nodeBinary ? { nodeBinary: io.nodeBinary } : {}),

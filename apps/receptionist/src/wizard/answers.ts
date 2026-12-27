@@ -45,6 +45,7 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { normalizeRoleAnswers, roleAnswerFields } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
@@ -57,6 +58,12 @@ import {
   stackHeader,
 } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
+import { TALK_FIRST_STEP } from './steps/talk-first.js';
+import { THINKING_FIELD } from './steps/thinking.js';
+import { MODELS_STEP } from './steps/where.js';
+import { isTokenShaped } from './token-shape.js';
+
+export { isTokenShaped };
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
 export const SECRET_FILE_MAX_BYTES = 64 * 1024;
@@ -92,41 +99,6 @@ interface Position {
 /** The setting setup never raises: responding is turned on by a person, after setup. */
 const MAY_RESPOND = /(^|\.)may_respond$/;
 
-/** Shapes of well-known provider keys and tokens. A match anywhere in a value refuses it. */
-const TOKEN_PREFIXES = [
-  /sk-(?:ant-|proj-|svcacct-)?[A-Za-z0-9_-]{20,}/,
-  /gh[pousr]_[A-Za-z0-9]{30,}/,
-  /github_pat_[A-Za-z0-9_]{30,}/,
-  /glpat-[A-Za-z0-9_-]{20,}/,
-  /xox[abposr]-[A-Za-z0-9-]{10,}/,
-  /(?:AKIA|ASIA)[0-9A-Z]{16}/,
-  /AIza[0-9A-Za-z_-]{35}/,
-  /[rs]k_(?:live|test)_[A-Za-z0-9]{16,}/,
-  /SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/,
-  /(?:AC|SK)[0-9a-f]{32}/,
-  /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
-  /-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/,
-].map((pattern) => new RegExp(`(?<![A-Za-z0-9_-])${pattern.source}`));
-
-/** One unbroken run of 20 or more key characters, as in a hex or base64 secret. */
-const LONG_RUN = /[A-Za-z0-9+/=]{20,}/g;
-
-/**
- * Whether `value` looks like a key or token: a well-known prefix, or a word of 32 or more key
- * characters with a run of 20 or more that holds both letters and digits. Ordinary names, sentences
- * and slugs (short words joined by "-") do not.
- */
-export function isTokenShaped(value: string): boolean {
-  if (TOKEN_PREFIXES.some((pattern) => pattern.test(value))) return true;
-  return value
-    .split(/\s+/)
-    .some(
-      (word) =>
-        /^[A-Za-z0-9+/=_.-]{32,}$/.test(word) &&
-        [...word.matchAll(LONG_RUN)].some((run) => /[A-Za-z]/.test(run[0]) && /[0-9]/.test(run[0])),
-    );
-}
-
 /** Every key an answers file may hold: the wizard's own fields and those of every registered adapter. */
 function knownFields(registry: Registry): Map<string, PlanField> {
   const fields = new Map<string, PlanField>();
@@ -144,6 +116,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
+    TALK_FIRST_STEP,
     ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
     STORAGE_STEP,
@@ -162,9 +135,14 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     PUBLIC_ADDRESS_STEP,
     ADDRESS_STEP,
     ADDRESS_URL_STEP,
+    // Asked no more since PANT-3459; an answers file that still gives it keeps working.
+    MODELS_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
+  fields.set(THINKING_FIELD.name, THINKING_FIELD);
+  // The assistants and roles, and the keys older files name them by (PANT-3395).
+  for (const field of roleAnswerFields()) fields.set(field.name, field);
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.
   for (const capability of registry.capabilities.filter(isSetupCapability)) {
     const adapters = setupAdapters(registry, capability);
@@ -266,8 +244,10 @@ export function parseAnswers(
   // `stack: recommended` and per-piece `stack.<piece>` keys become the wizard's own answers.
   const stack = normalizeStackAnswers(answers);
   if (!stack.ok) throw new AnswersFileError(source, stack.reason, { field: STACK_KEY });
+  const roles = normalizeRoleAnswers(stack.answers);
+  if (!roles.ok) throw new AnswersFileError(source, roles.reason);
   for (const key of Object.keys(answers)) delete answers[key];
-  Object.assign(answers, stack.answers);
+  Object.assign(answers, roles.answers);
 
   const secrets = new Map<string, Secret>();
   for (const { key, value, position } of references) {

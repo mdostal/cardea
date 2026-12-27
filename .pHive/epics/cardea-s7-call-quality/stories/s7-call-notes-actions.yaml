@@ -1,0 +1,48 @@
+id: s7-call-notes-actions
+epic: cardea-s7-call-quality
+title: After a call the operator gets the notes and actions, and what they asked for becomes actions word for word
+status: done
+ticket: PANT-3400
+proof:
+- apps/receptionist/test/calls/call-notes.test.ts
+- apps/receptionist/test/adapters/notes-source/circleback.test.ts
+- apps/receptionist/test/dispatch/call-actions.test.ts
+- apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts
+- apps/operator-ui/test/call-notes.test.tsx
+- apps/operator-ui/test/live/last-call-notes.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- s7-call-notes
+wave: S7-W2
+description: |
+  WHAT. The call notes (s7-call-notes) become something the operator acts on. Every request or complaint a person made on the call is its own action item, with the words they used and who said them. The notes reach the operator without opening the call: a push and a notice when they are written, and the notes of the last call on the Live page. The action items can be sent on to the dispatch webhook, where a pipeline can make tickets of them. Nothing Circleback found on the same call is missing from the notes. The install says plainly that only text is kept unless the operator chooses to record audio. WHY. The operator asked for this on 2026-12-23 (PANT-3400), after comparing Cardea's notes with Circleback's on the same call.
+
+  IN SCOPE.
+  - Each action item has a kind (`request`, `complaint`, `agreed`), the speaker's words when it is a request or complaint, who said them, and where it came from (`cardea`, `circleback`). The words are kept only when they appear in the transcript.
+  - When the notes are written: the push kind `notes` (setting `push.notes`) and a notice that carries counts and a link only, never caller text.
+  - The Live page shows the notes of the last call while it is quiet.
+  - `calls.actions.send` on the CLI, the API and MCP. It needs `read_sensitive` and `write`, and it posts to the webhook a person set with `dispatch.webhook.set`, signed like outcomes. The texts are only under `untrusted`, and the delivery id stays the same for the same items. The call page has a **Send to dispatch** button.
+  - The Circleback comparison adds the action items only Circleback found, marked "found by Circleback only".
+  - The recording reminders in the install say that only text is kept unless the operator chooses to record.
+acceptance_criteria:
+- 'Given a call where the caller asks for something, When the notes are written, Then that request is its own action item with the words used and who said them. Test: `apps/receptionist/test/calls/call-notes.test.ts`'
+- 'Given written notes, When they are stored, Then the operator gets one push and one notice without caller text, and the Live page shows the notes of the last call. Tests: `apps/receptionist/test/calls/call-notes.test.ts`, `apps/operator-ui/test/live/last-call-notes.test.tsx`'
+- 'Given a dispatch webhook, When the operator sends the action items, Then one signed delivery carries them with the texts only under untrusted and a stable delivery id. Tests: `apps/receptionist/test/dispatch/call-actions.test.ts`, `apps/operator-ui/test/call-notes.test.tsx`'
+- 'Given Circleback notes of the same call, When they are compared, Then every action item Circleback found is in the notes. Test: `apps/receptionist/test/adapters/notes-source/circleback.test.ts`'
+- 'Given the install, When it asks about recording, Then it says that only text is kept unless the operator chooses to record audio. Test: `apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/notes.ts
+  - apps/receptionist/src/core/compare-notes.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/dispatch/call-actions.ts
+  - apps/receptionist/src/operations/ops/calls-actions.ts
+  - apps/operator-ui/src/records/Notes.tsx
+  - apps/operator-ui/src/screens/LivePanel.tsx
+design_decisions:
+- Sending uses the dispatch webhook outcomes already use, so there is no new address and no new secret. Only a person at the terminal can set that address.
+- No retry. The operator sees a failure at once and sends again, and the stable delivery id keeps the receiver from making a ticket twice.
+references:
+- docs/dispatch.md
+- docs/operator-ui.md

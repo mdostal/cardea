@@ -21,11 +21,23 @@ import {
   fetchFakeServer,
   stubModelServer,
 } from '../../../apps/receptionist/test/support/pack-servers.ts';
-import { browserScreen, loadPersonas } from './run.mjs';
+import { browserReview, browserScreen, loadPersonas } from './run.mjs';
 
 const recordings = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url)));
-function reader(saved, registry) {
+function reader({ blurb: _blurb, ...recorded }, registry) {
+  // The study predates assistants. The one-line description is now file-only.
+  // Continue past the test talk so each person still sees their recorded phone and tools questions.
+  const saved = {
+    ...recorded,
+    'assistant.1.name': 'Robin',
+    'model.skip': recorded['adapters.llm'] === undefined,
+    'talk.first': false,
+  };
   const unused = new Set(Object.keys(saved));
+  // The roles say what a receptionist is for now (PANT-3395), so nobody is asked for this line.
+  unused.delete('blurb');
+  // "Where the model runs" is asked no more (PANT-3459): the model chosen says it.
+  unused.delete('where.models');
   const ids = registry.capabilities.flatMap((cap) => registry.byCapability(cap).map((a) => a.id));
   return {
     answer(field) {
@@ -36,6 +48,10 @@ function reader(saved, registry) {
       if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
       if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.suggested, true);
       unused.delete(field.name);
+      // The recordings are older than the assistants page (PANT-3395), which asks for a name first.
+      if (/^assistant\.\d+\.name$/.test(field.name) && saved[field.name] === undefined) return 'Robin';
+      // They set the phone and the rest up before talking to it, which is now a choice of its own.
+      if (field.name === 'talk.first' && saved[field.name] === undefined) return false;
       return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
     visible(text) {
@@ -59,7 +75,7 @@ async function browser(home, services, read) {
     const out = await wizardNextOperation.handler({ home, services }, { answers });
     const step = out.next;
     if (!step) {
-      read.reviewed(out.review);
+      read.reviewed(browserReview(out));
       return answers;
     }
     assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);

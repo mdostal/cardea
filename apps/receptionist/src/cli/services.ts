@@ -2,10 +2,12 @@
 // functions joined with the setup wizard's `init` and `receptionist add`, the adapter services and the
 // settings services (all built by the composition root over one adapter registry), the terminal front
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
+import { createWriteStream, constants as fsConstants, openSync } from 'node:fs';
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
+import type { HomeRuntime } from '../core/adapters.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
 import {
@@ -13,7 +15,9 @@ import {
   createAdapterMechanism,
   instanceServices,
   type StartedService,
+  type StartServiceOptions,
   startService,
+  type TalkVoiceSeam,
 } from '../core/main.js';
 import { modelFailureLine } from '../core/model-failures.js';
 import {
@@ -24,16 +28,17 @@ import {
 import type { MemoryProbe } from '../core/seat-memory.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
-import { openTrialReceptionist } from '../core/stored-try.js';
+import { createStoredTry, openTrialReceptionist } from '../core/stored-try.js';
 import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
-import type { CliRuntime } from '../operations/commander.js';
+import type { CliRuntime, ServiceStartOptions } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
 import { createSettingsChooser, readSettings } from '../settings/service.js';
+import { homeProgress } from '../wizard/progress.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
 
@@ -73,6 +78,15 @@ export interface CliSeams {
   memory?: MemoryProbe;
   /** How often the running service looks for a change of its text channels. */
   channelsPollMs?: number;
+  /** How web pushes reach the push service, in place of the global fetch. */
+  pushFetch?: typeof fetch;
+  /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
+  keyCheckFetch?: typeof fetch;
+  /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
+  lookupGet?: StartServiceOptions['lookupGet'];
+  /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
+  talkVoice?: TalkVoiceSeam;
+  talkGoogle?: StartServiceOptions['talkGoogle'];
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -99,20 +113,66 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
   return {
     services: withRunningService(instanceServices(env, mechanism)),
     registry: mechanism.registry,
-    collect: (answers, scope) =>
+    collect: (answers, scope, home) =>
       collectAnswers({
         registry: mechanism.registry,
         prompter: createPrompter(),
         answers,
         ...(scope ? { scope } : {}),
         mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+        // At a person's terminal the keys typed are checked with their provider, and the answers
+        // are kept in the home so setup left part way picks up at the same step (PANT-3360).
+        checkKeys: seams.keyCheckFetch ?? globalThis.fetch,
+        ...(home ? { progress: homeProgress(home) } : {}),
       }),
+  };
+}
+
+/**
+ * The services of `cardea mcp` over stdio (PANT-3396): those of the CLI, and try-it conversations held by this
+ * process, as `cardea try` holds them in a terminal. So an agent can hold a test talk before any service runs.
+ * They read and write no memory and store nothing, so a service on the same home is not disturbed.
+ */
+export function cliMcpServices(
+  home: HomePath,
+  env: NodeJS.ProcessEnv,
+  seams: CliSeams = {},
+  warn: (line: string) => void = () => undefined,
+): { services: OperationServices; close(): Promise<void> } {
+  const mechanism = mechanismFor(env, seams);
+  let runtime: HomeRuntime | undefined;
+  const tryIt = createStoredTry({
+    // Opened at the first conversation: until then the home may hold no instance.
+    runtime: () => {
+      runtime ??= mechanism.open(home);
+      return runtime;
+    },
+    registry: mechanism.registry,
+    settings: storedSettings,
+    warn: (slug, _error, message) => warn(`${slug}: ${message}`),
+  });
+  return {
+    services: { ...withRunningService(instanceServices(env, mechanism)), tryIt },
+    async close() {
+      await tryIt.dispose();
+      await runtime?.close();
+    },
   };
 }
 
 /** The services alone, for callers with no terminal. */
 export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServices {
   return cliWiring(env).services;
+}
+
+/** An append-only private log file; a symlink in its place is refused. */
+function privateLogStream(path: string): NodeJS.WritableStream {
+  const fd = openSync(
+    path,
+    fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
+  return createWriteStream('', { fd });
 }
 
 /**
@@ -122,9 +182,13 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
 export function cliStartService(
   env: NodeJS.ProcessEnv,
   seams: CliSeams = {},
-): (home: HomePath) => Promise<StartedService> {
-  return (home) => {
-    const logger = seams.logger ?? createLogger();
+): (
+  home: HomePath,
+  opts?: ServiceStartOptions & Pick<StartServiceOptions, 'restartForUpdate'>,
+) => Promise<StartedService> {
+  return (home, opts) => {
+    const logger =
+      seams.logger ?? createLogger(opts?.logFile === undefined ? {} : { destination: privateLogStream(opts.logFile) });
     return startService({
       home,
       env,
@@ -136,6 +200,12 @@ export function cliStartService(
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
       ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
+      ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
+      ...(seams.keyCheckFetch ? { keyCheckFetch: seams.keyCheckFetch } : {}),
+      ...(seams.lookupGet ? { lookupGet: seams.lookupGet } : {}),
+      ...(seams.talkVoice ? { talkVoice: seams.talkVoice } : {}),
+      ...(seams.talkGoogle ? { talkGoogle: seams.talkGoogle } : {}),
+      ...(opts?.restartForUpdate ? { restartForUpdate: opts.restartForUpdate } : {}),
     });
   };
 }

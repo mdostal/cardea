@@ -191,7 +191,7 @@ it('follows the receptionist into a breakout room and back, one conversation per
     await settle();
     await m.pass(2000);
     const opening = m.spoken[0];
-    expect(opening).toMatch(/AI assistant/);
+    expect(opening).toMatch(/Hello, this is /);
     expect(m.rig.fake.conversations[0]?.turns.map((turn) => turn.parts)).toEqual([
       [{ type: 'text', text: 'Is anyone from the studio here?', origin: 'party' }],
     ]);

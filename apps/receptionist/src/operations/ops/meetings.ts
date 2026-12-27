@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
 import { guestConfirmation, guestKey } from '../../meetings/admission.js';
+import { confirmation } from '../../meetings/call-tools.js';
 import { joinFixOf } from '../../meetings/join-fixes.js';
 import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
@@ -29,6 +30,8 @@ import type {
 import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
+import { intakeNameField } from './intake-name.js';
+import { adapterName, byName } from './plain-words.js';
 import { limitField, recordIdField } from './records.js';
 
 /** Who makes the change; the registry let it through only once its confirmation was given. */
@@ -266,7 +269,12 @@ const wayInField = z
     (text) => readHandJoin(text) !== undefined,
     'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +14155550100,,0000000000#',
   );
-const joinInput = z.strictObject({ slug: slugField, way_in: wayInField });
+const joinInput = z.strictObject({
+  slug: slugField,
+  way_in: wayInField,
+  /** Holds the setup interview of this name there, in place of a call (S16-09). */
+  intake: intakeNameField.optional(),
+});
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
@@ -285,10 +293,14 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in }) {
+  async handler(ctx, { slug, way_in, intake }) {
     await assertMcpMayJoin(ctx, slug);
     // The field's own check found one.
-    const wanted = { text: way_in, way: readHandJoin(way_in) as HandWay };
+    const wanted = {
+      text: way_in,
+      way: readHandJoin(way_in) as HandWay,
+      ...(intake === undefined ? {} : { intake }),
+    };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },
 };
@@ -323,6 +335,48 @@ export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionO
   },
   async handler(ctx, { slug, ...decision }) {
     return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision, changedBy(ctx)));
+  },
+};
+
+const toolInput = z.strictObject({
+  ...oneInput.shape,
+  action: z.enum(['end_for_all', 'remove_recorders', 'remove_person', 'disruption', 'overstay']),
+  person: z.string().trim().min(1).max(120).optional(),
+});
+const toolOutput = z.strictObject({ result: z.enum(['removed', 'warned', 'ended', 'cleared']) });
+export const meetingsToolOperation: Operation<typeof toolInput, typeof toolOutput> = {
+  name: 'meetings.tool',
+  description:
+    'Use a host control or report disruption or overstay for a warning, then removal on repetition. Display names do not prove identity.',
+  input: toolInput,
+  output: toolOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: { required: () => true, describe: (input) => confirmation(input.slug, input), scriptable: true },
+  async handler(ctx, { slug, ...input }) {
+    const result = await meetingsOf(ctx).tool?.(ctx.home, slug, input, changedBy(ctx));
+    if (!result || result === 'unavailable')
+      throw new RefusedOperationError(
+        'Host control unavailable. Check the meeting, permission and exact participant name.',
+      );
+    return { result };
+  },
+};
+export const meetingsHereOperation: Operation<typeof oneInput, typeof actionOutput> = {
+  name: 'meetings.here',
+  description: 'Tell a running cover meeting you are here and keep taking notes.',
+  input: oneInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id }) {
+    const result = await meetingsOf(ctx).here?.(ctx.home, slug, id, changedBy(ctx));
+    if (!result) throw new RefusedOperationError('The running service is required.');
+    return acted(result);
   },
 };
 
@@ -365,6 +419,9 @@ const addInput = z.strictObject({
   settings: adapterSettingsField.optional(),
 });
 
+const joinerText = ({ slug, adapter, settings }: z.infer<typeof addInput>): string =>
+  `Let ${slug} join meetings${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which means what is said in them is heard here. How: ${adapterName(adapter)}. What it needs, you start or type next.`;
+
 /** Adds one way to join meetings by their link. */
 export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof joinerOutput> = {
   name: 'meetings.joiners.add',
@@ -377,10 +434,10 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(joinerText),
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter, settings }) =>
-      `Let ${slug} join meetings through ${adapter}${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+    describe: joinerText,
     scriptable: false,
   },
   terminalSecrets: ({ adapter, settings }, services) =>
@@ -422,6 +479,9 @@ export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> 
   mutates: false,
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
 };
+const signInText = ({ slug }: z.infer<typeof accountInput>): string =>
+  `Sign ${slug} in to its Google account for meetings, with the password stored for it.`;
+
 export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
   name: 'meetings.joiners.sign_in',
   description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
@@ -432,9 +492,10 @@ export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> 
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: byName(signInText),
   confirm: {
     required: () => true,
-    describe: ({ slug }) => `Use the bound Google credential to sign in the hidden profile for ${slug}.`,
+    describe: signInText,
     scriptable: false,
   },
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
@@ -469,6 +530,8 @@ export const MEETINGS_OPERATIONS = [
   meetingsDeclineOperation,
   meetingsJoinOperation,
   meetingsAdmitOperation,
+  meetingsToolOperation,
+  meetingsHereOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,

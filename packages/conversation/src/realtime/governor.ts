@@ -122,7 +122,14 @@ export function createRealtimeGovernor(
   const counter = createLimitCounter(limits);
   const lines = Object.freeze({ ...cfg.scriptedLines });
   const allowed = new Set(cfg.allowedTargets.map((target) => target.id));
-  const matcher = createOutputMatcher({ ...cfg.guard, lines: { refusal: lines.refusal } });
+  // Live can skip look_up entirely. Only grant exceptions for entries returned on this turn.
+  let publicTexts: readonly string[] = [];
+  const matcher = createOutputMatcher({
+    ...cfg.guard,
+    sayable: () => publicTexts,
+    partySaid: () => history.filter((line) => line.role === 'party').map((line) => line.text),
+    lines: { refusal: lines.refusal },
+  });
   const session = new AbortController();
 
   const startedAt = cfg.clock.now();
@@ -245,6 +252,7 @@ export function createRealtimeGovernor(
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    publicTexts = [];
     callsThisTurn = 0;
     callsSeen.clear();
     const said = turn.parts
@@ -483,6 +491,7 @@ export function createRealtimeGovernor(
   };
 
   /** A forward or select the gate turned down: ask first when the application has a question, else say so. */
+  let askedBeforeMessage = false;
   const turnedDown = (): RealtimeFunctionResult => {
     const ask = cfg.askBeforeForward?.(state());
     if (ask !== undefined) {
@@ -563,7 +572,23 @@ export function createRealtimeGovernor(
         const parsed = REALTIME_ARGUMENTS.take_message.safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const message = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
-        return decided(gated({ type: 'take_message', message }));
+        const passed = gated({ type: 'take_message', message });
+        if (passed?.type === 'take_message' && !askedBeforeMessage && cfg.askBeforeMessage) {
+          // As in the turn loop: the application may ask one thing before a message ends the call, once.
+          askedBeforeMessage = true;
+          let ask: string | undefined;
+          try {
+            ask = cfg.askBeforeMessage(state(), passed.message, latestWords);
+          } catch {
+            ask = undefined;
+          }
+          if (ask !== undefined) {
+            cfg.onSignal?.('ask_again');
+            noteSaid(ask);
+            return result('ask_first', { line: ask });
+          }
+        }
+        return decided(passed);
       }
       case 'end': {
         const parsed = REALTIME_ARGUMENTS.end.safeParse(args);
@@ -599,6 +624,7 @@ export function createRealtimeGovernor(
       modality: 'text',
       parts: Object.freeze([Object.freeze({ type: 'text', text: latestWords, origin: 'party' })]),
     });
+    const lookupTurn = turns;
     let given: unknown;
     try {
       given = await cfg.context(turn);
@@ -613,6 +639,11 @@ export function createRealtimeGovernor(
       if (part.text.length > left) continue;
       left -= part.text.length;
       kept.push(memoryPart(part.text));
+    }
+    if (lookupTurn === turns && cfg.guard.sayable) {
+      publicTexts = cfg.guard
+        .sayable()
+        .filter((text) => kept.some((part) => part.type === 'text' && part.text.includes(text)));
     }
     return Object.freeze(kept);
   };

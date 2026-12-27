@@ -25,10 +25,10 @@ export interface MeetingNames {
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
-export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, the AI assistant for {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name} with {answers_for}.';
 
 /** The default line of a receptionist that has no name but the company's: the company is said once (PANT-3285). */
-const NAMELESS_OPENING_LINE = 'Hello, this is the AI assistant for {answers_for}.';
+const NAMELESS_OPENING_LINE = 'Hello, this is the assistant for {answers_for}.';
 
 /** The longest meeting title, in words, that the short opening asks about (PANT-3285). */
 const TITLE_ASKED_WORDS = 4;
@@ -49,7 +49,8 @@ export function renderOpeningLine(template: string, names: MeetingNames): string
 export const MEETING_AUDIO_LINE =
   'The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop.';
 
-function keptLine({ notes, audio }: Kept): string {
+/** The recording notice: what is kept, and how to stop it. Said as it is after any opening, a cover one too. */
+export function meetingRecordingNotice({ notes, audio }: Kept): string {
   if (audio) {
     return MEETING_AUDIO_LINE;
   }
@@ -66,12 +67,12 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
     names.openingLine !== undefined
       ? renderOpeningLine(names.openingLine, names)
       : renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names);
-  return `${intro} ${keptLine(kept)}`;
+  return `${intro} ${meetingRecordingNotice(kept)}`;
 }
 
 /**
  * What follows the announcement. With `asks`, it opens the conversation; without, it says how to speak to it.
- * Taking part or hosting, that is one short question (PANT-3285): the announcement already said what it is and
+ * Taking part or hosting, that is one short question (PANT-3285): the announcement already said who it is and
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
 export function meetingPurposeLine(
@@ -83,7 +84,8 @@ export function meetingPurposeLine(
   if (stance !== 'screen') {
     const short = title !== undefined && title.split(' ').length <= TITLE_ASKED_WORDS;
     const ask = short ? `How can I help with ${title}?` : 'How can I help?';
-    const call = sameName(receptionistName, answersFor) ? 'AI assistant' : receptionistName;
+    // Without a name of its own it is called by what it is, so that the company is not said twice.
+    const call = sameName(receptionistName, answersFor) ? '"hey assistant"' : receptionistName;
     // The operator's own opening line says what they want said: the purpose is not read out after it, and a line
     // that already asks something is not followed by a second question.
     if (openingLine !== undefined && asks && openingLine.includes('?')) return '';
@@ -141,6 +143,29 @@ export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
 /** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
 export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
 
+/**
+ * The answer to a goodbye (PANT-3314): a short thanks and goodbye, by name where one was given. It promises
+ * nothing and says nothing of what happens next.
+ */
+export function meetingGoodbyeLine(name?: string): string {
+  return name === undefined ? 'Thank you for your time. Goodbye.' : `Thank you for your time, ${name}. Goodbye.`;
+}
+
+/** Said once when what was heard twice in a row could not have been words (PANT-3314). */
+export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
+
+/**
+ * Said once to somebody who speaks a language it does not (PANT-3314): which languages it speaks, and the offer
+ * of a message it makes to everyone. `languages` are names as people say them ("English").
+ */
+export function meetingLanguagesLine(languages: readonly string[], answersFor: string): string {
+  const spoken =
+    languages.length <= 1
+      ? (languages[0] ?? 'English')
+      : `${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}`;
+  return `Sorry, I only speak ${spoken}. I can take a message for ${answersFor}.`;
+}
+
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
 export function meetingNameReadBack(name: string): string {
   return `Did I get that right: ${name}?`;
@@ -149,6 +174,28 @@ export function meetingNameReadBack(name: string): string {
 /** Said where the operator joins by themselves: they were asked, and the meeting waits. */
 export function meetingOperatorAskedLine(answersFor: string): string {
   return `I have asked ${answersFor} to join this meeting. Please wait a moment.`;
+}
+
+/**
+ * Said once after the opening line and posted in the chat when the seat takes room pictures (s20-guest-allow,
+ * decision 4): a fixed, reviewed sentence, never written by a model.
+ */
+export function roomPictureAskLine(answersFor: string): string {
+  return `${answersFor} sees only the video of people who allow it. To allow yours, say or type "show my video". To stop, say or type "stop showing me".`;
+}
+
+/** The longest name a confirmation repeats. */
+const ROOM_NAME_MAX = 60;
+
+/**
+ * Confirms that a person allowed their own video, aloud when they said it and in the chat. `name` is the name
+ * the meeting showed: untrusted, cut short and stripped of control characters, said as a name and nothing else.
+ */
+export function roomPictureAllowedLine(name: string, answersFor: string): string {
+  const shown = Array.from(name.replace(/[\p{C}"]/gu, '').trim())
+    .slice(0, ROOM_NAME_MAX)
+    .join('');
+  return `${shown ? `${shown}, your` : 'Your'} video is now shown to ${answersFor}. Say or type "stop showing me" at any time to stop.`;
 }
 
 /** Said when the operator could not be reached: the meeting can still leave a message. */
@@ -165,11 +212,8 @@ export function meetingCannotHearLine(answersFor: string): string {
 }
 
 /** Said before leaving, where the receptionist can still speak. */
-export function meetingLeavingLine(receptionistName: string, customOpeningLine = false): string {
-  return customOpeningLine
-    ? `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`
-    : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
-}
+export const meetingLeavingLine = (receptionistName: string): string =>
+  `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`;
 
 /** The recap when the model has none. */
 export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the team.';
@@ -177,19 +221,25 @@ export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the
 /** Said after the recap, before it ends the meeting for everybody (D104). */
 export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now, unless there is something else.';
 
+/**
+ * Said instead, hosting, when the model ends the call while others are still there besides whoever said goodbye: it
+ * ends the call for everybody only when one of them agrees (PANT-3323).
+ */
+export const MEETING_END_FOR_ALL_QUESTION = 'Shall I end the call for everyone?';
+
 /** Its last words when somebody answers that. */
 export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
 
+/** Said when somebody says "wait" or "hold on" while it says goodbye (PANT-3307). */
+export const MEETING_STILL_HERE_LINE = "I'm still here. Go ahead.";
+
 /** Said when the operator takes the conversation over, and when they hand it back. */
-export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {
+export function meetingTakeoverLines({ receptionistName, answersFor }: MeetingNames): {
   taken: string;
   released: string;
 } {
   return {
     taken: `A person from ${answersFor} is speaking through me now.`,
-    released:
-      openingLine !== undefined
-        ? `This is ${receptionistName} again.`
-        : `This is ${receptionistName}, the AI assistant, again.`,
+    released: `This is ${receptionistName} again.`,
   };
 }

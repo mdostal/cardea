@@ -4,13 +4,15 @@
 // reader and scoped level search can supply entries here.
 //
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
-// block. With one of them off no knowledge is added, whatever the rules text says.
+// block. With one of them off no knowledge is added, whatever the rules text says. The one exception is
+// a practice conversation on the operator's own Talk page (PANT-3461): nobody outside can reach it, so it
+// answers as it will once a person switched answering on, which turns on all three (PANT-3553).
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
 import { byRelevance } from '../knowledge/relevance.js';
-import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
+import { ANSWERS_BLOCK, type AnswerRules, answerRulesOf, DEFAULT_ANSWER_RULES, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
 export const QUERY_MAX_CHARS = 300;
@@ -38,19 +40,42 @@ export interface AnswersAtStart {
   neverSay: readonly string[];
 }
 
-export interface AnswersProvider {
-  atStart(): Promise<AnswersAtStart>;
-  /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
-  context(turn: Turn, protect?: (text: string) => void): Promise<readonly ContentPart[]>;
+/** How one conversation is held. */
+export interface AnswersMode {
+  /** The signed-in operator plays the caller: answer as if answering were on. Never set for a caller. */
+  practice?: boolean;
+  /** Told each public entry the turn is given, so that the guard lets a reply repeat it (never a level's entry). */
+  release?: (text: string) => void;
 }
 
-/** The block, when all three switches are on and it names a kind. */
-function activeRules(settings: AnswerSettings): AnswerRules | undefined {
-  if (settings.level !== 'responding') return undefined;
+export interface AnswersProvider {
+  atStart(mode?: AnswersMode): Promise<AnswersAtStart>;
+  /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
+  context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+  /**
+   * Everything the receptionist may read about the operator, best match for the turn first, for the deep
+   * thinker behind the front model (PANT-3537). The same switches, levels and protection as `context`; it is
+   * only more of it, and it never goes to the front model.
+   */
+  everything?(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+}
+
+/** The most knowledge the deep thinker reads at once. */
+export const EVERYTHING_MAX_CHARS = 16_000;
+
+/** The block, when all three switches are on (or this is practice) and it names a kind. */
+function activeRules(settings: AnswerSettings, { practice = false }: AnswersMode = {}): AnswerRules | undefined {
   const { response_rules: rules } = settings;
   if (typeof rules !== 'object' || rules === null) return undefined;
-  if ((rules as Record<string, unknown>).may_respond !== true) return undefined;
   const answers = answerRulesOf(rules);
+  if (practice) {
+    // A block that names no kind was left off by setup; one this build cannot read answers nothing.
+    if (answers === undefined && Object.hasOwn(rules, ANSWERS_BLOCK)) return undefined;
+    return answers !== undefined && answers.sources.length > 0
+      ? answers
+      : { ...DEFAULT_ANSWER_RULES, ...answers, sources: DEFAULT_ANSWER_RULES.sources };
+  }
+  if (settings.level !== 'responding' || (rules as Record<string, unknown>).may_respond !== true) return undefined;
   return answers === undefined || answers.sources.length === 0 ? undefined : answers;
 }
 
@@ -112,10 +137,40 @@ export function searchWords(turn: Turn): string {
 }
 
 /** One entry as the model sees it: data, in a `memory` part the rules text names. */
+const ENTRY_PREFIX = 'knowledge entry: ';
 export const knowledgeText = (entry: Pick<PublicEntry, 'title' | 'body'>): string =>
-  `knowledge entry: ${entry.title}\n${entry.body}`;
+  `${ENTRY_PREFIX}${entry.title}\n${entry.body}`;
 
 export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
+  /** Entries as parts, within a number of entries and characters; a confidential one is protected first. */
+  const partsOf = (
+    entries: readonly AnswerEntry[],
+    open: readonly PublicEntry[],
+    rules: AnswerRules,
+    most: { entries: number; chars: number },
+    protect?: (text: string) => void,
+    release?: (text: string) => void,
+  ): ContentPart[] => {
+    const parts: ContentPart[] = [];
+    let left = most.chars;
+    for (const entry of entries) {
+      if (parts.length >= most.entries || left <= 0) break;
+      if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
+      const text = knowledgeText(entry).slice(0, left);
+      if (entry.confidential) {
+        if (!protect) continue;
+        protect(entry.title);
+        const body = text.split('\n').slice(1).join('\n');
+        if (body) protect(body);
+      } else if (open.includes(entry)) {
+        const supplied = text.slice(ENTRY_PREFIX.length);
+        if (supplied) release?.(supplied);
+      }
+      left -= text.length;
+      parts.push(memoryPart(text));
+    }
+    return parts;
+  };
   const stored = async (): Promise<AnswerSettings> => {
     try {
       return await deps.settings();
@@ -124,45 +179,39 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
     }
   };
   return Object.freeze({
-    async atStart() {
+    async atStart(mode?: AnswersMode) {
       // Read without the catch above: a conversation whose never-say list cannot be read does not start.
       const settings = await deps.settings();
-      const active = activeRules(settings);
+      const active = activeRules(settings, mode);
       return Object.freeze({
         ...(active === undefined ? {} : { answering: Object.freeze({ whenUnknown: active.when_unknown }) }),
         neverSay: Object.freeze([...(answerRulesOf(settings.response_rules)?.never_say ?? [])]),
       });
     },
-    async context(turn: Turn, protect?: (text: string) => void) {
-      const rules = activeRules(await stored());
+    async context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
+      const rules = activeRules(await stored(), mode);
       if (rules === undefined) return [];
       const overview = asksForOverview(turn);
       const words = searchWords(turn);
       if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
       // entries that answer the question (PANT-2678).
+      const open: readonly PublicEntry[] = overview
+        ? await deps.publicKnowledge.list()
+        : await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
       const found: readonly AnswerEntry[] = overview
-        ? overviewOrder(await deps.publicKnowledge.list())
-        : byRelevance(words, [
-            ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
-            ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
-          ]);
-      const parts: ContentPart[] = [];
-      let left = ANSWERS_MAX_CHARS;
-      for (const entry of found) {
-        if (parts.length >= rules.max_entries_per_turn || left <= 0) break;
-        if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
-        const text = knowledgeText(entry).slice(0, left);
-        if (entry.confidential) {
-          if (!protect) continue;
-          protect(entry.title);
-          const body = text.split('\n').slice(1).join('\n');
-          if (body) protect(body);
-        }
-        left -= text.length;
-        parts.push(memoryPart(text));
-      }
-      return parts;
+        ? overviewOrder(open)
+        : byRelevance(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
+      const most = { entries: rules.max_entries_per_turn, chars: ANSWERS_MAX_CHARS };
+      return partsOf(found, open, rules, most, protect, mode?.release);
+    },
+    async everything(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
+      const rules = activeRules(await stored(), mode);
+      if (rules === undefined) return [];
+      const open = await deps.publicKnowledge.list();
+      const all: readonly AnswerEntry[] = [...open, ...((await deps.levelSearch?.(undefined, turn.contact)) ?? [])];
+      const most = { entries: Number.POSITIVE_INFINITY, chars: EVERYTHING_MAX_CHARS };
+      return partsOf(byRelevance(searchWords(turn), all), open, rules, most, protect, mode?.release);
     },
   });
 }

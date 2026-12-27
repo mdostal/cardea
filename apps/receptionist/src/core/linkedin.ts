@@ -14,16 +14,18 @@ import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { deriveContactId } from '../contracts/contact.js';
 import type { SellersConfig } from '../contracts/index.js';
+import { activeDeskConnection, DeskHoldError } from '../desk/intake.js';
 import { noteInbound } from '../dispatch/service.js';
 import { RefusedOperationError } from '../operations/registry.js';
-import { getHeldReply, holdReply } from '../replies/store.js';
+import { dropHeldReply, getHeldReply, holdReply } from '../replies/store.js';
 import { newSellerTurnState } from '../screening/seller-turn.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { getThreadOwner } from '../threads/owners.js';
 import { recordInbound } from '../triage/inbound.js';
-import { threadQuarantined } from '../triage/quarantine.js';
+import { quarantineMessage, threadQuarantined } from '../triage/quarantine.js';
 import { decideTriage, recordTriage } from '../triage/service.js';
 import { createTriage } from '../triage/triage.js';
 import type { LiveSide } from './live-side.js';
@@ -62,7 +64,12 @@ export function linkedinService(
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
   live?: LiveSide,
 ) {
-  async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage) {
+  // `desk` is set when the install desk hands this receptionist an item (S13.17): the reply is filed under
+  // the item's reference, an existing one is returned as is, and a refusal the operator must look at is a
+  // DeskHoldError so the desk holds the item instead of retrying it.
+  async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage, desk?: { ref: string }) {
+    const refuse = (message: string) =>
+      desk === undefined ? new RefusedOperationError(message) : new DeskHoldError('destination_refused');
     const sender = party(input);
     if (!sender) throw new RefusedOperationError('Expected a LinkedIn profile address.');
     const { kind, profile } = sender;
@@ -73,8 +80,19 @@ export function linkedinService(
       if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
         throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
       }
+      // Once the install desk owns LinkedIn, a receptionist's own LinkedIn intake is a second registration.
+      if (desk === undefined && kind === 'linkedin' && (await activeDeskConnection(home)) !== undefined)
+        throw new RefusedOperationError('This install routes LinkedIn through the desk: use cardea desk paste.');
       const file = await openReceptionistFile(home, slug);
       try {
+        if (desk !== undefined) {
+          const existing = await file.store.get<{ id: string }>(
+            'SELECT id FROM held_replies WHERE channel_id = ? AND in_reply_to IN (?, ?)',
+            [channelId, desk.ref, `pitch:${desk.ref}`],
+          );
+          const reply = existing && (await getHeldReply(file.store, existing.id));
+          if (reply) return reply;
+        }
         if ('signature' in input) {
           const key = await runtime.access.secretsFor(slug, bridge).get(SIGNING_KEY);
           const receipt = key && signedReceipt(slug, input, key.reveal());
@@ -119,15 +137,15 @@ export function linkedinService(
           const decision = await decideTriage({ store: file.store, triage }, inbound);
           if (decision.route === 'quarantine_scam') {
             await recordTriage({ store: file.store }, inbound, decision);
-            throw new RefusedOperationError('Message quarantined. See Inbox.');
+            throw refuse('Message quarantined. See Inbox.');
           }
           const check = outreachGuard(runtime, slug, file.store, channelId);
           const guard = async () => {
             const owner = await getThreadOwner(file.store, channelId, threadId);
             if ((owner && owner.owner !== 'cardea') || (await threadQuarantined(file.store, channelId, threadId)))
-              throw new RefusedOperationError('Thread taken over or quarantined.');
+              throw refuse('Thread taken over or quarantined.');
             if (kind === 'linkedin' && (await check(profile, threadId)))
-              throw new RefusedOperationError('Outreach check stopped this reply. See Waiting replies.');
+              throw refuse('Outreach check stopped this reply. See Waiting replies.');
           };
           await guard();
           const count = await file.store.get<{ n: number }>(
@@ -135,7 +153,7 @@ export function linkedinService(
             [channelId, threadId],
           );
           state.kept = count?.n ?? 0;
-          const draft = await draftMessage(opened.host, opened.salt, input);
+          const draft = await draftMessage(opened.host, opened.salt, input, desk?.ref);
           await guard();
 
           const result = await holdReply(file.store, {
@@ -159,7 +177,7 @@ export function linkedinService(
         await file.close();
       }
     } catch (error) {
-      if (error instanceof RefusedOperationError) throw error;
+      if (error instanceof RefusedOperationError || error instanceof DeskHoldError) throw error;
       throw new RefusedOperationError(
         'Could not draft a direct reply. Check model and recording setup with cardea doctor.',
       );
@@ -173,6 +191,69 @@ export function linkedinService(
     },
     intake(home: HomePath, slug: Slug, input: SignedMessage) {
       return draft(home, slug, input);
+    },
+    /** The install desk's hand-off of one LinkedIn item to this receptionist; idempotent by `ref`. */
+    deliver(home: HomePath, slug: Slug, { profile, name, text }: Paste, ref: string) {
+      return draft(home, slug, { source: 'linkedin', sender: profile, name, text }, { ref });
+    },
+    /**
+     * A screener's fixed-text draft for the desk (S13.18): no model, no tools, held for manual sending in the
+     * screener's own file under the item's reference. Idempotent by `ref`; a quarantined thread gets none.
+     */
+    async fixed(home: HomePath, slug: Slug, { profile }: Paste, ref: string, text: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const existing = await file.store.get<{ id: string }>(
+          'SELECT id FROM held_replies WHERE channel_id = ? AND in_reply_to = ?',
+          [LINKEDIN, ref],
+        );
+        if (existing) return existing.id;
+        const { expireDays } = await readPolicy(file.store);
+        const contactId = deriveContactId(await ensureContactSalt(file.store), 'linkedin', profile);
+        const result = await holdReply(file.store, {
+          sessionId: `desk:${ref}`,
+          channelId: LINKEDIN,
+          threadId: contactId,
+          inReplyTo: ref,
+          contactId,
+          draftText: text,
+          expireDays,
+        });
+        if (!result.ok) throw new DeskHoldError('destination_refused');
+        return result.reply.id;
+      } finally {
+        await file.close();
+      }
+    },
+    /** Drops a screener draft that may no longer be sent; one already sent or dropped stays as it is. */
+    async revoke(home: HomePath, slug: Slug, replyId: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        await dropHeldReply(file.store, replyId, { reason: 'desk_handed_off' });
+      } finally {
+        await file.close();
+      }
+    },
+    /** Quarantines a confirmed scam in the screener's file and reports it; its held drafts are dropped. */
+    async quarantine(home: HomePath, slug: Slug, { profile, name, text }: Paste, ref: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const contactId = deriveContactId(await ensureContactSalt(file.store), 'linkedin', profile);
+        await quarantineMessage(
+          file.store,
+          {
+            channel: { id: LINKEDIN, kind: 'message' },
+            thread: contactId,
+            messageId: ref,
+            from: { address: profile, displayName: name },
+            body: text,
+            receivedAt: new Date().toISOString(),
+          },
+          { signals: [], notes: ['impersonation_confirmed'] },
+        );
+      } finally {
+        await file.close();
+      }
     },
     async configure(home: HomePath, slug: Slug, key: Secret | undefined, disable: boolean) {
       const runtime = mechanism.open(home);

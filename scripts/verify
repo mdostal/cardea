@@ -105,6 +105,9 @@ npm run acceptance:new-operator
 step acceptance-callers
 npm run acceptance:callers
 
+step acceptance-agent
+npm run acceptance:agent
+
 step acceptance-inbound
 npm run acceptance:inbound
 
@@ -117,6 +120,8 @@ if (( missing )); then
 else
   check ui:e2e:service required npm run ui:e2e:service -w @cardea/operator-ui
 fi
+# The phone path (S12.13, S12.14) skips itself, with the reason, without a browser, python3 or openssl.
+check ui:e2e:phone required npm run ui:e2e:phone -w @cardea/operator-ui
 
 container=optional
 if [[ ${CARDEA_REQUIRE_CONTAINER:-0} == 1 ]]; then container=required; fi

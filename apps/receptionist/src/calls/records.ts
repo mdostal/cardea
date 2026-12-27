@@ -2,13 +2,17 @@
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
 import type { ContactRef } from '@cardea/conversation';
+import type { NumberCheck } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { FindingUse } from '../meetings/findings.js';
+import type { StoredScreenNote } from '../screen/notes.js';
 import type { CallScore } from './judge.js';
-import type { CallUsage } from './usage.js';
+import type { JudgeArea } from './judge-facts.js';
+import type { UsagePage, UsageQuery } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -44,6 +48,8 @@ export interface StoredCall {
   audioRecordingId: string | null;
   /** The ids of further recordings of the call, when the operator stopped and started it again. */
   moreAudioRecordingIds: readonly string[];
+  /** How long after the call started the first audio recording began, in ms; null without audio or for an older call. */
+  audioLeadMs: number | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;
@@ -53,6 +59,25 @@ export interface StoredCall {
   leaveReason: LeaveReason | null;
   /** How sure the receptionist was of who called, as the channel (or the operator at the terminal) said. */
   callerAssurance: ContactRef['assurance'];
+  /** What the phone network said about the calling number (PANT-3622); null off the phone or for an older call. */
+  numberCheck?: NumberCheck | null;
+  /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
+  listedName?: string | null;
+  /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
+  callerName?: string | null;
+  /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */
+  messageSummary?: string | null;
+}
+
+/** One person a receptionist has talked to (PANT-3425). Every text is what the person gave: untrusted. */
+export interface StoredPerson {
+  contactId: string;
+  /** Newest first, each once. One device or number can be several people. */
+  names: readonly string[];
+  phone: string | null;
+  email: string | null;
+  lastAt: string;
+  conversations: number;
 }
 
 /** How a conversation reached the receptionist. */
@@ -106,12 +131,17 @@ export type CallReviewRating = (typeof CALL_REVIEW_RATINGS)[number];
 export const CALL_REVIEW_TAGS = ['pitch', 'booking', 'memory', 'tone'] as const;
 export type CallReviewTag = (typeof CALL_REVIEW_TAGS)[number];
 
+/** A person's own score per scorecard area of a reviewed call, each a whole number from 0 to 100 (s23-candidates). */
+export type CallReviewAreas = Readonly<Partial<Record<JudgeArea, number>>>;
+
 /** One operator review attached to a finished call or meeting. */
 export interface StoredCallReview {
   callId: string;
   rating: CallReviewRating;
   note: string;
   tags: readonly CallReviewTag[];
+  /** Empty when the person scored no area. */
+  areas: CallReviewAreas;
   reviewedAt: string;
   updatedAt: string;
 }
@@ -126,6 +156,7 @@ export interface StoredCallScore {
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
+  companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;
   /** Sets `read_at` once and writes the `message_read` audit row in the same transaction; undefined when no such message. */
@@ -134,19 +165,38 @@ export interface CallRecordsAccess {
     at: string,
     audit: { actor: AuditActor },
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
+  firstPhoneId(): Promise<string | null>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
+  /** The people behind the calls, messages and booking requests, newest first (PANT-3425). */
+  listPeople?(opts: { limit: number; offset: number; search?: string }): Promise<{
+    people: StoredPerson[];
+    total: number;
+  }>;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;
+  /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
+  ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
+  /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
+  research?(id: string): Promise<FindingUse[]>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
-  /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */
-  listUsage?(opts: { limit: number }): Promise<CallUsage[]>;
-  /** Stores or updates the operator review for a finished call; undefined when no such call exists. */
+  /** Finished calls and meetings with their usage facts, newest first, paged (PANT-2889, PANT-3635). */
+  listUsage?(opts: UsageQuery): Promise<UsagePage>;
+  /**
+   * Stores or updates the operator review for a finished call; undefined when no such call exists. `areas` replaces
+   * the scores per area when given (empty clears them) and keeps them when left out.
+   */
   reviewCall(
     callId: string,
-    review: { rating: CallReviewRating; note: string; tags: readonly CallReviewTag[]; at: string },
+    review: {
+      rating: CallReviewRating;
+      note: string;
+      tags: readonly CallReviewTag[];
+      areas?: CallReviewAreas;
+      at: string;
+    },
   ): Promise<StoredCallReview | undefined>;
   /** Returns the review for one call, or undefined when the call has not been reviewed. */
   getReview(callId: string): Promise<StoredCallReview | undefined>;

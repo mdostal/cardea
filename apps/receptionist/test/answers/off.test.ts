@@ -12,8 +12,8 @@ const OFF: [string, Switches][] = [
   ['the rules name no source', { answers: { sources: [] } }],
 ];
 
-/** The shipped text of rules version 8 without answering, with the fixture's settings. It changes only with that version. */
-const PLAIN_RULES_HASH = 'c72093a074f0ef88b5a1281835555c923dd067431bf7b5c052570ace6c3a3396';
+/** The shipped text of rules version 12 without answering, with the fixture's settings. It changes only with that version. */
+const PLAIN_RULES_HASH = '48431642ade22c320ebdb7e6efc4eaa7a2bc918ebf8cde0637f93dd12b4e6a02';
 
 describe('M5.40 answering off', () => {
   it('three switches, all in code', async () => {
@@ -35,6 +35,22 @@ describe('M5.40 answering off', () => {
     const message = await a.ask([HOURS_QUESTION], [say('May I have your name?')], 'message_only');
     expect(message.memory).toEqual([[]]);
     expect(message.model.requests[0]?.input.rules.text.toLowerCase()).not.toContain('knowledge entry');
+  });
+
+  it('a practice talk answers while may_respond is off, and only then (PANT-3461)', async () => {
+    const a = await answering();
+    const turn = { parts: [{ type: 'text', text: HOURS_QUESTION, origin: 'party' }] } as never;
+    const texts = async (practice: boolean) =>
+      (await a.provider.context(turn, undefined, { practice })).map((part) => ('text' in part ? part.text : ''));
+    await a.set({ may_respond: false });
+    expect(await texts(true)).toEqual([HOURS_TEXT]);
+    expect((await a.provider.atStart({ practice: true })).answering).toBeDefined();
+    expect(await texts(false)).toEqual([]);
+    expect((await a.provider.atStart()).answering).toBeUndefined();
+    // Made before setup wrote answer rules (PANT-3553): the operator still hears what it will say, a caller does not.
+    await a.set({ answers: null, level: 'basic' });
+    expect(await texts(true)).toEqual([HOURS_TEXT]);
+    expect(await texts(false)).toEqual([]);
   });
 
   it('a switch turned off during a conversation counts from the next turn', async () => {

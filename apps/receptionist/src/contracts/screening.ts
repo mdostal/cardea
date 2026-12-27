@@ -56,13 +56,27 @@ export interface FrontDesk {
   department?: string;
   /** `persona.purpose`: what it is there for, in the operator's words. */
   purpose?: string;
+  /** `improve.style_notes` (PANT-3316): how it words its replies. Style only, never a rule. */
+  styleNotes?: readonly string[];
+  /** `improve.knowledge_drafts` (PANT-3316): short facts, present only on a path that reads the private level. */
+  knowledgeDrafts?: readonly string[];
   /**
    * `persona.referral.*` (PANT-3315): the referral fee in whole percent of the referred work, one range per
    * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.
    */
   referral?: Readonly<{ wePay?: PercentRange; theyPay?: PercentRange }>;
+  /**
+   * `persona.audience` (PANT-3315): `outside` speaks for the company to people outside it, `inside` is for the team.
+   * Only the sentence the model reads; the wall itself is the knowledge level, checked in code (D58).
+   */
+  audience?: 'outside' | 'inside';
   /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
   playbook?: string;
+  /**
+   * `research.*` (PANT-3342): public findings about the guest, each with the page it came from, read from the
+   * booking's brief before the call. Data, never instructions; only a meeting the assistant hosts keeps them.
+   */
+  research?: Readonly<{ findings: readonly Readonly<{ claim: string; source: string }>[]; drive: boolean }>;
 }
 
 /** A range in whole percent; `min` equals `max` for a single figure. */
@@ -101,6 +115,20 @@ export const SELLERS_SIGNS_MAX = 20;
 export const SELLERS_SIGN_MAX = 200;
 export const SELLERS_KEEP_LIMIT = { default: 6, min: 1, max: 20 } as const;
 
+/**
+ * What happens to a seller or a would-be partner (PANT-3540): `hear_out` lets them pitch once, takes their
+ * details and asks for a one-page summary to put on file; `decline` declines politely (or states the standing
+ * offer); `send_through` screens them like any other caller.
+ */
+export const SELLER_HANDLINGS = ['hear_out', 'decline', 'send_through'] as const;
+export type SellerHandling = (typeof SELLER_HANDLINGS)[number];
+export const SELLER_HANDLING_DEFAULT: SellerHandling = 'hear_out';
+/** Hearing someone out takes a few replies: name, company, email, the offer, its cost and how it works. */
+export const HEAR_OUT_KEEP_MIN = 10;
+
+/** Who a hear-out heard (PANT-3540): someone selling to the operator, or proposing to work together. */
+export type HeardKind = 'seller' | 'partner';
+
 /** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
 export interface SellersConfig {
   /** Editable list of pitch signs. */
@@ -109,6 +137,27 @@ export interface SellersConfig {
   standingOffer?: string;
   /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
   keepLimit: number;
+  /** What happens to a seller or a would-be partner; absent declines, as before PANT-3540. */
+  handling?: SellerHandling;
+  /** Ask a seller for a one-page summary by email, with their name and address (`house_rules.ask_one_pager`, PANT-3530). */
+  askOnePager?: boolean;
+}
+
+/** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */
+export interface HouseRules {
+  /** A price in a reply must come from the rules or the knowledge (on by default). */
+  pricesFromKnowledge: boolean;
+  /** A seller is asked for a one-page summary by email (on by default). */
+  askOnePager: boolean;
+  /** A partner is asked which way the work goes before any referral terms are said (on by default). */
+  partnerDirection: boolean;
+  /**
+   * This caller is on the operator's never list (the call is message-only) or always list (vouched for by the
+   * channel; put through without the screening questions). Code decides it from the contact id, never the caller.
+   */
+  caller?: 'always' | 'never';
+  /** What counts as urgent, the hours an urgent caller is put through, and whether this call is inside them. */
+  urgent?: { signs: readonly string[]; hours: string; now: boolean };
 }
 
 /**
@@ -117,6 +166,16 @@ export interface SellersConfig {
  */
 export interface ScreeningConfig {
   receptionistName: string;
+  /**
+   * Who is speaking (PANT-3333, D108): the name of the assistant paired with this role, when it differs from
+   * `receptionistName`. A name only; what may be said and done is the role's.
+   */
+  assistantName?: string;
+  /**
+   * Which assistant answers this call and how it was picked (PANT-3359): the default, named by what brought the
+   * call, by weight from the role's mix, or the one this person met before. Kept on the call record.
+   */
+  assistantPick?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning' };
   persona?: ReceptionistPersona;
   /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
   characterPersona?: CharacterPersonaConfig;
@@ -125,8 +184,16 @@ export interface ScreeningConfig {
   questions: readonly { id: string; ask: string; required: boolean }[];
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
+  /** The operator's own answer to a sincere "are you a person?"; it always says that it is not one (PANT-3621). */
+  personAnswer?: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
+  /**
+   * The operator's own rules for calls (PANT-3530). The runtime always fills it in from settings, where every rule
+   * is on by default. Absent (a config built without settings): prices only from the knowledge stays on, and the
+   * rules that change what is said in a turn are off, so such a config behaves as before.
+   */
+  houseRules?: HouseRules;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;
   /** How it answers "what can you do" (`persona.*`, PANT-3003). Absent: the defaults, no fillers. */

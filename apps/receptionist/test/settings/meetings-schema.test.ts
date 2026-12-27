@@ -32,9 +32,7 @@ describe('J3.129 settings: the meetings block', () => {
       const changed = await h.run([...command, mode], { confirm: async () => true });
       expect(changed.err).toBe('');
       expect(changed.code).toBe(0);
-      expect((await h.run(['settings', 'show', 'studio'])).out).toContain(
-        `meetings.hearing                    ${mode}`,
-      );
+      expect((await h.run(['settings', 'show', 'studio'])).out).toMatch(new RegExp(`meetings\\.hearing +${mode}\n`));
     }
   });
 
@@ -194,8 +192,11 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.when_not_ready': 'join',
       'meetings.few_entries_ok': false,
       'meetings.greet_arrivals': true,
+      'meetings.wait_for_people': true,
+      'meetings.room_picture': 'off',
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
+      'meetings.tools': 'default',
       'meetings.stance': 'auto',
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
@@ -217,6 +218,27 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.networking.intro_links': 'none',
       'meetings.networking.intro_post': 'ask',
       'meetings.networking.chat_invites': false,
+      'meetings.cover.mode': 'notes',
+      'meetings.cover.after_minutes': 5,
+      'meetings.cover.operator_names': 'none',
+      'meetings.cover.operator_spoken_name': 'none',
+      'meetings.companion.announcement': 'default',
+      'meetings.companion.not_person_line': 'default',
+      'meetings.companion.room_voice': 'off',
+      'meetings.companion.ask_about': 'own_line',
+      'meetings.companion.sit_in': 'switched_on',
+      'meetings.companion.private_note': 'full_note',
+      'meetings.companion.notes_per_call': 5,
+      'meetings.companion.note_gap_seconds': 90,
+      'meetings.companion.spend_cents': 25,
+      'meetings.companion.room_lines_per_call': 2,
+      'meetings.companion.room_line_gap_minutes': 5,
+      'meetings.companion.room_pause_seconds': 2,
+      'meetings.companion.capture_feed': false,
+      'meetings.companion.phone_calls': false,
+      'meetings.companion.role_max_notes': 'default',
+      'meetings.companion.role_gap_seconds': 'default',
+      'meetings.companion.role_spend_cents': 'default',
     });
   });
 });

@@ -8,9 +8,11 @@
 //
 // A failure here never undoes the receptionist: it is reported with the command that retries it.
 import type { Answers } from '@cardea/conversation';
+import { DIGITALOCEAN } from '../adapters/host/digitalocean.js';
 import { HETZNER } from '../adapters/host/hetzner.js';
 import { IONOS } from '../adapters/host/ionos.js';
 import { OVH, regions } from '../adapters/host/ovh-us.js';
+import { VULTR } from '../adapters/host/vultr.js';
 import { slowModelWarning } from '../adapters/llm/latency.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomePath } from '../home/resolve.js';
@@ -43,13 +45,14 @@ export async function settleWhere(
 ): Promise<string[]> {
   const lines: string[] = [];
   if (wantsRental(answers)) {
-    if (answers['where.provider'] === HETZNER)
+    const provider = answers['where.provider'];
+    if (provider === HETZNER)
       return [
         `Nothing rented yet. Run cardea host quote --provider host.hetzner --json at the terminal, then cardea host rent ${slug} --provider host.hetzner --plan <plan> --region <region> --monthly-usd <amount> --ssh-id <id>`,
       ];
-    if (answers['where.provider'] === IONOS)
+    if (provider === IONOS || provider === VULTR || provider === DIGITALOCEAN)
       return [
-        `Nothing rented yet. Run cardea host quote --provider host.ionos at the terminal, then cardea host rent ${slug} --provider host.ionos --plan <plan> --region <location> --monthly-usd <amount>`,
+        `Nothing rented yet. Run cardea host quote --provider ${provider} at the terminal, then cardea host rent ${slug} --provider ${provider} --plan <plan> --region <${provider === IONOS ? 'location' : 'region'}> --monthly-usd <amount>`,
       ];
     if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
       return ['No matching server provider available. Nothing rented.'];

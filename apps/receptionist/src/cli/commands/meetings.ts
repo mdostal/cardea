@@ -3,6 +3,7 @@
 // which stays in the shell's history and shows in the list of processes.
 import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { meetingsAssistantOperation } from '../../operations/ops/assistants.js';
 import {
   approve,
   editContact,
@@ -18,6 +19,7 @@ import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
+  meetingsHereOperation,
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
   meetingsJoinOperation,
@@ -25,6 +27,7 @@ import {
   meetingsListOperation,
   meetingsOpenOperation,
   meetingsShowOperation,
+  meetingsToolOperation,
 } from '../../operations/ops/meetings.js';
 import {
   meetingsCaptureStartOperation,
@@ -38,6 +41,28 @@ import {
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
 import {
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
+} from '../../operations/ops/meetings-companion.js';
+import {
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplySayOperation,
+  meetingsCompanionRoomLineApproveOperation,
+} from '../../operations/ops/meetings-companion-replies.js';
+import {
+  meetingsCompanionSlackClearOperation,
+  meetingsCompanionSlackSetOperation,
+  meetingsCompanionSlackStatusOperation,
+  meetingsCompanionSlackVerifyOperation,
+} from '../../operations/ops/meetings-companion-slack.js';
+import {
+  meetingsCoverOperation,
+  meetingsCoverReplyOperation,
+  meetingsCoverSayOperation,
+  meetingsCoverStatusOperation,
+} from '../../operations/ops/meetings-cover.js';
+import {
   meetingsFallbackDismissOperation,
   meetingsFallbackReportOperation,
   meetingsFallbackStatusOperation,
@@ -47,6 +72,7 @@ import {
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
+import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
   meetingsTestCallCorrectOperation,
@@ -89,6 +115,11 @@ export function registerCommands(program: Command): void {
         description: 'a text file with the meeting link, or with the number and its digits; asked for without it',
         read: 'text',
       },
+      {
+        flags: '--intake <name>',
+        field: 'intake',
+        description: 'hold a setup interview there: ask what receptionists they want and draft them',
+      },
     ],
     ask: {
       field: 'way_in',
@@ -105,6 +136,20 @@ export function registerCommands(program: Command): void {
       { flags: '--id <id>', field: 'id', description: 'restrict to this running meeting' },
     ],
   });
+  registerOperationCommand(meetings, meetingsToolOperation, {
+    name: 'tool',
+    arguments: [
+      slug,
+      id,
+      {
+        name: 'action',
+        field: 'action',
+        description: 'end_for_all, remove_person, remove_recorders, disruption or overstay',
+      },
+    ],
+    options: [{ flags: '--person <name>', field: 'person', description: 'exact participant display name' }],
+  });
+  registerOperationCommand(meetings, meetingsHereOperation, { name: 'here', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',
     arguments: [slug, id],
@@ -154,6 +199,85 @@ export function registerCommands(program: Command): void {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
   });
+  // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
+  const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');
+  registerOperationCommand(cover, meetingsCoverOperation, {
+    name: 'set',
+    arguments: [slug, id],
+    options: [
+      { flags: '--mode <mode>', field: 'mode', description: "notes, cover, or unset for the role's" },
+      {
+        flags: '--after-minutes <n>',
+        field: 'after_minutes',
+        description: "whole minutes from 1 to 30 it waits for you, or unset for the role's",
+        parse: (value: string) => (value === 'unset' ? value : Number(value)),
+      },
+    ],
+  });
+  registerOperationCommand(cover, meetingsCoverStatusOperation, {
+    name: 'status',
+    arguments: [slug],
+    options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
+  });
+  // Cover for me, ask first (s19-ask-first): answer the ask, or say ahead of time how it goes.
+  registerOperationCommand(cover, meetingsCoverReplyOperation, {
+    name: 'reply',
+    arguments: [slug, id, { name: 'answer', field: 'answer', description: 'start_now, wait_5, notes_only or cancel' }],
+  });
+  registerOperationCommand(cover, meetingsCoverSayOperation, {
+    name: 'say',
+    arguments: [
+      slug,
+      id,
+      { name: 'word', field: 'say', description: 'late (start without asking) or wait (notes only)' },
+    ],
+  });
+  // The internal assistant sitting in (s18-sit-in): a meeting's own switch, or its series'.
+  const companion = meetings
+    .command('companion')
+    .description('Whether the internal assistant stays in a meeting with you, listening only.');
+  registerOperationCommand(companion, meetingsCompanionOperation, {
+    name: 'set',
+    arguments: [
+      slug,
+      id,
+      { name: 'switch', field: 'companion', description: 'on, off, or on with private, voice or chat' },
+    ],
+    options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
+  });
+  registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });
+  // The operator's private replies while it sits in (s18-operator-replies).
+  registerOperationCommand(companion, meetingsCompanionReplyOperation, {
+    name: 'reply',
+    arguments: [
+      slug,
+      id,
+      { name: 'reply', field: 'reply', description: 'stay_quiet, more, less, useful, not_useful, read or decline' },
+    ],
+  });
+  registerOperationCommand(companion, meetingsCompanionReplyAskOperation, {
+    name: 'ask',
+    arguments: [slug, id, { name: 'topic', field: 'topic', description: 'what it should ask the room about' }],
+  });
+  registerOperationCommand(companion, meetingsCompanionReplySayOperation, {
+    name: 'say',
+    arguments: [slug, id, { name: 'line', field: 'line', description: 'one line, said word for word' }],
+  });
+  registerOperationCommand(companion, meetingsCompanionRoomLineApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id, { name: 'line', field: 'line_id', description: 'the waiting room line, e.g. r1' }],
+  });
+  // Where its private notes go (s18-private-notes): one verified Slack DM, or the live view only.
+  const noteSlack = companion
+    .command('slack')
+    .description("Send the internal assistant's private notes to a verified Slack direct message.");
+  registerOperationCommand(noteSlack, meetingsCompanionSlackSetOperation, {
+    name: 'set',
+    arguments: [slug, { name: 'destination', field: 'destination', description: 'a Slack user id (U…) or DM id (D…)' }],
+  });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackVerifyOperation, { name: 'verify', arguments: [slug] });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackStatusOperation, { name: 'status', arguments: [slug] });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackClearOperation, { name: 'clear', arguments: [slug] });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
   registerOperationCommand(intro, meetingsIntroDeclineOperation, { name: 'decline', arguments: [slug, id] });
@@ -300,6 +424,31 @@ export function registerCommands(program: Command): void {
     name: 'edit',
     arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
     options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
+  });
+  // The assistant one meeting's invitation names (PANT-3337).
+  registerOperationCommand(meetings, meetingsAssistantOperation, {
+    name: 'assistant',
+    arguments: [slug, id],
+    options: [
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
+      { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
+    ],
+  });
+  // What it found out about a guest, in this one meeting (PANT-3342).
+  registerOperationCommand(meetings, meetingsResearchOperation, {
+    name: 'research',
+    arguments: [slug, id],
+    options: [
+      { flags: '--in-calls <when>', field: 'in_calls', description: 'off, when_hosting or always' },
+      { flags: '--depth <depth>', field: 'depth', description: 'basic or deep' },
+      {
+        flags: '--drive <yes|no>',
+        field: 'drive',
+        description: 'yes: it may suggest work and steer to a next step; no: it only listens and answers',
+        parse: (value: string) => (value === 'yes' ? true : value === 'no' ? false : value),
+      },
+      { flags: '--clear', field: 'clear', description: "back to the role's research settings" },
+    ],
   });
   const followup = meetings
     .command('followup')

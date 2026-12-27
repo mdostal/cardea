@@ -106,6 +106,7 @@ describe('registerOperationCommand', () => {
     expect(collect).toHaveBeenCalledWith(
       { slug: 'personal', brand: 'Example Studio' },
       { wizard: 'add', home: process.env.CARDEA_HOME },
+      process.env.CARDEA_HOME,
     );
     expect(asked.runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
       answers: {
@@ -119,9 +120,10 @@ describe('registerOperationCommand', () => {
     });
     expect(asked.out.join('')).not.toContain(typed.reveal());
 
-    // `init` calls the slug `receptionist`; the front end and the service both see `slug`.
+    // `init` calls the slug `receptionist`; the front end and the service both see `slug`. The front
+    // end is told the home, where it keeps setup's progress between runs (PANT-3360).
     await asked.run('init', '--receptionist', 'studio');
-    expect(collect).toHaveBeenLastCalledWith({ slug: 'studio' });
+    expect(collect).toHaveBeenLastCalledWith({ slug: 'studio' }, undefined, process.env.CARDEA_HOME);
     expect(asked.runtime.services.initInstance).toHaveBeenCalledWith(
       process.env.CARDEA_HOME,
       expect.objectContaining({ answers: expect.objectContaining({ slug: 'studio', brand: 'Asked Brand' }) }),
@@ -149,7 +151,7 @@ describe('registerOperationCommand', () => {
     expect(program.commands.find((c) => c.name() === 'init')?.description()).toBe(initOperation.description);
     await run('receptionist', 'list', '--json');
     expect(JSON.parse(out.join(''))).toEqual({
-      receptionists: [{ slug: 'studio', brand: 'Example Studio', state: 'ready' }],
+      receptionists: [{ slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' }],
     });
   });
 

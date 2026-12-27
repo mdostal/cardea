@@ -11,42 +11,52 @@ export interface ChoiceWords {
 }
 
 export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze({
-  channel: { name: 'Phone line', purpose: 'How calls reach the receptionist.' },
-  numbers: { name: 'Phone number provider', purpose: 'The carrier account that holds the phone number.' },
-  voice_runtime: { name: 'Voice runtime', purpose: 'What hears callers and speaks for the receptionist.' },
+  channel: { name: 'Phone line', purpose: 'How calls reach Cardea.' },
+  numbers: { name: 'Phone number provider', purpose: 'The company your phone number is with.' },
+  voice_runtime: { name: 'Voice service', purpose: 'Listens to callers and speaks to them.' },
   llm: {
     name: 'Conversation model',
-    purpose: 'The AI model the receptionist thinks and talks with. Without one it cannot hold a conversation.',
+    purpose: 'The AI your assistant thinks and talks with. Without one it cannot hold a conversation.',
   },
-  memory: { name: 'Memory', purpose: 'Where the receptionist keeps what it learns about each caller.' },
-  calendar: { name: 'Calendar', purpose: 'Lets the receptionist see when you are busy. It only reads it.' },
-  booking: { name: 'Booking service', purpose: 'Lets the receptionist offer free times and book them.' },
-  email: { name: 'Mail account', purpose: 'Lets the receptionist read and answer mail.' },
+  memory: { name: 'Memory', purpose: 'Where Cardea keeps what it learns about each caller.' },
+  calendar: { name: 'Calendar', purpose: 'Shows when you are busy. It is only read, never changed.' },
+  booking: { name: 'Booking service', purpose: 'Offers people free times and books them.' },
+  email: { name: 'Mail account', purpose: 'Reads mail and drafts answers.' },
   translation: {
     name: 'Translation',
     purpose: 'Translates calls in another language for you, and the replies for the caller.',
   },
-  embeddings: { name: 'Embeddings', purpose: 'How memory finds notes related to what a caller says.' },
+  embeddings: { name: 'Finding related notes', purpose: 'How memory finds notes that fit what a caller says.' },
   notes_source: {
     name: 'Meeting notes service',
-    purpose: 'Compares recordings with the notes of a meeting notes service you already use.',
+    purpose: 'Compares recordings with the notes of a service you already use.',
   },
   character: {
-    name: 'Character',
-    purpose: 'A name, voice and manner for the receptionist, made in another tool and imported here.',
+    name: 'Face',
+    purpose: 'A picture and a voice, made in another tool and brought in here.',
   },
   outreach_check: {
     name: 'Sales outreach tool',
     purpose:
-      'For people who run cold outreach campaigns: checks whether a contact is already in one before a reply is drafted.',
+      'For people who run cold outreach campaigns. It checks whether someone is already in one before a reply is drafted.',
   },
   contacts_sink: {
     name: 'Contact book',
     purpose:
-      'Where the people the receptionist meets are offered, after you approve them. Skip it to keep them in Cardea only.',
+      'Adds the people who get in touch to your contacts, after you approve each one. Skip it to keep them in Cardea only.',
+  },
+  crm: {
+    name: 'CRM',
+    purpose:
+      'A pipeline you already keep, such as GigRadar, suggests how much each booking is likely worth. Skip it to rate from Cardea’s own signals.',
+  },
+  lookup: {
+    name: 'Look-ups',
+    purpose:
+      'On the call screen, press Look up beside a company named in a meeting to read its homepage. Only the site name is sent.',
   },
   stt: { name: 'Speech to text', purpose: 'Turns what callers say into text.' },
-  tts: { name: 'Text to speech', purpose: 'Speaks the receptionist’s replies.' },
+  tts: { name: 'Text to speech', purpose: 'Speaks the replies.' },
 });
 
 /** The words for `capability`, or its id and no purpose. */

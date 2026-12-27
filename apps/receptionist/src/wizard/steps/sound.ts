@@ -24,7 +24,7 @@ export const SOUNDS = ['casual', 'polished', 'brief'] as const;
 export type Sound = (typeof SOUNDS)[number];
 export const DEFAULT_SOUND: Sound = 'casual';
 
-/** What one sound stores: whether it says "uhh" now and then, and how much small talk it makes. */
+/** What one sound stores: whether it says "hmm" now and then, and how much small talk it makes. */
 export const SOUND_SETTINGS: Readonly<Record<Sound, { fillers: boolean; chattiness: Chattiness }>> = Object.freeze({
   casual: { fillers: FILLERS_DEFAULT, chattiness: 'normal' },
   polished: { fillers: false, chattiness: 'normal' },
@@ -110,10 +110,9 @@ export function soundStep(answers: Answers): CoreWizardStep {
     id: SOUND_STEP_ID,
     title: `How should ${name} sound?`,
     help: [
-      'Press Enter for casual and human: it says a small "uh" or "so" now and then on calls.',
-      'Anything it should always offer when asked what it can do? Separate several with ";".',
-      'Left empty, it offers what is turned on. You can change both later in settings, and try it',
-      'out once it is set up.',
+      'Casual says a small "uh" or "so" now and then on calls. You can change this later.',
+      'You can also list what it should always offer when someone asks what it can do. Put ";" between them.',
+      'Leave the list empty and it offers what you have set up.',
     ].join('\n'),
     fields: [
       {
@@ -126,7 +125,7 @@ export function soundStep(answers: Answers): CoreWizardStep {
       },
       {
         name: ALWAYS_OFFER_KEY,
-        label: 'Anything it should always offer? (Enter: what is turned on)',
+        label: 'What it should always offer (optional)',
         kind: 'text',
         required: false,
       },

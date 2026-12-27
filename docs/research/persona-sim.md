@@ -280,3 +280,65 @@ The other 215 findings were each reported by four personas or fewer; they are in
 ## Cost
 
 Five live runs were made on `gemini-3.5-flash`: a three-persona trial (64 calls, 66652 tokens), a first full run that showed the runner looping on two screens (1134 calls, 1095140 tokens, discarded), the first run above, a first rerun that showed the matcher counting notes from other screens (746 calls, 718822 tokens, discarded) and the rerun above. Together about 3.4 million tokens in 3,559 calls; at flash-class prices, about two to four US dollars. The adapter reports tokens, not prices, so the price is an estimate.
+
+## Browser review and installer rerun (PANT-3452, 25 December 2026)
+
+The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 read the new review cards on gemini-3.5-flash, twice: once with a downloaded folder and a double-click launcher (380 calls, 364185 tokens), once with one pasted line that ends in the browser (433 calls, 417492 tokens). Browser participants saw the review cards instead of the CLI transcript. This is a simulated reading of the instructions, not an installation on each OS.
+
+| Finding | Launcher | One pasted line | Why it stays open after reading the notes |
+|---|---:|---:|---|
+| f04 | 14 | 13 | Terminal and, on Windows, Ubuntu still deter people. Six call it a blocker; at least three of those are on Windows and one is on a tablet. |
+| f14 | 2 | 1 | People still look for whether it will charge them. |
+| f29 | 0 | 5 | They see that keys are still needed on the next screen and expect more work. |
+| f58 | 0 | 0 | |
+| f77 | 0 | 0 | |
+| f114 | 1 | 1 | p06 still cannot find a browser voice test in the review. |
+| f116 | 0 | 0 | |
+| f117 | 0 | 3 | The same outstanding keys as f29. |
+
+The counts move by several people between runs of the same text, so small differences mean little. The one pasted line was kept: it does no worse, it needs no GitHub download, and an unsigned launcher is stopped by macOS. No wording removes f04 for somebody who will not open a terminal or has only a tablet; that takes a signed installer or Cardea run for them.
+
+The second run also showed one person choosing a model on their own computer and then Google, because Google carried the "(recommended)" mark. The mark is gone in that case.
+
+## The clearer last page (PANT-3458, 25 December 2026)
+
+The same 18 people went through the setup again on gemini-3.5-flash with the one pasted line and the new review: what pressing Create does, where the chosen model really runs, each key once with a plain name, and one "Connect these next" card (371 calls, 354450 tokens).
+
+| Finding | Before | After | State |
+|---|---:|---:|---|
+| f04 | 13 | 8 | Open. Windows and tablet users still stop at the install; seven call it a blocker. |
+| f14 | 1 | 1 | Open. One person stopped because Twilio itself wants a payment card. |
+| f29 | 5 | 0 | Fixed. Four people still paused at the number of keys, and all went on. |
+| f58 | 0 | 0 | Fixed. |
+| f77 | 0 | 0 | Fixed. |
+| f114 | 1 | 0 | Open. p06 still looked for a voice test on the review, although its first line now names it. |
+| f116 | 0 | 0 | Fixed. |
+| f117 | 3 | 0 | Fixed. |
+
+On the review, four notes were blockers before and none after, and all 18 pressed Create. Blocking notes on all screens went from 34 to 11. Counts move by a few people between runs of the same text.
+
+What people still wrote on the review comes from earlier screens. Ten people said the model runs on their own computer and then chose an online one, because they meant Cardea and not the model. About half expected to connect the phone and the calendar before Create. PANT-3459 takes both up.
+
+## One question about the model (PANT-3459, 25 December 2026)
+
+The same 18 people again on gemini-3.5-flash, with the single model question and its prices (365 calls, 354573 tokens).
+
+| Finding | Before | After | State |
+|---|---:|---:|---|
+| f04 | 8 | 7 | Open. Terminal and Ubuntu, as before. |
+| f14 | 1 | 0 | Open. One person did not press Create because the clinic owner has to agree to about $4.51 a month. |
+| f29, f58, f77, f116 | 0 | 0 | Fixed. |
+| f114 | 0 | 0 | Open. p06 still wanted a button for the voice test on the review. |
+| f117 | 0 | 8 | Still fixed. The matching model filed "a key is still needed" under it. None of the eight says there is no way to enter the key; they pause at having to get one, and all eight pressed Create. |
+
+The model question does what it was changed for. Ten people had said "on your own computer" and then picked an online model; now three chose their own computer and meant it, and one person (p28) got an online model while wanting it on the studio's server.
+
+16 of 18 pressed Create. The other two are the clinic above and p05, whose office lets no client audio leave the building: setup offers only OpenAI for speech. p05 pressed Back twelve times there, which is 21 of the 33 blocking notes of this run (11 in the run before). PANT-3460 adds speech on your own computer.
+
+Six people were puzzled by a box for a key they could not use yet. The real page shows a note with nothing to type into; the simulator called it a box, and now calls it a note.
+
+## Speech on your own computer (PANT-3460, 25 December 2026)
+
+p05, p06 and p14, the three who chose a model on their own computer, went through the setup again with PANT-3460 (72 calls, 66887 tokens). None of the eight findings was reported and no note was a blocker. All three pressed Create.
+
+p05, whose office lets no client audio leave the building, had pressed Back twelve times at the speech provider and refused to press Create. Now local speech is suggested, p05 went straight on and created the receptionist (confidence 3 before, 8 now). p05 still had trouble in one place: a model server on another computer in the office must use https, and a common local server offers only http. That rule is kept.

@@ -1,0 +1,13 @@
+id: s11-private-address-on-the-page
+epic: cardea-s11-install-and-launch
+title: "The phone's private address is set up on the page, not at a terminal"
+status: done
+ticket: PANT-3606
+proof:
+- apps/operator-ui/test/screens/add-device.test.tsx
+description: |
+  A phone needs a private https address before it can open Cardea, and setting it took a terminal command. Add a device
+  and "Where it runs" now ask for it and a signed-in person approves it in place (D92, D110).
+acceptance_criteria:
+- "With no address, Add a device asks for one, and shows the code once it is approved (add-device.test.tsx)."
+- "An address that does not reach this page, a public address and Tailscale Funnel are still refused by the operation (operator-address tests)."

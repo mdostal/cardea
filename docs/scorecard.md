@@ -37,6 +37,17 @@ What is said on the call cannot raise the score. The judge has no field for a sc
 
 The score goes when the text of the call goes: with transcript retention and when a person is erased.
 
+## Improve a call
+
+`cardea calls improve <id>` takes a scored call and tries to raise its weakest area. In up to five rounds, the model set as `judge.model` drafts changes to the settings the loop may touch: `persona.examples`, `persona.offers`, `improve.question_order`, `improve.knowledge_drafts` and `improve.style_notes` (and `persona.purpose` or `persona.department`, which always wait for a person). Each draft is replayed against the call's guest turns over a try-it host and scored again, and a draft is kept only when its area rises, no other area falls by more than 3 points and the standing adversarial suite still passes.
+
+- `improve.auto.<kind>` is `ask` by default. Set to `auto` (a protected setting, approved at the terminal), a kept change of that kind applies by itself while the area is below `improve.bar` (70 by default). Otherwise it waits as a proposal: `cardea calls improve-list`, then `cardea calls improve-accept <proposal>`.
+- `improve.budget_cents` (50 by default) is the most one run spends on replays. The cost is an estimate from tokens, not a provider bill.
+- Every applied change is one version: `cardea calls improve-undo <version>` puts it back.
+- The runtime reads `improve.question_order` and `improve.style_notes` as it builds each turn, and `improve.knowledge_drafts` only on a path that reads the private level.
+
+Known limits: the drafter is not given the screening question ids, so it rarely drafts a question order; replays use the guest path, so knowledge drafts do not move a replay's score; the terminal confirmation of `calls.improve.apply` shows the settings and how many there are, not the drafted text.
+
 ## Limits
 
 - The phrase lists code uses are English. In another language it finds no questions, refusals or goodbyes, and the score leans on the judge.

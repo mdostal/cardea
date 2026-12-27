@@ -62,6 +62,7 @@ describe('C4.18 settings: channels and notices.include_summary are not set aroun
     // `notices.include_summary`: a script cannot change it, with or without --yes.
     const refusal = /A person must confirm this in an interactive terminal; --yes does not apply\.\n$/;
     for (const argv of [
+      ['settings', 'set', 'studio', 'notices.include_brief', 'true', '--yes'],
       ['settings', 'set', 'studio', 'notices.include_summary', 'true'],
       ['settings', 'set', 'studio', 'notices.include_summary', 'true', '--yes'],
     ]) {
@@ -96,7 +97,7 @@ describe('C4.18 settings: channels and notices.include_summary are not set aroun
     });
     expect(set.code).toBe(0);
     expect(asked).toEqual([
-      "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider. Receptionist: studio.",
+      "For studio: change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
     ]);
     expect(await includeSummary(h)).toBe(true);
     expect((await h.audit('studio')).filter((row) => row.seeded === null)).toEqual([

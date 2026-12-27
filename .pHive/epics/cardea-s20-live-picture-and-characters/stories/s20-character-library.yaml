@@ -1,0 +1,52 @@
+id: s20-character-library
+epic: cardea-s20-live-picture-and-characters
+title: 'One library of characters per install; an assistant wears a character, not a receptionist'
+status: done
+proof:
+- apps/receptionist/test/character/library-migration.test.ts
+- apps/receptionist/test/assistants/model.test.ts
+- apps/receptionist/test/character/library-alias.test.ts
+- apps/receptionist/test/character/library.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s17-assistants-and-roles
+wave: S20-W1
+action_id: S20-06
+ticket: PANT-3378
+description: |
+  WHAT. Characters move to an install-wide library `<home>/characters/<id>/`; an assistant points at a character id; a migration moves installed characters in.
+  WHY. With assistants (D108) carrying the look, giving an assistant a new character must not mean installing it on a role first.
+
+  IN SCOPE.
+  - Library store with the same format and checks (D65); character ids are generated, not taken from imported text.
+  - Assistant field `character` replaces `characterOf`; the migration reads `characterOf` once and then refuses it.
+  - Migration moves each receptionist's character into the library, de-duplicates identical ones by content hash, and points derived and stored assistants at them. It is idempotent and keeps a backup of the old layout until the next release.
+  - Character operations take a character id; the old slug form stays one release as an alias naming the derived assistant's character (decision 5). Parity covers both.
+  - Removing a character an assistant wears is refused with the assistants' names; the default character cannot be removed.
+  - Walls unchanged: a character holds look, voice and capped manner text, no knowledge (D10, D58).
+
+  OUT OF SCOPE. The screen (s20-characters-screen); Flayr (track F).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.50: Given an install with two receptionists wearing the same imported character, When the migration runs, Then the library holds one copy and both derived assistants point at it. Test: `apps/receptionist/test/character/library-migration.test.ts`'
+- 'S20.51: Given the migration ran, When it runs again, Then nothing changes. Test: `apps/receptionist/test/character/library-migration.test.ts`'
+- 'S20.52: Given an assistant file with `characterOf` after the migration, Then loading it fails with a message naming the field. Test: `apps/receptionist/test/assistants/model.test.ts`'
+- 'S20.53: Given `character.gallery --slug <receptionist>`, Then it shows the derived assistant''s character. Test: `apps/receptionist/test/character/library-alias.test.ts`'
+- 'S20.54: Given `character.remove` on a worn character, Then it is refused naming the assistants. Test: `apps/receptionist/test/character/library.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/character/store.ts
+  - apps/receptionist/src/assistants/model.ts
+  - apps/receptionist/src/assistants/wear.ts
+  - apps/receptionist/src/operations/ops/character.ts
+  - apps/receptionist/src/operations/ops/assistants.ts
+risks:
+- 'A failed migration halfway must leave the old layout working; it writes the library first and switches pointers last.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D58, D65, D108)

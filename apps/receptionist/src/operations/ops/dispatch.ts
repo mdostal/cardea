@@ -10,10 +10,14 @@
 //   (`replies.approve`, PANT-2940) or by the operator in the mailbox or on LinkedIn.
 // - Names, addresses, the reason, the wording, the context packet and every note came from outside:
 //   the output marks them untrusted, so the API and MCP return them in the `untrusted` envelope.
+// - `dispatch.one_pager` (PANT-3326) is the operator's own dispatch of one: an email asking someone
+//   who wants to partner for a one-pager. It is not approval-required because it only holds a draft;
+//   the draft is sent by its own approval, as every dispatch draft is.
 // - No pipeline text reaches a model. A draft is the operator-approved wording with a name in it.
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
+import { onePagerList } from '../../dispatch/one-pager.js';
 import { withDispatch } from '../../dispatch/open.js';
 import { type DispatchEngine, NOTES_MAX } from '../../dispatch/service.js';
 import {
@@ -32,6 +36,7 @@ import {
   dispatchList,
   ITEM_ID,
   ITEM_STATES,
+  normaliseAddress,
   OUTCOME_KINDS,
   RECORDED_OUTCOMES,
   SKIP_REASONS,
@@ -43,6 +48,7 @@ import { dispatchSettings } from '../dispatch-settings.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, connectionName } from './plain-words.js';
 import { limitField } from './records.js';
 
 function withEngine<T>(
@@ -132,6 +138,20 @@ const submitOutput = z.strictObject({
   next: z.string(),
 });
 
+const peopleOf = (list: z.infer<typeof dispatchList>) =>
+  `${list.people.length} ${list.people.length === 1 ? 'person' : 'people'}`;
+
+/** What proves this is the list that was read: the hash of all of it for calls, of the wording for drafts. */
+const listCode = (list: z.infer<typeof dispatchList>): string =>
+  list.channel === 'call'
+    ? `List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
+    : `Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`;
+
+const submitText = ({ slug, list }: z.infer<typeof submitInput>): string =>
+  list.channel === 'call'
+    ? `Let ${slug} call ${peopleOf(list)} from ${list.source}. Each call is paid, and calling starts as soon as Cardea runs.`
+    : `Have ${slug} write to ${peopleOf(list)} from ${list.source}, ${list.channel === 'email' ? 'by email' : `on ${list.channel === 'linkedin' ? 'LinkedIn' : list.channel}`}${list.connection === undefined ? '' : ` through ${connectionName(list.connection)}`}. Each message waits for your approval first; nothing is sent now.`;
+
 export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submitOutput> = {
   name: 'dispatch.submit',
   description:
@@ -143,14 +163,12 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(submitText),
+  approvalDetails: ({ list }) => [listCode(list)],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, list }) =>
-      list.channel === 'call'
-        ? `Authorize paid Plivo calls from ${slug} to ${list.people.length} people from ${list.source} as soon as the service runs. List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
-        : `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
-          `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
+    describe: (input) => `${submitText(input)} ${listCode(input.list)}`,
   },
   async handler(ctx, { slug, list }) {
     return withEngine(ctx, slug, async (engine) => {
@@ -166,6 +184,88 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
         people: made.people,
         work: presentReport(report),
         next: `cardea dispatch show ${slug} ${made.dispatch.id}`,
+      };
+    });
+  },
+};
+
+// --- dispatch.one_pager ----------------------------------------------------------------------
+
+const onePagerInput = z.strictObject({
+  slug: slugField,
+  to: z
+    .string()
+    .trim()
+    .max(320)
+    .refine((v) => normaliseAddress('email', v) !== undefined, 'an email address')
+    .describe('the email address of the person who wants to partner'),
+  name: z.string().trim().min(1).max(80).optional().describe('their name, for the greeting'),
+  connection: z
+    .string()
+    .max(96)
+    .optional()
+    .describe('the receptionist’s own mail connection, such as channel.gmail:work; default channel.gmail'),
+  subject: z.string().trim().min(1).max(200).optional().describe('your own subject line instead of the default'),
+  wording: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4000)
+    .optional()
+    .describe('your own wording instead of the default; {name} becomes their name'),
+});
+const onePagerOutput = z.strictObject({
+  receptionist: z.string(),
+  dispatch: z.string(),
+  person: z.string(),
+  /** `drafted`: the draft is held. `queued`: the running service holds it next. `skipped`: see skip_reason. */
+  state: z.enum(ITEM_STATES),
+  skip_reason: z.enum(SKIP_REASONS).nullable(),
+  /** The held reply with the draft: approve it with `cardea replies approve`. */
+  reply: z.string().nullable(),
+  send: z.enum(['on_approval', 'by_hand']).nullable(),
+  next: z.string(),
+});
+
+export const dispatchOnePagerOperation: Operation<typeof onePagerInput, typeof onePagerOutput> = {
+  name: 'dispatch.one_pager',
+  description:
+    'Ask someone who wants to partner for a one-pager by email (PANT-3315). It holds one draft on the receptionist’s own mail connection, a dispatch of one person from partner_intake, in your wording or a default one. Nothing is sent: the draft leaves only when you approve it with cardea replies approve, or send it from the mailbox, and only as the connection’s autonomy mode allows. Someone already being worked or left to another tool is skipped.',
+  input: onePagerInput,
+  output: onePagerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    scriptable: true,
+    describe: ({ slug, connection }) =>
+      `Hold a draft email from ${slug} on ${connection ?? 'channel.gmail'} asking for a partner one-pager. Nothing is sent until you approve the draft.`,
+  },
+  async handler(ctx, { slug, ...request }) {
+    const list = dispatchList.safeParse(onePagerList(request));
+    if (!list.success) throw new RefusedOperationError(list.error.issues[0]?.message ?? 'The request is not valid.');
+    return withEngine(ctx, slug, async (engine) => {
+      const made = await engine.submit(list.data, ctx.via);
+      if (!made.ok) throw new RefusedOperationError(made.reason);
+      const report = await engine.work();
+      // A CLI process holds no mail connection: ask the running service to draft what is waiting.
+      if (report.waiting > 0) await ctx.services.dispatch?.nudge?.(ctx.home, slug).catch(() => false);
+      const [item] = await engine.items(made.dispatch.id);
+      if (item === undefined) throw new OperationError('The request was stored without a person.');
+      return {
+        receptionist: slug,
+        dispatch: made.dispatch.id,
+        person: item.id,
+        state: item.state,
+        skip_reason: item.skipReason,
+        reply: item.replyId,
+        send: item.send,
+        next:
+          item.replyId !== null
+            ? `cardea replies show ${slug} ${item.replyId}`
+            : `cardea dispatch show ${slug} ${made.dispatch.id}`,
       };
     });
   },
@@ -522,6 +622,9 @@ const setHookInput = z.strictObject({
 });
 const setHookOutput = z.strictObject({ url: z.string(), next: z.string() });
 
+const webhookText = ({ slug, url }: z.infer<typeof setHookInput>): string =>
+  `Tell ${new URL(url).origin} what becomes of everyone ${slug} writes to or calls (who replied, booked, opted out, and notes). Each message is signed with a new secret you are shown once.`;
+
 export const dispatchWebhookSetOperation: Operation<typeof setHookInput, typeof setHookOutput> = {
   name: 'dispatch.webhook.set',
   description:
@@ -533,11 +636,11 @@ export const dispatchWebhookSetOperation: Operation<typeof setHookInput, typeof 
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(webhookText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, url }) =>
-      `Send every outcome of ${slug}'s dispatches (who replied, booked, opted out, and notes) to ${new URL(url).origin}, signed with a new secret you will be shown once.`,
+    describe: webhookText,
   },
   async handler(ctx, { slug, url }) {
     const file = await openReceptionistFile(ctx.home, slug);
@@ -578,6 +681,7 @@ export const dispatchWebhookClearOperation: Operation<typeof showHookInput, type
 
 export const DISPATCH_OPERATIONS = [
   dispatchSubmitOperation,
+  dispatchOnePagerOperation,
   dispatchListOperation,
   dispatchShowOperation,
   dispatchCancelOperation,

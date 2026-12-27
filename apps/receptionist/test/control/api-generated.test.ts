@@ -11,8 +11,9 @@ import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from '../http/supp
 
 const headers = bearer(TOKEN);
 const home = 'fixture' as HomePath;
+// `init` and `calls.recording.fetch` are terminal-only (`surfaces.api: false`) and have no route.
 const paths = operations.operations
-  .filter((op) => op.name !== 'init')
+  .filter((op) => op.surfaces.api)
   .map((op) => `/api/v1/operations/${op.name}`)
   .sort();
 
@@ -113,25 +114,43 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(invalid.body).not.toContain('outside text');
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
     'dm.intake',
+    'desk.intake',
+    'desk.screen.resolve',
     'init',
+    'setup.prepare',
     'start',
     'mcp',
     'token show',
     'secret entry',
     'approve',
+    'ask-again',
     'talk --vouched',
     'calls.live.say',
     'calls.live.take',
     'calls.live.forward',
     'calls.recording.start',
+    'calls.recording.fetch',
+    'calls.live.camera',
+    'calls.live.voice',
+    'calls.live.room',
+    'characters.model',
     'receptionist.release',
     'meetings.admit',
     'meetings.decline',
     'meetings.intro.approve',
-    'meetings.intro.decline',
+    'meetings.companion.reply.ask',
+    'meetings.companion.reply.say',
+    'meetings.companion.room_line.approve',
     'meetings.capture.start',
     'meetings.leave',
     'meetings.open',
+    'character.flayr.link',
+    'screen.note.add',
+    'screen.note.edit',
+    'screen.note.delete',
+    'screen.note.pin',
+    'screen.ask',
+    'screen.lookup',
   ]);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {
     const res = await post(name);

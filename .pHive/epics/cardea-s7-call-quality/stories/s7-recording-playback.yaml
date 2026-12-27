@@ -1,7 +1,12 @@
 id: s7-recording-playback
 epic: cardea-s7-call-quality
 title: Play the recording from any line of the transcript
-status: pending
+status: done
+ticket: PANT-3311
+proof:
+- apps/operator-ui/test/call-playback.test.tsx
+- apps/receptionist/test/recording/playback-route.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

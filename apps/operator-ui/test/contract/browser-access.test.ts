@@ -3,7 +3,11 @@
 // holds the list; this test reads the screens' source and fails when a screen calls an operation the
 // browser would be refused, or when the list names one that no screen calls.
 import { describe, expect, it } from 'vitest';
-import { BROWSER_OPERATIONS } from '../../../receptionist/src/control/ui/browser-operations.ts';
+import {
+  BROWSER_LIVE_ROUTES,
+  BROWSER_OPERATIONS,
+  browserRefusal,
+} from '../../../receptionist/src/control/ui/browser-operations.ts';
 import { LINK, MARKER, meetingsHome, SPARE_JOINER } from '../../../receptionist/test/operations/meetings-home.ts';
 import { signInBrowser } from '../../../receptionist/test/support/browser-session.ts';
 import { SLUG } from '../../../receptionist/test/support/fake-providers.ts';
@@ -13,6 +17,13 @@ import { SLUG } from '../../../receptionist/test/support/fake-providers.ts';
  * browser it only stores a pending approval, which the second test proves.
  */
 const ASKED_ONLY = 'meetings.joiners.add';
+/**
+ * Listed although no screen calls it: "Who takes a booking" saves with `value.policy.propose`, which from a browser
+ * stores this one as the pending approval (PANT-3506). Asked for directly, it only waits too.
+ */
+const ASKED_AS = 'value.policy.apply';
+/** The start page of PANT-3527 calls these; its branch is built on them. */
+const START_PAGE = ['knowledge.scan', 'knowledge.publish'];
 
 const SOURCES = import.meta.glob<string>('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 
@@ -23,7 +34,42 @@ describe('what a signed-in browser may call', () => {
       for (const match of source.matchAll(/\.call\(\s*'([a-z_.]+)'/g)) called.add(match[1] ?? '');
     }
     expect(called.has(ASKED_ONLY)).toBe(false);
-    expect([...called, ASKED_ONLY].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
+    expect(called.has(ASKED_AS)).toBe(false);
+    expect([...new Set([...called, ASKED_ONLY, ASKED_AS, ...START_PAGE])].sort()).toEqual(
+      Object.keys(BROWSER_OPERATIONS).sort(),
+    );
+  });
+
+  it('only asks for a character for an assistant (PANT-3380)', () => {
+    // "Wear this" and "Change" on the Characters screen store a pending approval and change nothing.
+    expect(BROWSER_OPERATIONS['assistants.set']).toBe('request');
+  });
+
+  it('imports from Flayr into the library and only asks for a refresh (s20-flayr-pick-import)', () => {
+    // The import runs after its confirmation; the server refuses it onto a receptionist, and more than one
+    // source. A folder on Cardea's machine is allowed from the Customize page and always asks (PANT-3532).
+    expect(BROWSER_OPERATIONS['character.import']).toBe('run');
+    expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
+    for (const input of [{ default: true }, { folder: 'characters/desk' }])
+      expect(browserRefusal({ name: 'character.import' } as never, input)).toBeUndefined();
+    for (const input of [
+      { path: 'characters/desk' },
+      { flayr: 'two', slug: SLUG },
+      { folder: 'characters/desk', slug: SLUG },
+      { default: true, flayr: 'two' },
+    ])
+      expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();
+    // A refresh stores a pending approval.
+    expect(BROWSER_OPERATIONS['character.refresh']).toBe('request');
+  });
+
+  it('reads the live picture and sound routes the list names, and no others (s20-live-layout)', () => {
+    const read = new Set<string>();
+    for (const source of Object.values(SOURCES)) {
+      for (const match of source.matchAll(/\/api\/live\/\$\{[^}]+\}\/([a-z]+)/g))
+        read.add(`/api/live/:session/${match[1]}`);
+    }
+    expect([...read].sort()).toEqual([...BROWSER_LIVE_ROUTES].sort());
   });
 
   it('the meetings screen can do what it shows', async () => {

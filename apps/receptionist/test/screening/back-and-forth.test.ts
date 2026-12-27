@@ -237,7 +237,7 @@ describe('PANT-3001 a price question is answered with how the price is set', () 
       ),
     ).toBe(true);
     expect(first?.rules.text).toContain(ANSWERING_RULES_VERSION);
-    expect(ANSWERING_RULES_VERSION).toMatch(/\+answers\/2$/);
+    expect(ANSWERING_RULES_VERSION).toMatch(/\+answers\/3$/);
     expect(first?.rules.text).toContain('When an entry says how a price is set');
   });
 });

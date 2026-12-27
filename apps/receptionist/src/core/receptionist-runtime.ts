@@ -18,9 +18,13 @@ import type {
   Registry,
   ThoughtEvent,
 } from '@cardea/conversation';
+import { deepModelOf } from '../adapters/llm/deep.js';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
-import { createBookingSession, openBookingStore } from '../booking/index.js';
+import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
+import { assistantForCall } from '../assistants/store.js';
+import { wearAssistant } from '../assistants/wear.js';
+import { createBookingSession, openBookingStore, withDefaultEventType } from '../booking/index.js';
 import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
@@ -38,9 +42,10 @@ import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
-import { readInstalledCharacter } from '../character/store.js';
+import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type {
   CallOutcome,
@@ -51,10 +56,15 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
+import { dispatchDrivers } from '../dispatch/drivers.js';
+import { createDispatchEngine } from '../dispatch/service.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
+import { createIntakeSession, type IntakeSession } from '../intake/session.js';
+import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
   type CalendarPolicy,
@@ -76,30 +86,42 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
+import { personAnswerOf } from '../screening/config.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { throughRulesOf } from '../screening/through.js';
+import { houseRulesOf } from '../settings/house-rules.js';
+import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
 import {
   bookingOf,
   brainOf,
   chattinessSettingOf,
+  earlyAnswerOf,
   elevationOf,
+  handoverWaitSecondsOf,
   mentionFirstOf,
   recallOf,
   sellersOf,
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
+import { createSetupCall, SETUP_CHAT_INTAKE } from '../setup-chat/call.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
+import { createLiveHandover, type LiveHandover } from '../takeover/live-handover.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
+import { askForOnePagerAfterCall, type CallTurnStates, onePagerKindOf } from './call-one-pager.js';
+import { fileHeardOutCaller, heardInKind } from './heard-out.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
+import { openNamedModel } from './named-model.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
@@ -119,6 +141,9 @@ export class ReceptionistNotReadyError extends Error {
 
 /** What a conversation held in a meeting does differently from a call (j3-meeting-screening). */
 export interface MeetingPath {
+  recordSummary?: ConversationHostDeps['recordSummary'];
+  offers?: (tool: 'book' | 'forward', enabled: boolean) => void;
+  allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
   /** The meeting in the call record, read when the conversation ends. */
   facts(): NonNullable<CallFacts['meeting']>;
   /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
@@ -134,8 +159,17 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
+  announcement?(): string;
+  /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
+  proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
+  /**
+   * The public findings of the booking this meeting came from (PANT-3342), decided before anybody speaks; the rules
+   * keep them only while it hosts. Absent or undefined: nothing of the brief reaches the conversation.
+   */
+  research?: () => Promise<FrontDesk['research']>;
 }
 
 /**
@@ -191,6 +225,18 @@ export interface ReceptionistRuntimeDeps {
      * Absent: the voice runtime does both, or neither when it is speech-to-speech.
      */
     speech?: HostEventMeta['speech'];
+    /**
+     * The assistant asked for by what brought the call: the line, the invitation or the desk rule (PANT-3333,
+     * D108). Absent: the role's default. One the role does not allow is refused and the default answers. Never
+     * taken from anything said in the conversation. A function is asked as each conversation starts, so a
+     * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
+     */
+    assistant?: string | (() => Promise<Parameters<typeof assistantForCall>[2]>);
+    /**
+     * How `assistant` was set when it was not named by the operator: a mixed role's pick at booking (PANT-3387).
+     * The call record keeps it, so the comparison counts the meeting with the mix. Absent: `requested`.
+     */
+    assistantFrom?: 'mix' | 'returning';
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -229,8 +275,17 @@ export interface ReceptionistRuntime {
   readonly host: HostedConversationHost;
   /** The receptionist's contact-id salt. */
   readonly salt: string;
-  /** The screening setup as stored now: greeting, questions and the forward targets with their numbers. */
-  screening(): Promise<ScreeningSetup>;
+  /**
+   * The screening setup as stored now: greeting, questions and the forward targets with their numbers. With
+   * `call`, a mixed role makes (or reads back) that caller's pick first, so the carrier's first line names the
+   * assistant the call is recorded with (PANT-3386); without it, the role's own name.
+   */
+  screening(call?: { contactId: string }): Promise<ScreeningSetup>;
+  /**
+   * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
+   * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
+   */
+  assistantFor(call: { contactId: string }): Promise<string | undefined>;
   readonly recording: HostRecording;
   /** The operator's stop and start of a live session's recording. */
   readonly operatorRecording: RecordingAccess;
@@ -257,6 +312,45 @@ const realTimers = {
 
 const CAPABILITIES_WITH_NAMES = ['llm'] as const;
 
+const elevationSecretOwner = {
+  id: 'knowledge.elevation',
+  secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
+} as unknown as Parameters<HomeRuntime['access']['secretsFor']>[1];
+
+/**
+ * What no line of this receptionist's may carry: every protected value of the adapters it uses and its elevation
+ * passphrase (`secrets`), and the names of its model (`names`). The operator's own lines are checked against the
+ * same values, on a call (`calls.live.say`) and in a meeting the assistant sits in ("say: …", s18-operator-replies).
+ */
+export async function heldSecretsOf(
+  runtime: HomeRuntime,
+  registry: Registry,
+  slug: Slug,
+): Promise<{ secrets: string[]; names: string[] }> {
+  const secrets: string[] = [];
+  const names: string[] = [];
+  for (const capability of registry.capabilities) {
+    const choice = await runtime.choose(slug, capability);
+    const adapter = choice === null ? undefined : registry.get(choice.adapterId);
+    if (choice === null || adapter === undefined) continue;
+    const scoped = runtime.access.secretsFor(slug, adapter);
+    for (const spec of adapter.secrets) {
+      const value = (await scoped.get(spec.name))?.reveal();
+      if (value !== undefined && value !== '') secrets.push(value);
+    }
+    if ((CAPABILITIES_WITH_NAMES as readonly string[]).includes(capability)) {
+      const settings = (choice.settings ?? {}) as Record<string, unknown>;
+      for (const key of ['model', 'baseUrl']) {
+        const value = settings[key];
+        if (typeof value === 'string' && value !== '') names.push(value);
+      }
+    }
+  }
+  const passphrase = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
+  if (passphrase !== undefined && passphrase !== '') secrets.push(passphrase);
+  return { secrets, names };
+}
+
 /** Opens one receptionist for conversations. The caller closes it. */
 export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Promise<ReceptionistRuntime> {
   const { home, slug, runtime, registry } = deps;
@@ -275,14 +369,23 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    // A meeting's stance: taking part as a guest unless it says otherwise.
+    const meetingStance = meeting?.stance ?? 'meeting';
     const audience = deps.path.audience ?? 'guests';
+    // An inside role is verified as inside only on a path only the operator talks to (PANT-3339): anywhere else it
+    // reads what a guest may hear, as an outside persona does. A role whose audience cannot be read is walled too.
+    const outsideOnly = walledOutside(await roleAudienceOf(home, slug).catch(() => 'inside' as const), audience);
     /**
      * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
      * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
      */
     const frontDesk = async (document: object): Promise<FrontDesk> => {
       const persona = personaOf(document);
-      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      const improve = improveOf(document);
+      const readable =
+        persona.examples.length === 0 && improve.knowledge_drafts.length === 0
+          ? new Set<string>()
+          : await readableLevelIds(store, audience, { outsideOnly });
       return {
         offers: persona.offers,
         examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
@@ -290,29 +393,114 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+        // What the improvement loop wrote (PANT-3316): style notes everywhere, knowledge drafts at the private level.
+        ...(improve.style_notes.length === 0 ? {} : { styleNotes: improve.style_notes }),
+        ...(improve.knowledge_drafts.length === 0 || !readable.has('private')
+          ? {}
+          : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
+        ...(outsideOnly
+          ? { audience: 'outside' as const }
+          : persona.audience === undefined
+            ? {}
+            : { audience: persona.audience }),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
-    const screening = async (): Promise<ScreeningSetup> => {
+    /**
+     * The setup for one conversation. `call` is set when a conversation is starting with a known contact;
+     * without it (the carrier's first line, before anyone is known) a mixed role names no assistant.
+     */
+    const screening = async (call?: { contactId: string; trying?: TriedAssistant }): Promise<ScreeningSetup> => {
       try {
-        const setup = await source.load();
-        const character = readInstalledCharacter(home, slug);
-        const persona = character?.manifest.persona;
+        const loaded = await source.load();
+        // An assistant tried before it is saved (PANT-3532) answers in place of the pairing, picks nothing and
+        // is not counted for any assistant.
+        const trying = call?.trying;
+        // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
+        // A role with several assistants picks here too, before the first word, and keeps a person's pick
+        // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting never picks here: a mixed role's
+        // meeting names the assistant picked at booking (PANT-3387), so the invitation, the name in the room and
+        // the voice agree.
+        const asked = typeof deps.path.assistant === 'function' ? await deps.path.assistant() : deps.path.assistant;
+        const paired =
+          trying === undefined
+            ? await assistantForCall(
+                home,
+                slug,
+                asked,
+                call === undefined || meeting !== undefined
+                  ? undefined
+                  : deps.trial === undefined
+                    ? { picks: store, contactId: call.contactId }
+                    : { picks: store },
+              )
+            : undefined;
+        if (paired?.refused !== undefined) {
+          warn(
+            undefined,
+            `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
+          );
+        }
+        const characterOwner =
+          trying !== undefined ? trying.character : paired === undefined ? slug : paired.assistant.character;
+        const character = characterOwner === null ? null : readCharacter(home, characterOwner);
+        // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && typeof asked !== 'string';
+        const worn =
+          trying !== undefined
+            ? wearAssistant(
+                loaded,
+                { name: trying.name, personality: { tone: trying.tone, bio: trying.bio } },
+                character?.manifest.persona,
+              )
+            : paired === undefined || unnamed
+              ? loaded
+              : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+        const setup =
+          paired === undefined || unnamed
+            ? worn
+            : {
+                ...worn,
+                assistantPick: {
+                  assistant: paired.assistant.slug,
+                  // A meeting's assistant picked from the mix at booking counts as the mix's (PANT-3387).
+                  from:
+                    paired.from === 'requested' && deps.path.assistantFrom !== undefined
+                      ? deps.path.assistantFrom
+                      : paired.from,
+                },
+              };
+        const persona = paired === undefined && trying === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
         const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
         const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
-        const desk = await frontDesk(document);
-        const configured = deps.trial === undefined ? { ...withManner, desk } : trialSetup(withManner, desk);
+        // The order the improvement loop chose for the screening questions (PANT-3316); the rest keep their place.
+        const ordered = {
+          ...withManner,
+          questions: inQuestionOrder(withManner.questions, improveOf(document).question_order),
+        };
+        const findings = await meeting?.research?.();
+        const desk =
+          findings === undefined ? await frontDesk(document) : { ...(await frontDesk(document)), research: findings };
+        const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
+        // In a meeting whom it answers for is said apart, so the assistant's name is the one it goes by.
+        const { assistantName: _apart, ...inMeeting } = configured;
         const named = {
-          ...configured,
-          receptionistName: meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character),
+          ...inMeeting,
+          personAnswer: personAnswerOf(configured),
+          receptionistName:
+            paired !== undefined
+              ? paired.assistant.name
+              : (meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character)),
         };
-        return meeting.mayForward === false ? { ...named, forwardTargets: [] } : named;
+        const forward = meeting.mayForward && meeting.allowed?.('forward') !== false;
+        meeting.offers?.('forward', forward && named.forwardTargets.length > 0);
+        return !forward ? { ...named, forwardTargets: [] } : named;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
@@ -331,38 +519,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       };
     };
 
-    const elevationSecretOwner = {
-      id: 'knowledge.elevation',
-      secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
-    } as unknown as Parameters<typeof runtime.access.secretsFor>[1];
     // What no reply may carry: every protected value of the adapters this receptionist uses, and
     // the names of its model. Read again as each session starts, so a rotated key is covered.
     let secrets: string[] = [];
     let names: string[] = [];
     const refreshForbidden = async (): Promise<void> => {
-      const held: string[] = [...(deps.extraSecrets ?? [])];
-      const internal: string[] = [];
-      for (const capability of registry.capabilities) {
-        const choice = await runtime.choose(slug, capability);
-        const adapter = choice === null ? undefined : registry.get(choice.adapterId);
-        if (choice === null || adapter === undefined) continue;
-        const scoped = runtime.access.secretsFor(slug, adapter);
-        for (const spec of adapter.secrets) {
-          const value = (await scoped.get(spec.name))?.reveal();
-          if (value !== undefined && value !== '') held.push(value);
-        }
-        if ((CAPABILITIES_WITH_NAMES as readonly string[]).includes(capability)) {
-          const settings = (choice.settings ?? {}) as Record<string, unknown>;
-          for (const key of ['model', 'baseUrl']) {
-            const value = settings[key];
-            if (typeof value === 'string' && value !== '') internal.push(value);
-          }
-        }
-      }
-      const passphraseValue = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
-      if (passphraseValue !== undefined && passphraseValue !== '') held.push(passphraseValue);
-      secrets = held;
-      names = internal;
+      const held = await heldSecretsOf(runtime, registry, slug);
+      secrets = [...(deps.extraSecrets ?? []), ...held.secrets];
+      names = held.names;
     };
 
     const safety = createSafetyFactories({
@@ -375,12 +539,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, audience),
+      levelSearch: levelSearchFor(store, audience, { outsideOnly }),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({
       memory,
       settings: () => deps.settings.document(store),
+      outsideOnly,
     });
 
     const modelFailed = deps.modelFailed ?? ((error: LlmError) => warn(error, 'the model did not answer'));
@@ -396,24 +561,32 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return reportingModel(resolved.instance as LlmAdapter, modelFailed);
     };
 
+    /** Room to think: the deep model's thinking counts against its output tokens (PANT-3537). */
+    const DEEP_THINKING = { thinking: 'low', maxOutputTokens: 4000 } as const;
     /**
-     * The background brain (PANT-2904): another model of the same llm adapter, as `brain.model` says,
-     * with its own budget; undefined while it is off, or when the adapter cannot change its model.
+     * The deep thinker behind the front model (PANT-2904, PANT-3537), with its own budget: the one
+     * `brain.model` names, or the stronger model of the front model's own company. Undefined with
+     * `brain.mode quick`, when there is no stronger model, or when the chosen one cannot be opened.
      */
     const brainModel = async () => {
-      const settings = brainOf(await deps.settings.document(store));
-      if (settings.model === undefined) return undefined;
+      const document = await deps.settings.document(store);
+      const settings = brainOf(document);
       let base: LlmAdapter | undefined = deps.llm;
       if (base === undefined) {
         const resolved = await runtime.resolver.get(slug, 'llm');
         base = resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
       }
-      const llm = base?.withModel?.(settings.model);
+      if (base === undefined) return undefined;
+      const front = base;
+      const named = deepModelOf(settings, { adapter: front.id, model: front.model ?? '' });
+      if (named === undefined) return undefined;
+      const llm = await openNamedModel({ runtime, registry }, slug, named, async () => front, front.id);
       if (llm === undefined) return undefined;
       return {
         llm: reportingModel(llm, modelFailed),
         timeoutMs: settings.timeout_ms,
         maxThoughts: settings.max_thoughts,
+        ...DEEP_THINKING,
       };
     };
     const onThought = (sessionId: string, event: ThoughtEvent) => {
@@ -427,6 +600,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         data: {
           thoughtId: thought.id,
           change: event.type,
+          kind: thought.kind,
           status: thought.status,
           ...(thought.found === undefined ? {} : { found: thought.found }),
           ...(thought.failure === undefined ? {} : { failure: thought.failure }),
@@ -490,20 +664,31 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     });
 
     // What the call record keeps besides the outcome, gathered as each session starts.
-    const started = new Map<string, { startedAt: string; rulesHash: string; modelId: string }>();
+    const started = new Map<
+      string,
+      {
+        startedAt: string;
+        rulesHash: string;
+        modelId: string;
+        contactId: string;
+        assistant?: NonNullable<ScreeningSetup['assistantPick']>;
+      }
+    >();
     let modelId = 'unknown';
     const facts = (sessionId: string): CallFacts => {
       const begun = started.get(sessionId);
       started.delete(sessionId);
       const kept = sessions.facts(sessionId);
       sessions.forget(sessionId);
+      const startedAt = begun?.startedAt ?? new Date(clock.now()).toISOString();
       return {
         ...UNKNOWN_CALL_FACTS,
-        startedAt: begun?.startedAt ?? new Date(clock.now()).toISOString(),
+        startedAt,
         channelId: deps.path.channelId,
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
+        ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
@@ -515,6 +700,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
+              // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
+              ...(kept.audioLeadMs === undefined ? {} : { audioLeadMs: kept.audioLeadMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),
@@ -549,12 +736,22 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
+    /** The call's own contact proposal while it is being held, so a heard-out filing lands in the same row. */
+    const offering = new Map<string, Promise<void>>();
     // A call that learned who the person is offers them to the contact book, held for the operator unless
     // `contacts_sink.auto_send` is on (PANT-2881). A meeting offers its people itself, a typed chat is not a call.
     const offersContacts =
       deps.path.meeting === undefined &&
       deps.path.channelKind !== 'message' &&
       deps.path.channelId !== LOCAL_CHANNEL_ID;
+    // The seller and partner state of each call, for the one-pager it asks for when it ends (PANT-3530).
+    const turnStates = new Map<string, CallTurnStates>();
+    const keepTurnStates = (sessionId: string, states: CallTurnStates): void => {
+      if (!offersContacts) return;
+      // A session that never ends through `rememberAfter` is not kept for good.
+      if (turnStates.size >= 500) turnStates.delete(turnStates.keys().next().value as string);
+      turnStates.set(sessionId, states);
+    };
     const rememberAfter = (entry: {
       sessionId: string;
       contactId?: string;
@@ -563,27 +760,59 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       message?: MessageRecord;
       summary?: string;
     }): void => {
+      const states = turnStates.get(entry.sessionId);
+      turnStates.delete(entry.sessionId);
+      // An interview fills a draft: no caller card, no search index, no contact offered.
+      if (interviews.delete(entry.sessionId)) {
+        const undo = store.run('delete from card_updates where call_id = ?', [entry.sessionId]).then(
+          () => {},
+          (error: unknown) => warn(error, 'an interview was left waiting for a caller card'),
+        );
+        const tracked = undo.finally(() => updates.delete(tracked));
+        updates.add(tracked);
+        return;
+      }
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
       if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
-        tasks.push(
-          offerCallContact(
-            {
-              store,
-              slug,
-              registry,
-              resolver: runtime.resolver as never,
-              now,
-              warn,
-            },
-            {
-              sessionId: entry.sessionId,
-              contactId: entry.contactId,
-              outcome: entry.outcome,
-              message: entry.message,
-              summary: entry.summary,
-            },
-          ),
+        const call = {
+          sessionId: entry.sessionId,
+          contactId: entry.contactId,
+          outcome: entry.outcome,
+          message: entry.message,
+          summary: entry.summary,
+        };
+        const asked =
+          onePagerKindOf(states) === undefined
+            ? undefined
+            : askForOnePagerAfterCall(
+                {
+                  store,
+                  slug,
+                  now,
+                  warn,
+                  // Over this call's own connection; the running service's dispatch timer drafts the email.
+                  dispatch: async (fn) =>
+                    fn(
+                      createDispatchEngine({
+                        store,
+                        slug,
+                        dial: undefined,
+                        drivers: dispatchDrivers(slug, store, undefined),
+                        connections: () => dispatchSettings.connections(store),
+                        expireDays: await dispatchSettings.expireDays(store),
+                      }),
+                    ),
+                },
+                { call, note: entry.message?.note, states },
+              );
+        // After the ask, which knows the email address, so the call stays one row with everything in it.
+        const offer = Promise.resolve(asked).then(() =>
+          offerCallContact({ store, slug, registry, resolver: runtime.resolver as never, now, warn }, call),
         );
+        const sessionId = entry.sessionId;
+        offering.set(sessionId, offer);
+        void offer.finally(() => offering.delete(sessionId));
+        tasks.push(offer);
       }
       if (
         store.installMemory !== undefined &&
@@ -634,16 +863,32 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
 
     const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
+    /** A decided forward is handed over live to a paired device first, when there is one (s12-push). */
+    const handoverOf = (live: LiveSide): LiveHandover | undefined => {
+      const push = live.handover?.(slug);
+      if (push === undefined) return undefined;
+      return createLiveHandover({
+        bus: live.bus,
+        timers: realTimers,
+        applies: push.applies,
+        notify: push.notify,
+        waitSeconds: async () => handoverWaitSecondsOf(await deps.settings.document(store)),
+        screening,
+      });
+    };
+    const handover = takeover === undefined || deps.live === undefined ? undefined : handoverOf(deps.live);
 
     /** What steers a conversation from outside the model: the operator, and in a meeting its own rules. */
     const steered = (inner: ConversationHost): ConversationHost => {
-      const held = takeover === undefined ? inner : withTakeover(inner, takeover);
+      const held = takeover === undefined ? inner : withTakeover(inner, takeover, handover);
       return meeting?.wrap(held) ?? held;
     };
 
     /** The keypad filter of each live call, so that what it holds is published covered. */
     const filters = new Map<string, PairingFilter>();
     const elevationFilters = new Map<string, ElevationFilter>();
+    /** The setup interviews held here; what one says is a draft, not something to remember a caller by. */
+    const interviews = new Map<string, Pick<IntakeSession, 'mask'>>();
     const { pairing } = deps;
 
     const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
@@ -693,13 +938,35 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       createConversationHost(
         trialOnly({
           recording,
-          async loadConfig() {
+          async loadConfig(ctx) {
             await refreshForbidden();
-            const config = await screening();
-            // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
-            if (meeting !== undefined) return config;
-            const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
-            return { ...config, sellers };
+            const config = await screening(
+              ctx === undefined
+                ? undefined
+                : {
+                    contactId: ctx.contact.contactId,
+                    ...(ctx.trying === undefined ? {} : { trying: ctx.trying }),
+                  },
+            );
+            const document = await deps.settings.document(store);
+            const sellers = deps.sellers ?? storedSellers(document);
+            if (meeting !== undefined) {
+              // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
+              // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
+              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...config, sellers } : config;
+            }
+            // Who always or never gets through is read from the channel's contact id, never from what the caller says.
+            const houseRules = {
+              ...storedHouseRules(document),
+              ...throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
+                contact: ctx?.contact,
+                salt,
+                atMs: clock.now(),
+                timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
+              }),
+            };
+            // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
+            return sellers.handling === 'send_through' ? { ...config, houseRules } : { ...config, sellers, houseRules };
           },
           async llm() {
             const stored = await storedModel();
@@ -712,7 +979,30 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return deps.turnModel?.(model) ?? model;
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
+          // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
+          ...(typeof meetingStance === 'function' ? { sellersActive: () => meetingStance() === 'host' } : {}),
+          // A heard-out seller or would-be partner is filed as a draft contact, with a held ask for one page (PANT-3540).
+          heardOut: (heard, call) =>
+            fileHeardOutCaller(
+              {
+                home,
+                store,
+                slug,
+                kind: heardInKind({
+                  meeting: meeting !== undefined,
+                  channelKind: deps.path.channelKind,
+                  channelId: deps.path.channelId,
+                }),
+                now,
+                warn,
+                before: async (sessionId) => offering.get(sessionId),
+              },
+              heard,
+              call,
+            ),
+          turnStates: keepTurnStates,
           summaryLlm: storedModel,
+          ...(meeting?.recordSummary && { recordSummary: meeting.recordSummary }),
           brain: brainModel,
           onThought,
           answers,
@@ -744,15 +1034,18 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             });
           },
           booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
+            meeting?.offers?.('book', false);
+            if (meeting?.allowed?.('book') === false) return undefined;
             // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
             if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
             const doc = (await deps.settings.document(store)) as {
               booking?: Parameters<typeof bookingOf>[0]['booking'];
             };
-            const cfg = bookingOf(doc);
-            if (cfg.mode === 'off' || !cfg.event_type) return undefined;
-            // Several people may speak. Even a confirmed address cannot authorise a booking here.
-            if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
+            const stored = bookingOf(doc);
+            if (stored.mode === 'off') return undefined;
+            // Several people may speak: a meeting offers times only where hold_in_meetings is on, and the
+            // session books one straight away only under D113 (book mode, confirmed or verified person).
+            if (meeting !== undefined && !stored.hold_in_meetings) return undefined;
             let adapter: BookingAdapter | undefined;
             try {
               const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
@@ -761,6 +1054,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               return undefined;
             }
             if (!adapter) return undefined;
+            // A provider with a single meeting type offers it when none is chosen (PANT-3418).
+            const cfg = withDefaultEventType(stored, adapter);
+            if (!cfg.event_type) return undefined;
+            meeting?.offers?.('book', true);
             // Only a phone caller can request delivery. Missing email must not disable picking a time.
             let linkSender: LinkSender | undefined;
             if (cfg.mode === 'book' && meeting === undefined && deps.path.channelId.startsWith('channel.phone-')) {
@@ -779,7 +1076,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               store: bookingStore,
               ...(linkSender ? { linkSender } : {}),
               onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
-              settings: meeting === undefined ? cfg : { ...cfg, mode: 'hold' },
+              // In a meeting `book` mode books only for a confirmed or verified person; the session holds the
+              // rest (D113). `hold` stays hold.
+              settings: cfg,
               contact,
               now: () => clock.now(),
               ...(calendarPolicy === undefined
@@ -805,6 +1104,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
+          earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
           recall: {
             memory,
             vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },
@@ -821,6 +1121,30 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 data: { reason },
               }),
           },
+          intake: async ({ name, sessionId, contact }) => {
+            const announced = meeting?.announcement?.();
+            // The install's setup chat on this call (PANT-3398): the same draft the start page shows and changes.
+            if (name === SETUP_CHAT_INTAKE) {
+              const chats = createSetupChats({ registry, env: {}, warn });
+              const chat = await chats.start(home, { fresh: false });
+              const run = createSetupCall({ chats, home, chat, clock, warn });
+              interviews.set(sessionId, run.session);
+              return { ...run, ...(announced === undefined ? {} : { announced }) };
+            }
+            const drafts = createIntakeStore(store, now);
+            const { checklist, resumed } = await drafts.begin(name, contact.contactId);
+            const session = createIntakeSession({
+              interviewName: name,
+              checklist,
+              resumed,
+              clock,
+              save: (held, finished) => drafts.save(name, held, finished),
+              typed: () => drafts.typed(name),
+              warn,
+            });
+            interviews.set(sessionId, session);
+            return { session, ...(announced === undefined ? {} : { announced }) };
+          },
           clock,
           newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
           outcomeSink,
@@ -829,6 +1153,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               startedAt: new Date(clock.now()).toISOString(),
               rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
               modelId,
+              contactId: info.contact.contactId,
+              ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
             });
             return safety.guardFactory(info);
           },
@@ -879,7 +1205,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meetingStance,
+                  meeting.proposeEnd,
+                  meeting.allowed,
+                ),
+              }),
         }),
       );
 
@@ -917,7 +1250,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             (() => (deps.path.realtime === undefined ? { stt: deps.path.runtimeId, tts: deps.path.runtimeId } : {})),
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
-            elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),
+            interviews.get(sessionId)?.mask(turn) ??
+            elevationFilters.get(sessionId)?.mask(turn) ??
+            filters.get(sessionId)?.mask(turn),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             const kept = sessions.mode(sessionId);
@@ -970,9 +1305,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     return {
       host,
       salt,
-      async screening() {
-        lastConfig = await screening();
+      async screening(call) {
+        lastConfig = await screening(call);
         return lastConfig;
+      },
+      async assistantFor(call) {
+        return (await screening(call)).assistantPick?.assistant;
       },
       recording,
       operatorRecording,
@@ -1014,8 +1352,12 @@ function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
     booking: _booking,
     pairing: _pairing,
     elevation: _elevation,
+    // An interview is kept, and a try keeps nothing.
+    intake: _intake,
     // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
     summaryLlm: _summaryLlm,
+    heardOut: _heardOut,
+    turnStates: _turnStates,
     ...kept
   } = options;
   return kept;
@@ -1033,12 +1375,24 @@ function randomSuffix(): string {
     .padStart(4, '0');
 }
 
+/** The stored `house_rules.*` settings a call runs under (PANT-3530), every default filled in. */
+function storedHouseRules(document: ScreeningSettingsDocument): import('../contracts/index.js').HouseRules {
+  const stored = houseRulesOf(document as Parameters<typeof houseRulesOf>[0]);
+  return {
+    pricesFromKnowledge: stored.prices_from_knowledge,
+    askOnePager: stored.ask_one_pager,
+    partnerDirection: stored.partner_direction,
+  };
+}
+
 /** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */
 function storedSellers(document: ScreeningSettingsDocument): import('../contracts/index.js').SellersConfig {
   const stored = sellersOf(document as Parameters<typeof sellersOf>[0]);
   return {
     signs: stored.signs,
     keepLimit: stored.keep_limit,
+    handling: stored.handling,
+    askOnePager: houseRulesOf(document as Parameters<typeof houseRulesOf>[0]).ask_one_pager,
     ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
   };
 }

@@ -34,6 +34,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'refuse',
     reason: 'refuses a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
   },
+  // PANT-3542: asking again for a change that ran out is a person's decision too: a helper never asks again (D41).
+  {
+    command: 'ask-again',
+    reason:
+      'asks again for a change whose request ran out, after human confirmation at a TTY; a helper can never ask again for its own change, so it is never exposed over API or MCP (D41)',
+  },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   // ui-auth-session: prints a one-time pairing code that signs a browser in.
   {
@@ -49,6 +55,19 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
+  },
+  // PANT-3399: the browser demo for people who have not set up Cardea; example data, no instance, no key.
+  {
+    command: 'demo',
+    reason:
+      'owns the process like start: it serves the static browser demo until it is stopped; it reads and changes no ' +
+      'instance, so there is nothing for the API or MCP to call',
+  },
+  // PANT-3394: the model key of an install with no receptionist yet, typed at a masked prompt.
+  {
+    command: 'init model',
+    reason:
+      'asks a person for a model key at a masked prompt and stores it; a key is entered at the terminal only, never over API or MCP (D41)',
   },
   // c4-a2a-exposure: the token of another agent, made and shown once.
   {
@@ -67,6 +86,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'check live meeting',
     reason:
       'books a real meeting and joins it with signed-in browser profiles after one approval at a TTY; never exposed over API or MCP (D27)',
+  },
+  // s20-flayr-link: a person links the install's Flayr account; the key it brings is stored, never shown.
+  {
+    command: 'character flayr link',
+    reason:
+      'a person starts a Flayr link at a TTY and approves it on Flayr; the key goes to the secrets, never to an API or MCP caller (written exclusion character.flayr.link)',
   },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.

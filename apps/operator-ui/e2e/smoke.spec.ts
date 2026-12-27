@@ -108,9 +108,68 @@ async function checkThePhoneBar(page: Page, problems: string[], measured: string
   await page.setViewportSize({ width: 400, height: 720 });
 }
 
+/**
+ * PANT-3519: at phone width, with the keyboard alone, the menu at the top names the business once, groups two
+ * businesses, renames a receptionist and gives its usual name back, and stays inside the screen.
+ */
+async function nameTheReceptionists(page: Page, problems: string[], measured: string[]) {
+  const size = { width: 390, height: 844 };
+  await page.setViewportSize(size);
+  const summary = page.locator('.who > summary');
+  const menu = page.getByRole('region', { name: 'Receptionists' });
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await menu.waitFor();
+  const names = await menu.locator('.who-pick').allTextContents();
+  if (names.length !== 5 || new Set(names).size !== 5) problems.push(`the menu lists ${names.join(' | ')}`);
+  for (const business of ['Example Studio', 'Example Garden'])
+    await menu.getByRole('heading', { name: business }).waitFor();
+  // Opening it moves in: wait for it to rest before measuring.
+  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished)));
+  const box = await menu.boundingBox();
+  if (!box || box.x < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
+    problems.push(`the receptionist menu leaves the screen: ${JSON.stringify(box)}`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+    problems.push('the page scrolls sideways with the receptionist menu open');
+  const targets = [summary, ...(await menu.getByRole('button').all()), ...(await menu.getByRole('link').all())];
+  for (const target of targets) {
+    const at = await target.boundingBox();
+    const label = ((await target.textContent()) ?? '').trim();
+    measured.push(`menu ${label}: ${Math.round(at?.width ?? 0)} x ${Math.round(at?.height ?? 0)}`);
+    if (!at || at.width < 44 || at.height < 44) problems.push(`menu "${label}" is smaller than 44 px`);
+  }
+  const rename = async (from: string, keys: () => Promise<void>, to: string) => {
+    const button = menu.getByRole('button', { name: `Rename ${from}`, exact: true });
+    for (let i = 0; i < 20 && !(await button.evaluate((el) => el === document.activeElement)); i += 1)
+      await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await menu.getByRole('textbox', { name: `New name for ${from}` }).waitFor();
+    await keys();
+    await menu.getByRole('button', { name: `Rename ${to}`, exact: true }).waitFor();
+  };
+  // The name is selected, so typing replaces it.
+  const typeName = async () => {
+    await page.keyboard.type('Reception downstairs');
+    await page.keyboard.press('Enter');
+  };
+  await rename('Ada, front desk', typeName, 'Reception downstairs');
+  if (!(await summary.textContent())?.includes('Reception downstairs')) problems.push('the top kept the old name');
+  const usual = async () => {
+    await menu.getByRole('button', { name: 'Use the usual name' }).focus();
+    await page.keyboard.press('Enter');
+  };
+  await rename('Reception downstairs', usual, 'Ada, front desk');
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  if (!(await summary.evaluate((el) => el === document.activeElement)))
+    problems.push('Escape did not give the focus back to the receptionist menu');
+  await page.setViewportSize({ width: 400, height: 720 });
+}
+
 /** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
 async function decideAboutAMeeting(page: Page, problems: string[]) {
-  await page.getByRole('link', { name: 'Meetings' }).click();
+  // Meetings is a kind under All.
+  await page.getByRole('navigation', { name: 'Conversation kinds' }).getByRole('link', { name: 'Meetings' }).click();
   const held = page.getByRole('region', { name: /^Held/ });
   // What the invitation says is text, whatever it looks like.
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
@@ -173,36 +232,52 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    // Unknown address goes home; the shell is one column with the bottom navigation.
-    await page.waitForURL(`${server.url}/live`);
+    // Unknown address goes to Home (PANT-3419); the shell is one column with the bottom navigation.
+    await page.waitForURL(`${server.url}/home`);
     if (page.url().includes('EFGH')) problems.push('the pairing code is in the address');
-    await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor();
     const layout = await page.locator('.shell').getAttribute('data-layout');
     if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
-    // The bar holds where the daily flows start; More opens the other screens (PANT-2739).
-    const links = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents();
-    const expected = ['Live', 'Messages', 'Meetings', 'Approvals'];
+    // The bar holds where the daily flows start; More opens the other entries (PANT-2739, PANT-3419).
+    // A count badge reads after the name, so only the name is compared.
+    const links = (await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()).map(
+      (text) => text.replace(/\d.*$/, '').trim(),
+    );
+    const expected = ['Home', 'Talk', 'Conversations', 'Calendar'];
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
     await checkThePhoneBar(page, problems, measured);
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Live', exact: true }).click();
+    // The live panel is the Live tab under Conversations.
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: /^Conversations/ })
+      .click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const groups = page.getByRole('navigation', { name: 'Conversations screens' });
+    for (const name of [/^All$/, /^Waiting/, /^Live$/]) {
+      const bounds = await groups.getByRole('link', { name }).boundingBox();
+      if (!bounds || bounds.x < 0 || bounds.x + bounds.width > 390)
+        problems.push(`Conversation heading outside phone: ${name}`);
+    }
+    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Live' }).click();
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
-    // Signed in, the switcher lists the receptionists with the session's token.
-    await page.getByRole('combobox').waitFor();
+    // Signed in, the menu at the top lists the receptionists with the session's token.
+    await page.locator('.who > summary').waitFor();
+    await nameTheReceptionists(page, problems, measured);
 
     await steerTheCall(page, server.live, problems);
 
-    await page.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: 'Calls' }).click();
-    await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
+    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'All' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Conversations' }).waitFor();
 
     await decideAboutAMeeting(page, problems);
 
-    // From 900 px: two panes, every screen in the side navigation and no More.
+    // From 900 px: two panes, the nine entries in the side navigation and no More.
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 14) problems.push('the side navigation does not hold every screen');
+    if ((await side.getByRole('link').count()) !== 9)
+      problems.push('the side navigation does not hold the nine entries');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

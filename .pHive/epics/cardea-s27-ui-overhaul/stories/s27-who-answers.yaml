@@ -1,0 +1,45 @@
+id: s27-who-answers
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3614
+title: 'Who answers: one home for the role, one for the number, and a line that leads there from everywhere else'
+status: done
+proof:
+- apps/operator-ui/test/screens/customize.test.tsx
+- apps/operator-ui/test/screens/roles.test.tsx
+- apps/operator-ui/test/screens/phone-numbers.test.tsx
+- apps/operator-ui/e2e/customize.e2e.ts
+complexity: medium
+methodology: bdd
+depends_on: [s27-words]
+description: >-
+  Who does a role is set on the Assistants page, who answers a number on its card. Weekly turns move from Customize to the Assistants page.
+acceptance_criteria:
+- 'Given Customize, when it is opened, then it says who answers in one line with a link and sets nothing there'
+- 'Given weekly turns in use, when the Assistants page is opened, then the turns are shown and can be changed there'
+- 'Given a number answered by somebody else than the role says, when its card is shown, then the card says so in words'
+files_to_modify:
+- file: apps/operator-ui/src/screens/Roles.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/customize
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/screens/PhoneNumbers.tsx
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

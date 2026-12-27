@@ -17,8 +17,10 @@ import {
 import { createConversationHost } from '../../../src/channels/host.js';
 import { SCRIPT_EPOCH_MS, scriptedLlm } from '../../../src/channels/scripted.js';
 import type { CallOutcome } from '../../../src/contracts/index.js';
+import { browserRoomVoice } from '../../../src/core/stored-voice.js';
 import { createSafetyFactories } from '../../../src/safety/factories.js';
 import { baseConfig } from '../../screening/fixtures.js';
+import { settingsHome } from '../../settings/helpers.js';
 import { type Event, events, freePorts, until, wrapper } from '../../support/fake-livekit.js';
 
 const SPEECH_KEY = 'sk-test-speech-key';
@@ -28,7 +30,7 @@ afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
-async function start(room: string) {
+async function start(room: string, pick?: { assistant: string; roomVoice: ReturnType<typeof browserRoomVoice> }) {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-local-voice-'));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'events.jsonl');
@@ -36,7 +38,8 @@ async function start(room: string) {
   const safety = createSafetyFactories({ limits: defaultLimits, clock: { now: () => SCRIPT_EPOCH_MS } });
   let nextId = 0;
   const host = createConversationHost({
-    loadConfig: async () => config,
+    loadConfig: async () =>
+      pick ? { ...config, assistantPick: { assistant: pick.assistant, from: 'mix' as const } } : config,
     llm: async () => scriptedLlm([{ say: 'Thanks. What is the project about?', action: null }]),
     clock: { now: () => SCRIPT_EPOCH_MS },
     newId: () => `voice-${++nextId}`,
@@ -48,6 +51,7 @@ async function start(room: string) {
   const outcomes: CallOutcome[] = [];
   const voice: LocalVoice = await startLocalVoice({
     slug: 'example',
+    ...(pick && { roomVoice: pick.roomVoice }),
     host,
     salt: 'test-salt',
     settings: LiveKitSettingsSchema.parse({}),
@@ -139,4 +143,33 @@ describe('local voice', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(events(file).filter((e) => e.got)).toEqual([]);
   });
+});
+
+it('sends the answering assistant’s voice to each room before the greeting on one install', async () => {
+  const h = await settingsHome();
+  const run = async (...argv: string[]) => {
+    const result = await h.run(argv, { confirm: async () => true });
+    expect(result.err).toBe('');
+  };
+  await run('assistants', 'set', 'ada', '--name', 'Ada', '--voice-provider', 'openai', '--voice', 'nova');
+  await run('assistants', 'set', 'bo', '--name', 'Bo', '--voice-provider', 'openai', '--voice', 'echo');
+  await run('roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada', '--allow', 'bo');
+  const roomVoice = browserRoomVoice(h.home, 'studio', 'openai');
+  for (const [assistant, voice] of [
+    ['ada', 'nova'],
+    ['bo', 'echo'],
+  ] as const) {
+    const { file } = await start('talk-example-' + assistant, { assistant, roomVoice });
+    await until(() => events(file).some((e) => e.got?.t === 'say'));
+    expect(
+      events(file)
+        .flatMap((e) => (e.got ? [e.got] : []))
+        .slice(0, 2),
+    ).toEqual([
+      { t: 'voice', voice },
+      { t: 'say', text: expect.any(String) },
+    ]);
+  }
+  expect(await roomVoice('unknown')).toBeUndefined();
+  expect(await browserRoomVoice(h.home, 'studio', 'openai-compatible')('bo')).toBeUndefined();
 });

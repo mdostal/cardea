@@ -9,6 +9,10 @@
 # make the receptionist respond on its own (may_respond is not an answer of setup).
 
 # --- Your receptionist ---
+# Who answers and what they do (docs/assistants-and-roles.md). Left out, one front desk answers under its own name.
+# assistant.1.name: Nora
+# assistant.1.manner: warm
+# roles: external-receptionist,sales
 slug: example-studio
 brand: "Example Studio"
 blurb: "Design consulting for example.com clients."
@@ -46,16 +50,19 @@ llm.openai-compatible.model: llama3.2
 #   embeddings: embeddings.openai-compatible
 stack: recommended
 
-# --- Where it runs: this-machine (the default) or own-server; a model hosted or local. ---
+# --- Where it runs: this-machine (the default) or own-server. Where the model runs follows the model above. ---
 # start_at_boot true installs a user service (where.service: systemd or podman).
 # own-server asks for where.ssh_host and leaves a move for you to approve at the terminal.
+# An older file's where.models (hosted or local) still works; it is no longer asked.
 # where.place: this-machine
 # where.start_at_boot: false
-# where.models: local
 
 # --- Screening: who is put through (separate several with ";"), and the greeting ---
 screening.fit_criteria: "A client with an active project; someone asking for a quote"
 screening.greeting: ""
+# Sellers and would-be partners: hear_out (hear them out once, ask for one page, put it on file, tell me
+# later), decline (decline politely) or send_through (send them to me). Another way than hear_out is protected.
+sellers.handling: hear_out
 
 # --- Where a fit caller is put through. Leave the number empty to take messages only. ---
 forward.number: "+12025550123"
