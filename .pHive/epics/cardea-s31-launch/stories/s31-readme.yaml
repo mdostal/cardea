@@ -1,0 +1,77 @@
+id: s31-readme
+epic: cardea-s31-launch
+title: A README a stranger understands
+status: pending
+complexity: low
+methodology: bdd
+depends_on:
+- s31-signed-install
+description: The README opens with an internal description. Its first screen says what Cardea is, how to install it and how to try it. The Pantheon and service sections move to docs/. One short paragraph keeps where the name comes from. Claims follow docs/live-checks.yaml.
+acceptance_criteria:
+- Given the first screen, then it says what it does, for whom, how to install and where to try it, with no internal product name.
+- Given a claim whose live check has not passed, then it is left out or marked not proven live.
+- Given a moved section, then it is in docs/ and every link works.
+- Given docs/contributing.md and a way to report a security fault, then the README links both.
+- Given an internal word from the list in docs-check, then the check fails for the README.
+test_plan:
+- npm run docs-check, with the new word list.
+- scripts/install-rehearsal, which reads the README's lines.
+steps:
+- id: research
+  description: Read the files below and the design; confirm the line numbers still hold
+  agent: researcher
+- id: behavior-spec
+  description: Write the criteria as failing tests
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Make the tests pass, following the design
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the test plan
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Review against the criteria and the trust rules
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Branch, pull request to dev, full local check with scripts/verify
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - path: README.md
+    purpose: Lines 1-126
+  - path: scripts/docs-check.mjs
+    purpose: Checks the README
+  - path: docs/live-checks.yaml
+    purpose: What is proven
+files_to_modify:
+- file: README.md
+  change: As the criteria need
+- file: scripts/docs-check.mjs
+  change: As the criteria need
+files_to_create:
+- SECURITY.md
+cross_cutting:
+- concern: documentation
+  action: The page a person reads for this changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company; no private system named.
+metric:
+  applies: false
+  justification: Proved by its own tests and the recorded walks; Cardea and its website send no usage data home.
+risks:
+- severity: low
+  description: Something a check reads by heading moves.
+  mitigation: Run docs-check and the rehearsal.
+references:
+- path: .pHive/epics/cardea-s31-launch/docs/design-discussion.md
+  relevant_excerpt: Section 2 has the approach; section 7 answers the review.

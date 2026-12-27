@@ -1,0 +1,82 @@
+id: s31-signed-install
+epic: cardea-s31-launch
+title: The install line takes the newest signed release and refuses anything else
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+description: '`scripts/install` downloads the source of a branch and checks nothing about Cardea itself. Without --ref it must take the newest published release, check its signature the way scripts/install-server does (Ed25519 over "cardea release <version> sha256:<hex>"), and install that. macOS ships LibreSSL, whose openssl may not know Ed25519 raw input; the script has a checked Node by then, so check with Node. Also adds scripts/release-files, which gathers what a release publishes: archive, signature, both installers and a list with checksums. It uploads nothing.'
+acceptance_criteria:
+- Given a published release, when the line is run, then that version is installed and the window names it.
+- Given an archive or signature that does not match, then nothing is installed, an install already there keeps running, and the message says so.
+- Given no release is published, then it says so in one sentence and changes nothing.
+- Given --ref with a branch, then it installs that and says it is not a checked release.
+- Given an install from before, then assistants and keys are kept.
+- Given scripts/release-files, then it writes the files and their checksums to a folder and sends nothing.
+test_plan:
+- 'The install tests with a local server in place of GitHub: good, changed archive, changed signature, none published.'
+- Signature check with Node only, as on a Mac.
+- scripts/install-rehearsal still passes.
+steps:
+- id: research
+  description: Read the files below and the design; confirm the line numbers still hold
+  agent: researcher
+- id: behavior-spec
+  description: Write the criteria as failing tests
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Make the tests pass, following the design
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the test plan
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Review against the criteria and the trust rules
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Branch, pull request to dev, full local check with scripts/verify
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - path: scripts/install
+    purpose: Lines 108-124 fetch the source
+  - path: scripts/install-server
+    purpose: Lines 39-41 the key, 176-185 the check
+  - path: scripts/release-sign.mjs
+    purpose: What is signed
+  - path: docs/updates.md
+    purpose: What a release is
+files_to_modify:
+- file: scripts/install
+  change: As the criteria need
+- file: docs/updates.md
+  change: As the criteria need
+- file: README.md
+  change: As the criteria need
+files_to_create:
+- scripts/release-files
+cross_cutting:
+- concern: documentation
+  action: The page a person reads for this changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company; no private system named.
+metric:
+  applies: false
+  justification: Proved by its own tests and the recorded walks; Cardea and its website send no usage data home.
+risks:
+- severity: high
+  description: Every install breaks when no release can be reached.
+  mitigation: A plain message, and an install already there is never touched.
+references:
+- path: .pHive/epics/cardea-s31-launch/docs/design-discussion.md
+  relevant_excerpt: Section 2 has the approach; section 7 answers the review.
