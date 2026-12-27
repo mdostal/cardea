@@ -5619,7 +5619,8 @@ details.card[open] > summary::before {
 }
 
 .waiting-what > * + *::before {
-  content: "\00b7\00a0";
+  margin-inline: var(--space-1);
+  content: "\00b7";
 }
 
 .waiting-row > .waiting-what {

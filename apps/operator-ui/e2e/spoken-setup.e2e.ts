@@ -200,6 +200,9 @@ async function picture(page: Page, name: string): Promise<void> {
     ['mobile', { width: 390, height: 844 }],
   ] as const) {
     await page.setViewportSize(viewport);
+    // The window as tall as the page: a bar that stays at the bottom of the window is then drawn at the end.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, height) });
     await page.waitForTimeout(400);
     const file = `${size}-light-setup-${String(pictures).padStart(2, '0')}-${name}.png`;
     await page.screenshot({ path: join(shots, file), fullPage: true });
