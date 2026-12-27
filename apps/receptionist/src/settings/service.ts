@@ -39,7 +39,7 @@ import {
 import { isChannel } from '../channels/kind.js';
 import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
-import { PUSH_KINDS } from '../contracts/push.js';
+import { HANDOVER_RINGS, type HandoverRing, PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -215,9 +215,7 @@ import {
   earlyAnswerOf,
   effectiveRepliesHold,
   elevationOf,
-  HANDOVER_RINGS,
   HANDOVER_WAIT_SECONDS,
-  type HandoverRing,
   handoverRingOf,
   handoverWaitSecondsOf,
   INTRO_LINKS_MAX,

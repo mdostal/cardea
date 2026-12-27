@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
-import type { PushKind } from '../contracts/push.js';
+import { HANDOVER_RINGS, type HandoverRing, type PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
 import { houseRulesBlock } from './house-rules.js';
@@ -322,12 +322,6 @@ const push = z.strictObject({
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
-/**
- * Where a caller the receptionist puts through is taken (PANT-3653): the operator's phone, a signed-in
- * browser that takes notifications, or that browser first and then the phone.
- */
-export const HANDOVER_RINGS = ['phone', 'app', 'app_then_phone'] as const;
-export type HandoverRing = (typeof HANDOVER_RINGS)[number];
 const handover = z.strictObject({
   ring: z.enum(HANDOVER_RINGS, { error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(', ')}` }).optional(),
   wait_seconds: z

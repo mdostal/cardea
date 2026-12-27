@@ -13,10 +13,10 @@
 //
 // Without a device to ask, the forward the model decided goes ahead as before. The steps are published as
 // `handover.state` so the live view and that screen know where the handover stands.
+import type { HandoverRing } from '../contracts/push.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import { forwardFailedLine } from '../phone/wiring.js';
 import type { ScreeningSetup } from '../screening/index.js';
-import type { HandoverRing } from '../settings/schema.js';
 import type { TakeoverTimers } from './service.js';
 
 export type HandoverState = 'waiting' | 'taken' | 'phone' | 'message_taken' | 'ended';

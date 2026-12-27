@@ -3,8 +3,8 @@
 // take the conversation, and otherwise takes a message as on a failed forward.
 import type { TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import type { HandoverRing } from '../../src/contracts/push.js';
 import { forwardFailedLine } from '../../src/phone/wiring.js';
-import type { HandoverRing } from '../../src/settings/schema.js';
 import { handoverFetchingLine } from '../../src/takeover/live-handover.js';
 import { messageOutput, type OperatorOutput } from '../../src/takeover/service.js';
 import { OPERATOR, settled, takeoverRig } from '../support/takeover-rig.js';
