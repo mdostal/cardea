@@ -1,7 +1,7 @@
 id: s29-not-funny-now
 epic: cardea-s29-screeners-live
 title: "A lively assistant tells no joke to a caller in trouble"
-status: in_review
+status: done
 proof:
 - apps/receptionist/test/safety-run/manner-live.test.ts
 - apps/receptionist/test/screening/character-part.test.ts
