@@ -2,7 +2,10 @@ id: s27-conversations
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3616
 title: 'Conversations: three headings on top, the kinds one step below, every old address still opens its item'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/app/shell.test.tsx
+- apps/operator-ui/e2e/smoke.spec.ts
 complexity: medium
 methodology: bdd
 depends_on: [s27-waiting]

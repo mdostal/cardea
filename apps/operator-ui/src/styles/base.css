@@ -5916,3 +5916,14 @@ details.card[open] > summary::before {
 .call-card .portrait-initial {
   font-size: var(--scale-3xl);
 }
+
+.section-tabs.conversation-tabs ul {
+  flex-wrap: wrap;
+  padding-right: 0;
+  mask-image: none;
+}
+
+.conversation-tabs a {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}

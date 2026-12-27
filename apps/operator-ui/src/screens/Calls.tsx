@@ -9,7 +9,6 @@ import { Link, useParams, useSearchParams } from 'wouter';
 import { createEventStore, useEvents } from '../api/events';
 import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
-import { WaitingLink } from '../app/waiting';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { CheckIcon, InfoIcon, PauseIcon } from '../components/icons';
@@ -65,7 +64,7 @@ function LiveRow({ view, now }: { view: SessionView; now: Date }) {
   const { caller, channel } = view.session;
   return (
     <li className="call-row live-row" data-live={view.session.id}>
-      <Link href="/live" aria-label="Live call, open the live panel">
+      <Link href={`/live/${encodeURIComponent(view.session.id)}`} aria-label="Live call, open the live panel">
         <span className="dot" aria-hidden="true" />
         <time>{start === null ? '' : when(new Date(start).toISOString(), now)}</time>
         <span className="who">
@@ -214,7 +213,6 @@ export function Calls({ now = systemNow }: CallsProps) {
   return (
     <section aria-labelledby="screen-title" className="calls-screen">
       <h1 id="screen-title">Conversations</h1>
-      <WaitingLink />
       <div className="filters">
         <label className="filter-search">
           <span className="small muted">Search </span>

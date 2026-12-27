@@ -70,7 +70,7 @@ describe('UI.62 call list', () => {
     expect(pinned.querySelector('.dot')).not.toBeNull();
     expect(pinned.querySelector('.untrusted.inline')).not.toBeNull();
     await user.click(within(pinned).getByRole('link', { name: 'Live call, open the live panel' }));
-    expect(location.history.at(-1)).toBe('/live');
+    expect(location.history.at(-1)).toBe('/live/stub-1');
 
     // A row opens its call.
     await user.click(within(rows()[0] as HTMLElement).getByRole('link'));

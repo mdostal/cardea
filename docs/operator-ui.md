@@ -63,7 +63,7 @@ Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with 
 | --- | --- |
 | Home | Home, Approvals |
 | Talk | Talk |
-| Conversations | Conversations, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
+| Conversations | All, Waiting, Live |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
 | Assistants | Assistants, Faces, Compare assistants, Interviews |
@@ -77,10 +77,16 @@ meetings, and the last conversations with a one-line summary. One line above say
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
+Under **All**, choose Calls, Messages, Meetings, Mail threads, Waiting replies or LinkedIn. Calls opens the
+existing conversation history. The lists stay separate. Mail threads appears for a connected Gmail or IMAP
+account. See Settings → Connections and the [channels guide](channels.md) to add one. LinkedIn works by paste.
+Direct links still select a record, including `/messages/:id`, `/calls/:id`, `/live/:id`, `/meetings/:id`
+and held bookings at `/inbox/:id`, even when the mailbox is disconnected.
+
 **Waiting** has one meaning in the whole app (PANT-3615): approvals that have not expired plus the selected
 receptionist's held booking requests. One hook, `useWaiting` in `src/app/waiting.tsx`, gives the list and the number;
-Home's menu entry (`WaitingBadge`), the count beside Home's "Waiting for you" and the "Waiting for you" line at the top
-of Conversations (`WaitingLink`, which leads to Home) all read it, so they always say the same number. A decision
+Home's menu entry (`WaitingBadge`), the count beside Home's "Waiting for you" and the Waiting heading in
+Conversations (`/waiting`, which opens approvals and held bookings) all read it, so they always say the same number. A decision
 updates all three without a reload: an approval leaves the list at once, and a booking sends `cardea:bookings-changed`.
 Held replies and new messages are listed on Home beside it but are not part of the count.
 

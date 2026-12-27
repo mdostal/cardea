@@ -19,6 +19,7 @@ import {
 } from '../../../receptionist/src/operations/ops/calls.ts';
 import { callsScoreOperation } from '../../../receptionist/src/operations/ops/calls-judge.ts';
 import { callsReviewsOperation } from '../../../receptionist/src/operations/ops/calls-review.ts';
+import { channelsListOperation } from '../../../receptionist/src/operations/ops/channels.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
@@ -27,6 +28,8 @@ import {
 import { createOperationRegistry } from '../../../receptionist/src/operations/registry.ts';
 import type { CallResult } from '../../src/api/client';
 import type { Untrusted } from '../../src/api/operations';
+import { ConversationTabs } from '../../src/app/ConversationTabs';
+import { sections } from '../../src/app/routes';
 import { CallsScreen } from '../../src/screens/Calls';
 import { Messages } from '../../src/screens/Messages';
 import { createFakeClient, type Handlers } from '../support/fake-client';
@@ -49,6 +52,7 @@ import { renderScreen } from '../support/screens';
 // screens' operations are built into a registry the same way the index does, and the test checks the
 // index lists each of them.
 const SCREEN_OPERATIONS = {
+  channelsListOperation,
   callsListOperation,
   callsShowOperation,
   callsCompareOperation,
@@ -73,6 +77,7 @@ const USED = [
   'messages.show',
   'messages.mark_read',
   'booking.list',
+  'channels.list',
 ] as const;
 const PENDING = ['calls.events'] as const;
 
@@ -150,6 +155,7 @@ function recordingHandlers(log: Exchange[]): Handlers {
         ),
       ),
     'calls.list': () => done({ calls: ROWS }),
+    'channels.list': () => done({ receptionist: 'front-desk', channels: [] }),
     'booking.list': () => done({ bookings: [], cannot_book: null }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
     'calls.reviews': () => done({ reviews: [] }),
@@ -181,6 +187,11 @@ async function exercise(): Promise<Exchange[]> {
   const calls = createElement(Route, { path: '/calls/:id?' }, createElement(CallsScreen, { now: () => NOW }));
   const mount = (path: string, screen = calls) => renderScreen(screen, { services, path });
 
+  const section = sections.find((s) => s.path === '/calls');
+  if (!section) throw new Error('Missing Conversations');
+  renderScreen(createElement(ConversationTabs, { section, location: '/calls' }), { services, path: '/calls' });
+  await waitFor(() => expect(log.some((e) => e.name === 'booking.list')).toBe(true));
+  cleanup();
   mount('/calls');
   await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(3));
   cleanup();
