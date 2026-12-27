@@ -9,7 +9,7 @@ import { fakeServices, renderApp } from '../support/render';
 
 const handlers = {
   'roles.show': () => ({ roles: [] }),
-  'assistants.list': () => ({ kind: 'done', data: { assistants: [] }, untrusted: {} }),
+  'assistants.list': () => ({ kind: 'done' as const, data: { assistants: [] }, untrusted: {} }),
 };
 
 beforeEach(() => window.localStorage.removeItem(THREE_WORDS_KEY));
