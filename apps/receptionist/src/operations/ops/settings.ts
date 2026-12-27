@@ -321,7 +321,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
   approvalSummary: byName(setText),
   // The new value in the person's own view only: an API or MCP answer never repeats it.
-  approvalDetails: ({ value }) => [`New value: ${JSON.stringify(shownValue(value))}`],
+  approvalDetails: ({ value }) => [
+    value === 'true'
+      ? 'New value: on'
+      : value === 'false'
+        ? 'New value: off'
+        : `New value: ${JSON.stringify(shownValue(value))}`,
+  ],
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||

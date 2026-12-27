@@ -1,7 +1,7 @@
 // The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
 // page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
 // (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -145,9 +145,15 @@ export function Finished({
     .filter((key, at, all) => all.findIndex((one) => one.command === key.command) === at);
   const needsKeys = needsModelKey || otherKeys.some((key) => !given.has(key.command));
 
+  // The review and its button are gone: the title takes the focus, so it is read out and Tab goes on from here.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+
   return (
     <section className="finished" aria-labelledby="finished-title">
-      <h2 id="finished-title">{modelSkipped ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      <h2 id="finished-title" ref={title} tabIndex={-1}>
+        {modelSkipped ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}
+      </h2>
       {made.length > 0 ? (
         <ul className="finished-commands" aria-label="What was made">
           {made.map((one) => (

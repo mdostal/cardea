@@ -5470,7 +5470,7 @@ details.card[open] > summary::before {
   clip-path: inset(50%);
 }
 
-:is(main, h1, h2)[tabindex="-1"]:focus {
+:is(main, h1, h2, h3)[tabindex="-1"]:focus {
   outline: none;
 }
 

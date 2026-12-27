@@ -141,7 +141,7 @@ describe('UI.82 deciding a change (PANT-3397)', () => {
     renderApp({ path: '/approvals', services });
     expect(await screen.findByText('level: answer -> respond')).toBeTruthy();
     expect(decided).toEqual([]);
-    await user.click(screen.getByRole('button', { name: 'Approve: apr-0004' }));
+    await user.click(screen.getByRole('button', { name: 'Approve: Raise front-desk to responding' }));
     expect(decided).toEqual(['apr-0004']);
     expect(await screen.findByText('Nothing waits for approval')).toBeTruthy();
   });
