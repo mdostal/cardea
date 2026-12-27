@@ -131,6 +131,7 @@ import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
+import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
 import { createRouteBindings } from '../public/binding.js';
@@ -1445,6 +1446,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ),
     onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
   });
+  // A published phone agent follows its receptionist's public facts (s28-phone-agent): republished when they change.
+  const phoneAgentServices = createPhoneAgentServices({ open: (opened) => mechanism.open(opened) });
+  const phoneAgentRefresh = startPhoneAgentRefresh({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    refresh: (slug) => phoneAgentServices.refresh(home, slug as Slug),
+    warn: (message) => logger.warn(message),
+  });
   // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
@@ -1559,6 +1567,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         live.close();
         nightly.stop();
         await Promise.all([
+          phoneAgentRefresh.stop(),
           retention.stop(),
           cardRetries.stop(),
           comparisons.stop(),
