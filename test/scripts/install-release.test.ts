@@ -152,7 +152,14 @@ describe('scripts/install, signed releases', () => {
     async function installedOnce(t: T, published: Record<string, Release>, newest: string) {
       const good = release(t.root, '1.0.0', t.keys.privateKey);
       const base = await releasesServer({ '1.0.0': good, ...published }, newest);
-      const first = await install(t, { CARDEA_INSTALL_RELEASES: base }, '--release-key', t.keyFile, '--release', '1.0.0');
+      const first = await install(
+        t,
+        { CARDEA_INSTALL_RELEASES: base },
+        '--release-key',
+        t.keyFile,
+        '--release',
+        '1.0.0',
+      );
       expect(first.status, first.stderr).toBe(0);
       return base;
     }

@@ -27,7 +27,10 @@ function setup(version = '1.4.0') {
   mkdirSync(keyDir);
   writeFileSync(join(keyDir, 'test.pem'), keys.publicKey.export({ type: 'spki', format: 'pem' }));
   const message = `cardea release ${version} sha256:${sha256(join(signed, name))}\n`;
-  writeFileSync(join(signed, `${name}.sig`), `${sign(null, Buffer.from(message), keys.privateKey).toString('base64')}\n`);
+  writeFileSync(
+    join(signed, `${name}.sig`),
+    `${sign(null, Buffer.from(message), keys.privateKey).toString('base64')}\n`,
+  );
   // Stand-ins that record any call: the script must reach for none of them.
   const fakeBin = join(root, 'fake-bin');
   const calls = join(root, 'calls');
