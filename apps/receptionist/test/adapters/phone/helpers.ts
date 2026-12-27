@@ -55,6 +55,8 @@ export interface PhoneRigOptions {
   deskAnswer?: PhoneTwilioDeps['deskAnswer'];
   /** The inside assistant on forwarded calls (s18-phone-sit-in); absent, none. */
   companion?: PhoneTwilioDeps['companion'];
+  /** A new call answered busy, kept as missed (PANT-3654); absent, nothing is kept. */
+  missed?: PhoneTwilioDeps['missed'];
 }
 
 export interface PhoneRig {
@@ -114,6 +116,7 @@ export function phoneRig(opts: PhoneRigOptions = {}): PhoneRig {
     ...(opts.forwardTestArrived ? { forwardTestArrived: opts.forwardTestArrived } : {}),
     ...(opts.deskAnswer ? { deskAnswer: opts.deskAnswer } : {}),
     ...(opts.companion ? { companion: opts.companion } : {}),
+    ...(opts.missed ? { missed: opts.missed } : {}),
     ...phoneWiring({
       settings: {
         publicBaseUrl: async () => ('publicBaseUrl' in opts ? opts.publicBaseUrl : TEST_PUBLIC_URL),
