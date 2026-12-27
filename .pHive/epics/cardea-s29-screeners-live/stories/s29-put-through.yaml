@@ -1,7 +1,13 @@
 id: s29-put-through
 epic: cardea-s29-screeners-live
 title: "A put-through counts only when somebody took it, and the operator chooses where it rings"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/adapters/phone-plivo/put-through.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts
+- apps/receptionist/test/live/put-through-ring.test.ts
+- apps/receptionist/test/handover/handover-fallback.test.ts
+- apps/receptionist/test/settings/handover-ring.test.ts
 ticket: PANT-3653
 complexity: high
 methodology: bdd

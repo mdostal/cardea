@@ -1,7 +1,13 @@
 id: s29-full-personality
 epic: cardea-s29-screeners-live
 title: "A character brings its whole personality"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/adapters/character-flayr-manner.test.ts
+- apps/receptionist/test/screening/character-part.test.ts
+- apps/receptionist/test/assistants/manner-runtime.test.ts
+- apps/receptionist/test/character/manner.test.ts
+- apps/receptionist/test/safety-run/manner-live.test.ts
 ticket: PANT-3656
 complexity: high
 methodology: bdd
