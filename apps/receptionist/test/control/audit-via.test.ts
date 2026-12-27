@@ -2071,6 +2071,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { source: 'folder:/var/lib/cardea-releases' },
     output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
   },
+  'update.send': {
+    input: { host: 'server.example.org' },
+    output: { outcome: 'already_there', host: 'server.example.org', version: '1.1.0', lines: [] },
+  },
   'screen.note.add': {
     input: { slug: 'studio', id: 'meeting-1', text: 'Ask about the dates' },
     output: {
