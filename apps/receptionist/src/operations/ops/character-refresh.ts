@@ -10,8 +10,7 @@ import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { createFlayrAdapter, FLAYR, FLAYR_PICK } from '../../adapters/character/flayr.js';
 import { flayrBaseUrl, readFlayrKeyFor } from '../../character/flayr-account.js';
-import type { CharacterManifest, ValidatedImage, ValidatedModel } from '../../character/format.js';
-import { importIntoLibrary } from '../../character/library.js';
+import { type InstalledCharacter, importIntoLibrary } from '../../character/library.js';
 import { importCharacterFromFolder } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError, RejectedApprovalError } from '../registry.js';
@@ -34,12 +33,17 @@ const output = z.strictObject({
 const digest = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 type Ref = { id?: string | undefined; slug?: string | undefined };
 
-function snapshot(dir: string, manifest: CharacterManifest, images: ValidatedImage[], models: ValidatedModel[]) {
+function snapshot(
+  dir: string,
+  { manifest, images, models, manner }: Pick<InstalledCharacter, 'manifest' | 'images' | 'models' | 'manner'>,
+) {
   return {
     ...manifest,
     images: images.map((image) => [image.path, digest(readFileSync(join(dir, image.path)))]),
     // A model's id already hashes its path and bytes.
     models: models.map((model) => [model.path, model.id]),
+    // Last: it can be long, and a cut preview still shows every other change.
+    ...(manner === undefined ? {} : { manner }),
   };
 }
 
@@ -73,8 +77,8 @@ async function compare(ctx: OperationContext, ref: Ref) {
     const current = flayrCharacter(ctx, ref).character;
     if (current.source.source !== prepared.source || current.id !== initial.character.id)
       throw new OperationError('Installed character changed. Review again.');
-    const before = snapshot(current.dir, current.manifest, current.images, current.models);
-    const after = snapshot(prepared.folder, valid.manifest, valid.images, valid.models);
+    const before = snapshot(current.dir, current);
+    const after = snapshot(prepared.folder, valid);
     const fingerprint = digest(
       JSON.stringify([ctx.home, ref.id ?? null, ref.slug ?? null, current.source, before, after]),
     );

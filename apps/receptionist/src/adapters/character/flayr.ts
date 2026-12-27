@@ -25,8 +25,9 @@ import {
   type SupportedModelFormat,
   validateCharacterFolder,
 } from '../../character/format.js';
+import { MANNER_CAPS, MANNER_FILE, mannerLine, mannerOf } from '../../character/manner.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
-import { CHATTINESS, type Chattiness } from '../../contracts/screening.js';
+import { CHATTINESS, type CharacterManner, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';
 import { flayrGuide } from '../provider-guides.js';
 import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
@@ -64,6 +65,8 @@ const bibleSchema = z.object({
       catchphrases: words,
       boundaries: words,
       bannedPhrases: words,
+      // Read leniently: a shape Cardea does not know gives no examples, never a failed import.
+      exampleExchanges: z.unknown().optional(),
     })
     .optional(),
   voice: z
@@ -203,9 +206,65 @@ function liveAgentPersona(pack: z.infer<typeof bibleSchema>['liveAgent']) {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
+/** `text` whole when it fits, else its whole sentences that do, else its whole words. */
+function fit(text: string | undefined, max: number): string | undefined {
+  const line = mannerLine(text ?? '');
+  if (line.length <= max) return line || undefined;
+  const head = line.slice(0, max + 1);
+  const sentence = Math.max(...['. ', '! ', '? '].map((end) => head.lastIndexOf(end)));
+  const word = head.lastIndexOf(' ');
+  return head.slice(0, sentence > 0 ? sentence + 1 : word > 0 ? word : max).trim() || undefined;
+}
+
+/** The whole items, joined, that fit into `max`. */
+function fitItems(items: readonly string[], max: number): string | undefined {
+  let out = '';
+  for (const item of items.map(mannerLine).filter(Boolean)) {
+    const next = out ? `${out}, ${item}` : item;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out || fit(items[0], max);
+}
+
+/** Whole items that fit the format; one too long for it is left out rather than changed. */
+const items = (list: readonly string[] | undefined, count: number): string[] =>
+  (list ?? [])
+    .map(mannerLine)
+    .filter((item) => item !== '' && item.length <= MANNER_CAPS.item)
+    .slice(0, count);
+
+/** Flayr's example exchanges (`{ user, character }`); an entry of another shape is skipped. */
+function examplesOf(value: unknown): { said: string; answer: string }[] {
+  if (!Array.isArray(value)) return [];
+  const usable = (text: unknown): string => {
+    const line = typeof text === 'string' ? mannerLine(text) : '';
+    return line.length <= MANNER_CAPS.text ? line : '';
+  };
+  return value
+    .map((entry: unknown) => {
+      const row = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
+      return { said: usable(row.user ?? row.said), answer: usable(row.character ?? row.answer) };
+    })
+    .filter(({ said, answer }) => said !== '' && answer !== '')
+    .slice(0, MANNER_CAPS.examples);
+}
+
+/** The parts of its personality, one to one (PANT-3656). */
+function mannerSettings({ personality: p }: z.infer<typeof bibleSchema>): CharacterManner | undefined {
+  if (!p) return undefined;
+  return mannerOf({
+    traits: items(p.traits, MANNER_CAPS.traits),
+    humor: fit(p.humor, MANNER_CAPS.text),
+    treats_people: fit(p.treatsAudience, MANNER_CAPS.text),
+    catchphrases: items(p.catchphrases, MANNER_CAPS.catchphrases),
+    examples: examplesOf(p.exampleExchanges),
+  });
+}
+
 function settings(bible: z.infer<typeof bibleSchema>) {
   const { identity, personality: p, look, sheet } = bible;
-  const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
+  const tone = identity.toneWords.length ? identity.toneWords : (p?.toneWords ?? []);
   const colors = look?.palette.filter(isHexColor) ?? [];
   const appearance = [identity.kind, look?.styleNotes].filter(Boolean).join('. ');
   const sheetLook = clean(sheet?.look ?? look?.description ?? appearance, caps.look) || undefined;
@@ -227,15 +286,15 @@ function settings(bible: z.infer<typeof bibleSchema>) {
         }
       : {}),
     persona: {
-      tone: clean([tone?.join(', '), p?.treatsAudience].filter(Boolean).join('. '), caps.tone) || undefined,
-      bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
+      // The manner has a file of its own. An older release reads only this, so it still says who the character is.
+      tone: fitItems(tone, caps.tone) ?? fit(p?.treatsAudience, caps.tone),
+      bio: fit(identity.oneLiner, caps.bio) ?? fitItems(p?.traits ?? [], caps.bio),
       boundaries: p?.boundaries
         .concat(p.bannedPhrases)
         .map((line) => clean(line, caps.boundary))
         .filter(Boolean)
         .slice(0, caps.boundaries),
       sample_lines: p?.sampleLines
-        .concat(p.catchphrases)
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
@@ -469,6 +528,8 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
           }),
           { mode: 0o600 },
         );
+        const manner = mannerSettings(bible.data.bible);
+        if (manner) writeFileSync(join(folder, MANNER_FILE), `${JSON.stringify(manner, null, 2)}\n`, { mode: 0o600 });
         const validation = validateCharacterFolder(folder);
         if (!validation.ok) throw new Error('Invalid Flayr character format.');
         return { folder, source, validation, cleanup, ...(warning ? { warning } : {}) };

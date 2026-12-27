@@ -653,6 +653,71 @@ function Expressions({ slug, gallery }: { slug: string; gallery: Gallery }) {
   );
 }
 
+/** Every text at `path[0]`, `path[1]` and on. An answer that marks outside text leaves the list itself empty. */
+function textsAt(untrusted: Untrusted, path: string, values: readonly string[]): UntrustedValue[] {
+  const texts: UntrustedValue[] = [];
+  for (let i = 0; ; i++) {
+    const text = textAt(untrusted, `${path}[${i}]`, values[i]);
+    if (!text) return texts;
+    texts.push(text);
+  }
+}
+
+/** How the face behaves, as it came over with it (PANT-3656): to read, not to change here. */
+function Manner({ manner, untrusted }: { manner: NonNullable<Show['manner']>; untrusted: Untrusted }) {
+  const lists = [
+    { title: 'Traits', label: 'Trait', texts: textsAt(untrusted, 'manner.traits', manner.traits) },
+    {
+      title: 'Catchphrases',
+      label: 'Catchphrase',
+      texts: textsAt(untrusted, 'manner.catchphrases', manner.catchphrases),
+    },
+  ].filter(({ texts }) => texts.length > 0);
+  const humor = textAt(untrusted, 'manner.humor', manner.humor);
+  const people = textAt(untrusted, 'manner.treats_people', manner.treats_people);
+  const examples = manner.examples.flatMap((example, i) => {
+    const said = textAt(untrusted, `manner.examples[${i}].said`, example.said);
+    const answer = textAt(untrusted, `manner.examples[${i}].answer`, example.answer);
+    return said && answer ? [{ at: `example-${i}`, said, answer }] : [];
+  });
+  return (
+    <section className="stack" aria-label="Manner">
+      <h3>Manner</h3>
+      <p className="muted">
+        What came with this face. An assistant wearing it talks this way in every reply. Where a tone you typed for the
+        assistant says otherwise, your tone wins.
+      </p>
+      {humor && <UntrustedText {...humor} label="Humour" />}
+      {people && <UntrustedText {...people} label="How it treats people" />}
+      {lists.map(({ title, label, texts }) => (
+        <div key={title}>
+          <h4>{title}</h4>
+          <ul>
+            {[...new Map(texts.map((text) => [text.text, text])).values()].map((text) => (
+              <li key={text.text}>
+                <UntrustedText inline {...text} label={label} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {examples.length > 0 && (
+        <div>
+          <h4>Examples</h4>
+          <ul>
+            {examples.map(({ at, said, answer }) => (
+              <li className="stack" key={at}>
+                <UntrustedText inline {...said} label="Somebody says" />
+                <UntrustedText inline {...answer} label="It answers" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Details({
   slug,
   show,
@@ -673,7 +738,9 @@ function Details({
   return (
     <section className="stack" aria-label="Personality and look">
       <h2>Personality</h2>
-      {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && <p className="muted">No personality text.</p>}
+      {lines.length === 0 && !show.manner && wearers.every((a) => !a.tone && !a.bio) && (
+        <p className="muted">No personality text.</p>
+      )}
       {lines.map(({ field, text }) => (
         <UntrustedText key={field} {...text} label={`Face ${field}`} />
       ))}
@@ -683,6 +750,7 @@ function Details({
           {a.bio && <UntrustedText {...a.bio} label={`${a.slug}'s bio`} />}
         </div>
       ))}
+      {show.manner && <Manner manner={show.manner} untrusted={untrusted} />}
       <h2>Background</h2>
       <p className="muted">{show.defaultBackground ?? 'None set'}</p>
       {show.models.length > 0 && (
