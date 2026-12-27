@@ -5397,6 +5397,20 @@ dialog.go-to {
   }
 }
 
+/* Home's "Waiting for you" with nothing in it: one line, no picture (PANT-3648) */
+.home-nothing {
+  padding-block: var(--space-3);
+}
+
+.home-nothing > h2 {
+  font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
+  margin: 0;
+}
+
+.home-nothing .inbox-section {
+  margin-top: var(--space-3);
+}
+
 /* what comes next, after the draft */
 .then-connect strong::first-letter {
   text-transform: uppercase;

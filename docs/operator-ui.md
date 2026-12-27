@@ -63,7 +63,7 @@ animation and nothing is marked to move. `test/app/motion.test.tsx` covers the m
   shut in 240 ms (`CLOSE_MS`) and the rows below move up into its place. Meanwhile the leaving row is inert and
   its list takes no press, so a finger can't land on the row moving up under it. With less motion asked it
   simply goes.
-- **"Nothing waits for you"** on Home arrives after the last decision instead of just being there.
+- **"Nothing waits for you"** on Home (one line, PANT-3648) arrives after the last decision instead of just being there.
 - **Setup** (the first five minutes) slides in from the right going forward and from the left going back. The
   step just finished gets its check.
 - **A sheet** (a confirmation, More) goes back down the way it came up before it closes, and its backdrop fades.
@@ -101,6 +101,11 @@ address that worked before still opens its screen (`/live`, `/messages`, `/meeti
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
 meetings, and the last conversations with a one-line summary. It has one main thing to do (PANT-3645): while "Get it
 ready" shows, its next step is it, and the title adds no "Switch answering on", which stays the list's last step.
+With nothing waiting, "Waiting for you" is one line, "Nothing waits for you", with no picture; with something waiting it
+is the first card, as before (PANT-3648). While "Get it ready" shows, it comes right after it, and the separate "No phone
+number yet" card is left out, since "Give it a phone line" is one of its steps; once the list is hidden or done, the card
+is back. So the list's title and first open step are on the first screen at 1440 x 900, 1280 x 720, 800 x 900 and
+390 x 844 (`e2e/home-layout.e2e.ts` measures it).
 "What it does for you" and adding the app sit below both columns, closed. One line above says whether it answers, today's conversations, what is
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
