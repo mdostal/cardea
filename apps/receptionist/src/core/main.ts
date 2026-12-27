@@ -128,11 +128,18 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
+import { settleOperatorCalls } from '../operator-call/store.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
+import {
+  PUBLIC_BASE_URL_KEY,
+  readInstallSetting,
+  speechRoleOf,
+  storedPhoneWiring,
+  storedRecorder,
+} from '../phone/stored.js';
 import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
@@ -231,6 +238,8 @@ import { createMeetingFallbackServices } from './meetings-fallback.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { startNotetakerWatch } from './notetaker-watch.js';
+import { createOperatorCallSide } from './operator-call.js';
+import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -576,6 +585,7 @@ export function instanceServices(
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     speechVoices: (home, slug, adapterId) => openAccountVoices(mechanism, home, slug, adapterId),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    ownModel: (home, slug) => openOwnModel(mechanism, home, slug),
     thinking: (home, slug) => readThinking(mechanism, home, slug),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
@@ -806,6 +816,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
     handover: (slug) => pushing?.handover(slug),
     media,
+    operatorCall: () => operatorCalls,
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -813,6 +824,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     runtime ??= mechanism.open(home, live);
     return runtime;
   };
+  // The calls Cardea places to the operator's own confirmed number (PANT-3665). What the last run left open is over
+  // and is never placed again.
+  await settleOperatorCalls(home, Date.now());
+  const operatorCalls = createOperatorCallSide({
+    home,
+    runtime: openedHome,
+    mechanism,
+    secrets: createLocalSecretBackend({ home, env }),
+    logger,
+  });
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
   const voiceReady = new Set<string>(opts.talkVoice?.ready ?? []);
   // Without a local voice pair, the Talk page's voice runs on the receptionist's Google key (PANT-3420).
@@ -1009,6 +1030,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
     meetingFallback: fallback,
+    operatorCalls,
     ...(talk === undefined ? {} : { talk }),
     ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
@@ -1191,7 +1213,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
 
   let bindingStore: SystemStore | undefined;
   const closePublicSide = async (): Promise<void> => {
+    // The channels end their calls first, so a talk with the operator is over when its side closes.
     await runtime?.close();
+    await operatorCalls.close();
     await bindingStore?.close();
   };
 
@@ -1790,6 +1814,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const wiring = await wirePhone(scope);
     return {
       ...wiring,
+      ...(origin.live?.operatorCall === undefined ? {} : { operatorCall: origin.live.operatorCall() }),
       outbound: (event) =>
         withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
           onCall(engine, store, event),
@@ -1805,14 +1830,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       // mixed role speaks in the voice of the assistant this call is recorded with (PANT-3386).
       async tts(contact) {
         const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
-        const resolved = await origin.runtime.speech(scope.id, assistant);
+        const own = await origin.runtime.speech(scope.id, assistant);
+        const role = own.ok ? scope.id : await speechRoleOf(origin.runtime, scope.id, origin.line?.account, 'tts');
+        const resolved = role === scope.id ? own : await origin.runtime.resolver.get(role, 'tts');
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
       },
       // Read for each call too, so a changed listener is used on the next call (PANT-2932).
       // One that is set but cannot be made refuses the call rather than send its audio elsewhere.
       async stt() {
-        if (!(await origin.runtime.choose(scope.id, 'stt'))) return undefined;
-        const resolved = await origin.runtime.resolver.get(scope.id, 'stt');
+        const role = await speechRoleOf(origin.runtime, scope.id, origin.line?.account, 'stt');
+        if (!(await origin.runtime.choose(role, 'stt'))) return undefined;
+        const resolved = await origin.runtime.resolver.get(role, 'stt');
         if (!resolved.ok) throw new Error('stt unavailable');
         return resolved.instance as SttAdapter;
       },

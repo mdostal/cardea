@@ -23,6 +23,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 ### Conversation
 
 - Two models work together: a quick one talks, a stronger one thinks behind it. It is on by default, and you can choose either model or turn the second off (on a phone call or in a meeting: not proven live).
+- An assistant can vary how it says hello: switch lines on or off under Greetings on its Customize page, or ask for ideas in its own manner. The same caller does not hear the same greeting twice in a row (on a phone call or in a meeting: not proven live).
 - An offer gets a few questions and a view with a reason, never a yes. The call does not end before the assistant asked how to reach the caller.
 
 ### Phone

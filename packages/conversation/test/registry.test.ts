@@ -91,7 +91,7 @@ describe('registry rules (B4.1, B4.15, B4.16)', () => {
     const withRoutes = (routes: unknown) =>
       ({ ...toyAdapter('toy.routes'), routes }) as unknown as AdapterDescriptor<string>;
     const hook = { kind: 'http', method: 'POST', pathSuffix: 'voice', rawBody: true };
-    const ten = Array.from({ length: 10 }, (_, n) => ({ kind: 'http', method: 'GET', pathSuffix: `s${n}` }));
+    const twelve = Array.from({ length: 12 }, (_, n) => ({ kind: 'http', method: 'GET', pathSuffix: `s${n}` }));
 
     // Well-formed templates are accepted and kept on the descriptor.
     const routes = [
@@ -103,7 +103,7 @@ describe('registry rules (B4.1, B4.15, B4.16)', () => {
       routes,
     );
     expect(build(withRoutes([]))).not.toThrow();
-    expect(build(withRoutes(ten.slice(0, 9)))).not.toThrow();
+    expect(build(withRoutes(twelve.slice(0, 11)))).not.toThrow();
 
     // Malformed ones are rejected, naming the adapter.
     const bad: [string, unknown, RegExp][] = [
@@ -113,7 +113,7 @@ describe('registry rules (B4.1, B4.15, B4.16)', () => {
       ['an uppercase suffix', [{ ...hook, pathSuffix: 'Voice' }], /pathSuffix/],
       ['an empty suffix', [{ ...hook, pathSuffix: '' }], /pathSuffix/],
       ['a 33-character suffix', [{ ...hook, pathSuffix: 'a'.repeat(33) }], /pathSuffix/],
-      ['ten templates', ten, /10 templates; at most 9/],
+      ['twelve templates', twelve, /12 templates; at most 11/],
       ['rawBody on a GET', [{ kind: 'http', method: 'GET', pathSuffix: 'voice', rawBody: true }], /rawBody/],
       ['rawBody on a ws template', [{ kind: 'ws', method: 'GET', pathSuffix: 'relay', rawBody: true }], /rawBody/],
       ['rawBody false', [{ ...hook, rawBody: false }], /rawBody/],
