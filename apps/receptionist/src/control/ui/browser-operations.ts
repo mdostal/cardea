@@ -328,6 +328,15 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'receptionist.backup': 'request',
   // Settings, "How it runs" (PANT-3529): times the model when it runs on this machine.
   'where.model.check': 'run',
+  // "Who answers the phone" on How it runs (PANT-3646): what each choice costs and who hears the call, the voices and
+  // numbers of the chosen account, and what is on the number now. Publishing and going back to Cardea only ask, and are
+  // approved in place (ALSO_IN_THE_BROWSER in person-route.ts).
+  'phone_agent.options': 'run',
+  'phone_agent.show': 'run',
+  'phone_agent.publish': 'request',
+  'phone_agent.remove': 'request',
+  // Choosing the agent at Retell and going back to Cardea there (PANT-3646): asked for and approved in place.
+  'settings.adapter': 'request',
 };
 
 /**

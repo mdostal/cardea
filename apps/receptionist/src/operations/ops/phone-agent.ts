@@ -73,7 +73,9 @@ async function keepChoice(
   if (!read.ok) throw new OperationError(read.reason);
   const chosen = read.settings.document.adapters[PHONE_AGENT_CAPABILITY];
   if (chosen == null) {
-    throw new OperationError(`${slug} has no phone agent chosen. Choose one with cardea settings adapter ${slug} phone_agent <adapter>.`);
+    throw new OperationError(
+      `${slug} has no phone agent chosen. Choose one with cardea settings adapter ${slug} phone_agent <adapter>.`,
+    );
   }
   const settings = {
     ...(chosen.settings as Record<string, unknown>),

@@ -9,10 +9,10 @@
 import type { AdapterDescriptor, AdapterGuide, RouteTemplate, Scope, WizardStep } from '@cardea/conversation';
 import {
   PHONE_AGENT_ASK_ROUTE,
-  type PhoneAgentFacts,
   PHONE_AGENT_CAPABILITY,
   PHONE_AGENT_ENDED_ROUTE,
   type PhoneAgentAdapter,
+  type PhoneAgentFacts,
   type PhoneAgentInstance,
 } from '../../../contracts/phone-agent.js';
 import type { PublicHttpHandler } from '../../../contracts/public-routes.js';

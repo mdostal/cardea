@@ -1971,25 +1971,28 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
   /** The phone agent calls in progress, across a settings change that makes a new adapter instance. */
   const phoneAgentCalls = createPhoneAgentCalls();
-  const wiredRetell = retellDescriptor(async (scope, adapter) => {
-    const origin = made.get(scope);
-    if (origin === undefined || stored === undefined) {
-      throw new Error(
-        `${retellUnwired.id}: phone agent requests are answered by the running service; start it with cardea start.`,
-      );
-    }
-    const receptionist = phoneAgentReceptionist({
-      home: origin.home,
-      slug: scope.id as Slug,
-      runtime: origin.runtime,
-      registry,
-      settings: stored,
-      adapterId: retellUnwired.id,
-      ...(origin.live === undefined ? {} : { live: origin.live }),
-      ...(opts.logger ? { warn: (message: string) => opts.logger?.warn(message) } : {}),
-    });
-    return { handlers: phoneAgentCalls.handlers(receptionist, adapter), dispose: receptionist.close };
-  }, opts.phoneAgentFetch === undefined ? {} : { fetchImpl: opts.phoneAgentFetch });
+  const wiredRetell = retellDescriptor(
+    async (scope, adapter) => {
+      const origin = made.get(scope);
+      if (origin === undefined || stored === undefined) {
+        throw new Error(
+          `${retellUnwired.id}: phone agent requests are answered by the running service; start it with cardea start.`,
+        );
+      }
+      const receptionist = phoneAgentReceptionist({
+        home: origin.home,
+        slug: scope.id as Slug,
+        runtime: origin.runtime,
+        registry,
+        settings: stored,
+        adapterId: retellUnwired.id,
+        ...(origin.live === undefined ? {} : { live: origin.live }),
+        ...(opts.logger ? { warn: (message: string) => opts.logger?.warn(message) } : {}),
+      });
+      return { handlers: phoneAgentCalls.handlers(receptionist, adapter), dispose: receptionist.close };
+    },
+    opts.phoneAgentFetch === undefined ? {} : { fetchImpl: opts.phoneAgentFetch },
+  );
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],
