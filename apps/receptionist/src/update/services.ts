@@ -185,6 +185,18 @@ const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
   'rollback_failed',
 ]);
 
+/**
+ * How an update stops, starts and asks the service of one home. Each home on this machine has its own
+ * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
+ */
+export function serviceCommands(names: ServiceNames): { stop: string; start: string; podmanHealth: string } {
+  return {
+    stop: `systemctl --user stop ${names.unit}`,
+    start: `systemctl --user start ${names.unit}`,
+    podmanHealth: `podman healthcheck run ${names.container} >/dev/null 2>&1`,
+  };
+}
+
 /** A path systemd and sh both take as it is, with no quoting. */
 const PLAIN_PATH = /^\/[A-Za-z0-9._/-]+$/;
 
@@ -316,9 +328,6 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const imageBuild = 'podman build -t "localhost/cardea:$3" -f app.new/Dockerfile app.new';
   const podmanMigrate =
     'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
-  // Each home on this machine has its own service names (PANT-3662); a server reached over ssh holds one home.
-  const serviceCmd = (names: ServiceNames, verb: string) => `systemctl --user ${verb} ${names.unit}`;
-  const podmanHealth = (names: ServiceNames) => `podman healthcheck run ${names.container} >/dev/null 2>&1`;
 
   /** Polls a shell health check for up to a minute. */
   const shellHealth = (shell: HostShell, once: string, args: string[]) => async () => {
@@ -359,17 +368,17 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         home: 'home',
         build: kind === 'systemd' ? nodeBuild(dirname(nodePath)) : imageBuild,
         migrate: kind === 'systemd' ? '"$b/bin/cardea" update migrate --json' : podmanMigrate,
-        stop: serviceCmd(names, 'stop'),
-        start: serviceCmd(names, 'start'),
+        stop: serviceCommands(names).stop,
+        start: serviceCommands(names).start,
         ...podmanParts(kind, names),
         healthy:
           kind === 'systemd'
             ? shellHealth(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
-            : shellHealth(shell, podmanHealth(names), []),
+            : shellHealth(shell, serviceCommands(names).podmanHealth, []),
         answers:
           kind === 'systemd'
             ? shellOnce(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
-            : shellOnce(shell, podmanHealth(names), []),
+            : shellOnce(shell, serviceCommands(names).podmanHealth, []),
       });
     }
     const base = localBase();
@@ -392,17 +401,17 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         kind === 'systemd'
           ? `CARDEA_HOME="$h" ${shQuote(node)} ${shQuote(cliInApp)} update migrate --json`
           : podmanMigrate,
-      stop: serviceCmd(names, 'stop'),
-      start: serviceCmd(names, 'start'),
+      stop: serviceCommands(names).stop,
+      start: serviceCommands(names).start,
       ...podmanParts(kind, names),
       healthy:
         kind === 'systemd'
           ? () => localHealth(home, before)
-          : shellHealth(local, podmanHealth(names), []),
+          : shellHealth(local, serviceCommands(names).podmanHealth, []),
       answers:
         kind === 'systemd'
           ? () => localAnswers(home)
-          : shellOnce(local, podmanHealth(names), []),
+          : shellOnce(local, serviceCommands(names).podmanHealth, []),
     });
   }
 

@@ -137,8 +137,9 @@ export interface SetupHome {
 }
 
 /** A home that does not exist yet, with the real setup services over the test registry and `extra` adapters, which replace the build's own of the same id. */
-export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): SetupHome {
-  const home = join(testHomeRoot(), 'instance') as HomePath;
+/** `folder` names the home's folder in the test's scratch space: two of them are two homes (PANT-3662). */
+export function setupHome(extra: readonly AdapterDescriptor<string>[] = [], folder = 'instance'): SetupHome {
+  const home = join(testHomeRoot(), folder) as HomePath;
   const mechanism = createAdapterMechanism({
     env: {},
     adapters: [...ADAPTERS.filter(({ id }) => !extra.some((own) => own.id === id)), NUMBERS_ALPHA, ...extra],
