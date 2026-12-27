@@ -2,7 +2,12 @@ id: s27-who-answers
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3614
 title: 'Who answers: one home for the role, one for the number, and a line that leads there from everywhere else'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/screens/customize.test.tsx
+- apps/operator-ui/test/screens/roles.test.tsx
+- apps/operator-ui/test/screens/phone-numbers.test.tsx
+- apps/operator-ui/e2e/customize.e2e.ts
 complexity: medium
 methodology: bdd
 depends_on: [s27-words]
