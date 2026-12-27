@@ -1,7 +1,9 @@
 id: s29-meeting-notes
 epic: cardea-s29-screeners-live
 title: "Notes with a summary, decisions and action items that stay ticked"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/calls/action-items.test.ts
 ticket: PANT-3658
 complexity: high
 methodology: bdd
