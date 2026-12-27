@@ -15,6 +15,8 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
+import { BackLink, useFromSetup } from '../setup/BackToSetup';
+import { BACK_TO_SETUP, SETUP_RETURN_PATH } from '../setup/paths';
 import { Numbers } from './ChooseNumber';
 import { SHARED_BEFORE } from './Knowledge';
 import { PublicAddress, usePublicAddress } from './PublicAddress';
@@ -233,6 +235,7 @@ function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] &
 /** The number is connected; "answers" is claimed only when the receptionist is switched on too. */
 function Connected({ slug, number }: { slug: string; number: string }) {
   const { client } = useServices();
+  const fromSetup = useFromSetup();
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [round, setRound] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read it again.
@@ -256,6 +259,11 @@ function Connected({ slug, number }: { slug: string; number: string }) {
         </p>
         <NotAnswering slug={slug} facts={answers.facts} changed={() => setRound((n) => n + 1)} />
         <p>{more}</p>
+        {fromSetup ? (
+          <Link href={SETUP_RETURN_PATH} className="btn btn-secondary">
+            {BACK_TO_SETUP}
+          </Link>
+        ) : null}
       </section>
     );
   }
@@ -271,6 +279,11 @@ function Connected({ slug, number }: { slug: string; number: string }) {
         ) : null}
         {more}
       </p>
+      {fromSetup ? (
+        <Link href={SETUP_RETURN_PATH} className="btn btn-primary">
+          {BACK_TO_SETUP}
+        </Link>
+      ) : null}
     </section>
   );
 }
@@ -302,7 +315,7 @@ export function PhoneLine({ slug }: { slug: string }) {
   return (
     <section aria-labelledby="screen-title" className="phone-line">
       <p className="small">
-        <Link href={SETTINGS_PATH}>Back to Settings</Link>
+        <BackLink href={SETTINGS_PATH}>Back to Settings</BackLink>
       </p>
       <h1 id="screen-title">{PHONE_TITLE}</h1>
       <p>People call this number and your assistant answers.</p>

@@ -2,7 +2,12 @@ id: s27-setup-return
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3617
 title: 'Setup knows what is done and every page it opens leads back'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/setup/setup-return.test.tsx
+- apps/operator-ui/test/setup/first-five.test.tsx
+- apps/operator-ui/test/screens/phone-line.test.tsx
+- apps/operator-ui/test/screens/connect-calendar.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: []

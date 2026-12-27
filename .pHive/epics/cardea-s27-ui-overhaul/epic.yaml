@@ -1,6 +1,6 @@
 name: cardea-s27-ui-overhaul
 title: 'Finish the operator UI: one word for each thing, one home for each setting, and proof with a keyboard and a screen reader'
-status: in_progress   # planned 2026-12-26 from the UI audit and the polish audit (PANT-3612); one independent grill; the operator has not reviewed it
+status: in_progress   # s27-setup-return done (PANT-3617); planned 2026-12-26 from the UI audit and the polish audit (PANT-3612); one independent grill; the operator has not reviewed it
 ticket: PANT-3612
 target_codebase: .
 methodology: bdd
