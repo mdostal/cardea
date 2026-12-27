@@ -48,6 +48,8 @@ export function registerCommands(program: Command): void {
         description: 'the folder holding the signed release (default: this install\'s folder: update source)',
       },
     ],
+    // A refused release leaves 1, so scripts/release-sign.mjs --send can tell it did not land.
+    exitCode: (output) => ((output as { outcome: string }).outcome === 'refused' ? 1 : 0),
   });
   registerOperationCommand(update, updateQuietOperation, { name: 'quiet' });
   registerOperationCommand(update, updatePendingOperation, { name: 'pending' });
