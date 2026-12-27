@@ -12,6 +12,8 @@ import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
+import { BackLink, useFromSetup } from '../setup/BackToSetup';
+import { BACK_TO_SETUP, SETUP_RETURN_PATH } from '../setup/paths';
 import { Wizard } from '../wizard/Wizard';
 import { reconfigurePath } from './Settings';
 import { useStep, words } from './step';
@@ -259,6 +261,7 @@ type Picked = BookingProvider['id'] | 'google' | null;
 export function ConnectCalendar({ slug }: { slug: string }) {
   const { person } = useServices();
   const { nameOf } = useReceptionists();
+  const fromSetup = useFromSetup();
   const [state, setState] = useState<BookingState | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked>(null);
@@ -285,9 +288,15 @@ export function ConnectCalendar({ slug }: { slug: string }) {
             When a caller picks a time, it waits for your yes on Home and in Calendar. Nothing is booked before that.
           </p>
           <div className="actions start">
-            <Link href="/talk" className="btn btn-primary">
-              Try it: ask for a meeting
-            </Link>
+            {fromSetup ? (
+              <Link href={SETUP_RETURN_PATH} className="btn btn-primary">
+                {BACK_TO_SETUP}
+              </Link>
+            ) : (
+              <Link href="/talk" className="btn btn-primary">
+                Try it: ask for a meeting
+              </Link>
+            )}
             <Link href="/calendar" className="btn btn-secondary">
               Open Calendar
             </Link>
@@ -369,7 +378,7 @@ export function ConnectCalendar({ slug }: { slug: string }) {
   return (
     <section aria-labelledby="screen-title" className="connect-calendar">
       <p className="small">
-        <Link href="/calendar">Back to Calendar</Link>
+        <BackLink href="/calendar">Back to Calendar</BackLink>
       </p>
       <h1 id="screen-title">{CONNECT_CALENDAR_TITLE}</h1>
       <p>{nameOf(slug)} offers your free times to callers. You say yes before anything is booked.</p>
