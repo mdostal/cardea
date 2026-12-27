@@ -270,7 +270,7 @@ export function Calls({ now = systemNow }: CallsProps) {
         </>
       ) : null}
       {failed ? <Failed retry={() => setRound((n) => n + 1)}>The calls could not be read.</Failed> : null}
-      {calls === null && !failed ? <Loading what="calls" lines={5} /> : null}
+      {calls === null && !failed ? <Loading what="calls" lines={5} shape="rows" /> : null}
       {live.length > 0 ? (
         <ul className="calls" aria-label="Live now">
           {live.map((view) => (

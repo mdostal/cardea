@@ -3504,8 +3504,38 @@ h1 + .btn,
   width: 60%;
 }
 
+/* in the shape of a list's rows (PANT-3618): a round mark, a name, and a shorter line under it */
+.skeleton-rows {
+  gap: 0;
+  padding: 0;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: var(--touch) 1fr;
+  grid-template-rows: auto auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.skeleton-dot {
+  grid-row: span 2;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+  background: var(--color-border);
+  opacity: 0.6;
+}
+
+.skeleton-row > .skeleton-line:nth-child(2) {
+  width: 45%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-line {
+  .skeleton-line,
+  .skeleton-dot {
     animation: skeleton 1.4s ease-in-out infinite alternate;
   }
 }

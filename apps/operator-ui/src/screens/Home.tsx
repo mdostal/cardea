@@ -231,7 +231,7 @@ function LastConversations({ recent, failed, retry }: ReturnType<typeof useRecen
     <section className="card" aria-labelledby="home-last">
       <h2 id="home-last">Last conversations</h2>
       {failed ? <Failed retry={retry}>The conversations could not be read.</Failed> : null}
-      {recent === null && !failed ? <Loading what="conversations" /> : null}
+      {recent === null && !failed ? <Loading what="conversations" shape="rows" /> : null}
       {recent?.rows.length === 0 ? (
         <EmptyState title="No conversations yet">
           <Link href="/talk">Talk to it yourself</Link>: the conversation shows up here.
