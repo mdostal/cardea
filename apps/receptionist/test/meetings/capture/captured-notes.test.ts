@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import type { StreamingStt } from '../../../src/contracts/meeting.js';
 import { CAPTURE_CHANNEL, capturedTurns, createMeetingCaptureServices } from '../../../src/core/meetings-capture.js';
 import { createFakeCaptureSource } from '../../../src/meetings/capture/sources.js';
-import { noDiarizer } from '../../../src/meetings/capture/speakers.js';
 import type { StoredSegment } from '../../../src/meetings/capture/store.js';
 import type { Diarizer } from '../../../src/meetings/capture/types.js';
 import { createMeetingChatStore } from '../../../src/meetings/chat/store.js';
