@@ -240,6 +240,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'contacts_sink',
       'crm',
       'lookup',
+      'phone_agent',
     ]);
     for (const capability of plan.unavailable) {
       expect(ids(plan.steps)).not.toContain(`adapters.${capability}`);
