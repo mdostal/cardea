@@ -236,8 +236,11 @@ function outward(run: Awaited<ReturnType<typeof rehearse>>): string {
   });
 }
 
+/** A whole quoted id or fingerprint holds no words, and its digits can match a part of the canary by chance. */
+const OPAQUE = /"(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/g;
+
 function expectNoCanary(run: Awaited<ReturnType<typeof rehearse>>) {
-  const text = outward(run);
+  const text = outward(run).replace(OPAQUE, '"(id)"');
   expect(text).not.toContain(CANARY);
   for (const part of CANARY_PARTS) expect(text).not.toContain(part);
 }
