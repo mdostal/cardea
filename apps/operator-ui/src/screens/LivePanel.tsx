@@ -100,6 +100,7 @@ function Quiet({ slug }: { slug: string | null }) {
 
 const HANDOVER_NOTES: Partial<Record<NonNullable<SessionView['handover']>, string>> = {
   waiting: 'The caller asked for you and is waiting. Take over to talk to them.',
+  phone: 'Nobody took the call here in time, so your phone is ringing.',
   message_taken: 'Nobody took the call in time, so the receptionist took a message.',
 };
 

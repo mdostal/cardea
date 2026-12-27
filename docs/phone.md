@@ -86,7 +86,7 @@ cardea numbers buy studio +14155550101
 1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step, or choose Google there to use the key of your Google model. In the browser, **Phone numbers** asks for no Deepgram key when the receptionist has a Google key: Google then hears the calls and, when no voice is set, speaks the answers. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
 2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
 3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
-4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. A failed Plivo dial ends the call. The Twilio message fallback below is specific to Twilio.
+4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. When nobody takes the call, the caller is asked for a message, as on every carrier ([When the operator does not answer](#when-the-operator-does-not-answer)).
 
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
 
@@ -165,9 +165,23 @@ A forward is a "cold" transfer with a check on the operator's side. When the ope
 The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
 - Pressing **1** connects the caller. The outcome is `forwarded`, reached `yes`.
-- Pressing anything else, pressing nothing for 10 seconds, or hanging up declines the call.
+- Pressing anything else, pressing nothing for 10 seconds (15 on Plivo), or hanging up declines the call.
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
+
+On Plivo, Cardea does not go by the status of the dial alone, since voicemail may end it as `completed` too. It asks Plivo for the events of the dial (`callbackUrl`) and counts a call as taken only when `connected` came after `answer`. When those events are missing, or come in an order Cardea does not know, the call counts as not taken and the caller is asked for a message. This follows Plivo's documentation, which does not define the events, and has not been checked on a live call (`plivo-callbacks` in [live-checks.yaml](live-checks.yaml)). The service log has the event names and statuses of each dial, never a number.
+
+## Where a caller is put through
+
+`handover.ring` says where a caller goes when the receptionist puts them through. Set it in the operator UI under Settings, Your rules, "Where a caller is put through", or with `cardea settings set <slug> handover.ring <value>`:
+
+| Value | What happens |
+|---|---|
+| `phone` (default) | Your phone rings, whether or not a browser takes notifications. |
+| `app` | A signed-in browser with notifications on is asked. Nobody takes the call within `handover.wait_seconds` (20): the caller is asked for a message. |
+| `app_then_phone` | The browser is asked first. Nobody takes the call in that time: your phone rings. |
+
+Your phone rings straight away when no browser takes notifications, when `push.handover` is off, and when the call runs on Gemini Live, Grok or LiveKit, which cannot hold a caller for the app. In a meeting or a text conversation there is no phone to ring, so the browser is asked whatever the setting says. **Put through** on the live view always rings your phone. More in [takeover.md](takeover.md#when-a-caller-asks-for-you).
 
 ## Your assistant on a call you took
 

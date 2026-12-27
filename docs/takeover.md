@@ -65,14 +65,18 @@ A conversation you took returns to `model` after 120 seconds without a line from
 
 ## When a caller asks for you
 
-With `push.handover` on and a device subscribed to push (Devices, "Turn push on"), a forward the model
-decides on a live call becomes a handover (s12-push, D92 point 6). The receptionist tells the caller it
-is fetching you, your device gets an urgent push that opens the call on Live, and `handover.state`
-says `waiting`. Take the call within `handover.wait_seconds` (default 20, at most 120) and it is
-yours (`taken`). Otherwise the receptionist says the forward did not go through and takes a message
-(`message_taken`); the call ends as a message taken after a failed forward, and no second push for
-that message is sent. Without a subscribed device, VAPID keys or the setting, the forward goes ahead
-as before.
+By default your phone rings. `handover.ring` can send the caller to a signed-in browser instead
+([phone.md](phone.md#where-a-caller-is-put-through)): `phone`, `app`, or `app_then_phone`.
+
+With `app` or `app_then_phone`, `push.handover` on and a device subscribed to push (Devices, "Turn push
+on"), a forward the model decides on a live call becomes a handover (s12-push, D92 point 6). The
+receptionist tells the caller it is fetching you, your device gets an urgent push that opens the call on
+Live, and `handover.state` says `waiting`. Take the call within `handover.wait_seconds` (default 20, at
+most 120) and it is yours (`taken`). Otherwise, with `app_then_phone`, the caller hears that they are being
+put through and your phone rings (`phone`). With `app`, or when you took the call and let go of it, the
+receptionist says the forward did not go through and takes a message (`message_taken`); the call ends as a
+message taken after a failed forward, and no second push for that message is sent. Without a subscribed
+device, VAPID keys or `push.handover`, the phone rings.
 
 ## Your line
 

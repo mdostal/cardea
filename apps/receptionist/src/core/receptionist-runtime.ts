@@ -103,6 +103,7 @@ import {
   chattinessSettingOf,
   earlyAnswerOf,
   elevationOf,
+  handoverRingOf,
   handoverWaitSecondsOf,
   mentionFirstOf,
   recallOf,
@@ -909,7 +910,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
 
     const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
-    /** A decided forward is handed over live to a paired device first, when there is one (s12-push). */
+    /** A decided forward asks a paired device, when `handover.ring` says so and there is one (s12-push). */
     const handoverOf = (live: LiveSide): LiveHandover | undefined => {
       const push = live.handover?.(slug);
       if (push === undefined) return undefined;
@@ -918,6 +919,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         timers: realTimers,
         applies: push.applies,
         notify: push.notify,
+        ring: async () => handoverRingOf(await deps.settings.document(store)),
         waitSeconds: async () => handoverWaitSecondsOf(await deps.settings.document(store)),
         screening,
       });

@@ -327,7 +327,9 @@ selected:
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
 `push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
-the call in time and the receptionist took a message instead (see `docs/takeover.md`).
+the call in time and the phone rings or the receptionist took a message instead (see `docs/takeover.md`).
+Whether this app is asked at all is `handover.ring`, under Your rules, "Where a caller is put through"; by
+default the phone rings.
 
 ## Approvals
 

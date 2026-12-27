@@ -348,8 +348,8 @@ export const EVENT_SCHEMAS = {
   },
   'handover.state': {
     // A live handover (s12-push): a device is asked to take the conversation (`waiting`), one took it
-    // (`taken`), nobody did and a message was taken (`message_taken`), or it ended before either.
-    data: z.strictObject({ state: z.enum(['waiting', 'taken', 'message_taken', 'ended']) }),
+    // (`taken`), nobody did and the operator's phone rings instead (`phone`) or a message was taken (`message_taken`), or it ended before either.
+    data: z.strictObject({ state: z.enum(['waiting', 'taken', 'phone', 'message_taken', 'ended']) }),
     untrusted: untrusted({}),
   },
   'translation.ready': {

@@ -25,6 +25,7 @@ import { Failed, Loading } from '../components/Loading';
 import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { DEVICES_PATH } from './Devices';
 
 export const RULES_PATH = '/settings/rules';
 /** What the setup chat and the end of setup say to reach this screen by voice or by typing. */
@@ -145,6 +146,7 @@ const PARTS = [
   ['rules-sellers', 'Sellers'],
   ['rules-partners', 'Partners'],
   ['rules-never-say', 'Never say'],
+  ['rules-put-through', 'Where it rings'],
   ['rules-delivery', 'How it reaches you'],
   ['rules-try-title', 'Try them'],
 ] as const;
@@ -320,21 +322,41 @@ const DELIVERY = [
   ['above_score', 'Now only above a score'],
 ] as const;
 
-/** How things reach the operator: the way in use is ticked. Another pick is only asked for with its own button, so
+const PUT_THROUGH = [
+  ['phone', 'My phone rings'],
+  ['app', 'This app asks me'],
+  ['app_then_phone', 'This app asks me first, then my phone rings'],
+] as const;
+
+/** One of a few ways: the way in use is ticked. Another pick is only asked for with its own button, so
  * going through the options with the arrow keys changes nothing. */
-function Delivery({ value, set, changed }: { value: string; set: Set; changed(): void }) {
+function Ways({
+  name,
+  legend,
+  ways,
+  value,
+  set,
+  changed,
+}: {
+  name: string;
+  legend: string;
+  ways: readonly (readonly [string, string])[];
+  value: string;
+  set: Set;
+  changed(): void;
+}) {
   const [picked, setPicked] = useState(value);
   const [saved, setSaved] = useState(false);
-  const words = DELIVERY.find(([mode]) => mode === picked)?.[1];
+  const words = ways.find(([mode]) => mode === picked)?.[1];
   return (
-    <div className="rule" data-rule="house_rules.delivery" data-value={value}>
+    <div className="rule" data-rule={name} data-value={value}>
       <fieldset>
-        <legend className="visually-hidden">How things reach you</legend>
-        {DELIVERY.map(([mode, text]) => (
+        <legend className="visually-hidden">{legend}</legend>
+        {ways.map(([mode, text]) => (
           <label key={mode} className="opt">
             <input
               type="radio"
-              name="delivery"
+              name={name}
               checked={mode === picked}
               onChange={() => {
                 setPicked(mode);
@@ -353,7 +375,7 @@ function Delivery({ value, set, changed }: { value: string; set: Set; changed():
           key={picked}
           label={`Use "${words}"`}
           variant="primary"
-          run={(confirm) => set('house_rules.delivery', picked, confirm)}
+          run={(confirm) => set(name, picked, confirm)}
           changed={() => {
             setSaved(true);
             changed();
@@ -630,6 +652,7 @@ function RulesOf({ slug }: { slug: string }) {
     remove: (value: string, confirm: Confirm) => set(`${key}.remove`, value, confirm),
     changed: reload,
   });
+  const putThrough = String(settings.get('handover.ring') ?? 'phone');
   const delivery = String(settings.get('house_rules.delivery') ?? 'now');
 
   return (
@@ -795,12 +818,57 @@ function RulesOf({ slug }: { slug: string }) {
         )}
       </section>
 
+      <section className="card settings-group" aria-labelledby="rules-put-through" data-rules="put-through">
+        <h2 id="rules-put-through">Where a caller is put through</h2>
+        <p className="small">
+          When somebody should speak to you. On your phone you press 1 to take the call. If you do not take it, the
+          caller can leave a message.
+        </p>
+        <Ways
+          name="handover.ring"
+          legend="Where a caller is put through"
+          ways={PUT_THROUGH}
+          value={putThrough}
+          set={set}
+          changed={reload}
+        />
+        {putThrough === 'phone' ? null : (
+          <>
+            <p className="small">
+              This app asks you on every browser or phone that has notifications on under{' '}
+              <Link href={DEVICES_PATH}>Devices</Link>. You have {String(settings.get('handover.wait_seconds') ?? 20)}{' '}
+              seconds to take the call. With no such device, or when Google, xAI or LiveKit runs the voice of the call,
+              your phone rings straight away.
+            </p>
+            {settings.get('push.handover') === false ? (
+              <div className="rule rule-line" data-rule="push.handover">
+                <StatusLine still tone="warn">
+                  Notifications about callers who ask for you are off, so your phone rings.
+                </StatusLine>
+                <Change
+                  label="Turn them on"
+                  run={(confirm) => set('push.handover', 'true', confirm)}
+                  changed={reload}
+                />
+              </div>
+            ) : null}
+          </>
+        )}
+      </section>
+
       <section className="card settings-group" aria-labelledby="rules-delivery" data-rules="delivery">
         <h2 id="rules-delivery">How things reach you</h2>
         <p className="small">
           A message or a booking. Handovers, approvals and urgent messages always reach you at once.
         </p>
-        <Delivery value={delivery} set={set} changed={reload} />
+        <Ways
+          name="house_rules.delivery"
+          legend="How things reach you"
+          ways={DELIVERY}
+          value={delivery}
+          set={set}
+          changed={reload}
+        />
         {delivery === 'above_score' ? (
           <>
             <h3>Score, 0 to 100</h3>
