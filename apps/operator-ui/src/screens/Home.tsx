@@ -1,5 +1,5 @@
-// Home (PANT-3419), the first screen after sign-in: what is left to set up, what waits for you, with the action in
-// place (booking requests, approvals, held replies, new messages), today's meetings, and the last conversations with
+// Home (PANT-3419), the first screen after sign-in: what waits for you, with the action in place (booking requests,
+// approvals, held replies, new messages), what is left to set up, today's meetings, and the last conversations with
 // who called and what about (PANT-3425), under one line that says how things stand. One main thing to do
 // (PANT-3645): while "Get it ready" shows, its next step is it, and the title adds no "Switch answering on", which
 // stays the list's last step. What it does for you (PANT-3534) and adding the app come last, closed.
@@ -312,9 +312,9 @@ function HomeOf({ slug }: { slug: string }) {
       <StateStrip slug={slug} recent={calls.recent} />
       <div className="home-columns">
         <div>
-          <NextStepsList slug={slug} state={steps} />
           <Waiting slug={slug} />
           <PhoneCard />
+          <NextStepsList slug={slug} state={steps} />
           <SetupFollowUp slug={slug} />
         </div>
         <div>
