@@ -8,7 +8,6 @@
 import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
 import {
-  GREETING_CAPS,
   GREETING_KINDS,
   type GreetingKind,
   type Greetings,
@@ -113,7 +112,8 @@ function setSummary(name: string, input: SetInput): string {
 
 export const assistantsGreetingsSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'assistants.greetings.set',
-  description: `Store the whole list of greetings of one assistant; a line that is left out is removed, and no lines at all brings back the usual opening line. Each line has a kind: hello (must contain {name}), extra (a remark after it), asks_who (used by roles for people outside) or offers_help (used by roles for the team), at most ${GREETING_CAPS.line} characters and ${GREETING_CAPS.perKind} lines of a kind. A line with on: false, or of a kind in off, is kept and never said. No line may say it is an assistant, an AI, a machine or a person, or promise anything. Requires terminal confirmation or approval.`,
+  description:
+    'Store the whole list of greetings of one assistant; a line that is left out is removed, and no lines at all brings back the usual opening line. Each line has a kind: hello (must contain {name}), extra (a remark after it), asks_who (used by roles for people outside) or offers_help (used by roles for the team), at most 220 characters and 12 lines of a kind. A line with on: false, or of a kind in off, is kept and never said. No line may say it is an assistant, an AI, a machine or a person, or promise anything. Requires terminal confirmation or approval.',
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
