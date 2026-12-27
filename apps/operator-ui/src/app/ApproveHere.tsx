@@ -14,6 +14,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { ApprovalsContext } from './approvals';
+import { ROW_KEYS } from './rows';
 import { useServices } from './services';
 
 export interface ApproveHereProps {
@@ -166,6 +167,7 @@ export function ApproveHere({
           <Button
             variant="secondary"
             disabled={state === 'busy'}
+            rowKey={ROW_KEYS.turnDown}
             aria-label={label === undefined ? undefined : `Remove: ${label}`}
             onClick={() => void decide(false)}
           >
@@ -205,12 +207,13 @@ export function ApproveHere({
               )}
             </div>
           ) : null}
-          <Button type="submit" disabled={state === 'busy'} aria-label={named.yes}>
+          <Button type="submit" disabled={state === 'busy'} aria-label={named.yes} rowKey={ROW_KEYS.approve}>
             {state === 'busy' ? 'Working...' : google ? 'Approve and go to Google' : 'Approve'}
           </Button>
           <Button
             variant="secondary"
             disabled={state === 'busy'}
+            rowKey={ROW_KEYS.turnDown}
             aria-label={named.no}
             onClick={() => void decide(false)}
           >

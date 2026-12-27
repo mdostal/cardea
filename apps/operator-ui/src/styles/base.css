@@ -5979,3 +5979,45 @@ details.card[open] > summary::before {
   gap: var(--space-1);
   padding-inline: var(--space-2);
 }
+
+/* PANT-3644: the row "j" and "k" stepped to has a visible focus, and the buttons of that row show their key. */
+[data-row]:focus-visible,
+[data-row]:has(:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+[data-row] > a:focus-visible {
+  outline: none;
+}
+
+[data-row]:focus-within [data-row-key]::after {
+  content: attr(data-row-key);
+  content: attr(data-row-key) / "";
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-small);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
+.message-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.messages-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.messages-said:empty {
+  margin: 0;
+}

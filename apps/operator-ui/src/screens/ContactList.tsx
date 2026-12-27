@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { type PersonRow, type Untrusted, untrustedAt } from '../api/operations';
+import { rowProps } from '../app/rows';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -26,7 +27,7 @@ function Person({ person, at, untrusted }: { person: PersonRow; at: string; untr
   const names = person.names.flatMap((_, n) => untrustedAt(untrusted, `${at}.names[${n}].name`) ?? []);
   const reach = [untrustedAt(untrusted, `${at}.phone`), untrustedAt(untrusted, `${at}.email`)];
   return (
-    <li className="call-row" data-contact={person.contact_id}>
+    <li className="call-row" data-contact={person.contact_id} {...rowProps()}>
       <Link href={`/contacts/${encodeURIComponent(person.contact_id)}`}>
         <strong className="call-who">
           {names[0] ? <UntrustedText {...names[0]} label="Name" inline bare /> : 'No name given'}

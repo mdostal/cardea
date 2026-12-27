@@ -5,6 +5,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import { untrustedAt } from '../api/operations';
+import { ROW_KEYS, RowKeys, rowProps } from '../app/rows';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
@@ -152,7 +153,9 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
               className={nested ? 'waiting-row' : 'meeting'}
               data-held={booking.id}
               aria-current={booking.id === linked ? 'true' : undefined}
+              {...rowProps(`/approvals/${encodeURIComponent(booking.id)}`)}
             >
+              <RowKeys>
               {nested ? <p className="approval-kind small">Booking request</p> : null}
               <p className="meeting-h">
                 <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
@@ -204,6 +207,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                       button.focus();
                     }}
                     variant="primary"
+                    rowKey={ROW_KEYS.approve}
                     aria-disabled={busy}
                     aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
                     onClick={() => {
@@ -219,6 +223,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                   </Button>
                   <Button
                     variant="secondary"
+                    rowKey={ROW_KEYS.turnDown}
                     aria-disabled={busy}
                     aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
                     onClick={() => {
@@ -229,6 +234,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                   </Button>
                 </div>
               )}
+              </RowKeys>
             </li>
           );
         })}

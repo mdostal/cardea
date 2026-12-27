@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useApprovals } from '../app/approvals';
 import { useConnections } from '../app/connections';
+import { rowProps } from '../app/rows';
 import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { useUnread } from '../app/unread';
@@ -85,14 +86,14 @@ function Waiting({ slug }: { slug: string }) {
       {replies || unread ? (
         <ul className="home-links">
           {replies ? (
-            <li>
+            <li {...rowProps()}>
               <Link href="/replies">
                 {replies === 1 ? '1 reply waits for your yes' : `${replies} replies wait for your yes`}
               </Link>
             </li>
           ) : null}
           {unread ? (
-            <li>
+            <li {...rowProps()}>
               <Link href="/messages">{unread === 1 ? '1 new message' : `${unread} new messages`}</Link>
             </li>
           ) : null}

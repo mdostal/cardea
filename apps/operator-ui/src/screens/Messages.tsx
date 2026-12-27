@@ -4,10 +4,14 @@
 // each in its own labelled block. "Mark read" calls `messages.mark_read`; the navigation badge
 // follows the unread count. Reading messages needs `read_sensitive`; without it the screen says so.
 // `/messages/:id` marks that message and scrolls to it: a message push lands here (s12-push).
-import { useEffect, useMemo, useRef, useState } from 'react';
+// PANT-3644: each message is a row that "j" and "k" step through; Enter opens its conversation (or the message
+// itself), "x" ticks it and "r" marks it read while it has the focus. Several ticked ones are marked read with one
+// button, and how many were is said once, in one status line, when it is done.
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { OperationError } from '../api/client';
 import { type MessageRecord, type Untrusted, untrustedAt } from '../api/operations';
+import { ROW_KEYS, RowKeys, rowProps, useRowKey } from '../app/rows';
 import { useSelection, useServices } from '../app/services';
 import { useUnread } from '../app/unread';
 import { Button } from '../components/Button';
@@ -53,14 +57,19 @@ function MessageCard({
   onRead,
   busy,
   selected,
+  ticked,
+  onTick,
 }: {
   item: Item;
   untrusted: Untrusted;
   onRead: (id: string) => void;
   busy: boolean;
   selected: boolean;
+  ticked: boolean;
+  onTick: (id: string, on: boolean) => void;
 }) {
   const { message, index } = item;
+  const timeId = useId();
   const card = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (selected) card.current?.scrollIntoView?.({ block: 'center' });
@@ -73,15 +82,24 @@ function MessageCard({
       className={`${message.read ? 'message read' : 'message unread'}${selected ? ' selected' : ''}`}
       data-message={message.id}
       aria-current={selected ? 'true' : undefined}
+      {...rowProps(
+        message.call_id
+          ? `/calls/${encodeURIComponent(message.call_id)}`
+          : `/messages/${encodeURIComponent(message.id)}`,
+      )}
     >
+      <RowKeys>
       <p className="message-h">
+        {message.read ? null : <Tick id={message.id} ticked={ticked} disabled={busy} onTick={onTick} timeId={timeId} />}
         {message.read ? null : (
           <>
             <span className="dot" aria-hidden="true" />
             <span className="sr-only">Unread</span>
           </>
         )}
-        <time dateTime={message.created_at}>{when(message.created_at)}</time>
+        <time id={timeId} dateTime={message.created_at}>
+          {when(message.created_at)}
+        </time>
       </p>
       <div className="message-fields">
         <UntrustedCard>
@@ -98,7 +116,7 @@ function MessageCard({
       ) : null}
       <div className="actions">
         {message.read ? null : (
-          <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
+          <Button variant="secondary" disabled={busy} rowKey={ROW_KEYS.read} onClick={() => onRead(message.id)}>
             Mark read
           </Button>
         )}
@@ -106,8 +124,44 @@ function MessageCard({
           <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>Open the conversation</Link>
         ) : null}
       </div>
+      </RowKeys>
     </li>
   );
+}
+
+/** The tick box of an unread message; "x" ticks it while its row has the focus (on the label, which is pressed). */
+function Tick({
+  id,
+  ticked,
+  disabled,
+  onTick,
+  timeId,
+}: {
+  id: string;
+  ticked: boolean;
+  disabled: boolean;
+  onTick: (id: string, on: boolean) => void;
+  timeId: string;
+}) {
+  const key = useRowKey(ROW_KEYS.tick);
+  return (
+    <label className="message-tick" data-row-key={key['data-row-key']}>
+      <input
+        type="checkbox"
+        checked={ticked}
+        disabled={disabled}
+        aria-keyshortcuts={key['aria-keyshortcuts']}
+        aria-describedby={timeId}
+        onChange={(event) => onTick(id, event.currentTarget.checked)}
+      />
+      <span className="sr-only">Tick this message</span>
+    </label>
+  );
+}
+
+/** How many were marked read, said once when a run of them is done. */
+export function markedWords(count: number): string {
+  return count === 1 ? '1 message marked read.' : `${count} messages marked read.`;
 }
 
 export function Messages() {
@@ -119,6 +173,8 @@ export function Messages() {
   const [busy, setBusy] = useState<string | null>(null);
   const [failedRead, setFailedRead] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [said, setSaid] = useState<string | null>(null);
 
   useEffect(() => {
     setLoaded({ kind: 'loading' });
@@ -147,6 +203,15 @@ export function Messages() {
     if (count !== null) set(count);
   }, [count, set]);
   const ordered = useMemo(() => (items ? inboxOrder(items) : []), [items]);
+  /** Only unread messages can be ticked; one that was read meanwhile drops out. */
+  const chosen = ordered.filter((item) => !item.message.read && ticked.has(item.message.id));
+  const tick = (id: string, on: boolean) =>
+    setTicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   async function markRead(id: string): Promise<boolean> {
     if (!slug) return false;
@@ -175,14 +240,22 @@ export function Messages() {
     }
   }
 
-  /** Marks every unread message, one after the other; it stops at the first that fails. */
-  async function markAllRead() {
+  /** Marks these, one after the other; it stops at the first that fails, then says once how many were marked. */
+  async function markEach(ids: readonly string[]) {
     setMarkingAll(true);
-    for (const item of ordered) {
-      if (!item.message.read && !(await markRead(item.message.id))) break;
+    setSaid(null);
+    let marked = 0;
+    for (const one of ids) {
+      if (!(await markRead(one))) break;
+      marked += 1;
     }
+    setTicked((current) => new Set([...current].filter((one) => !ids.slice(0, marked).includes(one))));
     setMarkingAll(false);
+    if (marked > 0) setSaid(markedWords(marked));
   }
+
+  const markAllRead = () => markEach(ordered.filter((item) => !item.message.read).map((item) => item.message.id));
+  const markTickedRead = () => markEach(chosen.map((item) => item.message.id));
 
   return (
     <section aria-labelledby="screen-title" className="messages-screen">
@@ -198,10 +271,22 @@ export function Messages() {
       {loaded.kind === 'withheld' ? <p className="withheld">{WITHHELD}</p> : null}
       {loaded.kind === 'failed' ? <StatusLine tone="warn">Messages unavailable</StatusLine> : null}
       {failedRead ? <StatusLine tone="warn">That message could not be marked read. Try again.</StatusLine> : null}
+      <p className="small messages-said" role="status">
+        {said}
+      </p>
       {count && count > 1 ? (
-        <Button variant="secondary" disabled={markingAll} onClick={() => void markAllRead()}>
-          Mark all read
-        </Button>
+        <div className="messages-bulk">
+          <Button
+            variant="primary"
+            disabled={markingAll || chosen.length === 0}
+            onClick={() => void markTickedRead()}
+          >
+            {chosen.length === 0 ? 'Mark ticked read' : `Mark ${chosen.length} ticked read`}
+          </Button>
+          <Button variant="secondary" disabled={markingAll} onClick={() => void markAllRead()}>
+            Mark all read
+          </Button>
+        </div>
       ) : null}
       {items && items.length === 0 ? (
         <EmptyState title="No messages">
@@ -218,6 +303,8 @@ export function Messages() {
               onRead={markRead}
               busy={markingAll || busy === item.message.id}
               selected={item.message.id === id}
+              ticked={ticked.has(item.message.id)}
+              onTick={tick}
             />
           ))}
         </ul>
