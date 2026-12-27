@@ -525,6 +525,7 @@ export function instanceServices(
       },
       bind: (home, slug) => phone.bind(home, slug),
       nameLookup: (home, e164, on) => phone.nameLookup(home, e164, on),
+      fallback: (home, e164, url) => phone.fallback(home, e164, url),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),

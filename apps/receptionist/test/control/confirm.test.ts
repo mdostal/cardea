@@ -26,6 +26,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'numbers.assign': { number: '+14155550100', receptionist: 'studio' },
   'numbers.release': { number: '+14155550100' },
   'numbers.name_lookup': { number: '+14155550100', state: 'on' },
+  'numbers.fallback': { number: '+14155550100', address: 'https://backup.example.test/answer' },
   'numbers.assistant': { slug: 'studio', assistant: 'front' },
   'meetings.assistant': { slug: 'studio', id: 'meeting-1', assistant: 'front' },
   'meetings.research': { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
@@ -226,6 +227,8 @@ function makeRecordingRegistry(op: AnyOperation) {
         return { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] };
       if (op.name === 'numbers.release') return { number: '+14155550100', note: 'ok' };
       if (op.name === 'numbers.name_lookup') return { number: '+14155550100', name_lookup: true, note: 'ok' };
+      if (op.name === 'numbers.fallback')
+        return { number: '+14155550100', fallback: 'https://backup.example.test/answer', note: 'ok' };
       if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
       if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
       if (op.name === 'meetings.research')

@@ -146,6 +146,8 @@ export interface PhoneNumberServices {
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
   /** Turns the registered-name lookup (CNAM) of one number on or off at its phone company (PANT-3641). */
   nameLookup?(home: HomePath, e164: string, on: boolean): Promise<void>;
+  /** Gives one number's phone company the address for when Cardea cannot be reached, or takes it away (PANT-3654). */
+  fallback?(home: HomePath, e164: string, url: string | null): Promise<void>;
 }
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
