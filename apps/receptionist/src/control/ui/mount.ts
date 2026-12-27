@@ -15,6 +15,7 @@ import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { createConsents, GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerGoogleRoute } from './google-route.js';
+import { registerOperatorPhoneRoute } from './operator-phone-route.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { phonePage } from './phone-page.js';
 import { registerPhoneRoute } from './phone-route.js';
@@ -126,6 +127,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         ...(opts.person.fetch === undefined ? {} : { fetch: opts.person.fetch }),
       });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
+      registerOperatorPhoneRoute(app, { home: opts.home, policy, services: opts.person.services });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
         ...(opts.bus ? { bus: opts.bus } : {}),

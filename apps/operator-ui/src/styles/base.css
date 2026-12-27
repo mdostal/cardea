@@ -4915,6 +4915,84 @@ h1 + .btn,
   min-width: 0;
 }
 
+/* Greetings (PANT-3657): the lines an assistant varies between, by kind, and ideas to add to them. */
+.greeting-kind {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.greeting-kind legend {
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.greeting-kind > p,
+.greeting-example p {
+  margin: 0;
+}
+
+.greeting-example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-raised);
+}
+
+.greeting-example p:has(strong) {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.greeting-lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.greeting-lines:empty {
+  display: none;
+}
+
+.greeting-lines[data-off="yes"] .choice {
+  color: var(--color-muted);
+}
+
+/* On a phone the buttons of a line go under its words. */
+.greeting-lines > .first-words-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.greeting-lines .choice {
+  align-items: center;
+}
+
+.greeting-example .btn {
+  flex: none;
+}
+
+.greeting-idea,
+.greeting-lines .choice {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+
+.greeting-own {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.greeting-own .field {
+  flex: 1;
+  min-width: 0;
+}
+
 /* PANT-3612: the pass over the whole app. */
 
 /* A list drawn as cards has no bullets and starts where the page does. */

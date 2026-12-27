@@ -359,6 +359,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'call-1' },
     output: { call_id: 'call-1', sent: 2, to: 'https://pipeline.example', delivery: 'call-actions-0123' },
   },
+  'calls.items.tick': {
+    input: { slug: 'studio', id: 'call-1', index: 0 },
+    output: { call_id: 'call-1', index: 0, done: true, done_at: '2026-01-01T00:00:00.000Z', changed: true },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {
@@ -600,6 +604,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'dispatch.work': {
     input: { slug: 'studio' },
     output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
+  },
+  'operator.update.set': {
+    input: { headline: 'The page is up.', done: [], stuck: [], next: [] },
+    output: { set_at: '2026-12-27T12:00:00.000Z' },
+  },
+  'operator.call.start': {
+    input: {},
+    output: { call: 'call-1', state: 'ringing' },
   },
   'outcomes.add': {
     input: { slug: 'studio', person: 'dit_0123456789abcdef', kind: 'booked' },
@@ -1846,6 +1858,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
+  'assistants.greetings.set': {
+    input: { assistant: 'front', lines: [{ kind: 'hello', text: 'Hi, {name} here.' }] },
+    output: { slug: 'front', status: 'stored' },
+  },
+  'assistants.greetings.suggest': {
+    input: { assistant: 'front' },
+    output: { assistant: 'front', ideas: [], left_out: 0, in_its_manner: false },
+  },
   'roles.assign': {
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
     output: {
@@ -2050,6 +2070,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'update.source': {
     input: { source: 'folder:/var/lib/cardea-releases' },
     output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
+  },
+  'update.send': {
+    input: { host: 'server.example.org' },
+    output: { outcome: 'already_there', host: 'server.example.org', version: '1.1.0', lines: [] },
   },
   'screen.note.add': {
     input: { slug: 'studio', id: 'meeting-1', text: 'Ask about the dates' },

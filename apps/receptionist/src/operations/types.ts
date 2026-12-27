@@ -21,6 +21,7 @@ import type { MeetingCaptureServices } from '../core/meetings-capture.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
+import type { OwnModel } from '../core/own-model.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -34,6 +35,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { OperatorCalls } from '../operator-call/service.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PhoneAgentServices } from '../phone-agent/services.js';
@@ -644,6 +646,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /**
+   * The model a receptionist talks with, for one question outside a call (greeting ideas, PANT-3657). The caller
+   * closes it. Undefined when there is none or it cannot be opened. Absent in a stub.
+   */
+  ownModel?(home: HomePath, slug: Slug): Promise<OwnModel | undefined>;
   /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
   thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
   /**
@@ -679,6 +686,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** A voice agent another company runs on the receptionist's number (s28-phone-agent). */
   phoneAgent?: PhoneAgentServices;
+  /** The calls to the operator's own phone (PANT-3665); only in the running service. */
+  operatorCalls?: OperatorCalls;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
   /**

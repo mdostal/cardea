@@ -9,14 +9,19 @@
 // Upload both as assets of the GitHub release of the tag (or copy them into a folder: source). The
 // private key never enters the repository; its public half goes in release-keys/<name>.pem.
 //
-//   node scripts/release-sign.mjs <tag> --key <private-key.pem> [--out <dir>]
+// --send <host> (PANT-3687, repeatable) then runs `cardea update send <host> --from <dir> --yes` for a
+// server whose update source is a folder: the files are copied there over SSH and checked on arrival,
+// and the server's own hourly check installs them. It needs a built CLI (npm run build). A server that
+// cannot be reached is named and the script exits 1; the files written here stay as they are.
+//
+//   node scripts/release-sign.mjs <tag> --key <private-key.pem> [--out <dir>] [--send <host>]...
 //   node scripts/release-sign.mjs --new-key <private-key.pem> <public-key.pem>   # makes a key pair
 //
 // The tag is vX.Y.Z and its version must match the root package.json at that tag.
 
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,13 +46,17 @@ if (args[0] === '--new-key') {
 let tag;
 let keyPath;
 let out = '.';
+const sends = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--key') keyPath = args[++i];
   else if (args[i] === '--out') out = args[++i];
+  else if (args[i] === '--send') sends.push(args[++i] ?? fail('--send needs a host'));
   else if (tag === undefined) tag = args[i];
   else fail(`unknown argument: ${args[i]}`);
 }
-if (!tag || !keyPath) fail('usage: <tag> --key <private-key.pem> [--out <dir>]');
+if (!tag || !keyPath) fail('usage: <tag> --key <private-key.pem> [--out <dir>] [--send <host>]...');
+const cli = join(root, 'apps/receptionist/dist/cli/main.js');
+if (sends.length > 0 && !existsSync(cli)) fail(`--send needs the built CLI at ${cli}; run npm run build first`);
 const version = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag)?.[1];
 if (version === undefined) fail(`${tag} is not a release tag (vX.Y.Z)`);
 
@@ -67,3 +76,21 @@ const signature = sign(null, Buffer.from(`cardea release ${version} sha256:${dig
 
 writeFileSync(join(out, `${name}.sig`), `${signature.toString('base64')}\n`);
 process.stdout.write(`Wrote ${join(out, name)} and ${join(out, `${name}.sig`)} (sha256 ${digest}).\n`);
+
+let unsent = 0;
+for (const host of sends) {
+  process.stdout.write(`Sending release ${version} to ${host}.\n`);
+  try {
+    execFileSync(process.execPath, [cli, 'update', 'send', host, '--from', resolve(out), '--yes'], {
+      stdio: 'inherit',
+    });
+  } catch {
+    unsent += 1;
+  }
+}
+if (unsent > 0) {
+  process.stderr.write(
+    `release-sign: ${unsent} of ${sends.length} servers did not take release ${version}; the files here are unchanged.\n`,
+  );
+  process.exit(1);
+}

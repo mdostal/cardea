@@ -350,6 +350,9 @@ export async function deletePerson(
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
   await tx.run(`delete from booking_requests where contact_id in ${IN()}`, [contacts]);
+  // The greeting they heard last and the assistant they met (PANT-3657).
+  await tx.run(`delete from greeting_picks where contact_id in ${IN()}`, [contacts]);
+  await tx.run(`delete from assistant_picks where contact_id in ${IN()}`, [contacts]);
   await tx.run(
     `delete from intake_interviews where exists
        (select 1 from json_each(intake_interviews.contact_ids) c where c.value in ${IN()})`,
@@ -358,6 +361,7 @@ export async function deletePerson(
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from card_updates where call_id in ${IN()}`, [callIds]);
+  await tx.run(`delete from call_action_items where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_notes where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_research where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from conversation_index where call_id in ${IN()}`, [callIds]);

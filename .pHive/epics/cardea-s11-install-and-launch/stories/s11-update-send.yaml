@@ -1,0 +1,26 @@
+id: s11-update-send
+epic: cardea-s11-install-and-launch
+title: "A server without a public repository still gets updates: cardea update send"
+status: done
+complexity: medium
+methodology: bdd
+depends_on:
+- s11-self-update
+ticket: PANT-3687
+proof:
+- apps/receptionist/test/update/send.test.ts
+description: |
+  WHAT. `cardea update send <host>` (operation update.send on the CLI, API and MCP) copies the newest
+  signed release of a folder here into the release folder of a server whose `update.source` is a
+  folder, over the SSH `cardea where move` set up. The signature is checked here before anything is
+  sent and on the server when it arrives (digest, and the signature with the server's own keys); a
+  damaged or refused copy is deleted and the folder is left as it was; a newer release there, or a
+  newer running version, is never replaced. The server's own hourly timer installs it by the normal
+  path. `scripts/release-sign.mjs --send <host>` runs it after signing. See docs/updates.md.
+  WHY. While the repository is private and no release is published, nothing put a release into a
+  server's folder.
+acceptance_criteria:
+- "A sent release is installed by the server's next update from its own folder source, by the normal path (send.test.ts)."
+- "An unsigned, tampered, wrongly signed or in-transit damaged release is refused and the server folder is unchanged (send.test.ts)."
+- "A newer release in the folder, a newer running version or a different file of the same name is never replaced (send.test.ts)."
+- "A server that cannot be reached is named in plain words and the release here is unchanged (send.test.ts)."

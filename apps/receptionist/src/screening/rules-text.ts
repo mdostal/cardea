@@ -696,7 +696,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(bio ? [`Persona: ${bio}`] : []),
     ...(sampleLines.length > 0 ? ['Sample lines:', ...list(sampleLines)] : []),
     ...(boundaries.length > 0 ? ['Boundaries:', ...list(boundaries)] : []),
-    ...(greeting ? [`Greeting style: ${greeting}`] : []),
+    ...(greeting && config.greetingPicked !== true ? [`Greeting style: ${greeting}`] : []),
     ...(decline ? [`How you say no: ${decline}`] : []),
     ...(handoff ? [`How you hand over or take a message: ${handoff}`] : []),
     ...characterPartLines(config.characterPersona?.manner, tone !== undefined && tone !== ''),

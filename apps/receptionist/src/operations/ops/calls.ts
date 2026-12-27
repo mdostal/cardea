@@ -3,7 +3,7 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
-import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
+import type { CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
 import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
@@ -11,6 +11,7 @@ import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
+import { itemFields, itemOf } from './calls-items.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, listedText, recordIdField, summaryText } from './records.js';
 
@@ -308,28 +309,25 @@ export const callsCompareOperation: Operation<typeof compareInput, typeof compar
   },
 };
 
-// Notes like a meeting note taker (PANT-3308, s7-call-notes): topics with their points and action
-// items with an owner, written by the model from caller words, so every line is marked untrusted.
+// Notes like a meeting note taker (PANT-3308, s7-call-notes; PANT-3658): a summary, decisions, topics with
+// their points and action items with an owner, written by the model from caller words, so every line is marked untrusted.
 const notesInput = z.strictObject({ id: recordIdField, slug: slugField.optional() });
 const notesOutput = z.strictObject({
   state: z.enum(['unavailable', 'waiting', 'written', 'failed']),
   topics: z
     .array(z.strictObject({ title: summaryText(), points: z.array(z.strictObject({ text: summaryText() })) }))
     .optional(),
-  actions: z
-    .array(
-      z.strictObject({
-        owner: z.enum(ACTION_OWNERS),
-        owner_name: summaryText().nullable(),
-        text: summaryText(),
-        // PANT-3400: why the item exists, and the speaker's own words when it is their request or complaint.
-        kind: z.enum(ACTION_KINDS),
-        words: summaryText().nullable(),
-        said_by: summaryText().nullable(),
-        from: z.enum(['cardea', 'circleback']),
-      }),
-    )
+  /** A few sentences on the whole call (PANT-3658); absent on notes written before it. */
+  summary: summaryText().nullable().optional(),
+  /** The decisions made, each with the words it came from, found in the transcript. */
+  decisions: z
+    .array(z.strictObject({ text: summaryText(), words: summaryText(), said_by: summaryText().nullable() }))
     .optional(),
+  /**
+   * The action items, each a row of its own (PANT-3658) with its place, the day it is due when one was named and
+   * its done mark; `calls.items.tick` ticks one. PANT-3400: the words of every request and complaint.
+   */
+  actions: z.array(z.strictObject(itemFields)).optional(),
   /**
    * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
    * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
@@ -366,7 +364,7 @@ async function ownNotesOf(records: CallRecordsAccess, call: StoredCall | undefin
 export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
   name: 'calls.notes',
   description:
-    "Notes of a recorded call by topic, with action items, who owns each, the words of every request and complaint, and the operator's own notes from the meeting's call screen. Requires read_sensitive.",
+    "Notes of a recorded call: a summary, the decisions made with the words each came from, topics, and action items with who owns each, the day each is due when one was named, whether each is done, the words of every request and complaint, and the operator's own notes from the meeting's call screen. Requires read_sensitive.",
   input: notesInput,
   output: notesOutput,
   slugArg: 'slug',
@@ -396,15 +394,27 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
       ...own,
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
-      actions: notes.actions.map((a) => ({
-        owner: a.owner,
-        owner_name: a.ownerName,
-        text: a.text,
-        kind: a.kind ?? 'agreed',
-        words: a.words ?? null,
-        said_by: a.saidBy ?? null,
-        from: a.from ?? 'cardea',
-      })),
+      summary: notes.summary ?? null,
+      decisions: (notes.decisions ?? []).map((d) => ({ text: d.text, words: d.words, said_by: d.saidBy ?? null })),
+      // The rows, which hold the ticks and Circleback's items; the stored value only where rows are not kept.
+      actions: records.actionItems
+        ? (await records.actionItems(id)).map(itemOf)
+        : notes.actions.map((a, index) =>
+            itemOf({
+              callId: id,
+              index,
+              text: a.text,
+              owner: a.owner,
+              ownerName: a.ownerName,
+              kind: a.kind ?? 'agreed',
+              words: a.words ?? null,
+              saidBy: a.saidBy ?? null,
+              from: a.from ?? 'cardea',
+              due: a.due ?? null,
+              dueWords: a.dueWords ?? null,
+              doneAt: null,
+            }),
+          ),
     };
   },
 };

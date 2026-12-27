@@ -52,6 +52,7 @@ describe('UI.30 route inventory', () => {
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },
       { method: 'POST', url: '/api/v1/ui/key' },
       { method: 'POST', url: '/api/v1/ui/model' },
+      { method: 'POST', url: '/api/v1/ui/operator-phone' },
       { method: 'POST', url: '/api/v1/ui/phone' },
       { method: 'POST', url: '/api/v1/ui/remove-setup-helper' },
       { method: 'POST', url: '/api/v1/ui/session' },

@@ -3,6 +3,7 @@
 // state an older version left behind (Plivo connected, nothing that hears) is finished with one press and no key.
 // Google's transcription is a fake on loopback behind the real `stt.google`; nothing reaches the network.
 import { createHmac, randomUUID } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TtsAdapter, TurnDecision } from '@cardea/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -206,9 +207,16 @@ it('a Plivo line is connected, heard and answered with only a Google key', async
   await call();
 
   // Plivo and its keys, with nothing that hears or speaks: finished with one press, and the number stays.
+  // The Google key is the install's, as browser setup saves it, and not this receptionist's own.
   for (const capability of ['stt', 'tts', 'voice_runtime']) {
     await must('settings', 'adapter', SLUG, capability, 'none', '--yes');
   }
+  const file = join(h.home, 'secrets.env');
+  const names = readFileSync(file, 'utf8').split('\n');
+  const own = names.filter((line) => /^CARDEA_SECRET__[^_].*_PGOOGLE__API_KEY=/.test(line));
+  expect(own.length).toBeGreaterThan(0);
+  const shared = `CARDEA_SECRET___X__LLM_PGOOGLE__API_KEY=${MODEL_KEY}`;
+  writeFileSync(file, [...names.filter((line) => !own.includes(line)), shared, ''].join('\n'), { mode: 0o600 });
   const left = await post({});
   expect(left).toMatchObject({ company: 'Plivo', connected: false, unfinished: true, ready: false, number });
   expect(left.companies.find((one: { id: string }) => one.id === 'plivo').keys).toEqual([]);

@@ -483,6 +483,7 @@ export function createDemoPerson(): PersonClient {
     sameBookingAccount: refuse,
     bookingTimes: refuse,
     connectBooking: refuse,
+    operatorPhone: refuse,
     phoneLine: refuse,
     connectPhone: refuse,
     phoneNumbers: refuse,

@@ -27,6 +27,7 @@ import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { listAllItems, listItems, tickItem } from './action-items.js';
 import type { CallScore } from './judge.js';
 import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
@@ -77,6 +78,8 @@ export interface CallFacts {
    * pick is closed when the call is recorded, so that person's next call is a new one.
    */
   assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
+  /** The contact a greeting was picked for (PANT-3657), absent for the usual first words; the pick closes the same way. */
+  greetedContact?: string;
   turns: readonly StoredTurn[];
 }
 
@@ -241,6 +244,10 @@ export async function recordCall(
           use.saidAt ?? null,
         ]);
       }
+    }
+    // The greeting picked for this caller (migration 0073) was for this call: the next one picks another.
+    if (facts.greetedContact !== undefined) {
+      await tx.run('update greeting_picks set open = 0 where contact_id = ?', [facts.greetedContact]);
     }
     // Columns of migration 0056; null for a call that wore no stored assistant.
     if (facts.assistant !== undefined) {
@@ -531,8 +538,18 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     notes(id) {
       return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
     },
+    actionItems: (id) => listItems(store, id),
+    allActionItems: (opts) => listAllItems(store, opts),
+    tickActionItem: (id, index, done, at) => tickItem(store, id, index, done, at),
     ownNotes(meetingId) {
       return createScreenNoteStore(store).list(meetingId);
+    },
+    async callOfMeeting(meetingId) {
+      const row = await store.get<{ id: string }>(
+        'select id from calls where meeting_id = ? order by ended_at desc, rowid desc limit 1',
+        [meetingId],
+      );
+      return row?.id;
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);

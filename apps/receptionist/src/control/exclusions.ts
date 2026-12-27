@@ -103,6 +103,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
   },
+  // PANT-3665 (D141): the operator's own number and the code keyed on a call to it.
+  {
+    name: 'operator phone',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A signed-in person types their own number and code on the page (its own route, D110); a client with an API token could make Cardea ring anybody.',
+    why_not_mcp:
+      'An AI client must never choose who is rung, or learn the code that proves the operator is on the phone; it only asks for a call to the number already confirmed.',
+  },
   // PANT-3542: asking again for a change whose request ran out is a person's decision, like approving it.
   {
     name: 'ask-again',
