@@ -39,18 +39,20 @@ const voice = vi.hoisted(() => ({
   allowed: true,
   started: [] as { slug: string; token: string; onNotice: (notice: unknown) => void }[],
   ended: 0,
+  talking: false,
 }));
 vi.mock('../../src/talk/voice', () => ({
   microphoneAllowedHere: () => voice.allowed,
   startVoice: (options: VoiceOptions) => {
     voice.started.push(options as never);
-    return { end: () => voice.ended++, level: () => 0 };
+    return { end: () => voice.ended++, level: () => 0, talking: () => voice.talking };
   },
 }));
 beforeEach(() => {
   voice.allowed = true;
   voice.started.length = 0;
   voice.ended = 0;
+  voice.talking = false;
 });
 
 const SESSION = 'local-test-1';
@@ -172,6 +174,34 @@ describe('talk page', () => {
     expect(screen.getByRole('button', { name: 'Talk again' })).toBeTruthy();
     // The conversation stays on the page after it ended.
     expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
+  });
+
+  it('says it is your turn once the last word was heard, though the stream still says speaking', async () => {
+    const { services } = setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: TALK_BY_VOICE }));
+    act(() => voice.started[0]?.onNotice({ t: 'session', id: SESSION }));
+    await waitFor(() => expect(services.stream.open()).toBe(1));
+    const turned = (seq: number, state: string): StreamEvent => ({
+      seq,
+      at: new Date().toISOString(),
+      sessionId: SESSION,
+      type: 'character.state',
+      data: { state },
+      untrusted: {},
+    });
+    voice.talking = true;
+    push(services, [turned(300, 'speaking')]);
+    expect(await screen.findByText(/ is speaking\./)).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.getByText(/ is speaking\./)).toBeTruthy();
+    voice.talking = false;
+    expect(await screen.findByText(/Your turn\./, undefined, { timeout: 3_000 })).toBeTruthy();
+    // The next reply is announced as before.
+    push(services, [turned(301, 'thinking')]);
+    expect(await screen.findByText(/ is thinking\./)).toBeTruthy();
+    push(services, [turned(302, 'speaking')]);
+    expect(await screen.findByText(/ is speaking\./)).toBeTruthy();
   });
 
   it('explains a remote no-fit ending and restarts voice', async () => {

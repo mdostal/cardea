@@ -41,6 +41,8 @@ export interface VoiceHandle {
   end(): void;
   /** The newest moment of the assistant's voice as it is heard now, for its face; undefined before there is any. */
   sound(): PlayedSound | undefined;
+  /** Whether the assistant can be heard now; its last word was played when this turns false. */
+  talking(): boolean;
   /** How loud the person speaks now, 0 to 1, for the sign that shows it hears them. */
   level(): number;
 }
@@ -200,6 +202,7 @@ export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOp
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'end' }));
       finish({ t: 'ended' });
     },
+    talking: () => !done && playing.size > 0,
     level() {
       if (done || !mine) return 0;
       loud ??= new Float32Array(mine.fftSize);

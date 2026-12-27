@@ -82,6 +82,11 @@ export const VOICE_OFF_LINE = 'Voice cannot run for this receptionist right now,
 export const VOICE_UNCHECKED = 'Voice could not be checked';
 export const VOICE_UNCHECKED_LINE = 'Cardea did not answer whether voice can run. Check again.';
 
+const SPEAKS = new Set(['speaking', 'pleased', 'sorry', 'goodbye']);
+/** How often it is looked at whether the assistant is still heard, and how many quiet looks mean it is done. */
+const LOOK_MS = 150;
+const QUIET_LOOKS = 4;
+
 /** Who is speaking in a voice conversation, from the character's state: a fixed sentence and the name. */
 export function speakerLine(state: string | undefined, name: string): string {
   switch (state) {
@@ -388,7 +393,34 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
 
   const hearVoice = () => voiceHandle.current?.sound();
   const hearMe = () => voiceHandle.current?.level();
-  const speaker = view?.characterState ?? 'idle';
+  // The stream says when a reply begins, not when its last word was heard: after that it is the person's turn.
+  const [saidIt, setSaidIt] = useState(false);
+  const byVoice = phase.kind === 'voice';
+  useEffect(() => {
+    if (!byVoice) return;
+    let heard = false;
+    let quiet = 0;
+    const look = setInterval(() => {
+      quiet = voiceHandle.current?.talking() ? 0 : quiet + 1;
+      if (quiet === 0) {
+        heard = true;
+        setSaidIt(false);
+      } else if (heard && quiet >= QUIET_LOOKS) {
+        heard = false;
+        setSaidIt(true);
+      }
+    }, LOOK_MS);
+    return () => {
+      clearInterval(look);
+      setSaidIt(false);
+    };
+  }, [byVoice]);
+  const state = view?.characterState ?? 'idle';
+  const speaks = SPEAKS.has(state);
+  useEffect(() => {
+    if (!speaks) setSaidIt(false);
+  }, [speaks]);
+  const speaker = saidIt && speaks ? 'idle' : state;
 
   // Starting and ending take the pressed button away; the focus goes to the one that matters next, never to nothing.
   const endButton = useRef<HTMLButtonElement>(null);
@@ -488,7 +520,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                 <CharacterPanel
                   key={slug}
                   slug={slug}
-                  state={sessionId ? (view?.characterState ?? 'idle') : 'idle'}
+                  state={sessionId ? speaker : 'idle'}
                   resting={!sessionId || phase.kind === 'ended'}
                   sound={phase.kind === 'voice' ? hearVoice : undefined}
                 />
@@ -529,10 +561,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                   <Listening hear={phase.kind === 'voice' && speaker !== 'speaking' ? hearMe : undefined} />
                   <span key={phase.kind}>
                     {phase.kind === 'voice'
-                      ? speakerLine(
-                          view?.characterState,
-                          name ?? (interview === undefined ? 'The receptionist' : 'Cardea'),
-                        )
+                      ? speakerLine(speaker, name ?? (interview === undefined ? 'The receptionist' : 'Cardea'))
                       : 'Connecting...'}
                   </span>
                 </p>
