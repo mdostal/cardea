@@ -2,7 +2,11 @@ id: s27-proof
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3620
 title: 'Keyboard only and a screen reader over the main paths, written down'
-status: pending
+status: done
+proof:
+- apps/operator-ui/e2e/keyboard-walk.e2e.ts
+- apps/operator-ui/test/app/kept-focus.test.tsx
+- docs/research/keyboard-walk.md
 complexity: medium
 methodology: bdd
 depends_on: [s27-who-answers, s27-conversations, s27-setup-return, s27-motion, s27-moments]
