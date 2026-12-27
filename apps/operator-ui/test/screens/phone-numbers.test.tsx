@@ -38,6 +38,7 @@ const entry = (over: Partial<PhoneEntry> = {}): PhoneEntry => ({
   state: 'live',
   problem: null,
   last_call_at: null,
+  name_lookup: false,
   ...over,
 });
 
@@ -179,6 +180,45 @@ it('shows each number, who takes turns on it, how to call it, and lets one go on
   await user.click(within(ask).getByRole('button', { name: 'Let it go' }));
   await waitFor(() => expect(screen.queryByText(OTHER_SHOWN)).toBeNull());
   expect(gone).toEqual(['refused', OTHER]);
+});
+
+it("looks up callers' registered names only once turned on, after saying the phone company bills each call", async () => {
+  const user = userEvent.setup();
+  const asked: string[] = [];
+  const { numbers } = shown({
+    numbers: [entry(), entry({ number: '+447700900123', company: 'numbers.plivo' })],
+    person: {
+      lookUpNames: async (_from, number, on) => {
+        asked.push(`${number} ${on}`);
+        numbers[0] = entry({ name_lookup: on });
+      },
+    },
+  });
+  const [us, uk] = (await screen.findAllByRole('listitem')).filter((li) => li.className.includes('number-card'));
+  if (!us || !uk) throw new Error('two numbers expected');
+  // Off unless turned on, with what it costs beside it.
+  expect(us.querySelector('[data-name-lookup]')?.getAttribute('data-name-lookup')).toBe('off');
+  expect(us.textContent).toContain('bills each call while this is on');
+  // Outside the US the phone company looks up no names, so it is not offered.
+  expect(uk.querySelector('[data-name-lookup]')).toBeNull();
+  expect(within(uk).queryByRole('button', { name: /Look up callers' names/ })).toBeNull();
+
+  await user.click(within(us).getByRole('button', { name: `Look up callers' names: ${NUMBER_SHOWN}` }));
+  const ask = screen.getByRole('region', { name: `Look up callers' registered names: ${NUMBER_SHOWN}` });
+  expect(ask.textContent).toContain('bills each call');
+  expect(ask.textContent).toContain('not proof of who is calling');
+  await user.click(within(ask).getByRole('button', { name: 'Leave it off' }));
+  expect(asked).toEqual([]);
+
+  await user.click(within(us).getByRole('button', { name: `Look up callers' names: ${NUMBER_SHOWN}` }));
+  await user.click(
+    within(screen.getByRole('region', { name: /registered names/ })).getByRole('button', { name: 'Turn it on' }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: `Stop looking up names: ${NUMBER_SHOWN}` })).toBeTruthy(),
+  );
+  await user.click(screen.getByRole('button', { name: `Stop looking up names: ${NUMBER_SHOWN}` }));
+  await waitFor(() => expect(asked).toEqual([`${NUMBER} true`, `${NUMBER} false`]));
 });
 
 it('claims no calls while its receptionist is switched off, and switches it on with ask, then approve', async () => {

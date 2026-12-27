@@ -288,7 +288,8 @@ async function speechOf(meta: HostEventMeta, assistant?: string): Promise<Speech
 export function withEvents(host: ConversationHost, bus: ConversationEventBus, meta: HostEventMeta): EventingHost {
   return {
     async begin(init) {
-      const { callerLabel, ...rest } = init;
+      // The listed name (PANT-3641) is for the operator's view only: the conversation never gets it.
+      const { callerLabel, listedName, ...rest } = init;
       const conversation = await host.begin(rest);
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
       const contact: ContactRef = init.contact;
@@ -308,8 +309,16 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           controls: [...(known.controls ?? [])],
           // Told apart from a carrier-vouched call (PANT-3005): the operator vouched at the terminal.
           ...(init.vouchedBy === 'terminal' ? { vouchedBy: 'terminal' as const } : {}),
+          // What the phone network said about the calling number (PANT-3622), for the live view.
+          ...(init.numberCheck === undefined ? {} : { numberCheck: init.numberCheck }),
         },
-        untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
+        untrusted:
+          callerLabel === undefined && listedName === undefined
+            ? undefined
+            : {
+                ...(callerLabel === undefined ? {} : { caller: untrustedText(callerLabel, 'party') }),
+                ...(listedName === undefined ? {} : { listedAs: untrustedText(listedName, 'carrier') }),
+              },
       });
       const line = conversation.openingLine;
       const opening = line === undefined ? undefined : await meta.opening?.(line, mode, contact);

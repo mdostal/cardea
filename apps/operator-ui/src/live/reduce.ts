@@ -9,6 +9,7 @@
 // operator lines). No forward target number exists in an event; a target is shown by its label.
 import type { StreamEvent } from '../api/events';
 import type { UntrustedText } from '../api/operations';
+import { isNumberCheck, type NumberCheck } from './number-check';
 
 /** The event types this reducer reads. Every one is a server event type (`test/live/contract.test.ts`). */
 export const HANDLED_TYPES = [
@@ -131,6 +132,10 @@ export interface SessionInfo {
   meeting?: boolean;
   /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`, PANT-3005). */
   vouchedBy?: 'terminal';
+  /** What the phone network said of the caller's number; absent on a channel with no number (PANT-3622). */
+  numberCheck?: NumberCheck;
+  /** The name the number is listed under at the carrier (CNAM, PANT-3641): untrusted, never proof of who calls. */
+  listedAs?: UntrustedText;
 }
 
 export interface SessionView {
@@ -268,6 +273,7 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'session.started': {
       view.session.startedAt = time(event.at);
       view.session.caller = textOf(event, 'caller');
+      view.session.listedAs = textOf(event, 'listedAs');
       view.session.channel = channelOf(event) ?? view.session.channel;
       view.session.controls = Array.isArray(data.controls)
         ? data.controls.filter((c): c is string => typeof c === 'string')
@@ -277,6 +283,7 @@ function apply(view: SessionView, event: StreamEvent) {
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;
       if (data.vouchedBy === 'terminal') view.session.vouchedBy = 'terminal';
+      if (isNumberCheck(data.numberCheck)) view.session.numberCheck = data.numberCheck;
       return;
     }
     case 'turn.heard': {

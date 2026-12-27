@@ -89,6 +89,8 @@ export interface TwilioNumbersClient {
     sid: string,
     u: { voiceUrl: string; voiceMethod: 'POST'; statusCallback?: string; statusCallbackMethod?: 'POST' },
   ): Promise<TwilioIncomingRecord>;
+  /** Sets `VoiceCallerIdLookup` on a number (PANT-3641); absent for a company that copies Twilio's API without it. */
+  setCallerIdLookup?(sid: string, on: boolean): Promise<void>;
 }
 
 export interface TwilioClientOptions {
@@ -235,5 +237,10 @@ export function createTwilioClient(opts: TwilioClientOptions): TwilioNumbersClie
 
     updateIncoming: (numberSid, u) =>
       call('bind', async () => incoming(await sdk.incomingPhoneNumbers(numberSid).update(u))),
+
+    setCallerIdLookup: (numberSid, on) =>
+      call('bind', async () => {
+        await sdk.incomingPhoneNumbers(numberSid).update({ voiceCallerIdLookup: on });
+      }),
   };
 }

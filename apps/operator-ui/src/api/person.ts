@@ -319,6 +319,8 @@ export interface PersonClient {
   letPhoneNumberGo(receptionist: string, number: string): Promise<void>;
   /** Asks the phone company again to send its calls here. Buys nothing. */
   reconnectPhoneNumber(receptionist: string, number: string): Promise<void>;
+  /** Turns the phone company's registered-name lookup for a number on or off; it bills each call while on. */
+  lookUpNames(receptionist: string, number: string, on: boolean): Promise<void>;
   /** Restarts Cardea; false when it must be restarted by hand. */
   restart(receptionist: string): Promise<boolean>;
   /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
@@ -425,6 +427,9 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     },
     reconnectPhoneNumber: async (receptionist, number) => {
       await post(PHONE_ROUTE, { receptionist, number, connect: true });
+    },
+    lookUpNames: async (receptionist, number, on) => {
+      await post(PHONE_ROUTE, { receptionist, number, name_lookup: on });
     },
     restart: async (receptionist) =>
       (await post<{ restarting: boolean }>(PHONE_ROUTE, { receptionist, restart: true })).restarting,
