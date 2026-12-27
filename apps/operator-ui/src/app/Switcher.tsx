@@ -1,12 +1,16 @@
 // The menu at the top (PANT-3519): the business once, and under it the receptionist on screen by its own name.
 // Opened, it lists the receptionists, by business when there are several, renames each and adds another one for the
 // same business. A business that must stay apart belongs in an install of its own (D10, D58), and the menu says so.
+// On the computer Cardea runs on, to a session that reaches the whole install, it also lists the other Cardeas of this
+// computer as plain links to their own pages, and adds another organisation (s29-org-menu, PANT-3663, D140).
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import type { Installs } from '../api/person';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { addAnotherPath } from '../screens/setup-paths';
 import { START_PATH } from '../setup/Start';
+import { AddOrganisation } from './AddOrganisation';
 import { RenameReceptionist } from './RenameReceptionist';
 import { byOrganisation, type Receptionist, useReceptionists } from './receptionists';
 import { HOME } from './routes';
@@ -59,6 +63,9 @@ export function Switcher() {
   const menu = useMenu();
   /** The rows are drawn while the menu is open, so a half-typed name does not wait in a closed one. */
   const [open, setOpen] = useState(false);
+  const { person } = useServices();
+  /** The other Cardeas of this computer, asked each time the menu opens; nothing is shown until the answer says so. */
+  const [installs, setInstalls] = useState<Installs>({ shown: false });
   const none = list?.length === 0;
   const sentToSetup = useRef(false);
   const askedFor = useRef<string | null>(null);
@@ -100,7 +107,10 @@ export function Switcher() {
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
         // Another window may have added or renamed one.
-        if (event.currentTarget.open) void reload();
+        if (event.currentTarget.open) {
+          void reload();
+          person.installs().then(setInstalls, () => setInstalls({ shown: false }));
+        }
       }}
     >
       <summary data-receptionist={now?.slug}>
@@ -112,11 +122,13 @@ export function Switcher() {
       </summary>
       {open ? (
         <section className="who-menu" aria-label="Receptionists">
+          {installs.shown ? <h2 className="who-place">In this Cardea</h2> : null}
           {groups.map((group) => {
             const heading = group.name || 'No business name';
+            const Heading = installs.shown ? 'h3' : 'h2';
             return (
               <section key={group.key} aria-label={groups.length > 1 ? heading : 'Choose a receptionist'}>
-                {groups.length > 1 ? <h2>{heading}</h2> : null}
+                {groups.length > 1 ? <Heading>{heading}</Heading> : null}
                 <ul>
                   {group.receptionists.map((one) => (
                     <Row
@@ -142,6 +154,25 @@ export function Switcher() {
             );
           })}
           <p className="small muted">{APART_NOTE}</p>
+          {installs.shown ? (
+            <section aria-label="Separate Cardeas">
+              <h2 className="who-place">Separate Cardeas</h2>
+              {installs.others.length > 0 ? (
+                <ul>
+                  {installs.others.map((one) => (
+                    <li key={one.address}>
+                      <a className="who-add who-away" href={one.address}>
+                        {one.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted who-note">None yet. Each one shares nothing with this one.</p>
+              )}
+              {installs.can_add ? <AddOrganisation /> : null}
+            </section>
+          ) : null}
         </section>
       ) : null}
     </details>

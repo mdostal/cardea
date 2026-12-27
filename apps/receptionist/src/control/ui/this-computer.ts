@@ -62,3 +62,19 @@ export async function isThisComputer(
   if (Object.keys(request.headers).some((name) => PASSED_ON.test(name))) return false;
   return (await owner(request)) !== 'other';
 }
+
+/**
+ * Whether this request may see the other Cardeas of this computer and add one (s29-org-menu, D140): the browser is on
+ * this computer (`isThisComputer`) and its session reaches every receptionist of this install. A device signed in with
+ * a code, or a session for some receptionists only, never learns that another install exists.
+ */
+export async function seesThisComputer(
+  request: FastifyRequest,
+  env: Record<string, string | undefined>,
+  reach: readonly string[],
+  everyone: readonly string[],
+  owner?: (request: FastifyRequest) => Promise<PeerOwner>,
+): Promise<boolean> {
+  if (!everyone.every((slug) => reach.includes(slug))) return false;
+  return isThisComputer(request, env, owner);
+}

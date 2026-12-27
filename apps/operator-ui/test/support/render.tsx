@@ -146,6 +146,10 @@ export function fakePerson(): PersonClient {
     ],
     giveModel: async () => ({ answers: true }),
     addDevice: async () => ({ state: 'no_address' }),
+    installs: async () => ({ shown: false }),
+    addOrganisation: async () => {
+      throw new Error('not in this test');
+    },
     startFlayrLink: async () => ({
       id: 'example-link-id-0000',
       user_code: 'ABCD-EFGH',
@@ -229,7 +233,12 @@ export function fakeTried(more: Partial<BookingAccountTried> = {}): BookingAccou
 }
 
 export function fakeServices(
-  overrides: { client?: OperationsClient; session?: Session; person?: Partial<PersonClient> } = {},
+  overrides: {
+    client?: OperationsClient;
+    session?: Session;
+    person?: Partial<PersonClient>;
+    leave?: (url: string) => void;
+  } = {},
 ): FakeServices {
   const stream = createFakeOpenStream();
   return {
@@ -238,6 +247,7 @@ export function fakeServices(
     person: { ...fakePerson(), ...overrides.person },
     openStream: stream.openStream,
     stream,
+    ...(overrides.leave ? { leave: overrides.leave } : {}),
   };
 }
 

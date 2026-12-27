@@ -90,6 +90,7 @@ export function uiServer(
     fetch?: typeof globalThis.fetch;
     voice?: OperatorUiOptions['voice'];
     dictation?: OperatorUiOptions['dictation'];
+    installs?: OperatorUiOptions['installs'];
   } = {},
 ): FastifyInstance {
   return track(
@@ -121,6 +122,7 @@ export function uiServer(
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
         ...(opts.voice === undefined ? {} : { voice: opts.voice }),
         ...(opts.dictation === undefined ? {} : { dictation: opts.dictation }),
+        ...(opts.installs === undefined ? {} : { installs: opts.installs }),
       }),
     }),
   );
