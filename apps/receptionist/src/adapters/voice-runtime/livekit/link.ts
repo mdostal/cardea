@@ -172,9 +172,11 @@ export interface LinkServerOptions {
   onLink(link: CardeaLink, room: string): void;
   /** How long a connection may take to say hello. */
   helloTimeoutMs?: number;
+  /** The loopback port to listen on (CARDEA_VOICE_LINK_PORT, PANT-3634); a free one when absent. */
+  port?: number;
 }
 
-/** Listens on 127.0.0.1 on a free port; anything that does not open with the right hello is dropped. */
+/** Listens on 127.0.0.1, on `port` or a free one; anything that does not open with the right hello is dropped. */
 export async function createLinkServer(opts: LinkServerOptions): Promise<LinkServer> {
   const key = randomBytes(24).toString('base64url');
   const sockets = new Set<Socket>();
@@ -217,7 +219,7 @@ export async function createLinkServer(opts: LinkServerOptions): Promise<LinkSer
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
+    server.listen(opts.port ?? 0, '127.0.0.1', () => resolve());
   });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('the voice link did not get a port');

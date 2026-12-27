@@ -67,6 +67,11 @@ export interface LocalVoiceOptions {
   labelOf?(targetId: string): string | undefined;
   /** The loopback signalling port; `port + 1` (TCP) and `port + 2` (UDP) carry the media. */
   port?: number;
+  /**
+   * The worker link's loopback port (PANT-3634); the talk page takes `linkPort + 1` and the worker's health
+   * server `linkPort + 2`. Absent, the system picks all three.
+   */
+  linkPort?: number;
   /** The worker script; the compiled `worker.js` beside this file by default. */
   workerScript?: string;
   /** The Node binary that runs the worker; this process's by default. */
@@ -134,6 +139,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   // The Talk page's voice legs (PANT-3415) by room: told the session id, then the end.
   const legs = new Map<string, { bound(sessionId: string): void; finished(): void; trying?: TriedAssistant }>();
   const links: LinkServer = await createLinkServer({
+    ...(opts.linkPort === undefined ? {} : { port: opts.linkPort }),
     onLink(link, room) {
       if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
       if (opts.sip && room.startsWith(opts.sip.line.roomPrefix)) return opts.sip.line.accept(room, link);
@@ -223,6 +229,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
           LIVEKIT_API_SECRET: keys.apiSecret,
           CARDEA_VOICE_LINK_PORT: String(links.port),
           CARDEA_VOICE_LINK_KEY: links.key,
+          ...(opts.linkPort === undefined ? {} : { CARDEA_VOICE_WORKER_PORT: String(opts.linkPort + 2) }),
           ...speechEnv(opts.settings, opts.speechKey),
           CARDEA_STT_MODEL: opts.settings.stt.model,
           CARDEA_TTS_MODEL: opts.settings.tts.model,
@@ -243,6 +250,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   try {
     talk = await startTalkServer({
       slug: opts.slug,
+      ...(opts.linkPort === undefined ? {} : { port: opts.linkPort + 1 }),
       assets: talkAssets(),
       join: async (room) => ({
         serverUrl: wsUrl,

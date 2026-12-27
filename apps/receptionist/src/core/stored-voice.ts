@@ -38,6 +38,7 @@ import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
 import type { StartHook } from './start-hooks.js';
+import { receptionistVoicePorts } from './voice-ports.js';
 
 type VoiceDeps = Pick<
   ReceptionistRuntimeDeps,
@@ -296,7 +297,10 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
 export interface VoiceOptions {
   announce?(slug: string, link: string): void;
   workerScript?: string;
+  /** livekit-server's first signalling port (CARDEA_VOICE_PORT_BASE); 7880 when absent. */
   basePort?: number;
+  /** The first worker link port (CARDEA_VOICE_LINK_PORT); the system picks every one when absent. */
+  linkPort?: number;
 }
 
 /** A failed voice setup must not take down another receptionist or the phone listener. */
@@ -307,6 +311,14 @@ export function storedVoiceHook(
   opts: VoiceOptions = {},
 ): StartHook {
   const stops: Array<() => Promise<void>> = [];
+  const portsFor = (index: number) => {
+    const blocks = {
+      ...(opts.basePort === undefined ? {} : { basePort: opts.basePort }),
+      ...(opts.linkPort === undefined ? {} : { linkPort: opts.linkPort }),
+    };
+    const ports = receptionistVoicePorts(blocks, index, DEFAULT_SIGNAL_PORT);
+    return { basePort: ports.signal, ...(ports.link === undefined ? {} : { linkPort: ports.link }) };
+  };
   return {
     name: LIVEKIT_START_HOOK,
     async start(ctx) {
@@ -315,7 +327,8 @@ export function storedVoiceHook(
           const desk = await open(slug);
           if (!desk) continue;
           const hook = livekitStartHook({
-            basePort: (opts.basePort ?? DEFAULT_SIGNAL_PORT) + 3 * stops.length,
+            // The receptionists that started take the first blocks; a failed one leaves its ports to the next.
+            ...portsFor(stops.length),
             receptionists: async () => [desk],
             announce(name, link) {
               opts.announce?.(name, link);

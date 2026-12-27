@@ -250,6 +250,7 @@ import { readThinking } from './thinking.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
+import { resolveVoicePorts } from './voice-ports.js';
 import { openSampleSpeaker, openTalkVoice } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
@@ -257,7 +258,10 @@ type Env = Record<string, string | undefined>;
 export interface StartServiceOptions {
   /** The instance home; it must already hold an instance (`cardea init`). */
   home: HomePath;
-  /** Where `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT` and `CARDEA_PUBLIC_HOST` are read from. */
+  /**
+   * Where `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT`, `CARDEA_PUBLIC_HOST` and the voice ports
+   * (`CARDEA_VOICE_PORT_BASE`, `CARDEA_VOICE_LINK_PORT`) are read from.
+   */
   env?: Env;
   logger?: Logger;
   /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
@@ -723,6 +727,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   await loadSignUpChoice(home);
   const env = opts.env ?? process.env;
   const requested = opts.config ?? resolveListenConfig(env);
+  // Refused here, before anything listens, like a bad listener port; the voice hook uses them later.
+  const voicePorts = resolveVoicePorts(env);
   const logger = opts.logger ?? createLogger();
   const mechanism = opts.mechanism ?? createAdapterMechanism({ env, logger });
 
@@ -1331,7 +1337,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 warn: (error, message) => warnFor(slug, error, message),
               }),
             voiceReady,
-            opts.voice,
+            { ...voicePorts, ...opts.voice },
           ),
         );
       }
