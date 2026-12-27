@@ -68,9 +68,12 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
         if (!systemd) return fail(1, 'Failed to connect to bus');
         const verb = args[1];
         const unit = args.at(-1);
-        const file = [...host.files.keys()].find(
-          (path) => path.endsWith('cardea.service') || path.endsWith('.container'),
-        );
+        // Each unit has its own file (PANT-3662): X.service is systemd/user/X.service or the Quadlet
+        // containers/systemd/X.container, and X.timer is systemd/user/X.timer.
+        const stem = (unit ?? '').replace(/\.(service|timer)$/, '');
+        const file = (unit ?? '').endsWith('.timer')
+          ? [`systemd/user/${unit}`].find((path) => host.files.has(path))
+          : [`systemd/user/${stem}.service`, `containers/systemd/${stem}.container`].find((path) => host.files.has(path));
         switch (verb) {
           case 'show-environment':
           case 'daemon-reload':
@@ -103,6 +106,16 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
       if (program === 'sh' && args[0] === '-c') {
         const script = args[1] ?? '';
         const rest = args.slice(3);
+        if (script.includes('cardea-unit-file')) {
+          const unitFile = /^(systemd\/user\/cardea[^/]*\.service|containers\/systemd\/cardea[^/]*\.container)$/;
+          return ok(
+            [...host.files.entries()]
+              .filter(([path]) => unitFile.test(path))
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([path, text]) => `\n==> cardea-unit-file ${path}\n${text}`)
+              .join(''),
+          );
+        }
         if (script.includes('loginctl')) return ok(opts.linger === false ? 'no\n' : 'yes\n');
         if (script.includes('test -f "$f"')) return host.files.has(rest[0] ?? '') ? ok() : fail(1);
         if (script.includes('cat > "$f"')) {
@@ -111,6 +124,7 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
         }
         if (script.includes('rm -f "$f"')) {
           host.files.delete(rest[0] ?? '');
+          if (script.includes('${f%.timer}.service')) host.files.delete((rest[0] ?? '').replace(/\.timer$/, '.service'));
           return ok();
         }
         if (script.includes('node_version=')) {

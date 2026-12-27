@@ -25,7 +25,13 @@ import { storeUpdateSetting } from '../settings/update.js';
 import { openSystemStore } from '../store/system-store.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
 import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
-import { CONTAINER_NAME, installedKind, SERVICE_UNIT, type ServiceKind, UNIT_FILES } from '../where/service.js';
+import {
+  DEFAULT_SERVICE_NAMES,
+  installedKind,
+  resolveServiceNames,
+  type ServiceKind,
+  type ServiceNames,
+} from '../where/service.js';
 import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
@@ -46,8 +52,6 @@ export const UPDATE_KEYS = {
 export const MEETING_WINDOW_MINUTES = { default: 60, min: 0, max: 1440 } as const;
 export const UPDATE_TOKEN_ADAPTER = 'update.github';
 export const UPDATE_TOKEN_NAME = 'TOKEN';
-const TIMER = 'cardea-update.timer';
-const TIMER_FILES = { service: 'systemd/user/cardea-update.service', timer: 'systemd/user/cardea-update.timer' };
 
 export class UpdateError extends Error {
   override name = 'UpdateError';
@@ -312,7 +316,9 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const imageBuild = 'podman build -t "localhost/cardea:$3" -f app.new/Dockerfile app.new';
   const podmanMigrate =
     'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
-  const serviceCmd = (verb: string) => `systemctl --user ${verb} ${SERVICE_UNIT}`;
+  // Each home on this machine has its own service names (PANT-3662); a server reached over ssh holds one home.
+  const serviceCmd = (names: ServiceNames, verb: string) => `systemctl --user ${verb} ${names.unit}`;
+  const podmanHealth = (names: ServiceNames) => `podman healthcheck run ${names.container} >/dev/null 2>&1`;
 
   /** Polls a shell health check for up to a minute. */
   const shellHealth = (shell: HostShell, once: string, args: string[]) => async () => {
@@ -341,7 +347,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   async function realTarget(home: HomePath, host: string | undefined): Promise<UpdateTarget> {
     if (host !== undefined) {
       const shell = ssh(host);
-      const kind = await installedKind(shell);
+      const names = DEFAULT_SERVICE_NAMES;
+      const kind = await installedKind(shell, names);
       if (kind === undefined) throw new UpdateError(`${host} runs no Cardea service set up by cardea where move`);
       const facts = parseFacts(await must(shell, ['sh', '-c', PROBE], 'looking at the host'));
       if (kind === 'systemd' && facts.node === undefined) throw new UpdateError(`${host} has no Node on its PATH`);
@@ -352,21 +359,22 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         home: 'home',
         build: kind === 'systemd' ? nodeBuild(dirname(nodePath)) : imageBuild,
         migrate: kind === 'systemd' ? '"$b/bin/cardea" update migrate --json' : podmanMigrate,
-        stop: serviceCmd('stop'),
-        start: serviceCmd('start'),
-        ...podmanParts(kind),
+        stop: serviceCmd(names, 'stop'),
+        start: serviceCmd(names, 'start'),
+        ...podmanParts(kind, names),
         healthy:
           kind === 'systemd'
             ? shellHealth(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
-            : shellHealth(shell, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+            : shellHealth(shell, podmanHealth(names), []),
         answers:
           kind === 'systemd'
             ? shellOnce(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
-            : shellOnce(shell, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+            : shellOnce(shell, podmanHealth(names), []),
       });
     }
     const base = localBase();
-    const kind = await installedKind(local);
+    const names = await resolveServiceNames(local, home);
+    const kind = await installedKind(local, names);
     if (kind === undefined) {
       throw new UpdateError(
         'No Cardea user service runs on this machine, so nothing could restart it: run cardea where service install first',
@@ -384,17 +392,17 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         kind === 'systemd'
           ? `CARDEA_HOME="$h" ${shQuote(node)} ${shQuote(cliInApp)} update migrate --json`
           : podmanMigrate,
-      stop: serviceCmd('stop'),
-      start: serviceCmd('start'),
-      ...podmanParts(kind),
+      stop: serviceCmd(names, 'stop'),
+      start: serviceCmd(names, 'start'),
+      ...podmanParts(kind, names),
       healthy:
         kind === 'systemd'
           ? () => localHealth(home, before)
-          : shellHealth(local, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+          : shellHealth(local, podmanHealth(names), []),
       answers:
         kind === 'systemd'
           ? () => localAnswers(home)
-          : shellOnce(local, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+          : shellOnce(local, podmanHealth(names), []),
     });
   }
 
@@ -436,9 +444,9 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     });
   }
 
-  function podmanParts(kind: ServiceKind) {
+  function podmanParts(kind: ServiceKind, names: ServiceNames) {
     return kind === 'podman'
-      ? { quadlet: UNIT_FILES.podman, image: (version: string) => `localhost/cardea:${version}` }
+      ? { quadlet: names.files.podman, image: (version: string) => `localhost/cardea:${version}` }
       : {};
   }
 
@@ -554,6 +562,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     if (inContainer || isInsideGitWorkTree(root)) localBase();
     const installed = basename(root.replace(/\/+$/, '')) === 'app';
     const units = timerUnits(home, node, cli, installed ? dirname(root.replace(/\/+$/, '')) : undefined);
+    const { timer: TIMER, timerFiles: TIMER_FILES } = await resolveServiceNames(local, home, { strict: true });
     for (const [file, text] of [
       [TIMER_FILES.service, units.service],
       [TIMER_FILES.timer, units.timer],
@@ -570,7 +579,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return [`Installed ${TIMER} on ${local.where}: it checks for a new release every hour.`];
   }
 
-  async function removeTimer(): Promise<string[]> {
+  async function removeTimer(home: HomePath): Promise<string[]> {
+    const { timer: TIMER, timerFiles: TIMER_FILES } = await resolveServiceNames(local, home);
     const present = await local.run(['sh', '-c', `${CONFIG}; test -f "$f"`, 'sh', TIMER_FILES.timer]);
     if (present.code !== 0) return [];
     await local.run(['systemctl', '--user', 'disable', '--now', TIMER]);
@@ -591,7 +601,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           'update.mode auto takes effect only when a person approves it at the terminal (cardea approve)',
         );
       }
-      const lines = mode === 'off' ? await removeTimer() : await installTimer(home);
+      const lines = mode === 'off' ? await removeTimer(home) : await installTimer(home);
       await store(home, UPDATE_KEYS.mode, mode, by);
       lines.push(
         mode === 'off'

@@ -10,7 +10,8 @@
 // restarting it or removing it never touches another. Which names a home has is read from the unit files
 // themselves: a file that names the home keeps its names.
 import { createHash } from 'node:crypto';
-import { basename } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, posix } from 'node:path';
 import type { HostShell } from './host.js';
 
 export const SERVICE_KINDS = ['systemd', 'podman'] as const;
@@ -311,15 +312,22 @@ export function homeTag(home: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 24);
-  const hash = createHash('sha256').update(home).digest('hex').slice(0, 8);
+  const hash = createHash('sha256').update(posix.resolve(home)).digest('hex').slice(0, 8);
   return `${folder === '' ? 'home' : folder}-${hash}`;
 }
 
-/** The names `home` has among `files`: those of a file that runs it, else the first names when free, else its own. */
+/** The names `home` has among `files`: those of a file that runs it, else the first names unless a file runs another home under them, else its own. */
 export function namesAmong(files: readonly CardeaUnitFile[], home: string): ServiceNames {
-  const mine = files.find((file) => unitHome(file.text) === home);
+  const same = (written: string | undefined) =>
+    written !== undefined && posix.resolve(written.replace(/^%h(?=\/|$)/, homedir())) === posix.resolve(home);
+  const mine = files.find((file) => same(unitHome(file.text)));
   if (mine !== undefined) return serviceNames(unitNameOf(mine.path));
-  const firstTaken = files.some((file) => unitNameOf(file.path) === DEFAULT_SERVICE_NAMES.name);
+  // A first-names file that names no home (written by hand, not by Cardea) is taken as this home's, as before
+  // several homes: only a file that names another home moves this one to names of its own.
+  const firstTaken = files.some((file) => {
+    if (unitNameOf(file.path) !== DEFAULT_SERVICE_NAMES.name) return false;
+    return unitHome(file.text) !== undefined;
+  });
   return firstTaken ? serviceNames(`${DEFAULT_SERVICE_NAMES.name}-${homeTag(home)}`) : DEFAULT_SERVICE_NAMES;
 }
 
