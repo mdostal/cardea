@@ -17,6 +17,8 @@ export interface StartHookContext extends BaseStartHookContext {
     read(): Promise<Record<string, string>>;
     set(key: string, value: string): Promise<void>;
   };
+  /** How many calls are live in the whole install: a repair of the way in waits for them. */
+  liveCalls?(): Promise<number>;
 }
 
 export type StartHook = GenericStartHook<StartHookContext>;

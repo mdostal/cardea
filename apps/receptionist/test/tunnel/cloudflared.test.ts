@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { quickTunnelArgs } from '../../src/tunnel/cloudflared.js';
 import { TunnelError } from '../../src/tunnel/port.js';
 import { fakeCloudflared, isAlive, LOCAL } from '../support/fake-tunnel.js';
@@ -31,6 +31,19 @@ describe('S1.85 cloudflared quick tunnel', () => {
     await expect(started).rejects.toThrow(/own_url/);
     const [start] = fake.starts();
     expect(isAlive(start?.pid as number)).toBe(false);
+  });
+
+  it('a start that is called off ends its process and does not wait for the address', async () => {
+    const fake = fakeCloudflared([{}], { readyTimeoutMs: 60_000 });
+    const off = new AbortController();
+    const started = fake.provider.start(LOCAL, off.signal);
+    started.catch(() => undefined);
+    await vi.waitFor(() => expect(fake.starts()).toHaveLength(1), 20_000);
+
+    off.abort();
+
+    await expect(started).rejects.toThrow(TunnelError);
+    expect(isAlive(fake.starts()[0]?.pid as number)).toBe(false);
   });
 
   it('a process that keeps exiting before an address fails with its exit named', async () => {

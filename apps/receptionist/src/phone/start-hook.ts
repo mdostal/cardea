@@ -2,7 +2,8 @@
 // every ready receptionist whose settings name the phone channel it makes sure the number's voice
 // webhook points at this install's public address. When the install uses a quick tunnel, it starts
 // the tunnel to the public listener first, stores the address it was given as `public_base_url`
-// and binds again whenever the tunnel reports a new one. A receptionist that joins meetings through the
+// and binds again whenever the tunnel reports a new one. While the service runs, `line-keeper.ts` checks
+// that address every minute and repairs what it can (PANT-3652). A receptionist that joins meetings through the
 // hosted bot, or that other agents talk to, needs that address too, with or without a phone.
 //
 // The model of each of them, where it is a server on this machine, is loaded now, so the first caller
@@ -29,9 +30,11 @@ import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistRow } from '../store/system-store.js';
 import { ensureBinary } from '../tunnel/binary.js';
+import { checkReachable } from '../tunnel/check.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
-import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
+import type { TunnelProvider } from '../tunnel/port.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
+import { createLineKeeper, type LineKeeper, type LineKeeperDeps } from './line-keeper.js';
 import { byNumber, lines, markBound, type PhoneEntry } from './lines.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
@@ -47,6 +50,8 @@ export const tunnelAddress = (home: HomePath): string | undefined => tunnels.get
 export interface PhoneStartHookDeps {
   /** The quick-tunnel provider for a home, its pinned binary in place. Test seam; production downloads and checks it. */
   cloudflared?(home: HomePath): Promise<TunnelProvider>;
+  /** Test seams of the check that runs every minute. */
+  keeper?: Partial<Pick<LineKeeperDeps, 'answers' | 'now' | 'later'>>;
 }
 
 async function pinnedCloudflared(home: HomePath): Promise<TunnelProvider> {
@@ -79,7 +84,7 @@ async function reachedWithoutPhone(home: HomePath, slug: ReceptionistRow['slug']
 }
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
-  let tunnel: TunnelHandle | undefined;
+  let keeper: LineKeeper | undefined;
   let tunnelHome: HomePath | undefined;
   let closing = new AbortController();
   return {
@@ -133,8 +138,10 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       // Not awaited: loading takes seconds, and a call that arrives meanwhile is still answered.
       for (const { slug } of phones) void warmModel(slug);
 
-      const bindHeld = async (slug: Slug, held: readonly PhoneEntry[], publicBaseUrl: string): Promise<void> => {
+      /** False when a number that takes calls did not get the address. */
+      const bindHeld = async (slug: Slug, held: readonly PhoneEntry[], publicBaseUrl: string): Promise<boolean> => {
         const numbers = await runtime.resolver.get(slug, 'numbers');
+        let all = true;
         for (const line of held) {
           // A phone number is a public line, never pointed at an inside role (PANT-3339).
           const inside =
@@ -160,6 +167,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             await markBound(ctx.home, line.route, true);
             log.info({ receptionist: line.target }, 'the phone number is bound to the public address');
           } catch (error) {
+            all = false;
             const why = error instanceof NumbersError ? error.message : 'The phone company did not take the address.';
             await markBound(ctx.home, line.route, false, why);
             log.warn(
@@ -168,10 +176,12 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             );
           }
         }
+        return all;
       };
 
-      const bindAll = async (publicBaseUrl: string): Promise<void> => {
+      const bindAll = async (publicBaseUrl: string): Promise<boolean> => {
         const standing = await install.read();
+        let all = true;
         for (const row of phones) {
           // A copy of an install that may still answer elsewhere takes no number away from it (PANT-2886).
           const refusal = numbersRefusal(standing, row.id);
@@ -186,7 +196,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             // Every number this account holds, whoever answers it, each at its own address (PANT-3521).
             const held = (await lines(ctx.home)).filter((line) => line.account === row.slug);
             if (held.length > 0) {
-              await bindHeld(row.slug, held, publicBaseUrl);
+              all = (await bindHeld(row.slug, held, publicBaseUrl)) && all;
               continue;
             }
             // A phone number is a public line, never pointed at an inside role (PANT-3339). A role whose audience
@@ -216,63 +226,62 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             );
             log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
           } catch (error) {
+            all = false;
             log.warn(
               { err: error, receptionist: row.slug },
               `the phone number could not be bound to the public address; run ${phoneSetupCommand(row.slug)}`,
             );
           }
         }
+        return all;
       };
 
-      const stored = await install.read();
-      let publicBaseUrl = stored[PUBLIC_BASE_URL_KEY];
-      if (stored[TUNNEL_PROVIDER_KEY] === 'cloudflared') {
-        const local = new URL(ctx.publicUrl);
-        let handle: TunnelHandle;
-        try {
-          const provider = await (deps.cloudflared ?? pinnedCloudflared)(ctx.home);
-          handle = await provider.start({ host: local.hostname.replace(/^\[|\]$/g, ''), port: Number(local.port) });
-        } catch (error) {
-          // Without a public address no call can arrive, but the operator's side still runs.
-          log.warn(
-            { err: error },
-            'the quick tunnel did not start, so no phone call can arrive; start Cardea again, or use an https address of your own (the setup wizard’s public address step)',
-          );
-          return;
-        }
-        tunnel = handle;
-        const adopt = async (address: string): Promise<void> => {
-          tunnels.set(ctx.home, address);
-          await install.set(PUBLIC_BASE_URL_KEY, address);
-          await bindAll(address);
-        };
-        // An address of the operator's own, taken into use while this tunnel runs, is not written over.
-        const adoptUnlessReplaced = async (address: string): Promise<void> => {
-          if ((await install.read())[TUNNEL_PROVIDER_KEY] === 'cloudflared') await adopt(address);
-        };
-        handle.onUrlChange((address) => {
-          if (tunnel !== handle) return;
-          void adoptUnlessReplaced(address).catch((error) =>
-            log.warn({ err: error }, 'a new public address was not adopted'),
-          );
-        });
-        publicBaseUrl = handle.publicUrl;
-        tunnels.set(ctx.home, publicBaseUrl);
-        tunnelHome = ctx.home;
-        await install.set(PUBLIC_BASE_URL_KEY, publicBaseUrl);
-      }
-      if (publicBaseUrl === undefined || publicBaseUrl === '') {
+      const usesTunnel = async () => (await install.read())[TUNNEL_PROVIDER_KEY] === 'cloudflared';
+      const publicAddress = async () => (await install.read())[PUBLIC_BASE_URL_KEY] || undefined;
+      const tunnelled = await usesTunnel();
+      if (!tunnelled && (await publicAddress()) === undefined) {
         log.warn(
           'no public address is set, so the carrier cannot reach this machine; run the setup wizard’s public address step',
         );
         return;
       }
-      await bindAll(publicBaseUrl);
+      const local = new URL(ctx.publicUrl);
+      tunnelHome = ctx.home;
+      keeper = createLineKeeper({
+        ...(tunnelled && {
+          // Without a public address no call can arrive, but the operator's side still runs.
+          open: async (signal: AbortSignal) => {
+            tunnels.delete(ctx.home);
+            const provider = await (deps.cloudflared ?? pinnedCloudflared)(ctx.home);
+            return provider.start({ host: local.hostname.replace(/^\[|\]$/g, ''), port: Number(local.port) }, signal);
+          },
+        }),
+        // An address of the operator's own, taken into use while this tunnel runs, is not written over.
+        stillOurs: usesTunnel,
+        address: publicAddress,
+        async store(address) {
+          tunnels.set(ctx.home, address);
+          await install.set(PUBLIC_BASE_URL_KEY, address);
+        },
+        bind: bindAll,
+        async tell(problem) {
+          for (const row of phones) {
+            for (const line of await lines(ctx.home)) {
+              if (line.account === row.slug) await markBound(ctx.home, line.route, false, problem);
+            }
+          }
+        },
+        answers: async (address) => (await checkReachable(address)).outcome === 'reachable',
+        liveCalls: ctx.liveCalls ?? (async () => 0),
+        warn: (error, message) => log.warn(error === undefined ? {} : { err: error }, message),
+        ...deps.keeper,
+      });
+      await keeper.start();
     },
     async stop() {
       closing.abort();
-      const running = tunnel;
-      tunnel = undefined;
+      const running = keeper;
+      keeper = undefined;
       if (tunnelHome !== undefined) tunnels.delete(tunnelHome);
       await running?.stop();
     },
