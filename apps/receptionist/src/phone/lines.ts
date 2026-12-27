@@ -35,6 +35,8 @@ export interface PhoneEntry {
   /** What kept the phone company from taking the address, in Cardea's words. */
   problem: string | null;
   last_call: number | null;
+  /** 1 once the phone company was told to look up each caller's registered name (PANT-3641); it bills each call. */
+  name_lookup: number;
 }
 
 const SELECT = `select l.*, a.slug account, t.slug target from phone_lines l
@@ -108,6 +110,13 @@ export async function markBound(home: HomePath, route: string, bound: boolean, p
 /** At a start nothing is bound yet: each number is once the phone company has this run's address. */
 export async function clearBound(home: HomePath): Promise<void> {
   await withRegistry(home, (store) => store.run('update phone_lines set bound = 0, problem = null'));
+}
+
+/** Notes whether the phone company looks up callers' registered names for `number`, once it agreed. */
+export async function markNameLookup(home: HomePath, number: string, on: boolean): Promise<void> {
+  await withRegistry(home, (store) =>
+    store.run('update phone_lines set name_lookup = ? where number = ?', [Number(on), number]),
+  );
 }
 
 export async function recordCall(home: HomePath, route: string): Promise<void> {

@@ -14,6 +14,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { normalisedNumber } from '../../wizard/steps/phone.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, PhoneNumberServices } from '../types.js';
+import { carrier } from './carrier.js';
 import { slugField } from './fields.js';
 
 /** The CLI group name for the numbers operations. */
@@ -65,19 +66,6 @@ function atTerminal(ctx: OperationContext, what: string, command: string): void 
 /** A phone number is a public line: an inside role is never given one (PANT-3339). */
 async function notInside(ctx: OperationContext, slug: string, what: string): Promise<void> {
   if ((await roleAudienceOf(ctx.home, slug)) === 'inside') throw new OperationError(insideRoleRefusal(slug, what));
-}
-
-/** The carrier's failure in Cardea's own words; anything unexpected names no carrier detail. */
-async function carrier<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof OperationError) throw error;
-    if (error instanceof Error && error.name === 'NumbersError') throw new OperationError(error.message);
-    throw new OperationError(
-      `an unexpected ${error instanceof Error ? error.name : 'failure'} at the carrier; nothing more is known here.`,
-    );
-  }
 }
 
 const words = (max: number) =>

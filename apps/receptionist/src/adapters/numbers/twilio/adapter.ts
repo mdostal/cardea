@@ -165,5 +165,12 @@ export function createTwilioNumbers(
         ...(b.statusUrl === undefined ? {} : { statusCallback: b.statusUrl, statusCallbackMethod: 'POST' as const }),
       });
     },
+
+    // `VoiceCallerIdLookup` makes the voice webhook carry `CallerName` (PANT-3641); only Twilio's own client has it.
+    ...(client.setCallerIdLookup === undefined
+      ? {}
+      : {
+          nameLookup: (numberId: string, on: boolean) => client.setCallerIdLookup?.(numberId, on) ?? Promise.resolve(),
+        }),
   };
 }

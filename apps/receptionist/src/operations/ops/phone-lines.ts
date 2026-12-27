@@ -12,6 +12,7 @@ import { type Assignment, changeLine, importLines, LINE_LABEL_MAX, lines } from 
 import { parseSlug } from '../../store/slug.js';
 import { OperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
+import { carrier } from './carrier.js';
 import { slugField } from './fields.js';
 import { numberField } from './numbers.js';
 import { assistantNames, receptionistNames } from './plain-words.js';
@@ -33,6 +34,8 @@ const lineOutput = z.strictObject({
   state: z.enum(['live', 'needs_start', 'problem']),
   problem: z.string().nullable(),
   last_call_at: z.string().nullable(),
+  /** The phone company looks up each caller's registered name (CNAM) and bills each call for it (PANT-3641). */
+  name_lookup: z.boolean(),
 });
 export type PhoneNumberView = z.infer<typeof lineOutput>;
 
@@ -60,6 +63,7 @@ export async function phoneNumbersOf(home: HomePath, can: (slug: string) => bool
       state: problem !== null ? 'problem' : running && line.bound === 1 ? 'live' : 'needs_start',
       problem,
       last_call_at: line.last_call === null ? null : new Date(line.last_call).toISOString(),
+      name_lookup: line.name_lookup === 1,
     });
   }
   return found;
@@ -213,5 +217,66 @@ export const releaseLine: Operation<typeof releaseInput, typeof releaseOutput> =
   async handler(ctx, { number }) {
     await agreed(ctx, () => changeNumber(ctx, number, (slug) => mayReach(ctx, slug)));
     return { number, note: STILL_CHARGED };
+  },
+};
+
+/** What the registered-name lookup costs: said wherever it can be turned on (PANT-3641). */
+export const NAME_LOOKUP_BILLED =
+  'The phone company bills each call while this is on, whether or not it finds a name. US numbers only.';
+
+/** What the name is, and is not: said with the billing note. */
+export const NAME_LOOKUP_SHOWN =
+  'The name shows to you as "listed as": outside text, not proof of who is calling. It unlocks nothing and the receptionist never says it.';
+
+const nameLookupInput = z.strictObject({
+  number: numberField,
+  state: z.enum(['on', 'off']),
+});
+const nameLookupOutput = z.strictObject({ number: z.string(), name_lookup: z.boolean(), note: z.string() });
+export const nameLookupLine: Operation<typeof nameLookupInput, typeof nameLookupOutput> = {
+  name: 'numbers.name_lookup',
+  description:
+    'Have the phone company look up the registered name (CNAM) of each caller to a number, or stop. Off unless turned on. The phone company bills each call while it is on, whether or not it finds a name; US numbers only. The name shows to you as "listed as": outside text, not proof of who is calling; it unlocks nothing and the receptionist never says it. Plivo and Twilio only. A person confirms it: at the terminal, or as a pending approval over the API and MCP.',
+  input: nameLookupInput,
+  output: nameLookupOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  approvalSummary: ({ number, state }) =>
+    state === 'on'
+      ? `Look up the registered name of callers to ${number}; the phone company bills each call`
+      : `Stop looking up the registered name of callers to ${number}`,
+  confirm: {
+    required: () => true,
+    describe: ({ number, state }) =>
+      state === 'on'
+        ? `Look up the registered name of each caller to ${number}. ${NAME_LOOKUP_BILLED}`
+        : `Stop looking up the registered name of callers to ${number}; the phone company stops billing for it.`,
+    scriptable: false,
+  },
+  async handler(ctx, { number, state }) {
+    const on = state === 'on';
+    await agreed(ctx, async () => {
+      await importLines(ctx.home);
+      const line = (await phoneNumbersOf(ctx.home, (slug) => mayReach(ctx, slug))).find((one) => one.number === number);
+      if (line === undefined) throw new OperationError('That number is not here; see cardea numbers list.');
+      // The lookup is for US numbers; turning it off is never refused.
+      if (on && !number.startsWith('+1')) {
+        throw new OperationError(
+          'The phone company looks up registered names for US numbers only. Nothing was changed.',
+        );
+      }
+      const lookup = ctx.services.phoneNumbers?.nameLookup;
+      if (lookup === undefined) {
+        throw new OperationError('This build has no phone path wired; run it from the cardea command on the machine.');
+      }
+      await carrier(() => lookup(ctx.home, number, on));
+    });
+    return {
+      number,
+      name_lookup: on,
+      note: on ? `${NAME_LOOKUP_BILLED} ${NAME_LOOKUP_SHOWN}` : 'The phone company looks up no names for it now.',
+    };
   },
 };

@@ -103,6 +103,7 @@ describe('caller text is untrusted data (S1.57)', () => {
     ]);
     expect(paths('calls.list')).toEqual([
       { path: 'calls[].caller_name', source: 'party' },
+      { path: 'calls[].listed_as', source: 'carrier' },
       { path: 'calls[].about', source: 'summary' },
     ]);
     expect(paths('contacts.list')).toEqual([
@@ -112,6 +113,7 @@ describe('caller text is untrusted data (S1.57)', () => {
     ]);
     expect(paths('calls.show')).toEqual([
       { path: 'call.caller_name', source: 'party' },
+      { path: 'call.listed_as', source: 'carrier' },
       { path: 'call.summary', source: 'summary' },
       { path: 'call.transcript[].text', source: 'party' },
       { path: 'call.transcript[].speaker', source: 'party' },

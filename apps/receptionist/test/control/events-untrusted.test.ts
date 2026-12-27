@@ -108,6 +108,8 @@ describe('event text is untrusted data (UI.11)', () => {
       { path: 'events[].untrusted.translation[].text', source: 'translation' },
       { path: 'events[].untrusted.brain[].text', source: 'brain' },
       { path: 'events[].untrusted.companion_note[].text', source: 'companion_note' },
+      // The carrier's listed name (CNAM, PANT-3641): outside text, never proof of identity.
+      { path: 'events[].untrusted.carrier[].text', source: 'carrier' },
     ]);
   });
 });

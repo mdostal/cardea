@@ -17,7 +17,7 @@ import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { type CompanyFact, companyArea } from './company-area.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
-import { addLine, byNumber, importLines, markBound } from './lines.js';
+import { addLine, byNumber, importLines, markBound, markNameLookup } from './lines.js';
 import { lookForNumbers, type NumberLook, type NumberSearch, offerNow } from './look.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { TUNNEL_PROVIDER_KEY, tunnelAddress } from './start-hook.js';
@@ -79,6 +79,11 @@ export interface PhoneSetup {
   offer(home: HomePath, slug: Slug, country: string, e164: string): Promise<NumberOffer | undefined>;
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
+  /**
+   * Has the phone company of `e164` look up each caller's registered name (CNAM), or stop (PANT-3641), then notes it.
+   * Throws a NumbersError when the phone company offers no way to, or refused.
+   */
+  nameLookup(home: HomePath, e164: string, on: boolean): Promise<void>;
 }
 
 /** What a person picks a number from (PANT-3453). */
@@ -105,6 +110,10 @@ export interface NumberBound {
   e164: string;
   bound: 'now' | 'at_start';
 }
+
+/** Why a number's phone company cannot look up callers' names for Cardea. */
+export const NAME_LOOKUP_UNSUPPORTED =
+  "Cardea can turn on the caller's registered name only with Plivo or Twilio. Nothing was changed.";
 
 interface NumbersSession {
   receptionistId: string;
@@ -299,6 +308,18 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       } finally {
         await runtime.close();
       }
+    },
+    async nameLookup(home, e164, on) {
+      const line = await byNumber(home, e164);
+      if (!line?.target) throw new NumbersError('not_found', 'That number is not here; see cardea numbers list.');
+      if (line.channel === 'channel.phone-sip') {
+        throw new NumbersError('invalid', NAME_LOOKUP_UNSUPPORTED);
+      }
+      await withNumbers(home, line.account, async ({ numbers }) => {
+        if (numbers.nameLookup === undefined) throw new NumbersError('invalid', NAME_LOOKUP_UNSUPPORTED);
+        await numbers.nameLookup(line.provider_id, on);
+      });
+      await markNameLookup(home, e164, on);
     },
     async carrierOwns(home, slug, e164) {
       return withNumbers(home, slug, async ({ numbers }) => (await numbers.list()).some((n) => n.e164 === e164));

@@ -517,6 +517,7 @@ export function instanceServices(
         return { e164: wanted.e164, how, ...(price === undefined ? {} : { monthlyPrice: { ...price } }) };
       },
       bind: (home, slug) => phone.bind(home, slug),
+      nameLookup: (home, e164, on) => phone.nameLookup(home, e164, on),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),

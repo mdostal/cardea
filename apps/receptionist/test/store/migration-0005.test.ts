@@ -86,6 +86,8 @@ describe('migration 0005 (UI.8)', () => {
         audio_lead_ms: null,
         assistant: null,
         assistant_from: null,
+        number_check: null,
+        listed_name: null,
       })),
     );
     expect(await store.all('select * from call_events')).toEqual([]);
