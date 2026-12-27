@@ -4,6 +4,9 @@ title: "Notes with a summary, decisions and action items that stay ticked"
 status: done
 proof:
 - apps/receptionist/test/calls/action-items.test.ts
+- apps/receptionist/test/calls/call-notes.test.ts
+- apps/receptionist/test/adapters/notes-source/circleback.test.ts
+- apps/operator-ui/test/call-notes.test.tsx
 ticket: PANT-3658
 complexity: high
 methodology: bdd
