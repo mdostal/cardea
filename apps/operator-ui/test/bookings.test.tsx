@@ -7,9 +7,9 @@ import { Route } from 'wouter';
 import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
+import { WaitingBadge } from '../src/app/waiting';
 import { HeldBookings } from '../src/inbox/HeldBookings';
 import { hasStarted, videoHref } from '../src/meetings/BookingsSection';
-import { MeetingsBadge } from '../src/meetings/held';
 import { TodayMeetings } from '../src/meetings/TodayMeetings';
 import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
@@ -322,15 +322,15 @@ describe('PANT-3416 held requests', () => {
 
   it('counts the requests waiting for a yes on Home, and nothing when none waits', async () => {
     const server = fakeBookingServer(held());
-    renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
-    const badge = await screen.findByTestId('meetings-badge');
+    renderScreen(<WaitingBadge />, { services: fakeServices({ client: server.client }) });
+    const badge = await screen.findByTestId('waiting-badge');
     expect(badge.textContent).toContain('2');
     expect(badge.getAttribute('title')).toBe('2 bookings wait for your yes');
 
     const none = fakeBookingServer([{ row: bookingRow('bk-9', 'booked'), name: 'Done' }]);
-    const { container } = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: none.client }) });
+    const { container } = renderScreen(<WaitingBadge />, { services: fakeServices({ client: none.client }) });
     await waitFor(() => expect(none.calls.some((c) => c.op === 'booking.list')).toBe(true));
-    expect(container.querySelector('[data-testid="meetings-badge"]')).toBeNull();
+    expect(container.querySelector('[data-testid="waiting-badge"]')).toBeNull();
   });
 
   it('shows them first in the Inbox; Approve books once, Turn it down refuses, and caller text stays text', async () => {

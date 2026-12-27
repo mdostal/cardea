@@ -10,6 +10,7 @@ import { useConnections } from '../app/connections';
 import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { useUnread } from '../app/unread';
+import { useWaiting } from '../app/waiting';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { UntrustedCard } from '../components/UntrustedText';
@@ -48,15 +49,21 @@ function useHeldReplies(slug: string): number | null {
 }
 
 function Waiting({ slug }: { slug: string }) {
-  const { rows, now, loaded } = useApprovals();
-  const held = useHeldRequests(slug);
+  const { rows, now } = useApprovals();
+  const waiting = useWaiting();
   const replies = useHeldReplies(slug);
   const { count: unread } = useUnread();
-  const nothing = loaded && held.loaded && rows.length === 0 && held.held.length === 0 && !replies && !unread;
+  const nothing = waiting.loaded && waiting.count === 0 && rows.length === 0 && !replies && !unread;
   return (
     <section className="card" aria-labelledby="home-waiting">
       <div className="card-h">
         <h2 id="home-waiting">Waiting for you</h2>
+        {waiting.count > 0 ? (
+          <span className="badge warn" data-testid="home-waiting-count" title={waiting.label}>
+            <span aria-hidden="true">{waiting.count}</span>
+            <span className="visually-hidden">{waiting.label}</span>
+          </span>
+        ) : null}
         {rows.length > 1 ? (
           <Link href="/approvals" className="small">
             Approve several at once
