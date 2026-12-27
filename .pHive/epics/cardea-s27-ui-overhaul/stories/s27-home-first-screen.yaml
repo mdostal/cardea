@@ -2,7 +2,7 @@ id: s27-home-first-screen
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3648
 title: 'Home: the steps that are left are on the first screen, and an empty "Waiting for you" is one line'
-status: in_review
+status: done
 proof:
 - apps/operator-ui/test/screens/home-first-screen.test.tsx
 - apps/operator-ui/e2e/home-layout.e2e.ts
