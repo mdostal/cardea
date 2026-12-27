@@ -1,0 +1,14 @@
+id: s28-listed-name
+epic: cardea-s28-how-it-runs
+title: The registered name of a caller's number, when somebody turns it on
+status: done
+ticket: PANT-3641
+proof:
+- apps/receptionist/test/adapters/phone/listed-name.test.ts
+- apps/receptionist/test/channels/shared-memory/listed-name.test.ts
+- apps/operator-ui/test/screens/phone-numbers.test.tsx
+description: |
+  The phone company can look up the name a number is registered under. It bills each call, and anyone can register any name.
+acceptance_criteria:
+- "The lookup is off until a person turns it on for a number, and the page says it is billed (phone-numbers.test.tsx)."
+- "The name reaches the operator as outside text and never the model or a spoken line (listed-name.test.ts)."

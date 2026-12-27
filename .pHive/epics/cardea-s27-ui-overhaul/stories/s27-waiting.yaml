@@ -2,7 +2,9 @@ id: s27-waiting
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3615
 title: 'One count of what waits, from one place'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/screens/waiting.test.tsx
 complexity: low
 methodology: bdd
 depends_on: []

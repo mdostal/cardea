@@ -74,8 +74,15 @@ address that worked before still opens its screen (`/live`, `/messages`, `/meeti
 `/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
 meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
-booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries the approvals and bookings
-counts; Conversations carries the unread messages.
+booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
+Conversations carries the unread messages.
+
+**Waiting** has one meaning in the whole app (PANT-3615): approvals that have not expired plus the selected
+receptionist's held booking requests. One hook, `useWaiting` in `src/app/waiting.tsx`, gives the list and the number;
+Home's menu entry (`WaitingBadge`), the count beside Home's "Waiting for you" and the "Waiting for you" line at the top
+of Conversations (`WaitingLink`, which leads to Home) all read it, so they always say the same number. A decision
+updates all three without a reload: an approval leaves the list at once, and a booking sends `cardea:bookings-changed`.
+Held replies and new messages are listed on Home beside it but are not part of the count.
 
 ### One word for each thing (PANT-3613)
 
@@ -248,7 +255,7 @@ then decides it in the browser, or at a terminal with `cardea approve <id>`. Wha
   **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
   shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
   Copy button.
-- The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
+- Home's menu entry carries the count of what waits, approvals included (`WaitingBadge` in `src/app/waiting.tsx`).
 - Every operation call goes through `withPendingNotices`: any 202 `pending_approval` answer becomes a
   notice (`src/app/PendingNotice.tsx`) with what waits and a link to the Approvals screen.
 - A described change the API marks as outside text (`untrusted["approvals[<i>].summary"]`) is shown
@@ -634,7 +641,7 @@ one machine, not a real meeting's: the live checks above are still `not_run`.
 
 Settings is a short first page with a page for each area (PANT-3612): Bookings (`/settings/bookings`), How it thinks
 (`/settings/thinking`), Connections (`/settings/connections`), Improve for others (`/settings/share`) and Every setting
-(`/settings/all`), beside Your rules, Voices and models, Phone line and Where it runs. Connections opens with "How it
+(`/settings/all`), beside Your rules, How it runs, Phone line and Where it runs. Connections opens with "How it
 fits together": the way a call travels and what each outside service is given, from the adapters chosen. An approval
 shows what it does in one line; where it came from, its id and the terminal command are under Details.
 

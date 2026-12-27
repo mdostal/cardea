@@ -4,6 +4,7 @@
 // The clock is injectable (`now`) so tests and replays control time; the timer freezes at the end.
 import { useEffect, useState } from 'react';
 import { UntrustedText } from '../components/UntrustedText';
+import { NUMBER_CHECK_WORDS, numberCheckBadge } from './number-check';
 import type { SessionView } from './reduce';
 import { channelText, clock, shortId, VERDICTS, words } from './text';
 
@@ -53,6 +54,12 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
             Vouched at the terminal
           </span>
         ) : null}
+        {session.numberCheck ? (
+          <span className={numberCheckBadge(session.numberCheck)} data-number-check={session.numberCheck}>
+            {NUMBER_CHECK_WORDS[session.numberCheck]}
+          </span>
+        ) : null}
+
         {view.elevated && !ended ? (
           <span className="badge info" data-elevated="true">
             Elevated
@@ -69,6 +76,17 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
             text={session.caller.text}
             source={session.caller.source}
             truncated={session.caller.truncated}
+          />
+        </div>
+      ) : null}
+      {session.listedAs ? (
+        <div className="live-caller" data-listed-as="true">
+          <UntrustedText
+            inline
+            label="Listed as"
+            text={session.listedAs.text}
+            source={session.listedAs.source}
+            truncated={session.listedAs.truncated}
           />
         </div>
       ) : null}

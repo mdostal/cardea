@@ -1842,6 +1842,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] },
   },
   'numbers.release': { input: { number: '+14155550100' }, output: { number: '+14155550100', note: 'ok' } },
+  'numbers.name_lookup': {
+    input: { number: '+14155550100', state: 'on' },
+    output: { number: '+14155550100', name_lookup: true, note: 'ok' },
+  },
   'numbers.assistant': {
     input: { slug: 'studio', assistant: 'front' },
     output: { receptionist: 'studio', assistant: 'front' },

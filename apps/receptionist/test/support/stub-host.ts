@@ -2,7 +2,13 @@
 // voice runtime and carrier stories can test their code before the real host
 // exists (s1-console-channel). Test-only: `src/` never imports it.
 import type { ContactRef, ConversationOutcome, GuardVerdict, ReplyEvent } from '@cardea/conversation';
-import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../../src/contracts/index.js';
+import type {
+  CallOutcome,
+  ConversationHost,
+  EndHow,
+  LiveConversation,
+  NumberCheck,
+} from '../../src/contracts/index.js';
 
 /** What the stub conversation does. */
 export interface StubScript {
@@ -18,7 +24,13 @@ export interface StubScript {
 
 /** A begun conversation as the stub saw it. */
 export interface StubSession {
-  init: { channelSessionRef: string; contact: ContactRef; mode?: 'screen' | 'message_only' };
+  init: {
+    channelSessionRef: string;
+    contact: ContactRef;
+    mode?: 'screen' | 'message_only';
+    numberCheck?: NumberCheck;
+    listedName?: string;
+  };
   turns: string[];
   finished: EndHow[];
 }

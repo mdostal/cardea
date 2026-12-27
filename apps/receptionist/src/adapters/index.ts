@@ -72,6 +72,7 @@ import { xaiSpeech } from './tts/xai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
+import { xaiLiveDescriptor } from './voice-runtime/xai-live/descriptor.js';
 
 export { googleEmbeddings } from './embeddings/google.js';
 export { openaiEmbeddings } from './embeddings/openai.js';
@@ -151,6 +152,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   carrierSpeechDescriptor,
   livekitUnwired,
   geminiLiveDescriptor,
+  xaiLiveDescriptor,
   translationLlmDescriptor,
   roomSoundClipsDescriptor,
   circleback,

@@ -6,7 +6,10 @@ import { Fold, useUnsaved } from './Fold';
 
 /** What the controls stand on: the way of thinking, and the model behind it when there is one. */
 const chosenIn = (box: HTMLElement): string =>
-  [box.querySelector<HTMLInputElement>('input[type=radio]:checked')?.value, box.querySelector('select')?.value].join();
+  [
+    ...[...box.querySelectorAll<HTMLInputElement>('input[type=radio]:checked')].map((one) => one.value),
+    box.querySelector('select')?.value,
+  ].join();
 
 export function ThinkingFold({ slug, view, reload }: { slug: string; view: ThinkingView; reload(): void }) {
   const box = useRef<HTMLDivElement>(null);

@@ -119,6 +119,17 @@ const thinkingOutput = z.strictObject({
   problem: z.string().nullable(),
   quick_cost: dollarsFor100.describe('US dollars for 100 typical calls with the front model alone'),
   layered_cost: dollarsFor100.describe('the same with the deep thinker'),
+  talks: z
+    .array(
+      z.strictObject({
+        ...modelShape,
+        wait_ms: z.number().nullable().describe('how long it took to answer in the model study'),
+        understood: z.number().nullable().describe('per cent of the study questions it answered'),
+        usual: z.boolean(),
+        cost: dollarsFor100,
+      }),
+    )
+    .describe('the quick models of the same company that could do the talking; settings.set talk.model picks one'),
   choices: z.array(z.strictObject({ ...modelShape, usual: z.boolean(), ready: z.boolean(), cost: dollarsFor100 })),
   prices_as_of: z.string(),
   next: z.string(),
@@ -128,7 +139,7 @@ const thinkingOutput = z.strictObject({
 export const settingsThinkingOperation: Operation<typeof showInput, typeof thinkingOutput> = {
   name: 'settings.thinking',
   description:
-    'Show how a receptionist thinks: the quick model that talks, the deep thinker behind it, the models that could take its place (of the same company or of another one with its own key), and what 100 calls cost. Change it with settings.set: brain.mode (layered or quick) or brain.model.',
+    'Show how a receptionist thinks: the quick model that talks, the deep thinker behind it, the models that could take its place (of the same company or of another one with its own key), and what 100 calls cost. Change it with settings.set: talk.model, brain.mode (layered or quick) or brain.model.',
   input: showInput,
   output: thinkingOutput,
   surfaces: { cli: true, api: true, mcp: true },

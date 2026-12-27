@@ -22,10 +22,9 @@ import {
   type CarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
-import { GeminiLiveSettingsSchema } from '../adapters/voice-runtime/gemini-live/descriptor.js';
-import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.js';
-import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
+import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { readLineAssistant } from '../assistants/store.js';
@@ -160,12 +159,12 @@ export async function phoneSpeechAdapters(
   } catch {
     // The channel's own speech speaks then.
   }
-  return runtimeId === GEMINI_LIVE_RUNTIME_ID ? { tts } : { stt: channelId, tts };
+  return liveRuntimeKind(runtimeId) !== undefined ? { tts } : { stt: channelId, tts };
 }
 
 export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>, slug: Slug, channelId: string) {
   const voice = await runtime.resolver.get(slug, 'voice_runtime');
-  const isLive = voice.ok && voice.adapterId === GEMINI_LIVE_RUNTIME_ID;
+  const isLive = voice.ok && liveRuntimeKind(voice.adapterId) !== undefined;
   const isKit = voice.ok && voice.adapterId === LIVEKIT_RUNTIME_ID;
   const raw = isKit || isLive;
   if (raw && channelId !== PLIVO) {
@@ -206,10 +205,12 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     : CarrierSpeechSettingsSchema.parse(runtimeSettings);
   if (isLive) {
     const live = speechRuntime as GeminiLiveRuntime;
-    const settings = GeminiLiveSettingsSchema.parse(runtimeSettings);
     const speak = await storedLineSpeaker({ slug, runtime });
     live.useVoice({
-      live: chooseLiveVoice(settings.voice, readInstalledCharacter(home, slug)?.manifest.voice),
+      live: liveRuntimeKind(live.runtimeId)?.voiceFor(
+        runtimeSettings,
+        readInstalledCharacter(home, slug)?.manifest.voice,
+      ),
       ...(speak === undefined ? {} : { speak }),
     });
   }

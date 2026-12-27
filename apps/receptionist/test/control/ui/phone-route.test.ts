@@ -301,6 +301,49 @@ it('a number of a session that reaches one receptionist does not move to another
   expect((await lines(fake.home)).map((line) => line.target)).toEqual(['studio']);
 }, 60_000);
 
+// PANT-3641: the registered-name lookup is off for every number until a person turns it on; the phone company is
+// told first, and the switch is refused for a number outside the US and for anyone not signed in for it.
+it('a signed-in person turns the name lookup of a number on and off, at the phone company first', async () => {
+  const UK = '+447700900123';
+  const owned = [
+    { sid: `PN${'9'.repeat(32)}`, phoneNumber: NUMBER },
+    { sid: `PN${'8'.repeat(32)}`, phoneNumber: UK },
+  ];
+  const { fake, must } = await made({ twilio: { owned } });
+  const post = await running(fake, must);
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  expect((await post({ use: NUMBER })).status).toBe(200);
+  const flag = async () => (await phoneNumbersOf(fake.home, () => true)).find((one) => one.number === NUMBER);
+  expect((await flag())?.name_lookup).toBe(false);
+
+  const updates = () => fake.twilio.calls('incoming.update').filter((one) => 'VoiceCallerIdLookup' in one.data);
+  expect((await post({ number: NUMBER, name_lookup: true }, operatorTokenOf(fake.home))).status).toBe(403);
+  expect((await post({ number: NUMBER, name_lookup: true }, undefined, 'https://outside.invalid')).status).toBe(403);
+  expect(updates()).toHaveLength(0);
+
+  const on = await post({ number: NUMBER, name_lookup: true });
+  expect(on.status, on.text).toBe(200);
+  expect(on.json).toEqual({ number: NUMBER, name_lookup: true });
+  expect(updates().map((one) => one.data.VoiceCallerIdLookup)).toEqual(['true']);
+  expect((await flag())?.name_lookup).toBe(true);
+
+  const off = await post({ number: NUMBER, name_lookup: false });
+  expect(off.json).toEqual({ number: NUMBER, name_lookup: false });
+  expect(updates().map((one) => one.data.VoiceCallerIdLookup)).toEqual(['true', 'false']);
+  expect((await flag())?.name_lookup).toBe(false);
+
+  // A number that is not here, and a number outside the US, change nothing at the phone company.
+  expect((await post({ number: SECOND, name_lookup: true })).status).toBe(400);
+  await post({ look: {} });
+  expect((await post({ use: UK })).status).toBe(200);
+  const abroad = await post({ number: UK, name_lookup: true });
+  expect(abroad.status).toBe(400);
+  expect(abroad.json.error.message).toMatch(/US numbers only/);
+  expect((await post({ number: UK, name_lookup: false })).status).toBe(200);
+  expect(updates().map((one) => one.data.VoiceCallerIdLookup)).toEqual(['true', 'false', 'false']);
+}, 60_000);
+
 it('a number picks among its own assistants, and the receptionist decides again when none is allowed', async () => {
   const { fake } = await made();
   for (const slug of ['ada', 'bo', 'cy'])

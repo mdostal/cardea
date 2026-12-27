@@ -9,7 +9,7 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain' | 'companion_note';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain' | 'companion_note' | 'carrier';
   truncated: boolean;
 }
 
@@ -247,6 +247,10 @@ export interface CallSummary {
   leave_reason: string | null;
   /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
   vouched_by: 'terminal' | 'channel' | null;
+  /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
+  number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
+  listed_as?: string | null;
 }
 
 /**
@@ -1382,6 +1386,8 @@ export interface PhoneEntry {
   state: 'live' | 'needs_start' | 'problem';
   problem: string | null;
   last_call_at: string | null;
+  /** Whether the phone company looks up each caller's registered name (CNAM, PANT-3641). Off unless turned on. */
+  name_lookup: boolean;
 }
 
 export interface Operations {
@@ -2099,6 +2105,15 @@ export interface Operations {
       problem: string | null;
       quick_cost: number | null;
       layered_cost: number | null;
+      talks: {
+        adapter: string;
+        company: string;
+        model: string;
+        wait_ms: number | null;
+        understood: number | null;
+        usual: boolean;
+        cost: number | null;
+      }[];
       choices: {
         adapter: string;
         company: string;
@@ -2349,7 +2364,7 @@ export interface Operations {
   'update.pending': { input: Record<string, never>; output: UpdatePending };
   'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
   'receptionist.backup': { input: { slug: string; to: string }; output: { slug: string; backupDir: string } };
-  // PANT-3529: Settings, "Voices and models": one timed call to a model that runs on this machine.
+  // PANT-3529: Settings, "How it runs": one timed call to a model that runs on this machine.
   'where.model.check': { input: { slug: string }; output: ModelCheck };
 }
 

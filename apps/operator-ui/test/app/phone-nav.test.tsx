@@ -176,9 +176,9 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     await waitFor(() =>
       expect(within(mainNav()).getByRole('link', { name: /^Conversations\W*2 unread$/ })).toBeTruthy(),
     );
-    await waitFor(() => expect(within(mainNav()).getByTestId('approvals-badge').textContent).toContain('1'));
+    await waitFor(() => expect(within(mainNav()).getByTestId('waiting-badge').textContent).toContain('1'));
     const bar = barItems();
-    expect(bar.some((item) => item.contains(screen.getByTestId('approvals-badge')))).toBe(true);
+    expect(bar.some((item) => item.contains(screen.getByTestId('waiting-badge')))).toBe(true);
     expect(bar.some((item) => item.querySelector('.nav-badge[data-unread="2"]'))).toBe(true);
   });
 

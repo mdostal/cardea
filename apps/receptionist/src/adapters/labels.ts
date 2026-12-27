@@ -132,6 +132,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Gemini Live listens and speaks on a Plivo line',
     about: 'Google hears the callers. Cardea checks every word before the caller hears it.',
   },
+  'voice_runtime.xai_live': {
+    label: 'xAI listens and speaks on a Plivo line',
+    about: 'xAI hears the callers. Cardea checks every word before the caller hears it.',
+  },
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',

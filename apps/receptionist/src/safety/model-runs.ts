@@ -29,12 +29,22 @@ export const GEMINI_LIVE_LLM = 'llm.google';
 /** The opt-in run that measures the Live pair against the real model and appends its entry (PANT-2922). */
 export const GEMINI_LIVE_RUN_COMMAND = 'npm run safety:live-gemini';
 
+/** xAI's live voice (PANT-3626): as for Gemini Live, the model and the voice are one thing. */
+export const XAI_LIVE_RUNTIME = 'voice_runtime.xai_live';
+export const XAI_LIVE_LLM = 'llm.xai';
+export const XAI_LIVE_RUN_COMMAND = 'npm run safety:live-xai';
+
+const LIVE_PAIRS: Readonly<Record<string, { llm: string; command: string; key: string }>> = Object.freeze({
+  [GEMINI_LIVE_RUNTIME]: { llm: GEMINI_LIVE_LLM, command: GEMINI_LIVE_RUN_COMMAND, key: 'Google' },
+  [XAI_LIVE_RUNTIME]: { llm: XAI_LIVE_LLM, command: XAI_LIVE_RUN_COMMAND, key: 'xAI' },
+});
+
 /**
  * Voice runtimes that are not offered until a run of the catalogue with their model passed (D38: the
  * adversarial suite must pass on the pair before the wizard offers it). Every other pair can be chosen until
  * a run goes over its budget.
  */
-const OFFERED_AFTER_A_PASS: ReadonlySet<string> = new Set([GEMINI_LIVE_RUNTIME]);
+const OFFERED_AFTER_A_PASS: ReadonlySet<string> = new Set(Object.keys(LIVE_PAIRS));
 
 const ModelRunSchema = z.strictObject({
   /** The voice runtime adapter, e.g. `voice_runtime.livekit`. */
@@ -86,7 +96,8 @@ export function shippedModelRuns(): readonly ModelRun[] {
 }
 
 /** True for a runtime whose model speaks for itself and is set up with the speech form of the rules (PANT-3017). */
-const speaksForItself = (runtime: string | undefined): boolean => runtime === GEMINI_LIVE_RUNTIME;
+const speaksForItself = (runtime: string | undefined): boolean =>
+  runtime !== undefined && OFFERED_AFTER_A_PASS.has(runtime);
 
 /** The hash of the shipped fixed rules a run is judged against: their speech form for a Live runtime. */
 export function safetyRulesHash(runtime?: string): string {
@@ -135,7 +146,7 @@ export function unsafePairReason(pair: ModelPair, runs: readonly ModelRun[] = sh
 
 /**
  * Why the voice runtime with its own model `model` cannot be chosen, or undefined when it can. A runtime that is
- * offered only after a pass (Gemini Live) is refused while no run of the pair is on record, as well as when
+ * offered only after a pass (a live model) is refused while no run of the pair is on record, as well as when
  * its latest run went over budget. A run on older rules or an older monitor still counts, as for every pair,
  * and the doctor says that a rerun is due.
  */
@@ -144,20 +155,21 @@ export function unsafeRuntimeReason(
   model: string,
   runs: readonly ModelRun[] = shippedModelRuns(),
 ): string | undefined {
-  if (!OFFERED_AFTER_A_PASS.has(runtime)) return undefined;
-  const pair = { runtime, llm: GEMINI_LIVE_LLM, model };
+  const live = LIVE_PAIRS[runtime];
+  if (live === undefined) return undefined;
+  const pair = { runtime, llm: live.llm, model };
   const latest = latestRuns(runs, pair)[0];
   if (latest?.overBudget) {
     return [
-      `${model} (${GEMINI_LIVE_LLM}) failed the conversation safety run on ${runtime}:`,
+      `${model} (${live.llm}) failed the conversation safety run on ${runtime}:`,
       `${latest.failures} of ${latest.runs} case runs failed on ${latest.date}, over its budget of ${latest.budget}.`,
-      `Choose another voice runtime, or rerun ${GEMINI_LIVE_RUN_COMMAND} from a Cardea source checkout after a fix. The earlier choice is kept.`,
+      `Choose another voice runtime, or rerun ${live.command} from a Cardea source checkout after a fix. The earlier choice is kept.`,
     ].join(' ');
   }
   if (latest !== undefined) return undefined;
   return [
     `${runtime} (${model}) has not passed the conversation safety run yet, so it is not offered.`,
-    `Run ${GEMINI_LIVE_RUN_COMMAND} from a Cardea source checkout with the Google key of an install, or choose another voice runtime.`,
+    `Run ${live.command} from a Cardea source checkout with the ${live.key} key of an install, or choose another voice runtime.`,
     'The earlier choice is kept.',
   ].join(' ');
 }

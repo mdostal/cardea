@@ -1,0 +1,23 @@
+id: s5-number-check
+epic: cardea-s5-caller-memory
+title: Tell a verified caller number from one that could be spoofed
+status: done
+ticket: PANT-3622
+proof:
+- apps/receptionist/test/adapters/phone-plivo/number-check.test.ts
+- apps/receptionist/test/adapters/phone/assurance.test.ts
+- apps/receptionist/test/channels/shared-memory/number-check.test.ts
+- apps/operator-ui/test/live/number-check.test.tsx
+acceptance_criteria:
+- 'Given Plivo callbacks with Verified, Not Verified, Not Applicable, a missing value, an unknown value and a forged signature,
+  When the call arrives, Then only a signed Verified callback makes the number carrier_attested; everything else stays claimed
+  and unknown values are counted without the value. Test: `apps/receptionist/test/adapters/phone-plivo/number-check.test.ts`'
+- 'Given a known contact''s number arriving Not Verified, When the call starts, Then no remembered facts are given and the
+  caller is not refused. Test: `apps/receptionist/test/channels/shared-memory/number-check.test.ts`'
+- 'Given a call with each number check, When the live view and call card show it, Then they say "Number verified by the phone
+  network", "Number not verified: it could be spoofed" or "Could not be checked". Test: `apps/operator-ui/test/live/number-check.test.tsx`'
+- 'Given SignalWire, Telnyx, Bandwidth or Sinch, When a call arrives, Then the number check is "Could not be checked". Docs
+  row in docs/phone.md.'
+description: |
+  Plivo and Twilio read the carrier's STIR/SHAKEN result only from a callback whose signature passed. The registered-name
+  lookup (CNAM, item 3 of the ticket) is split out to PANT-3641.

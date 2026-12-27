@@ -460,8 +460,8 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
               <AreaLink href={WHERE_PATH} title="Where it runs">
                 This computer or a server, updates and backups.
               </AreaLink>
-              <AreaLink href={VOICES_PATH} title="Voices and models">
-                What each one costs, how fast it is and who hears the call.
+              <AreaLink href={VOICES_PATH} title="How it runs">
+                Who runs the call, the model, the voices: speed, cost and who hears it.
               </AreaLink>
             </>
           ) : null}

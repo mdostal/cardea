@@ -59,6 +59,8 @@ export interface LiveMedia<T = MediaSocket> {
 }
 
 export interface GeminiLiveDeps {
+  /** The adapter this runtime is, when it is not Gemini Live: another provider's live voice (PANT-3626). */
+  runtimeId?: string;
   clock: Clock;
   timers: RelayTimers;
   log?: RelayLog;
@@ -123,6 +125,7 @@ export const wsConnect: LiveConnect = (url, headers) => {
 };
 
 export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime {
+  const runtimeId = deps.runtimeId ?? GEMINI_LIVE_RUNTIME_ID;
   const pending = new Map<string, LiveMedia<MediaSocket | PcmMedia>>();
   const sessions = new Map<string, LiveCallSession>();
   const holds = new Set<Promise<void>>();
@@ -133,23 +136,23 @@ export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime
 
   const live = (sessionId: string): LiveCallSession => {
     const session = sessions.get(sessionId);
-    if (session === undefined) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} has no live session with this id`);
+    if (session === undefined) throw new Error(`${runtimeId} has no live session with this id`);
     return session;
   };
 
   return {
-    runtimeId: GEMINI_LIVE_RUNTIME_ID,
+    runtimeId,
     capabilities: GEMINI_LIVE_CAPABILITIES,
     costMapping: GEMINI_LIVE_COST_MAPPING,
 
     bindMedia(sessionId, media) {
       if (closed()) {
         media.socket.close(TRY_AGAIN_LATER);
-        throw new Error(`${GEMINI_LIVE_RUNTIME_ID} is shutting down and takes no new session`);
+        throw new Error(`${runtimeId} is shutting down and takes no new session`);
       }
       if (pending.has(sessionId) || sessions.has(sessionId)) {
         media.socket.close(TRY_AGAIN_LATER);
-        throw new Error(`${GEMINI_LIVE_RUNTIME_ID} already has a stream for this session`);
+        throw new Error(`${runtimeId} already has a stream for this session`);
       }
       pending.set(sessionId, media);
       media.socket.onClose(() => {
@@ -160,16 +163,16 @@ export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime
     session: (sessionId) => sessions.get(sessionId),
 
     async attach({ sessionId, contact, conversation, onEvent }) {
-      if (closed()) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} is shutting down and takes no new session`);
+      if (closed()) throw new Error(`${runtimeId} is shutting down and takes no new session`);
       const media = pending.get(sessionId);
-      if (!media) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} has no stream bound for this session`);
+      if (!media) throw new Error(`${runtimeId} has no stream bound for this session`);
       // Without the governor no speech-to-speech conversation runs (the contract's rule).
       if (conversation.realtime === undefined) {
-        throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a conversation with a realtime governor`);
+        throw new Error(`${runtimeId} needs a conversation with a realtime governor`);
       }
       pending.delete(sessionId);
       const speak = 'onInput' in media.socket ? media.socket.synthesize : (speakLines ?? media.speech?.speak);
-      if (speak === undefined) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a voice for its fixed lines`);
+      if (speak === undefined) throw new Error(`${runtimeId} needs a voice for its fixed lines`);
       const session = createLiveCallSession({
         streamId: media.streamId,
         contact,
