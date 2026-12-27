@@ -308,6 +308,8 @@ interface Entering {
   invitation?: { agenda?: readonly string[]; title?: string; organiser?: string };
   /** The setup interview held there in place of a call (S16-09). */
   intake?: string;
+  /** Just take notes, chosen for this meeting (s29-just-take-notes). */
+  notes?: boolean;
   feedback?: string;
 }
 
@@ -529,7 +531,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   const begin = async (
     slug: Slug,
-    { way: given, intake }: HandJoin,
+    { way: given, intake, notes }: HandJoin,
     by: ChangeBy,
     feedback?: string,
   ): Promise<MeetingActionResult> => {
@@ -601,6 +603,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           source: sourceOf(way),
           target: way,
           ...(intake === undefined ? {} : { intake }),
+          ...(notes === true ? { notes } : {}),
           ...(feedback ? { feedback } : {}),
         }),
         changed: true,
@@ -630,7 +633,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       joiners,
       opened,
     }: Opened,
-    { id, source, target, expected, invitation, intake, feedback }: Entering,
+    { id, source, target, expected, invitation, intake, notes, feedback }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -696,8 +699,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       settings.stance === 'auto' &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
+    // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
+    const justNotes = intake === undefined && (notes === true || settings.stance === 'notes');
     const covering =
-      intake === undefined && settings.cover.mode === 'cover'
+      intake === undefined && !justNotes && settings.cover.mode === 'cover'
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
         : undefined;
     let sessionId: string | undefined;
@@ -734,7 +739,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             },
           })
         : undefined;
-    const stance = presence ? 'meeting' : settings.stance;
+    const stance = presence ? 'meeting' : justNotes ? 'notes' : settings.stance;
     const timeZone = document.booking?.time_zone ?? machineTimeZone();
     const summary = coverSummary(timeZone);
     // The operator name used in the room and in the ask.
@@ -827,14 +832,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
-              mayForward: !presence && expected?.operatorAttends !== true,
+              // Taking notes only, it puts nobody through either.
+              mayForward: !presence && !justNotes && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
                   ? 'host'
                   : stance === 'auto' || presence
                     ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
-                    : stance,
+                    : stance === 'notes'
+                      ? 'meeting'
+                      : stance,
               announcement: () =>
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).

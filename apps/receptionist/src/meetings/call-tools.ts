@@ -30,7 +30,7 @@ export const validRules = (rules: string) =>
       .split(',')
       .every(
         (rule) =>
-          /^(?:(?:host|meeting|screen|@[a-zA-Z0-9_.:-]{1,128})\/)?[a-z_]+=(?:on|off)$/.test(rule) &&
+          /^(?:(?:host|meeting|screen|notes|@[a-zA-Z0-9_.:-]{1,128})\/)?[a-z_]+=(?:on|off)$/.test(rule) &&
           tools.some((tool) => tool !== 'leave' && tool === rule.split('=')[0]?.split('/').at(-1)),
       ));
 export function permissions(rules: string, kind: () => Stance, id: string) {

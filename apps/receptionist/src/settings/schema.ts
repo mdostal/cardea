@@ -1036,7 +1036,10 @@ export interface MeetingSettings {
   record_audio: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
-  /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
+  /**
+   * `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call; `notes`
+   * only takes notes and answers only its name (s29-just-take-notes).
+   */
   tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
