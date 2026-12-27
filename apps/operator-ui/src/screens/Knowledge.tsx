@@ -853,8 +853,8 @@ function Share({ slug, loaded, list, shared, reload }: ShareProps) {
             </p>
           ) : (
             <p>
-              {shared === 1 ? '1 fact is' : `${shared} facts are`} kept. Callers hear{' '}
-              {shared === 1 ? 'it' : 'them'} once answering is on, after one approval that names each change.
+              {shared === 1 ? '1 fact is' : `${shared} facts are`} kept. Callers hear {shared === 1 ? 'it' : 'them'}{' '}
+              once answering is on, after one approval that names each change.
             </p>
           )}
           {receptionists.length > 1 ? (
