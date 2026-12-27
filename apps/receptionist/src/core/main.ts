@@ -129,6 +129,7 @@ import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
+import { createPhoneAgentServices } from '../phone-agent/services.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
@@ -590,6 +591,7 @@ export function instanceServices(
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
     storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
+    phoneAgent: createPhoneAgentServices({ open: (home) => mechanism.open(home) }),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
