@@ -455,3 +455,7 @@ tickets:
   PANT-3692:
     kind: fix
     why: "The call to the operator's own phone opens with the assistant's name, the call they asked for and the code, and its talk no longer calls itself an automated assistant; asked sincerely it still says it is not a person, and dispatch keeps its disclosure; proved by apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/operator-call/call.test.ts and apps/receptionist/test/dispatch/calls.test.ts."
+  PANT-3693:
+    kind: fix
+    status: done
+    why: "The keyboard walk of who answers the phone picks a voice and a number by typing the start of the option's label, which works on macOS and Linux, instead of ArrowDown on a closed select, which Chromium on macOS answers by opening the list; the shared helper is apps/operator-ui/e2e/select-by-keys.ts and no other browser walk presses ArrowDown on a select; proved by apps/operator-ui/e2e/who-answers.e2e.ts (4 of 4 pass on Linux)."
