@@ -18,6 +18,8 @@ const PUSH_KINDS = {
   request: { title: 'A booking waits for your yes', body: 'Approve it or turn it down.', screen: 'inbox' },
   // A private note of the internal assistant (s18-private-notes): never the note, the id is the meeting's.
   companion: { title: 'New note', body: 'The internal assistant wrote you a note.', screen: 'live' },
+  // A caller who got nobody (PANT-3654): the id is the call's, and Calls shows it as missed.
+  missed: { title: 'Missed call', body: 'A caller got nobody. See Calls.', screen: 'calls' },
 };
 // The ids the install hands out (`EVENT_ID_PATTERN`, approval ids in base64url).
 const ID = /^[A-Za-z0-9_][A-Za-z0-9_.:/-]{0,127}$/;
