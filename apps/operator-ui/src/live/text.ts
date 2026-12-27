@@ -21,6 +21,7 @@ export const REASONS: Record<string, string> = {
   caller_ended: 'caller ended',
   caller_hung_up: 'caller hung up',
   pitch_kept: 'pitch kept and closed',
+  missed: 'missed',
   forward_failed: 'forward failed',
   operator_unavailable: 'operator unavailable',
   carrier_failed: 'the carrier did not record',

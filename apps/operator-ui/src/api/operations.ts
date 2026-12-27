@@ -249,6 +249,11 @@ export interface CallSummary {
   vouched_by: 'terminal' | 'channel' | null;
   /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
   number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /**
+   * A phone caller who got nobody and left no word (PANT-3654): put through and not taken, gone before a word,
+   * a busy line, or a call the phone company lists that Cardea never saw. Null or absent: not a missed call.
+   */
+  missed?: 'forward_failed' | 'silent' | 'busy' | 'unseen' | null;
   /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
   listed_as?: string | null;
 }
