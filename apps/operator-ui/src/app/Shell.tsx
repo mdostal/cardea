@@ -4,7 +4,7 @@
 // More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
 // The top bar holds the mark, the business and its receptionists (`Switcher`), the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
@@ -170,6 +170,25 @@ function AccountMenu({ onPopOut, onShortcuts }: { onPopOut: (() => void) | null;
   );
 }
 
+/**
+ * After a move to another page the focus goes to its title, so a screen reader says where one is and the next Tab
+ * starts there. Not on the first page, and not where the new page already put the focus in a box of its own.
+ */
+function useArrival() {
+  const [location] = useLocation();
+  const last = useRef(location);
+  useEffect(() => {
+    if (last.current === location) return;
+    last.current = location;
+    const main = document.getElementById('main');
+    const at = document.activeElement;
+    if (!main || (at instanceof HTMLElement && at.matches('input, textarea, select') && main.contains(at))) return;
+    const title = main.querySelector<HTMLElement>(location.startsWith(START_PATH) ? 'h2, h1' : 'h1') ?? main;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [location]);
+}
+
 function popOut(base: string) {
   window.open(`${base}${LIVE_PATH}`, POPOUT_NAME, POPOUT_FEATURES);
 }
@@ -180,6 +199,7 @@ export function Shell() {
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
   const open = useActiveSection();
   useDocumentTitle(useScreenLabel(open));
+  useArrival();
   // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
   const [location] = useLocation();
   const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
@@ -197,11 +217,13 @@ export function Shell() {
   );
 
   const main = (
-    <main className="shell-main">
-      <NewVersion />
-      <RestartNotice />
-      <CallAlerts />
-      <PendingNotice />
+    <main className="shell-main" id="main" tabIndex={-1}>
+      <div className="shell-notices">
+        <NewVersion />
+        <RestartNotice />
+        <CallAlerts />
+        <PendingNotice />
+      </div>
       <SectionTabs section={open} />
       <Switch>
         {routes.map(({ path, pattern, screen }) => (
@@ -237,6 +259,9 @@ export function Shell() {
       className={['shell', wide ? 'wide' : null, settingUp ? 'setting-up' : null].filter(Boolean).join(' ')}
       data-layout={wide ? 'two-pane' : 'one-column'}
     >
+      <a className="skip-link" href="#main">
+        Skip to the page
+      </a>
       <header className="shell-top">
         <span className="brand">
           <Mark />

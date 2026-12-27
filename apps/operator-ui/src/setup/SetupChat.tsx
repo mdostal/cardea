@@ -12,6 +12,7 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { SETUP_PATH } from '../screens/Settings';
 import { RulesOffer, wantsRules } from '../screens/YourRules';
+import { Working } from '../talk/Listening';
 import { Created } from './Created';
 import { ModelKeyStep } from './ModelKeyStep';
 import { Plan } from './Plan';
@@ -255,8 +256,12 @@ export function SetupChat() {
                   <UntrustedText text={sending} source="operator" label="You" />
                 </div>
               )}
-              <div ref={end} className="small muted">
-                {sending !== null ? 'Thinking...' : chat.waiting ? 'Take your time. Write when you are back.' : null}
+              <div ref={end} className="small muted" role="status">
+                {sending !== null ? (
+                  <Working>Thinking...</Working>
+                ) : chat.waiting ? (
+                  'Take your time. Write when you are back.'
+                ) : null}
               </div>
             </div>
             {asksRules ? <RulesOffer /> : null}

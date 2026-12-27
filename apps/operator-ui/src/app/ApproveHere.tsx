@@ -96,6 +96,8 @@ export function ApproveHere({
         await person.refuse(id);
       }
       setState(yes ? 'approved' : 'refused');
+      // The row stays for a moment, so the answer can be read before the list closes up.
+      approvals?.decided(id);
       approvals?.dismiss(id);
       approvals?.refresh();
       if (yes) onApproved?.(data);
@@ -114,7 +116,13 @@ export function ApproveHere({
     void decide(true, takeKeys(event.currentTarget, keys));
   };
 
-  if (state === 'approved') return <StatusLine tone="ok">Approved. It is in place now.</StatusLine>;
+  if (state === 'approved') {
+    return (
+      <div className="just-approved">
+        <StatusLine tone="ok">Approved. It is in place now.</StatusLine>
+      </div>
+    );
+  }
   if (state === 'refused') return <StatusLine tone="info">Turned down. Nothing changed.</StatusLine>;
   const named = label === undefined ? {} : { yes: `Approve: ${label}`, no: `Turn it down: ${label}` };
   return (

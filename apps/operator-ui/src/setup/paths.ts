@@ -5,6 +5,6 @@ export const CHAT_PATH = `${START_PATH}/chat`;
 export const TALK_SETUP_PATH = `${START_PATH}/interview`;
 
 /** The small links to the other ways of setting up, under the first five minutes. */
-export const START_TALK = 'Talk it all through';
+export const START_TALK = 'Or talk it all through with Cardea';
 export const START_TYPE = 'Type it instead';
 export const START_STEPS = 'Step by step';

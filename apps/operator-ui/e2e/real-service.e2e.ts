@@ -467,9 +467,8 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     expect(new URL(page.url()).pathname).toBe(path);
     for (const tab of await links('nav.section-tabs a')) paths.add(tab);
     if (path === '/ui/settings') {
-      for (const closed of ['.every-setting > summary', '.settings-group details > summary'])
-        await page.locator(closed).first().click();
-      await page.locator('[data-capability]').first().waitFor();
+      // A list of areas, each with a page of its own (PANT-3612).
+      await page.locator('.setting-areas a').first().waitFor();
       for (const sub of await links('main a')) paths.add(sub);
     }
     if (path === '/ui/calls') {

@@ -41,6 +41,8 @@ export interface VoiceHandle {
   end(): void;
   /** The newest moment of the assistant's voice as it is heard now, for its face; undefined before there is any. */
   sound(): PlayedSound | undefined;
+  /** How loud the person speaks now, 0 to 1, for the sign that shows it hears them. */
+  level(): number;
 }
 
 /** True where the browser lets a page use the microphone: https, or this computer's own address. */
@@ -77,6 +79,8 @@ export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOp
   let nextAt = 0;
   let heard: AnalyserNode | undefined;
   let samples: Float32Array<ArrayBuffer> | undefined;
+  let mine: AnalyserNode | undefined;
+  let loud: Float32Array<ArrayBuffer> | undefined;
   const playing = new Set<AudioBufferSourceNode>();
 
   const release = () => {
@@ -134,6 +138,10 @@ export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOp
     heard.fftSize = rate > 24000 ? 2048 : 1024;
     heard.connect(context.destination);
     const input = context.createMediaStreamSource(stream);
+    // How loud the person is, for the sign that shows it hears them. Nothing of it is kept.
+    mine = context.createAnalyser();
+    mine.fftSize = 512;
+    input.connect(mine);
     const processor = context.createScriptProcessor(1024, 1, 1);
     const mute = context.createGain();
     mute.gain.value = 0;
@@ -191,6 +199,14 @@ export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOp
       if (done) return;
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'end' }));
       finish({ t: 'ended' });
+    },
+    level() {
+      if (done || !mine) return 0;
+      loud ??= new Float32Array(mine.fftSize);
+      mine.getFloatTimeDomainData(loud);
+      let sum = 0;
+      for (const sample of loud) sum += sample * sample;
+      return Math.min(1, Math.sqrt(sum / loud.length) * 8);
     },
     sound() {
       if (done || !heard || !context) return undefined;

@@ -52,6 +52,7 @@ const shared = [
   ...pick(/^line-height-/, 'lh', (key) => key.slice('line-height-'.length)),
   ...entries(tokens.spacing, 'space'),
   ...entries(tokens['border-radius'], 'radius'),
+  ...entries(tokens.motion, 'motion'),
   ['--touch', value(tokens.size['touch-target-min'])],
 ];
 

@@ -69,7 +69,7 @@ it('says why a key was refused, in place, and lets it be typed again', async () 
   fireEvent.click(await screen.findByRole('radio', { name: /^Calendly/ }));
   fireEvent.change(await screen.findByLabelText(/Calendly key/), { target: { value: 'wrong' } });
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-  expect((await screen.findAllByRole('status')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
   expect(screen.getByRole('button', { name: 'Connect' })).toHaveProperty('disabled', false);
 });
 

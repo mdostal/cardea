@@ -35,7 +35,8 @@ describe('UI.24 shell layout', () => {
     expect(shell.classList.contains('wide')).toBe(false);
     // The navigation sits at the bottom, after the screen.
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
-    expect(children).toEqual(['header', 'main', 'nav']);
+    // First the link that skips the frame for a keyboard.
+    expect(children).toEqual(['a', 'header', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
     // On a phone the bar holds the first four entries, and More the rest (PANT-2739, test/app/phone-nav).
     expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
@@ -52,7 +53,12 @@ describe('UI.24 shell layout', () => {
     const wideShell = wide.container.firstElementChild as HTMLElement;
     expect(wideShell.dataset.layout).toBe('two-pane');
     expect(wideShell.classList.contains('wide')).toBe(true);
-    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual(['header', 'aside', 'main']);
+    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      'a',
+      'header',
+      'aside',
+      'main',
+    ]);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);

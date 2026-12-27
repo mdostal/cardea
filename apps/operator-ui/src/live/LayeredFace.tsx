@@ -26,6 +26,8 @@ export interface LayeredFaceProps {
   alt: string;
   /** The voice this page is playing, as for the 3D face. */
   sound?: (() => PlayedSound | undefined) | undefined;
+  /** Keeps it still, as for a person who asked for less motion. */
+  calm?: boolean;
 }
 
 /** The variants of each part this character has, and whose image is loaded. */
@@ -47,8 +49,8 @@ function settle(state: string, parts: ReturnType<typeof partsOf>, now: number) {
   return { driver, frame: layeredFace(pose, parts, true) };
 }
 
-export function LayeredFace({ layers, images, state, alt, sound }: LayeredFaceProps) {
-  const reduced = useMediaQuery(REDUCED_MOTION);
+export function LayeredFace({ layers, images, state, alt, sound, calm = false }: LayeredFaceProps) {
+  const reduced = useMediaQuery(REDUCED_MOTION) || calm;
   const parts = partsOf(layers, images);
   const latest = useRef({ state, sound, reduced, parts });
   latest.current = { state, sound, reduced, parts };

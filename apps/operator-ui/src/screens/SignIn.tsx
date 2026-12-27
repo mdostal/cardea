@@ -37,6 +37,7 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
     else setWay('code');
   }, [doFetch, onSignedIn]);
 
+  const box = useRef<HTMLInputElement>(null);
   const asked = useRef(false);
   useEffect(() => {
     if (here !== 'now' || asked.current) return;
@@ -53,6 +54,7 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
     setBusy(false);
     if (!result.ok) {
       setFailure(result.message);
+      box.current?.focus();
       return;
     }
     setCode('');
@@ -106,6 +108,9 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
             spellCheck={false}
             maxLength={32}
             placeholder="ABCD-EFGH"
+            ref={box}
+            aria-invalid={failure ? true : undefined}
+            aria-describedby={failure ? 'code-problem' : undefined}
             value={code}
             onChange={(event) => setCode(event.target.value)}
           />
@@ -136,7 +141,11 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
               </small>
             </span>
           </label>
-          {failure ? <StatusLine tone="bad">{failure}</StatusLine> : null}
+          {failure ? (
+            <StatusLine tone="bad" id="code-problem">
+              {failure}
+            </StatusLine>
+          ) : null}
           <div className="actions">
             <Button type="submit" disabled={busy || code.trim() === ''}>
               {busy ? 'Signing in…' : 'Sign in'}

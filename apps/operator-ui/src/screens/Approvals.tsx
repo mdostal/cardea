@@ -285,7 +285,7 @@ export function RanOutRow({ item, onAsked }: { item: RanOutApprovalEntry; onAske
 }
 
 export function Approvals() {
-  const { items, now, loaded, failed, refresh } = useApprovals();
+  const { items, rows, now, loaded, failed, refresh } = useApprovals();
   const { ranOut, load } = useRanOut();
   const byHelper = new Map<string, ApprovalItem[]>();
   for (const item of items) {
@@ -297,13 +297,12 @@ export function Approvals() {
   const { slug } = useSelection();
   const held = useHeldRequests(slug);
   // A held booking waits for a yes too (PANT-3419): it shows here as well as on Home and in Mail threads.
-  const nothing = loaded && items.length === 0 && held.loaded && held.held.length === 0;
+  const nothing = loaded && rows.length === 0 && held.loaded && held.held.length === 0;
   return (
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Approvals</h1>
       <p className="small muted">
-        Bigger changes (switching answering on, raising the level, adapters, the fixed rules, recording) wait here until
-        you approve them. A few, such as tokens and updates, are approved at a terminal only.
+        Bigger changes wait here until you say yes. A few, such as tokens and updates, are approved at a terminal only.
       </p>
       {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
       {slug ? <HeldBookings slug={slug} /> : null}
@@ -311,13 +310,13 @@ export function Approvals() {
       <h2>
         Waiting for approval <span className="muted">({items.length})</span>
       </h2>
-      {items.length === 0 ? (
+      {rows.length === 0 ? (
         nothing ? (
           <EmptyState title="Nothing waits for approval" />
         ) : null
       ) : (
         <ul className="approvals">
-          {items.map((item) => (
+          {rows.map((item) => (
             <ApprovalRow key={item.id} item={item} now={now} selected={item.id === id} />
           ))}
         </ul>

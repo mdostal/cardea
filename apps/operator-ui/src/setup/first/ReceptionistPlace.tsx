@@ -8,6 +8,7 @@ import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
+import { Working } from '../../talk/Listening';
 import { type ChatView, viewOf } from '../view';
 import { FIRST_MANNER, FIRST_NAME, suggest } from './draft';
 import { FIRST_VOICES, useSpoken } from './speak';
@@ -53,7 +54,7 @@ export function ReceptionistPlace() {
   };
 
   if (chat === null) {
-    return error ? <StatusLine tone="bad">{error}</StatusLine> : <p className="muted">Drafting your receptionist...</p>;
+    return error ? <StatusLine tone="bad">{error}</StatusLine> : <Working>Drafting your receptionist...</Working>;
   }
   const made = chat.state === 'done';
   return (
@@ -91,16 +92,16 @@ export function ReceptionistPlace() {
       </div>
       <h3>How {name} would answer</h3>
       <div className="card first-sketch">
-        <p>
-          <span className="small muted">Caller: </span>
+        <p className="bubble">
+          <span className="small muted">Caller</span>
           {sketch.caller}
         </p>
-        <p>
-          <span className="small muted">{name}: </span>
-          {sketch.greeting}
-        </p>
-        {sketch.fact ? <UntrustedText source="party" label="From your site" text={sketch.fact.body} /> : null}
-        <p>{sketch.close}</p>
+        <div className="bubble bubble-own">
+          <span className="small muted">{name}</span>
+          <p>{sketch.greeting}</p>
+          {sketch.fact ? <UntrustedText source="party" label="From your site" text={sketch.fact.body} /> : null}
+          <p>{sketch.close}</p>
+        </div>
         <Button
           variant="secondary"
           onClick={() => {

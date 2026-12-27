@@ -1,0 +1,41 @@
+id: s27-words
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3613
+title: 'One word for each thing, on every screen, in every approval sentence and in the docs'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+description: >-
+  Receptionist is the desk, assistant is who answers, role is what it does. Face and manner replace character and persona on screen. Operation names, stored fields and commands keep their names (D108 stands).
+acceptance_criteria:
+- 'Given any screen, when its words are read by the word test, then "persona" and "character" do not name a part of an assistant'
+- 'Given the Assistants page, when it is opened for the first time, then one sentence says what a receptionist, an assistant and a role are'
+- 'Given an approval written by the service, when it is shown, then it uses the same three words and the name, never a slug'
+- 'Given setup, when Cardea itself speaks, then it is called Cardea and not an assistant'
+files_to_modify:
+- file: apps/operator-ui/src
+  change: 'as described; read the design discussion first'
+- file: apps/receptionist/src/operations/ops
+  change: 'as described; read the design discussion first'
+- file: docs
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

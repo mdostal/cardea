@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupChat as Answer } from '../../src/api/operations';
-import { addressOf, NO_WEBSITE, READ_QUIETLY, TALK_TO_CARDEA, TRY_DEMO } from '../../src/setup/first/CompanyPlace';
+import { addressOf, NO_WEBSITE, READ_ALOUD, READ_SITE, READ_WORDS, TRY_DEMO } from '../../src/setup/first/CompanyPlace';
 import { DEMO_FILE, DEMO_NAME } from '../../src/setup/first/demo';
 import { FirstFive } from '../../src/setup/first/FirstFive';
 import { EMPTY, FIRST_KEY, type FirstFact, likeliestCall, rulesLine, topicsSaid } from '../../src/setup/first/state';
@@ -177,7 +177,7 @@ describe('your company', () => {
     expect(screen.getByRole('link', { name: 'Next: your receptionist' })).toBeTruthy();
   });
 
-  it('"Talk to Cardea" reads the site and its own pages and speaks counts and topics, never the read text', async () => {
+  it('"Read my website" reads the site and its own pages and speaks counts and topics, never the read text', async () => {
     const user = userEvent.setup();
     const { seen } = open('/start/company', {
       'knowledge.scan': (body) =>
@@ -191,7 +191,7 @@ describe('your company', () => {
           : scanned('https://example.com/prices', [['price', 'Prices', 'A tune-up is $85']]),
     });
     await user.type(screen.getByLabelText('Your web address'), 'example.com');
-    await user.click(screen.getByRole('button', { name: TALK_TO_CARDEA }));
+    await user.click(screen.getByRole('button', { name: READ_SITE }));
     await screen.findByText(/That is 2 facts/);
     const read = seen.filter(({ name }) => name === 'knowledge.scan').map(({ body }) => body.from);
     expect(read).toEqual(['https://example.com/', 'https://example.com/prices']);
@@ -230,7 +230,7 @@ describe('your company', () => {
       'setup.talk.start': () => ok({ slug: 'setup-helper', needs_model: false }),
     });
     await user.type(screen.getByLabelText('Your web address'), 'example.com');
-    await user.click(screen.getByRole('button', { name: TALK_TO_CARDEA }));
+    await user.click(screen.getByRole('button', { name: READ_SITE }));
     await screen.findByText(/That is 2 facts/);
     const lines = () => seen.filter(({ name }) => name === 'character.sample').map(({ body }) => body);
     await waitFor(() => expect(played.filter((src) => src.endsWith('AAAA')).length).toBe(lines().length));
@@ -248,7 +248,8 @@ describe('your company', () => {
     await user.click(screen.getByRole('button', { name: NO_WEBSITE }));
     await user.type(screen.getByLabelText('Company name'), 'Example Bikes');
     await user.type(screen.getByLabelText(/What you do/), 'We fix bikes');
-    await user.click(screen.getByRole('button', { name: READ_QUIETLY }));
+    await user.click(screen.getByRole('checkbox', { name: READ_ALOUD }));
+    await user.click(screen.getByRole('button', { name: READ_WORDS }));
     expect(await screen.findByText('We fix bikes', { selector: '.first-facts *' })).toBeTruthy();
     expect(seen.find(({ name }) => name === 'knowledge.scan')?.body).toEqual({
       from: { name: 'Example Bikes.txt', text: 'We fix bikes' },
@@ -261,7 +262,7 @@ describe('your company', () => {
     const user = userEvent.setup();
     const { own } = open('/start/company', {});
     await user.type(screen.getByLabelText('Your web address'), 'nothing here');
-    await user.click(screen.getByRole('button', { name: READ_QUIETLY }));
+    await user.click(screen.getByRole('button', { name: READ_SITE }));
     expect(await screen.findByText(/Type a web address/)).toBeTruthy();
     expect(own()).toEqual([]);
   });

@@ -16,6 +16,12 @@ import { type Services, ServicesProvider, useServices } from './services';
 export const APPROVALS_PATH = '/approvals';
 export const REFRESH_MS = 10_000;
 const TICK_MS = 1_000;
+/** How long a decided row stays, so "Approved" is read before it goes. */
+export const DECIDED_MS = 4_000;
+/** A list that is read again waits this long after the pointer last moved or was pressed, so no button moves under it. */
+const STILL_MS = 400;
+/** It never waits longer than this. */
+const HOLD_MS = 3_000;
 
 export interface ApprovalItem extends PendingApprovalEntry {
   /** Expiry in milliseconds since the epoch. */
@@ -27,6 +33,10 @@ export interface ApprovalItem extends PendingApprovalEntry {
 export interface ApprovalsState {
   /** Pending approvals that have not expired, soonest expiry first. */
   items: readonly ApprovalItem[];
+  /** The rows to draw: `items`, and for a few seconds one that was just decided, so its answer can be read. */
+  rows: readonly ApprovalItem[];
+  /** Keeps the row of a change that was just decided for `DECIDED_MS`. */
+  decided(id: string): void;
   /** The current time used for countdowns. */
   now: number;
   /** True once a list answer has arrived. */
@@ -93,6 +103,17 @@ function toItems(
   return items.sort((a, b) => a.expiresAt - b.expiresAt);
 }
 
+/** Runs `apply` when the pointer has been still for a moment, so a list never moves under a finger. */
+function whenStill(last: { current: number }, apply: () => void) {
+  const since = Date.now();
+  const check = () => {
+    const now = Date.now();
+    if (now - last.current >= STILL_MS || now - since >= HOLD_MS) apply();
+    else setTimeout(check, STILL_MS);
+  };
+  check();
+}
+
 function pageVisible(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
@@ -109,18 +130,51 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [notices, setNotices] = useState<readonly PendingApproval[]>([]);
+  const [kept, setKept] = useState<readonly ApprovalItem[]>([]);
   const live = useRef(true);
   const generation = useRef(0);
+  const pointed = useRef(0);
+  const current = useRef(all);
+  current.current = all;
+
+  useEffect(() => {
+    const point = () => {
+      pointed.current = Date.now();
+    };
+    window.addEventListener('pointermove', point, { passive: true });
+    window.addEventListener('pointerdown', point, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', point);
+      window.removeEventListener('pointerdown', point);
+    };
+  }, []);
+
+  const decided = useCallback((id: string) => {
+    const item = current.current.find((one) => one.id === id);
+    if (!item) return;
+    setKept((now) => (now.some((one) => one.id === id) ? now : [...now, item]));
+    setAll((now) => now.filter((one) => one.id !== id));
+    setTimeout(() => {
+      if (live.current) setKept((now) => now.filter((one) => one.id !== id));
+    }, DECIDED_MS);
+  }, []);
 
   const refresh = useCallback(() => {
     const mine = ++generation.current;
     raw.call('approvals.list', {}).then(
       (result) => {
         if (!live.current || mine !== generation.current || result.kind !== 'done') return;
-        setAll(toItems(result.data?.approvals, result.untrusted));
-        setNow(Date.now());
+        const next = toItems(result.data?.approvals, result.untrusted);
         setLoaded(true);
         setFailed(false);
+        // The same list only sets the clock; one that changed waits until the pointer is still.
+        const apply = () => {
+          if (!live.current || mine !== generation.current) return;
+          setAll(next);
+          setNow(Date.now());
+        };
+        if (current.current.length === 0) apply();
+        else whenStill(pointed, apply);
       },
       () => {
         if (!live.current || mine !== generation.current) return;
@@ -159,6 +213,15 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   }, [waiting]);
 
   const items = useMemo(() => all.filter((item) => item.expiresAt > now), [all, now]);
+  const rows = useMemo(
+    () =>
+      kept.length === 0
+        ? items
+        : [...items.filter((item) => !kept.some((one) => one.id === item.id)), ...kept].sort(
+            (a, b) => a.expiresAt - b.expiresAt,
+          ),
+    [items, kept],
+  );
 
   const onPending = useCallback(
     (approval: PendingApproval) => {
@@ -176,8 +239,8 @@ export function ApprovalsProvider({ children }: { children: ReactNode }) {
   );
 
   const state = useMemo<ApprovalsState>(
-    () => ({ items, now, loaded, failed, refresh, notices, dismiss }),
-    [items, now, loaded, failed, refresh, notices, dismiss],
+    () => ({ items, rows, decided, now, loaded, failed, refresh, notices, dismiss }),
+    [items, rows, decided, now, loaded, failed, refresh, notices, dismiss],
   );
 
   return (

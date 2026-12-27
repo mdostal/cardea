@@ -414,6 +414,23 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
     ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
+  // A new step takes the focus with its title; an answer that was not taken takes it to the box that needs a look.
+  const place = useRef<HTMLElement>(null);
+  const shownId = plan ? (shown?.id ?? 'review') : undefined;
+  const lastId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (shownId === undefined || lastId.current === shownId) return;
+    const first = lastId.current === undefined;
+    lastId.current = shownId;
+    const title = first ? null : place.current?.querySelector<HTMLElement>('#step-title, h2');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
+  }, [shownId]);
+  useEffect(() => {
+    if (problems.length > 0) place.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problems]);
+
   const all = plan?.steps ?? [];
   // Talk first defers every section after the model on the server, without asking its skip question.
   const { connect, later } = leftForLater(all, answers);
@@ -453,6 +470,7 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
       aria-label={inside ? title : undefined}
       aria-labelledby={inside ? undefined : 'screen-title'}
       className="wizard"
+      ref={place}
     >
       {inside ? null : <h1 id="screen-title">{title}</h1>}
       {slug && !inside ? <p className="small muted">{nameOf(slug)}</p> : null}
@@ -470,16 +488,9 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
               value={shown === null ? total : Math.min(current, total)}
             />
           ) : null}
-          <ol className="dots" aria-label="Progress">
+          <ol className="dots" aria-hidden="true">
             {steps.map((step, index) => (
-              <li
-                key={step.id}
-                className={index <= at ? 'step-dot on' : 'step-dot'}
-                aria-current={index === at ? 'step' : undefined}
-                title={step.title}
-              >
-                <span className="sr-only">{step.title}</span>
-              </li>
+              <li key={step.id} className={index <= at ? 'step-dot on' : 'step-dot'} />
             ))}
           </ol>
         </>

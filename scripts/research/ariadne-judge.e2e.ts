@@ -67,6 +67,11 @@ const closers: Array<() => Promise<void> | void> = [];
 
 afterAll(async () => {
   for (const close of closers.reverse()) await close();
+  // The crawler presses "Search" and "Check for a new version" too. The test install stops every such connection;
+  // here that is a line in the log, not a failure of the measurement.
+  const tried = phone?.h.outbound.splice(0) ?? [];
+  if (tried.length > 0)
+    console.log(`ariadne-judge: stopped ${tried.length} connections to ${[...new Set(tried)].join(', ')}`);
   await phone?.close();
 });
 

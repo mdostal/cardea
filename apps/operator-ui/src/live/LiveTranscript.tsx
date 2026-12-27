@@ -120,8 +120,11 @@ export function LiveTranscript({
   showTranslations = true,
   partyLabel,
   receptionistLabel,
+  announce = true,
 }: {
   lines: readonly Line[];
+  /** Off while one speaks with it aloud: a screen reader reading each line would talk over the receptionist. */
+  announce?: boolean;
   /** Whether lines show their translations; the panel's switch sets it. */
   showTranslations?: boolean;
   partyLabel?: string | undefined;
@@ -171,7 +174,7 @@ export function LiveTranscript({
         ref={ref}
         className="transcript live-log"
         role="log"
-        aria-live="polite"
+        aria-live={announce ? 'polite' : 'off'}
         aria-label="Transcript"
         onScroll={onScroll}
       >

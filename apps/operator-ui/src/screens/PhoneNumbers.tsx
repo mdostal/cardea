@@ -8,13 +8,14 @@ import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { type PhoneEntry, type RolePairing, untrustedAt } from '../api/operations';
 import type { PhoneAnswer, PhoneLine } from '../api/person';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { SETUP_HELPER } from '../setup/setup-helper';
 import { Numbers } from './ChooseNumber';
-import { Company, Restart } from './PhoneLine';
+import { type Answers, Company, NotAnswering, Restart, readAnswers, readable } from './PhoneLine';
 import { useStep } from './step';
 
 export const NUMBERS_PATH = '/numbers';
@@ -27,12 +28,14 @@ type Entry = PhoneEntry & { label: string };
 interface Install {
   numbers: Entry[];
   roles: RolePairing[];
-  /** What a receptionist is called, by slug. */
+  /** What the operator calls a receptionist, by slug. */
   name(slug: string): string;
   /** What an assistant is called; one shares its slug with its receptionist. */
   who(slug: string): string;
   /** The phone line of each receptionist for people outside. */
   lines: ReadonlyMap<string, PhoneLine>;
+  /** Whether each receptionist with a number answers people; null when that could not be read. */
+  answers: ReadonlyMap<string, Answers | null>;
 }
 
 const titleOf = (company: string) => {
@@ -165,7 +168,7 @@ function WhoAnswers({
       ) : null}
       {moves ? (
         <StatusLine tone="info">
-          {`From then on ${install.name(to)} answers every call to ${entry.number}, not ${install.name(entry.receptionist)}.`}
+          {`From then on ${install.name(to)} answers every call to ${readable(entry.number)}, not ${install.name(entry.receptionist)}.`}
         </StatusLine>
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
@@ -183,6 +186,35 @@ function WhoAnswers({
   );
 }
 
+/** Copies the full number and says so for a moment. */
+function CopyNumber({ number }: { number: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const timer = setTimeout(() => setState('idle'), 2_000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(number);
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+  };
+  const word = state === 'copied' ? 'Copied' : 'Copy';
+  return (
+    <>
+      <Button variant="quiet" aria-label={`${word}: ${readable(number)}`} onClick={copy}>
+        {word}
+      </Button>
+      <span className={state === 'failed' ? 'small muted' : 'visually-hidden'} role="status">
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select the number and copy it' : ''}
+      </span>
+    </>
+  );
+}
+
 function NumberCard({ entry, install, changed }: { entry: Entry; install: Install; changed(): Promise<void> }) {
   const { person } = useServices();
   const [open, setOpen] = useState<'edit' | 'go' | null>(null);
@@ -196,11 +228,15 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
       await changed();
     });
   const typed = entry.company === 'numbers.sip-trunk';
+  const number = readable(entry.number);
+  const answers = install.answers.get(entry.receptionist) ?? null;
+  const off = entry.state === 'live' && answers?.on === false;
   return (
     <li className="card number-card" aria-labelledby={`${id}-number`}>
       <div className="card-h">
-        <h2 id={`${id}-number`}>{entry.number}</h2>
+        <h2 id={`${id}-number`}>{number}</h2>
         {entry.label ? <span className="muted">{entry.label}</span> : null}
+        <CopyNumber number={entry.number} />
       </div>
       <dl>
         <div>
@@ -223,9 +259,11 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
           <dd>{entry.last_call_at === null ? 'None yet' : when(entry.last_call_at)}</dd>
         </div>
       </dl>
-      {entry.state === 'live' ? (
-        <StatusLine tone="ok" still>
-          Live. Calls arrive.
+      {off ? (
+        <NotAnswering slug={entry.receptionist} facts={answers.facts} changed={() => void changed()} />
+      ) : entry.state === 'live' ? (
+        <StatusLine tone={answers ? 'ok' : 'info'} still>
+          {answers ? 'Live. Calls arrive.' : 'Connected.'}
         </StatusLine>
       ) : entry.state === 'needs_start' ? (
         <StatusLine tone="warn" still>
@@ -248,8 +286,8 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
           }}
         />
       ) : open === 'go' ? (
-        <section className="phone-buy" aria-label={`Let ${entry.number} go`}>
-          <h3>Let {entry.number} go?</h3>
+        <section className="phone-buy" aria-label={`Let ${number} go`}>
+          <h3>Let {number} go?</h3>
           <p>Cardea answers it no more. {STILL_CHARGED} You can take it back here while you still have it there.</p>
           <div className="actions">
             <Button
@@ -266,13 +304,13 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
         </section>
       ) : (
         <>
-          {entry.state === 'live' ? (
+          {entry.state === 'live' && !off ? (
             <div className="number-call">
               <a className="btn btn-primary" href={`tel:${entry.number}`}>
                 Call it now
               </a>
               <p className="small muted">
-                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations. If nobody answers, switch answering on under Settings.`}
+                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations.${answers ? '' : ' If nobody answers, switch answering on under Settings.'}`}
               </p>
             </div>
           ) : null}
@@ -288,17 +326,12 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
             <Button
               variant="secondary"
               disabled={busy}
-              aria-label={`Change who answers: ${entry.number}`}
+              aria-label={`Change who answers: ${number}`}
               onClick={() => setOpen('edit')}
             >
               Change who answers
             </Button>
-            <Button
-              variant="quiet"
-              disabled={busy}
-              aria-label={`Let it go: ${entry.number}`}
-              onClick={() => setOpen('go')}
-            >
+            <Button variant="quiet" disabled={busy} aria-label={`Let it go: ${number}`} onClick={() => setOpen('go')}>
               Let it go
             </Button>
           </div>
@@ -328,9 +361,11 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
     if (entry === undefined || holder === undefined) return <Loading what="your number" />;
     return (
       <section className="card" aria-labelledby="number-who">
-        <h2 id="number-who">3. Who answers {entry.number}?</h2>
+        <h2 id="number-who">3. Who answers {readable(entry.number)}?</h2>
         <p>The number is yours. You can change this at any time.</p>
-        {waiting.length > 0 ? <p className="small muted">{`After this one: ${waiting.join(', ')}.`}</p> : null}
+        {waiting.length > 0 ? (
+          <p className="small muted">{`After this one: ${waiting.map(readable).join(', ')}.`}</p>
+        ) : null}
         <WhoAnswers
           key={entry.number}
           entry={entry}
@@ -401,33 +436,20 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
 
 export function PhoneNumbersScreen() {
   const { client, person } = useServices();
-  const [install, setInstall] = useState<Install | null>(null);
+  const nameOf = useNameOf();
+  const [read, setRead] = useState<Omit<Install, 'name'> | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [getting, setGetting] = useState(false);
 
   const load = useCallback(async () => {
     setFailed(null);
     try {
-      const [numbers, roles, assistants, receptionists] = await Promise.all([
+      const [numbers, roles, assistants] = await Promise.all([
         client.call('numbers.list', {}),
         client.call('roles.show', {}),
         client.call('assistants.list', {}),
-        client.call('receptionist.list', {}),
       ]);
-      if (
-        numbers.kind !== 'done' ||
-        roles.kind !== 'done' ||
-        assistants.kind !== 'done' ||
-        receptionists.kind !== 'done'
-      ) {
-        throw new Error('not read');
-      }
-      const names = new Map(
-        receptionists.data.receptionists.map((one, index) => [
-          one.slug,
-          untrustedAt(receptionists.untrusted, `receptionists[${index}].brand`)?.text || one.slug,
-        ]),
-      );
+      if (numbers.kind !== 'done' || roles.kind !== 'done' || assistants.kind !== 'done') throw new Error('not read');
       const people = new Map(
         assistants.data.assistants.map((one, index) => [
           one.slug,
@@ -437,15 +459,19 @@ export function PhoneNumbersScreen() {
       const pairings = roles.data.roles.filter((one) => one.role !== SETUP_HELPER);
       const outside = pairings.filter((one) => one.audience === 'outside');
       const lines = await Promise.all(outside.map(async ({ role }) => [role, await person.phoneLine(role)] as const));
-      setInstall({
+      const answering = [...new Set(numbers.data.numbers.map((one) => one.receptionist))];
+      const answers = await Promise.all(
+        answering.map(async (slug) => [slug, await readAnswers(client, slug)] as const),
+      );
+      setRead({
         numbers: numbers.data.numbers.map((one, index) => ({
           ...one,
           label: untrustedAt(numbers.untrusted, `numbers[${index}].label`)?.text ?? '',
         })),
         roles: pairings,
-        name: (slug) => names.get(slug) ?? slug,
         who: (slug) => people.get(slug) ?? slug,
         lines: new Map(lines),
+        answers: new Map(answers),
       });
     } catch (error) {
       setFailed(error instanceof OperationError ? error.message : 'Your phone numbers could not be read.');
@@ -455,7 +481,7 @@ export function PhoneNumbersScreen() {
     void load();
   }, [load]);
 
-  if (install === null) {
+  if (read === null) {
     return (
       <section aria-labelledby="screen-title">
         <h1 id="screen-title">{NUMBERS_TITLE}</h1>
@@ -463,6 +489,7 @@ export function PhoneNumbersScreen() {
       </section>
     );
   }
+  const install: Install = { ...read, name: nameOf };
   const { numbers, lines } = install;
   const waiting = numbers.find((one) => one.state === 'needs_start');
   const waitingLine = waiting && lines.get(waiting.receptionist);

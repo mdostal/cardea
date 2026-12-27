@@ -79,4 +79,5 @@ export function note(seq: number, noteId: string, text: string): StreamEvent {
   };
 }
 
-export const panel = (name: string) => screen.getByRole('region', { name });
+/** A panel of the call screen: a region side by side on a wide screen, the open tab's page on a narrow one. */
+export const panel = (name: string) => screen.queryByRole('region', { name }) ?? screen.getByRole('tabpanel', { name });

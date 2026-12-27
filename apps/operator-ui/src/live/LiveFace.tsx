@@ -39,15 +39,17 @@ export interface LiveFaceProps {
    * cannot hear the voice, and the mouth moves by itself while the state is `speaking`.
    */
   sound?: (() => PlayedSound | undefined) | undefined;
+  /** Keeps the head and the eyes still, as for a person who asked for less motion. */
+  calm?: boolean;
   onDrawn(): void;
   /** The model cannot be drawn here: show the still. */
   onFail(): void;
 }
 
-export function LiveFace({ slug, version, state, sound, onDrawn, onFail }: LiveFaceProps) {
+export function LiveFace({ slug, version, state, sound, calm: still = false, onDrawn, onFail }: LiveFaceProps) {
   const { client } = useServices();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const reduced = useMediaQuery(REDUCED_MOTION);
+  const reduced = useMediaQuery(REDUCED_MOTION) || still;
   const latest = useRef({ state, sound, reduced, onDrawn, onFail });
   latest.current = { state, sound, reduced, onDrawn, onFail };
   const [drawn, setDrawn] = useState(false);

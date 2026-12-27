@@ -3,7 +3,7 @@
 // here by the signed-in person (D110); `assistants.set` replaces the assistant, so every stored field is sent.
 //
 // Names, manner and what a provider or a starter says of itself are other people's text: drawn as text only.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
 import type { RolePairing, VoiceProvider } from '../api/operations';
@@ -11,26 +11,29 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterPart, Initial, Portrait, useLibrary } from '../customize/CharacterPart';
 import {
+  changedParts,
   type Draft,
   draftOf,
   fittingVoice,
   providerOf,
-  sameDraft,
   slugOf,
   storedOf,
   triedOf,
 } from '../customize/draft';
 import { FirstWordsPart } from '../customize/FirstWordsPart';
+import { FoldsProvider, useFolds } from '../customize/Fold';
 import { PersonaPart, type Starter, useStarters } from '../customize/PersonaPart';
 import { PlayButton } from '../customize/PlayButton';
-import { customizePath } from '../customize/paths';
+import { type CustomizePart, customizePath } from '../customize/paths';
 import { useSampler } from '../customize/sampler';
+import { ThinkingFold } from '../customize/ThinkingFold';
 import { useVoices, VoicePart } from '../customize/VoicePart';
 import { WhoPart } from '../customize/WhoPart';
-import { ThinkingPart } from '../thinking/ThinkingPart';
+import { useThinking } from '../thinking/ThinkingPart';
 import { type AssistantRow, assistantRows } from './Characters';
 import { TalkWith } from './Talk';
 
@@ -39,13 +42,17 @@ interface Loaded {
   roles: RolePairing[];
 }
 
-const PARTS = [
+const PARTS: readonly (readonly [CustomizePart, string])[] = [
   ['voice', 'Voice'],
   ['persona', 'Persona'],
   ['words', 'First words'],
   ['character', 'Character'],
+  ['thinking', 'How it thinks'],
   ['who', 'Who answers'],
-] as const;
+];
+
+/** What a copy that is being made has: the others belong to the job, not to the assistant. */
+const COPIED: readonly CustomizePart[] = ['voice', 'persona', 'character'];
 
 export function Customize({ assistant }: { assistant: string }) {
   const { client } = useServices();
@@ -75,7 +82,7 @@ export function Customize({ assistant }: { assistant: string }) {
   }, [elsewhere, asked, go]);
 
   if (problem) return <StatusLine tone="bad">{problem}</StatusLine>;
-  if (!loaded || elsewhere) return <p role="status">Loading...</p>;
+  if (!loaded || elsewhere) return <Loading what="this page" lines={6} />;
   const row = loaded.assistants.find((one) => one.slug === assistant);
   if (!row) {
     return (
@@ -146,6 +153,9 @@ function Page({
   const sampler = useSampler();
   const starters = useStarters();
   const [library, reloadLibrary] = useLibrary();
+  const { folds, unsaved } = useFolds();
+  const { wide, setOpened } = folds;
+  const thinking = useThinking(slug);
 
   const change = useCallback((next: Partial<Draft>) => {
     setSaved(false);
@@ -187,7 +197,13 @@ function Page({
   const voiceForLines = voiceNow || fits?.name || voices?.[0]?.name;
 
   const tried = useMemo(() => triedOf(shown), [shown]);
-  const dirty = copying || !sameDraft(draft, stored);
+  const changed = changedParts(draft, stored);
+  const dirty = copying || changed.size > 0;
+  const parts = PARTS.filter(([id]) =>
+    copying ? COPIED.includes(id) : id !== 'thinking' || (thinking.view !== null && thinking.view.front !== null),
+  );
+  // Everything on the page that is not saved, also what has a button of its own.
+  const open = PARTS.filter(([id]) => changed.has(id) || unsaved.has(id));
   const newSlug = slugOf(
     draft.name,
     loaded.assistants.map((one) => one.slug),
@@ -235,6 +251,7 @@ function Page({
     setCopying(true);
     change({ name: `${draft.name.trim()} two`.slice(0, 60), meetingName: '' });
     // The copy needs a name of its own before anything else.
+    setOpened('persona', true);
     requestAnimationFrame(() => document.getElementById('persona')?.scrollIntoView?.({ block: 'start' }));
   };
 
@@ -261,179 +278,200 @@ function Page({
         .join(', ')
     : 'its usual voice';
 
-  return (
-    <div className="customize">
-      <header className="custom-head">
-        <p className="small">
-          <Link href="/roles">Assistants</Link>
-        </p>
-        <h1>{copying ? `A copy of ${stored.name}` : `Customize ${stored.name}`}</h1>
-        <p className="muted">Change it, hear it, talk to it. Nothing changes for callers until you save.</p>
-        <nav aria-label="On this page" className="custom-nav">
-          {PARTS.filter(([id]) => (id !== 'who' && id !== 'words') || !copying).map(([id, title]) => (
-            <a key={id} href={`#${id}`} className="chip">
-              {title}
-            </a>
-          ))}
-          <a href="#try" className="chip custom-nav-try">
-            Talk to it
-          </a>
-        </nav>
-      </header>
-      <div className="custom-parts">
-        <VoicePart
-          slug={slug}
-          draft={shown}
-          change={change}
-          providers={providers}
-          provider={provider}
-          onProvider={setShownProvider}
-          onKey={() => void readProviders()}
-          voices={voices}
-          failed={failed}
-          line={line}
-          onLine={setOwnLine}
-          sampler={sampler}
+  const saveBox = (
+    <div ref={saving} className="card custom-save" data-dirty={open.length > 0 && !approval ? 'yes' : undefined}>
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+      {approval ? (
+        <ApproveHere
+          id={approval}
+          label={draft.name.trim()}
+          onApproved={() => void done()}
+          onRefused={() => setApproval(null)}
         />
-        <PersonaPart
-          draft={draft}
-          change={change}
-          starters={starters}
-          picked={picked}
-          onPick={pickStarter}
-          fitting={fits && fits.name !== voiceNow ? fits : undefined}
-          onFitting={(voice) => provider && change({ provider: provider.id, voice: voice.name, model: '' })}
-          canPlay={provider?.ready === true && voiceForLines !== undefined}
-          hear={hearStarter}
-          sampler={sampler}
-        />
-        {copying ? null : (
-          <FirstWordsPart
-            key={`words-${slug}`}
-            slug={slug}
-            name={name === 'it' ? 'your assistant' : name}
-            inside={role.audience === 'inside'}
-            hear={
-              provider?.ready && voiceForLines
-                ? {
-                    at: sampler.at,
-                    state: sampler.state,
-                    play: (key, text) =>
-                      sampler.play(key, {
-                        slug,
-                        provider: provider.id,
-                        voice: voiceForLines,
-                        ...(voiceNow && shown.model ? { model: shown.model } : {}),
-                        ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
-                        text,
-                      }),
-                  }
-                : undefined
-            }
-          />
-        )}
-        <CharacterPart
-          name={draft.name}
-          character={draft.character}
-          onChoose={(id) => change({ character: id })}
-          library={library}
-          reload={reloadLibrary}
-        />
-        {/* The job it is tried in: which model talks and whether a stronger one thinks behind it (PANT-3537). */}
-        {copying ? null : <ThinkingPart key={`thinking-${slug}`} slug={slug} />}
-        {copying ? null : (
-          <WhoPart
-            key={role.role}
-            assistants={loaded.assistants}
-            roles={loaded.roles}
-            role={role}
-            canCopy={approval === null}
-            onCopy={copy}
-            onChanged={() => void reload()}
-          />
-        )}
-      </div>
-      <aside className="custom-try" aria-label="Try it and save">
-        <div className="card custom-now" id="try">
-          <div className="custom-now-head">
-            {portrait}
-            <div>
-              <strong className="custom-now-name">{draft.name.trim() || 'No name yet'}</strong>
-              <p className="small muted">
-                Speaks as {voiceWords}
-                {picked ? `. ${picked.title}` : ''}
-              </p>
-            </div>
-            {provider?.ready && voiceNow ? (
-              <PlayButton
-                id="now"
-                label={`${name} now`}
-                sampler={sampler}
-                onPlay={() =>
-                  sampler.play('now', {
-                    slug,
-                    provider: provider.id,
-                    voice: voiceNow,
-                    ...(shown.model ? { model: shown.model } : {}),
-                    ...(provider.takes_style ? { instructions: shown.style.trim() } : {}),
-                    text: line,
-                  })
-                }
-              />
+      ) : (
+        <>
+          <p role="status">
+            {copying ? (
+              'Not saved yet. Save to make the copy.'
+            ) : open.length > 0 ? (
+              <>
+                {saved && !dirty ? 'Saved, except: ' : 'Not saved: '}
+                {open.map(([id, title], i) => (
+                  <Fragment key={id}>
+                    {i > 0 ? ', ' : null}
+                    <a href={`#${id}`} onClick={() => setOpened(id, true)}>
+                      {title.toLowerCase()}
+                    </a>
+                  </Fragment>
+                ))}
+                .{dirty ? null : open.length > 1 ? ' Each has its own button there.' : ' Its button is in that part.'}
+              </>
+            ) : saved ? (
+              'Saved. It answers like this from the next call.'
+            ) : (
+              'Everything is saved.'
+            )}
+          </p>
+          <div className="row">
+            <Button disabled={!dirty || busy || !draft.name.trim()} onClick={() => void save()}>
+              {busy ? 'Saving...' : copying ? 'Save the copy' : 'Save'}
+            </Button>
+            {dirty ? (
+              <Button
+                variant="quiet"
+                disabled={busy}
+                onClick={() => {
+                  setCopying(false);
+                  setStarter(undefined);
+                  setShownProvider(undefined);
+                  change(stored);
+                }}
+              >
+                Undo changes
+              </Button>
             ) : null}
           </div>
-          <TalkWith
-            slug={slug}
-            name={name === 'it' ? 'your assistant' : name}
-            embedded
-            trying={tried}
-            portrait={<span hidden />}
-          />
-          {dirty ? <p className="small muted">You talk to it as it is on this page, saved or not.</p> : null}
-        </div>
-        <div ref={saving} className="card custom-save" data-dirty={dirty && !approval ? 'yes' : undefined}>
-          {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
-          {approval ? (
-            <ApproveHere
-              id={approval}
-              label={draft.name.trim()}
-              onApproved={() => void done()}
-              onRefused={() => setApproval(null)}
-            />
-          ) : (
-            <>
-              <p role="status">
-                {saved && !dirty
-                  ? 'Saved. It answers like this from the next call.'
-                  : dirty
-                    ? copying
-                      ? 'Not saved yet. Save to make the copy.'
-                      : 'Not saved yet.'
-                    : 'Everything is saved.'}
-              </p>
-              <div className="row">
-                <Button disabled={!dirty || busy || !draft.name.trim()} onClick={() => void save()}>
-                  {busy ? 'Saving...' : copying ? 'Save the copy' : 'Save'}
-                </Button>
-                {dirty ? (
-                  <Button
-                    variant="quiet"
-                    disabled={busy}
-                    onClick={() => {
-                      setCopying(false);
-                      setStarter(undefined);
-                      setShownProvider(undefined);
-                      change(stored);
-                    }}
-                  >
-                    Undo changes
-                  </Button>
-                ) : null}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <FoldsProvider value={folds}>
+      <div className="customize">
+        <header className="custom-head">
+          <p className="small">
+            <Link href="/roles">Assistants</Link>
+          </p>
+          <h1>{copying ? `A copy of ${stored.name}` : `Customize ${stored.name}`}</h1>
+          <p className="muted">Change it, hear it, talk to it. Nothing changes for callers until you save.</p>
+          <nav aria-label="On this page" className="custom-nav">
+            {parts.map(([id, title]) => (
+              <a key={id} href={`#${id}`} className="chip" onClick={() => setOpened(id, true)}>
+                {title}
+              </a>
+            ))}
+          </nav>
+        </header>
+        {/* The talk comes first, also for the keyboard; it stays mounted when the width changes, so a call goes on. */}
+        <aside className="custom-try" aria-label={wide ? 'Try it and save' : 'Try it'}>
+          <div className="card custom-now" id="try">
+            <div className="custom-now-head">
+              {portrait}
+              <div>
+                <strong className="custom-now-name">{draft.name.trim() || 'No name yet'}</strong>
+                <p className="small muted">
+                  Speaks as {voiceWords}
+                  {picked ? `. ${picked.title}` : ''}
+                </p>
               </div>
-            </>
+              {provider?.ready && voiceNow ? (
+                <PlayButton
+                  id="now"
+                  label={`${name} now`}
+                  sampler={sampler}
+                  onPlay={() =>
+                    sampler.play('now', {
+                      slug,
+                      provider: provider.id,
+                      voice: voiceNow,
+                      ...(shown.model ? { model: shown.model } : {}),
+                      ...(provider.takes_style ? { instructions: shown.style.trim() } : {}),
+                      text: line,
+                    })
+                  }
+                />
+              ) : null}
+            </div>
+            <TalkWith
+              slug={slug}
+              name={name === 'it' ? 'your assistant' : name}
+              embedded
+              trying={tried}
+              portrait={<span hidden />}
+            />
+            {dirty ? <p className="small muted">You talk to it as it is on this page, saved or not.</p> : null}
+          </div>
+          {wide ? saveBox : null}
+        </aside>
+        <div className="custom-parts">
+          <VoicePart
+            slug={slug}
+            draft={shown}
+            change={change}
+            providers={providers}
+            provider={provider}
+            onProvider={setShownProvider}
+            onKey={() => void readProviders()}
+            voices={voices}
+            failed={failed}
+            line={line}
+            onLine={setOwnLine}
+            sampler={sampler}
+            now={voiceWords}
+          />
+          <PersonaPart
+            draft={draft}
+            change={change}
+            starters={starters}
+            picked={picked}
+            onPick={pickStarter}
+            fitting={fits && fits.name !== voiceNow ? fits : undefined}
+            onFitting={(voice) => provider && change({ provider: provider.id, voice: voice.name, model: '' })}
+            canPlay={provider?.ready === true && voiceForLines !== undefined}
+            hear={hearStarter}
+            sampler={sampler}
+          />
+          {copying ? null : (
+            <FirstWordsPart
+              key={`words-${slug}`}
+              slug={slug}
+              name={name === 'it' ? 'your assistant' : name}
+              inside={role.audience === 'inside'}
+              hear={
+                provider?.ready && voiceForLines
+                  ? {
+                      at: sampler.at,
+                      state: sampler.state,
+                      play: (key, text) =>
+                        sampler.play(key, {
+                          slug,
+                          provider: provider.id,
+                          voice: voiceForLines,
+                          ...(voiceNow && shown.model ? { model: shown.model } : {}),
+                          ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
+                          text,
+                        }),
+                    }
+                  : undefined
+              }
+            />
+          )}
+          <CharacterPart
+            name={draft.name}
+            character={draft.character}
+            onChoose={(id) => change({ character: id })}
+            library={library}
+            reload={reloadLibrary}
+          />
+          {/* The job it is tried in: which model talks and whether a stronger one thinks behind it (PANT-3537). */}
+          {!copying && thinking.view?.front ? (
+            <ThinkingFold key={`thinking-${slug}`} slug={slug} view={thinking.view} reload={thinking.reload} />
+          ) : null}
+          {copying ? null : (
+            <WhoPart
+              key={role.role}
+              assistants={loaded.assistants}
+              roles={loaded.roles}
+              role={role}
+              canCopy={approval === null}
+              onCopy={copy}
+              onChanged={() => void reload()}
+            />
           )}
         </div>
-      </aside>
-    </div>
+        {wide ? null : saveBox}
+      </div>
+    </FoldsProvider>
   );
 }

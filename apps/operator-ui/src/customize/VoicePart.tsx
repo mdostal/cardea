@@ -5,9 +5,11 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { type OperationOutput, type Untrusted, untrustedAt, type VoiceProvider } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { CAPS, costLine, type Draft, filterWords, matches, wordsOf } from './draft';
+import { Fold } from './Fold';
 import { PlayButton } from './PlayButton';
 import type { Sampler } from './sampler';
 
@@ -77,6 +79,7 @@ export function VoicePart({
   line,
   onLine,
   sampler,
+  now,
 }: {
   slug: string;
   draft: Draft;
@@ -90,6 +93,8 @@ export function VoicePart({
   line: string;
   onLine(line: string): void;
   sampler: Sampler;
+  /** What a person calls the chosen voice. */
+  now: string;
 }) {
   const [search, setSearch] = useState('');
   const [typed, setTyped] = useState('');
@@ -131,221 +136,226 @@ export function VoicePart({
   const id = typed.trim();
 
   return (
-    <section className="custom-part" id="voice" aria-labelledby="voice-title">
-      <header>
-        <h2 id="voice-title">Voice</h2>
-        <p className="muted">Press play to hear one. Pick it and it answers in that voice.</p>
-      </header>
-      {!providers ? (
-        <p role="status">Loading voices...</p>
-      ) : providers.length === 0 ? (
-        <StatusLine tone="info">This Cardea has no speech provider yet.</StatusLine>
-      ) : (
-        <fieldset className="custom-providers">
-          <legend className="sr-only">Speech provider</legend>
-          {providers.map((one) => (
-            <label key={one.id} className="custom-provider">
-              <input
-                type="radio"
-                name={`${base}-provider`}
-                checked={provider?.id === one.id}
-                onChange={() => {
-                  setSearch('');
-                  onProvider(one.id);
-                }}
-              />
-              <span>
-                <strong>{one.title}</strong>
-                <span className="small muted">{one.ready ? 'Ready' : 'Needs a key'}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {provider && !provider.ready ? (
-        <div className="custom-key">
-          <p>
-            <strong>{provider.title}</strong> needs {provider.needs.length === 1 ? 'one thing' : 'this'} first:{' '}
-            {provider.needs.join(', ')}.
-          </p>
-          <AdapterKeyForm
-            key={provider.id}
-            receptionist={slug}
-            adapter={provider.id}
-            command={`cardea settings wizard ${slug} tts`}
-            onStored={onKey}
-          />
-        </div>
-      ) : null}
-      {provider && failed ? (
-        <StatusLine tone="bad">The voices could not be read. Try again in a moment.</StatusLine>
-      ) : null}
-      {provider && !voices && !failed ? <p role="status">Loading voices...</p> : null}
-      {provider && voices && voices.length > 0 ? (
-        <>
-          <div className="custom-filter">
-            <label htmlFor={`${base}-search`} className="sr-only">
-              Find a voice
-            </label>
-            <input
-              id={`${base}-search`}
-              className="field"
-              type="search"
-              placeholder="Find a voice: a name, or a word like warm"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {words.length > 0 ? (
-              <fieldset className="custom-words">
-                <legend className="sr-only">Show voices described as</legend>
-                {words.map((word) => (
-                  <button
-                    key={word}
-                    type="button"
-                    className="chip"
-                    aria-pressed={wanted === word}
-                    onClick={() => setSearch(wanted === word ? '' : word)}
-                  >
-                    {word}
-                  </button>
-                ))}
-              </fieldset>
-            ) : null}
-          </div>
-          <p className="sr-only" role="status">
-            {found.length} of {voices.length} voices
-          </p>
-          {shown.length === 0 ? (
-            <p>
-              {provider.title} describes no voice as "{search.trim()}".{' '}
-              <Button variant="quiet" onClick={() => setSearch('')}>
-                Show all {voices.length}
-              </Button>
-            </p>
-          ) : null}
-          <ul className="custom-voices" aria-label={`Voices of ${provider.title}`}>
-            {shown.map((voice) => (
-              <li key={voice.name} data-chosen={chosen === voice.name ? 'yes' : undefined}>
-                <PlayButton
-                  id={`voice:${provider.id}:${voice.name}`}
-                  label={voice.label}
-                  sampler={sampler}
-                  onPlay={() => hear(voice.name)}
-                />
-                <label>
-                  <input
-                    type="radio"
-                    name={`${base}-voice`}
-                    checked={chosen === voice.name}
-                    onChange={() => pick(voice.name)}
-                  />
-                  <span>
-                    <strong>{voice.label}</strong>
-                    {voice.note ? (
-                      <span className="small muted">{wordsOf(voice.note).length > 0 ? voice.note : ''}</span>
-                    ) : null}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {short ? (
-            <Button variant="secondary" className="custom-all" onClick={() => setAll(true)}>
-              Show all {found.length} voices
-            </Button>
-          ) : null}
-        </>
-      ) : null}
-      {sampler.problem ? <StatusLine tone="bad">{sampler.problem}</StatusLine> : null}
-      {cost ? <p className="small muted">{cost}</p> : null}
-      {provider ? (
-        <details className="custom-more">
-          <summary>More: another voice, the model, how it speaks</summary>
-          <div className="stack">
-            <form
-              className="custom-id"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (VOICE_ID.test(id)) pick(id);
-              }}
-            >
-              <label htmlFor={`${base}-id`}>A voice that is not in the list</label>
-              <p className="small muted" id={`${base}-id-about`}>
-                Paste its name or id from {provider.title}, for example a voice you made there.
-              </p>
-              <div className="row">
+    <Fold part="voice" title="Voice" now={now}>
+      <section className="custom-part" aria-labelledby="voice-title">
+        <header>
+          <h2 id="voice-title">Voice</h2>
+          <p className="muted">Press play to hear one. Pick it and it answers in that voice.</p>
+        </header>
+        {!providers ? (
+          <Loading what="voices" />
+        ) : providers.length === 0 ? (
+          <StatusLine tone="info">This Cardea has no speech provider yet.</StatusLine>
+        ) : (
+          <fieldset className="custom-providers">
+            <legend className="sr-only">Speech provider</legend>
+            {providers.map((one) => (
+              <label key={one.id} className="custom-provider">
                 <input
-                  id={`${base}-id`}
-                  className="field"
-                  maxLength={64}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-describedby={`${base}-id-about`}
-                  value={typed}
-                  onChange={(event) => setTyped(event.target.value)}
+                  type="radio"
+                  name={`${base}-provider`}
+                  checked={provider?.id === one.id}
+                  onChange={() => {
+                    setSearch('');
+                    onProvider(one.id);
+                  }}
                 />
-                {VOICE_ID.test(id) ? (
-                  <PlayButton id={`voice:${provider.id}:${id}`} label={id} sampler={sampler} onPlay={() => hear(id)} />
-                ) : null}
-                <Button type="submit" variant="secondary" disabled={!VOICE_ID.test(id)}>
-                  Use it
-                </Button>
-              </div>
-              {unlisted ? (
-                <p className="small" role="status">
-                  Chosen: <strong>{chosen}</strong>
-                </p>
-              ) : null}
-            </form>
-            {provider.models.length > 0 ? (
-              <label className="custom-field">
-                Speech model
-                <select
-                  className="field"
-                  value={here ? draft.model : ''}
-                  disabled={!here}
-                  onChange={(event) => change({ model: event.target.value })}
-                >
-                  <option value="">The usual one ({provider.models[0]})</option>
-                  {[...new Set([...provider.models, ...(here && draft.model ? [draft.model] : [])])].map((model) => (
-                    <option key={model} value={model}>
-                      {model}
-                    </option>
-                  ))}
-                </select>
+                <span>
+                  <strong>{one.title}</strong>
+                  <span className="small muted">{one.ready ? 'Ready' : 'Needs a key'}</span>
+                </span>
               </label>
+            ))}
+          </fieldset>
+        )}
+        {provider && !provider.ready ? (
+          <div className="custom-key">
+            <p>
+              <strong>{provider.title}</strong> needs {provider.needs.length === 1 ? 'one thing' : 'this'} first:{' '}
+              {provider.needs.join(', ')}.
+            </p>
+            <AdapterKeyForm
+              key={provider.id}
+              receptionist={slug}
+              adapter={provider.id}
+              command={`cardea settings wizard ${slug} tts`}
+              onStored={onKey}
+            />
+          </div>
+        ) : null}
+        {provider && failed ? (
+          <StatusLine tone="bad">The voices could not be read. Try again in a moment.</StatusLine>
+        ) : null}
+        {provider && !voices && !failed ? <Loading what="voices" /> : null}
+        {provider && voices && voices.length > 0 ? (
+          <>
+            <div className="custom-filter">
+              <label htmlFor={`${base}-search`}>Find a voice</label>
+              <input
+                id={`${base}-search`}
+                className="field"
+                type="search"
+                placeholder="a name, or a word like warm"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {words.length > 0 ? (
+                <fieldset className="custom-words">
+                  <legend className="sr-only">Show voices described as</legend>
+                  {words.map((word) => (
+                    <button
+                      key={word}
+                      type="button"
+                      className="chip"
+                      aria-pressed={wanted === word}
+                      onClick={() => setSearch(wanted === word ? '' : word)}
+                    >
+                      {word}
+                    </button>
+                  ))}
+                </fieldset>
+              ) : null}
+            </div>
+            <p className="sr-only" role="status">
+              {found.length} of {voices.length} voices
+            </p>
+            {shown.length === 0 ? (
+              <p>
+                {provider.title} describes no voice as "{search.trim()}".{' '}
+                <Button variant="quiet" onClick={() => setSearch('')}>
+                  Show all {voices.length}
+                </Button>
+              </p>
             ) : null}
-            {provider.takes_style ? (
+            <ul className="custom-voices" aria-label={`Voices of ${provider.title}`}>
+              {shown.map((voice) => (
+                <li key={voice.name} data-chosen={chosen === voice.name ? 'yes' : undefined}>
+                  <PlayButton
+                    id={`voice:${provider.id}:${voice.name}`}
+                    label={voice.label}
+                    sampler={sampler}
+                    onPlay={() => hear(voice.name)}
+                  />
+                  <label>
+                    <input
+                      type="radio"
+                      name={`${base}-voice`}
+                      checked={chosen === voice.name}
+                      onChange={() => pick(voice.name)}
+                    />
+                    <span>
+                      <strong>{voice.label}</strong>
+                      {voice.note ? (
+                        <span className="small muted">{wordsOf(voice.note).length > 0 ? voice.note : ''}</span>
+                      ) : null}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {short ? (
+              <Button variant="secondary" className="custom-all" onClick={() => setAll(true)}>
+                Show all {found.length} voices
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+        {sampler.problem ? <StatusLine tone="bad">{sampler.problem}</StatusLine> : null}
+        {cost ? <p className="small muted">{cost}</p> : null}
+        {provider ? (
+          <details className="custom-more">
+            <summary>More: another voice, the model, how it speaks</summary>
+            <div className="stack">
+              <form
+                className="custom-id"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (VOICE_ID.test(id)) pick(id);
+                }}
+              >
+                <label htmlFor={`${base}-id`}>A voice that is not in the list</label>
+                <p className="small muted" id={`${base}-id-about`}>
+                  Paste its name or id from {provider.title}, for example a voice you made there.
+                </p>
+                <div className="row">
+                  <input
+                    id={`${base}-id`}
+                    className="field"
+                    maxLength={64}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby={`${base}-id-about`}
+                    value={typed}
+                    onChange={(event) => setTyped(event.target.value)}
+                  />
+                  {VOICE_ID.test(id) ? (
+                    <PlayButton
+                      id={`voice:${provider.id}:${id}`}
+                      label={id}
+                      sampler={sampler}
+                      onPlay={() => hear(id)}
+                    />
+                  ) : null}
+                  <Button type="submit" variant="secondary" disabled={!VOICE_ID.test(id)}>
+                    Use it
+                  </Button>
+                </div>
+                {unlisted ? (
+                  <p className="small" role="status">
+                    Chosen: <strong>{chosen}</strong>
+                  </p>
+                ) : null}
+              </form>
+              {provider.models.length > 0 ? (
+                <label className="custom-field">
+                  Speech model
+                  <select
+                    className="field"
+                    value={here ? draft.model : ''}
+                    disabled={!here}
+                    onChange={(event) => change({ model: event.target.value })}
+                  >
+                    <option value="">The usual one ({provider.models[0]})</option>
+                    {[...new Set([...provider.models, ...(here && draft.model ? [draft.model] : [])])].map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {provider.takes_style ? (
+                <label className="custom-field">
+                  How it speaks
+                  <textarea
+                    className="field"
+                    rows={2}
+                    maxLength={CAPS.style}
+                    placeholder="For example: slowly and warmly, with a smile"
+                    value={draft.style}
+                    onChange={(event) => change({ style: event.target.value })}
+                  />
+                </label>
+              ) : null}
               <label className="custom-field">
-                How it speaks
+                What it says when you press play
                 <textarea
                   className="field"
                   rows={2}
-                  maxLength={CAPS.style}
-                  placeholder="For example: slowly and warmly, with a smile"
-                  value={draft.style}
-                  onChange={(event) => change({ style: event.target.value })}
+                  maxLength={CAPS.line}
+                  value={line}
+                  onChange={(event) => onLine(event.target.value)}
                 />
               </label>
-            ) : null}
-            <label className="custom-field">
-              What it says when you press play
-              <textarea
-                className="field"
-                rows={2}
-                maxLength={CAPS.line}
-                value={line}
-                onChange={(event) => onLine(event.target.value)}
-              />
-            </label>
-          </div>
-        </details>
-      ) : null}
-      {draft.voice ? (
-        <Button variant="quiet" onClick={() => change({ provider: '', model: '', voice: '', style: '' })}>
-          Use the usual voice instead
-        </Button>
-      ) : null}
-    </section>
+            </div>
+          </details>
+        ) : null}
+        {draft.voice ? (
+          <Button variant="quiet" onClick={() => change({ provider: '', model: '', voice: '', style: '' })}>
+            Use the usual voice instead
+          </Button>
+        ) : null}
+      </section>
+    </Fold>
   );
 }

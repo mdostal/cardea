@@ -82,6 +82,7 @@ function Change({
   label,
   run,
   changed,
+  refused,
   short,
   variant = 'secondary',
   disabled = false,
@@ -91,6 +92,8 @@ function Change({
   short?: string;
   run(confirm: Confirm): Promise<CallResult<unknown>>;
   changed(): void;
+  /** Runs when the change was turned down here. */
+  refused?(): void;
   variant?: 'primary' | 'secondary' | 'quiet';
   disabled?: boolean;
 }) {
@@ -118,6 +121,7 @@ function Change({
             setResult({ kind: 'saved' });
             changed();
           }}
+          {...(refused ? { onRefused: refused } : {})}
         />
       </div>
     );
@@ -300,6 +304,59 @@ function TextRule({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const DELIVERY = [
+  ['now', 'Each one now'],
+  ['daily', 'In the daily list'],
+  ['above_score', 'Now only above a score'],
+] as const;
+
+/** How things reach the operator: the way in use is ticked. Another pick is only asked for with its own button, so
+ * going through the options with the arrow keys changes nothing. */
+function Delivery({ value, set, changed }: { value: string; set: Set; changed(): void }) {
+  const [picked, setPicked] = useState(value);
+  const [saved, setSaved] = useState(false);
+  const words = DELIVERY.find(([mode]) => mode === picked)?.[1];
+  return (
+    <div className="rule" data-rule="house_rules.delivery" data-value={value}>
+      <fieldset>
+        <legend className="visually-hidden">How things reach you</legend>
+        {DELIVERY.map(([mode, text]) => (
+          <label key={mode} className="opt">
+            <input
+              type="radio"
+              name="delivery"
+              checked={mode === picked}
+              onChange={() => {
+                setPicked(mode);
+                setSaved(false);
+              }}
+            />
+            <span className="opt-text">
+              <span>{text}</span>
+              {mode === value && picked !== value ? <small>How it is now</small> : null}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {picked !== value && words ? (
+        <Change
+          key={picked}
+          label={`Use "${words}"`}
+          variant="primary"
+          run={(confirm) => set('house_rules.delivery', picked, confirm)}
+          changed={() => {
+            setSaved(true);
+            changed();
+          }}
+          refused={() => setPicked(value)}
+        />
+      ) : saved ? (
+        <StatusLine tone="ok">Saved</StatusLine>
+      ) : null}
     </div>
   );
 }
@@ -740,24 +797,7 @@ function RulesOf({ slug }: { slug: string }) {
         <p className="small">
           A message or a booking. Handovers, approvals and urgent messages always reach you at once.
         </p>
-        <div className="actions" data-rule="house_rules.delivery" data-value={delivery}>
-          {(
-            [
-              ['now', 'Each one now'],
-              ['daily', 'In the daily list'],
-              ['above_score', 'Now only above a score'],
-            ] as const
-          ).map(([mode, words]) => (
-            <Change
-              key={mode}
-              label={words}
-              variant={delivery === mode ? 'primary' : 'secondary'}
-              disabled={delivery === mode}
-              run={(confirm) => set('house_rules.delivery', mode, confirm)}
-              changed={reload}
-            />
-          ))}
-        </div>
+        <Delivery value={delivery} set={set} changed={reload} />
         {delivery === 'above_score' ? (
           <>
             <h3>Score, 0 to 100</h3>

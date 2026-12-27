@@ -6,12 +6,17 @@ import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { PhoneEntry, RolePairing } from '../../src/api/operations';
 import type { PersonClient, PhoneAnswer } from '../../src/api/person';
+import { ReceptionistsProvider } from '../../src/app/receptionists';
+import { readable } from '../../src/screens/PhoneLine';
 import { GET_A_NUMBER, PhoneCard, PhoneNumbersScreen } from '../../src/screens/PhoneNumbers';
+import { answering } from '../support/answering';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakePhoneLine, fakeServices, renderWithServices } from '../support/render';
 
 const NUMBER = '+14155550100';
 const OTHER = '+14155550101';
+const NUMBER_SHOWN = '+1 415 555 0100';
+const OTHER_SHOWN = '+1 415 555 0101';
 
 const role = (slug: string, over: Partial<RolePairing> = {}): RolePairing => ({
   role: slug,
@@ -36,7 +41,9 @@ const entry = (over: Partial<PhoneEntry> = {}): PhoneEntry => ({
   ...over,
 });
 
-function shown(opts: { numbers?: PhoneEntry[]; roles?: RolePairing[]; person?: Partial<PersonClient> } = {}) {
+function shown(
+  opts: { off?: string[]; numbers?: PhoneEntry[]; roles?: RolePairing[]; person?: Partial<PersonClient> } = {},
+) {
   const numbers = opts.numbers ?? [];
   const mix = { weights: { ada: 1, bo: 1 }, keep_per_contact: true };
   const roles = opts.roles ?? [
@@ -44,8 +51,10 @@ function shown(opts: { numbers?: PhoneEntry[]; roles?: RolePairing[]; person?: P
     role('annex'),
     role('team', { audience: 'inside' }),
   ];
+  const switched = answering(opts.off);
   const { client } = createFakeClient({
     ...defaultHandlers(),
+    ...switched.handlers,
     'numbers.list': () => ({ numbers: [...numbers] }),
     'roles.show': () => ({ roles }),
     'assistants.list': () => ({ assistants: [] }),
@@ -58,14 +67,21 @@ function shown(opts: { numbers?: PhoneEntry[]; roles?: RolePairing[]; person?: P
         ],
       },
       untrusted: {
+        'receptionists[0].name': { text: 'Front desk', source: 'operator', truncated: false },
+        'receptionists[1].name': { text: 'Sales line', source: 'operator', truncated: false },
         'receptionists[0].brand': { text: 'Example Studio', source: 'operator', truncated: false },
-        'receptionists[1].brand': { text: 'Example Annex', source: 'operator', truncated: false },
+        'receptionists[1].brand': { text: 'Example Studio', source: 'operator', truncated: false },
       },
     }),
   });
-  const services = fakeServices({ client, person: opts.person ?? {} });
-  renderWithServices(<PhoneNumbersScreen />, services);
-  return { numbers };
+  const services = fakeServices({ client, person: { ...switched.person, ...opts.person } });
+  renderWithServices(
+    <ReceptionistsProvider>
+      <PhoneNumbersScreen />
+    </ReceptionistsProvider>,
+    services,
+  );
+  return { numbers, sent: switched.sent };
 }
 
 it('gets a number with the company that is connected already, then asks who answers it', async () => {
@@ -94,14 +110,20 @@ it('gets a number with the company that is connected already, then asks who answ
   await user.click(await screen.findByRole('button', { name: 'Choose (415) 555-0101' }));
   await user.click(screen.getByRole('button', { name: 'Buy (415) 555-0101' }));
 
-  expect(await screen.findByRole('heading', { name: `3. Who answers ${OTHER}?` })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: `3. Who answers ${OTHER_SHOWN}?` })).toBeTruthy();
   const to = screen.getByLabelText('Receptionist');
   expect(within(to).queryByRole('option', { name: /team/ })).toBeNull();
+  // Two receptionists of one company are told apart by their own names.
+  expect(
+    within(to)
+      .getAllByRole('option')
+      .map((one) => one.textContent),
+  ).toEqual(['Front desk', 'Sales line']);
   expect(screen.getByText(/for your team only is not in the list/)).toBeTruthy();
   await user.selectOptions(to, 'annex');
-  expect(screen.getByText(/From then on Example Annex answers every call/)).toBeTruthy();
+  expect(screen.getByText(/From then on Sales line answers every call/)).toBeTruthy();
   await user.type(screen.getByLabelText(/^Label/), 'Sales');
-  await user.click(screen.getByRole('button', { name: 'Move it to Example Annex' }));
+  await user.click(screen.getByRole('button', { name: 'Move it to Sales line' }));
   expect(await screen.findByRole('button', { name: GET_A_NUMBER })).toBeTruthy();
   expect(did).toEqual([`buy studio ${OTHER}`, `studio ${OTHER} annex annex Sales`]);
 });
@@ -132,6 +154,12 @@ it('shows each number, who takes turns on it, how to call it, and lets one go on
   const [first, second] = (await screen.findAllByRole('listitem')).filter((li) => li.className.includes('number-card'));
   if (!first || !second) throw new Error('two numbers expected');
   expect(first.textContent).toContain('2030');
+  expect(within(first).getByRole('heading', { name: NUMBER_SHOWN })).toBeTruthy();
+  expect(first.textContent).toContain('Front desk');
+  expect(first.textContent).toContain('Live. Calls arrive.');
+  await user.click(within(first).getByRole('button', { name: `Copy: ${NUMBER_SHOWN}` }));
+  expect(await navigator.clipboard.readText()).toBe(NUMBER);
+  expect(within(first).getByRole('button', { name: `Copied: ${NUMBER_SHOWN}` }).textContent).toBe('Copied');
   expect(within(first).getByRole('link', { name: 'Call it now' }).getAttribute('href')).toBe(`tel:${NUMBER}`);
   expect(second.textContent).toContain('Calls do not arrive: The company did not answer.');
   expect(within(second).queryByRole('link', { name: 'Call it now' })).toBeNull();
@@ -143,14 +171,35 @@ it('shows each number, who takes turns on it, how to call it, and lets one go on
     expect(answers).toEqual([{ receptionist: 'studio', assistant: 'ada', others: ['bo'], label: '' }]),
   );
 
-  await user.click(await screen.findByRole('button', { name: `Let it go: ${OTHER}` }));
-  const ask = screen.getByRole('region', { name: `Let ${OTHER} go` });
+  await user.click(await screen.findByRole('button', { name: `Let it go: ${OTHER_SHOWN}` }));
+  const ask = screen.getByRole('region', { name: `Let ${OTHER_SHOWN} go` });
   expect(ask.textContent).toContain('keeps charging for it until you cancel the number there');
   await user.click(within(ask).getByRole('button', { name: 'Let it go' }));
   expect(await screen.findByText(/is on a call/)).toBeTruthy();
   await user.click(within(ask).getByRole('button', { name: 'Let it go' }));
-  await waitFor(() => expect(screen.queryByText(OTHER)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(OTHER_SHOWN)).toBeNull());
   expect(gone).toEqual(['refused', OTHER]);
+});
+
+it('claims no calls while its receptionist is switched off, and switches it on with ask, then approve', async () => {
+  const user = userEvent.setup();
+  const { sent } = shown({ numbers: [entry()], off: ['studio'] });
+  expect(await screen.findByText('Connected, but Front desk is not answering people yet')).toBeTruthy();
+  expect(screen.queryByText('Live. Calls arrive.')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Call it now' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Switch answering on' }));
+  const yes = await screen.findByRole('button', { name: 'Approve' });
+  expect(sent).toEqual([{ slug: 'studio', key: 'response_rules.may_respond', value: 'true' }]);
+  expect(screen.queryByText('Live. Calls arrive.')).toBeNull();
+  await user.click(yes);
+  expect(await screen.findByText('Live. Calls arrive.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Call it now' })).toBeTruthy();
+});
+
+it('groups a number so a person can read it out, and leaves anything else alone', () => {
+  expect(
+    ['+15550100199', '+442079460123', '+351212345678', '+33123456789', 'sip:desk@example.com'].map(readable),
+  ).toEqual(['+1 555 010 0199', '+44 207 946 0123', '+351 212 345 678', '+33 123 456 789', 'sip:desk@example.com']);
 });
 
 it('says why there can be no number when every receptionist works for the team only', async () => {

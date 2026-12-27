@@ -6,13 +6,26 @@ import type { AroundNavHandler } from 'wouter';
 
 const STILL = '(prefers-reduced-motion: reduce)';
 
+function toTop() {
+  document.documentElement.scrollTop = 0;
+  // While a live call is controlled the screen scrolls by itself, inside the frame.
+  const main = document.getElementById('main');
+  if (main) main.scrollTop = 0;
+}
+
 export const aroundNav: AroundNavHandler = (navigate, to, options) => {
   const start = document.startViewTransition?.bind(document);
-  if (!start || options?.replace || document.visibilityState !== 'visible' || window.matchMedia?.(STILL).matches) {
+  const before = window.location.pathname;
+  // A page that was gone to starts at its top; Back and Forward keep the place the browser remembers.
+  const go = () => {
     navigate(to, options);
+    if (!options?.replace && window.location.pathname !== before && !window.location.hash) toTop();
+  };
+  if (!start || options?.replace || document.visibilityState !== 'visible' || window.matchMedia?.(STILL).matches) {
+    go();
     return;
   }
-  const transition = start(() => flushSync(() => navigate(to, options)));
+  const transition = start(() => flushSync(go));
   // A second press while the first still runs skips it; that is not an error.
   transition.ready?.catch(() => undefined);
   transition.finished?.catch(() => undefined);

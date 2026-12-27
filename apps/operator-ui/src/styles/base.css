@@ -25,14 +25,14 @@ h1 {
 }
 
 h2 {
-  font: var(--weight-semibold) var(--scale-lg) / var(--lh-snug) var(--font-body);
+  font: var(--weight-semibold) var(--scale-xl) / var(--lh-snug) var(--font-heading);
   color: var(--color-text);
   margin: 0 0 var(--space-3);
 }
 
 h3 {
-  font: var(--weight-semibold) var(--scale-xl) / var(--lh-snug) var(--font-heading);
-  color: var(--color-secondary);
+  font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
+  color: var(--color-text);
   margin: 0 0 var(--space-2);
 }
 
@@ -141,8 +141,8 @@ code {
   font-weight: var(--weight-medium);
 }
 
-/* a button that cannot be pressed now: plainly off, and still readable */
-.btn:is(.btn-primary, .btn-secondary, .btn-danger):disabled {
+/* a button that cannot be pressed now: plainly off, and still readable; one look, also while it waits */
+.btn:is(.btn-primary, .btn-secondary, .btn-danger):is(:disabled, [aria-disabled="true"]) {
   background: var(--color-raised);
   color: var(--color-muted);
   border-color: var(--color-border);
@@ -555,7 +555,7 @@ textarea.field {
   position: absolute;
   bottom: var(--space-2);
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
 }
 
 .outcome-card {
@@ -666,11 +666,6 @@ textarea.field {
 .shell:not(.wide) .takeover[data-mode="other"] .takeover-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-}
-
-.takeover-actions .btn[aria-disabled="true"] {
-  cursor: progress;
-  opacity: 0.6;
 }
 
 .takeover-why,
@@ -1283,13 +1278,6 @@ textarea.field {
   padding: var(--space-2) var(--space-4);
 }
 
-.meeting-actions .btn[aria-disabled="true"],
-.meeting-top .btn[aria-disabled="true"],
-.meeting-join .btn[aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .meeting-details {
   flex-basis: 100%;
 }
@@ -1328,11 +1316,6 @@ textarea.field {
 .meeting-chat-import {
   display: grid;
   gap: var(--space-2);
-}
-
-.meeting-chat-import .btn[aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .meeting-top {
@@ -1633,7 +1616,7 @@ textarea.field {
 .media-note,
 .media-people {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--scale-sm);
 }
 .media-voice {
   display: flex;
@@ -1689,7 +1672,7 @@ textarea.field {
   border-radius: var(--space-1);
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--scale-xs);
 }
 .moving-face .character-panel {
   width: min(100%, 22rem);
@@ -1726,7 +1709,7 @@ textarea.field {
   border-radius: var(--space-1);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.8rem;
+  font-size: var(--scale-xs);
   font-weight: 600;
 }
 .character-panel .character-source {
@@ -1738,7 +1721,7 @@ textarea.field {
   border-radius: var(--space-1);
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--scale-xs);
 }
 /* A camera copy replaces the last one twice a second; only the drawing fades in. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1865,11 +1848,6 @@ textarea.field {
 
 .inbox-actions .btn {
   padding: var(--space-2) var(--space-4);
-}
-
-.inbox-actions .btn[aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .inbox-section + .inbox-section {
@@ -2302,7 +2280,7 @@ textarea.field {
 
 .number-card dt {
   color: var(--color-muted);
-  font-size: 0.875rem;
+  font-size: var(--scale-sm);
 }
 
 .number-card dd {
@@ -3097,7 +3075,7 @@ textarea.field {
 
 .device-code {
   font-family: var(--font-mono);
-  font-size: 1.5rem;
+  font-size: var(--scale-2xl);
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
@@ -3367,13 +3345,13 @@ h1 + .btn,
   align-content: center;
 }
 
-.state-strip li:not(.state-answering) > a {
+.state-strip li > a {
   color: var(--color-muted);
   font-size: var(--scale-sm);
   text-decoration: none;
 }
 
-.state-strip li:not(.state-answering) strong {
+.state-strip li strong {
   display: block;
   color: var(--color-text);
   font: 700 var(--scale-3xl) / 1.1 var(--font-heading);
@@ -3381,20 +3359,6 @@ h1 + .btn,
 
 .state-strip li > a:hover {
   text-decoration: underline;
-}
-
-.state-strip .state-answering {
-  grid-column: 1 / -1;
-  border-left: 4px solid var(--color-accent);
-}
-
-.state-strip .state-answering[data-on="yes"] {
-  border-left-color: var(--color-success);
-}
-
-.state-answering .status {
-  margin: 0;
-  font-size: var(--scale-lg);
 }
 
 .none-today {
@@ -3406,10 +3370,6 @@ h1 + .btn,
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-  }
-
-  .state-strip .state-answering {
-    grid-column: auto;
   }
 }
 
@@ -3498,10 +3458,12 @@ h1 + .btn,
 }
 
 .start-others {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: var(--space-2) var(--space-6);
+  display: grid;
+  justify-items: start;
+}
+
+.start-others > .small {
+  margin-bottom: var(--space-2);
 }
 
 .start-others > a,
@@ -3850,10 +3812,18 @@ h1 + .btn,
 
 .call-card h3 {
   margin: 0;
+  font: var(--weight-semibold) var(--scale-2xl) / var(--lh-snug) var(--font-heading);
+}
+
+.call-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .call-card .call-does {
-  margin: var(--space-1) 0 var(--space-3);
+  margin: var(--space-1) 0 0;
 }
 
 .call-knows {
@@ -3939,7 +3909,7 @@ h1 + .btn,
   min-width: 0;
 }
 
-.first-place label:not(.first-keep) {
+.first-place label:not(.first-keep, .first-aloud) {
   display: grid;
   gap: var(--space-2);
   font-weight: var(--weight-medium);
@@ -4635,10 +4605,6 @@ h1 + .btn,
     grid-column: 1 / -1;
   }
 
-  .custom-nav-try {
-    display: none;
-  }
-
   .custom-try {
     position: sticky;
     top: var(--space-4);
@@ -5113,6 +5079,7 @@ details.card:not([open]) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 .talk-speaker svg {
@@ -5327,4 +5294,296 @@ details.card[open] > summary::before {
 /* the badge on the marked row keeps its own light ground, so its green stays readable */
 .choices tr[data-current] .badge {
   background: var(--color-surface);
+}
+
+/* PANT-3612, from the design review: the way to the page by keyboard, notices that stay in view, and small signs */
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:is(main, h1, h2)[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* what comes in over the page stays in view while one reads further down */
+.shell-notices {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+
+.field::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* the place of the two buttons is there before they are, so nothing moves under a finger */
+.approve-here {
+  min-height: calc(var(--touch) + var(--space-4));
+}
+
+.just-approved .status {
+  margin: 0;
+}
+
+.home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.home-head h1 {
+  margin: 0;
+}
+
+.listening {
+  display: inline-flex;
+}
+
+.talk-speaker.small {
+  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
+}
+
+.setup-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.setup-done svg {
+  width: var(--space-12);
+  height: var(--space-12);
+}
+
+.first-ready {
+  font: var(--weight-semibold) var(--scale-2xl) / var(--lh-snug) var(--font-heading);
+}
+
+.first-aloud {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+}
+
+.first-step svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.reading-pages {
+  display: inline-grid;
+  gap: var(--space-1);
+  min-width: calc(3 * var(--touch));
+}
+
+.reading-line {
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.reading-line i {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transform-origin: left;
+}
+
+/* a short exchange as it would sound: the caller on the left, the receptionist on the right */
+.bubble {
+  max-width: 85%;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-bg);
+}
+
+.bubble > .small:first-child {
+  display: block;
+}
+
+.bubble-own {
+  margin-left: auto;
+  background: var(--color-raised);
+}
+
+.bubble-own > p {
+  margin: var(--space-1) 0;
+}
+
+/* without movement, words say that the page is reading */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > .visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+}
+
+/* a live call in the list breathes as on the live page (PANT-3612) */
+@media (prefers-reduced-motion: no-preference) {
+  .live-row .dot {
+    animation: motion-live 1.6s ease-in-out infinite;
+  }
+}
+
+.plain-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Customize, parts that fold below 1100 px (PANT-3612): the talk first, then one line per part with its choice */
+.custom-fold > summary[hidden] {
+  display: none;
+}
+
+.custom-fold {
+  min-width: 0;
+  scroll-margin-top: var(--space-16);
+}
+
+.custom-personas blockquote {
+  border-radius: var(--radius-small);
+}
+
+.custom-personas [data-playing] {
+  border-color: var(--color-primary);
+}
+
+.custom-personas [data-playing] blockquote {
+  background: var(--color-raised);
+  box-shadow: 0 0 0 var(--space-2) var(--color-raised);
+}
+
+@media (max-width: 1099px) {
+  .custom-parts {
+    gap: var(--space-3);
+  }
+
+  .custom-fold {
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+  }
+
+  .custom-fold[open] {
+    padding-bottom: var(--space-4);
+  }
+
+  .custom-fold > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: calc(var(--touch) + var(--space-3));
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .custom-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .custom-fold > summary::before {
+    content: "";
+    flex: none;
+    width: 0.45em;
+    height: 0.45em;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
+
+  .custom-fold[open] > summary::before {
+    transform: rotate(135deg);
+  }
+
+  .custom-fold > summary h2 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
+  }
+
+  .custom-fold > summary h2 span {
+    color: var(--color-muted);
+    font-weight: var(--weight-regular);
+  }
+
+  /* the line of the part already names it */
+  .custom-fold .custom-part > header h2,
+  .custom-fold .settings-group > h2 {
+    display: none;
+  }
+
+  .custom-fold .settings-group {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .custom-try {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .custom-parts {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .custom-personas li,
+  .custom-personas blockquote {
+    transition:
+      border-color var(--motion-calm) var(--motion-out),
+      background-color var(--motion-calm) var(--motion-out),
+      box-shadow var(--motion-calm) var(--motion-out);
+  }
+}
+
+@media (max-width: 1099px) and (prefers-reduced-motion: no-preference) {
+  .custom-save[data-dirty] {
+    animation: motion-sheet var(--motion-calm) var(--motion-out);
+  }
+}
+
+.then-connect-title {
+  margin-top: var(--space-6);
+}
+
+/* one receptionist made: its card is as wide as what follows */
+.call-cards > :only-child {
+  grid-column: 1 / -1;
 }

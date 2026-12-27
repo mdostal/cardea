@@ -125,7 +125,12 @@ describe('PANT-3530 Your rules screen', () => {
       },
     });
     await waitFor(() => expect(section('delivery')).toBeTruthy());
-    await user.click(within(section('delivery')).getByRole('button', { name: 'Now only above a score' }));
+    const option = (name: RegExp) => within(section('delivery')).getByRole('radio', { name }) as HTMLInputElement;
+    // The way in use is ticked; a pick changes nothing before it is asked for.
+    expect(option(/In the daily list/).checked).toBe(true);
+    await user.click(option(/Now only above a score/));
+    expect(seen.some((request) => request.name === 'settings.set')).toBe(false);
+    await user.click(within(section('delivery')).getByRole('button', { name: 'Use "Now only above a score"' }));
     await waitFor(() =>
       expect(section('delivery').querySelector('[data-rule="house_rules.delivery_score"]')).toBeTruthy(),
     );

@@ -8,12 +8,15 @@ import { OperationError } from '../api/client';
 import { type IntakeSoFar, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { customizeRolePath } from '../customize/paths';
+import { AnsweringHere } from '../screens/Answering';
 import { connectHref } from '../screens/connect-next';
 import { TalkWith } from '../screens/Talk';
 import { NamedCallCard } from '../talk/CallCard';
+import { Working } from '../talk/Listening';
 import { type CreatedRole, InterviewReview } from './InterviewReview';
 import { itemLabel } from './interview-items';
 import { ModelKeyForm } from './ModelKeyForm';
@@ -106,16 +109,10 @@ function Note({
   };
   if (!open) {
     return (
-      <button
-        ref={opener}
-        type="button"
-        className="note-words"
-        aria-label={`Correct "${label}"`}
-        onClick={() => setOpen(true)}
-      >
+      <button ref={opener} type="button" className="note-words" onClick={() => setOpen(true)}>
         <UntrustedText text={shown} source="party" truncated={value.truncated} bare />
-        <span className="note-pen" aria-hidden="true">
-          Edit
+        <span className="note-pen">
+          Edit<span className="visually-hidden"> {label}</span>
         </span>
       </button>
     );
@@ -250,11 +247,16 @@ export function TalkSetup() {
   };
 
   if (talk === null) {
-    return error ? <StatusLine tone="bad">{error}</StatusLine> : <p className="muted">Getting ready...</p>;
+    return error ? <StatusLine tone="bad">{error}</StatusLine> : <Working>Getting ready...</Working>;
   }
   return (
     <section aria-labelledby="talk-setup-title">
-      <h1 id="talk-setup-title">
+      <h1 id="talk-setup-title" className={made === null ? undefined : 'setup-done'}>
+        {made === null ? null : (
+          <span aria-hidden="true">
+            <Mark />
+          </span>
+        )}
         {made !== null
           ? made.length === 1
             ? 'Your receptionist is ready'
@@ -305,10 +307,13 @@ export function TalkSetup() {
                   <NamedCallCard key={one.slug} slug={one.slug} does={one.label} />
                 ))}
               </section>
+              {made.map((one) => (
+                <AnsweringHere key={one.slug} slug={one.slug} named={made.length > 1 ? one.label : undefined} />
+              ))}
               <section className="card" aria-labelledby="made-next">
                 <h2 id="made-next">Next</h2>
                 <div className="row">
-                  <Link href={connectHref('integrations')} className="btn btn-primary">
+                  <Link href={connectHref('integrations')} className="btn btn-secondary">
                     Connect your calendar
                   </Link>
                   <Link href={connectHref('phone')} className="btn btn-secondary">

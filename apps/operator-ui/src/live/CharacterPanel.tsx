@@ -32,15 +32,14 @@ const STATE_LABELS: Readonly<Record<string, string>> = {
   goodbye: 'Goodbye',
 };
 
-/** The state badge over the picture; nothing at rest. Caller text never reaches it: it is a fixed word. */
+/** The state badge over the picture; nothing at rest, and not announced: it changes with every turn. Caller text never reaches it: it is a fixed word. */
 function StateBadge({ state }: { state: string }) {
   const label = STATE_LABELS[state];
-  return label ? (
-    <span className="character-state" role="status">
-      {label}
-    </span>
-  ) : null;
+  return label ? <span className="character-state">{label}</span> : null;
 }
+
+/** Movement by itself stops before five seconds (WCAG 2.2.2), unless a conversation runs. */
+const REST_AFTER_MS = 4_500;
 
 /** How often the live view asks for the camera copy; the meeting page makes one at most twice a second. */
 export const LIVE_CAMERA_POLL_MS = 500;
@@ -92,6 +91,7 @@ export function CharacterPanel({
   pollMs = LIVE_CAMERA_POLL_MS,
   sound,
   face: only,
+  resting = false,
 }: {
   slug: string;
   state: string;
@@ -103,6 +103,8 @@ export function CharacterPanel({
   pollMs?: number;
   /** The voice this page is playing, for the mouth of a character with a 3D model. */
   sound?: () => PlayedSound | undefined;
+  /** No conversation runs: the face moves for a moment and then keeps still, beside text that is being read. */
+  resting?: boolean;
   /** Draws this face whatever the assistant chose: the character page's own preview of its model. */
   face?: FaceChoice;
 }) {
@@ -113,6 +115,13 @@ export function CharacterPanel({
   // below the frame limit), and the call never waits for it.
   const [face, setFace] = useState<'opening' | 'drawn' | 'failed'>('opening');
   const live = useLiveCamera(sessionId, camera === true, pollMs);
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    setCalm(false);
+    if (!resting) return;
+    const timer = setTimeout(() => setCalm(true), REST_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [resting]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -164,7 +173,7 @@ export function CharacterPanel({
   // Once the face is drawn the still under it goes; the backdrop stays, for a model has none of its own.
   const still =
     moving && face === 'drawn' ? null : (
-      <Still gallery={gallery} layers={layers} state={state} images={images} sound={sound} />
+      <Still gallery={gallery} layers={layers} state={state} images={images} sound={sound} calm={calm} />
     );
   const idle = images.get(frame?.image ?? '') ?? (layers && images.get(layers.body));
   if (!frame || (!idle && !moving)) return null;
@@ -185,6 +194,7 @@ export function CharacterPanel({
           version={`${model.format}:${model.bytes}`}
           state={state}
           sound={sound}
+          calm={calm}
           onDrawn={() => setFace('drawn')}
           onFail={() => setFace('failed')}
         />
@@ -211,12 +221,14 @@ function Still({
   state,
   images,
   sound,
+  calm,
 }: {
   gallery: Gallery;
   layers: Gallery['layers'];
   state: string;
   images: Map<string, string>;
   sound?: (() => PlayedSound | undefined) | undefined;
+  calm: boolean;
 }) {
   const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
   if (layers && images.get(layers.body)) {
@@ -227,6 +239,7 @@ function Still({
         state={state}
         alt={`Character ${frame?.state ?? state}`}
         sound={sound}
+        calm={calm}
       />
     );
   }

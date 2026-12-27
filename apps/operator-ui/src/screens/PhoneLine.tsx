@@ -4,14 +4,19 @@
 // is never read into the page's state. Text from the phone company is rendered as text.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { OperationError } from '../api/client';
+import { OperationError, type OperationsClient, type PendingApproval } from '../api/client';
 import type { PhoneLine as State } from '../api/person';
+import { ApproveHere } from '../app/ApproveHere';
+import { ANSWERING } from '../app/connections';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { Numbers } from './ChooseNumber';
+import { SHARED_BEFORE } from './Knowledge';
 import { PublicAddress, usePublicAddress } from './PublicAddress';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 import { useStep, words } from './step';
@@ -23,6 +28,69 @@ export const RESTART_NOW = 'Restart Cardea now';
 /** How often, and how long, the page asks whether Cardea is back after a restart. */
 const BACK_EVERY_MS = 2_000;
 const BACK_WITHIN_MS = 90_000;
+
+/** The country codes of one and two digits; every other one has three. */
+const WRITTEN = /^\+(1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|\d{3})(\d+)$/;
+
+/** A number in groups a person can read out: `+1 555 010 0199`. Anything else stays as it is. */
+export function readable(number: string): string {
+  const [, country, rest] = WRITTEN.exec(number) ?? [];
+  return country && rest ? `+${country} ${rest.replace(/\d{3}(?=\d{2})/g, '$& ')}` : number;
+}
+
+/** Whether a receptionist answers people outside, and whether it has facts to answer from. */
+export interface Answers {
+  on: boolean;
+  facts: boolean;
+}
+
+/** Null when this session cannot read it: then nothing is claimed. */
+export async function readAnswers(client: OperationsClient, slug: string): Promise<Answers | null> {
+  const shown = await client.call('settings.show', { slug }).catch(() => null);
+  if (shown?.kind !== 'done') return null;
+  const row = shown.data.settings.find(({ setting }) => setting === ANSWERING);
+  if (row === undefined) return null;
+  return {
+    on: String(row.value) === 'true',
+    facts: shown.data.knowledge_entries?.some(({ level }) => level === 'public') ?? false,
+  };
+}
+
+/** Connected but switched off: says so, and asks for the same change as Settings, approved here (D41, D110). */
+export function NotAnswering({ slug, facts, changed }: { slug: string; facts: boolean; changed(): void }) {
+  const { client } = useServices();
+  const nameOf = useNameOf();
+  const [approval, setApproval] = useState<PendingApproval | null>(null);
+  const { problem, run } = useStep();
+  return (
+    <div className="number-call" data-answering="off">
+      <StatusLine tone="warn" still>{`Connected, but ${nameOf(slug)} is not answering people yet`}</StatusLine>
+      {approval ? (
+        <div className="pending-approval" data-approval={approval.id}>
+          <ApproveHere id={approval.id} onApproved={changed} onRefused={() => setApproval(null)} />
+        </div>
+      ) : (
+        <ConfirmButton
+          label="Switch answering on"
+          run={(confirm) =>
+            run(async () => {
+              const result = facts
+                ? await client.call(
+                    'knowledge.facts.share',
+                    { slug, list: SHARED_BEFORE, others: [], answering: true },
+                    { confirm },
+                  )
+                : await client.call('settings.set', { slug, key: ANSWERING, value: 'true' }, { confirm });
+              if (result.kind === 'pending_approval') setApproval(result.approval);
+              else changed();
+            })
+          }
+        />
+      )}
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+    </div>
+  );
+}
 
 export function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
@@ -105,8 +173,8 @@ export function Restart({ slug, line, onLine }: { slug: string; line: State; onL
     <section className="card" aria-labelledby="phone-restart">
       <h2 id="phone-restart">Switch the line on</h2>
       <p>
-        <strong>{line.number}</strong> is yours. Cardea has to restart once before calls can reach it. That takes a few
-        seconds and ends any talk going on now.
+        <strong>{readable(line.number ?? '')}</strong> is yours. Cardea has to restart once before calls can reach it.
+        That takes a few seconds and ends any talk going on now.
       </p>
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {byHand ? (
@@ -128,7 +196,7 @@ function Retry({ slug, line, onLine }: { slug: string; line: State; onLine(line:
   if (number === null) return null;
   return (
     <section className="card">
-      <StatusLine tone="bad">{`Calls to ${number} do not reach Cardea yet: ${problem ?? line.problem}`}</StatusLine>
+      <StatusLine tone="bad">{`Calls to ${readable(number)} do not reach Cardea yet: ${problem ?? line.problem}`}</StatusLine>
       <Button
         disabled={busy}
         onClick={() =>
@@ -162,6 +230,51 @@ function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] &
   );
 }
 
+/** The number is connected; "answers" is claimed only when the receptionist is switched on too. */
+function Connected({ slug, number }: { slug: string; number: string }) {
+  const { client } = useServices();
+  const [answers, setAnswers] = useState<Answers | null>(null);
+  const [round, setRound] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read it again.
+  useEffect(() => {
+    let live = true;
+    void readAnswers(client, slug).then((now) => live && setAnswers(now));
+    return () => {
+      live = false;
+    };
+  }, [client, slug, round]);
+  const more = (
+    <>
+      Who answers it, and more numbers, are under <Link href="/numbers">Phone numbers</Link>.
+    </>
+  );
+  if (answers?.on === false) {
+    return (
+      <section className="card">
+        <p>
+          <strong>{readable(number)}</strong>
+        </p>
+        <NotAnswering slug={slug} facts={answers.facts} changed={() => setRound((n) => n + 1)} />
+        <p>{more}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card">
+      <StatusLine tone="ok" still>{`${readable(number)} is connected.`}</StatusLine>
+      <p>
+        Call it to try it out.{' '}
+        {answers === null ? (
+          <>
+            If it does not answer people yet, switch answering on under <Link href={SETTINGS_PATH}>Settings</Link>.{' '}
+          </>
+        ) : null}
+        {more}
+      </p>
+    </section>
+  );
+}
+
 export function PhoneLine({ slug }: { slug: string }) {
   const { person } = useServices();
   const { address, setAddress } = usePublicAddress();
@@ -183,18 +296,7 @@ export function PhoneLine({ slug }: { slug: string }) {
     }
     if (line.number !== null && line.problem !== null) return <Retry {...next} />;
     if (line.restart_needed) return <Restart {...next} />;
-    if (line.number !== null) {
-      return (
-        <section className="card">
-          <StatusLine tone="ok" still>{`${line.number} is connected.`}</StatusLine>
-          <p>
-            Call it to try it out. If it does not answer people yet, switch answering on under{' '}
-            <Link href={SETTINGS_PATH}>Settings</Link>. Who answers it, and more numbers, are under{' '}
-            <Link href="/numbers">Phone numbers</Link>.
-          </p>
-        </section>
-      );
-    }
+    if (line.number !== null) return <Connected slug={slug} number={line.number} />;
     return line.connected ? <Numbers {...next} onLine={(now) => setLine(now)} /> : <Company {...next} />;
   };
   return (

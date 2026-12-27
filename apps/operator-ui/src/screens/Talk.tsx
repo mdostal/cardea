@@ -26,7 +26,6 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
 import { EmptyState } from '../components/EmptyState';
-import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
@@ -35,6 +34,7 @@ import { targetLabel } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { useAssistantName } from '../talk/assistant-name';
 import { KnowsNothing } from '../talk/knows';
+import { Listening, Working } from '../talk/Listening';
 import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
 import {
   PLAIN_HTTP_NOTE,
@@ -387,6 +387,23 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
   }
 
   const hearVoice = () => voiceHandle.current?.sound();
+  const hearMe = () => voiceHandle.current?.level();
+  const speaker = view?.characterState ?? 'idle';
+
+  // Starting and ending take the pressed button away; the focus goes to the one that matters next, never to nothing.
+  const endButton = useRef<HTMLButtonElement>(null);
+  const sayBox = useRef<HTMLInputElement>(null);
+  const startRow = useRef<HTMLDivElement>(null);
+  const kind = phase.kind;
+  const wasKind = useRef(kind);
+  useEffect(() => {
+    const was = wasKind.current;
+    wasKind.current = kind;
+    if (was === kind || document.activeElement !== document.body) return;
+    if (kind === 'connecting' || kind === 'voice') endButton.current?.focus();
+    else if (kind === 'open') sayBox.current?.focus();
+    else startRow.current?.querySelector('button')?.focus();
+  }, [kind]);
 
   function endVoice() {
     endedHere.current = true;
@@ -464,28 +481,29 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
         <EmptyState title="No receptionist">Choose a receptionist to talk to.</EmptyState>
       ) : (
         <>
-          {sessionId ? (
-            <div className="live" data-session={sessionId}>
-              <div className="conversation-body">
-                {portrait ?? (
-                  <CharacterPanel
-                    key={JSON.stringify([slug, sessionId])}
-                    slug={slug}
-                    state={view?.characterState ?? 'idle'}
-                    sound={phase.kind === 'voice' ? hearVoice : undefined}
-                  />
-                )}
+          {/* One face for rest and for the talk, so it is there when it picks up instead of loading again. */}
+          <div className={sessionId ? 'live' : 'talk-rest'} data-session={sessionId ?? undefined}>
+            <div className={sessionId ? 'conversation-body' : 'talk-face'}>
+              {portrait ?? (
+                <CharacterPanel
+                  key={slug}
+                  slug={slug}
+                  state={sessionId ? (view?.characterState ?? 'idle') : 'idle'}
+                  resting={!sessionId || phase.kind === 'ended'}
+                  sound={phase.kind === 'voice' ? hearVoice : undefined}
+                />
+              )}
+              {sessionId ? (
                 <LiveTranscript
                   key={sessionId}
                   lines={view?.lines ?? []}
                   partyLabel={interview === undefined && !name ? undefined : 'You'}
                   receptionistLabel={name}
+                  announce={phase.kind !== 'voice'}
                 />
-              </div>
+              ) : null}
             </div>
-          ) : (
-            <div className="talk-rest">{portrait ?? <CharacterPanel key={slug} slug={slug} state="idle" />}</div>
-          )}
+          </div>
           {/* In the setup talk the operator is the party: asking how calls come through leads to Your rules (PANT-3530). */}
           {interview !== undefined &&
           (view?.lines ?? []).some((line) => line.kind === 'party' && wantsRules(line.text.text)) ? (
@@ -504,33 +522,35 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
           {phase.kind === 'connecting' || phase.kind === 'voice' ? (
             <div className="talk-form talk-voice-live">
-              {phase.kind === 'voice' ? (
-                <div aria-live="polite">
-                  <p className="talk-speaker" data-state={view?.characterState ?? 'idle'}>
-                    <span aria-hidden="true">
-                      <Mark />
-                    </span>
-                    {speakerLine(
-                      view?.characterState,
-                      name ?? (interview === undefined ? 'The receptionist' : 'Cardea'),
-                    )}
-                  </p>
-                  <p className="small">{VOICE_LISTENING}</p>
-                </div>
-              ) : (
-                <p className="small" aria-live="polite">
-                  Connecting...
+              <div>
+                {/* Who speaks changes with every turn: it is shown, and only the connection is announced. */}
+                <p className="talk-speaker" data-state={phase.kind === 'voice' ? speaker : 'connecting'}>
+                  <Listening hear={phase.kind === 'voice' && speaker !== 'speaking' ? hearMe : undefined} />
+                  <span key={phase.kind}>
+                    {phase.kind === 'voice'
+                      ? speakerLine(
+                          view?.characterState,
+                          name ?? (interview === undefined ? 'The receptionist' : 'Cardea'),
+                        )
+                      : 'Connecting...'}
+                  </span>
                 </p>
-              )}
-              <Button variant="danger" onClick={endVoice}>
+                {phase.kind === 'voice' ? <p className="small">{VOICE_LISTENING}</p> : null}
+                <p className="visually-hidden" role="status">
+                  {phase.kind === 'voice' ? 'Connected. You can speak now.' : 'Connecting'}
+                </p>
+              </div>
+              <Button ref={endButton} variant="danger" onClick={endVoice}>
                 End
               </Button>
             </div>
           ) : phase.kind === 'open' ? (
             <form className="talk-form" onSubmit={say}>
+              {busy ? <Working>{`${name ?? 'The receptionist'} is thinking...`}</Working> : null}
               <label htmlFor="talk-text">What you say</label>
               <input
                 id="talk-text"
+                ref={sayBox}
                 type="text"
                 autoComplete="off"
                 maxLength={2000}
@@ -550,7 +570,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
             </form>
           ) : (
             <>
-              <div className="talk-start">
+              <div className="talk-start" ref={startRow}>
                 <VoiceButton
                   slug={slug}
                   voice={voice}

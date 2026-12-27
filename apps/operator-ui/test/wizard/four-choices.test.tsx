@@ -51,9 +51,9 @@ it('S11.06 counts choices, skips their fields and drops a discarded branch after
   await click('Back');
   for (const choice of choices) {
     expect(await screen.findByRole('heading', { name: choice.title })).toBeTruthy();
-    const dots = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
+    const dots = [...document.querySelectorAll('.dots li')];
     expect(dots).toHaveLength(4);
-    expect(dots[Number(choice.id)]?.getAttribute('aria-current')).toBe('step');
+    expect(document.querySelectorAll('.dots li.on')).toHaveLength(Number(choice.id) + 1);
     await click('Skip for now');
   }
   expect(await screen.findByText(command)).toBeTruthy();

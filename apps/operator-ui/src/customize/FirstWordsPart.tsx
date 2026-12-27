@@ -8,7 +8,9 @@ import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { Fold, useUnsaved } from './Fold';
 
 const SAYS_AUTOMATED = 'I am an automated assistant.';
 const LINE_MAX = 300;
@@ -67,6 +69,16 @@ export function FirstWordsPart(props: PartProps) {
   const [stored, setStored] = useState<Record<Where, string>>();
   const [company, setCompany] = useState('');
   const [problem, setProblem] = useState<string>();
+  // Each line as it stands on the page, for the closed part and the save box.
+  const [now, setNow] = useState<Partial<Record<Where, { line: string; unsaved: boolean }>>>({});
+  const tell = useCallback(
+    (where: Where, line: string, unsaved: boolean) => setNow((all) => ({ ...all, [where]: { line, unsaved } })),
+    [],
+  );
+  useUnsaved(
+    'words',
+    Object.values(now).some((one) => one.unsaved),
+  );
 
   const load = useCallback(async () => {
     try {
@@ -88,27 +100,30 @@ export function FirstWordsPart(props: PartProps) {
   useEffect(() => void load(), [load]);
 
   return (
-    <section className="custom-part" id="words" aria-labelledby="words-title">
-      <header>
-        <h2 id="words-title">First words</h2>
-        <p className="muted">What people hear when it answers. If calls are recorded, it says so as well.</p>
-      </header>
-      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
-      {stored ? (
-        (Object.keys(WORDS) as Where[]).map((where) => (
-          <Line
-            key={`${where}:${stored[where]}`}
-            {...props}
-            where={where}
-            stored={stored[where]}
-            company={company}
-            onSaved={() => void load()}
-          />
-        ))
-      ) : problem ? null : (
-        <p role="status">Loading...</p>
-      )}
-    </section>
+    <Fold part="words" title="First words" now={now.calls?.line}>
+      <section className="custom-part" aria-labelledby="words-title">
+        <header>
+          <h2 id="words-title">First words</h2>
+          <p className="muted">What people hear when it answers. If calls are recorded, it says so as well.</p>
+        </header>
+        {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+        {stored ? (
+          (Object.keys(WORDS) as Where[]).map((where) => (
+            <Line
+              key={`${where}:${stored[where]}`}
+              {...props}
+              where={where}
+              stored={stored[where]}
+              company={company}
+              onSaved={() => void load()}
+              tell={tell}
+            />
+          ))
+        ) : problem ? null : (
+          <Loading what="its first words" />
+        )}
+      </section>
+    </Fold>
   );
 }
 
@@ -121,7 +136,14 @@ function Line({
   stored,
   company,
   onSaved,
-}: PartProps & { where: Where; stored: string; company: string; onSaved(): void }) {
+  tell,
+}: PartProps & {
+  where: Where;
+  stored: string;
+  company: string;
+  onSaved(): void;
+  tell(where: Where, line: string, unsaved: boolean): void;
+}) {
   const { client } = useServices();
   const base = useId();
   const ready = readyLines(where, inside);
@@ -140,6 +162,8 @@ function Line({
   const line = chosen === '' ? '' : withAutomated(chosen, automated);
   const same = line === now;
   const tooLong = line.length > LINE_MAX;
+  const says = heard(line, name, company);
+  useEffect(() => tell(where, says, !same), [tell, where, says, same]);
   const change = (update: () => void) => {
     setSaved(false);
     setApproval(null);

@@ -65,6 +65,7 @@ it('the choice is made in setup or settings, and the assistants page names both 
   expect(await page.locator('.thinks-with').first().innerText()).toMatch(/talks, .* thinks behind it/);
   await look(page, 'assistants', 'main');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: /^How it thinks/ }).click();
 
   const part = page.locator('[data-group=thinking]').first();
   await part.waitFor();
@@ -97,13 +98,12 @@ it('setup offers it with the model', async () => {
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('link', { name: 'Set up another receptionist' }).click();
+  await page.getByRole('link', { name: /^Add another receptionist/ }).click();
   await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
   const next = page.getByRole('button', { name: 'Next', exact: true });
   await next.click();
   await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();
   await next.click();
-  await page.getByLabel('Business or personal name', { exact: true }).fill('Example Studio');
   await page.getByLabel('Short name', { exact: true }).fill(NEW_SLUG);
   await next.click();
   await page.getByRole('heading', { name: 'What may each one know?', exact: true }).waitFor();

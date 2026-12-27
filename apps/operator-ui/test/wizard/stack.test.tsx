@@ -124,9 +124,9 @@ it('S11.29 lists the stack with the recommended pieces marked, and one click kee
 
   // The fifth choice: five progress dots, the fifth current.
   expect(await screen.findByRole('heading', { name: 'How it is built' })).toBeTruthy();
-  const dots = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
+  const dots = [...document.querySelectorAll('.dots li')];
   expect(dots).toHaveLength(5);
-  expect(dots[4]?.getAttribute('aria-current')).toBe('step');
+  expect(document.querySelectorAll('.dots li.on')).toHaveLength(5);
 
   // Every piece is listed once, the recommended ones marked, the chosen one with its recommendation.
   const list = screen.getByRole('list', { name: 'How it is built' });

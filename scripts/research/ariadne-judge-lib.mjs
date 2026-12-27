@@ -44,10 +44,9 @@ export const FLOWS = [
   },
   {
     name: 'approve a pending change',
-    description:
-      'From the live panel to the waiting change and its command (D41: the approval itself is at a terminal).',
-    goal: { route: '^/ui/approvals$' },
-    finalAction: 'copy the command',
+    description: 'From the live panel to the waiting change and its Approve button (D110: a signed-in person decides).',
+    goal: { route: '^/ui/(home|approvals)$' },
+    finalAction: 'button "approve',
   },
   {
     name: 'take over a live call',
@@ -180,6 +179,7 @@ export const ACTION_PATTERNS = [
   'claim',
   'redeem',
   'copy the command',
+  '^(button "?)?approve',
   'mark read',
   '^change ',
 ];

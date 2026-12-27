@@ -3,6 +3,7 @@
 // it can be left and picked up again; /start alone opens the place last used.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Redirect, useRoute } from 'wouter';
+import { CheckIcon } from '../../components/icons';
 import { SETUP_PATH } from '../../screens/Settings';
 import { CHAT_PATH, START_STEPS, START_TALK, START_TYPE, TALK_SETUP_PATH } from '../paths';
 import { CompanyPlace } from './CompanyPlace';
@@ -44,7 +45,7 @@ export function FirstFive() {
               <li key={one.path}>
                 <Link href={one.path} aria-current={one === place ? 'page' : undefined}>
                   <span className="first-step" aria-hidden="true">
-                    {i + 1}
+                    {i < PLACES.indexOf(place) ? <CheckIcon /> : i + 1}
                   </span>
                   {one.label}
                 </Link>
@@ -63,6 +64,7 @@ export function FirstFive() {
         )}
         <div className="start-others">
           <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
+          <span className="small muted">About 15 minutes by voice. Cardea asks, and writes your receptionist.</span>
           <details>
             <summary>Other ways</summary>
             <ul className="start-other" aria-label="Other ways">

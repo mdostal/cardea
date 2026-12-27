@@ -24,6 +24,8 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
   const [asking, setAsking] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const running = useRef(false);
+  /** The request whose Approve takes the focus back once its email box has closed. */
+  const back = useRef<string | null>(null);
   const fieldId = useId();
 
   const shown = loaded && held.some(({ booking }) => booking.id === linked);
@@ -80,13 +82,12 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
       <Heading id="held-heading">
         {nested ? 'Booking requests' : 'Waiting for your yes'} <span className="small muted">({held.length})</span>
       </Heading>
-      <p className="small muted">
-        The assistant offered these times and the person picked one. Nothing is booked and no invitation has gone out
-        until you approve.
-      </p>
+      <p className="small muted">Nothing is booked and no invitation has gone out until you approve.</p>
       {said ? <StatusLine tone={said.tone}>{said.text}</StatusLine> : null}
       <ul className="inbox-cards" aria-label="Waiting for your yes">
         {held.map(({ booking, at }) => {
+          const mine = booking.origin === 'operator';
+          const title = untrustedAt(untrusted, `${at}.title`);
           const name = untrustedAt(untrusted, `${at}.attendee_name`);
           const address = untrustedAt(untrusted, `${at}.attendee_email`);
           const note = untrustedAt(untrusted, `${at}.note`);
@@ -100,12 +101,31 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
               aria-current={booking.id === linked ? 'true' : undefined}
             >
               <p className="meeting-h">
-                <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
+                <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
+                  {when(booking.slot_start)}
+                </time>
                 <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
-              <UntrustedCard mark="From the guest">
+              <UntrustedCard mark={mine ? 'Meeting details' : 'From the guest'}>
+                {title ? (
+                  <UntrustedText
+                    inline
+                    text={title.text}
+                    source={title.source}
+                    truncated={title.truncated}
+                    label="Meeting title"
+                  />
+                ) : null}
                 {name ? (
-                  <UntrustedText inline text={name.text} source="party" truncated={name.truncated} label="Who asked" />
+                  <span id={`${fieldId}-${booking.id}-who`}>
+                    <UntrustedText
+                      inline
+                      text={name.text}
+                      source="party"
+                      truncated={name.truncated}
+                      label="Who asked"
+                    />
+                  </span>
                 ) : null}
                 {address ? (
                   <UntrustedText
@@ -121,6 +141,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                 ) : null}
               </UntrustedCard>
               <p className="small muted">
+                {mine ? 'You made this one. ' : 'The assistant offered this time and the person picked it. '}
                 {hasEmail
                   ? 'Approving books it and sends the invitation.'
                   : 'No email address yet: give one to approve, or the invitation cannot go out.'}
@@ -133,6 +154,8 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                       id={`${fieldId}-${booking.id}`}
                       type="email"
                       required
+                      // biome-ignore lint/a11y/noAutofocus: the person just asked for this box by pressing Approve.
+                      autoFocus
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="caller@example.com"
@@ -142,7 +165,14 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                     <Button type="submit" variant="primary" aria-disabled={busy}>
                       Approve
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => setAsking(null)}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        back.current = booking.id;
+                        setAsking(null);
+                      }}
+                    >
                       Cancel
                     </Button>
                   </div>
@@ -150,8 +180,14 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
               ) : (
                 <div className="meeting-actions">
                   <Button
+                    ref={(button) => {
+                      if (!button || back.current !== booking.id) return;
+                      back.current = null;
+                      button.focus();
+                    }}
                     variant="primary"
                     aria-disabled={busy}
+                    aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
                     onClick={() => {
                       if (busy) return;
                       if (hasEmail) approve(booking.id);
@@ -166,6 +202,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                   <Button
                     variant="secondary"
                     aria-disabled={busy}
+                    aria-describedby={`${fieldId}-${booking.id}-who ${fieldId}-${booking.id}-at`}
                     onClick={() => {
                       if (!busy) turnDown(booking.id);
                     }}

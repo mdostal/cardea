@@ -141,7 +141,7 @@ describe('PANT-3419 Home', () => {
     );
     renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
     const strip = await screen.findByRole('list', { name: 'Right now' });
-    await waitFor(() => expect(strip.textContent).toContain('Not answering people yet'));
+    expect(await screen.findByRole('heading', { level: 1, name: /is not answering people yet/ })).toBeTruthy();
     await waitFor(() => expect(strip.textContent).toMatch(/1 conversation today/));
     await waitFor(() => expect(strip.textContent).toMatch(/1 booked ahead/));
     const waiting = screen.getByRole('region', { name: 'Waiting for you' });

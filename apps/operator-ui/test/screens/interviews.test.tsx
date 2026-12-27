@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { OperationError } from '../../src/api/client';
 import type { IntakeCard, IntakeEdit, OperationOutput, Untrusted } from '../../src/api/operations';
 import { Interviews } from '../../src/screens/Interviews';
 import { createFakeClient } from '../support/fake-client';
@@ -72,7 +73,7 @@ function reviewOf(edits: IntakeEdit[] = []): { data: OperationOutput<'intake.rev
   };
 }
 
-function setup() {
+function setup(more: Parameters<typeof createFakeClient>[0] = {}) {
   const { client, calls } = createFakeClient({
     'intake.list': () => ({ interviews: [HEAD] }),
     'intake.review': (input) => ({ kind: 'done', ...reviewOf(input.edits) }),
@@ -81,6 +82,7 @@ function setup() {
       approval: { id: 'ap_example', summary: 'intake.apply', expires_at: '2026-12-20T10:00:00Z' },
       untrusted: {},
     }),
+    ...more,
   });
   renderScreen(<Interviews />, { services: fakeServices({ client }) });
   return calls;
@@ -151,6 +153,47 @@ describe('Interviews screen (S16-10)', () => {
     await userEvent.tab();
     await waitFor(() => expect(edited()).toMatchObject({ edits: [{ id: 'r1', facts: [] }] }));
   });
+});
+
+async function createBoth() {
+  await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Create 2 receptionists' }));
+}
+
+it('says who is ready by the names given, not the short names (PANT-3612)', async () => {
+  setup({
+    'intake.review': (input) => {
+      const { data, untrusted } = reviewOf(input.edits);
+      const robin = { text: 'Robin', source: 'party', truncated: false } as const;
+      return { kind: 'done', data, untrusted: { ...untrusted, 'receptionists[0].assistant': robin } };
+    },
+    'intake.apply': () => ({
+      created: [
+        { id: 'r1', slug: 'shop' },
+        { id: 'r2', slug: 'team' },
+      ],
+      skipped: [],
+      connections: [],
+      next: 'calendar',
+    }),
+  });
+  await createBoth();
+  // The second one has no name of its own, so it goes by its company.
+  expect(await screen.findByText(/^Robin and .*Example Shop.* are ready\. Talk to each one next/)).toBeTruthy();
+});
+
+it('says a refusal in plain words, never as a code or a command (PANT-3612)', async () => {
+  let message = 'invalid input';
+  setup({
+    'intake.apply': () => {
+      throw new OperationError('invalid_input', message, 400);
+    },
+  });
+  await createBoth();
+  expect(await screen.findByText(/^Nothing was created\. Something on a card cannot be used/)).toBeTruthy();
+  message = 'That interview is gone; run cardea intake list front-desk.';
+  await userEvent.click(screen.getByRole('button', { name: 'Create 2 receptionists' }));
+  expect(await screen.findByText('Nothing was created. That interview is gone.')).toBeTruthy();
 });
 
 it('shows all test call results as text and refreshes after a real call', async () => {

@@ -9,7 +9,16 @@ import { isToday, when } from '../records/text';
 import { platformText, stateText } from './text';
 import { useMeetings } from './useMeetings';
 
-export function TodayMeetings({ slug, now = new Date() }: { slug: string; now?: Date }) {
+export function TodayMeetings({
+  slug,
+  now = new Date(),
+  calendarLink = false,
+}: {
+  slug: string;
+  now?: Date;
+  /** Offers the way to the calendar when there is nothing today; Calendar itself does not. */
+  calendarLink?: boolean;
+}) {
   const { list, problem } = useMeetings(slug);
   if (problem === 'failed' || (problem === 'offline' && !list)) return <p className="muted">Meetings unavailable</p>;
   if (!list) return <Loading what="meetings" lines={2} />;
@@ -20,7 +29,7 @@ export function TodayMeetings({ slug, now = new Date() }: { slug: string; now?: 
   if (today.length === 0) {
     return (
       <p className="muted none-today">
-        No meetings today. <Link href="/calendar">Open the calendar</Link>
+        No meetings today. {calendarLink ? <Link href="/calendar">Open the calendar</Link> : null}
       </p>
     );
   }

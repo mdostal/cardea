@@ -20,10 +20,28 @@ interface Review {
   untrusted: Untrusted;
 }
 
-type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; slugs: string[] };
+type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; names: string[] };
 
-const messageOf = (error: unknown, fallback: string) =>
-  error instanceof OperationError || error instanceof Error ? error.message : fallback;
+const NOT_USABLE =
+  'Something on a card cannot be used as it is. Look at the short name under More details: small letters, digits and dashes only, and not one you use already.';
+
+const WHY: Readonly<Record<string, string>> = {
+  forbidden: 'This browser may not do that. Sign in as the owner.',
+  unauthorized: 'You are signed out. Sign in again.',
+  network: 'Cardea did not answer. See that it is running, then try again.',
+};
+
+/** Why it was refused, in plain words. An answer that is only its code says nothing, and nobody types a command here. */
+function refusal(error: unknown, what: string): string {
+  if (!(error instanceof OperationError)) return `${what} Try again.`;
+  const only = error.message === error.code.replaceAll('_', ' ');
+  const why = WHY[error.code] ?? (only ? (error.code === 'invalid_input' ? NOT_USABLE : 'Try again.') : undefined);
+  return `${what} ${why ?? error.message.replace(/;[^;.]*\bcardea [^.]*/g, '')}`;
+}
+
+/** `Robin`, `Robin and Ada`, `Robin, Ada and Sam`. */
+const inWords = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /**
  * The card as the page draws it: a menu or tick box shows the person's choice at once, not when the review comes back
@@ -357,7 +375,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       if (number !== asked.current) return;
       if (res.kind === 'done') setReview({ data: res.data, untrusted: res.untrusted });
     } catch (err) {
-      if (number === asked.current) setError(messageOf(err, 'Could not read the drafts.'));
+      if (number === asked.current) setError(refusal(err, 'The drafts could not be read.'));
     }
   }, [client, slug, name, edits]);
 
@@ -374,8 +392,14 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
 
   const created = (data: unknown) => {
     const roles = (data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? [];
-    const slugs = roles.map((one) => one.slug);
-    setOutcome({ kind: 'created', slugs });
+    // By the name the person gave it, else its company; the short name is only for the terminal.
+    const names = roles.map(({ id, slug }) => {
+      const index = review?.data.receptionists.findIndex((one) => one.id === id) ?? -1;
+      if (review === null || index < 0) return slug;
+      const said = (field: string) => untrustedAt(review.untrusted, `receptionists[${index}].${field}`)?.text.trim();
+      return said('assistant') || said('brand') || slug;
+    });
+    setOutcome({ kind: 'created', names });
     if (review) {
       onCreated?.(
         roles.map(({ id, slug }) => {
@@ -396,7 +420,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       if (res.kind === 'pending_approval') setOutcome({ kind: 'pending', id: res.approval.id });
       else created(res.data);
     } catch (err) {
-      setError(messageOf(err, 'The receptionists were not created.'));
+      setError(refusal(err, 'Nothing was created.'));
     } finally {
       setBusy(false);
     }
@@ -406,8 +430,11 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
   if (outcome?.kind === 'created') {
     return (
       <StatusLine tone="ok">
-        Created{outcome.slugs.length > 0 ? ` ${outcome.slugs.join(', ')}` : ''}. Talk to each one next, then connect
-        what it needs.
+        {outcome.names.length === 0
+          ? 'Your receptionists are ready. Talk to each one next, then connect what it needs.'
+          : outcome.names.length === 1
+            ? `${outcome.names[0]} is ready. Talk to it next, then connect what it needs.`
+            : `${inWords(outcome.names)} are ready. Talk to each one next, then connect what it needs.`}
       </StatusLine>
     );
   }
@@ -443,7 +470,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
 
       {data.connections.length > 0 ? (
         <>
-          <h2>Then connect, in this order</h2>
+          <h2 className="then-connect-title">Then connect, in this order</h2>
           <ol aria-label="Connections" className="then-connect">
             {data.connections.map((one) => (
               <li key={one.connection} data-connection={one.connection}>

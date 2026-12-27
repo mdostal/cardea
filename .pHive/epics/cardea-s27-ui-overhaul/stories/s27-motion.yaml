@@ -1,0 +1,40 @@
+id: s27-motion
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3618
+title: 'The remaining motion: lists close up, setup slides, sheets go back, loading in the shape of rows'
+status: pending
+complexity: low
+methodology: bdd
+depends_on: []
+description: >-
+  Polish audit P10, P11, P12, P14, P15, P17 and P18. All of it off for a person who asked for less motion.
+acceptance_criteria:
+- 'Given a decided approval, when it leaves the list, then the rows below move up smoothly and no press lands on another row'
+- 'Given an answer within 150 ms, when a list loads, then no loading line is drawn'
+- 'Given reduced motion, when any of these happens, then nothing moves'
+files_to_modify:
+- file: apps/operator-ui/src/styles/motion.css
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/live/ConfirmSheet.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/screens/Approvals.tsx
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'
