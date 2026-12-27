@@ -323,9 +323,10 @@ selected:
 | `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
 | `request` | `/inbox/<request id>` (a booking is held for your yes; the Inbox shows it first with **Approve** and **Turn it down**) |
 | `companion` | `/live/<meeting id>` (the internal assistant wrote you a private note; the push says "New note" and never holds the note) |
+| `missed` | `/calls/<id>` (a caller got nobody: put through and nobody answered, hung up before a word, a busy line, or a call Cardea never saw; see `docs/phone.md`) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`). When a call's notes are written, the operator's own channels also get
+`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`, `push.missed`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the phone rings or the receptionist took a message instead (see `docs/takeover.md`).
 Whether this app is asked at all is `handover.ring`, under Your rules, "Where a caller is put through"; by
@@ -584,7 +585,8 @@ They show only what the operations return.
 
 - **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
   the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
-  ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
+  ended amber) and the duration. A missed call (PANT-3654) says which kind in amber instead of its outcome, for example
+  "Missed: line busy", and the **Missed** filter shows only those. A search box finds a loaded call by name or words; filters narrow by
   outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
   address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from

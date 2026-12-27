@@ -79,7 +79,7 @@ cardea numbers buy studio +14155550101
 
 `numbers.search` is a read on the operator API and MCP with the same choices (`area_code`, `town`, `region`, `contains`, `toll_free`). Pass the `more` of an answer back, with the same question, for the next page. Towns are the phone company's own text, so they come in `untrusted`.
 
-`numbers.list`, `numbers.assign`, `numbers.release` and `numbers.name_lookup` are on the operator API and MCP too. There, `assign`, `release` and `name_lookup` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
+`numbers.list`, `numbers.assign`, `numbers.release`, `numbers.name_lookup` and `numbers.fallback` are on the operator API and MCP too. There, `assign`, `release`, `name_lookup` and `fallback` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
 
 ## Plivo setup and acceptance
 
@@ -216,7 +216,37 @@ The operator's phone rings for 25 seconds. If it is not answered, is busy, canno
 
 ## Busy line
 
-A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation.
+A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation. It still shows in Calls as a missed call (see [Missed calls](#missed-calls)).
+
+## Missed calls
+
+A caller who got nobody and left no word shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
+
+| Kind | In Calls | When |
+| --- | --- | --- |
+| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller hung up without leaving a message. |
+| `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
+| `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
+| `unseen` | Missed: Cardea could not be reached | The phone company lists an incoming call that Cardea never saw. |
+
+`cardea calls list` and `calls.list` give the kind as `missed` (null for any other call), and the Calls page has a **Missed** filter.
+
+### Calls Cardea never saw
+
+When `cardea start` binds a number again, Cardea reads the phone company's list of incoming calls to that number that nobody answered. Each one shows as missed, at the time the phone company gives. The list is read from when the number was connected to Cardea, or from the end of the last check if that is later, so a call from before Cardea had the number never shows. A call is shown once however often the list is read; Cardea keys it by the phone company's own call id. A read that fails is tried again from the same point at the next start. A number connected before this check existed starts checking at its first start and reads nothing older.
+
+This works on Plivo only for now. Plivo keeps 90 days of calls and lets Cardea read at most 30 days back, so a gap longer than that is cut to the last 29 days. Plivo's documentation does not say which time zone its list filter uses, or whether calls that were never answered are listed. Cardea reads a day further back and goes by each call's own time. Both points are still to be checked against a real Plivo account.
+
+### When Cardea cannot be reached
+
+A number can have an https address of your own that the phone company asks for a call when it cannot reach Cardea, for example a voicemail service:
+
+```sh
+cardea numbers fallback +14155550101 https://voicemail.example.com/answer
+cardea numbers fallback +14155550101 off
+```
+
+This is the operation `numbers.fallback`, on the CLI, the operator API and MCP. A person approves it, at the terminal or as a pending approval. Cardea gives the phone company both addresses together, its own answer address and this one, and stores the address only once the phone company accepted them. It needs Cardea's public address, so run it while `cardea start` runs. Each later bind sends it again. A call that address answers was answered, so it is not shown as missed. This works on Plivo only for now: Plivo's `fallback_answer_url`. On other phone companies the operation is refused and nothing changes.
 
 ## Caller identity
 
