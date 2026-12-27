@@ -409,9 +409,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           ? () => localHealth(home, before)
           : shellHealth(local, serviceCommands(names).podmanHealth, []),
       answers:
-        kind === 'systemd'
-          ? () => localAnswers(home)
-          : shellOnce(local, serviceCommands(names).podmanHealth, []),
+        kind === 'systemd' ? () => localAnswers(home) : shellOnce(local, serviceCommands(names).podmanHealth, []),
     });
   }
 

@@ -8,15 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { resolveListenConfig, withDefaultPublicListener } from '../../src/core/listen-config.js';
 import { createUpdateServices, serviceCommands } from '../../src/update/services.js';
 import type { HostResult } from '../../src/where/host.js';
-import { homeTag, resolveServiceNames } from '../../src/where/service.js';
 import { selfRestart, unitOfCgroup } from '../../src/where/self-restart.js';
+import { homeTag, resolveServiceNames } from '../../src/where/service.js';
 import { createWholeInstall } from '../../src/where/whole-install.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
 import { whereHome } from './where-harness.js';
 
 const FIRST = 'systemd/user/cardea.service';
-const PERSON = { actor: 'operator', via: 'cli', confirmedVia: 'terminal' } as const;
+const PERSON = { actor: 'operator', via: 'cli', confirmedVia: 'yes-flag' } as const;
 
 /** Two homes set up on one machine, each started at boot; the first one first. */
 async function twoHomes(local: FakeHost = fakeHost({ tar: true }), kind?: 'podman') {
@@ -120,11 +120,9 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     });
     const update = updates(local);
     await update.setMode(only.home, 'notify', PERSON);
-    expect([...local.files.keys()].sort()).toEqual([
-      FIRST,
-      'systemd/user/cardea-update.service',
-      'systemd/user/cardea-update.timer',
-    ].sort());
+    expect([...local.files.keys()].sort()).toEqual(
+      [FIRST, 'systemd/user/cardea-update.service', 'systemd/user/cardea-update.timer'].sort(),
+    );
     expect(local.enabled.has('cardea-update.timer')).toBe(true);
   });
 
@@ -155,7 +153,11 @@ describe('PANT-3662 two Cardeas on one computer', () => {
 
     // `cardea where answer` restarts only the second home's service.
     local.calls.length = 0;
-    const whole = createWholeInstall({ local, running: () => false, repoint: async () => ({ connected: 0, refused: 0 }) });
+    const whole = createWholeInstall({
+      local,
+      running: () => false,
+      repoint: async () => ({ connected: 0, refused: 0 }),
+    });
     const answered = await whole.answer(second.home, PERSON);
     expect(answered.restarted).toBe(true);
     const restarts = ran(local).filter((line) => /systemctl --user (restart|stop|start) /.test(line));
@@ -202,11 +204,9 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     expect(removed.out).toContain(`${name}.service`);
     await update.setMode(second.home, 'off', PERSON);
 
-    expect([...local.files.keys()].sort()).toEqual([
-      FIRST,
-      'systemd/user/cardea-update.service',
-      'systemd/user/cardea-update.timer',
-    ].sort());
+    expect([...local.files.keys()].sort()).toEqual(
+      [FIRST, 'systemd/user/cardea-update.service', 'systemd/user/cardea-update.timer'].sort(),
+    );
     expect(local.active.has('cardea.service')).toBe(true);
     expect(local.enabled).toEqual(new Set(['cardea.service', 'cardea-update.timer']));
     const touched = ran(local).filter((line) => /systemctl --user (disable|stop) /.test(line));

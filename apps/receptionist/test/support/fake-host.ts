@@ -73,7 +73,9 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
         const stem = (unit ?? '').replace(/\.(service|timer)$/, '');
         const file = (unit ?? '').endsWith('.timer')
           ? [`systemd/user/${unit}`].find((path) => host.files.has(path))
-          : [`systemd/user/${stem}.service`, `containers/systemd/${stem}.container`].find((path) => host.files.has(path));
+          : [`systemd/user/${stem}.service`, `containers/systemd/${stem}.container`].find((path) =>
+              host.files.has(path),
+            );
         switch (verb) {
           case 'show-environment':
           case 'daemon-reload':
@@ -124,7 +126,8 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
         }
         if (script.includes('rm -f "$f"')) {
           host.files.delete(rest[0] ?? '');
-          if (script.includes('${f%.timer}.service')) host.files.delete((rest[0] ?? '').replace(/\.timer$/, '.service'));
+          if (script.includes('${f%.timer}.service'))
+            host.files.delete((rest[0] ?? '').replace(/\.timer$/, '.service'));
           return ok();
         }
         if (script.includes('node_version=')) {
