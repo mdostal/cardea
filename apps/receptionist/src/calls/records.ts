@@ -12,6 +12,7 @@ import type { FindingUse } from '../meetings/findings.js';
 import type { StoredScreenNote } from '../screen/notes.js';
 import type { CallScore } from './judge.js';
 import type { JudgeArea } from './judge-facts.js';
+import type { MissedKind } from './missed.js';
 import type { UsagePage, UsageQuery } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
@@ -63,6 +64,8 @@ export interface StoredCall {
   numberCheck?: NumberCheck | null;
   /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
   listedName?: string | null;
+  /** The kind of missed call it was (PANT-3654): a phone caller who got nobody and left no word; null otherwise. */
+  missed?: MissedKind | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
   callerName?: string | null;
   /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */

@@ -10,7 +10,8 @@
 // writes the call, its message and the session's journal (`journal.drain`) in the call's one
 // end-of-call transaction, with its usage facts (`call_usage`). `finish` still waits for the write, and a failed write still fails it.
 import type { RecordingControl } from '@cardea/conversation';
-import { type CallFacts, type InCallTransaction, recordCall } from '../calls/sqlite-store.js';
+import { missedKindOf } from '../calls/missed.js';
+import { type CallFacts, type InCallTransaction, markMissed, recordCall } from '../calls/sqlite-store.js';
 import { usageOf, writeUsage } from '../calls/usage.js';
 import type {
   CallOutcome,
@@ -106,6 +107,10 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     await events.writeAll(tx, callId, kept?.events ?? [], kept?.stoppedBefore);
     // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
     await writeUsage(tx, callId, usageOf(kept?.events ?? []));
+    // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
+    const ended = kept?.events.find((e) => e.type === 'session.ended');
+    const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
+    if (missed !== undefined) await markMissed(tx, callId, missed);
   };
 
   const persist = async (sessionId: string) => {

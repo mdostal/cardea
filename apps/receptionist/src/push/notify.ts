@@ -19,6 +19,7 @@
 // the item selected, and that screen reads the rest with the session's own token. A push is never
 // awaited by a conversation; a failure is logged without any text, and a subscription the push service
 // says is gone is deleted.
+import { missedKindOf } from '../calls/missed.js';
 import type { PushKind, PushPort } from '../contracts/push.js';
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
@@ -54,10 +55,7 @@ export interface PushNotifier {
 
 /** Whether a finished conversation is a phone caller who got nobody and left no word (PANT-3654). */
 export function missedCall(event: Extract<ConversationEvent, { type: 'session.ended' }>): boolean {
-  if (!event.channel.id.startsWith('channel.phone-')) return false;
-  const { outcome, reached, why, turns } = event.data;
-  if (outcome === 'forwarded') return reached === 'no';
-  return outcome === 'ended' && why === 'caller_hung_up' && turns === 0;
+  return missedKindOf(event) !== undefined;
 }
 
 export function createPushNotifier(deps: PushNotifierDeps): PushNotifier {

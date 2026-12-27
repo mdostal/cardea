@@ -28,6 +28,7 @@ import type { ReceptionistStore, ReceptionistStores } from '../store/receptionis
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallScore } from './judge.js';
+import type { MissedKind } from './missed.js';
 import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
@@ -314,6 +315,67 @@ export async function recordCall(
   });
 }
 
+/** A missed call no conversation ran for (PANT-3654): the line answered busy, or the phone company lists it unseen. */
+export interface MissedCallWrite {
+  /** Cardea's id of the call: the carrier's call id for a busy answer, a new id for an unseen call. */
+  callId: string;
+  contactId: string;
+  kind: 'busy' | 'unseen';
+  /** When the call came in and when it ended, as ISO times; the same when only one is known. */
+  startedAt: string;
+  endedAt: string;
+  channelId: string;
+  /** The phone company's id of an unseen call: a second write of the same one stores nothing. */
+  carrierCallId?: string;
+}
+
+/**
+ * Writes a missed call no conversation ran for, once: an `ended` call with why `missed`, no turns, nothing
+ * recorded, and its kind in `missed`. Returns false when the phone company's id of it was already stored.
+ */
+export async function recordMissedCall(store: ReceptionistStore, call: MissedCallWrite): Promise<boolean> {
+  const outcome: CallOutcome = { kind: 'ended', why: 'missed' };
+  return store.transaction(async (tx) => {
+    if (call.carrierCallId !== undefined) {
+      const seen = await tx.get<{ id: string }>('select id from calls where carrier_call_id = ?', [call.carrierCallId]);
+      if (seen !== undefined) return false;
+    }
+    if ((await tx.get<{ id: string }>('select id from calls where id = ?', [call.callId])) !== undefined) return false;
+    await tx.run(
+      `insert into calls (id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
+         outcome_kind, outcome_json, counters_json, recording_state, missed, carrier_call_id)
+         values (?, ?, ?, ?, ?, 'none', 'none', 'none', ?, ?, '{}', 'off', ?, ?)`,
+      [
+        call.callId,
+        call.contactId,
+        call.startedAt,
+        call.endedAt,
+        call.channelId,
+        outcome.kind,
+        JSON.stringify(outcome),
+        call.kind,
+        call.carrierCallId ?? null,
+      ],
+    );
+    await writeAudit(tx, {
+      kind: 'call_recorded',
+      actor: 'system',
+      receptionistId: store.receptionistId,
+      at: call.endedAt,
+      subjectId: call.callId,
+      outcomeKind: outcome.kind,
+      runtimeId: 'none',
+      modelId: 'none',
+    });
+    return true;
+  });
+}
+
+/** Marks a stored call as missed (PANT-3654), inside the transaction that wrote it. */
+export async function markMissed(tx: Store, callId: string, kind: MissedKind): Promise<void> {
+  await tx.run('update calls set missed = ? where id = ?', [kind, callId]);
+}
+
 /**
  * The `OutcomeSink` for a receptionist's file: `record` is the one write per call. `facts` hands
  * over what the host gathered in memory for the session; `now` stamps `endedAt`;
@@ -382,6 +444,7 @@ interface CallRow {
   caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
   number_check: NumberCheck | null;
   listed_name: string | null;
+  missed: MissedKind | null;
   message_id: string | null;
   message_summary: string | null;
   caller_name: string | null;
@@ -412,7 +475,7 @@ const MESSAGE_COLUMNS =
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
-  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name,
+  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name, c.missed,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
   (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
   coalesce(
@@ -461,6 +524,7 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   callerAssurance: row.caller_assurance,
   numberCheck: row.number_check ?? null,
   listedName: row.listed_name ?? null,
+  missed: row.missed ?? null,
   callerName: row.caller_name,
   messageSummary: row.message_summary,
 });

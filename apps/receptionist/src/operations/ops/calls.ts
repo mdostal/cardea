@@ -4,6 +4,7 @@
 // them as marked untrusted data when it does.
 import { z } from 'zod';
 import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
+import { MISSED_KINDS } from '../../calls/missed.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
 import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
@@ -54,6 +55,12 @@ const callFields = {
    * spoofed) or `unchecked`; null off the phone or for a call written before this was kept.
    */
   number_check: z.enum(NUMBER_CHECKS).nullable(),
+  /**
+   * A phone caller who got nobody and left no word (PANT-3654): `forward_failed` (put through, not taken, no
+   * message), `silent` (hung up before a word), `busy` (the line answered busy) or `unseen` (the phone company
+   * lists a call Cardea never saw). Null for every other call.
+   */
+  missed: z.enum(MISSED_KINDS).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -73,6 +80,7 @@ function base(call: StoredCall) {
     leave_reason: call.leaveReason,
     vouched_by: vouchedByOf(call),
     number_check: call.numberCheck ?? null,
+    missed: call.missed ?? null,
   };
 }
 
