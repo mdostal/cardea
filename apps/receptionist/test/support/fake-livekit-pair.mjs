@@ -4,8 +4,9 @@
 // worker holds its health port when `CARDEA_VOICE_WORKER_PORT` names one, joins the link as one job in each
 // of the comma-separated <rooms> (after `CARDEA_FAKE_JOIN_DELAY_MS`, when the wrapper sets it), sends one
 // caller turn in each and appends every message it gets, with its room, to the events file.
-import { appendFileSync } from 'node:fs';
+
 import { createSocket } from 'node:dgram';
+import { appendFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect, createServer as createTcpServer } from 'node:net';
 
@@ -49,8 +50,11 @@ if (role === 'server') {
     });
     socket.on('error', () => {});
   };
-  setTimeout(() => {
-    for (const one of room.split(',')) join(one);
-  }, Number(process.env.CARDEA_FAKE_JOIN_DELAY_MS ?? 0));
+  setTimeout(
+    () => {
+      for (const one of room.split(',')) join(one);
+    },
+    Number(process.env.CARDEA_FAKE_JOIN_DELAY_MS ?? 0),
+  );
   setInterval(() => {}, 1000);
 }

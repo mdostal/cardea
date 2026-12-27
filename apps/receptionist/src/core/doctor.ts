@@ -21,7 +21,6 @@ import {
   type SecretBackend,
 } from '@cardea/conversation';
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
-import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import {
   checkResticRepository,
   findResticBinary,
@@ -30,6 +29,7 @@ import {
   STORAGE_RESTIC_ID,
   storageRestic,
 } from '../adapters/storage/restic.js';
+import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';

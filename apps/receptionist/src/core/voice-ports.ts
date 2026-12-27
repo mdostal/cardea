@@ -68,7 +68,11 @@ export function resolveVoicePorts(env: Env): VoicePorts {
 }
 
 /** Receptionist `index`'s ports (0 for the first one started), from the blocks and the default signal port. */
-export function receptionistVoicePorts(ports: VoicePorts, index: number, defaultSignal: number): ReceptionistVoicePorts {
+export function receptionistVoicePorts(
+  ports: VoicePorts,
+  index: number,
+  defaultSignal: number,
+): ReceptionistVoicePorts {
   const offset = VOICE_PORTS_PER_RECEPTIONIST * index;
   const signal = (ports.basePort ?? defaultSignal) + offset;
   const link = ports.linkPort === undefined ? undefined : ports.linkPort + offset;
