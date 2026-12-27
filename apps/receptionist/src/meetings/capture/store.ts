@@ -77,6 +77,8 @@ export interface MeetingCaptureStore {
   /** Whether an objection or a removal was recorded on this meeting: room audio stays off on it. */
   objected(meetingId: string): Promise<CaptureStopReason | undefined>;
   segments(meetingId: string, page: { limit: number }): Promise<StoredSegment[]>;
+  /** Every segment of one capture, in the order heard (PANT-3660). */
+  captureSegments(captureId: string): Promise<StoredSegment[]>;
   segmentCount(meetingId: string): Promise<number>;
 }
 
@@ -176,6 +178,14 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
         [meetingId, limit],
       );
       return rows.reverse().map((row) => ({ ...row, seq: Number(row.seq) }));
+    },
+    async captureSegments(captureId) {
+      const rows = await db.all<StoredSegment>(
+        `select seq, track, speaker, name, at, text from meeting_capture_segments
+           where capture_id = ? order by seq, rowid`,
+        [captureId],
+      );
+      return rows.map((row) => ({ ...row, seq: Number(row.seq) }));
     },
     async segmentCount(meetingId) {
       const row = await db.get<{ n: number }>(
