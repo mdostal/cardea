@@ -50,6 +50,29 @@ apps/operator-ui/
 so two runs give the same bytes; `test/tokens.test.ts` fails when the checked-in file is stale. The
 generated file is excluded from Biome so formatting never changes it. Styles use `var(--...)` only.
 
+## Motion
+
+Motion is in `src/styles/motion.css`, inside `@media (prefers-reduced-motion: no-preference)`; a person who asked
+for less motion sees none of it. What needs a script (when to start, how long to wait) is in `src/app/motion.ts`,
+and it asks `wantsMotion()` first: with less motion asked, or a browser that cannot say, nothing waits for an
+animation and nothing is marked to move. `test/app/motion.test.tsx` covers the moments below (PANT-3618).
+
+- **Loading lines** wait 150 ms (`HOLD_BACK_MS`), so an answer within that draws none. The status text for a
+  screen reader is there at once. Calls, people and conversations load as rows: a round mark and two lines.
+- **A decided approval** stays for four seconds so "Approved" can be read. Once the pointer is still, it folds
+  shut in 240 ms (`CLOSE_MS`) and the rows below move up into its place. Meanwhile the leaving row is inert and
+  its list takes no press, so a finger can't land on the row moving up under it. With less motion asked it
+  simply goes.
+- **"Nothing waits for you"** on Home arrives after the last decision instead of just being there.
+- **Setup** (the first five minutes) slides in from the right going forward and from the left going back. The
+  step just finished gets its check.
+- **A sheet** (a confirmation, More) goes back down the way it came up before it closes, and its backdrop fades.
+  It takes no second press on the way back and answers once. If the end of the animation is never reported, it
+  closes after 400 ms anyway.
+- **"New lines"** in a live transcript fades in, and pressing it glides the log down. Part links ("On this page")
+  glide to their part.
+- **A count in the menu** pops when it goes up. It does not pop when it goes down or when the app first loads.
+
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
