@@ -66,7 +66,7 @@ Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with 
 | Conversations | Conversations, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
-| Assistants | Assistants, Characters, Compare assistants, Interviews |
+| Assistants | Assistants, Faces, Compare assistants, Interviews |
 | Settings | Settings |
 
 An entry with more than one screen shows them as tabs under the top bar (`nav` named "<entry> screens"). Every
@@ -76,6 +76,21 @@ what waits for you with the action in place (booking requests, approvals, held r
 meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries the approvals and bookings
 counts; Conversations carries the unread messages.
+
+### One word for each thing (PANT-3613)
+
+Every screen uses three words the same way. A **receptionist** is the desk: its numbers, rules and knowledge. An
+**assistant** is who answers there: a name, a voice, a manner and a face. A **role** is what the assistant does
+there. On screen a part of an assistant is its **manner** and its **face**, never its "persona" or "character";
+operation names, stored fields, paths and commands keep their names (`character.*`, `persona`, `/characters`,
+`cardea character`), as D108 decided. The Faces screen is the one at `/characters`; Customize shows Voice, Manner and
+Face. The first time the Assistants page opens, one sentence says what the three words mean; **Got it** puts it away
+in that browser (`cardea.ui.three-words` in local storage). The setup helper is Cardea, never an assistant: its
+lines in the setup chat are labelled "Cardea", and its fixed rules give it that name. An approval the service writes
+uses the same words and names a receptionist, assistant or face by the name people know, never by a slug or an id; a
+face is named by who wears it, because a face's own name comes from outside and stays out of approval sentences.
+`test/words/screen-words.test.ts` reads the text of every screen in `src` and fails on "persona" or "character"
+naming a part of an assistant; a path, a lookup key and a count of letters ("500 characters at most") are left out.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
@@ -228,7 +243,7 @@ then decides it in the browser, or at a terminal with `cardea approve <id>`. Wha
   **Ask again** (`ask_again` on the same route), which makes a new request that still needs approving.
 - When what a change would touch was changed since it was asked, `ApproveHere` shows both values and asks the
   person to confirm they saw them before Approve applies it.
-- Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a character's images, the
+- Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a face's images, the
   contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
   **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
   shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
@@ -725,7 +740,7 @@ as a call when it ends. It needs no phone number and no public address.
   browser session. The operator token, API tokens and MCP cannot start one, and the token is in no log line
   or answer. Audio is 16 kHz mono PCM16 both ways; the route plays the microphone into a new `talk-` room
   of the running voice pair, where the voice worker answers and is interrupted by speaking over it. The
-  transcript and the character follow the session's event stream as in a typed conversation. End ends it.
+  transcript and the face follow the session's event stream as in a typed conversation. End ends it.
 - **Voice on the Google key** (PANT-3420): when no local voice pair runs and the receptionist has a Google key
   (one for listening, or its Google model's), the same route talks through `core/talk-google.ts`: Google writes
   down what is said, the receptionist answers on the text path of a phone line (its approved model, rules, guard
@@ -776,17 +791,17 @@ service with a fake voice runtime: click, speak, hear, interrupt, end.
 intake model, fake Google listener and voice) to Create, Approve and "Call <name>" on the new assistant's card, with a
 fake microphone and nothing typed after sign-in.
 
-## The character's live face
+## The live face
 
-A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn moving by
-`src/live/LiveFace.tsx` inside the character panel: large on Talk beside the transcript, in the live view, and on
+A face with a 3D model (`models` in [character-format.md](character-format.md)) is drawn moving by
+`src/live/LiveFace.tsx` inside the face panel: large on Talk beside the transcript, in the live view, and on
 its own page with one button per state. The model comes from `GET /api/v1/characters/:ref/model` on the operator
 listener, behind the session, as one self-contained GLB within 50 MiB; the page fetches nothing the file names.
 `three` and `@pixiv/three-vrm` load only then, as a chunk of their own (`face-scene-*.js`) that the service
 worker does not precache.
 
 The face is moved by the meeting camera's own driver (`apps/receptionist/src/character/live-face/`), so a
-character looks the same in the app and in a meeting. The expression follows `character.state`. On Talk by voice
+face looks the same in the app and in a meeting. The expression follows `character.state`. On Talk by voice
 the mouth takes its shapes from the audio playing, so it shuts when an interruption stops the audio.
 
 - No model: the still picture, unchanged. The still is also shown until the first frame is drawn.
@@ -802,7 +817,7 @@ counts the red mouth's pixels every 10 ms and checks it is shut 150 ms after an 
 
 ### The 2D face from layers
 
-A character with layered 2D art (`layers` in [character-format.md](character-format.md)) whose assistant chose
+A face with layered 2D art (`layers` in [character-format.md](character-format.md)) whose assistant chose
 `2d`, or whose 3D face cannot be drawn, is drawn moving by `src/live/LayeredFace.tsx` (PANT-3430). The same
 driver picks the layers through `layeredFace` (`apps/receptionist/src/character/live-face/layered.ts`), so one
 pose moves the 3D face and the 2D one with the same control names:
@@ -810,11 +825,11 @@ pose moves the 3D face and the 2D one with the same control names:
 - Eyes: `closed` in a blink, `wide` when listening hard or surprised, `squint` in a broad smile, else `open`.
 - Brows: `furrowed` when thinking, `raised` when pleased, sorry or unsure, else `neutral`.
 - Mouth: the loudest vowel in the voice (aa `D`, ee `B`, ih `C`, oh `E`, ou `F`), else `X`. A variant the
-  character lacks falls back to the nearest it has.
+  face lacks falls back to the nearest it has.
 - The head turns, nods and tilts a little, and the eyes shift with the gaze.
 - Reduced motion: the expression and the mouth only.
 
-`test/live/layered-face.test.tsx` builds a test character and checks a full blink, the five mouths, the mouth
+`test/live/layered-face.test.tsx` builds a test face and checks a full blink, the five mouths, the mouth
 shut within 150 ms of an interruption, a different look for each state, and reduced motion.
 
 ## Development against a running listener
