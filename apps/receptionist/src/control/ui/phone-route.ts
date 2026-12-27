@@ -8,6 +8,7 @@
 // - a restart waits while a call is live;
 // - a receptionist may have several numbers (PANT-3521): one it has, or the account owns, is used and never bought
 //   again, and each number is a purchase of its own;
+// - the registered-name lookup of a number (PANT-3641) bills each call, so the page says so before it is turned on;
 // - a number moves only between receptionists this session reaches, and never while its receptionist is on a call;
 // - an inside role answers the team only and gets no phone line (PANT-3339);
 // - a key goes to the secret store and is in no answer, log line or audit row.
@@ -20,7 +21,7 @@ import type { HomePath } from '../../home/resolve.js';
 import { runningService } from '../../home/run-file.js';
 import { slugField } from '../../operations/ops/fields.js';
 import { moreField } from '../../operations/ops/numbers.js';
-import { changeNumber } from '../../operations/ops/phone-lines.js';
+import { changeNameLookup, changeNumber } from '../../operations/ops/phone-lines.js';
 import { OperationError } from '../../operations/registry.js';
 import type { ChangeBy, OperationServices, PhoneLineServices } from '../../operations/types.js';
 import { byNumber, importLines, LINE_LABEL_MAX, lines } from '../../phone/lines.js';
@@ -120,6 +121,8 @@ const body = z.union([
   z.strictObject({ receptionist: slugField, number: e164, let_go: z.literal(true) }),
   // Gives the phone company the address for this number again. Buys nothing.
   z.strictObject({ receptionist: slugField, number: e164, connect: z.literal(true) }),
+  // The phone company's registered-name lookup for this number, on or off (PANT-3641). It bills each call while on.
+  z.strictObject({ receptionist: slugField, number: e164, name_lookup: z.boolean() }),
   z.strictObject({ receptionist: slugField, restart: z.literal(true) }),
 ]);
 
@@ -423,6 +426,10 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           const line = await byNumber(home, ask.number);
           if (!line?.target || !reaches(line.target) || !reaches(line.account)) return apiError(reply, 'forbidden');
           return { number: ask.number, connected: await phone.point(home, ask.number) };
+        }
+        if ('name_lookup' in ask) {
+          await changeNameLookup({ home, services }, ask.number, reaches, ask.name_lookup);
+          return { number: ask.number, name_lookup: ask.name_lookup };
         }
         const next = 'answer' in ask ? ask.answer : undefined;
         await changeNumber(

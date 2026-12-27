@@ -220,6 +220,29 @@ export const releaseLine: Operation<typeof releaseInput, typeof releaseOutput> =
   },
 };
 
+/**
+ * Turns the phone company's registered-name lookup for one number on or off (PANT-3641): the company first, then
+ * the stored flag. Turning it on is for US numbers only; turning it off is never refused. Used by
+ * `numbers.name_lookup` and the signed-in Phone numbers page.
+ */
+export async function changeNameLookup(
+  ctx: Pick<OperationContext, 'home' | 'services'>,
+  number: string,
+  can: (slug: string) => boolean,
+  on: boolean,
+): Promise<void> {
+  const line = (await phoneNumbersOf(ctx.home, can)).find((one) => one.number === number);
+  if (line === undefined) throw new OperationError('That number is not here; see cardea numbers list.');
+  if (on && !number.startsWith('+1')) {
+    throw new OperationError('The phone company looks up registered names for US numbers only. Nothing was changed.');
+  }
+  const lookup = ctx.services.phoneNumbers?.nameLookup;
+  if (lookup === undefined) {
+    throw new OperationError('This build has no phone path wired; run it from the cardea command on the machine.');
+  }
+  await carrier(() => lookup(ctx.home, number, on));
+}
+
 /** What the registered-name lookup costs: said wherever it can be turned on (PANT-3641). */
 export const NAME_LOOKUP_BILLED =
   'The phone company bills each call while this is on, whether or not it finds a name. US numbers only.';
@@ -257,22 +280,7 @@ export const nameLookupLine: Operation<typeof nameLookupInput, typeof nameLookup
   },
   async handler(ctx, { number, state }) {
     const on = state === 'on';
-    await agreed(ctx, async () => {
-      await importLines(ctx.home);
-      const line = (await phoneNumbersOf(ctx.home, (slug) => mayReach(ctx, slug))).find((one) => one.number === number);
-      if (line === undefined) throw new OperationError('That number is not here; see cardea numbers list.');
-      // The lookup is for US numbers; turning it off is never refused.
-      if (on && !number.startsWith('+1')) {
-        throw new OperationError(
-          'The phone company looks up registered names for US numbers only. Nothing was changed.',
-        );
-      }
-      const lookup = ctx.services.phoneNumbers?.nameLookup;
-      if (lookup === undefined) {
-        throw new OperationError('This build has no phone path wired; run it from the cardea command on the machine.');
-      }
-      await carrier(() => lookup(ctx.home, number, on));
-    });
+    await agreed(ctx, () => changeNameLookup(ctx, number, (slug) => mayReach(ctx, slug), on));
     return {
       number,
       name_lookup: on,

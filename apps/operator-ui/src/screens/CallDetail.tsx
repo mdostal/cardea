@@ -246,6 +246,8 @@ export function CallDetail({ id }: { id: string }) {
   // The name from the call itself, else from the message it left (an older service).
   const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
+  // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
+  const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
 
@@ -275,6 +277,11 @@ export function CallDetail({ id }: { id: string }) {
             source="party"
             truncated={caller.number.truncated}
           />
+        </section>
+      ) : null}
+      {listed?.text ? (
+        <section className="call-caller" aria-label="Listed as" data-listed-as="true">
+          <UntrustedText inline label="Listed as" text={listed.text} source="carrier" truncated={listed.truncated} />
         </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>

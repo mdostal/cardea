@@ -22,6 +22,11 @@ export const NUMBERS_PATH = '/numbers';
 export const NUMBERS_TITLE = 'Phone numbers';
 export const GET_A_NUMBER = 'Get a number';
 export const STILL_CHARGED = 'The phone company keeps charging for it until you cancel the number there.';
+/** The registered-name lookup (CNAM, PANT-3641): what it costs, said beside the switch and before it is turned on. */
+export const NAME_LOOKUP_BILLED =
+  'The phone company bills each call while this is on, whether or not it finds a name. US numbers only.';
+export const NAME_LOOKUP_SHOWN =
+  'The name shows as "listed as" on the call. Anyone can register any name, so it is not proof of who is calling. It unlocks nothing and the receptionist never says it.';
 
 type Entry = PhoneEntry & { label: string };
 
@@ -217,7 +222,7 @@ function CopyNumber({ number }: { number: string }) {
 
 function NumberCard({ entry, install, changed }: { entry: Entry; install: Install; changed(): Promise<void> }) {
   const { person } = useServices();
-  const [open, setOpen] = useState<'edit' | 'go' | null>(null);
+  const [open, setOpen] = useState<'edit' | 'go' | 'names' | null>(null);
   const { busy, problem, run } = useStep();
   const id = useId();
   const others = entry.allowed.filter((one) => one !== entry.assistant);
@@ -231,6 +236,10 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
   const number = readable(entry.number);
   const answers = install.answers.get(entry.receptionist) ?? null;
   const off = entry.state === 'live' && answers?.on === false;
+  // Plivo and Twilio look up registered names, for US numbers; one that is on can always be turned off.
+  const names =
+    entry.name_lookup ||
+    ((entry.company === 'numbers.plivo' || entry.company === 'numbers.twilio') && entry.number.startsWith('+1'));
   return (
     <li className="card number-card" aria-labelledby={`${id}-number`}>
       <div className="card-h">
@@ -258,6 +267,15 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
           <dt>Last call</dt>
           <dd>{entry.last_call_at === null ? 'None yet' : when(entry.last_call_at)}</dd>
         </div>
+        {names ? (
+          <div data-name-lookup={entry.name_lookup ? 'on' : 'off'}>
+            <dt>Caller's registered name</dt>
+            <dd>
+              {entry.name_lookup ? 'Looked up' : 'Off'}
+              <span className="small muted"> {NAME_LOOKUP_BILLED}</span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
       {off ? (
         <NotAnswering slug={entry.receptionist} facts={answers.facts} changed={() => void changed()} />
@@ -285,6 +303,22 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
             await changed();
           }}
         />
+      ) : open === 'names' ? (
+        <section className="phone-buy" aria-label={`Look up callers' registered names: ${number}`}>
+          <h3>Look up the registered name of each caller to {number}?</h3>
+          <p>{`${NAME_LOOKUP_BILLED} ${NAME_LOOKUP_SHOWN}`}</p>
+          <div className="actions">
+            <Button
+              disabled={busy}
+              onClick={() => act(() => person.lookUpNames(entry.receptionist, entry.number, true))}
+            >
+              {busy ? 'Turning it on...' : 'Turn it on'}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setOpen(null)}>
+              Leave it off
+            </Button>
+          </div>
+        </section>
       ) : open === 'go' ? (
         <section className="phone-buy" aria-label={`Let ${number} go`}>
           <h3>Let {number} go?</h3>
@@ -331,6 +365,25 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
             >
               Change who answers
             </Button>
+            {names && entry.name_lookup ? (
+              <Button
+                variant="quiet"
+                disabled={busy}
+                aria-label={`Stop looking up names: ${number}`}
+                onClick={() => act(() => person.lookUpNames(entry.receptionist, entry.number, false))}
+              >
+                Stop looking up names
+              </Button>
+            ) : names ? (
+              <Button
+                variant="quiet"
+                disabled={busy}
+                aria-label={`Look up callers' names: ${number}`}
+                onClick={() => setOpen('names')}
+              >
+                Look up callers' names
+              </Button>
+            ) : null}
             <Button variant="quiet" disabled={busy} aria-label={`Let it go: ${number}`} onClick={() => setOpen('go')}>
               Let it go
             </Button>

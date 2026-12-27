@@ -138,6 +138,7 @@ export function fakePerson(): PersonClient {
     buyPhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
     answerPhoneNumber: async () => {},
     letPhoneNumberGo: async () => {},
+    lookUpNames: async () => {},
     reconnectPhoneNumber: async () => {},
     restart: async () => true,
   };

@@ -249,6 +249,8 @@ export interface CallSummary {
   vouched_by: 'terminal' | 'channel' | null;
   /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
   number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
+  listed_as?: string | null;
 }
 
 /**
@@ -1384,6 +1386,8 @@ export interface PhoneEntry {
   state: 'live' | 'needs_start' | 'problem';
   problem: string | null;
   last_call_at: string | null;
+  /** Whether the phone company looks up each caller's registered name (CNAM, PANT-3641). Off unless turned on. */
+  name_lookup: boolean;
 }
 
 export interface Operations {

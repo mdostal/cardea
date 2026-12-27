@@ -470,6 +470,7 @@ export function createDemoPerson(): PersonClient {
     phoneNumbers: refuse,
     answerPhoneNumber: refuse,
     letPhoneNumberGo: refuse,
+    lookUpNames: refuse,
     reconnectPhoneNumber: refuse,
     takePhoneNumber: refuse,
     buyPhoneNumber: refuse,
