@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
 import {
+  type CarrierCall,
   type NumberFilters,
   type NumberNeed,
   type NumberOffer,
@@ -73,6 +74,26 @@ function offerOf(r: z.infer<typeof row>): NumberOffer {
   };
 }
 
+const DAY_MS = 86400000;
+const callPage = z.object({
+  meta: z.object({ next: z.string().nullish() }).nullish(),
+  objects: z.array(
+    z.object({
+      call_uuid: z.string().min(1).max(64),
+      from_number: z.string().nullish(),
+      answer_time: z.string().nullish(),
+      initiation_time: z.string().nullish(),
+      end_time: z.string().nullish(),
+    }),
+  ),
+});
+/** A Plivo time, `2026-01-02 03:04:05+05:30`; one without an offset is read as UTC. */
+function plivoTime(value: string | null | undefined): number | undefined {
+  if (!value) return undefined;
+  const iso = value.trim().replace(' ', 'T');
+  const at = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(at) ? undefined : at;
+}
 export type PlivoNumbers = NumbersAdapter & {
   dial(from: string, to: string, answer: string): Promise<string>;
 };
@@ -231,10 +252,14 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
           .update(numberId + new URL(b.voiceUrl).pathname)
           .digest('hex')
           .slice(0, 24);
+      if (b.fallbackUrl !== undefined && !b.fallbackUrl.startsWith('https://'))
+        throw new NumbersError('invalid', 'The address for when Cardea cannot be reached must start with https://.');
       const settings = {
         answer_url: b.voiceUrl,
         answer_method: 'POST',
         ...(b.statusUrl ? { hangup_url: b.statusUrl, hangup_method: 'POST' } : {}),
+        // Plivo asks this address when the answer address fails (PANT-3654).
+        ...(b.fallbackUrl ? { fallback_answer_url: b.fallbackUrl, fallback_method: 'POST' } : {}),
       };
       if (app) {
         const appPath = `Application/${app}/`;
@@ -250,6 +275,38 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
         ...settings,
       });
       await request(path, z.unknown(), { app_id: created.app_id });
+    },
+    // Retrieve all calls (GET Call/) lists ended calls, 20 a page, at most 30 days back (PANT-3654). Its docs give the
+    // `end_time` filter as `YYYY-MM-DD HH:MM[:ss]` without a time zone, so the filter reaches a day further back and
+    // each call's own time, which carries its offset, decides. Unanswered: no answer time.
+    async incomingSince(numberId, sinceMs) {
+      if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
+      const floor = new Date(Math.max(sinceMs - DAY_MS, Date.now() - 29 * DAY_MS));
+      const after = floor.toISOString().slice(0, 19).replace('T', ' ');
+      const found: CarrierCall[] = [];
+      for (let offset = 0; offset < 2000; offset += 20) {
+        const params = new URLSearchParams({
+          call_direction: 'inbound',
+          to_number: numberId,
+          end_time__gte: after,
+          limit: '20',
+          offset: String(offset),
+        });
+        const result = await request(`Call/?${params}`, callPage);
+        for (const call of result.objects) {
+          const ended = plivoTime(call.end_time);
+          if (call.answer_time || ended === undefined || ended < sinceMs) continue;
+          const started = plivoTime(call.initiation_time) ?? ended;
+          found.push({
+            carrierCallId: call.call_uuid,
+            from: call.from_number ? `+${call.from_number.replace(/^\+/, '')}` : undefined,
+            startedAt: new Date(started).toISOString(),
+            endedAt: new Date(ended).toISOString(),
+          });
+        }
+        if (!result.meta?.next) return found;
+      }
+      return found;
     },
     // Update an Account Phone Number takes `cnam_lookup` (`enabled` or `disabled`, US numbers only); the voice
     // callbacks of the number then carry `cnam_lookup_result` (PANT-3641).

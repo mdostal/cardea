@@ -347,6 +347,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0030_receptionist_names.sql',
       '0031_phone_lines.sql',
       '0032_name_lookup.sql',
+      '0033_missed_calls.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);

@@ -90,6 +90,15 @@ export const NUMBERS_SEARCH_CAP = 20;
  * - `bind` points the number's voice webhook (POST) and optional status callback at Cardea; binding
  *   the same URLs again changes nothing.
  */
+/** One call as the phone company lists it (PANT-3654). `from` is the caller's number, kept out of every record. */
+export interface CarrierCall {
+  carrierCallId: string;
+  from: string | undefined;
+  /** ISO 8601. */
+  startedAt: string;
+  endedAt: string;
+}
+
 export interface NumbersAdapter {
   readonly channelId?: string;
   /** The carrier publishes no number prices; they are quoted on request (Bandwidth, PANT-3026). */
@@ -99,7 +108,16 @@ export interface NumbersAdapter {
   search(q: NumberQuery): Promise<NumberPage>;
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;
   list(): Promise<OwnedNumber[]>;
-  bind(numberId: string, b: { voiceUrl: string; statusUrl?: string }): Promise<void>;
+  /**
+   * Points the number's calls at `voiceUrl`. `fallbackUrl` is an https address of the operator's own that the phone
+   * company uses when `voiceUrl` cannot be reached (PANT-3654); a carrier that takes none ignores it.
+   */
+  bind(numberId: string, b: { voiceUrl: string; statusUrl?: string; fallbackUrl?: string }): Promise<void>;
+  /**
+   * The incoming calls to the number that ended at `sinceMs` or later and were never answered, as the phone company
+   * lists them (PANT-3654): a call Cardea could not be reached for is one. Absent when the carrier gives no list.
+   */
+  incomingSince?(numberId: string, sinceMs: number): Promise<CarrierCall[]>;
   /**
    * Turns the carrier's lookup of the registered caller name (CNAM, PANT-3641) on or off for one number. The carrier
    * bills every inbound call while it is on, whether or not a name is found, and looks up US numbers only. Absent
