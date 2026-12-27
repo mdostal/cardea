@@ -446,3 +446,6 @@ tickets:
   PANT-3651:
     kind: plan
     why: "The plan for two assistants screening real calls; its stories carry their own tickets and proofs."
+  PANT-3689:
+    kind: fix
+    why: "Finishing a Plivo line copies the Google key browser setup saved for the whole install, not only one receptionist's own; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts, which failed the same way as the real install before the fix."
