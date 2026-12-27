@@ -192,7 +192,14 @@ it.each(['Call 555', 'I wondered if'])('Google listening releases %s after a bou
 });
 
 /** A Google that writes down one line, with what the test sends in between. */
-async function heardBy(run: (say: (text: string) => void, voice: (type: string) => void, push: (ms: number, loud: boolean) => void, final: ReturnType<typeof vi.fn>) => Promise<void>) {
+async function heardBy(
+  run: (
+    say: (text: string) => void,
+    voice: (type: string) => void,
+    push: (ms: number, loud: boolean) => void,
+    final: ReturnType<typeof vi.fn>,
+  ) => Promise<void>,
+) {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   const address = server.address();

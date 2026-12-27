@@ -39,7 +39,9 @@ export function progressNotice(
   // Named apart, or it reads as a gap to fill and a private caller is asked for a company (PANT-3628).
   const company = open.filter((q) => !q.required && answerKind(q) === 'company').map((q) => q.id);
   const left = open.map((q) => q.id).filter((id) => !company.includes(id));
-  const optional = company.map((id) => ` ${id} is optional: ask it only when the caller speaks for a company.`).join('');
+  const optional = company
+    .map((id) => ` ${id} is optional: ask it only when the caller speaks for a company.`)
+    .join('');
   const answeredLine = `Screening questions already answered, do not ask them again: ${done.join(', ') || '(none)'}.`;
   if (weighing) {
     // Nothing is passed on and nothing is closed while their point is being thought about (PANT-3537).

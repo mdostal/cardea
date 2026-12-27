@@ -83,7 +83,10 @@ describe('PANT-3628 answers that suit a shop', () => {
         await migrate(store, MIGRATIONS);
         await store.run("delete from schema_migrations where version = '0070'");
         await store.run('insert into settings (singleton, document, updated_at) values (1, ?, ?)', [
-          JSON.stringify({ ...document, response_rules: { ...document.response_rules, screening: { version: 1, questions } } }),
+          JSON.stringify({
+            ...document,
+            response_rules: { ...document.response_rules, screening: { version: 1, questions } },
+          }),
           '2026-01-01T00:00:00.000Z',
         ]);
         expect((await migrate(store, MIGRATIONS)).applied).toEqual(['0070_company_question_optional.sql']);

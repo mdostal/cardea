@@ -106,7 +106,9 @@ export function googleListening(
             // A local name can pull a similar caller name toward our own company (PANT-3522), so a call has none. A
             // setup interview is about those names, and is given them.
             inputAudioTranscription: { customVocabulary: [...names] },
-            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: Math.min(pauseMs, GOOGLE_PAUSE_MS) } },
+            realtimeInputConfig: {
+              automaticActivityDetection: { silenceDurationMs: Math.min(pauseMs, GOOGLE_PAUSE_MS) },
+            },
           },
         }),
       );
