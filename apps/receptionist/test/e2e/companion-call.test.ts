@@ -237,8 +237,7 @@ function outward(run: Awaited<ReturnType<typeof rehearse>>): string {
 }
 
 /** A whole quoted id, fingerprint or time holds no words, and its digits can match a part of the canary by chance. */
-const OPAQUE =
-  /"(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|c[0-9a-z]{13}|\d{4}-\d\d-\d\dT[\d:.]+Z)"/g;
+const OPAQUE = /"(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|c[0-9a-z]{13}|\d{4}-\d\d-\d\dT[\d:.]+Z)"/g;
 
 function expectNoCanary(run: Awaited<ReturnType<typeof rehearse>>) {
   const text = outward(run).replace(OPAQUE, '"(id)"');
