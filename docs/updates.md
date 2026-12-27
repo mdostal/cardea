@@ -8,6 +8,7 @@ cardea update apply                  # install the newest release now (asks to c
 cardea update mode notify            # off (the default), notify or auto
 cardea update window 90              # minutes before a scheduled meeting when auto never restarts (default 60)
 cardea update source github:<owner>/<repo>   # or folder:<absolute path>
+cardea update send <ssh host>        # copy the newest signed release of a folder here to a server's folder: source
 cardea update quiet                  # whether a restart now would interrupt a call or a meeting
 cardea update pending                # whether a newer install waits for the running Cardea to restart, and why
 ```
@@ -71,5 +72,29 @@ node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
 
 Attach the set-up videos made from that tag as well (`npm run videos -w @cardea/operator-ui`, see [demo.md](demo.md#set-up-videos)), so they show the release they come with.
+
+## A private install without published releases
+
+A server can be kept up to date while the repository is private and no release is published anywhere. The server reads a folder, and `cardea update send` fills it from your own machine over the SSH that `cardea where move` set up:
+
+```sh
+# once, on the server (ssh <host>):
+cardea update source folder:/home/<user>/cardea-releases
+cardea update mode auto                  # or notify, and install with cardea update apply --host <host>
+
+# each release, on your machine:
+node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release --send <host>
+# or, for files already signed:
+cardea update send <host> --from <absolute path of dist-release>
+```
+
+`update send` (also `update.send` on the API and MCP; it asks to confirm, `--yes` in a script) takes the newest release of the folder here and:
+
+1. Refuses it unless one of the trusted keys here signed it; nothing is sent.
+2. Asks the server's Cardea for its version and its update source, and refuses a server that takes its releases from GitHub, runs a newer version, or already holds a newer release in its folder. A newer release there is never replaced, nor a different file of the same name.
+3. Copies both files into a hidden folder inside the server's release folder, then checks there that the archive's SHA-256 is the one sent and, with the server's own Node and its own `release-keys/`, that the signature is good. A damaged or refused copy is deleted and the folder is left as it was.
+4. Moves the signature in, then the archive, so the server's hourly check never sees an archive without its signature.
+
+Nothing is pushed into the running service: the server's own timer installs the release at its next hourly check, the normal way (it waits for calls and meetings, and rolls back on failure), or `cardea update apply --host <host>` does it now. A server that cannot be reached is named in plain words, with the SSH command to try; the release here is not touched. Sending the same release again says it is already there. `update send` exits 1 when the server refuses the release, so `release-sign.mjs --send` exits 1 as well and says which servers did not take it.
 
 `node scripts/release-sign.mjs --new-key <private.pem> release-keys/<name>.pem` makes a key pair. Keep the private key outside the repository.
