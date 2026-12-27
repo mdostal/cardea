@@ -2,7 +2,7 @@
 
 An **assistant** is who answers: the name callers hear, a voice, a manner (tone and a short bio) and, optionally, a face: the installed character of one of your receptionists (look, voice, manner). An install has one list of assistants. A **receptionist** is the desk it answers at (its numbers, rules and knowledge), and a **role** is what the assistant does there. Screens say "manner" and "face"; commands and stored fields keep `persona` and `character`.
 
-A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108). Callers still hear whom the role answers for: "Hello, this is Ada, the automated assistant for Example Studio." A greeting you wrote yourself stays as written.
+A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108). Callers still hear whom the role answers for: "Hello, this is Ada with Example Studio. Who am I speaking with?" (D136). A greeting you wrote yourself stays as written.
 
 ## Setup order
 
