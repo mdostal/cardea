@@ -20,6 +20,7 @@ export const UNTRUSTED_LABELS: Record<UntrustedSource, string> = {
   translation: 'Translation',
   brain: 'Background thought',
   companion_note: 'Inside note',
+  carrier: 'Listed as',
 };
 
 /** What a screen reader hears for each source: who said it, so it is never taken as the app's own words. */
@@ -31,6 +32,7 @@ export const UNTRUSTED_SAID: Record<UntrustedSource, string> = {
   translation: 'Translated by the model',
   brain: 'Written by the model',
   companion_note: 'Written by the model, for you only',
+  carrier: "From the phone company's name listing, not proof of who is calling",
 };
 
 /** True inside a card that already shows the one mark for its outside text. */

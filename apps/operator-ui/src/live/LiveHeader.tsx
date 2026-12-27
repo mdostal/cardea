@@ -59,6 +59,7 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
             {NUMBER_CHECK_WORDS[session.numberCheck]}
           </span>
         ) : null}
+
         {view.elevated && !ended ? (
           <span className="badge info" data-elevated="true">
             Elevated
@@ -75,6 +76,17 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
             text={session.caller.text}
             source={session.caller.source}
             truncated={session.caller.truncated}
+          />
+        </div>
+      ) : null}
+      {session.listedAs ? (
+        <div className="live-caller" data-listed-as="true">
+          <UntrustedText
+            inline
+            label="Listed as"
+            text={session.listedAs.text}
+            source={session.listedAs.source}
+            truncated={session.listedAs.truncated}
           />
         </div>
       ) : null}

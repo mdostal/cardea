@@ -50,6 +50,8 @@ export const UNTRUSTED_SOURCES = [
   'brain',
   /** A note of the inside step (s18-notice): its own origin, which never enters the conversation. */
   'companion_note',
+  /** What a carrier's database says, such as the name a number is listed under (PANT-3641); never said aloud. */
+  'carrier',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
@@ -226,7 +228,8 @@ export const EVENT_SCHEMAS = {
       /** How the phone network checked the calling number (PANT-3622); absent off the phone. */
       numberCheck: z.enum(NUMBER_CHECKS).optional(),
     }),
-    untrusted: untrusted({ caller: untrustedSchema('party') }),
+    /** `listedAs`: the name the calling number is listed under at the carrier (CNAM, PANT-3641); never proof. */
+    untrusted: untrusted({ caller: untrustedSchema('party'), listedAs: untrustedSchema('carrier') }),
   },
   'turn.heard': {
     data: z.strictObject({ turn: count(), modality: z.enum(['text', 'audio', 'dtmf']) }),

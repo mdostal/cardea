@@ -59,6 +59,12 @@ export interface ConversationHost {
      */
     numberCheck?: NumberCheck;
     /**
+     * The name the calling number is listed under (CNAM, PANT-3641), from a signature-checked carrier request on
+     * a number with the lookup on. Outside text for the operator's view only: never proof of who is calling,
+     * never given to the conversation and never said to the caller.
+     */
+    listedName?: string;
+    /**
      * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
      * the conversation, never from what anybody says.
      */
