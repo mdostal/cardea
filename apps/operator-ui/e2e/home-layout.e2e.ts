@@ -149,15 +149,21 @@ it('Home: one line on top, one thing to do, the menu as a rail on a tablet, and 
   for (const path of PAGES) {
     await go(page, path);
     const covered = await page.evaluate(async () => {
-      window.scrollTo(0, document.documentElement.scrollHeight);
-      await new Promise((done) => setTimeout(done, 200));
+      // The page scrolls smoothly and keeps loading, so jump to the end until its height stops changing.
+      let height = -1;
+      for (let i = 0; i < 20 && height !== document.documentElement.scrollHeight; i += 1) {
+        height = document.documentElement.scrollHeight;
+        window.scrollTo({ top: height, behavior: 'instant' });
+        await new Promise((done) => setTimeout(done, 250));
+      }
       const bar = document.querySelector('.shell > nav') as HTMLElement;
       const top = bar.getBoundingClientRect().top;
       const main = document.getElementById('main') as HTMLElement;
       let last: Element | null = null;
       for (const el of main.querySelectorAll('*')) {
         const box = el.getBoundingClientRect();
-        if (box.height > 0 && getComputedStyle(el).visibility !== 'hidden')
+        // checkVisibility() leaves out what a closed <details> holds, which still has a box.
+        if (box.height > 0 && el.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))
           if (!last || box.bottom >= last.getBoundingClientRect().bottom) last = el;
       }
       const bottom = last?.getBoundingClientRect().bottom ?? 0;
