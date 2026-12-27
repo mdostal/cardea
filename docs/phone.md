@@ -199,6 +199,18 @@ A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at m
 
 Every caller is a `claimed` contact unless the carrier itself reports that the calling number was verified at the highest level (`StirVerstat` = `TN-Validation-Passed-A`) on a signature-checked request; then the contact is `carrier_attested`. Many calls carry no such report, and those stay `claimed`. Memory is only kept for contacts above `claimed`.
 
+### Number check (PANT-3622)
+
+Each phone call also records what the phone network said of the caller's number. The live view and the call card show it as one of three lines, and `cardea calls list` gives it as `number_check`. Only a verified number is `carrier_attested`. A number that is not verified never unlocks memory, private facts, being put through as a known contact or a booking change by its number alone. Not verified alone never refuses a caller.
+
+| Carrier | Field read (signed callback only) | Number verified by the phone network (`verified`) | Number not verified: it could be spoofed (`not_verified`) | Could not be checked (`unchecked`) |
+| --- | --- | --- | --- | --- |
+| Twilio | `StirVerstat` | `TN-Validation-Passed-A` | every other documented value: partial attestation (B, C), failures, `No-TN-Validation`, diverted or passed-through calls | absent, or a value Cardea does not know |
+| Plivo | `StirVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
+| SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
+
+A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
+
 ## Turn limits and model cost
 
 A phone call is capped at 30 turns, 5 minutes, and `maxCostUnits: 250,000` (where cost units are input tokens plus four times output tokens). That budget is sized so a 30-turn call with a full caller card (4,000 characters), full remembered context (8,000 characters) and full public answers (2,000 characters) finishes without hitting the cost limit. At typical small-model rates (around $0.15–$0.30 per million input tokens and $0.60–$1.20 per million output tokens), a full 30-turn call at the top of that budget costs roughly $0.04–$0.08 in model tokens (or around $0.75–$0.85 on a mid-tier model).
