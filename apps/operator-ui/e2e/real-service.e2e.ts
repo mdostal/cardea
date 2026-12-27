@@ -93,7 +93,7 @@ async function openScreen(page: Page, name: string): Promise<void> {
   }
   if (entry !== name)
     await page
-      .getByRole('navigation', { name: `${entry} screens` })
+      .getByRole('navigation', { name: name === 'Messages' ? 'Conversation kinds' : `${entry} screens` })
       .getByRole('link', { name: new RegExp(`^${name}\\b`) })
       .click();
 }
