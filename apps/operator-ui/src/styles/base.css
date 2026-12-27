@@ -5252,11 +5252,25 @@ dialog.go-to {
   width: var(--space-8);
   height: var(--space-8);
   margin-bottom: var(--space-2);
-  opacity: 0.55;
+}
+
+.empty > span[aria-hidden] {
+  display: grid;
+  place-content: center;
+  width: calc(var(--space-12) + var(--space-6));
+  height: calc(var(--space-12) + var(--space-8));
+  background: var(--color-raised);
+  border-radius: var(--radius-full) var(--radius-full) var(--radius-medium) var(--radius-medium);
+}
+
+.empty > span[aria-hidden] svg {
+  width: var(--space-12);
+  height: var(--space-12);
+  margin: 0;
 }
 
 /* one arrow for everything that opens, in place of the browser's own */
-.shell-main details:not([class]) > summary,
+.shell-main details:is(:not([class]), .technical) > summary,
 details.card > summary {
   display: flex;
   flex-wrap: wrap;
@@ -5266,12 +5280,12 @@ details.card > summary {
   cursor: pointer;
 }
 
-.shell-main details:not([class]) > summary::-webkit-details-marker,
+.shell-main details:is(:not([class]), .technical) > summary::-webkit-details-marker,
 details.card > summary::-webkit-details-marker {
   display: none;
 }
 
-.shell-main details:not([class]) > summary::before,
+.shell-main details:is(:not([class]), .technical) > summary::before,
 details.card > summary::before {
   content: "";
   flex: none;
@@ -5282,7 +5296,7 @@ details.card > summary::before {
   transform: rotate(45deg);
 }
 
-.shell-main details:not([class])[open] > summary::before,
+.shell-main details:is(:not([class]), .technical)[open] > summary::before,
 details.card[open] > summary::before {
   transform: rotate(135deg);
 }
@@ -5793,4 +5807,21 @@ details.card[open] > summary::before {
   .week-bars {
     display: none;
   }
+}
+
+.rule-example {
+  display: block;
+}
+
+/* who answers stands in a doorway, the shape of the mark */
+.call-card .custom-face {
+  width: 6rem;
+  height: 7rem;
+  background: var(--color-raised);
+  border: 2px solid var(--color-primary);
+  border-radius: 3rem 3rem var(--radius-medium) var(--radius-medium);
+}
+
+.call-card .portrait-initial {
+  font-size: var(--scale-3xl);
 }

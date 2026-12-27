@@ -251,12 +251,15 @@ function TextRule({
   name,
   value,
   field,
+  example,
   set,
   changed,
 }: {
   name: string;
   value: Value | undefined;
   field: string;
+  /** What one could put here, said while nothing is set. */
+  example?: string;
   set: Set;
   changed(): void;
 }) {
@@ -268,6 +271,7 @@ function TextRule({
         <span className="rule-value" data-value>
           {shown === 'none' ? 'Nothing set yet' : shown}
         </span>
+        {shown === 'none' && example ? <span className="rule-example small">For example: {example}</span> : null}
       </p>
       {draft === null ? (
         <Button
@@ -638,7 +642,7 @@ function RulesOf({ slug }: { slug: string }) {
         </p>
         <ListRule
           name="house_rules.always_through"
-          empty="Nobody yet."
+          empty="Nobody yet. A good first one: your biggest client, or family."
           field="Phone number (like +15550100199) or email address"
           {...listRule('house_rules.always_through')}
         />
@@ -649,7 +653,7 @@ function RulesOf({ slug }: { slug: string }) {
         <p className="small">They can only leave a message: no forward, no booking.</p>
         <ListRule
           name="house_rules.never_through"
-          empty="Nobody yet."
+          empty="Nobody yet. Add a number once somebody keeps calling."
           field="Phone number or email address to block"
           {...listRule('house_rules.never_through')}
         />
@@ -681,6 +685,7 @@ function RulesOf({ slug }: { slug: string }) {
         <h3>What it says to a seller</h3>
         <TextRule
           name="sellers.standing_offer"
+          example="“We are not buying at the moment. Send one page and we will read it.”"
           value={settings.get('sellers.standing_offer')}
           field="What sellers hear"
           set={set}
@@ -729,6 +734,7 @@ function RulesOf({ slug }: { slug: string }) {
         <h3>When they bring work to us, we pay</h3>
         <TextRule
           name="persona.referral.we_pay"
+          example="10% of the first invoice"
           value={settings.get('persona.referral.we_pay')}
           field="What we pay for work they bring"
           set={set}
@@ -737,6 +743,7 @@ function RulesOf({ slug }: { slug: string }) {
         <h3>When we bring work to them, they pay</h3>
         <TextRule
           name="persona.referral.they_pay"
+          example="10% of what the client pays them in the first year"
           value={settings.get('persona.referral.they_pay')}
           field="What they pay for work we bring"
           set={set}
@@ -771,7 +778,7 @@ function RulesOf({ slug }: { slug: string }) {
           <ListRule
             name="answers.never_say"
             entries={neverSay.map((entry) => entry.text)}
-            empty="No phrases yet."
+            empty="No phrases yet. For example: a client’s name, or a price you no longer offer."
             field="A phrase it must never say"
             add={(phrase, confirm) =>
               client.call('settings.rules.set', { slug, block: 'answers', never_say_add: phrase }, { confirm })

@@ -144,6 +144,8 @@ function Headline({ slug }: { slug: string }) {
   const nameOf = useNameOf();
   const name = assistant ?? nameOf(slug);
   const on = connections?.answering;
+  // While it still has to be taught or given a calendar, that is the thing to do; the list below leads there.
+  const ready = (connections?.facts ?? 0) > 0 && connections?.has('booking') === true;
   return (
     <div className="home-head state-answering" data-on={on === undefined ? undefined : on ? 'yes' : 'no'}>
       <h1 id="screen-title">
@@ -157,7 +159,7 @@ function Headline({ slug }: { slug: string }) {
         )}
       </h1>
       {on === undefined ? null : (
-        <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : 'btn btn-primary'}>
+        <Link href={SETTINGS_PATH} className={on ? 'btn btn-quiet' : ready ? 'btn btn-primary' : 'btn btn-secondary'}>
           {on ? 'Change' : 'Switch answering on'}
         </Link>
       )}
