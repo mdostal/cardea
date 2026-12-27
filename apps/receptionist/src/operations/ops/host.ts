@@ -15,6 +15,8 @@ import {
 import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
+import { byHand } from '../../where/install-on-server.js';
+import { MoveError } from '../../where/move.js';
 import { rentSummary } from '../../where/rental.js';
 import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
@@ -324,14 +326,18 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     let installed = false;
     if (order.service) {
       const host = `debian@${order.service}`;
+      // The refine makes an OVH rental name its web address.
+      const address = input.address ?? '';
       try {
-        where.prepareServer?.(host);
-        const moved = await where.move(ctx.home, { slug: input.slug, host });
-        installed = moved.answering;
-        lines.push(...moved.lines);
-      } catch {
+        const done = await where.installOnServer(ctx.home, { slug: input.slug, host, address });
+        installed = done.answering;
+        lines.push(...done.lines);
+      } catch (error) {
+        // A MoveError is Cardea's own sentence naming the step; anything else is not shown.
         lines.push(
-          `Verify the server host key, install your SSH public key and prepare the runtime. Retry with cardea where move ${input.slug} --host ${host}`,
+          error instanceof MoveError
+            ? `The server is rented but not installed: ${error.message}`
+            : `The server is rented but not installed. ${byHand(host, address)}`,
         );
       }
     } else lines.push('Delivery pending. Check the order at OVH for the assigned service name.');
