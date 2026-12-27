@@ -2,6 +2,11 @@ id: s29-org-menu
 epic: cardea-s29-screeners-live
 title: "A menu that switches between organisations"
 status: done   # built 2026-12-27 (PANT-3663), proposed D140; unit and page tests only, the browser walk and a real second service are not run
+proof:
+- apps/receptionist/test/home/installs-list.test.ts
+- apps/receptionist/test/control/ui/installs-route.test.ts
+- apps/receptionist/test/settings/where-new-org.test.ts
+- apps/operator-ui/test/app/org-menu.test.tsx
 ticket: PANT-3663
 complexity: medium
 methodology: bdd
