@@ -214,7 +214,16 @@ export async function sendRelease(deps: SendDeps): Promise<SendResult> {
   if (names.includes(files.archive)) {
     const there = await shell.run(['sh', '-c', DIGEST, 'cardea-send', join(folder, files.archive)]);
     if (there.code === SSH_CONNECT_FAILED) throw unreachable(host, 'reading its release folder');
-    if (there.code === 0 && there.stdout.trim() === release.digest && names.includes(files.signature)) {
+    const same = there.code === 0 && there.stdout.trim() === release.digest;
+    if (same && names.includes(files.signature)) {
+      const sig = await shell.run(['sh', '-c', DIGEST, 'cardea-send', join(folder, files.signature)]);
+      if (sig.code === SSH_CONNECT_FAILED) throw unreachable(host, 'reading its release folder');
+      if (sig.code !== 0 || sig.stdout.trim() !== createHash('sha256').update(release.signature).digest('hex')) {
+        return refused(
+          `${folder} on ${host} holds ${files.archive} with a different signature; remove both there first if they should be replaced`,
+          folder,
+        );
+      }
       return {
         outcome: 'already_there',
         host,
