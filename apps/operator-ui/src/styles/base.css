@@ -5147,6 +5147,11 @@ details.card:not([open]) {
   }
 }
 
+.every-setting > .filter-search {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
 /* what a rule says and its button on one line */
 .rule-list li {
   display: flex;

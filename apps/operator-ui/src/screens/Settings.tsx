@@ -200,6 +200,9 @@ type Loaded =
   | { kind: 'failed' }
   | { kind: 'ready'; settings: SettingsView; install: Record<string, string | null> | null };
 
+/** A group's name as a heading: "Response rules" for `response_rules`. */
+const areaName = (group: string) => `${group.charAt(0).toUpperCase()}${group.slice(1)}`.replaceAll(/[_-]/g, ' ');
+
 /** The areas with a page of their own under Settings; the first page keeps the name and the switch. */
 const AREAS = {
   bookings: 'Bookings',
@@ -317,7 +320,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
               data-group={group}
             >
               <summary>
-                <h2>{group}</h2>{' '}
+                <h2>{areaName(group)}</h2>{' '}
                 <span className="small muted">{rows.length === 1 ? '1 setting' : `${rows.length} settings`}</span>
               </summary>
               <ul className="settings">
