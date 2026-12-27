@@ -2,7 +2,7 @@
 // each in its own block of loopback ports. Every receptionist with local voice takes three ports from
 // each block, in the order the service starts them.
 //
-// Environment (also in the README service section):
+// Environment (also in the README service section and `.env.example`):
 //   CARDEA_VOICE_PORT_BASE  livekit-server's ports: receptionist i signals on base + 3 × i and carries
 //                           media on the next two (TCP, then UDP); default 7880
 //   CARDEA_VOICE_LINK_PORT  the rest of each receptionist's voice listeners: receptionist i's worker link
