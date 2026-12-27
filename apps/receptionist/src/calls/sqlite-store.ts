@@ -27,6 +27,7 @@ import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { listAllItems, listItems, tickItem } from './action-items.js';
 import type { CallScore } from './judge.js';
 import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
@@ -531,6 +532,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     notes(id) {
       return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
     },
+    actionItems: (id) => listItems(store, id),
+    allActionItems: (opts) => listAllItems(store, opts),
+    tickActionItem: (id, index, done, at) => tickItem(store, id, index, done, at),
     ownNotes(meetingId) {
       return createScreenNoteStore(store).list(meetingId);
     },

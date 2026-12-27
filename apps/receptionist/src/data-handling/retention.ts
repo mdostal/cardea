@@ -183,6 +183,7 @@ export async function sweep(
     await db.transaction(async (tx) => {
       const ids = JSON.stringify(transcripts);
       await tx.run('delete from call_comparisons where call_id in (select value from json_each(?))', [ids]);
+      await tx.run('delete from call_action_items where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_notes where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
