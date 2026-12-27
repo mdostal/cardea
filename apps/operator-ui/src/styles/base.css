@@ -5981,15 +5981,12 @@ details.card[open] > summary::before {
 }
 
 /* PANT-3644: the row "j" and "k" stepped to has a visible focus, and the buttons of that row show their key. */
+/* A row that is one link shows the link's own ring; any other row draws the ring round itself. */
 [data-row]:focus-visible,
-[data-row]:has(:focus-visible) {
+[data-row]:has(:focus-visible):not(:has(> a:focus-visible)) {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-small);
-}
-
-[data-row] > a:focus-visible {
-  outline: none;
 }
 
 [data-row]:focus-within [data-row-key]::after {
