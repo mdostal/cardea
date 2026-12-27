@@ -274,6 +274,22 @@ describe('PANT-3537 notes prepared before anybody asks', () => {
     expect(conversation.outcome()).toBeUndefined();
   });
 
+  it('lets a caller who asks to be called back, and says on what, finish without a second ask (PANT-3627)', async () => {
+    const brain = deep([READY]);
+    const { say, llm, conversation } = await start(
+      [
+        front('What work is it?'),
+        front('I will pass it on. Goodbye.', {}, { type: 'take_message', message: { reason: 'offer' } }),
+      ],
+      { llm: brain.llm },
+    );
+    await say(OFFER);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await say('Can somebody call me back? It is 202-555-0143.');
+    expect(llm.requests).toHaveLength(2);
+    expect(conversation.outcome()?.action.type).toBe('take_message');
+  });
+
   it('lets somebody who is leaving go, and says that a question is still open', async () => {
     const brain = deep(['never']);
     const { say, llm, conversation } = await start(

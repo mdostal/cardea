@@ -55,6 +55,7 @@ const STARTS: readonly Answers[] = [
   { 'where.skip': false, 'where.place': 'this-machine', 'where.start_at_boot': true },
   { 'integrations.more': true, 'integrations.translation': true },
   { type: 'full', 'answers.enabled': true },
+  { 'stack.recommended': false, 'adapters.memory': 'memory.mcp' },
 ];
 
 /** Every step a person can see, over many walks through the setup, each choice taken at random. */

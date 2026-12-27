@@ -11,8 +11,15 @@ export const googleStt = {
 const endpoint =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 
-/** A pause this long ends a turn. Google's own default waits about twice as long. */
+/** A pause this long ends a turn. */
 const PAUSE_MS = 400;
+/**
+ * The pause Google itself waits out before it writes down what it heard (PANT-3627). It sends no words before that,
+ * so a short one brings them sooner; whether the turn is over is still decided here, by `pauseMs`.
+ */
+const GOOGLE_PAUSE_MS = 200;
+/** This many digits in one run are a whole phone number: nothing more is waited for. */
+const WHOLE_NUMBER = /(?:\d[\s().,-]*){10}$/;
 /** Somebody answering an open question stops to think between sentences: a setup interview waits this long. */
 export const THINKING_PAUSE_MS = 1100;
 /** Extra silence allowed between parts of a number or an unfinished clause. */
@@ -99,7 +106,7 @@ export function googleListening(
             // A local name can pull a similar caller name toward our own company (PANT-3522), so a call has none. A
             // setup interview is about those names, and is given them.
             inputAudioTranscription: { customVocabulary: [...names] },
-            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: pauseMs } },
+            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: Math.min(pauseMs, GOOGLE_PAUSE_MS) } },
           },
         }),
       );
@@ -120,7 +127,8 @@ export function googleListening(
         for (const frame of waiting.splice(0)) socket.send(frame);
       }
       const piece = message.serverContent?.inputTranscription?.text ?? '';
-      words += piece;
+      // A sentence of its own after a pause: Google sends no space between the two.
+      words += piece !== '' && /[.!?]$/.test(words) && /^\S/.test(piece) ? ` ${piece}` : piece;
       // Words still being guessed at are never kept; they only say that somebody is talking.
       if (piece.trim() || message.serverContent?.interimInputTranscription?.text?.trim()) heard?.();
       const activity = message.voiceActivity?.type;
@@ -131,10 +139,14 @@ export function googleListening(
         return;
       }
       clearTimeout(continuation);
-      if (/\d\W*$/.test(words) || unfinishedClause(words)) {
-        // A number or an unfinished clause may go on: the model starts on what is there while the pause is waited out.
+      const more = (/\d\W*$/.test(words) && !WHOLE_NUMBER.test(words)) || unfinishedClause(words);
+      // What is left of the pause: a voice already heard again keeps the turn open until Google says so too.
+      const quietFor = spoke ? quietSamples / SAMPLES_PER_MS : GOOGLE_PAUSE_MS;
+      const rest = more ? CONTINUATION_MS : pauseMs - quietFor;
+      if (rest > 0) {
+        // They may go on: the model starts on what is there while the rest of the pause is waited out.
         tellQuiet();
-        continuation = setTimeout(finish, CONTINUATION_MS);
+        continuation = setTimeout(finish, rest);
       } else finish();
     });
     return {

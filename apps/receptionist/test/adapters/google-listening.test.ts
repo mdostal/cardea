@@ -45,7 +45,7 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
         setup: {
           model: 'models/gemini-3.5-transcribe-live',
           inputAudioTranscription: { customVocabulary: [] },
-          realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 400 } },
+          realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 200 } },
         },
       });
       const audio = JSON.parse(frames[1] ?? '').realtimeInput.audio;
@@ -189,4 +189,70 @@ it.each(['Call 555', 'I wondered if'])('Google listening releases %s after a bou
     for (const socket of server.clients) socket.terminate();
     await new Promise<void>((done) => server.close(() => done()));
   }
+});
+
+/** A Google that writes down one line, with what the test sends in between. */
+async function heardBy(run: (say: (text: string) => void, voice: (type: string) => void, push: (ms: number, loud: boolean) => void, final: ReturnType<typeof vi.fn>) => Promise<void>) {
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await once(server, 'listening');
+  const address = server.address();
+  if (typeof address === 'string' || !address) throw new Error('Missing test address');
+  const send = (value: unknown) => {
+    for (const socket of server.clients) socket.send(JSON.stringify(value));
+  };
+  server.on('connection', (socket) => socket.once('message', () => socket.send(JSON.stringify({ setupComplete: {} }))));
+  const final = vi.fn();
+  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(final, vi.fn());
+  try {
+    await vi.waitFor(() => expect(server.clients.size).toBe(1));
+    await run(
+      (text) => send({ serverContent: { inputTranscription: { text } } }),
+      (type) => send({ voiceActivity: { type } }),
+      (ms, loud) => {
+        for (let at = 0; at < ms; at += 20) stream.push(new Int16Array(480).fill(loud ? 3000 : 0));
+      },
+      final,
+    );
+  } finally {
+    stream.close();
+    for (const socket of server.clients) socket.terminate();
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+}
+
+it('ends a turn at once when the pause is already over, and holds it while a voice goes on (PANT-3627)', async () => {
+  await heardBy(async (say, voice, push, final) => {
+    push(100, true);
+    push(400, false);
+    say('Are you open today?');
+    voice('ACTIVITY_END');
+    await vi.waitFor(() => expect(final.mock.calls).toEqual([['Are you open today?']]), { timeout: 200 });
+    // Google closed a piece after a short pause, and the voice was back before the turn was over.
+    push(100, true);
+    say('My brakes squeal.');
+    voice('ACTIVITY_END');
+    voice('ACTIVITY_START');
+    await new Promise((done) => setTimeout(done, 450));
+    expect(final).toHaveBeenCalledTimes(1);
+    push(400, false);
+    say('Can you fix them?');
+    voice('ACTIVITY_END');
+    await vi.waitFor(() => expect(final).toHaveBeenCalledTimes(2), { timeout: 200 });
+    expect(final.mock.calls[1]).toEqual(['My brakes squeal. Can you fix them?']);
+  });
+});
+
+it('waits for the rest of a short number, and not after a whole one (PANT-3627)', async () => {
+  await heardBy(async (say, voice, push, final) => {
+    push(100, true);
+    push(400, false);
+    say('Call 202-555');
+    voice('ACTIVITY_END');
+    await new Promise((done) => setTimeout(done, 300));
+    expect(final).not.toHaveBeenCalled();
+    voice('ACTIVITY_START');
+    say('-0143.');
+    voice('ACTIVITY_END');
+    await vi.waitFor(() => expect(final.mock.calls).toEqual([['Call 202-555-0143.']]), { timeout: 200 });
+  });
 });

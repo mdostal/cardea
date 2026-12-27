@@ -15,7 +15,7 @@
      },
      "id": "assistant.1",
      "title": "Who answers?",
-     "help": "An assistant is who people talk to. Give it a name and a manner. Next you choose what it does.\nIt always says it is an AI assistant when someone sincerely asks.",
+     "help": "An assistant is who people talk to. Give it a name and a manner. Next you choose what it does.\nIf someone sincerely asks whether it is a person, it always tells the truth.",
      "fields": [
       {
        "name": "assistant.1.name",

@@ -22,3 +22,7 @@ done_when: A person can choose, for each receptionist and on the page, who answe
 stories:
 - id: s28-xai-voices
   title: xAI voices for replies, with Ara, in Customize
+- id: s28-shop-answers
+  title: Answers that suit a shop's own customers
+- id: s28-faster-answers
+  title: Shorter waits before an answer

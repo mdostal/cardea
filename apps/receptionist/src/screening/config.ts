@@ -78,7 +78,8 @@ const QuestionSchema = z.strictObject({
 /** The questions a new receptionist asks unless the operator changes them. */
 export const DEFAULT_QUESTIONS = Object.freeze([
   Object.freeze({ id: 'name', ask: 'May I have your name?', required: true }),
-  Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: true }),
+  // Optional (PANT-3628): somebody who calls for themselves has no company, and is not asked for one.
+  Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: false }),
   Object.freeze({ id: 'reason', ask: 'What is the call about?', required: true }),
 ]);
 

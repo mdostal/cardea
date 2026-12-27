@@ -1,0 +1,15 @@
+id: s28-shop-answers
+epic: cardea-s28-how-it-runs
+title: Answers that suit a shop's own customers
+status: done
+ticket: PANT-3628
+proof:
+- apps/receptionist/test/screening/shop-answers.test.ts
+description: |
+  Test calls to an invented bike shop asked a private customer for their company twice, repeated the price and the
+  hours, and wrote down a bike the caller had only asked about.
+acceptance_criteria:
+- "The company question is optional and asked at most once, only of somebody who speaks for a company (shop-answers.test.ts)."
+- "Receptionists that still have the standard questions follow; questions a person changed stay (shop-answers.test.ts)."
+- "The rules keep a caller's question from becoming a fact about them, and an answer from coming twice (shop-answers.test.ts)."
+- "A word before the sentence, such as \"Fine.\", is not a turn of its own (shop-answers.test.ts)."
