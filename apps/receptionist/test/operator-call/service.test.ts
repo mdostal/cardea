@@ -8,7 +8,13 @@ import type { HomePath } from '../../src/home/resolve.js';
 import type { OperatorCallEvent } from '../../src/operator-call/leg.js';
 import { confirmNumber, offerNumber } from '../../src/operator-call/number.js';
 import { approvesSomething, createOperatorTalk, KEYS_LINE, WITHHELD_OPENING } from '../../src/operator-call/run.js';
-import { AGENT_CALLS_A_DAY, CALLS_A_DAY, codeLine, createOperatorCalls, REFUSED } from '../../src/operator-call/service.js';
+import {
+  AGENT_CALLS_A_DAY,
+  CALLS_A_DAY,
+  codeLine,
+  createOperatorCalls,
+  REFUSED,
+} from '../../src/operator-call/service.js';
 import {
   changeCall,
   changeOperatorPhone,
@@ -161,10 +167,8 @@ describe('the talk', () => {
     for (const line of [codeLine('Ada'), codeLine(undefined)]) {
       expect(line).not.toMatch(/\b(?:AI|automated|virtual|voice assistant)\b/i);
     }
-    const { rules } = talk().run;
-    expect(rules.text).toContain(
-      'If they sincerely ask whether you are a person, say plainly that you are not one.',
-    );
+    const rules = talk().run.rules as { text: string };
+    expect(rules.text).toContain('If they sincerely ask whether you are a person, say plainly that you are not one.');
     expect(rules.text).toContain('Otherwise do not bring up what you are');
     expect(rules.text).not.toMatch(/You are an automated assistant/);
     // The guard of every talk still holds a reply that claims to be a person.
