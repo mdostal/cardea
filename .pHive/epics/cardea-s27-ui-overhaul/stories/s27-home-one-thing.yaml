@@ -2,7 +2,7 @@ id: s27-home-one-thing
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3645
 title: 'A shorter Home with one thing to do, a one-line top bar on a phone, and an icon rail from 700 to 1023 px'
-status: in_review
+status: done
 proof:
 - apps/operator-ui/test/screens/home-one-thing.test.tsx
 - apps/operator-ui/e2e/home-layout.e2e.ts
