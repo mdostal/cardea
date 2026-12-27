@@ -581,6 +581,15 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   phoneLine?: PhoneLineServices;
   /** Stores the calendar people book on, as the signed-in person confirmed it (PANT-3608); no operation calls it. */
   chooseBooking?(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
+  /**
+   * Takes Google off one receptionist's calendar or booking, when the signed-in person removes the install's Google
+   * sign-in (PANT-3661); no operation calls it. Clears that one capability's adapter and nothing else.
+   */
+  dropGoogle?(
+    home: HomePath,
+    input: { slug: Slug; capability: 'calendar' | 'booking' },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

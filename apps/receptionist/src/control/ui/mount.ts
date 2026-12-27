@@ -13,7 +13,8 @@ import { registerBookingRoute } from './booking-route.js';
 import { registerDeviceRoute } from './device-route.js';
 import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
-import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
+import { createConsents, GOOGLE_RETURN_ROUTE } from './google-consent.js';
+import { registerGoogleRoute } from './google-route.js';
 import { registerOperatorPhoneRoute } from './operator-phone-route.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { phonePage } from './phone-page.js';
@@ -48,7 +49,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: GOOGLE_RETURN_ROUTE,
     reason:
-      "Google's consent answer for Gmail and the Google read and booking calendars (PANT-3413, PANT-3414): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
+      "Google's consent answer for Gmail, the Google read and booking calendars and the install's one Google sign-in (PANT-3413, PANT-3414, PANT-3661): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
 ];
 
@@ -100,7 +101,9 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       };
       const everyone = async () =>
         (await opts.person.services.listReceptionists(opts.home)).map((one) => String(one.slug));
-      registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
+      // One set of waiting Google consents: the install's one sign-in comes back on the approvals' return route.
+      const consents = createConsents();
+      registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, consents, ...opts.person });
       registerFollowUp(app, { home: opts.home, policy, ...opts.person });
       registerDeviceRoute(app, {
         home: opts.home,
@@ -115,6 +118,13 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         policy,
         services: opts.person.services,
         ...(opts.clock === undefined ? {} : { now: opts.clock }),
+      });
+      registerGoogleRoute(app, {
+        home: opts.home,
+        policy,
+        services: opts.person.services,
+        consents,
+        ...(opts.person.fetch === undefined ? {} : { fetch: opts.person.fetch }),
       });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerOperatorPhoneRoute(app, { home: opts.home, policy, services: opts.person.services });

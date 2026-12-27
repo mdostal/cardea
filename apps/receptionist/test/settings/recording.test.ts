@@ -187,6 +187,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('control', 'approvals', 'store.ts'),
       // Reads the booking calendar of each receptionist for the calendar page (PANT-3608).
       join('control', 'ui', 'booking-route.ts'),
+      // Reads each receptionist's chosen calendar and booking adapters, to tell which use the install's Google client
+      // (PANT-3661); taking Google off goes through services.dropGoogle, handed in by core/main.ts.
+      join('control', 'ui', 'google-route.ts'),
       // Reads a receptionist's chosen adapters, channels and joiners, to tell which adapter takes a key typed in the
       // browser (PANT-3412); the keys themselves are written by settings/adapter-keys.ts, handed in by core/main.ts.
       join('control', 'ui', 'person-route.ts'),

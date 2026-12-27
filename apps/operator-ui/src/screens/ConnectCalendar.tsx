@@ -2,7 +2,7 @@
 // a key, see the account's own event types and hours, pick what callers are offered, see the next free times it would
 // really offer, connect, for this assistant and any others at once. The key goes from its box into one request and is
 // never read into the page's state. Names and times from the account are rendered as text.
-// Google Calendar keeps its consent page (PANT-3414): it is a third choice here, over the wizard's own questions.
+// Google Calendar is a third choice here: one sign-in for the whole install, straight to Google's page (PANT-3661).
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { BookingAccountTried, BookingProvider, BookingState } from '../api/person';
@@ -14,7 +14,7 @@ import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { BackLink, useFromSetup } from '../setup/BackToSetup';
 import { BACK_TO_SETUP, SETUP_RETURN_PATH } from '../setup/paths';
-import { Wizard } from '../wizard/Wizard';
+import { GoogleConnect } from './GoogleConnect';
 import { reconfigurePath } from './Settings';
 import { useStep, words } from './step';
 
@@ -362,14 +362,16 @@ export function ConnectCalendar({ slug }: { slug: string }) {
               <input type="radio" name="provider" checked={picked === 'google'} onChange={() => setPicked('google')} />
               <span className="opt-text">
                 <span>Google Calendar</span>
-                <small>No booking page yet. Cardea finds free times itself. It takes a few more steps at Google.</small>
+                <small>
+                  No booking page yet. Cardea finds free times itself. One sign-in at Google for all your receptionists.
+                </small>
               </span>
             </label>
           </fieldset>
           {provider ? <Key key={provider.id} slug={slug} provider={provider} onTried={setTried} /> : null}
         </section>
         {picked === 'google' ? (
-          <Wizard slug={slug} capability="booking" start={{ 'adapters.booking': 'booking.google' }} inside />
+          <GoogleConnect slug={slug} onDone={setDone} onQuick={() => setPicked('calcom')} />
         ) : null}
       </>
     );

@@ -119,7 +119,11 @@ What each calendar does:
 
 ## Google Calendar
 
-`booking.google` books on a calendar of the receptionist's own (a secondary calendar) in the Google account the receptionists share, never on that account's main calendar. Choose it in the wizard at a terminal:
+`booking.google` books on a calendar of the receptionist's own (a secondary calendar) in the Google account the receptionists share, never on that account's main calendar.
+
+**In the browser:** on Connect your calendar, choose Google Calendar. Cardea asks for the Google client once for the whole install, with numbered steps and the exact return address to copy; then one Google consent reads and books for every receptionist you tick, and each gets its own `Cardea (<slug>)` calendar. The steps, what happens when Google refuses the return address, and removing are in [calendar.md](calendar.md#in-the-browser-one-sign-in-for-the-whole-install).
+
+**At a terminal**, choose it in the wizard:
 
 ```sh
 cardea settings wizard <slug> booking

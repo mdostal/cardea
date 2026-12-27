@@ -7,6 +7,7 @@ import type { OperationsClient } from '../../src/api/client';
 import type {
   BookingAccountTried,
   BookingState,
+  GoogleState,
   OperatorPhone,
   PersonClient,
   PhoneLine,
@@ -95,6 +96,32 @@ export function fakePhoneLine(over: Partial<PhoneLine> = {}): PhoneLine {
   };
 }
 
+export const GOOGLE_CLIENT_ID = '1234-example.apps.googleusercontent.com';
+
+/** The install's Google with no client given yet, from 127.0.0.1. */
+export function fakeGoogle(over: Partial<GoogleState> = {}): GoogleState {
+  return {
+    client: false,
+    client_id: null,
+    granted: false,
+    may_change: true,
+    redirect_uri: 'http://127.0.0.1:8752/api/v1/ui/google/return',
+    ready: true,
+    register: null,
+    steps: [
+      { text: 'Enable "Google Calendar API".', url: 'https://console.developers.google.com/apis/library' },
+      { text: 'Publish the app so it says "In production".' },
+      { text: 'Create client: "Desktop app".' },
+      { text: 'Copy the client id and the client secret into the boxes below.' },
+    ],
+    problem: null,
+    quick: 'No Google Cloud project? Cal.com is the quick way.',
+    receptionists: [{ slug: 'studio', reading: false, booking: false }],
+    untrusted: { account: null },
+    ...over,
+  };
+}
+
 /** Every waiting change can be decided here; the one model provider is invented. */
 export function fakePerson(): PersonClient {
   return {
@@ -128,6 +155,10 @@ export function fakePerson(): PersonClient {
     }),
     flayrLinkState: async () => 'linked',
     giveFlayrKey: async () => ({ stored: true, characters: 7 }),
+    google: async () => fakeGoogle(),
+    giveGoogleClient: async () => fakeGoogle({ client: true, client_id: GOOGLE_CLIENT_ID, steps: [] }),
+    connectGoogle: async () => ({ consent_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=example' }),
+    removeGoogle: async () => ({ removed: [] }),
     adapterKeys: async (_receptionist, adapter) => ({
       adapter,
       title: 'Example carrier',
