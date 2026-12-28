@@ -1,0 +1,68 @@
+{
+ "id": "p04",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1989,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was worried that clicking one of these buttons might charge my card right away. I had to pause to make sure it was just asking what kind of computer I am using."
+    },
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't completely sure if my laptop counts as a Windows PC, but my daughter mentioned Windows before so I clicked that one."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what Ubuntu, terminal, commands, or curl mean. It sounds like I have to install another whole program and type code."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read that I have to make up a user name and password for Ubuntu and was worried I might be signing up for a paid service."
+    },
+    {
+     "step": "install.site",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected a simple download button like on the Mac section, instead of having to open a command window and paste web addresses."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

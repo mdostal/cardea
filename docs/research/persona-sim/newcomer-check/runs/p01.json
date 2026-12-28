@@ -1,0 +1,62 @@
+{
+ "id": "p01",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1949,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the system to ask for my phone number right away since this is for answering phone calls."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I saw that the computer needs to stay on, but my laptop is closed at night. I am not sure if Cardea will work for me."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "It says I have to get Ubuntu from the store and type commands into a terminal window. That sounds way too complicated for me."
+    },
+    {
+     "step": "install.site",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a place to put in my phone number to get started, but there is nowhere to enter it."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

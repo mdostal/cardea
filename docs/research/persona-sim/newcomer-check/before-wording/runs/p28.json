@@ -1,0 +1,56 @@
+{
+ "id": "p28",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1700,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I am sitting at my Mac right now, but I want Cardea to actually run on our studio's server. I'm choosing Mac because that is what I am currently using to do this setup."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The top text says calls on a real number and real meetings are not proven live yet. I need this for real phone calls and site visits, so I am not sure it actually works."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The note about version 0.1 not being signed by Apple and having to bypass System Settings security makes me uneasy."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

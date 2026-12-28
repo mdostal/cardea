@@ -1,0 +1,236 @@
+{
+ "finding": "f04",
+ "date": "2026-12-28",
+ "version": "0.1.0",
+ "simulated": true,
+ "model": "gemini-3.5-flash",
+ "personas": 15,
+ "reached_setup": 0,
+ "stopped": 15,
+ "allowed": 1,
+ "verdict": "open",
+ "calls": 36,
+ "tokens": 29782,
+ "by_computer": {
+  "windows": {
+   "personas": 7,
+   "stopped": 7
+  },
+  "linux": {
+   "personas": 1,
+   "stopped": 1
+  },
+  "tablet": {
+   "personas": 1,
+   "stopped": 1
+  },
+  "mac": {
+   "personas": 6,
+   "stopped": 6
+  }
+ },
+ "stopped_at": {
+  "install.site": 9,
+  "install.terminal": 1,
+  "install.mac-blocked": 5
+ },
+ "rows": [
+  {
+   "persona": "p01",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p02",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p04",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p05",
+   "computer": "linux",
+   "reached_setup": false,
+   "stopped_at": "install.terminal",
+   "created": null,
+   "ended": "stopped at install.terminal"
+  },
+  {
+   "persona": "p07",
+   "computer": "tablet",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p08",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.mac-blocked",
+   "created": null,
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "persona": "p11",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.mac-blocked",
+   "created": null,
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "persona": "p12",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.mac-blocked",
+   "created": null,
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "persona": "p13",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p18",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.mac-blocked",
+   "created": null,
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "persona": "p19",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.mac-blocked",
+   "created": null,
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "persona": "p20",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p23",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p26",
+   "computer": "windows",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  },
+  {
+   "persona": "p28",
+   "computer": "mac",
+   "reached_setup": false,
+   "stopped_at": "install.site",
+   "created": null,
+   "ended": "stopped at install.site"
+  }
+ ],
+ "ended": [
+  {
+   "id": "p01",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p02",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p04",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p05",
+   "front_end": "browser",
+   "ended": "stopped at install.terminal"
+  },
+  {
+   "id": "p07",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p08",
+   "front_end": "browser",
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "id": "p11",
+   "front_end": "browser",
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "id": "p12",
+   "front_end": "browser",
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "id": "p13",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p18",
+   "front_end": "browser",
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "id": "p19",
+   "front_end": "browser",
+   "ended": "stopped at install.mac-blocked"
+  },
+  {
+   "id": "p20",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p23",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p26",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  },
+  {
+   "id": "p28",
+   "front_end": "browser",
+   "ended": "stopped at install.site"
+  }
+ ]
+}

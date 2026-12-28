@@ -1,0 +1,56 @@
+{
+ "id": "p13",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1853,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to read slowly to make sure Windows PC meant the computer in the office behind the kitchen."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected a simple setup file to download and open. Having to go to a store, install Ubuntu, and type command lines is too complicated."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'terminal' or 'commands' mean here. I just want a regular program that answers my restaurant phone."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

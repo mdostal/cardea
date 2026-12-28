@@ -1,0 +1,49 @@
+{
+ "id": "p20",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1807,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": []
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I got confused when it asked me to go to the Microsoft Store to download Ubuntu and open a command terminal. I do not know how to work with terminal commands and was expecting a regular software download button for Windows."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'curl' or 'Node' mean in the command instructions."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

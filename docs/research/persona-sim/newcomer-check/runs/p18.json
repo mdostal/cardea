@@ -1,0 +1,66 @@
+{
+ "id": "p18",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2460,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was not totally sure if my Apple laptop counts as a Mac or if it meant a desktop computer, but I picked Mac."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions say Mac will warn about malware and I have to go into System Settings to bypass it. That sounds a bit unsafe and complicated."
+    }
+   ]
+  },
+  {
+   "step": "install.mac-blocked",
+   "title": "macOS blocks the app",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.mac-blocked",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I got a security warning from Apple saying the installer could not be verified for malware. I do not know how to bypass this warning because there is only a Done or Move to Trash option."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.mac-blocked",
+  "screens": [
+   "install.site",
+   "install.mac-blocked"
+  ]
+ },
+ "ended": "stopped at install.mac-blocked"
+}

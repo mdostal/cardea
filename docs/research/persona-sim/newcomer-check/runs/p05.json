@@ -1,0 +1,72 @@
+{
+ "id": "p05",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2866,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "linux"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was unsure whether to pick the server OS or the Mac I am typing on. I selected Linux because Cardea will run on our office server."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read the warning about calls on a real number not being proven live yet, which made me pause, but since this is just the setup stage I decided to proceed."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read carefully to ensure the install command only downloads from nodejs.org and GitHub, and that nothing is sent back to external servers."
+    }
+   ]
+  },
+  {
+   "step": "install.terminal",
+   "title": "The install line",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.terminal",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The installer downloaded Node 24 directly from nodejs.org during installation. I expected everything to stay local, so sending an outgoing request to an external server without asking first is a serious concern for our office privacy requirements."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "linux",
+  "reached_setup": false,
+  "stopped_at": "install.terminal",
+  "screens": [
+   "install.site",
+   "install.terminal"
+  ]
+ },
+ "ended": "stopped at install.terminal"
+}
