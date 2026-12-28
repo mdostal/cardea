@@ -60,6 +60,7 @@ stories:
   complexity: high
   depends_on: []
 - id: s33-proof
+  ticket: PANT-3753
   title: "One real call: the phone is alerted, the caller is put through, the call plays back"
   complexity: low
   depends_on: ["s33-real-calls-only", "s33-tell-me", "s33-put-through-page", "s33-call-sound"]

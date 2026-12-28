@@ -2,6 +2,7 @@ id: s33-proof
 epic: cardea-s33-installed-app
 title: "One real call: the phone is alerted, the caller is put through, the call plays back"
 status: pending
+ticket: PANT-3753
 complexity: low
 methodology: bdd
 depends_on: ["s33-real-calls-only", "s33-tell-me", "s33-put-through-page", "s33-call-sound"]
