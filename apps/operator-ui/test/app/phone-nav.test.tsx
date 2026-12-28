@@ -3,7 +3,7 @@
 // the bar holds the screens where the daily flows start and More opens a sheet with the rest: every screen is at most
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
 // PANT-3419: the menu has eight entries; the bar holds Home, Talk, Conversations and Calendar, More the other four,
-// and a screen under an entry with several is one tab further.
+// and a screen under an entry with several is one tab further. PANT-3659: Meetings is an entry of its own, in More.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
-const MORE = ['Contacts', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
+const MORE = ['Meetings', 'Contacts', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>
@@ -59,7 +59,7 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     // Five items in 390 px: 78 px each if shared out evenly, far more than a touch target.
     expect(PHONE / BAR.length).toBeGreaterThanOrEqual(44);
     // The bar and the sheet together hold every entry, once each.
-    expect([...BAR.slice(0, -1), ...MORE]).toEqual(sections.map((section) => section.label));
+    expect([...BAR.slice(0, -1), ...MORE].sort()).toEqual(sections.map((section) => section.label).sort());
     // Nothing of the sheet is in the page until More is pressed.
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(mainNav()).getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe('false');
@@ -217,8 +217,9 @@ describe('PANT-2739 the navigation from 900 px', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(sections.map((section) => section.label));
-    // Nine with Knowledge (PANT-3520) and Phone numbers (PANT-3521), both needed before a first call; add no tenth.
-    expect(sections.length).toBeLessThanOrEqual(9);
+    // Nine with Knowledge (PANT-3520) and Phone numbers (PANT-3521), both needed before a first call; ten with
+    // Meetings (PANT-3659, the story s29-meetings-page asks for an entry of its own). Add no eleventh.
+    expect(sections.length).toBeLessThanOrEqual(10);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

@@ -53,7 +53,7 @@ describe('importing a meeting chat (PANT-2758)', () => {
         },
       },
     ]);
-    expect(rowsOf('Past and not joined')).toEqual([]);
+    expect(rowsOf('Past')).toEqual([]);
 
     await userEvent.click(inForm().getByRole('button', { name: 'Import' }));
     const sheet = await screen.findByRole('alertdialog', { name: 'Import this chat?' });
@@ -61,7 +61,7 @@ describe('importing a meeting chat (PANT-2758)', () => {
     expect(confirm).toBe(`Import the meeting chat in pasted.txt into ${SLUG}, as a new meeting.`);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Import' }));
 
-    await waitFor(() => expect(rowsOf('Past and not joined')).toEqual(['m-chat']));
+    await waitFor(() => expect(rowsOf('Past')).toEqual(['m-chat']));
     expect(actions(server).at(-1)).toMatchObject({ name: 'meetings.chat.import', input: { dry_run: false, confirm } });
     expect(inForm().getByLabelText<HTMLTextAreaElement>('The chat').value).toBe('');
     expect(within(card('m-chat')).getByText('Over: its chat was imported')).toBeTruthy();

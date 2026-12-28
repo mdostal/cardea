@@ -1,37 +1,41 @@
-// A call's notes like a meeting note taker (PANT-3308, s7-call-notes): a summary, the decisions with the
-// words they came from, what was discussed under short topics, and the action items with who owns each, the
-// day each is due when one was named, and a done mark the operator ticks (PANT-3658). Every line is model-written from caller words, so it
-// arrives under `untrusted` and is shown as text only. The operator's own notes from the call screen
+// A call's notes like a meeting note taker (PANT-3308, s7-call-notes), in the order they are read (PANT-3659):
+// a summary, the decisions with the words they came from, the action items with who owns each, the day each is
+// due when one was named and a done mark the operator ticks (PANT-3658), then what was discussed under short
+// topics. Every line is model-written from caller words, so it arrives under `untrusted` and is shown as text
+// only; Copy puts the same lines on the clipboard as plain text. The operator's own notes from the call screen
 // (s24-own-notes) sit next to them, marked "You", even when there are no notes by topic.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
-import {
-  type CallNotesKind,
-  type CallNotesOwner,
-  type OperationOutput,
-  type Untrusted,
-  untrustedAt,
-} from '../api/operations';
+import { type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { KINDS, notesAsText, OWNERS } from './notes-text';
 
 type Result = { data: OperationOutput<'calls.notes'>; untrusted: Untrusted };
 
-const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
-  operator: 'You',
-  caller: 'Caller',
-  receptionist: 'Receptionist',
-  unassigned: 'Nobody yet',
-};
+export interface NotesCopy {
+  /** The first line of what is copied, for example the meeting's time. */
+  heading: string;
+}
 
-const KINDS: Record<CallNotesKind, string> = { request: 'Asked for', complaint: 'Complaint', agreed: 'Agreed' };
-
-export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: string; title?: string }) {
+export function NotesPanel({
+  slug,
+  id,
+  title = 'Notes',
+  copy,
+}: {
+  slug: string;
+  id: string;
+  title?: string;
+  /** Offers Copy: the notes as plain text, ticks as they are now, without a link to this install (PANT-3659). */
+  copy?: NotesCopy;
+}) {
   const { client } = useServices();
   const [result, setResult] = useState<Result>();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [ticking, setTicking] = useState<number | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -79,6 +83,19 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
     }
   }
 
+  // Puts the notes on the clipboard as plain text; the page says whether that worked.
+  async function copyNotes() {
+    if (!copy || !result) return;
+    const text = notesAsText(data, untrusted, { heading: copy.heading, origin: window.location.origin });
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(text);
+      setCopied('Copied as plain text.');
+    } catch {
+      setCopied('This browser did not allow copying. Select the notes and copy them instead.');
+    }
+  }
+
   // Sends the action items on through the dispatch webhook, where a pipeline can make tickets of them.
   async function send() {
     setSending(true);
@@ -103,7 +120,12 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
       {data.state === 'failed' ? <p>Notes could not be written. Check the model under Settings, Connections.</p> : null}
       {data.state === 'written' ? (
         <UntrustedCard mark="Written by the model from the call, shown as text">
-          {summary ? <p data-summary="true">{summary}</p> : null}
+          {summary ? (
+            <>
+              <h3>Summary</h3>
+              <p data-summary="true">{summary}</p>
+            </>
+          ) : null}
           {decisions.length > 0 ? (
             <>
               <h3>Decisions</h3>
@@ -123,19 +145,6 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
               </ul>
             </>
           ) : null}
-          {topics.length === 0 ? <p>No topics were noted.</p> : null}
-          {topics.map((topic, t) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the notes are written once and never reordered.
-            <div key={t}>
-              <h3>{text(`topics[${t}].title`, 'Topic')}</h3>
-              <ul>
-                {topic.points.map((_, p) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: as above.
-                  <li key={p}>{text(`topics[${t}].points[${p}].text`, 'Point')}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
           <h3>Action items</h3>
           {actions.length === 0 ? (
             <p>No action items were noted.</p>
@@ -186,7 +195,29 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
               {sent ? <span role="status">{sent}</span> : null}
             </p>
           ) : null}
+          <h3>Topics</h3>
+          {topics.length === 0 ? <p>No topics were noted.</p> : null}
+          {topics.map((topic, t) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the notes are written once and never reordered.
+            <div key={t}>
+              <h4>{text(`topics[${t}].title`, 'Topic')}</h4>
+              <ul>
+                {topic.points.map((_, p) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+                  <li key={p}>{text(`topics[${t}].points[${p}].text`, 'Point')}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </UntrustedCard>
+      ) : null}
+      {copy && data.state === 'written' ? (
+        <p>
+          <button type="button" className="btn btn-secondary" onClick={() => void copyNotes()}>
+            Copy
+          </button>{' '}
+          <span role="status">{copied}</span>
+        </p>
       ) : null}
       {own.length > 0 ? (
         <>
