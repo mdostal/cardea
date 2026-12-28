@@ -25,7 +25,13 @@ import {
   type PlannedOperatorAddressProvider,
 } from './port.js';
 import { privateProbe, withCheckListener } from './probe.js';
-import { createTailscaleClient, findTailscale, type TailscaleCommand, tailscaleProvider } from './tailscale.js';
+import {
+  createTailscaleClient,
+  findTailscale,
+  notInstalled,
+  type TailscaleCommand,
+  tailscaleProvider,
+} from './tailscale.js';
 
 const SERVE_TARGET_KEY = 'operator_address.serve_target';
 
@@ -83,6 +89,8 @@ export interface OperatorAddressDeps {
   /** The operator listener; read from the running service or the listen settings when absent. */
   listener?: (home: HomePath) => OperatorListener;
   checkTimeoutMs?: number;
+  /** The platform; a seam for tests. On Windows an installed Tailscale is used and none is downloaded. */
+  platform?: string;
 }
 
 /** The operator listener as this machine reaches it: the running service's, else the listen settings'. */
@@ -108,9 +116,11 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
   const listenerOf = deps.listener ?? ((home: HomePath) => operatorListenerOf(home, deps.env));
   const tailscaleCommand = async (home: HomePath): Promise<TailscaleCommand> => {
     if (deps.tailscale !== undefined) return deps.tailscale;
+    const platform = deps.platform ?? process.platform;
+    const found = findTailscale(deps.env, undefined, platform);
+    if (found === undefined && platform === 'win32') throw notInstalled();
     const binary =
-      findTailscale(deps.env) ??
-      (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
+      found ?? (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
     return { binary, ...(deps.env.HOME === undefined ? {} : { home: deps.env.HOME }) };
   };
   const providerFor = async (
