@@ -16,7 +16,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { updateModeOperation } from '../../src/operations/ops/update.js';
-import { createUpdateServices, nodeBuildScript, type UpdateDeps } from '../../src/update/services.js';
+import { createUpdateServices, nodeBuildScript, type UpdateDeps, WINDOWS_UPDATES } from '../../src/update/services.js';
 import { shellTarget } from '../../src/update/target.js';
 import { RELEASE_KEYS_DIR, signedMessage } from '../../src/update/verify.js';
 import { localShell } from '../../src/where/host.js';
@@ -396,4 +396,29 @@ it('a release is built whole, operator UI included, as scripts/install builds it
   };
   expect(root.scripts.build).toContain('@cardea/operator-ui');
   expect(readFileSync(join(import.meta.dirname, '../../../../scripts/install'), 'utf8')).toContain('npm run -s build');
+});
+
+// On Windows this machine updates by running the newer Cardea-Setup.exe (PANT-3728): there is no hourly
+// systemd timer and no local build, so both refuse with one plain message instead of passing silently.
+describe('updates on Windows', () => {
+  it('refuses notify and auto, and writes no timer', async () => {
+    const { h, local, update } = await surfaces({ platform: 'win32' });
+    for (const mode of ['notify', 'auto'] as const) {
+      await expect(update.setMode(h.home, mode, person)).rejects.toThrow(WINDOWS_UPDATES);
+    }
+    expect((await update.settings(h.home)).mode).toBe('off');
+    expect(local.files.has('systemd/user/cardea-update.timer')).toBe(false);
+  });
+
+  it('keeps off working, without touching systemd', async () => {
+    const { h, local, update } = await surfaces({ platform: 'win32' });
+    await update.setMode(h.home, 'off', person);
+    expect((await update.settings(h.home)).mode).toBe('off');
+    expect([...local.files.keys()]).toEqual(['systemd/user/cardea.service']);
+  });
+
+  it('refuses to apply an update on this machine', async () => {
+    const { h, update } = await surfaces({ platform: 'win32' });
+    await expect(update.apply(h.home, {})).rejects.toThrow(WINDOWS_UPDATES);
+  });
 });

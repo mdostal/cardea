@@ -150,7 +150,16 @@ export interface UpdateDeps {
   now?: () => number;
   /** True inside the Cardea container, where the code cannot replace itself. */
   inContainer?: boolean;
+  /** The operating system; default this one's. Windows updates through its installer (PANT-3728). */
+  platform?: NodeJS.Platform;
 }
+
+/**
+ * On Windows this machine's update is the newer Cardea-Setup.exe (docs/research/windows-install.md): `update apply`
+ * and the hourly timer use `sh` and systemd, which Windows does not have, so they refuse instead of half-working.
+ */
+export const WINDOWS_UPDATES =
+  'On Windows, Cardea is updated by running the newer Cardea-Setup.exe; Cardea then restarts on the new version by itself. cardea update check still says when there is one.';
 
 function defaultCli(): string {
   return fileURLToPath(new URL('../cli/main.js', import.meta.url));
@@ -256,6 +265,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const cli = deps.cli ?? defaultCli();
   const now = deps.now ?? Date.now;
   const inContainer = deps.inContainer ?? existsSync('/run/.containerenv');
+  const windows = (deps.platform ?? process.platform) === 'win32';
   const backend = (home: HomePath) => deps.secretBackend?.(home) ?? createLocalSecretBackend({ home, env });
   const tokenKey = secretKey(INSTALL_SCOPE, UPDATE_TOKEN_ADAPTER, UPDATE_TOKEN_NAME);
 
@@ -554,6 +564,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     input: { host?: string; whenQuiet?: boolean },
     opts: { skip?: string } = {},
   ): Promise<ApplyResult> {
+    if (windows && input.host === undefined) throw new UpdateError(WINDOWS_UPDATES);
     const target = await (deps.target ?? realTarget)(home, input.host);
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
     const result = await applyUpdate({
@@ -614,7 +625,12 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           'update.mode auto takes effect only when a person approves it at the terminal (cardea approve)',
         );
       }
-      const lines = mode === 'off' ? await removeTimer(home) : await installTimer(home);
+      if (windows && mode !== 'off') {
+        throw new UpdateError(
+          `update.mode ${mode} needs the hourly systemd timer, which Windows does not have. ${WINDOWS_UPDATES}`,
+        );
+      }
+      const lines = windows ? [] : mode === 'off' ? await removeTimer(home) : await installTimer(home);
       await store(home, UPDATE_KEYS.mode, mode, by);
       lines.push(
         mode === 'off'

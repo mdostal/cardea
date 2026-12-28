@@ -1033,3 +1033,42 @@ checks:
     evidence: null
     claims:
       - helper programs on Windows
+  - id: windows-sign-in-task
+    tickets: [PANT-3728]
+    where: docs/where-it-runs.md (Windows, starts when you sign in); apps/receptionist/test/settings/where-windows-sign-in.test.ts (injected platform only)
+    title: The sign-in task starts Cardea on a real Windows computer
+    criterion: >-
+      On a real Windows 11 computer, as a standard user, `cardea where service install` creates the scheduled task
+      `Cardea` with no administrator prompt; after signing out and in again Cardea runs with no window, answers its
+      health check, and `cardea where show` reports the task as enabled and Cardea as running.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - starts when you sign in to Windows
+  - id: windows-startup-fallback
+    tickets: [PANT-3728]
+    where: docs/where-it-runs.md (Windows, starts when you sign in); apps/receptionist/test/settings/where-windows-sign-in.test.ts (injected platform only)
+    title: The Startup-folder launcher starts Cardea when no task can be made
+    criterion: >-
+      On a real Windows computer where the account may not create scheduled tasks, `cardea where service install`
+      says why, writes the launcher to the Startup folder, and Cardea starts from it with no window at the next
+      sign-in.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Startup folder
+  - id: windows-restart-after-update
+    tickets: [PANT-3728]
+    where: docs/where-it-runs.md (Windows, starts when you sign in); apps/receptionist/test/cli/restart.test.ts (injected platform only)
+    title: Cardea restarts on the new program after an update on a real Windows computer
+    criterion: >-
+      On a real Windows computer with Cardea started by the sign-in task, running a newer Cardea-Setup.exe replaces
+      the program; Cardea ends, the task starts the new version within a minute with no window, and its health
+      check reports the new version.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - restarts after an update on Windows

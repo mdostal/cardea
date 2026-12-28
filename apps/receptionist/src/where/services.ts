@@ -15,6 +15,7 @@ import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
+import { runningService } from '../home/run-file.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import type { Slug } from '../store/slug.js';
 import { type Run, terminal } from './bootstrap.js';
@@ -45,7 +46,24 @@ import {
   serviceState,
   unitNameOf,
 } from './service.js';
+import {
+  defaultSignInHost,
+  inertSignInHost,
+  installSignIn,
+  NOT_WINDOWS,
+  removeSignIn,
+  type SignInHost,
+  type SignInKind,
+  type SignInView,
+  signInPort,
+  signInState,
+} from './sign-in-task.js';
 import { createWholeInstall, type Standing, type WholeInstallDeps } from './whole-install.js';
+
+/** Every way a home can start by itself: a systemd or Podman user service, or on Windows a sign-in task. */
+export type HomeServiceKind = ServiceKind | SignInKind;
+/** What the service of a home looks like now, on any of them. */
+export type HomeServiceView = ServiceView | SignInView;
 
 export interface ModelCheckResult {
   /** The model adapter the receptionist uses, or null when it has none. */
@@ -64,16 +82,19 @@ export interface WhereServices {
   /** Makes a rented server one that answers calls, as scripts/install-server does (where/install-on-server.ts). */
   installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
   /** The Cardea user service of this machine, or null when there is none. */
-  serviceState(home: HomePath): Promise<ServiceView | null>;
+  serviceState(home: HomePath): Promise<HomeServiceView | null>;
   /**
-   * Writes and starts the user service that runs this home at boot. `fresh` leaves out this process's own listener
+   * Writes and starts the user service that runs this home at boot (on Windows: at sign-in). No kind means this
+   * computer's own: systemd, or on Windows a sign-in task. `fresh` leaves out this process's own listener
    * settings, for a home that is not this one (s29-org-menu): it gets ports of its own and nothing of this one's.
    */
   installService(
     home: HomePath,
-    kind: ServiceKind,
+    kind?: HomeServiceKind,
     opts?: { fresh?: boolean },
-  ): Promise<{ service: ServiceView; lines: string[] }>;
+  ): Promise<{ service: HomeServiceView; lines: string[] }>;
+  /** The kind `installService` makes when given none: `taskscheduler` on Windows, else `systemd`. */
+  defaultKind?: HomeServiceKind;
   /** The port `home`'s operator listener answers on here, from its unit file; undefined when it has none. */
   servicePort(home: HomePath): Promise<number | undefined>;
   /** Stops and removes it. */
@@ -129,7 +150,18 @@ export interface WhereDeps {
   portFree?: PortFree;
   /** The clock the model check times with; default `performance.now`. */
   now?: () => number;
+  /** The operating system; default this one's. On Windows the service is a sign-in task (PANT-3728). */
+  platform?: NodeJS.Platform;
+  /** The parts of Windows the sign-in task touches; default the real ones, none under CARDEA_TEST. */
+  signIn?: SignInHost;
+  /** Whether a Cardea runs on `home` now; default its run file. */
+  running?(home: HomePath): boolean;
 }
+
+export const WINDOWS_HAS_NO_SYSTEMD =
+  'Windows has no systemd or Podman user service. On Windows Cardea starts when you sign in: cardea where service install --kind taskscheduler';
+export const WINDOWS_ONE_HOME =
+  'On Windows only the first Cardea home starts by itself at sign-in for now; start this one with cardea start in its own window.';
 
 /** The CLI entry beside this module: `dist/cli/main.js` in a build. */
 function defaultCli(): string {
@@ -143,6 +175,13 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   const ssh = deps.ssh ?? ((host: string) => (testing ? inertShell(host) : sshShell(host, local)));
   const env = deps.env ?? {};
   const image = `localhost/cardea:${deps.version}`;
+  const platform = deps.platform ?? deps.signIn?.platform ?? process.platform;
+  const windows = platform === 'win32';
+  const running = deps.running ?? ((home: HomePath) => runningService(home) !== undefined);
+  function signIn(home: HomePath) {
+    const host = deps.signIn ?? (testing ? inertSignInHost(platform) : defaultSignInHost(platform, process.env));
+    return { host, running: () => running(home) };
+  }
 
   /** The home's own names and listener settings: a second home on this machine gets names and ports of its own. */
   async function ownSetup(
@@ -206,18 +245,32 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
     ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
     ...(deps.digitalocean ? { digitalocean: deps.digitalocean } : testing ? {} : { digitalocean: digitalocean() }),
+    defaultKind: windows ? 'taskscheduler' : 'systemd',
     async serviceState(home) {
+      if (windows) return signInState(home, signIn(home));
       const names = await resolveServiceNames(local, home);
       const kind = await installedKind(local, names);
       return kind === undefined ? null : serviceState(local, kind, names);
     },
-    async installService(home, kind, opts = {}) {
+    async installService(home, wanted, opts = {}) {
+      const kind = wanted ?? (windows ? 'taskscheduler' : 'systemd');
+      if (kind === 'taskscheduler' || kind === 'startup') {
+        if (!windows) throw new ServiceError(NOT_WINDOWS);
+        if (opts.fresh === true) throw new ServiceError(WINDOWS_ONE_HOME);
+        return installSignIn(
+          home,
+          { node: deps.node ?? process.execPath, cli: deps.cli ?? defaultCli(), env: listenEnv(env) },
+          signIn(home),
+        );
+      }
+      if (windows) throw new ServiceError(WINDOWS_HAS_NO_SYSTEMD);
       const problem = await serviceProblem(local, kind);
       if (problem !== undefined) throw new ServiceError(problem);
       const { names, listen } = await ownSetup(home, opts.fresh === true);
       return installService(local, kind, await layoutFor(home, kind, listen), names);
     },
     async servicePort(home) {
+      if (windows) return signInPort(home, signIn(home).host);
       const files = await cardeaUnitFiles(local);
       if (files === undefined) return undefined;
       const { name } = namesAmong(files, home);
@@ -225,6 +278,20 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
       return own === undefined ? undefined : operatorPortIn(own.text);
     },
     async removeService(home) {
+      if (windows) {
+        const removed = await removeSignIn(home, signIn(home));
+        return {
+          removed: removed.removed,
+          lines: removed.removed
+            ? [
+                removed.kind === 'taskscheduler'
+                  ? 'Removed the scheduled task that started Cardea when you sign in to Windows.'
+                  : 'Removed the Cardea launcher from your Startup folder.',
+                'A Cardea that runs now keeps running until cardea stop.',
+              ]
+            : ['Cardea did not start by itself at sign-in on this computer.'],
+        };
+      }
       const names = await resolveServiceNames(local, home);
       const removed = await removeService(local, names);
       return {
