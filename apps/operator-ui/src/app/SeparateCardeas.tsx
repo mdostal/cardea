@@ -44,9 +44,8 @@ function Away({ one, onForgotten }: { one: InstallEntry; onForgotten(left: Insta
         <span className="who-away">{one.name}</span> <span className="small muted">{NOT_RUNNING}</span>
       </span>
       {asking ? (
-        <div
-          className="who-made"
-          role="group"
+        <fieldset
+          className="who-made who-ask"
           aria-label={`Remove ${one.name}?`}
           onKeyDown={(event) => {
             // Escape keeps the entry and leaves the question, not the menu around it.
@@ -68,7 +67,7 @@ function Away({ one, onForgotten }: { one: InstallEntry; onForgotten(left: Insta
               Keep
             </Button>
           </div>
-        </div>
+        </fieldset>
       ) : (
         <Button
           ref={remove}

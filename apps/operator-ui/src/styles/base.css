@@ -2919,6 +2919,11 @@ textarea.field {
   flex-basis: 100%;
 }
 
+.who-ask {
+  min-width: 0;
+  border: 0;
+}
+
 .who-note,
 .who-made {
   margin: 0;
