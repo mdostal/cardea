@@ -27,6 +27,9 @@ import { viewOf } from '../view';
 import { copyOf, ROLE_WORDS } from './draft';
 import { NEXT_ONE, RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
 
+/** The way back to the voice talk, on Connect and its last page (PANT-3715, persona finding f114). */
+export const TALK_AGAIN = 'Talk to it again by voice';
+
 export const OFFERS = ['A phone number', 'A calendar', 'Another role', 'More knowledge'] as const;
 const OTHER_KINDS: SetupRoleKind[] = ['sales', 'general-screener', 'internal-assistant'];
 
@@ -111,9 +114,13 @@ export function ConnectPlace() {
   return (
     <section aria-labelledby="connect-title" className="first-place">
       <h2 id="connect-title">Connect</h2>
-      {state.talked ? null : (
+      {state.talked ? (
         <p className="small muted">
-          Best after a first talk: <Link href={TALK_PATH}>talk to your receptionist</Link>.
+          Want to hear it once more? <Link href={TALK_PATH}>{TALK_AGAIN}</Link>.
+        </p>
+      ) : (
+        <p className="small muted">
+          Best after a first talk: <Link href={TALK_PATH}>talk to your receptionist by voice</Link>.
         </p>
       )}
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
@@ -161,6 +168,9 @@ export function ConnectPlace() {
           <div className="first-actions">
             <Link href="/home" className="btn btn-primary">
               Go to Home
+            </Link>
+            <Link href={TALK_PATH} className="btn btn-secondary">
+              {TALK_AGAIN}
             </Link>
             <Button
               variant="quiet"
