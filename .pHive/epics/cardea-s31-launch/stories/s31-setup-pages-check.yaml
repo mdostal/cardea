@@ -1,0 +1,35 @@
+id: s31-setup-pages-check
+epic: cardea-s31-launch
+title: The cost of a number and the voice test, judged again on today's setup pages
+status: done
+ticket: PANT-3715
+proof:
+- apps/receptionist/test/research/setup-pages-check.test.ts
+- apps/operator-ui/test/screens/choose-number.test.tsx
+- apps/operator-ui/test/screens/phone-line.test.tsx
+- apps/operator-ui/test/setup/first-five.test.tsx
+- docs/research/persona-sim/setup-pages-check/f14.json
+- docs/research/persona-sim/setup-pages-check/f114.json
+complexity: medium
+methodology: bdd
+depends_on:
+- s31-newcomer-check
+description: 'f14 (fear of unexpected charges on the number and carrier screens) and f114 (no browser voice test) were last judged on setup screens that no longer exist. Show their simulated personas the real pages from a browser walk of the setup, twice, buying nothing; fix what stops them; change a finding to fixed only when nobody stopped in both runs. `accepted` is the operator''s field and is not touched.'
+acceptance_criteria:
+- Given the 11 personas of f14 and f114, when they read the pages two browser walks saved (start to the last page before Buy), then each run, its pictures and where each person stopped are stored under docs/research/persona-sim/setup-pages-check/.
+- Given a number to choose, then its monthly and per-minute price sit beside it with "Nothing is bought until you press Buy.", and Connect and the finished page lead back to the voice talk.
+- Given anybody stopped in either run, or for f114 did not find the voice test, then the finding stays open and docs/research/persona-sim.md says why; the accepted field is unchanged.
+test_plan:
+- npx vitest run apps/receptionist/test/research/setup-pages-check.test.ts
+- npm run release:gate shows f14 and f114 as the runs found them.
+context:
+  key_files:
+  - path: scripts/research/persona-sim/setup-pages.mjs
+    purpose: The check and its verdict
+  - path: apps/operator-ui/e2e/setup-pages.e2e.ts
+    purpose: The browser walk that saves the pages
+  - path: docs/research/persona-sim/blockers.yaml
+    purpose: The findings
+files_to_modify:
+- file: docs/research/persona-sim/blockers.yaml
+  change: Each finding names its run; status as the runs found it

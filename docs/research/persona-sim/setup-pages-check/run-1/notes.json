@@ -1,0 +1,1130 @@
+[
+ {
+  "id": "n001",
+  "persona": "p02",
+  "step": "pages.start",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected a plain text box to type our business name and phone number right away instead of putting in a website address."
+ },
+ {
+  "id": "n002",
+  "persona": "p02",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type my clinic's web address or name here, but the demo already filled in facts for a bicycle repair shop."
+ },
+ {
+  "id": "n003",
+  "persona": "p02",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I was confused for a moment seeing bike repair services and prices on screen when setting up for a physiotherapy clinic."
+ },
+ {
+  "id": "n004",
+  "persona": "p02",
+  "step": "pages.receptionist",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing bicycle repair text everywhere when I just typed in my physiotherapy clinic details on the previous page."
+ },
+ {
+  "id": "n005",
+  "persona": "p02",
+  "step": "pages.receptionist",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to set up the emergency rules and privacy rules right now since it listed three things to settle, but there are no boxes to type in."
+ },
+ {
+  "id": "n006",
+  "persona": "p02",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because it mentions talking for 15 minutes by voice, but I just want to test talking to the receptionist to see how it works."
+ },
+ {
+  "id": "n007",
+  "persona": "p02",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I was confused seeing bike shop details like Cogwheel Cycle Repair and $85 service fees instead of Example Physio Clinic. I had to read the note at the top to realize it was just a demo."
+ },
+ {
+  "id": "n008",
+  "persona": "p02",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The warning that voice input goes to OpenAI made me pause to wonder if patient phone calls would be recorded or sent to third parties later."
+ },
+ {
+  "id": "n009",
+  "persona": "p02",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' and bicycle shop details when I am trying to set this up for my physio clinic."
+ },
+ {
+  "id": "n010",
+  "persona": "p02",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The warning that voice goes to OpenAI made me pause because I worry about patient privacy and recordings."
+ },
+ {
+  "id": "n011",
+  "persona": "p02",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused for a second because the page talks about a bicycle shop named Cogwheel Cycle Repair instead of Example Physio Clinic."
+ },
+ {
+  "id": "n012",
+  "persona": "p02",
+  "step": "pages.connect",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused when it mentioned phone numbers show their price, because I need to check with the clinic owner before spending any money. I felt safe to click after seeing that looking is free and nothing is bought yet."
+ },
+ {
+  "id": "n013",
+  "persona": "p02",
+  "step": "pages.connect",
+  "kind": "misread",
+  "severity": "minor",
+  "text": "I got a little confused seeing Cogwheel Cycle Repair mentioned in the fine print at the top, but then realized it was just an example."
+ },
+ {
+  "id": "n014",
+  "persona": "p02",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I cannot click Connect yet because both options cost money and require creating third-party accounts, so I need to check with the clinic owner first."
+ },
+ {
+  "id": "n015",
+  "persona": "p02",
+  "step": "pages.phone.company",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I was confused by seeing 'Cogwheel Cycle Repair' at the top of the page until I read the note explaining it was just a demo."
+ },
+ {
+  "id": "n016",
+  "persona": "p02",
+  "step": "pages.phone.company",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I am not sure what an 'Auth ID' or 'Auth Token' is."
+ },
+ {
+  "id": "n017",
+  "persona": "p04",
+  "step": "pages.start",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was afraid to click anything at first because I do not want to get charged for doing the wrong thing."
+ },
+ {
+  "id": "n018",
+  "persona": "p04",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "minor",
+  "text": "I looked for a box to type my business name, Example Oak Workshop, but I only saw a place for a web address."
+ },
+ {
+  "id": "n019",
+  "persona": "p04",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type in Example Oak Workshop, but it has already filled the screen with information about a bicycle repair shop."
+ },
+ {
+  "id": "n020",
+  "persona": "p04",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I read through all five facts carefully to make sure I understood what the screen was showing me before moving forward."
+ },
+ {
+  "id": "n021",
+  "persona": "p04",
+  "step": "pages.receptionist",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' because I typed my business name as Example Oak Workshop on the last page. I had to read the note at the top twice to understand it was just a sample."
+ },
+ {
+  "id": "n022",
+  "persona": "p04",
+  "step": "pages.receptionist",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped at the three choices for what the receptionist says first because it says Ada instead of the name I would pick, so I stayed on the pre-selected first option."
+ },
+ {
+  "id": "n023",
+  "persona": "p04",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because it mentions 'Cogwheel Cycle Repair' at the top, but my business is Example Oak Workshop. I had to read carefully to realize it was just an example."
+ },
+ {
+  "id": "n024",
+  "persona": "p04",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was cautious about pressing 'Make Ada and talk' in case it started charging my card or broadcasting to real callers right away. The sentence saying it answers nobody outside helped reassure me."
+ },
+ {
+  "id": "n025",
+  "persona": "p04",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected to see my own business name, Example Oak Workshop, but this screen is talking about bicycle repairs and e-bikes."
+ },
+ {
+  "id": "n026",
+  "persona": "p04",
+  "step": "pages.talk.approve",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what OpenAI is or why the voice comes from it."
+ },
+ {
+  "id": "n027",
+  "persona": "p04",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure whether I should press Approve or Turn it down when the facts listed are about the wrong business."
+ },
+ {
+  "id": "n028",
+  "persona": "p05",
+  "step": "pages.start",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused at the statement that Cardea reads my website. I want to be completely sure it only reads public pages and does not transmit our office data elsewhere."
+ },
+ {
+  "id": "n029",
+  "persona": "p05",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected an input field to type our business name 'Example Counsel' and our web address, but the screen showed pre-filled demo data for a bike repair shop instead."
+ },
+ {
+  "id": "n030",
+  "persona": "p05",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I paused to carefully read all five scraped facts to ensure no internal policy or sensitive data was accidentally being included."
+ },
+ {
+  "id": "n031",
+  "persona": "p05",
+  "step": "pages.receptionist",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The demo text mentions Ada giving out pricing right away before getting a name. I want to make sure my receptionist screens for conflicts and gets contact details first."
+ },
+ {
+  "id": "n032",
+  "persona": "p05",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated because the screen mentions voice interaction for 15 minutes. I need to be sure that talking to Ada or Cardea here won't transmit any audio or voice data outside our local office server."
+ },
+ {
+  "id": "n033",
+  "persona": "p05",
+  "step": "pages.talk.approve",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "The voice option clearly states 'Alloy, from OpenAI' and notes that voice audio goes to OpenAI. My requirement is strictly local-only with zero data leaving the office."
+ },
+ {
+  "id": "n034",
+  "persona": "p05",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated because the screen shows demo facts for 'Cogwheel Cycle Repair' instead of 'Example Counsel', which confused me about whether my inputs were saved."
+ },
+ {
+  "id": "n035",
+  "persona": "p06",
+  "step": "pages.start",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped entering a web address because I do not have a website for this local project."
+ },
+ {
+  "id": "n036",
+  "persona": "p06",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I looked for a simple manual input box to type my business name directly instead of scraping a website or doing a voice call."
+ },
+ {
+  "id": "n037",
+  "persona": "p06",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type my own website URL or company name right away, but the demo data for a bike shop loaded by default."
+ },
+ {
+  "id": "n038",
+  "persona": "p06",
+  "step": "pages.receptionist",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I was looking for options to select my local Ollama models or inspect the underlying AI engine components here, but it only shows generic voice settings and prompts."
+ },
+ {
+  "id": "n039",
+  "persona": "p06",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I noticed the voice says 'Alloy, from OpenAI' and audio transcription goes to OpenAI. I prefer running local models, so sending voice data out gives me pause."
+ },
+ {
+  "id": "n040",
+  "persona": "p06",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to see my business name 'Example Homelab Desk' instead of the demo bike shop data shown on the screen."
+ },
+ {
+  "id": "n041",
+  "persona": "p06",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It says voice input goes to OpenAI to be written down. I specifically run everything locally and do not want my audio sent to cloud services."
+ },
+ {
+  "id": "n042",
+  "persona": "p06",
+  "step": "pages.talk.made",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to test the receptionist using my local Whisper or local STT setup via Ollama instead of a third-party cloud API."
+ },
+ {
+  "id": "n043",
+  "persona": "p12",
+  "step": "pages.start",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the options for voice setup and demo companies because I just want to enter my details directly."
+ },
+ {
+  "id": "n044",
+  "persona": "p12",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused to see bicycle repair information listed here when I need this for my therapy practice. I had to read carefully to realize it was showing demo data from a bike shop."
+ },
+ {
+  "id": "n045",
+  "persona": "p12",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to enter my own practice name 'Example Calm Practice' right away, but the page loaded demo facts for a cycle repair shop instead."
+ },
+ {
+  "id": "n046",
+  "persona": "p12",
+  "step": "pages.receptionist",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused for a second seeing 'Cogwheel Cycle Repair' everywhere instead of my practice name, until I re-read the small note at the top."
+ },
+ {
+  "id": "n047",
+  "persona": "p12",
+  "step": "pages.receptionist",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to set up privacy and recording rules right away here, but it says those three important things are just listed for later."
+ },
+ {
+  "id": "n048",
+  "persona": "p12",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The page mentions a bicycle shop named Cogwheel Cycle Repair, which confused me because I expected to see my own practice name."
+ },
+ {
+  "id": "n049",
+  "persona": "p12",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing bicycle shop details like Cogwheel Cycle Repair instead of Example Calm Practice."
+ },
+ {
+  "id": "n050",
+  "persona": "p12",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused when it said voice input goes to OpenAI, as I need to be sure caller privacy and non-recording settings are safe."
+ },
+ {
+  "id": "n051",
+  "persona": "p12",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped when I saw that my voice would go to OpenAI to be written down. I want to make sure real client calls won't be sent or recorded anywhere."
+ },
+ {
+  "id": "n052",
+  "persona": "p12",
+  "step": "pages.talk.made",
+  "kind": "misread",
+  "severity": "minor",
+  "text": "I was confused for a second seeing 'Cogwheel Cycle Repair' until I read the note explaining it was just a demo company name."
+ },
+ {
+  "id": "n053",
+  "persona": "p12",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused seeing bike shop details on the page when I expected my own therapy practice info."
+ },
+ {
+  "id": "n054",
+  "persona": "p12",
+  "step": "pages.talk.calling",
+  "kind": "misread",
+  "severity": "minor",
+  "text": "I skimmed the note explaining the demo shop and had to re-read it to understand why Cogwheel Cycle Repair was showing."
+ },
+ {
+  "id": "n055",
+  "persona": "p12",
+  "step": "pages.connect",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused for a second when I saw 'Cogwheel Cycle Repair' at the top because I thought my earlier entries were deleted, but the note explained it was just a demo."
+ },
+ {
+  "id": "n056",
+  "persona": "p12",
+  "step": "pages.phone.company",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are. Having to get multiple technical keys from external websites feels overwhelming."
+ },
+ {
+  "id": "n057",
+  "persona": "p12",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The page says Deepgram turns what callers say into text, but it is not clear if those transcripts or voice data are saved anywhere, which worries me for patient privacy."
+ },
+ {
+  "id": "n058",
+  "persona": "p12",
+  "step": "pages.phone.company",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected the page to show information about Example Calm Practice, but it mentions a bicycle shop walk-through instead."
+ },
+ {
+  "id": "n059",
+  "persona": "p14",
+  "step": "pages.start",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I looked closely at all the choices to make sure none of them cost anything before deciding where to click."
+ },
+ {
+  "id": "n060",
+  "persona": "p14",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "minor",
+  "text": "I expected to type my organization's name directly into a box on this page since the step is named Your company."
+ },
+ {
+  "id": "n061",
+  "persona": "p14",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was looking for where to type my own charity's name Example Helping Hands, but the demo bike shop information filled the page."
+ },
+ {
+  "id": "n062",
+  "persona": "p14",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to enter my own website or details first rather than seeing demo facts pre-selected."
+ },
+ {
+  "id": "n063",
+  "persona": "p14",
+  "step": "pages.receptionist",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused for a second seeing Cogwheel Cycle Repair and Ada instead of Example Helping Hands, until I re-read the notice at the top."
+ },
+ {
+  "id": "n064",
+  "persona": "p14",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because the page mentions Ada and Cogwheel Cycle Repair, which made me double check if my business name was saved."
+ },
+ {
+  "id": "n065",
+  "persona": "p14",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to read carefully to see if starting a voice test with the bot would cost anything or place live calls."
+ },
+ {
+  "id": "n066",
+  "persona": "p14",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop when I saw Alloy voice comes from OpenAI, because I need to make sure this stays free and I do not know if OpenAI costs money here."
+ },
+ {
+  "id": "n067",
+  "persona": "p14",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to see Example Helping Hands facts here, but the note explained it is just showing a bicycle shop demo first."
+ },
+ {
+  "id": "n068",
+  "persona": "p14",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because the page mentions sending voice data to OpenAI, which makes me wonder if there will be a hidden cost for voice."
+ },
+ {
+  "id": "n069",
+  "persona": "p14",
+  "step": "pages.talk.made",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to see Example Helping Hands on the screen, but it shows a demo bicycle shop named Cogwheel Cycle Repair instead."
+ },
+ {
+  "id": "n070",
+  "persona": "p14",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped because the text mentions Cogwheel Cycle Repair instead of Example Helping Hands. I wanted to make sure I wasn't testing the wrong business."
+ },
+ {
+  "id": "n071",
+  "persona": "p14",
+  "step": "pages.connect",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused to make sure getting a number wouldn't charge me right away. The text reassured me that looking is free and nothing is bought until I press Buy."
+ },
+ {
+  "id": "n072",
+  "persona": "p14",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I was looking for a completely free phone option to take volunteer calls, but both Plivo and Twilio cost money every month and per minute."
+ },
+ {
+  "id": "n073",
+  "persona": "p14",
+  "step": "pages.phone.company",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I am not sure where to sign up for Plivo or Deepgram from this screen, as there are no direct links to create those accounts."
+ },
+ {
+  "id": "n074",
+  "persona": "p18",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "minor",
+  "text": "I was looking for a spot to type 'Example Story Talks' right away, but it asks for a web address first."
+ },
+ {
+  "id": "n075",
+  "persona": "p18",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to enter my own business name and website here, but the screen automatically filled in a bicycle repair demo company."
+ },
+ {
+  "id": "n076",
+  "persona": "p18",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I stopped for a second to figure out if I should edit these bike facts or just click next to get to my receptionist."
+ },
+ {
+  "id": "n077",
+  "persona": "p18",
+  "step": "pages.receptionist",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing Ada and bicycle shop facts everywhere instead of Example Story Talks which I typed earlier."
+ },
+ {
+  "id": "n078",
+  "persona": "p18",
+  "step": "pages.receptionist",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I looked for the option to set up the book character tone right now, but it says there is nothing to choose today."
+ },
+ {
+  "id": "n079",
+  "persona": "p18",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because it keeps calling the receptionist Ada, but I want her to sound like a character from my books."
+ },
+ {
+  "id": "n080",
+  "persona": "p18",
+  "step": "pages.talk",
+  "kind": "misread",
+  "severity": "minor",
+  "text": "I almost clicked the option to talk with Cardea before realizing it would take 15 minutes by voice."
+ },
+ {
+  "id": "n081",
+  "persona": "p18",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing bicycle shop details like Cogwheel Cycle Repair here when I expected to see my business Example Story Talks."
+ },
+ {
+  "id": "n082",
+  "persona": "p18",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected Ada to sound like a character from my books instead of having a default manner described as warm and brief."
+ },
+ {
+  "id": "n083",
+  "persona": "p18",
+  "step": "pages.talk.made",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused for a second seeing Cogwheel Cycle Repair and the name Ada on the screen. I had to reread the top note to remember it was just a bike shop demo."
+ },
+ {
+  "id": "n084",
+  "persona": "p18",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I paused when deciding whether to try calling Ada or click Next: connect it, but I just want to finish getting my calendar connected."
+ },
+ {
+  "id": "n085",
+  "persona": "p18",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by the message saying this is about Cogwheel Cycle Repair instead of Example Story Talks. I wondered if my previous answers got wiped out."
+ },
+ {
+  "id": "n086",
+  "persona": "p18",
+  "step": "pages.connect",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' mentioned at the top when I thought I was setting up my own book speaking business."
+ },
+ {
+  "id": "n087",
+  "persona": "p18",
+  "step": "pages.connect",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to set up my Calendly link or customize the character voice here before picking a phone number."
+ },
+ {
+  "id": "n088",
+  "persona": "p18",
+  "step": "pages.phone.company",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what Plivo, Twilio, or Auth Tokens are. I just want a simple phone number for my assistant to answer."
+ },
+ {
+  "id": "n089",
+  "persona": "p18",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It asks for Plivo Auth IDs and Deepgram keys that I do not have, so I cannot press Connect to go any further right now."
+ },
+ {
+  "id": "n090",
+  "persona": "p19",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "minor",
+  "text": "I expected to just type my business name Example Talent Search into a standard box, but it asks for a web address first."
+ },
+ {
+  "id": "n091",
+  "persona": "p19",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type in Example Talent Search and my own website, but it filled in a bicycle repair shop demo instead."
+ },
+ {
+  "id": "n092",
+  "persona": "p19",
+  "step": "pages.company",
+  "kind": "misread",
+  "severity": "minor",
+  "text": "I almost missed that I had to change the company name field because the bicycle shop details were pre-loaded."
+ },
+ {
+  "id": "n093",
+  "persona": "p19",
+  "step": "pages.receptionist",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused for a second seeing Cogwheel Cycle Repair and bike repair prices everywhere when I already typed Example Talent Search."
+ },
+ {
+  "id": "n094",
+  "persona": "p19",
+  "step": "pages.receptionist",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skimmed right past the test call preview and the note about giving Ada a face later to get to the Next button."
+ },
+ {
+  "id": "n095",
+  "persona": "p19",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused for a second because it talks about 'Cogwheel Cycle Repair' and 'Ada', but I entered my own business name earlier."
+ },
+ {
+  "id": "n096",
+  "persona": "p19",
+  "step": "pages.talk",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to just type out instructions for my receptionist, but it is pushing me to do a 15-minute voice call."
+ },
+ {
+  "id": "n097",
+  "persona": "p19",
+  "step": "pages.talk.approve",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused for a second because it displays info about 'Cogwheel Cycle Repair' instead of Example Talent Search which I put in earlier."
+ },
+ {
+  "id": "n098",
+  "persona": "p19",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I skimmed past all the bicycle facts and just hit the main action to keep moving."
+ },
+ {
+  "id": "n099",
+  "persona": "p19",
+  "step": "pages.talk.made",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to see my actual company name 'Example Talent Search' here, so seeing 'Cogwheel Cycle Repair' confused me at first."
+ },
+ {
+  "id": "n100",
+  "persona": "p19",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure if I should click 'Next: connect it' or try talking to the assistant first to make sure it works."
+ },
+ {
+  "id": "n101",
+  "persona": "p19",
+  "step": "pages.talk.calling",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' on the screen when I expected it to say 'Example Talent Search'."
+ },
+ {
+  "id": "n102",
+  "persona": "p19",
+  "step": "pages.talk.calling",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I was looking for a clear button to test calling on my actual phone rather than talking through the browser."
+ },
+ {
+  "id": "n103",
+  "persona": "p19",
+  "step": "pages.connect",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused by the mention of 'Cogwheel Cycle Repair' at the top since my business is Example Talent Search, but I realized it was just demo text."
+ },
+ {
+  "id": "n104",
+  "persona": "p19",
+  "step": "pages.phone.company",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected to just type in a phone number or connect my existing phone tools, not sign up for separate developer services like Plivo, Twilio, or Deepgram."
+ },
+ {
+  "id": "n105",
+  "persona": "p19",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and read through all the talk about Auth IDs, tokens, keys, and per-minute costs just to understand why I cannot just put my phone number in."
+ },
+ {
+  "id": "n106",
+  "persona": "p20",
+  "step": "pages.start",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was looking for a plain text box to type my company name, but I only see a field for a web address."
+ },
+ {
+  "id": "n107",
+  "persona": "p20",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type my own business name, Example Care at Home, but the page loaded demo facts for a bicycle repair shop instead."
+ },
+ {
+  "id": "n108",
+  "persona": "p20",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to read through the bike repair facts to see if I needed to clear them out before moving to the next step."
+ },
+ {
+  "id": "n109",
+  "persona": "p20",
+  "step": "pages.receptionist",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I was confused seeing Cogwheel Cycle Repair and bicycle prices everywhere instead of Example Care at Home, until I read the top explanation."
+ },
+ {
+  "id": "n110",
+  "persona": "p20",
+  "step": "pages.receptionist",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I was looking for where to set up urgent after-hours transfers so callers are not told to leave a message, but it says those three things are settled later or on the next step."
+ },
+ {
+  "id": "n111",
+  "persona": "p20",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The page mentions Ada and a demo company called Cogwheel Cycle Repair, which made me pause because I expected to see my business name, Example Care at Home."
+ },
+ {
+  "id": "n112",
+  "persona": "p20",
+  "step": "pages.talk.approve",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I was confused to see facts about a bicycle shop like Cogwheel Cycle Repair when I expected to see Example Care at Home."
+ },
+ {
+  "id": "n113",
+  "persona": "p20",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to read carefully to realize this was just a demo preview before approving."
+ },
+ {
+  "id": "n114",
+  "persona": "p20",
+  "step": "pages.talk.made",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I was confused for a second seeing Cogwheel Cycle Repair mentioned, but I understand it is just a demo example."
+ },
+ {
+  "id": "n115",
+  "persona": "p20",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused seeing 'Cogwheel Cycle Repair' listed here when I already entered my home care company name."
+ },
+ {
+  "id": "n116",
+  "persona": "p20",
+  "step": "pages.talk.calling",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to test an urgent call scenario right away to make sure the AI doesn't just tell an urgent caller to leave a message."
+ },
+ {
+  "id": "n117",
+  "persona": "p20",
+  "step": "pages.connect",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' at the top when I am setting this up for my care agency."
+ },
+ {
+  "id": "n118",
+  "persona": "p20",
+  "step": "pages.connect",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to set up call forwarding from my main office line here instead of picking a brand new phone number."
+ },
+ {
+  "id": "n119",
+  "persona": "p20",
+  "step": "pages.phone.company",
+  "kind": "missing",
+  "severity": "blocker",
+  "text": "I need to get an account with Plivo and Deepgram first to find these Auth IDs and keys, but I do not have them ready."
+ },
+ {
+  "id": "n120",
+  "persona": "p20",
+  "step": "pages.phone.company",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I am not sure what Auth ID or Auth Token mean."
+ },
+ {
+  "id": "n121",
+  "persona": "p20",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "It says the setup is using a fake bike shop company name, which made me stop and check if my own business name was still saved."
+ },
+ {
+  "id": "n122",
+  "persona": "p23",
+  "step": "pages.start",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "There are several ways to start here, so I paused to make sure I didn't click the wrong option and break something."
+ },
+ {
+  "id": "n123",
+  "persona": "p23",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The page pulled up information for a bicycle repair shop instead of our veterinary clinic. I am afraid to go forward because I do not want the AI telling callers we fix bikes."
+ },
+ {
+  "id": "n124",
+  "persona": "p23",
+  "step": "pages.company",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I looked for a place to type in our real clinic name, Example Paws Vet, and our website address, but the page went straight to a demo."
+ },
+ {
+  "id": "n125",
+  "persona": "p26",
+  "step": "pages.start",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I was looking for a spot to type the name Example Seaside Inn right away, but I only see a box for a web address."
+ },
+ {
+  "id": "n126",
+  "persona": "p26",
+  "step": "pages.company",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to type my own hotel website and name here, but it pulled up a bicycle repair demo automatically."
+ },
+ {
+  "id": "n127",
+  "persona": "p26",
+  "step": "pages.company",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I paused because there was no obvious text box to type my business name in, but I decided to hit next anyway to get past the demo."
+ },
+ {
+  "id": "n128",
+  "persona": "p26",
+  "step": "pages.receptionist",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to see my hotel name here, but it keeps talking about a bicycle shop instead."
+ },
+ {
+  "id": "n129",
+  "persona": "p26",
+  "step": "pages.receptionist",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped reading the example caller conversation and the three things to settle because I just want to get to the next step."
+ },
+ {
+  "id": "n130",
+  "persona": "p26",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because the page suddenly mentions a bicycle shop named Cogwheel Cycle Repair, which confused me since my business is a hotel."
+ },
+ {
+  "id": "n131",
+  "persona": "p26",
+  "step": "pages.talk",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I was not sure whether to click the main button or use the 15-minute voice option, but I decided to just press the main button to keep moving."
+ },
+ {
+  "id": "n132",
+  "persona": "p26",
+  "step": "pages.talk.approve",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused seeing facts about a bike repair shop when I'm setting this up for a hotel."
+ },
+ {
+  "id": "n133",
+  "persona": "p26",
+  "step": "pages.talk.approve",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure if I needed to click the Approve buttons or just click Next."
+ },
+ {
+  "id": "n134",
+  "persona": "p26",
+  "step": "pages.talk.made",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' and 'Ada' on the page when I expected to see Example Seaside Inn."
+ },
+ {
+  "id": "n135",
+  "persona": "p26",
+  "step": "pages.talk.made",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure if I should click 'Next: connect it' or try calling first, but I just want to keep moving."
+ },
+ {
+  "id": "n136",
+  "persona": "p26",
+  "step": "pages.talk.calling",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Cogwheel Cycle Repair' pop up here when I'm trying to set up my seaside inn. I had to read the top note twice to realize it was just demo text."
+ },
+ {
+  "id": "n137",
+  "persona": "p26",
+  "step": "pages.talk.calling",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped all the extra buttons at the bottom like 'Another voice' and 'Change it' because I just want to finish testing the call and move on quickly."
+ },
+ {
+  "id": "n138",
+  "persona": "p26",
+  "step": "pages.connect",
+  "kind": "misread",
+  "severity": "slowed",
+  "text": "I got confused seeing Cogwheel Cycle Repair listed at the top. I thought my hotel details had been overwritten."
+ },
+ {
+  "id": "n139",
+  "persona": "p26",
+  "step": "pages.connect",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to see Example Seaside Inn listed on this page instead of example company text."
+ },
+ {
+  "id": "n140",
+  "persona": "p26",
+  "step": "pages.phone.company",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are. I wanted to finish this setup right now without creating new accounts or looking up technical keys."
+ },
+ {
+  "id": "n141",
+  "persona": "p26",
+  "step": "pages.phone.company",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused seeing Cogwheel Cycle Repair mentioned at the top when my business is Example Seaside Inn."
+ }
+]

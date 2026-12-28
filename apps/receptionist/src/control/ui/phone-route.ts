@@ -16,6 +16,8 @@ import { Secret } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../../adapters/llm/descriptor-common.js';
+import { CARRIER_PRICES, DEEPGRAM_PRICE, PRICES_AS_OF } from '../../adapters/prices.js';
+import { STT_DEEPGRAM_ID } from '../../adapters/stt/deepgram-listener.js';
 import { googleStt } from '../../adapters/stt/google.js';
 import {
   GOOGLE_SPEECH_MODELS,
@@ -159,6 +161,36 @@ class NumberGone extends PhoneRefusal {
 interface Shown {
   owned: { at: number; numbers: string[] };
   offers: Map<string, { at: number; country: string; offer: NumberOffer }>;
+}
+
+/**
+ * What a minute of call typically costs beside each number (PANT-3715, persona finding f14): the phone company's
+ * dated list price, and the speech when another company bills it. Null for a company Cardea has no price for.
+ */
+export interface MinutePrice {
+  /** US dollars a minute to the phone company. */
+  calls: string;
+  company: string;
+  /** True when the phone company's price already has the speech in it. */
+  speech_included: boolean;
+  /** US dollars a minute for the speech, and who bills it, when that is known; null when it is the company's own. */
+  speech: { amount: string; by: string } | null;
+  as_of: string;
+}
+
+/** The typical price a minute for a line on `numbers`, from Cardea's dated list prices. */
+export function minutePriceOf(numbers: string | null, stt: string | null): MinutePrice | null {
+  const price = numbers === null ? undefined : CARRIER_PRICES[numbers.replace(/^numbers\./, '')];
+  if (price === undefined) return null;
+  const deepgram = !price.speechIncluded && (stt === null || stt === STT_DEEPGRAM_ID);
+  const speechMinute = DEEPGRAM_PRICE.listenMinute + DEEPGRAM_PRICE.speakMinute;
+  return {
+    calls: String(price.callMinute),
+    company: price.name,
+    speech_included: price.speechIncluded,
+    speech: deepgram ? { amount: speechMinute.toFixed(4), by: DEEPGRAM_PRICE.name } : null,
+    as_of: PRICES_AS_OF,
+  };
 }
 
 /** What the service's own settings say of the phone path, without its keys. */
@@ -513,6 +545,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       }
       if ('look' in ask) {
         const { area_code, more, toll_free, ...asked } = ask.look;
+        const minute = await lineOf(slug).then((line) => minutePriceOf(line.numbers, line.stt));
         const look = await phone.look(home, slug, {
           ...asked,
           areaCode: area_code,
@@ -552,6 +585,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
             needs: offer.needs ?? null,
           })),
           prices_on_request: look.pricesOnRequest,
+          minute,
           more: found.more ?? null,
           asked: {
             country: where,

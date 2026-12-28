@@ -1,0 +1,56 @@
+{
+ "id": "p23",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1970,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are several ways to start here, so I paused to make sure I didn't click the wrong option and break something."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The page pulled up information for a bicycle repair shop instead of our veterinary clinic. I am afraid to go forward because I do not want the AI telling callers we fix bikes."
+    },
+    {
+     "step": "pages.company",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I looked for a place to type in our real clinic name, Example Paws Vet, and our website address, but the page went straight to a demo."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "company",
+  "seen": [
+   "start",
+   "company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at company"
+}

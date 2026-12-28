@@ -1,0 +1,138 @@
+{
+ "id": "p06",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 6,
+ "tokens": 5853,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped entering a web address because I do not have a website for this local project."
+    },
+    {
+     "step": "pages.start",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected an option to just type in my business name directly instead of having it scrape a site or force a voice interview."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to enter my own local business name 'Example Homelab Desk' and website, but the demo data for a bike shop was already loaded."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see my own business name 'Example Homelab Desk' here, but the page is displaying sample text for 'Cogwheel Cycle Repair'."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for options to select my local Ollama models or underlying components here, but it says voice and manner have nothing to choose today."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to figure out if 'Make Ada and talk' would open the local browser voice connection right away, since I am trying to test voice locally before connecting any external phone lines."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I noticed the voice says 'Alloy, from OpenAI', but I plan to run everything locally. I will approve for now just to test the browser audio demo."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The button option 'Turn it down' sounds like lowering the audio volume, but contextually it seems to mean rejecting or modifying the setting."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The page says voice data goes to OpenAI to be written down. I only use local models on my server and do not want my audio sent to cloud providers."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to test the voice receptionist using my local Ollama setup and local STT/TTS instead of a hardcoded third-party service."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.made",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.made"
+}

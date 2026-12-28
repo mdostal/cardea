@@ -19,6 +19,7 @@ import { Mark } from '../../components/Mark';
 import { StatusLine } from '../../components/StatusLine';
 import { CustomizeParts } from '../../customize/CustomizeIt';
 import { AnsweringHere } from '../../screens/Answering';
+import { NOTHING_BOUGHT } from '../../screens/ChooseNumber';
 import { KNOWLEDGE_PATH } from '../../screens/Knowledge';
 import { readable } from '../../screens/PhoneLine';
 import { PHONE_PATH, reconfigurePath } from '../../screens/Settings';
@@ -26,6 +27,11 @@ import { fromSetup } from '../paths';
 import { viewOf } from '../view';
 import { copyOf, ROLE_WORDS } from './draft';
 import { NEXT_ONE, RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
+
+/** The way back to the voice talk, on Connect and its last page (PANT-3715, persona finding f114). */
+/** What pressing Get a phone number does (PANT-3715): it shows numbers and prices, it buys nothing. */
+export const NUMBER_FIRST = `Give it a number of its own, so people can call it. Getting one starts with looking, which is free: each number shows its price. ${NOTHING_BOUGHT}`;
+export const TALK_AGAIN = 'Talk to it again by voice';
 
 export const OFFERS = ['A phone number', 'A calendar', 'Another role', 'More knowledge'] as const;
 const OTHER_KINDS: SetupRoleKind[] = ['sales', 'general-screener', 'internal-assistant'];
@@ -111,9 +117,13 @@ export function ConnectPlace() {
   return (
     <section aria-labelledby="connect-title" className="first-place">
       <h2 id="connect-title">Connect</h2>
-      {state.talked ? null : (
+      {state.talked ? (
         <p className="small muted">
-          Best after a first talk: <Link href={TALK_PATH}>talk to your receptionist</Link>.
+          Want to hear it once more? <Link href={TALK_PATH}>{TALK_AGAIN}</Link>.
+        </p>
+      ) : (
+        <p className="small muted">
+          Best after a first talk: <Link href={TALK_PATH}>talk to your receptionist by voice</Link>.
         </p>
       )}
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
@@ -162,6 +172,9 @@ export function ConnectPlace() {
             <Link href="/home" className="btn btn-primary">
               Go to Home
             </Link>
+            <Link href={TALK_PATH} className="btn btn-secondary">
+              {TALK_AGAIN}
+            </Link>
             <Button
               variant="quiet"
               onClick={() => {
@@ -181,7 +194,7 @@ export function ConnectPlace() {
           <h3>{OFFERS[at]}</h3>
           {at === 0 ? (
             <>
-              <p>Give it a number of its own, so people can call it. The price is shown before anything is bought.</p>
+              <p>{NUMBER_FIRST}</p>
               <Link href={fromSetup(PHONE_PATH)} className="btn btn-primary">
                 Get a phone number
               </Link>

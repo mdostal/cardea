@@ -1,0 +1,83 @@
+Set up your receptionist
+1
+Your company
+2
+Your receptionist
+3
+Talk
+4
+Connect
+Your company
+
+Cardea reads your website and tells you what it found. Nothing is made until you say so.
+
+Your web address
+Read my website
+Read it to me aloud
+I have no website
+Try a demo company
+Cardea
+Let me read the demo company.
+Found what you do, services, prices and hours.
+That is 5 facts. Untick anything callers should not hear, then meet your receptionist.
+Company name as callers hear it
+What I found
+
+Untick anything callers should not hear. Nothing is public until you approve it.
+
+What you do
+1
+From what was read
+Keep What the company does
+Fact:
+What the company does
+What it says:
+Cogwheel Cycle Repair is a small workshop that fixes, services and fits bicycles of every kind, from city bikes to cargo bikes and e-bikes.
+Page:
+cogwheel-demo.html
+Untick all of these
+Services
+2
+From what was read
+Keep How work starts
+Fact:
+How work starts
+What it says:
+Book a slot by phone or drop in before noon; work starts with a free five-minute check at the counter.
+Page:
+cogwheel-demo.html
+Keep What the company offers
+Fact:
+What the company offers
+What it says:
+Full service: brakes, gears, wheels and chain checked and adjusted. Puncture repair while you wait, usually within twenty minutes. E-bike battery checks and motor diagnostics.
+Page:
+cogwheel-demo.html
+Untick all of these
+Prices
+1
+From what was read
+Keep Price: A full service costs
+Fact:
+Price: A full service costs
+What it says:
+A full service costs $85. A puncture repair costs $15 plus parts. E-bike diagnostics cost $40.
+Page:
+cogwheel-demo.html
+Untick all of these
+Hours
+1
+From what was read
+Keep Opening hours
+Fact:
+Opening hours
+What it says:
+Open weekdays 8:00 to 18:00 and Saturdays 9:00 to 14:00. Closed on Sundays
+Page:
+cogwheel-demo.html
+Untick all of these
+Next: your receptionist
+5 of 5 facts ticked
+Or talk it all through with Cardea
+About 15 minutes by voice. Cardea asks, and writes your receptionist.
+Other ways

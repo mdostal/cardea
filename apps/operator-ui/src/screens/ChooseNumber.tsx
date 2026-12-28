@@ -4,7 +4,7 @@
 // back; nothing is bought again by itself. Text from the phone company is rendered as text.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
-import type { PhoneAsk, PhoneNearby, PhoneNumbers, PhoneOffer, PhoneLine as State } from '../api/person';
+import type { PhoneAsk, PhoneMinute, PhoneNearby, PhoneNumbers, PhoneOffer, PhoneLine as State } from '../api/person';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -32,6 +32,26 @@ export function priceOf(offer: PhoneOffer, onRequest = false): string {
   if (offer.price === null) return `${onRequest ? 'price on request' : 'price shown by the phone company'}${once}`;
   return `${amountOf(offer.price)} a month${once}`;
 }
+/** Said beside the numbers and above Buy (PANT-3715, persona finding f14). */
+export const NOTHING_BOUGHT = 'Nothing is bought until you press Buy.';
+
+/** A dollar figure as people read it: cents from ten cents up, otherwise to a hundredth of a cent. */
+const dollars = (amount: string) => {
+  const value = Number(amount);
+  return value >= 0.1 ? `$${value.toFixed(2)}` : `$${value.toFixed(4).replace(/0+$/, '')}`;
+};
+
+/** What a minute of call costs on this company, in one line; empty when Cardea has no price for it. */
+export function minuteOf(minute: PhoneMinute | null | undefined): string {
+  if (!minute) return '';
+  const calls = `Calls about ${dollars(minute.calls)} a minute to ${minute.company}`;
+  if (minute.speech_included) return `${calls}, speech included.`;
+  if (minute.speech) {
+    return `${calls}, plus about ${dollars(minute.speech.amount)} a minute to ${minute.speech.by} for speech.`;
+  }
+  return `${calls}, plus your speech service.`;
+}
+
 const usesOf = ({ calls, texts }: PhoneOffer) =>
   texts === null
     ? calls
@@ -76,12 +96,14 @@ function whyHere({ near, asked }: PhoneNumbers): string | null {
 function Offer({
   offer,
   onRequest,
+  minute,
   picked,
   disabled,
   pick,
 }: {
   offer: PhoneOffer;
   onRequest: boolean;
+  minute: string;
   picked: boolean;
   disabled: boolean;
   pick(): void;
@@ -91,6 +113,7 @@ function Offer({
       <span className="connection-text">
         <strong className="number-written">{offer.written}</strong>
         <span className="small">{[offer.place, priceOf(offer, onRequest)].filter(Boolean).join(', ')}</span>
+        {minute ? <span className="small">{minute}</span> : null}
         <span className="small muted">{usesOf(offer)}</span>
         {offer.needs ? <span className="small number-needs">{NEEDS[offer.needs]}</span> : null}
       </span>
@@ -254,7 +277,10 @@ export function Numbers({
   return (
     <section className="card" aria-labelledby="phone-number">
       <h2 id="phone-number">2. Your number</h2>
-      <p>{line.company ? `${line.company} is connected. ` : ''}Looking is free. You see the price before you buy.</p>
+      <p>
+        {line.company ? `${line.company} is connected. ` : ''}Looking is free. Each number shows its price.{' '}
+        {NOTHING_BOUGHT}
+      </p>
       {bought && bought.numbers.length > 0 ? (
         <StatusLine tone="ok">{`Yours now: ${bought.numbers.map((one) => one.written).join(', ')}.`}</StatusLine>
       ) : null}
@@ -390,6 +416,7 @@ export function Numbers({
                     key={offer.number}
                     offer={offer}
                     onRequest={found.prices_on_request}
+                    minute={minuteOf(found.minute)}
                     picked={isPicked}
                     disabled={busy}
                     pick={() => {
@@ -454,7 +481,8 @@ export function Numbers({
           <p>
             {buying.price === null
               ? `${company} charges for it every month until you cancel it there. It did not tell Cardea the price: check it there first.`
-              : `${company} charges ${priceOf(buying)}, and for the calls, until you cancel it there.`}
+              : `${company} charges ${priceOf(buying)} until you cancel it there.`}{' '}
+            {minuteOf(found?.minute) || 'Calls cost extra, by the minute.'} {NOTHING_BOUGHT}
           </p>
           {buying.needs ? (
             <StatusLine tone="warn" still>

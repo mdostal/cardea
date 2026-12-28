@@ -1,0 +1,181 @@
+{
+ "date": "2026-12-28",
+ "simulated": true,
+ "pages": "docs/research/persona-sim/setup-pages-check/before-fixes/pages-1",
+ "model": "gemini-3.5-flash",
+ "personas": 11,
+ "stopped": 11,
+ "cost_unclear": 11,
+ "voice_not_found": 11,
+ "calls": 82,
+ "tokens": 76999,
+ "rows": [
+  {
+   "persona": "p02",
+   "stopped_at": "connect",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p04",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p05",
+   "stopped_at": "talk.approve",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p06",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p12",
+   "stopped_at": "talk.approve",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p14",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p18",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p19",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p20",
+   "stopped_at": "phone.company",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p23",
+   "stopped_at": "talk.approve",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  },
+  {
+   "persona": "p26",
+   "stopped_at": "talk.approve",
+   "monthly": null,
+   "per_minute": null,
+   "says_cost": false,
+   "voice_page": null,
+   "voice_button": null,
+   "finds_voice": false
+  }
+ ],
+ "ended": [
+  {
+   "id": "p02",
+   "front_end": "browser",
+   "ended": "stopped at connect"
+  },
+  {
+   "id": "p04",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p05",
+   "front_end": "browser",
+   "ended": "stopped at talk.approve"
+  },
+  {
+   "id": "p06",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p12",
+   "front_end": "browser",
+   "ended": "stopped at talk.approve"
+  },
+  {
+   "id": "p14",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p18",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p19",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p20",
+   "front_end": "browser",
+   "ended": "stopped at phone.company"
+  },
+  {
+   "id": "p23",
+   "front_end": "browser",
+   "ended": "stopped at talk.approve"
+  },
+  {
+   "id": "p26",
+   "front_end": "browser",
+   "ended": "stopped at talk.approve"
+  }
+ ]
+}
