@@ -16,20 +16,35 @@ export interface CarrierPrice {
   callMinute: number;
   /** True when the carrier's own speech is in `callMinute`; otherwise a separate speech service is billed. */
   speechIncluded: boolean;
+  /** The page the figures were read on, and the day (the website prints it beside the price, s31-site). */
+  source: string;
 }
 
 export const CARRIER_PRICES: Readonly<Record<string, CarrierPrice>> = Object.freeze({
   // docs/research/carriers.md (2026-12-15): local $0.50/mo, inbound $0.0055/min, audio stream included.
-  plivo: { name: 'Plivo', numberMonthly: 0.5, callMinute: 0.0055, speechIncluded: false },
+  plivo: {
+    name: 'Plivo',
+    numberMonthly: 0.5,
+    callMinute: 0.0055,
+    speechIncluded: false,
+    source: 'plivo.com/voice/pricing/us, read 2026-12-15',
+  },
   // docs/research/carriers.md (2026-12-15): local $1.15/mo, inbound $0.0085/min; ConversationRelay, the
   // carrier speech the Twilio path uses, $0.07/min (docs/research/voice-runtime-comparison.md, 2026-12-12).
-  twilio: { name: 'Twilio', numberMonthly: 1.15, callMinute: 0.0785, speechIncluded: true },
+  twilio: {
+    name: 'Twilio',
+    numberMonthly: 1.15,
+    callMinute: 0.0785,
+    speechIncluded: true,
+    source: 'twilio.com/en-us/voice/pricing/us, read 2026-12-15',
+  },
   // docs/research/carriers.md (2026-12-15): local $0.50/mo, inbound $0.0066/min plus the stream $0.003/min.
   signalwire: {
     name: 'SignalWire',
     numberMonthly: 0.5,
     callMinute: 0.0096,
     speechIncluded: false,
+    source: 'signalwire.com/pricing/voice, read 2026-12-15',
   },
 });
 
@@ -40,6 +55,7 @@ export const DEEPGRAM_PRICE = Object.freeze({
   listenMinute: 0.0048,
   // Same table: Aura-2 at $0.030 per 1,000 characters, about 360 spoken characters a call-minute (estimate).
   speakMinute: 0.0108,
+  source: 'deepgram.com/pricing, read 2026-12-12',
 });
 
 /** About what a minute of finished speech costs with each provider's default speech model (PANT-3532). */
@@ -58,6 +74,7 @@ export const GEMINI_LIVE_PRICE = Object.freeze({
   name: 'Google',
   // docs/research/voice-runtime-comparison.md §3.7 (2026-12-12): $0.005/min audio in plus $0.018/min audio out.
   minute: 0.023,
+  source: 'aistudio.google.com/docs/pricing, read 2026-12-12',
 });
 
 /** What xAI charges a minute of a live voice call. */
@@ -65,6 +82,7 @@ export const XAI_LIVE_PRICE = Object.freeze({
   name: 'xAI',
   // docs.grok.com/developers/pricing (2026-12-26): "Speech to Speech (grok-voice-3.0)", $0.08 a minute.
   minute: 0.08,
+  source: 'docs.grok.com/developers/pricing, read 2026-12-26',
 });
 
 /** Dollars as the wizard prints them: to the cent from ten cents up, otherwise to a hundredth of a cent. */
