@@ -1,7 +1,7 @@
 id: s32-clean-stop
 epic: cardea-s32-windows
 title: Stop child processes and Cardea itself cleanly on Windows
-status: in_progress
+status: done
 ticket: PANT-3724
 complexity: medium
 methodology: bdd
@@ -45,6 +45,10 @@ files_to_modify:
   change: watch the stop request on Windows
 - file: docs/live-checks.yaml
   change: the not_run Windows checks
+- file: docs/where-it-runs.md
+  change: stopping Cardea on Windows
+- file: apps/receptionist/src/operations/exclusions.ts
+  change: cardea stop wraps no operation
 cross_cutting:
 - concern: documentation
   action: The page a person reads about stopping Cardea changes in the same pull request.
@@ -57,3 +61,6 @@ risks:
 - severity: low
   description: A stale request file stops a later service.
   mitigation: The request names the process id of the service it was meant for.
+proof:
+- apps/receptionist/test/process/tree.test.ts
+- apps/receptionist/test/home/stop-request.test.ts
