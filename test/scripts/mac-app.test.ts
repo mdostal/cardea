@@ -2,8 +2,8 @@
 // commands (security, codesign, xcrun, spctl) are stand-ins, and the install the app runs is replaced by one that
 // stops at a chosen step. The window itself (window.js) and a real signed walk need a Mac.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -389,14 +389,17 @@ describe('Install Cardea.app run-install', () => {
 
   it('stops the installer and its child before allowing another attempt', async () => {
     const a = app([], 0);
-    writeFileSync(join(a.res, 'install'), `
+    writeFileSync(
+      join(a.res, 'install'),
+      `
       echo 'cardea install: building Cardea'
       sleep 8 &
       child=$!
       trap 'wait "$child"; exit 143' TERM
       echo "$$ $child" > "$HOME/pids"
       wait "$child"
-    `);
+    `,
+    );
     const runner = spawn('bash', [runInstall, a.res, a.status], {
       env: { PATH: '/usr/bin:/bin', HOME: a.home, TMPDIR: a.root, CARDEA_APP_MIN_FREE_KB: '1' },
       stdio: 'ignore',
@@ -411,6 +414,29 @@ describe('Install Cardea.app run-install', () => {
     }
     expect(readFileSync(a.status, 'utf8')).toContain('state=stopped');
     expect(readdirSync(a.root).some((name) => name.startsWith('cardea-app.'))).toBe(false);
+  });
+
+  it('lets a swap already in progress finish on Stop', async () => {
+    const a = app([], 0);
+    writeFileSync(
+      join(a.res, 'install'),
+      `
+      mkdir "$CARDEA_WINDOW_DECISION" || exit 1
+      touch "$HOME/swapping"
+      sleep 0.5
+      echo installed > "$HOME/result"
+    `,
+    );
+    const runner = spawn('bash', [runInstall, a.res, a.status], {
+      env: { PATH: '/usr/bin:/bin', HOME: a.home, TMPDIR: a.root, CARDEA_APP_MIN_FREE_KB: '1' },
+      stdio: 'ignore',
+    });
+    const exited = once(runner, 'exit', { signal: AbortSignal.timeout(5000) });
+    await vi.waitFor(() => expect(existsSync(join(a.home, 'swapping'))).toBe(true), { timeout: 3000 });
+    runner.kill('SIGTERM');
+    expect((await exited)[0]).toBe(0);
+    expect(readFileSync(join(a.home, 'result'), 'utf8')).toContain('installed');
+    expect(readFileSync(a.status, 'utf8')).toContain('state=done');
   });
 
   it('moves the step on with the lines of the install', () => {
