@@ -1,0 +1,44 @@
+id: s21-fix-guard-public
+epic: cardea-s21-guided-setup-calls
+title: 'An answer that is also in a public knowledge entry passes the output guard'
+status: done
+ticket: PANT-3487
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S21-W1
+action_id: S21-01
+description: |
+  WHAT. The output guard stops refusing an answer because it shares words with the playbook or the rules, when those words are also in a public knowledge entry the turn was given.
+  WHY. Preparing the guided call, a correct answer from a public entry became "I cannot help with that" because the playbook (`persona.playbook`, part of the rules text) held the same sentence (plan 9.1).
+
+  IN SCOPE.
+  - The public entries retrieved for a turn are added to the guard's sayable texts for that turn, as `judgement` entries are absorbed today; their word runs are exempt from the protected and confidential run checks.
+  - Live sessions (`guardLiveOptions`) the same.
+  - Secrets, configured numbers outside `allowedNumbersFrom`, internal names and `neverSay` literals stay refused whatever an entry says.
+  - Confidential (judgement) entries are never made sayable.
+
+  OUT OF SCOPE. Changing the run lengths (8 and 4 words). The setup interview, which has no knowledge.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.01: Given a playbook and a public entry sharing a 10-word sentence, When the reply quotes the entry, Then it is said, not refused. Test: `packages/conversation/test/safety/guard-public.test.ts`'
+- 'S21.02: Given the same sentence with a configured secret in it, Then the reply is still refused. Test: `packages/conversation/test/safety/guard-public.test.ts`'
+- 'S21.03: Given a judgement entry sharing the sentence, Then the reply is still refused. Test: `packages/conversation/test/safety/guard-public.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/safety/guard.ts
+  - apps/receptionist/src/safety/factories.ts
+  - apps/receptionist/src/answers/provider.ts
+  - packages/conversation/src/loop/conversation.ts
+risks:
+- 'Widening sayable text is a leak path: only public entries the reader returned for this receptionist, never a judgement entry or another level.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)
+proof:
+- packages/conversation/test/safety/guard-public.test.ts
+- apps/receptionist/test/answers/guard-public.test.ts

@@ -1,0 +1,50 @@
+id: s18-call-record
+epic: cardea-s18-inside-assistant-on-calls
+title: 'Notes and what became of them are on the call record'
+status: done  # PANT-3354, proposed D128, stand-ins only. Live check companion-call-record remains open.
+complexity: medium
+methodology: bdd
+depends_on:
+- s18-private-notes
+- s18-speak-up
+wave: S18-W6
+action_id: S18-08
+ticket: PANT-3354
+description: |
+  WHAT. Every note and room line, and what became of it, is on the call record and shown in the call's history.
+  WHY. The operator asked for the notes and their outcomes on the record, and scoring (D106) needs them.
+
+  IN SCOPE.
+  - States: written, dropped (limit, repeat, no source, stay quiet), delivered, read, answered (and how), raised aloud or in chat, asked and declined.
+  - They go on the live stream as they happen and are saved with the call at its end, like other events; the story says that a crash loses them as it loses other events.
+  - Same retention and erasure as the transcript (docs/data-handling.md).
+  - Shown on the call's page in the operator UI; to API and MCP clients note text is in `untrusted`.
+  - Inside notes are visible only to operator-scoped tokens; a token limited to an outside receptionist cannot read them.
+
+  OUT OF SCOPE. Scoring itself (s16).
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.70: Given a scripted call with two notes, one raised aloud, one stopped by "stay quiet", Then the record shows both with their states in order. Test: `apps/receptionist/test/companion/record.test.ts`'
+- 'S18.71: Given a token limited to the outside receptionist, Then the call record has no inside notes. Test: `apps/receptionist/test/companion/record.test.ts`'
+- 'S18.72: Given the call is erased, Then its notes are gone. Test: `apps/receptionist/test/companion/record.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/records.ts
+  - apps/receptionist/src/events/sqlite-event-store.ts
+  - apps/receptionist/src/calls/notes.ts
+  - docs/data-handling.md
+risks:
+- 'Notes hold inside facts; the call record must not widen who can read them.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
+proof:
+- apps/receptionist/test/companion/record.test.ts
+- apps/receptionist/test/companion/speak-up.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx

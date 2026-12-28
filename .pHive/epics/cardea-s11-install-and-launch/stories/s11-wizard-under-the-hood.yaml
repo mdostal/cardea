@@ -1,0 +1,56 @@
+id: s11-wizard-under-the-hood
+epic: cardea-s11-install-and-launch
+title: "Wizard choice: how it is built, recommended stack by default or piece by piece"
+status: done
+complexity: medium
+methodology: bdd
+depends_on:
+- s11-wizard-four-choices
+wave: S11-W2
+action_id: S11-09
+ticket: PANT-2709
+proof:
+- apps/receptionist/test/settings/wizard-stack-default.test.ts
+- apps/receptionist/test/settings/wizard-stack-manual.test.ts
+- apps/receptionist/test/settings/wizard-stack-incompatible.test.ts
+- apps/receptionist/test/settings/wizard-stack-answers.test.ts
+- apps/operator-ui/test/wizard/stack.test.tsx
+description: |
+  WHAT. A wizard choice "How it is built", after the four main choices (D75): the technical stack under the receptionist. By default it takes the recommended set (the voice runtime, conversation model, speech-to-text, text-to-speech, memory, embeddings and storage that Cardea recommends for this machine) and the operator can skip it entirely. Or the operator chooses piece by piece: swap the voice runtime (Pipecat or LiveKit Agents), pick another model or a local endpoint, another speech-to-text or text-to-speech, another memory backend, or point a piece at their own service through an adapter that accepts a custom endpoint.
+  WHY. The operator wants the tech decisions visible but out of the way: defaulted and skippable for most people, fully swappable for people who want LiveKit or their own pieces (D16 to D19, D29).
+
+  IN SCOPE.
+  - One screen and one CLI prompt listing each piece with the recommended adapter marked, "use the recommended set" as the default, and "choose each piece" for the manual path; each piece shows its cost and speed note where the adapter knows them.
+  - Manual choices go through the existing capability steps and adapter checks; incompatible pairs (for example a voice runtime that needs a speech model the chosen adapter lacks) are refused with the reason.
+  - Answers-file keys for the whole stack (`stack: recommended` or one key per piece), so scripted setup and the persona simulation can use it.
+  - The review lists the stack; `cardea settings wizard <slug> <capability>` changes one piece later.
+  - The parity test covers the new operations (D27).
+
+  OUT OF SCOPE. New adapters (each is its own story). Where it runs and hosted versus local models (s11-where-it-runs).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2709-s11-wizard-under-the-hood` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.25 — Given the wizard, When the operator takes the default or skips \"How it is built\", Then the recommended adapter is set for every piece and the review lists them. Test: `apps/receptionist/test/settings/wizard-stack-default.test.ts`"
+- "S11.26 — Given \"choose each piece\", When the operator picks LiveKit Agents as the voice runtime and a local model endpoint, Then both are set after their checks pass, and the rest stay recommended. Test: `apps/receptionist/test/settings/wizard-stack-manual.test.ts`"
+- "S11.27 — Given an incompatible pair of pieces, When chosen, Then the wizard refuses with the reason and keeps the earlier choice. Test: `apps/receptionist/test/settings/wizard-stack-incompatible.test.ts`"
+- "S11.28 — Given an answers file with `stack: recommended` or per-piece keys, When `cardea setup --answers` runs, Then the stack is set without prompts. Test: `apps/receptionist/test/settings/wizard-stack-answers.test.ts`"
+- "S11.29 — Given the operator UI wizard, When \"How it is built\" is shown, Then the recommended set is marked and one click skips it. Test: `apps/operator-ui/test/wizard/stack.test.tsx`"
+context:
+  key_files:
+  - apps/receptionist/src/wizard/steps/core.ts
+  - apps/receptionist/src/wizard/
+  - apps/receptionist/src/adapters/voice-runtime/
+  - apps/receptionist/src/adapters/llm/
+  - apps/receptionist/src/adapters/tts/
+  - apps/receptionist/src/adapters/memory/
+  - apps/operator-ui/src/wizard/
+design_decisions:
+- "The recommended set lives in one place (the adapter registry's defaults), so the wizard, the docs and the persona simulation agree."
+risks:
+- "Too many pieces on one screen; group them (voice, thinking, remembering, storing) and keep the manual path one click away."
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D16, D17, D18, D19, D29, D33, D75)
+- docs/research/voice-runtime-comparison.md
+- docs/adapters.md

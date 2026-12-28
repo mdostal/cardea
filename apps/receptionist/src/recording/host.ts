@@ -1,0 +1,341 @@
+// The recording side of the conversation host (s1-recording-minimum, D26, D42). For each session it
+// decides, in code, how the call is recorded; it puts the announcement in front of the greeting
+// when audio is recorded; it reads every party turn for a request to stop before the model sees
+// the turn; and it keeps the transcript the call record stores.
+//
+// Trust rules.
+// - The model has no recording action. What a caller says is data; the one thing it can cause here
+//   is the stop, and the stop is decided by `detectStopRequest`, not by the model.
+// - Nothing said on a call starts a recording after a stop, turns one on for a call whose default is
+//   off, or writes a setting. Only the operator's control does (operator-start.ts), and never after
+//   the caller asked to stop.
+// - A receptionist whose recording question is unanswered takes no session at all.
+import {
+  buildModelInput,
+  type EarlyLlmAdapter,
+  type LlmAdapter,
+  type LlmRequest,
+  type RecordingControl,
+  startsEarly,
+  systemNotice,
+  type Turn,
+  type TurnHandler,
+} from '@cardea/conversation';
+import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
+import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
+import { type RecordingPolicy, recordingNotChosen } from './policy.js';
+import { detectStopRequest } from './stop-detector.js';
+
+/**
+ * Spoken before the greeting whenever audio is recorded. Fixed text: it names the phrase that
+ * stops the recording, because the stop detector only knows a short list of phrases.
+ */
+export const RECORDING_ANNOUNCEMENT =
+  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';
+
+/**
+ * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
+ * was done, whatever the model says. Not said when the carrier could not stop the recording.
+ */
+export const STOP_ACKNOWLEDGEMENT = 'I have stopped the recording.';
+
+/** What the model is told, once, as a `system_notice` part after recording stopped. Data, not a rule. */
+export const STOP_NOTICES: Readonly<Record<RecordingChange['reason'], string>> = Object.freeze({
+  caller_request: "recording was stopped at the caller's request",
+  operator: 'recording was stopped by the operator',
+  carrier_unconfirmed: 'a stop of the recording was requested, but it is not confirmed that the recording stopped',
+  carrier_confirmed: 'it is now confirmed that the recording stopped',
+  carrier_never_confirmed: 'the carrier never confirmed that the recording stopped',
+});
+
+/** The longest speaker label kept with a turn. */
+export const SPEAKER_MAX_CHARS = 200;
+
+/** The receptionist's recording question is unanswered, so no call goes live. */
+export class RecordingNotChosenError extends Error {
+  override readonly name = 'RecordingNotChosenError';
+  readonly fix: string;
+  constructor(receptionist: string) {
+    const { message, fix } = recordingNotChosen(receptionist);
+    super(`${message} ${fix}`);
+    this.fix = fix;
+  }
+}
+
+/** The carrier's call recording service, addressed by the channel's own reference of a call. */
+export interface CallRecorder {
+  start(channelSessionRef: string): Promise<{ recordingId: string }>;
+  stop(channelSessionRef: string, recordingId: string): Promise<void>;
+  /**
+   * Deletes a finished recording at the carrier, for good. Absent when the carrier offers no deletion.
+   * Resolves when the carrier no longer has it, also when it was already gone.
+   */
+  delete?(recordingId: string): Promise<void>;
+  /**
+   * Streams a finished recording from the carrier, nothing copied to disk (s7-recording-playback). A
+   * `range` (one `bytes=` range) is passed on; the answer says whether the carrier honoured it. Absent
+   * when the carrier offers no playback.
+   */
+  fetch?(recordingId: string, opts?: { range?: string; signal?: AbortSignal }): Promise<RecordingAudio>;
+}
+
+/** A recording as the carrier sends it: the audio itself, never written anywhere by Cardea. */
+export interface RecordingAudio {
+  /** 206 when the carrier answered the range asked for, 200 for the whole recording. */
+  status: 200 | 206;
+  contentType: string;
+  contentLength?: number;
+  /** The carrier's `Content-Range` of a 206. */
+  contentRange?: string;
+  body: ReadableStream<Uint8Array>;
+}
+
+export interface RecordingPath {
+  /** The channel adapter's id. */
+  channelId: string;
+  /** Whether the voice runtime reports that audio can be recorded. */
+  runtimeAudioRecording: boolean;
+  /** Whether a carrier recorder is wired. */
+  hasRecorder: boolean;
+  /** A meeting's way in: what it can record does not depend on the channel it is on (j3-meeting-screening). */
+  meeting?: boolean;
+}
+
+/**
+ * How a call on this path is recorded. Audio needs all of: the receptionist's default is on, the
+ * runtime reports audio recording, the channel is a phone channel or a meeting's, and a recorder is wired.
+ * Anything else is a transcript only. An unanswered question is refused.
+ */
+export function decideRecording(receptionist: string, policy: RecordingPolicy, path: RecordingPath): RecordingMode {
+  if (policy.audioDefault === null) throw new RecordingNotChosenError(receptionist);
+  const audio =
+    policy.audioDefault === true &&
+    path.runtimeAudioRecording &&
+    path.hasRecorder &&
+    (path.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(path.channelId));
+  return audio ? 'audio' : 'transcript_only';
+}
+
+/** The greeting as spoken: the announcement first whenever audio is recorded. It cannot be left out. */
+export function announcedGreeting(mode: RecordingMode, greeting: string | undefined): string | undefined {
+  if (mode !== 'audio') return greeting;
+  return greeting === undefined || greeting.trim() === ''
+    ? RECORDING_ANNOUNCEMENT
+    : `${RECORDING_ANNOUNCEMENT} ${greeting}`;
+}
+
+export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
+  /** The receptionist these sessions belong to, for messages. */
+  receptionist: string;
+  /** The receptionist's recording policy, read as each session starts. */
+  policy(): Promise<RecordingPolicy>;
+  /**
+   * The path's own opening line says what is recorded, as a meeting's does (`kept`): the announcement of
+   * a call is not put before it.
+   */
+  ownAnnouncement?: boolean;
+  sessions: RecordingSessions;
+  /** The control a caller's request reaches: built with reason `caller_request`. */
+  callerStop: RecordingControl;
+  recorder?: CallRecorder;
+  /** Receives failures, never anything that was said. */
+  warn?(error: unknown, message: string): void;
+}
+
+/** One session's recording, as the host wires it into the conversation it builds. */
+export interface SessionRecording {
+  readonly mode: RecordingMode;
+  /** The session's model, given the stop notice as a `system_notice` part on the turn after a stop. */
+  llm(inner: LlmAdapter): LlmAdapter;
+  /** The session's turn handler, with the stop detector in front of it and the transcript kept behind it. */
+  handler(inner: TurnHandler): TurnHandler;
+  /** The session's opening line, announced when audio is recorded, and kept as the transcript's first line. */
+  openingLine(line: string): string;
+  /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
+  noteSpeaker(label: string): void;
+  /**
+   * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime,
+   * PANT-2921): what the caller said, or what they heard.
+   */
+  noteLine(role: 'party' | 'assistant', text: string): void;
+  /** The session is over: the carrier recording stops. Never rejects. */
+  finish(): Promise<void>;
+}
+
+export interface HostRecording {
+  /** How a new call on this path would be recorded; rejects with `RecordingNotChosenError`. */
+  mode(): Promise<RecordingMode>;
+  /** What a channel that speaks its own greeting must say first for a new call: the announcement, or nothing. */
+  announcement(): Promise<string | undefined>;
+  /** What is being kept of a channel session now; undefined when no session of it is live. */
+  kept(channelSessionRef: string): { notes: boolean; audio: boolean } | undefined;
+  /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
+  audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
+  /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
+  begin(init: {
+    sessionId: string;
+    channelSessionRef: string;
+    /** What the transcript keeps of a turn in place of its text, such as a covered passphrase attempt. */
+    cover?: (turn: Turn) => string | undefined;
+  }): Promise<SessionRecording>;
+}
+
+export function createHostRecording(deps: HostRecordingDeps): HostRecording {
+  const { sessions } = deps;
+  const warn = deps.warn ?? (() => {});
+  /** The live session that owns the recording of each channel session (one call can hold two sessions). */
+  const owners = new Map<string, string>();
+  /** The channel's own reference of each live session. */
+  const refs = new Map<string, string>();
+  const canRecordAudio =
+    deps.recorder !== undefined &&
+    deps.runtimeAudioRecording &&
+    (deps.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(deps.channelId));
+
+  const starter = (channelSessionRef: string, recorder: CallRecorder) => async (): Promise<AudioHandle> => {
+    const { recordingId } = await recorder.start(channelSessionRef);
+    return { recordingId, stop: () => recorder.stop(channelSessionRef, recordingId) };
+  };
+
+  const mode = async (): Promise<RecordingMode> =>
+    decideRecording(deps.receptionist, await deps.policy(), {
+      channelId: deps.channelId,
+      runtimeAudioRecording: deps.runtimeAudioRecording,
+      hasRecorder: deps.recorder !== undefined,
+      ...(deps.meeting === undefined ? {} : { meeting: deps.meeting }),
+    });
+
+  return {
+    mode,
+    announcement: async () => announcedGreeting(await mode(), undefined),
+    kept(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      const state = owner === undefined ? undefined : sessions.state(owner);
+      if (owner === undefined || state === undefined) return undefined;
+      const notes = state === 'recording';
+      return { notes, audio: notes && sessions.mode(owner) === 'audio' };
+    },
+    audioStarter(sessionId) {
+      const ref = refs.get(sessionId);
+      return canRecordAudio && deps.recorder !== undefined && ref !== undefined
+        ? starter(ref, deps.recorder)
+        : undefined;
+    },
+
+    async begin({ sessionId, channelSessionRef, cover }) {
+      const decided = await mode();
+      const owner = owners.get(channelSessionRef);
+      const joins = owner !== undefined && sessions.state(owner) !== undefined;
+      sessions.open(sessionId, { mode: decided, ...(joins ? { sharedWith: owner } : {}) });
+      if (!joins) owners.set(channelSessionRef, sessionId);
+      refs.set(sessionId, channelSessionRef);
+      const recorder = deps.recorder;
+      let turns = 0;
+      let speaker: string | undefined;
+      /** True while a turn is answered whose model calls carry the stop notice. */
+      let notice: RecordingChange['reason'] | undefined;
+
+      const startAudio = (): void => {
+        if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
+        // Not awaited: a turn never waits for the carrier.
+        void sessions.startAudio(sessionId, starter(channelSessionRef, recorder));
+      };
+
+      async function* handle(inner: TurnHandler, turn: Parameters<TurnHandler>[0], signal: AbortSignal) {
+        turns += 1;
+        const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+        let acknowledge = false;
+        // The turn that asks to stop is kept; nothing after it is.
+        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker);
+        speaker = undefined;
+        // Asked once: after the caller's own stop there is nothing left that a second request could
+        // stop. After the operator's, it still makes the stop final.
+        if (!sessions.stoppedByCaller(sessionId) && detectStopRequest(said)) {
+          try {
+            await deps.callerStop.stop(sessionId);
+            acknowledge = true;
+          } catch (error) {
+            warn(error, "a caller's request to stop recording was not fully carried out");
+          }
+        } else if (turns === 1) {
+          // The first turn arrives after the announcement was spoken: only now may audio be recorded.
+          startAudio();
+        }
+        // The carrier confirmed the caller's stop after the turn that asked: now it can be said.
+        if (sessions.takeLateStop(sessionId)) acknowledge = true;
+        notice = sessions.takeNotice(sessionId);
+        try {
+          for await (const event of inner(turn, signal)) {
+            if (event.type === 'reply') {
+              const reply = event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
+              sessions.noteTurn(sessionId, 'assistant', reply);
+            }
+            if (acknowledge && event.type === 'reply') {
+              acknowledge = false;
+              const first = {
+                type: 'text' as const,
+                text: `${STOP_ACKNOWLEDGEMENT} `,
+                origin: 'system_notice' as const,
+              };
+              yield { ...event, reply: { ...event.reply, parts: [first, ...event.reply.parts] } };
+            } else {
+              yield event;
+            }
+          }
+          // Nobody answers the turn (an operator holds the conversation): the caller is still told.
+          if (acknowledge && !signal.aborted) {
+            const parts = [{ type: 'text' as const, text: STOP_ACKNOWLEDGEMENT, origin: 'system_notice' as const }];
+            yield { type: 'reply' as const, reply: { sessionId, parts } };
+          }
+        } finally {
+          notice = undefined;
+        }
+      }
+
+      return {
+        mode: sessions.mode(sessionId) ?? decided,
+        llm: (inner) => {
+          const noticed = <T>(req: LlmRequest<T>): LlmRequest<T> =>
+            notice === undefined
+              ? req
+              : {
+                  ...req,
+                  input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(STOP_NOTICES[notice])]),
+                };
+          const adapter: LlmAdapter = { id: inner.id, generate: (req) => inner.generate(noticed(req)) };
+          // An early call asks what the turn's own call would ask now (PANT-3435).
+          if (!startsEarly(inner)) return adapter;
+          const early: EarlyLlmAdapter = { ...adapter, early: (req, call) => inner.early(noticed(req), call) };
+          return early;
+        },
+        handler: (inner) => (turn, signal) => handle(inner, turn, signal),
+        openingLine(line) {
+          const spoken =
+            joins || deps.ownAnnouncement === true
+              ? line
+              : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
+          sessions.noteTurn(sessionId, 'assistant', spoken);
+          return spoken;
+        },
+        noteLine(role, text) {
+          const line = text.trim();
+          if (line !== '') sessions.noteTurn(sessionId, role, line);
+        },
+        noteSpeaker(label) {
+          // A platform's text: one line of it, and not more than a name needs.
+          const plain = label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
+          speaker = plain === '' ? undefined : plain.slice(0, SPEAKER_MAX_CHARS);
+        },
+        async finish() {
+          if (owners.get(channelSessionRef) === sessionId) owners.delete(channelSessionRef);
+          refs.delete(sessionId);
+          try {
+            await sessions.end(sessionId);
+          } catch (error) {
+            warn(error, 'ending a recording failed');
+          }
+        },
+      };
+    },
+  };
+}

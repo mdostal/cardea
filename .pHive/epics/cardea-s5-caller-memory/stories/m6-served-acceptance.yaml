@@ -1,0 +1,13 @@
+id: m6-served-acceptance
+epic: cardea-s5-caller-memory
+title: "Caller-memory acceptance on the served service in scripts/verify"
+status: done
+ticket: PANT-2792
+proof:
+- apps/receptionist/test/e2e/test-pack-start.test.ts
+- test/scripts/verify.test.ts
+description: |
+  Shipped as PANT-2792 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2792, pass in scripts/verify."

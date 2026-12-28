@@ -1,0 +1,198 @@
+id: m5-memory-mcp-adapter
+epic: cardea-s3-memory-rules
+title: Memory adapter for any MCP memory server, and the memory swap proved from the CLI
+status: done
+ticket: PANT-2376
+proof:
+- apps/receptionist/test/adapters/memory/mcp.test.ts
+- apps/receptionist/test/adapters/memory/mcp-hostile.test.ts
+- apps/receptionist/test/adapters/memory/mcp-features.test.ts
+- apps/receptionist/test/adapters/memory/mcp-outage.test.ts
+- apps/receptionist/test/adapters/memory/mcp-queue.test.ts
+- apps/receptionist/test/adapters/memory/mcp-wizard.test.ts
+- apps/receptionist/test/swap/memory-shipped.test.ts
+- apps/receptionist/test/adapters/memory/mcp-process.test.ts
+- apps/receptionist/test/swap/revision.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- m5-memory-contract-v2
+needs_foundation:
+- f4-registry-resolver
+- f4-conformance-testing
+- f5-settings-model
+- f6-wizard-plan-runner
+- f4-secrets-local
+- f5-swap-proof
+hard_gates: []
+wave: M5-W2
+action_id: M5-07
+description: |
+  Track X (external memory). Plan: `.pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md`.
+
+  WHAT. `memory.mcp`: a memory adapter that uses a memory server speaking the Model Context Protocol, started as a local process over stdio, as the receptionist's memory. It is the shipped second memory adapter, so this story also proves the swap between two real adapters from the CLI. WHY. D18 (pluggable memory, the operator's own memory system first), D33 (a generic MCP memory server is one of the first two external adapters), D17.
+
+  IN SCOPE.
+  - Dependency: the official MCP SDK client (`@modelcontextprotocol/sdk`). VERIFY AT BUILD TIME: version, licence (MIT when planned), installs under `npm ci --ignore-scripts`; imported in one file only (`apps/receptionist/src/adapters/memory/mcp/client.ts`), enforced by a boundary test.
+  - Descriptor `memory.mcp` (static registration): settings `server` (`bundled` by default, or `custom`), `command` (for `custom`: an executable name or absolute path), `args` (up to 16), `env_secret_names` (names of secrets passed as environment variables, values from the secrets store), `tool_map` (optional overrides of the tool names), `timeout_ms` (default 5,000). A bundled memory server ships with Cardea (`cardea memory-server`, stdio, one JSON file in the adapter's own directory under the receptionist, the reference tool names); it is the wizard's default so the operator arranges nothing beforehand (D45), and it is the server the tests use. Wizard steps: bundled or custom; for custom the command and arguments and an optional secret; then a check that starts the server, lists its tools and reports which features are available. `doctor` repeats the check.
+  - Mapping to the reference knowledge-graph tools (`create_entities`, `create_relations`, `add_observations`, `delete_entities`, `delete_relations`, `read_graph`, `search_nodes`, `open_nodes`): a node is an entity whose name is `<receptionist-scope>/<node id>` and whose observations hold one JSON envelope `{v, kind, title, body, props, visibility, provenance, contactId}`; an edge is a relation; `put`/`get`/`entry` use entities named `<scope>/kv/<contact or ->/<key>`. Features are declared from the tools the server lists: graph and search when the eight are present; erase when delete is present; export when `read_graph` is present.
+  - Everything read back is parsed strictly; an envelope that fails to parse is treated as absent and, for visibility, as private. Entities outside this receptionist's scope prefix are ignored even if the server returns them. `public()` returns an empty reader always: public knowledge stays in the receptionist's own database and is never sent to or read from the server (plan section 4.7). The adapter holds per-contact memory (`put`, `get`, `entry`, `putForContact`) and, when the server has the tools, the contacts graph.
+  - Trust: tool descriptions, tool results and server errors are data. Nothing from the server is placed in rules; text from it reaches operations in the `untrusted` field. Results are capped at 256 KB and 500 entities per call. The process is started without a shell, with only the named environment variables, and is stopped with the receptionist.
+  - Failure behaviour: if the server is down or slow, reads return nothing and writes are queued, at most 100, in the receptionist's `adapter_kv` (so a restart does not lose them) and retried in order; beyond 100 the oldest is dropped, counted, and an audit line written. `doctor` shows the queued and dropped counts. A conversation never waits more than `timeout_ms` and never fails because memory is down.
+  - Tests use an in-process fixture MCP memory server (in `apps/receptionist/test/support/`) over the SDK's in-memory transport, plus one test that starts a fixture server as a child process over stdio. No network, no package download.
+  - Swap proof with shipped adapters: on a running service, `cardea settings adapter <slug> memory memory.mcp` then back to `memory.builtin`; the confirmation text names what will leave Cardea's own database once the swap is made (call summaries per contact, contacts, account records) and what stays (public knowledge, call records); conversations before, between and after work; each adapter's data stays where it was; replaces the test-only `memory.other` in the swap test where a real adapter is now available.
+  - `docs/adapters.md`: section "Memory: `memory.mcp`" (what it is, the feature table, that data lives in the external system and is not copied, how to refill knowledge with `knowledge.import`).
+
+  OUT OF SCOPE. mem0 (next story), HTTP or SSE transports, syncing or copying data between adapters, Pantheon-mode memory, running an MCP server for Cardea's own operations (foundation story).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/memory/mcp swap`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-m5-memory-mcp-adapter` from `dev`, pushed before the first edit; one pull request to `dev` titled "Memory adapter for any MCP memory server, and the memory swap proved from the CLI". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains and the fictional number range. Providers (D45): the operator never arranges an account or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'M5.48 — Given `memory.mcp` connected to the fixture server, When the memory conformance suite runs, Then the ten
+  original cases and every case for the features it declares pass. Test: `apps/receptionist/test/adapters/memory/mcp.test.ts`
+  > "mcp adapter passes conformance"'
+- 'M5.49 — Given a fixture server that returns another scope''s entities, an envelope with visibility altered to public,
+  an oversized result and a tool result containing an instruction sentence, When the adapter reads and the leak suite
+  of m5-public-projection''s kind is run over `public()`, Then foreign entities are ignored, `public()` is empty,
+  the oversized call is refused, and the sentence appears only as data. Test: `apps/receptionist/test/adapters/memory/mcp-hostile.test.ts`
+  > "a hostile server cannot widen what is read"'
+- 'M5.50 — Given a server that lists only search and read tools, When `features()` is read, Then graph and erase are
+  false, search is true, and `graph`, `forget` are undefined. Test: `apps/receptionist/test/adapters/memory/mcp-features.test.ts`
+  > "features follow the server''s tools"'
+- 'M5.51 — Given a server that stops answering mid-conversation, When turns continue on the console channel, Then
+  each turn completes within the turn budget, no error reaches the caller, an audit line records the outage, queued
+  writes are delivered in order when the server returns, and writes queued before a service restart are delivered
+  after it. Test: `apps/receptionist/test/adapters/memory/mcp-outage.test.ts` > "memory down never breaks a call"'
+- 'M5.95 — Given 105 writes queued during an outage, When `doctor` runs, Then it reports 100 queued and 5 dropped
+  and the audit has one line with the count and no memory text. Test: `apps/receptionist/test/adapters/memory/mcp-queue.test.ts`
+  > "bounded, persisted, counted"'
+- 'M5.52 — Given the wizard with `memory.mcp` chosen, When the plan is applied with the default, Then the bundled
+  server is used with no question beyond the choice, the check step lists the tools found and the features; and with
+  a custom command that does not exist the step fails with a plain sentence and nothing is saved. Test: `apps/receptionist/test/adapters/memory/mcp-wizard.test.ts`
+  > "wizard checks the server"'
+- 'M5.53 — Given a running service with `memory.builtin` holding a contact''s last call, When memory is swapped to
+  `memory.mcp` and back from the CLI, Then each swap needs confirmation, a conversation works after each, the built-in
+  data is intact afterwards, and nothing was copied to the MCP server. Test: `apps/receptionist/test/swap/memory-shipped.test.ts`
+  > "swap between shipped memory adapters"'
+- 'M5.54 — Given a child-process fixture server over stdio, When the receptionist stops, Then the child has exited
+  and no environment variable other than the named ones was passed. Test: `apps/receptionist/test/adapters/memory/mcp-process.test.ts`
+  > "process is started narrowly and stopped"'
+- 'M5.55 — Given the source tree, When the boundary test runs, Then the MCP SDK is imported in one file and the adapter
+  imports no core module. Test: `apps/receptionist/test/boundary/` (extended)'
+metric:
+  name: acceptance tests passing
+  target: 9 of 9, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: 'Write the fixture MCP memory server and the failing tests: conformance, hostile server, features,
+    outage, wizard, swap, process.'
+  agent: tester
+- id: s2
+  description: Do the build-time dependency check; fix the entity and envelope mapping and the feature detection;
+    record both in the pull request.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the client wrapper, the adapter and its descriptor, wizard steps and doctor check.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Implement outage handling and the shipped-adapter swap test.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the `memory.mcp` section of `docs/adapters.md`; add docs-check phrases.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Review the trust handling of server output and that no shell is used to start the process.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/adapters/memory/
+  - apps/receptionist/test/swap/revision.test.ts
+  - packages/conversation/src/testing/memory-conformance.ts
+  - apps/receptionist/package.json
+  - docs/adapters.md
+  - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - '@modelcontextprotocol/sdk (verify at build time)'
+design_decisions:
+- 'Adapt, not sync: while selected, the external system is the memory; nothing is mirrored (plan section 4.7, question
+  Q1).'
+- 'stdio only: no listener, no address, nothing public; the server is a local process the wizard checks.'
+- Features follow the tools the server lists, so a thinner server still works as key-value and search memory.
+- This adapter, not mem0, carries the swap proof because it needs no model or embedding provider.
+risks:
+- 'A memory server returns more than was asked or other tenants'' data: scope prefix filter and strict parse, tested
+  with a hostile fixture.'
+- 'Private call memory leaves Cardea''s database for another process: the swap confirmation says so in plain words
+  and the doc repeats it.'
+- 'The reference server''s tool names change: `tool_map` setting and feature detection by listed tools.'
+- 'The SDK pulls a large dependency tree: recorded at the build-time check; one import site.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- docs/deep-dive/02-decisions-and-open-questions.md
+- .pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/adapters.md` gains the `memory.mcp` section.'
+- concern: trust-boundary
+  applies: true
+  note: 'Server output is data: strict parse, caps, untrusted marking; hostile-server test.'
+- concern: guest-leak-prevention
+  applies: true
+  note: The adapter's public reader is always empty; public knowledge never leaves or enters through the server.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains and the fictional number range; the personal-data scan in
+    scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Swap needs confirmation; memory outage degrades to no memory, never to an error or a guess.
+- concern: receptionist-scoping
+  applies: true
+  note: Scope prefix on every entity; foreign entities ignored.
+- concern: easy-standalone-setup
+  applies: true
+  note: Optional adapter; a bundled server is the default so nothing is arranged beforehand; built-in memory stays
+    the default.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode mirrors stay behind the same memory
+    contract, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: true
+  note: No new command; the swap is the existing `settings.adapter` operation.
+- concern: reuse-before-build
+  applies: true
+  note: Official MCP SDK client behind Cardea's adapter (D33); one import site.
+- concern: conversation-safety
+  applies: true
+  note: Passes the memory conformance suite; an external system cannot inject rules or raise assurance.
+parallel_allowed: true
+parallel_rationale: bounded-slice

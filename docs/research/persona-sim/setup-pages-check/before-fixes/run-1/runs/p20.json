@@ -1,0 +1,198 @@
+{
+ "id": "p20",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8552,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a simple text box to type my company name, Example Care at Home, right away since the step is called 'Your company'."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own business name, Example Care at Home, but the screen automatically loaded a bicycle repair demo company instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused because all the extracted facts are about bike repair services and prices, which have nothing to do with my home-care agency."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The page keeps showing Cogwheel Cycle Repair and bicycle price examples even though I already typed in Example Care at Home on the last screen."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read the three questions closely because I need to make sure urgent home care calls do not just get told to leave a message."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to type in the rules for urgent calls right on this screen, but there are no text boxes next to the emergency questions."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I saw 'Talk to Ada' and 'talk it all through with Cardea', and I was not sure which name was the system and which was my receptionist."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The facts listed under company details talk about a bicycle repair shop named Cogwheel Cycle Repair instead of my home-care agency."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see the business name Example Care at Home and facts about home care that I entered earlier."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when I saw that voice goes to OpenAI because I am very concerned about privacy for our home-care clients."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to move straight to connecting the system after approving the previous steps, rather than being asked to test talking to Ada first."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what to say to test if urgent calls actually get forwarded instead of taking a message. I took a second to decide how to talk to it."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I saw '1 of 4' and a list of items 'not done yet'. I was not sure if I had to do all four right now or if I could just set up the phone forwarding."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are. This technical setup for phone accounts is way beyond what I know how to do."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just pick or buy a simple phone number here, not sign up for separate tech services like Plivo and Deepgram."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

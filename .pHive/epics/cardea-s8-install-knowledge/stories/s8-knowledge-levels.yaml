@@ -1,0 +1,50 @@
+id: s8-knowledge-levels
+epic: cardea-s8-install-knowledge
+title: Knowledge in levels, read only where given
+status: done
+ticket: PANT-2627
+proof:
+- apps/receptionist/test/knowledge/levels.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s8-install-contact-identity
+wave: S8-W2
+action_id: S8-03
+description: |
+  WHAT. The install's knowledge is held in named levels. Each receptionist reads only the levels it is given, and only sayable levels may reach a guest conversation. WHY. D58: company, role, receptionist and private knowledge, with access in code and not in the prompt.
+
+  IN SCOPE.
+  - Levels are install settings: a name and a kind. `sayable` may reach guests. `judgement` may reach the model but the guard treats it as confidential. `private` is read only on `operator_only` channels. `per_contact` limits a level to entries linked to the current vouched contact, for example a customer's own records. Four levels to start: `public` (sayable), `role` (judgement, per_contact), `receptionist` (judgement) and `private`. The operator renames and adds levels (D56).
+  - Every knowledge entry has a level. Each receptionist has `knowledge.levels`, a protected list (D41).
+  - The knowledge, answers and accounts providers read only entries of the receptionist's levels. The guard's confidential text holds the judgement entries given to the model.
+  - Existing public knowledge (`kg_public`) moves to the install store as level `public`, owned by its receptionist and read only by it until the operator gives the level to others.
+  - `knowledge add` and `knowledge import` take a level; the operator UI shows the level of each entry.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S8.20 — Given a receptionist without level X, When it answers, Then no entry of X is in any model input. Test: `apps/receptionist/test/knowledge/levels.test.ts`'
+- 'S8.21 — Given a judgement entry, When a reply quotes it, Then the guard refuses the reply. Test: `apps/receptionist/test/knowledge/levels.test.ts`'
+- 'S8.22 — Given a private level, When a guest asks on a guest channel and the operator asks on their own channel, Then only
+  the operator gets it. Test: `apps/receptionist/test/knowledge/levels.test.ts`'
+- 'S8.23 — Given a per_contact level, When a vouched caller asks, Then only their own entries are read. Test: `apps/receptionist/test/knowledge/levels.test.ts`'
+- 'S8.24 — Given a change to `knowledge.levels` over the API, When it is stored, Then only a pending approval exists. Test:
+  `apps/receptionist/test/knowledge/levels.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/knowledge/service.ts
+  - apps/receptionist/src/knowledge/projection.ts
+  - apps/receptionist/src/knowledge/public-knowledge.ts
+  - apps/receptionist/src/answers/provider.ts
+  - apps/receptionist/src/answers/accounts-provider.ts
+  - packages/conversation/src/safety/guard.ts
+  - docs/knowledge.md
+design_decisions:
+- The levels are data, so the operator can shape them while dogfooding without a code change.
+risks:
+- A level given by mistake exposes it; changing levels needs a person in the terminal.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D58)
+- docs/knowledge.md

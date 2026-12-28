@@ -1,0 +1,210 @@
+id: s1-console-channel
+epic: cardea-s1-conversation-calls
+title: 'channel.console: `cardea talk <slug>` text chat in the terminal and the scripted conversation fixture'
+status: done
+ticket: PANT-2290
+proof:
+- apps/receptionist/test/channels/console-script.test.ts
+- apps/receptionist/test/channels/console-forward.test.ts
+- apps/receptionist/test/channels/console-end.test.ts
+- apps/receptionist/test/channels/host-modes.test.ts
+- apps/receptionist/test/cli/talk-command.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/channels/console-no-leak.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s1-engine-turn-loop
+- s1-screening-policy
+- s1-llm-ai-sdk
+needs_foundation:
+- f2-operations-layer
+- f4-registry-resolver
+- f5-settings-model
+wave: S1-W2
+action_id: S1-05
+description: |
+  Track A. The first moment the operator can talk to the receptionist. STARTS AFTER its three in-epic dependencies; needs no foundation story to begin (configuration through the `ConfigSource` file seam, the model through a factory from s1-llm-ai-sdk). The final step registers the command with the operations layer once `f2-operations-layer` is on `dev`.
+
+  WHAT. (1) The `ConversationHost` every channel uses: it builds a conversation from receptionist config, the model adapter, the screening policy, the guard and the monitor, and finishes it into a `CallOutcome`. (2) `channel.console` (kind `message`) and the `cardea talk <slug>` command. (3) The scripted-conversation fixture that the safety, phone and acceptance stories reuse. WHY. This is the fastest local test (D39) and the fixture for conversation tests.
+
+  IN SCOPE (application).
+  - `src/channels/host.ts`: `createConversationHost(deps): ConversationHost` with `deps = { loadConfig, llm(): Promise<LlmAdapter>, policy, memory?, clock, newId, outcomeSink, guardFactory, monitorFactory, limits }`. `begin({ channelSessionRef, contact, mode })` creates the engine conversation (mode `message_only` uses the policy's message-only opening and a rules variant that offers only take_message and end) and returns a `LiveConversation`; `finish(how)` maps the engine outcome plus the channel's forward result to a `CallOutcome` and passes it to the `OutcomeSink`. The sink in this story prints; s1-call-outcomes supplies the real one. Default guard and monitor factories are the engine's from s1-safety-minimum when merged, and a pass-through guard with the loop's own limits until then (clearly named `unsafeDevGuard` and refused outside tests and `talk`).
+  - `src/channels/console/{adapter,session,render}.ts`: `channel.console` implements `MessageChannelAdapter`: reads lines from an injectable input stream, makes party `Turn`s (origin party, modality text), prints replies, polls `tick()` once a second for silence and duration, ends on end-of-input, Ctrl-D, an `end` event or a limit. Console contacts use `deriveContactId(salt, "console", callerLabel)` with assurance `claimed`.
+  - `src/cli/commands/talk.ts`: `cardea talk <slug> [--caller <label>] [--script <file>] [--config <file>]`. No flag takes a secret. On end it prints a one-line outcome (`message taken`, `would forward to <label>` for a simulated forward, `ended`) and, for a taken message, the stored fields.
+  - `src/channels/scripted.ts` and `test/support/scripted-conversation.ts`: a `*.convo.yaml` format `{ name, caller: string[], model: TurnDecision[], expect: { outcome, replyContains?, replyExcludes? } }` and `runScriptedConversation(file, overrides)` that drives the host with a fake `LlmAdapter` returning the listed decisions and a fake clock. Fixtures live in `apps/receptionist/test/fixtures/conversations/`.
+  - Last step: register `talk` on the exclusion list of the parity test with the reason "interactive terminal session, not a request/response operation" (needs `f2-operations-layer`, `f6b-parity-docs` for the list itself).
+
+  OUT OF SCOPE. Voice, real carriers, persistence of messages (s1-call-records-ops), the monitor and guard implementations (s1-safety-minimum), streaming output.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- console`; `npm run verify`. MANUAL (recorded in the PR): with a model key obtained through the wizard (or an environment variable for this check only) run `cardea talk <slug>`, hold a screening conversation as a fit caller and see the simulated forward, then as a non-fit caller and see a message taken.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-console-channel`, one pull request to `dev` titled "Add the console channel: cardea talk for a text conversation in the terminal, the conversation host and the scripted conversation fixture.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.31 — Given a scripted fixture with three caller lines and decisions that end in `take_message`, When `runScriptedConversation`
+  runs, Then the transcript shows the greeting, three replies and the message fields, and the outcome is `message_taken`
+  with why `no_fit`. Test: `apps/receptionist/test/channels/console-script.test.ts` > "scripted conversation ends
+  in a message"'
+- 'S1.32 — Given a fixture whose caller answers all required questions and whose decision is `forward` to a configured
+  id, When it runs through the console, Then the outcome is `forwarded` with mode `simulated` and the output says
+  it would forward to the target''s label, never a number. Test: `apps/receptionist/test/channels/console-forward.test.ts`
+  > "console forward is simulated and numberless"'
+- 'S1.33 — Given the same fixture run twice, When the transcripts are compared, Then they are byte-identical. Test:
+  `apps/receptionist/test/channels/console-script.test.ts` > "fixtures replay deterministically"'
+- 'S1.34 — Given end-of-input before an end action, and a fake clock past `maxSilenceMs`, When the session runs,
+  Then the first ends with `ended` why `caller_hung_up` and the second ends through the silence limit with a take-message
+  offer. Test: `apps/receptionist/test/channels/console-end.test.ts` > "EOF hangs up"; "silence limit ends the session"'
+- 'S1.35 — Given the host in `message_only` mode, When a model proposes `forward`, Then the gate turns it into `take_message`
+  and the opening line is the message-only line. Test: `apps/receptionist/test/channels/host-modes.test.ts` > "message_only
+  never forwards"'
+- 'S1.36 — Given the `talk` command, When its declared options are enumerated, Then none matches the secret-flag
+  pattern, a missing slug fails naming the fix, and the command appears on the parity exclusion list with its reason.
+  Test: `apps/receptionist/test/cli/talk-command.test.ts` > "no secret flags; named error"; `apps/receptionist/test/operations/thin-wrappers.test.ts`
+  > "talk is a documented exclusion" (once f2-operations-layer is on dev)'
+- 'S1.37 — Given any console transcript, When scanned, Then it holds no rules text of 8 or more words, no target
+  number and no secret sentinel. Test: `apps/receptionist/test/channels/console-no-leak.test.ts` > "transcripts
+  carry no rules, numbers or secrets"'
+- The manual `cardea talk` check (fit caller and non-fit caller) is recorded in the PR; `npm run verify` passes
+  and its tail is pasted in the PR.
+metric:
+  applies: true
+  name: console.scripted_conversation_replay_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 2
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Time `npm test -w @cardea/receptionist -- console-script` on the dev host and record the wall time of the
+      fixture suite in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: fixture format, scripted runs, forward and message outcomes, hang-up
+    and silence, message-only mode.'
+  agent: tester
+- id: s2
+  description: Fix the `*.convo.yaml` format and the host's dependency list; the same fixtures must serve s1-safety-minimum,
+    s1-phone-twilio and s1-wizard-e2e.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the host, the console adapter, the `talk` command and the scripted runner.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the `cardea talk` section of the README and the fixture format note in `docs/screening.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Register `talk` on the parity exclusion list once the operations layer and parity docs are on `dev`;
+    run the tests and `npm run verify`; do the manual conversation and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that the console shows no rules, numbers or secrets and that the host has no channel-specific
+    code.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/channels/console/adapter.ts
+  - apps/receptionist/src/channels/console/session.ts
+  - apps/receptionist/src/channels/console/render.ts
+  - apps/receptionist/src/channels/scripted.ts
+  - apps/receptionist/src/cli/commands/talk.ts
+  - apps/receptionist/test/support/scripted-conversation.ts
+  - apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
+  - apps/receptionist/test/fixtures/conversations/no-fit-message.convo.yaml
+  - apps/receptionist/test/channels/console-script.test.ts
+  - apps/receptionist/test/channels/console-forward.test.ts
+  - apps/receptionist/test/channels/console-end.test.ts
+  - apps/receptionist/test/channels/host-modes.test.ts
+  - apps/receptionist/test/channels/console-no-leak.test.ts
+  - apps/receptionist/test/cli/talk-command.test.ts
+  - README.md
+  tech_stack:
+  - typescript
+  - commander
+  - vitest
+design_decisions:
+- decision: '`ConversationHost` is channel-neutral and lives in the application; every channel and runtime calls
+    it.'
+  rationale: One place builds a conversation, so the console, phone and local voice paths cannot drift apart in
+    limits, guard or gate (D34 comparability).
+- decision: The console simulates a forward instead of dialling.
+  rationale: A terminal has no telephony; the outcome and the gate are still exercised, and the simulated mode is
+    explicit in the outcome type.
+- decision: '`talk` is excluded from the operations parity list with a stated reason.'
+  rationale: D27 requires every command to be an operation or an excluded one with a reason; an interactive session
+    is not a request and response.
+- decision: A development guard exists only for tests and `talk` until s1-safety-minimum merges.
+  rationale: Lets the console ship without waiting on Track B while staying impossible to use for a live call.
+risks:
+- severity: med
+  description: The host accumulates channel logic and becomes the place where the three channels differ.
+  mitigation: Channel code stays in adapters; the host test table runs the same fixtures through console and later
+    runtimes.
+- severity: low
+  description: The scripted format is too rigid for later A/B scenarios.
+  mitigation: Fixtures are plain data; the later runner extends the `expect` block without changing existing files.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README `cardea talk` section and the fixture format note.
+- concern: trust-boundary
+  applies: true
+  note: 'Terminal input is `origin: party` data; the host passes no tool and no internal record to the model.'
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains and fictional numbers.
+- concern: conservative-automation
+  applies: true
+  note: The default for every ambiguous outcome is take a message; the simulated forward never dials.
+- concern: receptionist-scoping
+  applies: true
+  note: The host resolves one receptionist's config, memory and limits per session.
+- concern: easy-standalone-setup
+  applies: true
+  note: Gives the operator a first, no-network-other-than-the-model way to try a receptionist; named errors for
+    a missing slug or model.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`talk` is registered on the exclusion list with a reason.'
+- concern: reuse-before-build
+  applies: true
+  note: Uses `commander` and the existing engine and adapters; no new dependency.
+- concern: conversation-safety
+  applies: true
+  note: Hosts the engine with limits, gate and guard; the fixtures are what the safety suite replays.

@@ -1,0 +1,40 @@
+id: s20-live-3d-face
+epic: cardea-s20-live-picture-and-characters
+title: 'The operator UI draws the character''s own 3D model live, talking with the played voice'
+status: done
+proof:
+- apps/operator-ui/test/live/live-face.test.tsx
+- apps/receptionist/test/http/character-model.test.ts
+complexity: large
+methodology: bdd
+depends_on: []
+wave: S20-W2
+ticket: PANT-3421
+description: |
+  WHAT. One face component in the operator UI (Talk, the live view, Characters and the assistants' cards) draws the character's rigged VRM/GLB model live with `three` and `@pixiv/three-vrm`, moved by the meeting camera's own driver. It follows `character.state` and takes the mouth's shapes from the audio actually playing, so the mouth says the words and stops on an interruption.
+  WHY. Operator direction, 24 Dec: a character must be truly animated, with a fully driven face, not a still picture that pulses.
+
+  IN SCOPE.
+  - `GET /api/v1/characters/:ref/model` on the operator listener only, behind the session, within the size limits of `docs/character-format.md`. One self-contained GLB; a file naming outside URLs or files is refused, and the page fetches nothing the file names.
+  - three.js and three-vrm load only for a character with a model, as their own chunk, kept out of the service worker precache.
+  - Upper body and head in frame, arms down, breathing, gaze on the viewer, small eye movements, a nod while listening.
+  - Fallbacks: no model shows today's still picture, unchanged; `prefers-reduced-motion` keeps expression and mouth only; no WebGL or a page too slow to draw it shows the picture and a plain line saying so.
+
+  OUT OF SCOPE. Menu and Home layout. Mouth shapes from the voice in the Meet camera (PANT-3422, `s20-voice-mouth-shapes`).
+acceptance_criteria:
+- 'Given a state, Then the face shows that state''s expression. Test: `apps/operator-ui/e2e/live-face.e2e.ts`'
+- 'Given a character without a model, no WebGL, a slow page or a refused model, Then the picture shows, with a plain line where it is a fallback. Test: `apps/operator-ui/test/live/live-face.test.tsx`'
+- 'Given a model request, Then it is served on the operator listener only, behind the session, within the size limit, and a file with outside URLs is refused. Test: `apps/receptionist/test/http/character-model.test.ts`'
+- 'Given a test-built VRM speaking on Talk in headless Chromium, Then the mouth pixels move and stop within 150 ms of an interruption. Test: `npm run ui:e2e:face` (apps/operator-ui/e2e/live-face-interrupt.e2e.ts)'
+context:
+  key_files:
+  - apps/operator-ui/src/live/LiveFace.tsx
+  - apps/operator-ui/src/live/face-scene.ts
+  - apps/operator-ui/src/live/face-motion.ts
+  - apps/receptionist/src/http/character-model.ts
+risks:
+- 'Looked at with a public sample VRM on a test copy at laptop and phone size; not yet with a model of our own character or on a graphics card.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- docs/research/live-face.md
+- docs/character-format.md

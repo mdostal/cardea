@@ -1,0 +1,188 @@
+id: m5-graph-sqlite-builtin
+epic: cardea-s3-memory-rules
+title: Knowledge graph in SQLite for the built-in memory, with full-text search and the data move
+status: done
+ticket: PANT-2371
+proof:
+- apps/receptionist/test/adapters/memory/builtin.test.ts
+- apps/receptionist/test/knowledge/isolation.test.ts
+- apps/receptionist/test/adapters/memory/move-kv.test.ts
+- apps/receptionist/test/knowledge/fts-quoting.test.ts
+- apps/receptionist/test/knowledge/scale.test.ts
+- apps/receptionist/test/knowledge/remove-bytes.test.ts
+- apps/receptionist/test/adapters/memory/doctor-fts.test.ts
+- apps/receptionist/test/knowledge/contact-id.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- m5-memory-contract-v2
+needs_foundation:
+- f2-store-migrate
+- f5-memory-contract-builtin
+- f4-registry-resolver
+hard_gates: []
+wave: M5-W1
+action_id: M5-02
+description: |
+  Track G (graph). Plan: `.pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md`.
+
+  WHAT. Give `memory.builtin` a real store: graph tables and two FTS5 indexes in the receptionist's own database, the application's node kinds, and a one-time move of today's key-value records into the graph. WHY. D10 (each receptionist its own knowledge graph, never reading another's), D18, D29 (the built-in memory stays Cardea's own SQLite store). Isolation is by file: each receptionist has its own database.
+
+  IN SCOPE.
+  - Migration in `apps/receptionist/src/store/migrations/receptionist/` (`0007_knowledge_graph.sql` when planned; the next free number at build time): `kg_nodes`, `kg_node_keys`, `kg_edges`, `kg_fts`, `kg_public`, `kg_public_fts`, as in plan section 4.2. CHECK constraints on visibility and provenance. Indexes for `(kind, updated_at)`, `contact_id`, and edges by `from` and by `to`.
+  - Move `apps/receptionist/src/adapters/memory-builtin.ts` to `apps/receptionist/src/adapters/memory/builtin/index.ts` (the directory does not exist today; the adapter id and registration are unchanged). `apps/receptionist/src/adapters/memory/builtin/graph-storage.ts`: `createSqliteGraphStorage(db)` implementing `GraphStorage`. All SQL is parameterised; FTS queries are built from tokens quoted by one function so caller or operator text can never be FTS syntax. Neighbours is a recursive CTE with UNION and a depth cap of 3. Only `store/sqlite.ts` imports `node:sqlite`.
+  - The `memory.builtin` descriptor passes the graph storage to `createBuiltinMemory` and reports all four features. Its `doctor` check fails with a plain sentence when FTS5 is missing.
+  - `apps/receptionist/src/knowledge/kinds.ts`: registers `person`, `organization`, `offer`, `faq`, `info`, `policy`, `interaction` with their props schemas, the relation names `works_at`, `relates_to_operator`, `referred_by`, `about`, `offers`, `same_as`, and the closed list of values a `relates_to_operator` edge may carry (`client`, `past_client`, `partner`, `colleague`, `vendor`, `friend`, `imported`, `unknown`). `imported` is a value of that relation, never a relation name. `apps/receptionist/src/knowledge/contact-id.ts`: `contactIdFor(scope, kind, value)`, the one place that turns a phone number or email into a contact id (it calls `deriveContactId` with the receptionist's salt, plan section 4.11); a phone key row in `kg_node_keys` stores the derived contact id so a call from that number finds the person node.
+  - Data move (`builtin/move-kv.ts`): on first open, copy `adapter_kv` records of `memory.builtin` into the graph: `call/<id>` and `last_call` become `interaction` nodes with `contactId`; public entries become public nodes; a marker row makes it run once. Old rows are left in place. `put`, `get` and `entry` read and write the graph afterwards and keep their behaviour, so `calls/memory-writer.ts` and the engine's `last_call` read are unchanged.
+  - `docs/memory.md` (new): what the graph holds, the kinds and relations, where the file is, how search works, and that each receptionist has its own.
+
+  OUT OF SCOPE. The projection rules and the guarded reader on the conversation path (m5-public-projection), operations (m5-knowledge-ops), erase of call rows (m5-forget-export-retention), vectors.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/memory knowledge store`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-m5-graph-sqlite-builtin` from `dev`, pushed before the first edit; one pull request to `dev` titled "Knowledge graph in SQLite for the built-in memory, with full-text search and the data move". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains and the fictional number range. Providers (D45): the operator never arranges an account or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'M5.9 — Given `memory.builtin` over a migrated receptionist database, When the full conformance suite runs, Then
+  every case passes. Test: `apps/receptionist/test/adapters/memory/builtin.test.ts` > "builtin over SQLite passes
+  the full suite"'
+- 'M5.10 — Given two receptionists each holding a person with the same email and a note with the same rare word, When
+  each runs `lookup`, `search`, `public().search` and `neighbours`, Then each sees only its own rows, and the two
+  database files share no row. Test: `apps/receptionist/test/knowledge/isolation.test.ts` > "two receptionists never
+  read each other"'
+- 'M5.11 — Given a receptionist database produced by the previous schema with stored `call/<id>`, `last_call` and
+  two public entries, When the service opens it twice, Then after the first open the calls are `interaction` nodes
+  for the right contact, `get(''last_call'', {contact})` returns the same value as before, the public entries are
+  listed, and the second open changes nothing. Test: `apps/receptionist/test/adapters/memory/move-kv.test.ts` > "key-value
+  records move once and read the same"'
+- 'M5.12 — Given search text containing FTS operators, quotes, a column filter and a NEAR expression, When `search`
+  and `public().search` run, Then no SQL or FTS error is raised and the text is matched as plain words. Test: `apps/receptionist/test/knowledge/fts-quoting.test.ts`
+  > "query text is never syntax"'
+- 'M5.13 — Given 5,000 nodes and 10,000 edges, When `lookup`, `search` and a depth-3 `neighbours` run, Then each returns
+  the expected rows, `EXPLAIN QUERY PLAN` for each shows an index search and no full scan of `kg_nodes`, `kg_node_keys`
+  or `kg_edges`, and the recursive query terminates on a cycle. Test: `apps/receptionist/test/knowledge/scale.test.ts`
+  > "expected size uses the indexes"'
+- 'M5.14 — Given a node removed with `removeNode`, When the database file is checkpointed and read as bytes, Then
+  its title and body are found in neither the tables nor the FTS shadow tables. Test: `apps/receptionist/test/knowledge/remove-bytes.test.ts`
+  > "removed text leaves the file"'
+- 'M5.15 — Given a build of SQLite without FTS5 (simulated through the existing `hasFts5` seam), When `doctor` runs,
+  Then the memory check fails naming FTS5 and the service refuses to start the receptionist rather than run without
+  search. Test: `apps/receptionist/test/adapters/memory/doctor-fts.test.ts` > "missing FTS5 is reported"'
+- 'M5.93 — Given a person added with a phone number, When a contact reference of kind `phone` for the same number
+  (in another spelling) is looked up, Then the person node is found by the derived contact id, and the same number
+  under another receptionist''s salt gives a different id that finds nothing. Test: `apps/receptionist/test/knowledge/contact-id.test.ts`
+  > "a number resolves to the salted contact id"'
+- 'M5.16 — Given the source tree, When the import boundary tests run, Then only `store/sqlite.ts` imports `node:sqlite`
+  and the adapter imports no core module. Test: existing boundary tests'
+metric:
+  name: acceptance tests passing
+  target: 9 of 9, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: 'Write the failing tests: suite over SQLite, isolation, the move fixture (generate it from the previous
+    migration set), quoting, scale, bytes.'
+  agent: tester
+- id: s2
+  description: Write the migration and review it against plan section 4.2; decide trigger-maintained versus code-maintained
+    FTS rows and record why (code-maintained keeps the projection in one function).
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the SQLite graph storage, kinds registration, descriptor wiring and doctor check.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Implement the data move and make put, get and entry run on the graph.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write `docs/memory.md`; add its required phrases to `scripts/docs-check.mjs`.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Review every SQL statement for parameters, the FTS quoting function, and that secure deletion leaves
+    no text (`PRAGMA secure_delete` or an explicit FTS delete plus optimise).
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/store/migrations/receptionist/
+  - apps/receptionist/src/store/sqlite.ts
+  - apps/receptionist/src/store/storage.ts
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/calls/memory-writer.ts
+  - apps/receptionist/test/adapters/memory/builtin.test.ts
+  - packages/conversation/src/memory/builtin.ts
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - node:sqlite (FTS5)
+design_decisions:
+- 'Tables in the receptionist database, not a second file: one backup, one transaction, isolation already by file.'
+- The public projection has its own table and index so public search cannot see private rows even by ranking.
+- Old key-value rows stay for one release so a failed move can be repeated.
+- 'No vectors and no graph database (research brief: recursive CTEs are enough at this size).'
+risks:
+- 'FTS shadow tables keep deleted text: the bytes test fails the story if they do.'
+- 'The data move loses call memory: fixture test on a database from the previous schema.'
+- 'Migration numbers collide with a story merged in the meantime: 0006 is taken by recording on `dev`; take the next
+  free number at build time and merge `origin/dev` before the pull request.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/research-brief.md
+- docs/adapters.md
+- .pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: New `docs/memory.md`; docs-check phrases.
+- concern: trust-boundary
+  applies: true
+  note: Search text is quoted so it is never FTS syntax; node text is stored as data.
+- concern: guest-leak-prevention
+  applies: true
+  note: Separate public table and index; isolation and leak tests.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains and the fictional number range; the personal-data scan in
+    scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Refuses to run without FTS5 instead of degrading silently; the move is idempotent and keeps the old rows.
+- concern: receptionist-scoping
+  applies: true
+  note: One database file per receptionist; two-receptionist test over every read path.
+- concern: easy-standalone-setup
+  applies: true
+  note: No new service or dependency; the migration runs on start.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode mirrors stay behind the same memory
+    contract, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: false
+  note: Not touched by this story.
+- concern: reuse-before-build
+  applies: true
+  note: node:sqlite and FTS5 already in the runtime; no new package.
+- concern: conversation-safety
+  applies: true
+  note: 'Memory scope is a hard limit in code: the store itself cannot return another receptionist''s row.'
+parallel_allowed: true
+parallel_rationale: bounded-slice

@@ -1,0 +1,23 @@
+id: s20-assistant-face
+epic: cardea-s20-live-picture-and-characters
+title: Choose a picture, 2D or 3D face per assistant
+ticket: PANT-3429
+status: done
+proof:
+- apps/receptionist/test/assistants/face.test.ts
+- apps/operator-ui/test/live/face-choice.test.tsx
+- apps/operator-ui/e2e/live-face.e2e.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S20-W2
+description: |
+  An assistant carries its face choice to Talk and the meeting camera.
+  The character supplies the files. The wrapper controls access to paid features (D8).
+  PANT-3430 covers new 2D animation and PANT-3431 covers camera bone movement.
+acceptance_criteria:
+- New assistants start with a picture. Existing models retain 3D and layered characters retain 2D.
+- The character screen and the shared assistants.face operation on CLI, API and MCP offer the same choices (D27).
+- Missing files disable the choice with an explanation. The operation refuses it and preserves the previous choice.
+- When rendering fails or misses the frame budget, both surfaces fall back to available layers and then the picture without delaying the call.
+- A browser test switches from picture to 3D and checks the canvas on Talk.

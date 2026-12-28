@@ -1,0 +1,168 @@
+id: f6-extension-proof-x3
+epic: cardea-s0-foundation
+title: 'Extension proof: three numbers adapters set up by adding adapters alone, and the no-hard-coded-capability-ids
+  grep test'
+status: done
+ticket: PANT-2236
+proof:
+- apps/receptionist/test/wizard/extension.test.ts
+- apps/receptionist/test/wizard/no-capability-ids.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f6-wizard-plan-runner
+wave: W8
+action_id: F6-04
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add the wizard framework: setup\
+  \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
+  \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
+  \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
+  \ settings wizard reconfigures one capability; a test proves that three adapters of a reserved capability\
+  \ become setup-able by adding adapters and nothing else. The step and field types and Answers already\
+  \ live in the engine (created in F4). Conventions: `cardea` means `npm run cardea --`; engine paths\
+  \ are under packages/conversation/ and application paths under apps/receptionist/ (proposals until the\
+  \ slice creates them); tests are vitest with no network, CARDEA_TEST=1, TMPDIR and CARDEA_HOME set to\
+  \ a scratch directory outside the repository. Every behaviour is a failing vitest it() first, named\
+  \ to mirror its Given/When/Then, inside a describe named for the requirement, for example describe(\"\
+  R0.16 wizard\", ...). \nThis story proves the central F6 claim: numbers adapters become setup-able by\
+  \ adding adapters and nothing else.\n\nDispatch note: although its depends_on lists only f6-wizard-plan-runner,\
+  \ the test calls applyWizard, so dispatch it after f6-apply-rollback in the phase's serial order (the\
+  \ table marks it parallel with that story only for planning; it is not flagged parallel here because\
+  \ it imports the apply module).\nIn scope (CREATE): apps/receptionist/test/support/numbers-test-adapters.ts\
+  \ (three test-only adapters of the numbers capability, each with its own settings schema, a secret field\
+  \ and a doctor check, each choice's secret with a different name); apps/receptionist/test/wizard/extension.test.ts;\
+  \ apps/receptionist/test/wizard/no-capability-ids.test.ts (grep test). No production file is created\
+  \ or changed by this story; if a production change is needed to make the proof pass, that is a defect\
+  \ to fix in the wizard, settings, CLI or HTTP code by the owning story and recorded, and the test must\
+  \ stay unchanged.\nOut of scope: real numbers adapters and setup steps for any real numbers, channel,\
+  \ voice_runtime, llm, stt, tts, calendar or email adapter (E2 builds the phone ones, three of each,\
+  \ D24).\nThe extension claim is stated narrowly: \"numbers by adapter alone; the phone channel needs\
+  \ engine and core work\" (risk 2).\nTest setup: a test registry built through createRegistry with the\
+  \ application's own capability list; the plan has one multi-choice adapter step and conditional steps\
+  \ that differ per choice; the wizard runs with scripted answers for each choice in turn.\n"
+acceptance_criteria:
+- 'B6.9 — Given three test-only adapters of numbers, each with its own settings schema, a secret field
+  and a doctor check, registered in a test registry built through createRegistry with the application''s
+  own capability list, when the wizard runs with scripted answers for each choice in turn, then each choice''s
+  steps are in the plan, its settings and secret are stored through secrets.local and nowhere else, a
+  secret entered for one provider is not readable by another''s adapter or visible in its settings, settings
+  show and doctor report each, and no change was made to wizard, settings, CLI or HTTP code. Tests: test/wizard/extension.test.ts
+  > "three numbers adapters are set up by adding adapters alone", "conditional steps follow the chosen
+  provider", "secrets do not cross between providers".'
+- 'B6.10 — Given every file under src/wizard, src/settings, src/cli and src/http, then none names a capability
+  id except through the id list and the preset table; the test fails if a planted file names one. Test:
+  test/wizard/no-capability-ids.test.ts > "no hard-coded capability ids" (includes a planted-violation
+  case).'
+- The story's diff contains test and test-support files only.
+- 'Requirements covered: R0.16, R0.17.'
+- 'Security review per the plan audit: a secret entered for one provider cannot be read by another provider''s
+  adapter or appear in its settings; secrets are stored only through secrets.local.'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
+metric:
+  applies: true
+  name: wizard.production_files_changed_by_extension_proof
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run git diff --name-only against the story's base and count files outside test/ and test/support;
+      the count must be 0.
+  verify_at: story integrate step
+  owner: reviewer
+steps:
+- id: s1
+  description: Write numbers-test-adapters.ts and the failing extension and grep tests (B6.9, B6.10).
+  agent: tester
+- id: s2
+  description: If a test fails because a production file names a capability id or needs a change, report
+    it to the owning story's author and fix there; do not alter the test.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Run npm run verify and confirm the diff of this story touches test files only.
+  agent: reviewer
+  depends_on:
+  - s2
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/test/support/numbers-test-adapters.ts
+  - apps/receptionist/test/wizard/extension.test.ts
+  - apps/receptionist/test/wizard/no-capability-ids.test.ts
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - '@clack/prompts'
+  - yaml
+  - biome
+design_decisions:
+- decision: The proof is test-only; success means the code was not changed.
+  rationale: It is the evidence that adapters alone extend setup. D16 to D19, D24.
+- decision: Not flagged parallel because the test imports applyWizard.
+  rationale: Avoids an unbuildable parallel run.
+risks:
+- severity: high
+  description: Add a phone number by adding an adapter is overclaimed; the phone channel adapter needs
+    route mounting, binding lookup, per-call state and media.
+  mitigation: Claim only numbers by adapter alone; the handoff names the core work E2 must do.
+- severity: high
+  description: A secret leaks into settings, logs, audit, answers files or a partially created receptionist.
+  mitigation: Secret fields go only to secrets.local; whole-home sentinel scan; rollback with kill points;
+    security:impl-audit after F6.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F6 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: The narrow claim is recorded in the story and carried into docs/handoff-epic-2.md by F7.
+- concern: trust-boundary
+  applies: true
+  note: Each provider's secret stays out of settings and out of other adapters.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story does not touch this concern.
+- concern: receptionist-scoping
+  applies: true
+  note: Extension runs per receptionist; settings and secrets are scoped.
+- concern: easy-standalone-setup
+  applies: true
+  note: Adding an adapter requires no wizard, settings, CLI or HTTP change.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Uses secrets.local only.
+- concern: engine-boundary
+  applies: true
+  note: The registry is built through the engine's createRegistry; capability ids are not hard-coded in
+    application code.
+- concern: operation-parity
+  applies: true
+  note: No operation is added or changed.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the F4 registry and conformance mechanisms.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

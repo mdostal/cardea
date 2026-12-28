@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest';
+import { collectAnswers } from '../../src/wizard/setup.js';
+import { setupHome } from '../wizard/setup-support.js';
+import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
+
+it('S11.04 offers a skip prompt for each numbered choice after the assistants and roles', async () => {
+  const h = setupHome();
+  const prompter = scriptedPrompter(IDENTITY);
+  const labels: string[] = [];
+  const ask = prompter.ask;
+  prompter.ask = async (field, validate) => {
+    if (field.name.endsWith('.skip')) labels.push(field.labels?.yes ?? '');
+    return ask(field, validate);
+  };
+  const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
+  expect(result.ok).toBe(true);
+  // The assistants and their roles come first (PANT-3395), then the model.
+  expect(prompter.asked.slice(0, 8)).toEqual([
+    'assistant.1.name',
+    'assistant.1.manner',
+    'assistant.1.more',
+    'roles',
+    'brand',
+    'slug',
+    'role.external-receptionist.knowledge',
+    'model.skip',
+  ]);
+  // Each choice opens with its own header, "<choice> · step 1 of n".
+  const openers = prompter.shown.filter((line) => /^[^·]+ · step 1 of \d+$/.test(line));
+  expect(openers.map((line) => line.split(' · ')[0]).slice(0, 5)).toEqual([
+    'The AI model',
+    'Phone',
+    'Where it runs',
+    'Calendar and other tools',
+    'Face',
+  ]);
+  expect(labels).toEqual(Array(5).fill('skip for now'));
+});

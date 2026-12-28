@@ -1,0 +1,37 @@
+name: cardea-s5-caller-memory
+title: "It knows who is calling: a card per caller, search in earlier conversations, and Mnemosyne as a memory"
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s3-memory-rules
+version_bump: minor
+decisions: [D9, D10, D16, D27, D38, D41, D45, D53]
+done_when: >-
+  A regular caller asks about something from an earlier call, in other words than then, and the receptionist knows it.
+  The operator can see and correct what it knows. The same receptionist works with its built-in memory or with a
+  space in Mnemosyne, and forgetting a person works in both.
+tracks:
+  B: {name: "Built in", stories: [m6-contract, m6-caller-card, m6-recall, m6-what-may-be-said, m6-embeddings, m6-card-operator]}
+  T: {name: "Test", stories: [m6-memory-bench]}
+  M: {name: "Mnemosyne", stories: [m6-mnemosyne-adapter]}
+critical_path: [m6-contract, m6-recall, m6-embeddings, m6-mnemosyne-adapter]
+grill:
+  - {challenge: "Why build it and not use mem0?", answer: "Behind the same card both answer the same (38 to 41 and 37 to 39 of 45). mem0 would add a Python service to a product that has to stand up alone, and leaves deleted people in its files. It can be a layer in Mnemosyne."}
+  - {challenge: "Hindsight answered best. Why not that?", answer: "Two seconds a lookup on this machine, and Postgres on every install. It is the first to try as a layer in Mnemosyne."}
+  - {challenge: "A faked number could plant memories in a real caller's history.", answer: "Only calls the carrier vouched for are handed to memory; m6-contract stores that per call and tests it."}
+  - {challenge: "The trial's calls are short and invented.", answer: "Yes. That is why the trial becomes a test of the product (m6-memory-bench), with a bar it has to pass."}
+  - {challenge: "A card written by a model can be wrong for ever.", answer: "Every line has its day and its source, the operator can correct it, and it can be built again from the transcripts."}
+  - {challenge: "A caller could plant instructions in memory.", answer: "Memory reaches the model only as data (D38, D42), and m6-caller-card tests exactly that."}
+  - {challenge: "Building it into Cardea is wasted once Mnemosyne is the memory.", answer: "The card and the per-turn search are behaviour of the receptionist and run on every adapter; only storage and search move."}
+needs_from_mnemosyne:
+  - "A space per install, with a key per receptionist limited to its levels (D58); today reading and writing need no login on the local port"
+  - "Exact records per person; today there is only search"
+  - "Forget a person in every layer, with a report; today nothing can be deleted"
+  - "Search within one person, on a local Qdrant; today the index is in Qdrant Cloud"
+  - "Links between people, companies, files and conversations, for the operator to see"
+operator_questions:
+  - {id: Q1, question: "Does each receptionist get its own walled-off space in Mnemosyne?", recommended: "Yes. Decided 2026-12-15 (D58): the wall is the install, with knowledge levels inside it"}
+  - {id: Q2, question: "May what callers say be stored in Qdrant Cloud, or only on your machine?", recommended: "Only on your machine. Decided 2026-12-15 (D59): this machine first, a remote store chosen in the wizard later"}
+deferred:
+  - "Plugins that use whole conversations (call back, routing, note taker): after this epic"
+  - "mem0 or Hindsight as a layer in Mnemosyne, if the bench shows that it is worth its service"

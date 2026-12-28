@@ -1,0 +1,15 @@
+id: s28-faster-answers
+epic: cardea-s28-how-it-runs
+title: Shorter waits before an answer
+status: done
+ticket: PANT-3627
+proof:
+- apps/receptionist/test/adapters/google-listening.test.ts
+- packages/conversation/test/loop/prepare.test.ts
+description: |
+  Google sends no words before its own pause is over, so that pause is short now and the length of a turn is decided
+  here. A whole phone number is not waited on, and a caller who asked to be called back is not asked twice.
+acceptance_criteria:
+- "A turn ends at once when the pause is over by the time the words come, and stays open while the voice goes on (google-listening.test.ts)."
+- "The rest of a short number is waited for; after a whole one nothing is (google-listening.test.ts)."
+- "A caller who asks to be called back and says on what costs one model call, not two (prepare.test.ts)."

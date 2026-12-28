@@ -1,0 +1,144 @@
+id: f2-smoke
+epic: cardea-s0-foundation
+title: 'Add scripts/smoke: a fresh clone runs the README commands and isolation holds'
+status: done
+ticket: PANT-2212
+proof:
+- test/scripts/smoke.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- f2-init-commands
+wave: W3
+action_id: F2-07
+description: |
+  Objective: `scripts/smoke` clones `HEAD` into a temporary directory, runs the README first-run commands and checks isolation, and is part of `npm run verify`.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+
+  IN SCOPE
+  - `scripts/smoke` (bash or Node, executable): creates its temp directories with `mktemp -d` under `TMPDIR` (taken from the environment, or a scratch directory outside the repository when unset; it fails with the fix named if neither is set), never a literal temporary-directory path. It exports `CARDEA_HOME` (a fresh directory inside its temp area) and `TMPDIR` before it starts anything and asserts both are set and outside the repository first. Steps: `git clone` of `HEAD` into the temp area, `npm ci`, `npm run build`, then the README commands: `cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."`, `cardea receptionist add personal --yes ...`, `cardea receptionist list`; asserts both slugs are listed, that each receptionist file holds only its own `meta` receptionist id, that `ls` modes are 0700 directories and 0600 files, and that a third `init` with the same slug changes nothing; always tears down the temp area, even on failure.
+  - `scripts/verify` (MODIFY): add `smoke` after `docs-check`.
+  - `test/scripts/smoke.test.ts`: a unit-level test that the script refuses to run with no TMPDIR and no scratch directory, refuses when CARDEA_HOME is inside the repository, and cleans up after a failed step (using a stubbed command runner via an environment hook).
+
+  OUT OF SCOPE (do not build): `scripts/container-check` (F3b, which asserts its own environment the same way); gate changes (the gate runs verify already).
+  Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.13 — Given a fresh clone, When the README commands run, Then `init`, `receptionist add` and `receptionist
+  list` work and isolation holds. Evidence: `scripts/smoke` exits 0 as a step of `npm run verify` (and
+  its unit test `test/scripts/smoke.test.ts` > "smoke asserts its environment and cleans up").'
+- 'B2.15 (second half) — Given `scripts/smoke`, Then it sets `CARDEA_HOME` and `TMPDIR` before it starts,
+  uses no literal temporary-directory path, and removes everything it created on success and on failure.
+  Test: `smoke.test.ts` > "smoke refuses an unsafe environment".'
+- '`scripts/verify` runs `smoke` after `docs-check` and the whole script ends with `VERIFY OK <commit>
+  <date>`.'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3, R0.4. Security review per the plan audit: smoke never touches the real
+  data directory or a literal temporary path, and removes the receptionist home it created.'
+metric:
+  applies: true
+  name: verify.smoke_step_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 120
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Time the smoke step alone on a clean clone (`time scripts/smoke`) on the dev host and on the
+      gate host and record both in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write the failing smoke.test.ts (environment refusal, repository-inside refusal, cleanup
+    on failure).
+  agent: tester
+- id: s2
+  description: Implement scripts/smoke and add the step to scripts/verify.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Check the README first-run commands match what smoke runs, word for word.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - scripts/smoke
+  - scripts/verify
+  - test/scripts/smoke.test.ts
+  tech_stack:
+  - bash or Node 24.15+
+  - git
+  - vitest
+design_decisions:
+- decision: smoke runs against a fresh git clone of HEAD, so uncommitted files are not tested.
+  rationale: 'The outline''s definition: a clean-clone check of what a newcomer gets.'
+- decision: This story touches scripts/verify, so it is serial and not marked parallel, although Part
+    10 pairs it with f2-init-recovery.
+  rationale: 'Brief: a story touching scripts/verify is not marked parallel.'
+risks:
+- severity: medium
+  description: smoke becomes slow because it runs npm ci in a clone.
+  mitigation: Reuse the npm cache; the metric below tracks duration; the step is skippable only through
+    verify as a whole.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 B2.13, B2.15 and Files (scripts/smoke)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: The README first-run commands are the exact commands smoke runs.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: true
+  note: smoke asserts isolation between two receptionists created from the README commands.
+- concern: easy-standalone-setup
+  applies: true
+  note: smoke proves the first-run path works from a fresh clone with no Pantheon service.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

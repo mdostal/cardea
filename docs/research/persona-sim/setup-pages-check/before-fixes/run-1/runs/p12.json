@@ -1,0 +1,116 @@
+{
+ "id": "p12",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 4779,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the voice setup options because I just want to type my practice details in directly."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own business details right away, but it filled the page with bike shop demo data instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to look for where to enter my actual practice name since the company name box showed demo info."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see my practice name here, but the page keeps talking about a bike repair shop called Cogwheel Cycle Repair."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I noticed 'What is private, and how should it handle a caller who asks?' and stopped to read that part very carefully."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it says '15 minutes by voice' and I want to make sure talking to it right now doesn't record my voice or save audio files."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "blocker",
+     "text": "The facts listed under the receptionist are all about a bike repair shop called Cogwheel Cycle Repair, which is not my practice at all."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I noticed it says voice goes to OpenAI to be written down, which makes me worry about privacy and recordings."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

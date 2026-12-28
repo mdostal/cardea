@@ -1,0 +1,36 @@
+{
+ "finding": "f114",
+ "date": "2026-12-28",
+ "simulated": true,
+ "model": "gemini-3.5-flash",
+ "runs": 2,
+ "personas": 2,
+ "stopped": 2,
+ "allowed": 0,
+ "voice_not_found": 2,
+ "verdict": "open",
+ "by_run": [
+  {
+   "date": "2026-12-28",
+   "personas": 1,
+   "stopped": 1,
+   "missing": 1,
+   "stopped_at": {
+    "p06": "talk.made"
+   },
+   "calls": 81,
+   "tokens": 80052
+  },
+  {
+   "date": "2026-12-28",
+   "personas": 1,
+   "stopped": 1,
+   "missing": 1,
+   "stopped_at": {
+    "p06": "talk.made"
+   },
+   "calls": 85,
+   "tokens": 84463
+  }
+ ]
+}

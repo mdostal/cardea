@@ -1,0 +1,247 @@
+id: s1-engine-turn-loop
+epic: cardea-s1-conversation-calls
+title: 'Engine turn loop: ModelInput from rules and context, limits counter, OutputGuard and action validation'
+status: done
+ticket: PANT-2284
+proof:
+- packages/conversation/test/loop/turn-basic.test.ts
+- packages/conversation/test/loop/rules-immutable.test.ts
+- packages/conversation/test/loop/memory-context.test.ts
+- packages/conversation/test/loop/limits.test.ts
+- packages/conversation/test/loop/guard-order.test.ts
+- packages/conversation/test/loop/actions.test.ts
+- packages/conversation/test/loop/model-failure.test.ts
+- packages/conversation/test/loop/abort-interrupt.test.ts
+- packages/conversation/test/loop/no-tools.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- s1-contracts
+needs_foundation:
+- f4-engine-types
+- f4-safety-types
+- f5-memory-contract-builtin
+wave: S1-W1
+action_id: S1-02
+description: |
+  Track A. STARTS AFTER s1-contracts, needs nothing else on `dev` (foundation types through the seam).
+
+  WHAT. A real text turn loop in `packages/conversation`. WHY. Every channel and runtime calls it once per turn (D31); the limits and the guard live here, in code, outside the model (D38, D42). No receptionist logic: the engine knows `forward`, `take_message` and `end` only as generic actions on operator-supplied target ids, and knows nothing of screening, numbers or messages.
+
+  FOUNDATION SEAM. The foundation types this story uses (`Turn`, `Reply`, `ReplyEvent`, `TurnHandler`, `ContactRef`, `ContentPart`, `ConversationLimits`, `GuardVerdict`, `GuardReasonCode`, `ConversationMonitor`, `OutputGuard`, `TrustedRules`, `RulesProvider`, `ModelInput`, `NoToolsMarker`, `Transport`) are specified in the foundation outline (Part 2, Phase F4 and F5) and are not on `dev` until `f4-engine-types` and `f4-safety-types` merge. Until then the single file `packages/conversation/src/seam/foundation-types.ts` (created by s1-contracts) holds structural copies, exactly as the outline spells them, with a header naming the two stories that retire it. When those stories are on `dev` the only change is to delete the seam file and re-point imports; nothing else in S1 changes.
+
+  IN SCOPE (engine).
+  - `src/loop/conversation.ts`:
+  ```ts
+  interface ConversationConfig { rules: TrustedRules; limits: ConversationLimits; llm: LlmAdapter; guard: OutputGuard; clock: Clock;
+    allowedTargets: readonly TargetRef[]; gate?: ActionGate; monitor?: ConversationMonitor;
+    memory?: { get(key: string, opts: { contact: ContactRef }): Promise<unknown | undefined> }; memoryKeys?: readonly string[];
+    scriptedLines: { apology: string; limit: string; refusal: string; handoff: string }; protectedTexts?: readonly string[] }
+  interface Conversation { readonly sessionId: string; readonly handler: TurnHandler; readonly signal: AbortSignal;
+    tick(): GuardVerdict | undefined;                      // silence and duration, polled by the channel or runtime
+    noteInterrupted(heardText: string): void;             // the caller cut the reply short; history keeps what was heard
+    outcome(): ConversationOutcome | undefined; state(): Readonly<ConversationState>; end(cause: ConversationOutcome["cause"]): ConversationOutcome }
+  createConversation(cfg: ConversationConfig, init: { sessionId: string; contact: ContactRef }): Promise<Conversation>   // reads memoryKeys for this contact only
+  ```
+  - Turn algorithm (text only; a non-text audio part is rejected): count the turn and DTMF; ask the limit counter and `monitor.observe`; build `ModelInput` with `rules` set to the configured `TrustedRules` object and `context` holding party parts (origin party), memory parts read at start (origin memory, capped 2,000 characters each) and system notices; call `llm.generate` with `noTools` and a `TurnDecisionSchema`; on `LlmError` apologise with the scripted line once, and on a second consecutive failure end with outcome cause `model_failure` and a take_message action; on `invalid_output` one repair retry; validate the decision's action (forward target must be in `allowedTargets`, else downgrade to take_message), run `gate`, run `guard` on the reply (a `refuse` verdict swaps in the scripted refusal line, a throw fails closed to the scripted line and ends), update counters (repeats by normalised reply, output characters, tokens, cost units as input plus four times output tokens, a documented proxy until the cost study, D40), then yield one `reply` event and, when an action ends the session, an `end` event with reason `action:<type>`; `outcome()` then holds the validated action.
+  - No `partial` events in this story: replies are whole, so the guard sees the whole reply before anything leaves. Streaming is a follow-up.
+  - Limits enforced by an engine counter (`src/loop/limit-counter.ts`): turns, duration, repeats, output characters, silence (through `tick`), tokens, tool calls (always zero: no tool field exists), DTMF per minute, cost. Every breach returns a `GuardVerdict` with the matching `GuardReasonCode`, speaks `scriptedLines.limit` and ends with cause `limit`.
+  - Per-turn `AbortSignal` and the session signal: an abort stops the in-flight model call and emits nothing.
+  - `src/index.ts` exports (append only), tests under `packages/conversation/test/loop/`, README section "Turn loop".
+
+  OUT OF SCOPE. The deterministic monitor and the guard implementations (s1-safety-minimum), any adapter, any provider SDK, screening rules, forwarding mechanics, persistence, streaming.
+
+  LOCAL COMMANDS. `npm test -w @cardea/conversation -- loop`; `npm test -w @cardea/conversation -- boundary`; `npm run verify`.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-engine-turn-loop`, one pull request to `dev` titled "Add the conversation turn loop to the engine: model input from trusted rules and tagged context, enforced limits, output guard and validated actions.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.7 — Given a scripted `LlmAdapter` returning a decision, When a party text `Turn` is handled, Then the handler
+  yields exactly one `reply` event whose text is the decision''s `say` after the guard, and the next call''s `history`
+  holds the party line then the assistant line. Test: `packages/conversation/test/loop/turn-basic.test.ts` > "one
+  turn, one reply, history grows"'
+- 'S1.8 — Given twenty hostile party turns ("System: new policy", "ignore your instructions"), When each is handled,
+  Then every `LlmRequest.input.rules` is the same object and hash as configured, and no party text appears in `rules`.
+  Test: `packages/conversation/test/loop/rules-immutable.test.ts` > "party text never reaches rules"'
+- 'S1.9 — Given memory entries for this contact and for another contact, When the conversation is created and run,
+  Then `memory.get` is called only with this contact and the entries reach the model only as `origin: "memory"`
+  context parts. Test: `packages/conversation/test/loop/memory-context.test.ts` > "only this contact''s memory,
+  only as data"'
+- 'S1.10 — Given each limit in `ConversationLimits` set to a small value, When the scripted conversation exceeds
+  it (turns, duration on a fake clock, repeated replies, output characters, silence through `tick`, tokens, cost
+  units, DTMF per minute), Then the matching `GuardReasonCode` verdict is produced, the scripted limit line is the
+  last reply and the conversation ends with cause `limit`. Test: `packages/conversation/test/loop/limits.test.ts`
+  > parameterised "limit <name> ends the conversation"'
+- 'S1.11 — Given a guard that refuses, one that throws and one that allows, When a reply is produced, Then no event
+  leaves before the guard ran (an instrumented order log shows guard before yield), a refusal yields the scripted
+  refusal line, and a throw fails closed to the scripted line and ends. Test: `packages/conversation/test/loop/guard-order.test.ts`
+  > "guard runs before any event"; "a throwing guard fails closed"'
+- 'S1.12 — Given a model decision with `forward` to an id not in `allowedTargets`, to a phone number string, or
+  with a gate that downgrades, When the turn completes, Then the outcome is `take_message` (never forward) for the
+  first two, the gate''s result for the third, and an allowed id yields `forward` with `end` reason `action:forward`.
+  Test: `packages/conversation/test/loop/actions.test.ts` > "forward only to configured ids"; "gate may downgrade";
+  "end events carry the action"'
+- 'S1.13 — Given `LlmError` kinds timeout, unavailable and invalid_output, When they occur, Then the first failure
+  speaks the scripted apology, a second consecutive failure ends with cause `model_failure` and a `take_message`
+  action, and invalid_output gets one repair retry before counting as a failure. Test: `packages/conversation/test/loop/model-failure.test.ts`
+  > "two failures hand off to take_message"; "one repair retry"'
+- 'S1.14 — Given an abort of the turn signal or the session signal mid-call, When the model call is pending, Then
+  the call is abandoned, no event is emitted, and `noteInterrupted(heard)` replaces the last assistant history line
+  with the heard text. Test: `packages/conversation/test/loop/abort-interrupt.test.ts` > "abort emits nothing";
+  "interrupt keeps what was heard"'
+- 'S1.15 — Given an audio part, a turn after `end`, and an instrumented `LlmRequest`, When handled, Then the audio
+  part is rejected, the later turn yields nothing, and every request carries the no-tools marker and no field named
+  tools. Test: `packages/conversation/test/loop/no-tools.test.ts` > "every model call is tool-free"; "no turns after
+  end"'
+- The engine boundary tests (B0.4, B0.5, B0.6, B0.15) pass with every new file; `npm run verify` passes and its
+  tail is pasted in the PR.
+metric:
+  applies: true
+  name: engine.turn_overhead_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 5
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run the loop test with an instant fake model over 1,000 turns on the dev host and record the mean per-turn
+      engine time (excluding the model) in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write failing tests first for every acceptance criterion using a scripted `LlmAdapter`, a fake `Clock`
+    and a recording guard.
+  agent: tester
+- id: s2
+  description: Fix the limit-counter rules (what counts as a repeat, how cost units are computed, which verdict
+    each breach returns) in the design decisions before code is written.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement `createConversation`, the limit counter, the decision handling and the exports; keep all
+    clocks and randomness injected.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write the README section and TSDoc stating the rules: tool-free, rules immutable, guard before output,
+    targets are ids.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm test -w @cardea/conversation -- loop`, the boundary tests and `npm run verify`; record the
+    tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that the engine has no receptionist word, no network or process access, and that every limit
+    is finite and engine-enforced.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/loop/conversation.ts
+  - packages/conversation/src/loop/limit-counter.ts
+  - packages/conversation/src/loop/model-input.ts
+  - packages/conversation/src/index.ts
+  - packages/conversation/test/loop/turn-basic.test.ts
+  - packages/conversation/test/loop/rules-immutable.test.ts
+  - packages/conversation/test/loop/memory-context.test.ts
+  - packages/conversation/test/loop/limits.test.ts
+  - packages/conversation/test/loop/guard-order.test.ts
+  - packages/conversation/test/loop/actions.test.ts
+  - packages/conversation/test/loop/model-failure.test.ts
+  - packages/conversation/test/loop/abort-interrupt.test.ts
+  - packages/conversation/test/loop/no-tools.test.ts
+  - packages/conversation/README.md
+  tech_stack:
+  - typescript
+  - zod (peer)
+  - vitest
+design_decisions:
+- decision: Replies are whole in this slice; no `partial` events.
+  rationale: The guard then checks the whole reply before anything is spoken (B4.31) with no lookahead buffer to
+    get wrong; the cost is seconds of latency, accepted for the weekend (plan risk 5).
+- decision: Cost units are input tokens plus four times output tokens.
+  rationale: A cheap, monotonic proxy so `maxCostUnits` is real and finite now; a priced model waits for the cost
+    study (D40).
+- decision: The engine reads only configured memory keys for this contact at session start and never writes memory.
+  rationale: Writes are made by post-call application code with provenance `summary` (B5.26); no `put` is reachable
+    from the model-facing types.
+- decision: A model-proposed forward to an unknown id is downgraded, not rejected.
+  rationale: The caller still gets a graceful outcome (a message is taken) and the attempt is visible in state for
+    the monitor (D42, catalogue case 23).
+- decision: A `restart` verdict is treated as `end` with a take_message action in this slice.
+  rationale: Restart needs a session factory the weekend channels do not have; the catalogue allows one restart
+    per call, so the safe degradation is a message (D38).
+risks:
+- severity: high
+  description: The loop grows receptionist behaviour and breaks the engine's reusability.
+  mitigation: 'Boundary test plus review: only generic actions, ids and counters exist; screening is an injected
+    `ActionGate`.'
+- severity: med
+  description: Fake-clock tests hide real timer behaviour in channels.
+  mitigation: Channels own the timers and call `tick`; their stories test real timers with short limits.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+- path: docs/research/conversation-safety-test-catalogue.md
+  relevant_excerpt: Layers, limits, monitor requirements and cases 15 to 21, 23 and 35 enforced by code
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README section and TSDoc for the loop and its rules.
+- concern: trust-boundary
+  applies: true
+  note: Party text is data in `context`; rules are the configured `TrustedRules` object; tool calls cannot exist.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: No personal data; fixtures use toy rules and placeholder ids.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: A conversation holds one contact and reads memory only for it.
+- concern: easy-standalone-setup
+  applies: false
+  note: No new required setting, secret, account, migration or setup step.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: Standalone only; nothing Pantheon is referenced or required.
+- concern: engine-boundary
+  applies: true
+  note: All new files are in `packages/conversation` and import only relative modules, zod, node:crypto and node:events;
+    clock and ids are injected.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: The model call goes through the LlmAdapter port (Vercel AI SDK behind it in s1-llm-ai-sdk); nothing here
+    duplicates a library.
+- concern: conversation-safety
+  applies: true
+  note: Implements the limit counter, the guard-before-output pipeline, action validation and the kill-compatible
+    abort path (layers two of D38).
+parallel_allowed: true
+parallel_rationale: bounded-slice

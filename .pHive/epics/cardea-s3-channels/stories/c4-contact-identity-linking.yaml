@@ -1,0 +1,241 @@
+id: c4-contact-identity-linking
+epic: cardea-s3-channels
+title: 'One contact across channels: links by operator approval or a pairing code, never by content'
+status: done
+ticket: PANT-2414
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/knowledge/contact-links/resolve.test.ts
+- apps/receptionist/test/operations/contacts-links/link.test.ts
+- apps/receptionist/test/knowledge/contact-links/contact-id-for.test.ts
+- apps/receptionist/test/operations/contacts-links/unlink.test.ts
+- apps/receptionist/test/knowledge/contact-links/history.test.ts
+- apps/receptionist/test/channels/pairing/never-by-content.test.ts
+- apps/receptionist/test/channels/pairing/off-by-default.test.ts
+- apps/receptionist/test/channels/pairing/redeem.test.ts
+- apps/receptionist/test/channels/pairing/confirm.test.ts
+- apps/receptionist/test/channels/pairing/not-a-person.test.ts
+- apps/receptionist/test/channels/pairing/refusals.test.ts
+- apps/receptionist/test/channels/pairing/limits.test.ts
+- apps/receptionist/test/channels/pairing/self-unlink.test.ts
+- apps/receptionist/test/knowledge/contact-links/remove-audit.test.ts
+- apps/receptionist/test/operations/contacts-links-surfaces.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- c4-channel-message-contract
+- c4-channels-settings-ops
+needs_foundation:
+- f2-store-migrate
+- f2-operations-layer
+- f6b-approvals
+- f5-settings-model
+- f6b-untrusted-envelope
+hard_gates: []
+wave: C4-W1
+action_id: C4-05
+description: |
+  Track I (identity and shared memory). Plan: `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`.
+
+  WHAT. A text identity and a phone number can be made one contact for a receptionist, by an approved operator command or by a pairing code proved on both channels (plan section 4.4). WHY. D32 keys identity and memory on the contact, and the reuse brief (section 7) says the Chat SDK has no identity across platforms, so Cardea builds it: rows mapping a channel identity to one contact, linked only by proof or operator approval. A wrong link shows one person another person's history, so nothing a person writes or says can make one.
+
+  IN SCOPE.
+  - Receptionist migration `0010_contact_links`: `contact_links(alias_contact_id primary key, contact_id, alias_kind, linked_by in ('operator','pairing'), approval_id, created_at)` and `pairing_codes(code_hash primary key, alias_contact_id, expires_at, used_at)`. Only derived contact ids are stored; no raw external id, no code in clear.
+  - `apps/receptionist/src/knowledge/contact-links.ts`: `resolveContact(aliasId)` returns the linked contact id or the id itself, one hop. A link is always made to a contact that is not itself an alias (resolved at link time); a contact that is the target of links cannot become an alias; a self-link is refused. `removeForContact(contactId)` removes every row where the contact is alias or target.
+  - The resolver is supplied where `c4-channels-settings-ops` left the identity default (`channels/connected.ts`), so every text channel resolves before `host.begin`. On the phone path it is handed in through the phone descriptor's wiring in `core/main.ts` and called in `adapters/channel/phone-twilio/handlers.ts` right after the contact id is derived. The session's `ContactRef` is the linked contact id with the assurance of the channel the session is on; a link never raises assurance.
+  - `contactIdFor` gains channel identities: an adapter id and an external id, normalised by that adapter's descriptor, so an operator command derives exactly the id the adapter derives.
+  - Operations in `apps/receptionist/src/operations/ops/contacts-links.ts`: `contacts.link <slug> (--phone <number> | --email <address>) --channel <adapter-id> --external-id <id>` (approval-required), `contacts.unlink` (confirmed), `contacts.links` (read; contact ids, kinds, who linked, when).
+  - History: from the link on, the alias reads and writes the linked contact's memory. What was written under the alias before the link stays where it was and is not moved or read through the link; unlinking does not split what was written while linked. Both commands print this before they run. Moving earlier history is deferred.
+  - Pairing. This story adds the settable key `identity.self_pairing` (default off) and makes it a protected key (`ProtectedBlock` gains `identity`), so a person answering the CLI prompt changes it and the API and MCP only create a pending approval. With it on, a person in a direct message on a text channel whose identity is `carrier_attested` and declares `selfPairing` writes exactly `link` and gets, from code outside the model, a six-digit code (10 minutes, single use, stored hashed) and the words to call and press star, then the code. That message never reaches the model.
+  - Pairing on the phone: `apps/receptionist/src/channels/pairing-filter.ts`, a wrapper around the live conversation's turn handler, put on in the conversation host next to the recording wrapper. It is active only while the setting is on, the caller is `carrier_attested` and the receptionist has an unused code. Each key press reaches it as its own `dtmf` turn. After a star it holds the next six digit turns that arrive within 20 seconds on the injected clock and passes none of them to the inner handler; without a star, digits go to the model as today. On a match the caller hears a fixed line saying that a chat account asked to be linked to this phone and that pressing 1 links it. Only a keyed 1 within 20 seconds makes the link; anything else uses the code up and links nothing. After the link the caller hears a fixed line, the text identity gets a fixed confirmation that a phone was linked and that writing `unlink` undoes it, and the operator gets a notice through the dispatcher of `c4-channels-settings-ops`. The held digits are masked in the transcript and never passed to the model. Spoken codes are not accepted. Star, six digits and the 1 are eight presses, inside the default of 30 key presses a minute (`maxDtmfPerMinute` in `packages/conversation/src/safety-types.ts`); held presses still count toward that limit.
+  - Pairing limits: 10 codes a day per text identity; 5 wrong codes a day per phone contact; 20 wrong codes an hour per receptionist pause pairing for an hour. A `claimed` phone contact is refused with a fixed line. With the setting off, `link` and digits are ordinary conversation.
+  - Who the words work for. An identity that does not declare `selfPairing` (an A2A peer) is never offered pairing: `link` and `unlink` from it are ordinary text and no code is issued. `unlink` written by an identity whose link was made by pairing removes that link by code outside the model, whether the setting is on or off, and the operator gets a notice. For a link the operator made, or with no link, the word is ordinary conversation.
+  - Never by content: a phone number, an email address, a name, a forwarded contact card or a claim to be someone, in any message or call, creates no link and changes no assurance.
+  - Audit rows for link, unlink and pairing, with contact ids and never an external id or a code.
+  - No operation that erases one person exists on `dev` at the baseline, so nothing is wired here: `removeForContact` ships with its test, and `docs/channels.md` says that whichever story adds such an operation must call it.
+  - `docs/channels.md`: a section on linking, pairing and what a link does and does not do.
+
+  OUT OF SCOPE. Automatic or suggested links, matching by name or email, moving earlier history, linking across receptionists, Pantheon-mode identity (Rolodex), verifying identity inside a call for any other purpose, any platform adapter.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0010_contact_links` and `0011_a2a_peers`; `0009` is taken on `dev`); if `dev` has taken a number by build time, the story takes the next one after merging `origin/dev`. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are not edited by a story: each story asserts its own operations in its own test file and adds its own harness file. The lists that hold one line per operation or command (`test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- knowledge/contact-links operations/contacts-links channels/pairing`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-contact-identity-linking` from `dev`, pushed before the first edit; one pull request to `dev` titled "One contact across channels: links by operator approval or a pairing code, never by content". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'C4.45 — Given the link store, When links are made, Then `resolveContact` returns the target for an alias and the id itself
+  otherwise; a link aimed at an alias is stored against that alias''s target; making a link target into an alias, and a
+  self-link, are refused; and the same alias in a second receptionist resolves to itself. Test: `apps/receptionist/test/knowledge/contact-links/resolve.test.ts`
+  > "one hop, no chains, per receptionist"'
+- 'C4.46 — Given `contacts.link` over the API and over MCP, When it is called, Then only a pending approval exists and a
+  text session for that identity still begins under its own id; when a person approves it in the terminal, Then the next
+  session begins under the phone contact''s id with the text channel''s assurance, unchanged. Test: `apps/receptionist/test/operations/contacts-links/link.test.ts`
+  > "link waits for a person and never raises assurance"'
+- 'C4.47 — Given an adapter that derives a contact id for an external id, When `contactIdFor` is called with the same adapter
+  id and external id written with different case and spacing, Then the two ids are equal, and an unknown adapter id is refused.
+  Test: `apps/receptionist/test/knowledge/contact-links/contact-id-for.test.ts` > "operator commands derive the adapter''s
+  id"'
+- 'C4.48 — Given two links, When `contacts.links` and `contacts.unlink` run on every surface, Then the list shows contact
+  ids, kinds, who linked and when with no external id, and after unlink the next session begins under the alias''s own id
+  while notes written during the link stay with the former target. Test: `apps/receptionist/test/operations/contacts-links/unlink.test.ts`
+  > "list and unlink"'
+- 'C4.49 — Given an alias with a note written before the link, When it is linked and a session runs, Then the earlier note
+  is not in the session''s context, the target''s notes are, and the command''s output stated this before running. Test:
+  `apps/receptionist/test/knowledge/contact-links/history.test.ts` > "earlier history is not moved"'
+- 'C4.50 — Given twelve messages and call turns that state a phone number, an email, a name, a forwarded contact card and
+  a claim to be a known client, on text and on phone, with pairing on and off, When the conversations finish, Then the link
+  table is empty and each session''s assurance is what its channel set. Test: `apps/receptionist/test/channels/pairing/never-by-content.test.ts`
+  > "content links nothing"'
+- 'C4.51 — Given `identity.self_pairing` off, When a person writes `link` and a caller keys a star and six digits, Then
+  both are ordinary conversation and no code exists; when the setting is turned on over the API or MCP, Then only a pending
+  approval exists; and a person answering the CLI prompt turns it on. Test: `apps/receptionist/test/channels/pairing/off-by-default.test.ts`
+  > "pairing is off until a person turns it on"'
+- 'C4.52 — Given pairing on, a `carrier_attested` text identity and a `carrier_attested` phone contact, When the person
+  writes `link`, then calls and keys a star, the code and, after the fixed question, 1, Then the model call count for the
+  `link` message and for all eight key presses is zero, the link exists with `linked_by` pairing, the caller hears the fixed
+  line, the text identity gets the confirmation with the `unlink` hint, the operator gets a notice, and the code is masked
+  in the transcript and stored only as a hash; and six digits keyed without a star, or the code spoken aloud, reach the
+  model as today and link nothing. Test: `apps/receptionist/test/channels/pairing/redeem.test.ts` > "a code proved on both
+  channels links"'
+- 'C4.53 — Given pairing on and a caller who was told by someone else to key a code that person asked for, When the caller
+  keys the star and the code and then hangs up, says yes, keys 2, or waits 21 seconds on the fake clock, Then no link exists
+  in any of the four cases, the code cannot be used again, and the fixed question said that pressing 1 links a chat account
+  to this phone. Test: `apps/receptionist/test/channels/pairing/confirm.test.ts` > "no link without the keyed confirmation"'
+- 'C4.54 — Given pairing on and a `carrier_attested` text identity that does not declare `selfPairing`, When it writes `link`
+  and `unlink`, Then no code exists, no link changes and both messages are ordinary turns. Test: `apps/receptionist/test/channels/pairing/not-a-person.test.ts`
+  > "peers are never offered pairing"'
+- 'C4.55 — Given a `claimed` phone contact, an expired code, a used code and a text identity on a `claimed` channel, When
+  each is tried, Then no link is made and a fixed line is given, with no model call for the pairing turn. Test: `apps/receptionist/test/channels/pairing/refusals.test.ts`
+  > "weak or stale proofs are refused"'
+- 'C4.56 — Given the limits, When a text identity asks for an 11th code in a day, a phone contact keys a 6th wrong code
+  and a receptionist sees its 21st wrong code in an hour, Then each is refused, pairing is paused for the hour in the last
+  case, and a correct code during the pause is refused too. Test: `apps/receptionist/test/channels/pairing/limits.test.ts`
+  > "guessing is bounded"'
+- 'C4.57 — Given a text identity that was linked by pairing, When it writes `unlink`, Then the link is removed by code outside
+  the model, the operator gets a notice and the next session begins under the alias''s own id, also after the setting was
+  turned off; and given a link the operator made, When the identity writes `unlink`, Then the link stays and the message
+  is an ordinary turn. Test: `apps/receptionist/test/channels/pairing/self-unlink.test.ts` > "the person can undo a pairing"'
+- 'C4.58 — Given a contact that is the target of two links and the alias of none, and one that is an alias, When `removeForContact`
+  runs for each, Then every row naming it is gone and other rows remain; and the audit rows of all link, unlink and pairing
+  actions hold contact ids and no external id or code. Test: `apps/receptionist/test/knowledge/contact-links/remove-audit.test.ts`
+  > "removal and audit"'
+- 'C4.59 — Given the operation registry, When this story''s surface test and the existing parity test run, Then `contacts.link`,
+  `contacts.unlink` and `contacts.links` exist on the CLI, the API and MCP with the classes of plan section 4.9, `settings.set
+  identity.self_pairing` over the API and MCP only creates a pending approval, and `apps/receptionist/test/control/parity.test.ts`
+  is green with its exclusion list unchanged. Test: `apps/receptionist/test/operations/contacts-links-surfaces.test.ts`
+  > "contact link operations on every surface"'
+metric:
+  name: acceptance tests passing
+  target: 15 of 15, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing store, operation, pairing and never-by-content tests using the scripted text adapter and
+    the scripted live channel.
+  agent: tester
+- id: s2
+  description: Fix the table shapes, the one-hop rule, how the pairing filter wraps the turn handler in the host, and the
+    fixed lines.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the store, the resolver wiring, the operations, the pairing code path and its limits.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the linking section of `docs/channels.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Review every path that can create a link and that the model never sees, issues or checks a code.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/contracts/contact.ts
+  - apps/receptionist/src/knowledge/contact-id.ts
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/channels/text/
+  - apps/receptionist/src/adapters/voice-runtime/carrier-speech/session.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/store/migrations/
+  - apps/receptionist/src/channels/scripted.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/handlers.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/channels/connected.ts
+  - apps/receptionist/src/recording/host.ts
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+design_decisions:
+- A link is a mapping between two derived ids, so no raw external id is ever stored.
+- 'One hop and no chains: a resolver that cannot loop and a link that is simple to explain and undo.'
+- Pairing needs the phone side to be carrier-attested, because caller id alone can be forged.
+- 'Earlier history is not moved: a wrong link then exposes nothing that was written before it.'
+risks:
+- 'A caller guesses someone''s unused code: six digits, ten minutes, bounded wrong attempts, a confirmation to the text
+  identity and a notice to the operator.'
+- 'A caller is talked into keying a code someone else asked for: the phone side must confirm with a keyed 1 after a fixed
+  line that says what it does, the operator gets a notice, and `contacts.unlink` undoes it.'
+- 'The turn filter touches the phone path: it is inactive unless the setting is on and a code is unused, and the existing
+  phone tests stay green unchanged.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s3-channels/docs/channels-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Linking and pairing section of `docs/channels.md`.
+- concern: trust-boundary
+  applies: true
+  note: Content never links; codes are handled in code before the model; a never-by-content test set.
+- concern: guest-leak-prevention
+  applies: true
+  note: A link never raises assurance and earlier history is not read through it.
+- concern: identity-isolation
+  applies: true
+  note: Links are per receptionist, one hop, by operator approval or proof on two attested channels.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Operator links are approval-required; self-pairing is off by default and bounded.
+- concern: receptionist-scoping
+  applies: true
+  note: The link table lives in the receptionist's own database.
+- concern: easy-standalone-setup
+  applies: false
+  note: Not touched by this story.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode identity (Rolodex) stays behind the same interfaces,
+    later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: true
+  note: '`contacts.link`, `contacts.unlink`, `contacts.links` on every surface.'
+- concern: reuse-before-build
+  applies: true
+  note: Reuses `deriveContactId`, `contactIdFor`, approvals and the settings model; the precedent is OpenClaw `identityLinks`
+    (reuse brief section 7).
+- concern: conversation-safety
+  applies: true
+  note: Covers identity spoofing across channels; new catalogue cases.
+parallel_allowed: true
+parallel_rationale: bounded-slice

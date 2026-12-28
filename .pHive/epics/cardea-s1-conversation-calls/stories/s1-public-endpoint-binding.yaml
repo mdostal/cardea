@@ -1,0 +1,223 @@
+id: s1-public-endpoint-binding
+epic: cardea-s1-conversation-calls
+title: 'Public endpoint: route mounting from adapter templates, binding by opaque route id, raw body and WebSocket
+  upgrade'
+status: done
+ticket: PANT-2294
+proof:
+- apps/receptionist/test/public/route-id.test.ts
+- apps/receptionist/test/public/route-grammar.test.ts
+- packages/conversation/test/registry.test.ts
+- apps/receptionist/test/public/binding.test.ts
+- apps/receptionist/test/public/raw-body.test.ts
+- apps/receptionist/test/public/websocket.test.ts
+- apps/receptionist/test/public/per-request-resolve.test.ts
+- apps/receptionist/test/boundary/public-imports.test.ts
+- apps/receptionist/test/public/listener-state.test.ts
+- apps/receptionist/test/core/doctor-public.test.ts
+- apps/receptionist/test/core/start-hooks.test.ts
+complexity: large
+methodology: bdd
+depends_on: []
+needs_foundation:
+- f3-listeners-auth
+- f3-start-status
+- f3-doctor
+- f4-registry-resolver
+- f4-engine-types
+- f2-store-migrate
+wave: S1-W0
+action_id: S1-10
+description: |
+  Track C, and the story most exposed to the foundation (plan risk 1). STARTS NOW only for steps 1 and 2 (the pure route-id and route-grammar modules); the rest needs `f3-listeners-auth` (the public listener and `createPublicServer`), `f4-registry-resolver` (descriptor routes and the resolver), `f2-store-migrate` (the registry migration) and `f3-start-status` (the composition root). This is the only S1 story that edits `apps/receptionist/src/core/main.ts`; it introduces `src/core/start-hooks.ts`, a static list that the tunnel, LiveKit and phone stories each add one line to.
+
+  WHAT. The mechanism the foundation reserved (Part 9 handoff): the registry stops rejecting `routes`; the composition root passes `mount` to `createPublicServer`; handlers are resolved per request through the resolver; a core function maps an opaque route id to exactly one receptionist; raw request bodies and WebSocket upgrades are available for signature checks and media. WHY. A carrier webhook is the first thing the public listener has ever served; getting binding and isolation right here protects every receptionist (D10, D41).
+
+  IN SCOPE (application).
+  - `src/public/route-id.ts`: `newRouteId(): string` (128 random bits, base32 lowercase, 26 characters; from `crypto.randomBytes`), `parseRouteId`. A slug is never a route id.
+  - `src/public/route-grammar.ts`: a route template's `pathSuffix` matches `[a-z0-9-]{1,32}` (no wildcard, no slash, no parameter), at most eight templates per adapter; `rawBody` only on `POST`.
+  - `src/public/binding.ts` and registry migration `0004_route_bindings.sql`: `route_bindings(route_id PRIMARY KEY, receptionist_id, adapter_id, created_at)`; `bindRoute(scope, adapterId)` creates one (idempotent per receptionist and adapter), `resolveBinding(routeId)` returns the receptionist scope or `undefined`; unknown id, a malformed id and a slug all produce the same 404 body as an unknown path.
+  - Registry change (a reviewed change to B4.15): `createRegistry` accepts well-formed `routes` and still rejects malformed ones naming the adapter; the old "routes not supported" test is replaced by the grammar tests.
+  - `src/public/mount.ts`: `createMount(deps)` returns the `mount` function that `createPublicServer` receives: `POST|GET /hooks/<routeId>/<suffix>` for `http` templates (with `rawBody` retaining the exact bytes in `req.rawBody`) and `GET /ws/<routeId>/<suffix>` upgraded with `@fastify/websocket` (verify at build time) for `ws` templates. For each request the mount resolves the binding, then `resolver.get(scopeId, capability)` (never held from startup, so a swap takes effect on the next request), then calls the adapter instance's handler. The adapter instance exposes `routeHandlers: { http?: Record<string, (req: PublicRequest) => Promise<PublicResponse>>; ws?: Record<string, (sock: PublicSocket, req: PublicRequest) => void> }`.
+  - Limits: body limit 64 kB, header and connection timeouts, a per-route request rate limit, `GET /_cardea/ping` returning a fixed body for reachability checks (used by the tunnel and doctor), methods restricted to those declared.
+  - `src/core/start-hooks.ts`: `StartHook { name: string; start(ctx): Promise<void>; stop(): Promise<void> }` and the static `startHooks` array; `core/main.ts` runs them after the listeners are up and stops them in reverse order on shutdown; the public listener is started only when at least one adapter declares routes.
+  - `doctor`: a finding when routes exist and `public_base_url` is missing or not `https`.
+
+  OUT OF SCOPE. Any real adapter's handlers (s1-phone-twilio), tunnel handling (s1-tunnel), signature checking (each adapter), TLS termination.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- public`; `npm test -w @cardea/receptionist -- boundary`; `npm run verify`.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-public-endpoint-binding`, one pull request to `dev` titled "Mount adapter routes on the public listener: binding by opaque route id, raw body access, WebSocket upgrade and the start-hook list.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.69 — Given route ids, When generated 10,000 times and parsed, Then each is 26 base32 characters, all are distinct,
+  and a slug, an uppercase string and a 25-character string do not parse. Test: `apps/receptionist/test/public/route-id.test.ts`
+  > "route ids are opaque and slugs never parse"'
+- 'S1.70 — Given templates with a wildcard, a slash, an uppercase suffix, nine templates or `rawBody` on a GET,
+  When the registry is built, Then each is rejected naming the adapter; a well-formed template is accepted. Test:
+  `apps/receptionist/test/public/route-grammar.test.ts` > "grammar table"; `packages/conversation/test/registry.test.ts`
+  > "routes follow the grammar" (replacing the reserved-routes rejection in the same PR)'
+- 'S1.71 — Given two receptionists each with a bound route id, When a request hits one id, Then exactly that receptionist''s
+  adapter handles it, and an unknown id, a malformed id, a slug and an unknown path all return the identical 404
+  body. Test: `apps/receptionist/test/public/binding.test.ts` > "one id, one receptionist"; "all unknown shapes
+  look the same"'
+- 'S1.72 — Given a POST with a body of exact bytes including a trailing newline and multibyte text, When the handler
+  runs, Then `req.rawBody` equals the bytes sent and a body over 64 kB is rejected before the handler runs. Test:
+  `apps/receptionist/test/public/raw-body.test.ts` > "raw bytes are preserved"; "oversize body is rejected"'
+- 'S1.73 — Given a WebSocket upgrade to a bound `ws` route, When the handshake completes, Then the adapter''s handler
+  receives the socket and messages in order, and an upgrade to an unbound id or a non-`ws` template is refused.
+  Test: `apps/receptionist/test/public/websocket.test.ts` > "bound ws route delivers messages"; "unbound upgrade
+  is refused"'
+- 'S1.74 — Given a revision change that swaps the adapter instance, When the next request arrives, Then it is handled
+  by the new instance (the handler is resolved per request, never held from startup). Test: `apps/receptionist/test/public/per-request-resolve.test.ts`
+  > "swap takes effect on the next request"'
+- 'S1.75 — Given the public module, When its imports are scanned, Then it imports no store, registry, capability,
+  resolver or adapter module (mount is injected from the composition root) and the operator routes snapshot is unchanged.
+  Test: `apps/receptionist/test/boundary/public-imports.test.ts` > "public module still sees no adapters" (the foundation
+  test, extended)'
+- 'S1.76 — Given no adapter declaring routes, When the service starts, Then the public listener stays off; given
+  one, Then it starts, `GET /_cardea/ping` answers a fixed body, and `doctor` warns when `public_base_url` is missing
+  or not https. Test: `apps/receptionist/test/public/listener-state.test.ts` > "public listener only when routes
+  exist"; "ping is fixed"; `apps/receptionist/test/core/doctor-public.test.ts` > "public base url finding"'
+- 'S1.77 — Given the start-hook list with two fake hooks, When the service starts and stops, Then hooks start in
+  order after the listeners, stop in reverse order, and a failing hook stops the ones already started and names
+  itself. Test: `apps/receptionist/test/core/start-hooks.test.ts` > "order, reverse stop, failure naming"'
+- '`npm run verify` passes and its tail is pasted in the PR.'
+metric:
+  applies: false
+  justification: Plumbing whose isolation and parsing behaviour is pass or fail in tests; request latency is measured
+    by the phone stories end to end.
+steps:
+- id: s1
+  description: Write failing tests first for every criterion with two fake channel adapters and a fake resolver;
+    the route-id and grammar tests need nothing else.
+  agent: tester
+- id: s2
+  description: Read the merged `f3-listeners-auth` and `f4-registry-resolver` code; fix the `mount` signature, the
+    handler shape and the exact migration number against it; record deviations.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement route-id and grammar (can begin now), then the registry change, binding, mount, limits,
+    ping, start-hooks and the doctor finding.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Document route mounting and binding in `docs/adapters.md` (the sentence "core mounts adapter routes;
+    the public module never sees adapters" is already required by docs-check) and the public listener limits.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the public, boundary and doctor tests and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: 'Security review: binding cannot be guessed or confused with a slug, unknown shapes are indistinguishable,
+    body and socket limits hold, and the public module still imports nothing from the core.'
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/public/route-id.ts
+  - apps/receptionist/src/public/route-grammar.ts
+  - apps/receptionist/src/public/binding.ts
+  - apps/receptionist/src/public/mount.ts
+  - apps/receptionist/src/store/migrations/registry/0004_route_bindings.sql
+  - apps/receptionist/src/core/start-hooks.ts
+  - apps/receptionist/src/core/main.ts
+  - packages/conversation/src/capabilities/registry.ts
+  - apps/receptionist/test/public/route-id.test.ts
+  - apps/receptionist/test/public/route-grammar.test.ts
+  - apps/receptionist/test/public/binding.test.ts
+  - apps/receptionist/test/public/raw-body.test.ts
+  - apps/receptionist/test/public/websocket.test.ts
+  - apps/receptionist/test/public/per-request-resolve.test.ts
+  - apps/receptionist/test/public/listener-state.test.ts
+  - apps/receptionist/test/core/start-hooks.test.ts
+  - docs/adapters.md
+  tech_stack:
+  - typescript
+  - fastify 5
+  - '@fastify/websocket (verify at build time)'
+  - zod
+  - vitest
+design_decisions:
+- decision: Binding is by an opaque 128-bit route id looked up in core, never by slug or a client claim.
+  rationale: 'Handoff in the foundation outline (Part 9): the route is the only thing a stranger can reach, so it
+    must not reveal or accept a receptionist name; unknown shapes are indistinguishable.'
+- decision: A static start-hook list, edited by one line per story.
+  rationale: Keeps `core/main.ts` edited once in this epic (serialisation) while letting the tunnel, LiveKit and
+    phone stories add behaviour at start without dynamic loading (B4.14).
+- decision: Handlers are resolved per request.
+  rationale: A revision swap or a disposed instance must take effect immediately (B5.12 pattern); nothing from startup
+    is held.
+- decision: '`GET /_cardea/ping` is the only generic public route.'
+  rationale: Gives the tunnel and doctor a reachability check without exposing any receptionist data.
+risks:
+- severity: high
+  description: The foundation listener or registry shape differs from the outline and this story balloons.
+  mitigation: Step 2 reads the merged code first; the pure modules are independent; the development launcher in
+    s1-phone-twilio is the fallback for a live call.
+- severity: med
+  description: WebSocket upgrade interacts badly with the listener's host validation or rate limiter.
+  mitigation: Dedicated tests for upgrade, host validation and limits; limits apply to the upgrade request, not
+    only to HTTP routes.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 9 handoff: public route injection, receptionist binding, raw body, websocket upgrade,
+    drain on dispose'
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/adapters.md` gains route mounting, binding and limits; doctor finding text.'
+- concern: trust-boundary
+  applies: true
+  note: Everything on the public listener is untrusted input; the module imports no store, registry or adapter;
+    unknown shapes reveal nothing.
+- concern: guest-leak-prevention
+  applies: true
+  note: The public listener's only generic route returns a fixed body; unknown and malformed ids look identical.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use example hosts and generated ids.
+- concern: conservative-automation
+  applies: true
+  note: The public listener is off unless an adapter declares routes; every failure is a plain refusal.
+- concern: receptionist-scoping
+  applies: true
+  note: A route id resolves to exactly one receptionist; the test asserts no cross-handling.
+- concern: easy-standalone-setup
+  applies: true
+  note: A doctor finding names the missing or non-https `public_base_url` and its fix.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only.
+- concern: engine-boundary
+  applies: true
+  note: The only engine change is the registry's routes grammar, in `packages/conversation`, with no new import.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: Uses Fastify and its WebSocket plugin; builds only binding and mounting.
+- concern: conversation-safety
+  applies: true
+  note: Public input limits (body, rate, host) are the outermost hard limits in code (D38 layer two).

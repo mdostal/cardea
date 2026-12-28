@@ -1,0 +1,192 @@
+{
+ "id": "p06",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8495,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to just type in my business name directly instead of putting in a website address right away."
+    },
+    {
+     "step": "pages.start",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the voice setup option because I want to set things up manually in the browser first."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for a field to type 'Example Homelab Desk' since I skipped the website scrape, but the page autofilled the demo cycle shop facts instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I expected to see technical details or architecture info about how the website facts are processed locally versus via external LLMs."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a place to select my local voice or speech model here, but the page says voice and manner are set later with nothing to choose today."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I was looking for details on which audio backend or local voice component is being used to run this web browser call."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The voice model defaults to OpenAI's Alloy, but I selected local models earlier so I had to double-check if voice processing is running locally or sending data out."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "The facts listed for the company are pre-filled bicycle shop templates instead of using the custom homelab business name I typed on previous screens."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "The page says voice input goes to OpenAI to be transcribed. I only run local models and set up local options, so sending audio off-site breaks my local-only requirement."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if there was an option for a local Whisper model instead of sending voice data to OpenAI."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if clicking 'Next: connect it' would end my test call immediately or if I should click 'End' first."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not want a paid phone number yet since I just want to test browser voice locally first, so I had to look closely to make sure I could bypass this."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I clicked 'Get a phone number' thinking I could test browser voice first, but this page insists on cloud providers like Plivo, Twilio, and Deepgram."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not want to sign up for external paid services like Deepgram or Plivo right now since I want to run local models on my own server."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

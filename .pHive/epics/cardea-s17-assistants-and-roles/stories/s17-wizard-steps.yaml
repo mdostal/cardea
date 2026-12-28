@@ -1,0 +1,11 @@
+ticket: PANT-3336
+status: done
+proof:
+- apps/receptionist/test/wizard/assistants-roles.test.ts
+title: Setup asks for assistants, then roles, then which assistant holds which role
+plan:
+  - The terminal and the browser ask the same steps in the same order, after the receptionist type and before the phone.
+  - One each is the default; one for all roles pairs each role with the shared assistant.
+acceptance:
+  - Both paths are walked at the terminal and in the browser.
+  - A pairing across the wall is confirmed by a person at the terminal; a browser only asks for it.

@@ -1,0 +1,32 @@
+id: s15-templates-calendars
+epic: cardea-s15-calendar-assistants
+title: Templates ask for calendars and set default grants
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s15-templates
+- s15-calendar-grants
+wave: S15-W4
+action_id: S15-08
+description: |
+  WHAT. Templates gain calendar questions and default grants: `screens-strangers` `free_busy` on private calendars and `details`+`join`+`book` on its public one; `personal` `details` on the personal one; `internal` `free_busy`+`join` on the work one; `books-for-me` `free_busy` on every connection and `book` on the one it books into.
+  WHY. PANT-2554 asks 1 and 3 together.
+
+  IN SCOPE.
+  - Default grants follow the grant approval rules of s15-calendar-grants when added over API or MCP.
+
+  OUT OF SCOPE. None.
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.24 — Given three connections, When a `screens-strangers` receptionist is added from its template with an answers file, Then it holds exactly the default grants and its reader passes the S15.17 canary test on the private one. Test: `apps/receptionist/test/settings/template-grants.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/templates.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

@@ -1,0 +1,141 @@
+id: f6b-mcp-spike
+epic: cardea-s0-foundation
+title: Spike the MCP TypeScript SDK on Fastify 5 and record the v2 or v1 decision
+status: done
+ticket: PANT-2239
+proof:
+- apps/receptionist/test/control/mcp-sdk.test.ts
+complexity: small
+methodology: bdd
+depends_on: []
+wave: W9
+action_id: F6B-01
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: prove the official MCP TypeScript SDK works with this stack before any control-surface code depends on it, and record the decision. Why: the v2 SDK is young (risk 19 in the outline); a wrong choice would otherwise surface late. This is the first story in F6b and `f6b-mcp-server` does not start until it is merged into the phase branch.
+
+  In scope:
+  - Add the SDK as an application dependency of `apps/receptionist` (default `@modelcontextprotocol/server` v2 packages; if the checks below fail, the v1 `@modelcontextprotocol/sdk`). Pin the exact version installed from `npm view` at build time and write the date in the decision note; mark any version or star count you quote as unverified.
+  - Add `fastify-type-provider-zod` to `apps/receptionist` if it is not already present (the throwaway HTTP server in the test uses it; `f6b-api-from-operations` reuses it and adds `@fastify/swagger`).
+  - Create `apps/receptionist/src/control/mcp/sdk.ts`, the ONLY file in `src/` that imports the MCP SDK. It exports a small wrapper that the rest of F6b will call: create a server with name and version, register a tool from a name, a static description, a Zod 4 input schema, an optional Zod output schema and an async handler, connect a server to stdio streams, and handle one Streamable HTTP request on a Node request/response pair (so Fastify can mount it). Exact wrapper names are chosen here and recorded in the decision note; later stories use only these exports.
+  - Write `apps/receptionist/test/control/mcp-sdk.test.ts`. A throwaway server registers one tool with a Zod 4 schema. The test proves `tools/list` and `tools/call` work over stdio (spawned child process or in-memory stream pair) and over Streamable HTTP mounted on a Fastify 5 instance that also uses `fastify-type-provider-zod` (compilers set), reading the result with the SDK's own client library. The test files may import the SDK client; the import-boundary test scans `src/` only.
+  - Create `docs/control-surfaces.md` with a first section "SDK decision" holding: the date, the package and exact version chosen, which checks passed, and "v2" or "v1 fallback". If v2 does not meet the checks, switch `sdk.ts` and the dependency to the v1 SDK in this story, re-run the same test against it and record why. The rest of the document is written by later F6b stories.
+
+  Out of scope (do NOT do): any real tool, any operation registry wiring, any route in `src/core/main.ts`, any change under `packages/conversation`, any use of the SDK outside `sdk.ts`. Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Interfaces. This story's own contract is the wrapper in `src/control/mcp/sdk.ts` (names decided here) and the test names below. The F6b interfaces that later stories build on:
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+
+  Libraries (D33). `fastify-type-provider-zod` and `@fastify/swagger` for the API and its OpenAPI document; the official MCP TypeScript SDK (v2 packages, `@modelcontextprotocol/server`, with its Fastify helper only if the spike shows it fits Fastify 5 with the Zod type provider); Zod 4 throughout. All are application dependencies; the engine still depends only on the `zod` peer. The first story is a spike because the MCP SDK v2 is young (Part 5, risk 19): if it does not meet the spike's checks, the fallback is the v1 SDK (`@modelcontextprotocol/sdk`), and because `src/control/mcp/sdk.ts` is the only file that imports the SDK, the fallback is a one-file change.
+acceptance_criteria:
+- 'B6b.1 — (spike, first story) Given the MCP SDK v2 packages, when a throwaway server registers one tool with a Zod 4 schema, then it answers `tools/list` and `tools/call` over stdio and over Streamable HTTP mounted on a Fastify 5 instance that also uses `fastify-type-provider-zod`, an SDK client library call reads the result, and the decision (v2, or the v1 fallback) is recorded in `docs/control-surfaces.md`; given the SDK is imported anywhere but `src/control/mcp/sdk.ts`, then the boundary test fails. Named tests: [`control/mcp-sdk.test.ts` > "one tool round-trips over stdio and streamable http"; "only sdk.ts imports the MCP SDK"]'
+- The decision (v2 or the v1 fallback) is written in `docs/control-surfaces.md` under "SDK decision" with date and exact version.
+- 'Requirements covered: R0.18 (spike).'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+metric:
+  applies: false
+  justification: A one-time technology decision with a recorded outcome; the pass/fail of the two round trips is its own test and there is no quantity to track over time.
+steps:
+- id: step-1
+  description: 'Write the failing `test/control/mcp-sdk.test.ts`: round trip over stdio, round trip over Streamable HTTP on Fastify 5 with the Zod type provider, and the `src/` import-boundary test.'
+  agent: tester
+- id: step-2
+  description: Install the SDK (and `fastify-type-provider-zod` if missing), implement the wrapper in `src/control/mcp/sdk.ts`, and iterate until both round trips pass; if v2 fails the checks, switch to v1 and re-run.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Create `docs/control-surfaces.md` with the SDK decision section (date, package, exact version, checks, outcome).
+  agent: technical-writer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Run `npm run verify` and fix failures; paste the tail into the story notes for the phase PR.
+  agent: tester
+  depends_on:
+  - step-3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/mcp/sdk.ts
+  - apps/receptionist/test/control/mcp-sdk.test.ts
+  - docs/control-surfaces.md
+  - apps/receptionist/package.json
+  - package-lock.json
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+  - '@modelcontextprotocol SDK'
+  - fastify-type-provider-zod
+design_decisions:
+- decision: The import-boundary test scans `apps/receptionist/src/` only; test files may import the SDK client library.
+  rationale: B6b.1 requires an SDK client call to read the result, and the rule's purpose is that production code has one swap point (D33).
+- decision: The spike adds `fastify-type-provider-zod` as a dependency if absent; `f6b-api-from-operations` adds `@fastify/swagger` and reuses it.
+  rationale: The throwaway HTTP check needs the type provider; the outline does not say which story installs it, so the first user installs it.
+- decision: The wrapper is deliberately small and operation-agnostic; operations are mapped to tools in `tools.ts` by `f6b-mcp-server`.
+  rationale: Keeps a v1 fallback a one-file change (risk 19, D33).
+risks:
+- severity: medium
+  description: MCP SDK v2 is young and its Streamable HTTP helper may not fit Fastify 5 with the Zod type provider (risk 19).
+  mitigation: Mount the handler on the raw Node request and response from a Fastify route; fall back to the v1 SDK inside `sdk.ts` and re-run the same test.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Phase F6b and risk 19
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D27 and D33
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Creates `docs/control-surfaces.md` with the SDK decision section.
+- concern: trust-boundary
+  applies: false
+  note: This story neither reads nor passes outside text to a model or an output.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: false
+  note: This story adds no required setting, secret, external account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The stdio transport needs no Pantheon service and no network; the HTTP check runs on loopback.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: false
+  note: This story adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps the official MCP SDK behind one file (`sdk.ts`); licence checked as MIT-compatible and versions recorded as dated and unverified in the decision note. Dependency goes in the application only.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

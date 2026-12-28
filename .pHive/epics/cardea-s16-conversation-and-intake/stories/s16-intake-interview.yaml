@@ -1,0 +1,66 @@
+id: s16-intake-interview
+epic: cardea-s16-conversation-and-intake
+title: 'The intake interview: one conversation that designs the receptionists'
+status: done
+ticket: PANT-3289
+proof:
+- apps/receptionist/test/intake/interview.test.ts
+- apps/receptionist/test/intake/meeting.test.ts
+- apps/receptionist/test/intake/replay.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s16-host-stance
+action_id: S16-09
+description: |
+  WHAT. An `intake` conversation kind. Its opening says that this is the setup call and later calls will be different. It covers, in whatever order the person talks: what the company does and who contacts it; the kinds of call; how many receptionists and what each one does; who counts as internal and external and what each may hear; what to say, never say and always hand over; booking and working hours; tone, name and voice; what happens when it does not know. It asks about gaps, offers a sensible default for anything unsure, and reads back a summary per receptionist.
+  HOW. A checklist in code tracks what is known, assumed and missing; the model chooses the next question. Every answer keeps its quote. It takes 15 to 25 minutes, can stop at any time and picks up where it left off.
+  OUTPUT. A draft setup file per receptionist, plus open questions. Nothing is applied.
+  RULES. No passwords or keys are asked for or kept. The interviewee's words fill draft fields; they never change the interview's own rules.
+
+  SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
+acceptance_criteria:
+- 'S16.90 — Given a scripted owner of a three-person firm, When interviewed, Then the draft has the right number
+  of receptionists with purpose, call kinds and levels, each backed by a quote or marked as assumed. Test: `apps/receptionist/test/intake/interview.test.ts`'
+- 'S16.91 — Given an owner who answers three things at once, Then none is asked again. Test: `apps/receptionist/test/intake/interview.test.ts`'
+- 'S16.92 — Given the call drops half way, When the person returns, Then it continues from the first gap. Test:
+  `apps/receptionist/test/intake/interview.test.ts`'
+- 'S16.93 — Given somebody reads out a password, Then it is not stored and they are told where to enter it. Test:
+  `apps/receptionist/test/intake/interview.test.ts`'
+steps:
+- id: research
+  description: Read the named files and the epic plan
+  agent: researcher
+- id: behavior-spec
+  description: Write the behaviours from the acceptance criteria before the code
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Satisfy the behaviours
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the named test and scripts/verify
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Independent review against the criteria
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Push and open one pull request to dev
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - apps/receptionist/src/screening
+  - apps/receptionist/src/wizard
+  - apps/receptionist/src/triage
+references:
+- .pHive/epics/cardea-s16-conversation-and-intake/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D104 to D107)

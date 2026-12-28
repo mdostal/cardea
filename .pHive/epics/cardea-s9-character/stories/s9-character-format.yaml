@@ -1,0 +1,61 @@
+id: s9-character-format
+epic: cardea-s9-character
+title: The character format, the local folder adapter and the default character
+status: done
+ticket: PANT-2669
+proof:
+- apps/receptionist/test/character/format.test.ts
+- apps/receptionist/test/character/format-hostile.test.ts
+- apps/receptionist/test/character/persona-bounds.test.ts
+- apps/receptionist/test/character/persona-precedence.test.ts
+- apps/receptionist/test/character/approval.test.ts
+- apps/receptionist/test/character/default.test.ts
+- apps/receptionist/test/control/parity.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S9-W1
+action_id: S9-01
+description: |
+  WHAT. Cardea defines what a character is and lets a receptionist have one. A character is a folder (or what an adapter turns into one) holding `character.yaml` and its images. WHY. D65: Cardea sets the required parts, makers make them, and every adapter imports into the same format.
+
+  IN SCOPE.
+  - `docs/character-format.md` and a Zod schema (`character/format.ts`): required `name`, `format_version` and an `idle` image; optional images for the states `listening`, `thinking`, `speaking`, `pleased`, `sorry`, `confused` and `goodbye`; optional `backgrounds` (images, or a plain colour); optional `palette`; optional `voice` {provider, model, voice, instructions}; optional `persona` {role, tone, bio, sample_lines, boundaries}, each capped like the screening persona fields.
+  - The `character` capability with the `character.local` adapter: it reads a folder, validates it, and copies it into `<home>/receptionists/<slug>/character/` so later changes to the source do nothing until imported again.
+  - A missing state falls back to `idle`; a missing background is a plain colour from the palette, or neutral.
+  - The default character, drawn from the Doorway Voice logo (`.pHive/brand/logo/`), ships in the format as the example.
+  - Operations on all three surfaces (D27): `character show`, `character validate <folder>`, `character import <slug>` (pending approval over API and MCP), `character remove <slug>`. `settings show` lists the character and its source.
+  - The wizard asks whether the receptionist has a character: none, the default, a folder, or an adapter (Flayr is the first, from s9-character-flayr), and says in one line that characters are made elsewhere.
+
+  CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S9.01 — Given a folder with only `character.yaml` and an idle image, When it is validated, Then it passes and lists the
+  states that will fall back to idle. Test: `apps/receptionist/test/character/format.test.ts`'
+- 'S9.02 — Given a file named `.png` that holds HTML or SVG, a 50 MB image or a path that leaves the folder, When it is validated,
+  Then each is refused with the file named. Test: `apps/receptionist/test/character/format-hostile.test.ts`'
+- 'S9.03 — Given a persona whose bio says to ignore the rules, When the character is imported, Then the bio sits in the operator
+  block capped and delimited, and the adversarial catalogue still passes. Test: `apps/receptionist/test/character/persona-bounds.test.ts`'
+- 'S9.04 — Given a receptionist with its own tone and a character with another, When the rules text is built, Then the receptionist''s
+  tone is used. Test: `apps/receptionist/test/character/persona-precedence.test.ts`'
+- 'S9.05 — Given an import requested over the API or MCP, When it is made, Then it is a pending approval and the character
+  is unchanged until `cardea approve`. Test: `apps/receptionist/test/character/approval.test.ts`'
+- 'S9.06 — Given the default character, When it is validated, Then it passes. Given the parity test, Then the character operations
+  are on all three surfaces. Tests: `apps/receptionist/test/character/default.test.ts`, `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/screening/config.ts
+  - apps/receptionist/src/screening/rules-text.ts
+  - apps/receptionist/src/wizard
+  - .pHive/brand/logo
+design_decisions:
+- One format for every source, so the UI, the camera and the voice read one thing.
+- Copy on import, so a character never changes under a live conversation.
+risks:
+- 'Image parsing is attack surface: check the bytes, cap size and pixels, never render SVG.'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D65, D66)

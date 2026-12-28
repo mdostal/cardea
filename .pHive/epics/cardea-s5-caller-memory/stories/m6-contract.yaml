@@ -1,0 +1,59 @@
+id: m6-contract
+epic: cardea-s5-caller-memory
+title: Memory that holds conversations, and room for it in a turn
+status: done
+ticket: PANT-2577
+proof:
+- apps/receptionist/test/adapters/memory/builtin-conformance.test.ts
+- apps/receptionist/test/adapters/memory/conversations.test.ts
+- packages/conversation/test/loop/remembered-budget.test.ts
+- apps/receptionist/test/data-handling/erase-conversations.test.ts
+complexity: high
+methodology: bdd
+depends_on: []
+wave: M6-W0
+action_id: M6-01
+description: |
+  WHAT. The memory contract learns to take a conversation and to find passages in it, and the engine gets a separate budget for what is remembered. Nothing uses it yet. WHY. Today the contract has no way to hand a conversation to an adapter, so no adapter but the built-in one could ever search one. The engine also cuts a memory value at 2,000 characters and gives the per-turn hook 2,000 in all, which public answers already use.
+
+  IN SCOPE.
+  - `packages/conversation/src/memory/contract.ts`: an optional feature `conversations` with `putConversation(contact, { conversationId, startedAt, channel, turns })`, `recall(contact, query, { limit, excludeConversation })` returning passages with conversation id, day and text, and `removeConversation(conversationId)`. `putConversation` refuses a contact whose assurance is not enough, as `put` does. `forget` covers conversations and reports how many. The contract is frozen: its snapshot, its version note and the conformance suite (`packages/conversation/src/testing/memory-conformance.ts`) change together. An adapter without the feature keeps passing.
+  - `memory.builtin` implements it with a table of its own in `cardea.db` and SQLite full-text search, filtered by contact in the query; the day of the conversation is part of the searched text. Only kept turns are ever given to it. Common words, the caller's own name and the receptionist's fixed lines are left out of the search. `forget`, retention and `removeConversation` clean the text index as they clean `kg_fts`.
+  - `calls` gets a column for the assurance of the caller. For older rows `memory_note = 'remembered'` counts as vouched for; every other older row does not.
+  - The engine: `rememberedContext(turn)` beside `context`, with a budget of its own (`REMEMBERED_MAX_CHARS`, 8,000), so that public answers and account records keep theirs. Order when it does not fit: passages go first, then earlier conversations, never the card. A memory value read at the start may be 4,000 characters.
+  - `maxCostUnits` is worked out again for a conversation of `maxTurns` turns with a full budget, and `docs/phone.md` says what that costs.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.01 — Given the conformance suite, When it runs on an adapter with `conversations` and on one without, Then both pass;
+  with two contacts whose calls hold the same words, no passage of the other is returned. Test: `apps/receptionist/test/adapters/memory/builtin-conformance.test.ts`'
+- 'M6.02 — Given a conversation from a caller whose number was not vouched for and then one from the real person, When the
+  real one is searched, Then only their own is found, also for rows from before this change. Test: `apps/receptionist/test/adapters/memory/conversations.test.ts`'
+- 'M6.03 — Given a full card, full earlier conversations and full public answers, When a conversation goes 30 turns, Then
+  it is not ended by the cost limit and no answer is dropped for a memory. Test: `packages/conversation/test/loop/remembered-budget.test.ts`'
+- 'M6.04 — Given a contact that is erased, When the database file and its write-ahead log are read byte by byte, Then no
+  word of the conversations is left, in the text index either. Test: `apps/receptionist/test/data-handling/erase-conversations.test.ts`'
+- 'M6.05 — Given search syntax and quotes in a query, When it is searched, Then they are matched as plain words. Test: `apps/receptionist/test/adapters/memory/conversations.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/memory/contract.ts
+  - packages/conversation/src/testing/memory-conformance.ts
+  - packages/conversation/src/loop/conversation.ts
+  - packages/conversation/src/safety/defaults.ts
+  - apps/receptionist/src/adapters/memory/builtin/index.ts
+  - apps/receptionist/src/data-handling/person.ts
+  - apps/receptionist/src/data-handling/erase.ts
+  - apps/receptionist/src/data-handling/retention.ts
+design_decisions:
+- The contact is a condition of the query, not a filter on its result.
+- 'One budget for public answers and one for memory: a long history must not push out the price the operator wrote.'
+risks:
+- Check the current test file names before adding new ones; the suite runs from apps/receptionist/test/adapters/memory/.
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

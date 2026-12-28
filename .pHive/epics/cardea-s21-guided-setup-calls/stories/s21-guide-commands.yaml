@@ -1,0 +1,37 @@
+id: s21-guide-commands
+epic: cardea-s21-guided-setup-calls
+title: 'In guided mode a command is said or posted only from a guide entry'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-guided-call
+wave: S21-W4
+action_id: S21-07
+description: |
+  WHAT. Every command in a guided reply must be, byte for byte, a command of a guide entry; otherwise it is dropped and the step link given.
+  WHY. With no matching entry the model invented a command (plan 3.4, 9.3).
+
+  IN SCOPE.
+  - A command-shaped line (starts with cardea, sudo, curl, npm, brew, `$`, or in backticks) not in an entry is removed; the reply says there is no exact command and gives the step link.
+  - The rules text says so; code holds it either way.
+  - Outside guided mode, the same check is a per-role setting, off by default.
+
+  OUT OF SCOPE. Checking prose that is not command-shaped.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.22: Given the model replies with a cardea command no entry has, Then the reply does not contain it and gives the step link. Test: `apps/receptionist/test/guide/commands.test.ts`'
+- 'S21.23: Given the model quotes an entry command, Then it is said as is. Test: `apps/receptionist/test/guide/commands.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/screening/rules-text.ts
+  - packages/conversation/src/loop/conversation.ts
+risks:
+- 'A strict match may drop a correct command with different spacing; normalise spaces only.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

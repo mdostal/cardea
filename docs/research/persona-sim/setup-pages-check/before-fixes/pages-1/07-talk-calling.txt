@@ -1,0 +1,24 @@
+Set up your receptionist
+Your company
+Your receptionist
+3
+Talk
+4
+Connect
+Talk to Ada
+
+Ada is listening. Your turn.
+
+Speak when you are ready. Speak over the receptionist to interrupt it.
+
+Connected. You can speak now.
+
+End
+Another voice
+Another assistant
+Not like that: what should Ada do instead?
+Change it
+Next: connect it
+Or talk it all through with Cardea
+About 15 minutes by voice. Cardea asks, and writes your receptionist.
+Other ways

@@ -1,0 +1,160 @@
+id: f0-health-node-check
+epic: cardea-s0-foundation
+title: Start the operator service with GET /health and the Node version check
+status: done
+ticket: PANT-2198
+proof:
+- apps/receptionist/test/cli/node-version.test.ts
+- apps/receptionist/test/http/health.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- f0-workspaces-boundary
+wave: W0
+action_id: F0-02
+description: |
+  Objective: a person runs `cardea version`, then `cardea start`, and `GET /health` returns the fixed shape with the real package version; an older Node fails at once with the required version named.
+
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script, gate summary and a no-workflows test." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+
+  IN SCOPE
+  - `apps/receptionist/src/cli/node-version.ts` exporting `checkNodeVersion`.
+  - `apps/receptionist/src/cli/main.ts`: checks Node before importing anything that needs `node:sqlite`; builds the `commander` program with `version` and a bare `start`.
+  - `apps/receptionist/src/core/main.ts`: the composition root; reads `CARDEA_HOST` (default `127.0.0.1`) and `CARDEA_PORT` (default `8752`), builds the logger from pino directly (`pino()` default; f0-verify-ci replaces it with the redacting logger) and starts the server.
+  - `apps/receptionist/src/http/operator.ts` exporting `createOperatorServer`; `apps/receptionist/src/http/routes/health.ts`.
+  - Tests: `apps/receptionist/test/cli/node-version.test.ts`, `apps/receptionist/test/http/health.test.ts`.
+
+  OUT OF SCOPE (do not build): any home, receptionist, token, auth, `doctor`, public listener (F1a to F3a); SQLite and redaction (f0-sqlite-redact); `start` ignores any home in this slice (F3a changes that and the README says so).
+
+  INTERFACES (copied in full)
+  ```ts
+  checkNodeVersion(actual: string, min: string): { ok: true } | { ok: false; message: string }
+  createOperatorServer(opts: { version: string; host: string; port: number; logger: Logger }): FastifyInstance   // Logger is the pino Logger type
+  ```
+  `GET /health` returns `{"status":"ok","service":"cardea","version":"<app package.json version>"}` with no token. Environment: `CARDEA_PORT` (8752), `CARDEA_HOST` (127.0.0.1). The failure message of `checkNodeVersion` names the required version (for example "Cardea needs Node 24.15 or newer; found 22.1.0.").
+
+  Demonstration: `cardea version` prints 0.1.0-dev.0; `cardea start &` then `curl -s http://127.0.0.1:8752/health` prints `{"status":"ok","service":"cardea","version":"0.1.0-dev.0"}`.
+acceptance_criteria:
+- 'B0.1 — Given Node below 24.15, When `npm ci` or the `cardea` command runs, Then it fails at once naming
+  the required version. Test: `apps/receptionist/test/cli/node-version.test.ts` > "names the required
+  version when Node is below the minimum"; plus one manual run under an older Node, recorded in the PR.'
+- 'B0.2 — Given the service is started, When `GET /health` is called, Then it returns `{"status":"ok","service":"cardea","version":"<package.json
+  version>"}` with no token and the version equals `package.json`. Test: `apps/receptionist/test/http/health.test.ts`
+  > "returns status ok, service cardea and the package version".'
+- 'B0.3 — Given no `CARDEA_HOST`, When the service starts, Then it binds `127.0.0.1`; given `CARDEA_PORT`,
+  it uses it. Test: `health.test.ts` > "binds loopback by default".'
+- '`npm run build` then the demonstration commands above print the expected output; `npm run verify` passes
+  (once f0-verify-ci has landed).'
+- 'Requirements covered: R0.1, R0.3. Security review per the plan audit: the service binds loopback by
+  default and the Node check runs before any module that needs node:sqlite is loaded.'
+metric:
+  applies: false
+  justification: Substrate for the service; the observable claim is the fixed /health shape, which is
+    a pass or fail test, not a measured quantity.
+steps:
+- id: s1
+  description: 'Write failing tests: node-version.test.ts (B0.1) and health.test.ts (B0.2, B0.3, using
+    Fastify inject plus one real listen on port 0 for the bind check).'
+  agent: tester
+- id: s2
+  description: Implement node-version.ts, cli/main.ts (dynamic import of core/main only after the check),
+    core/main.ts, http/operator.ts and routes/health.ts until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Document the quickstart commands (build, version, start, curl health) in the root README
+    developer section only if f0-verify-ci has not yet written it; otherwise leave README to f0-verify-ci.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/cli/node-version.ts
+  - apps/receptionist/src/cli/main.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/http/operator.ts
+  - apps/receptionist/src/http/routes/health.ts
+  - apps/receptionist/test/cli/node-version.test.ts
+  - apps/receptionist/test/http/health.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - Fastify 5
+  - pino
+  - commander
+design_decisions:
+- decision: createOperatorServer takes the pino Logger type directly; the redacting logger arrives in
+    f0-sqlite-redact and is wired into core/main.ts by f0-verify-ci.
+  rationale: Keeps this story independent of f0-sqlite-redact while leaving one place (core/main.ts) to
+    swap the logger. Ambiguity in the outline resolved by choice.
+- decision: This story touches apps/receptionist/src/core/main.ts, so it is not marked parallel even though
+    Part 10 pairs it with f0-sqlite-redact.
+  rationale: 'Brief rule: parallel only when the story does not touch core/main.ts.'
+- decision: The Node check runs in cli/main.ts before any dynamic import.
+  rationale: A static import of node:sqlite on an old Node would crash before the message prints (D13).
+risks:
+- severity: low
+  description: Port 8752 is busy on a developer host.
+  mitigation: Tests listen on port 0; CARDEA_PORT overrides the default.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F0 interfaces and behaviours B0.1 to B0.3
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README quickstart lists these commands exactly (written by f0-verify-ci).
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: true
+  note: A Node below the minimum fails at once with a message naming the required version.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

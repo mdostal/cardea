@@ -1,0 +1,647 @@
+{
+ "id": "p26",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 39,
+ "tokens": 36645,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I was looking for a simple setup button or web page link to click. Instead, there are terminal commands and code blocks that I do not know how to run on the front-desk PC."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terms like Node, git, npm, or any of the product names like Pantheon or Rolodex mean."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped reading after the code block because the long text about product vision and sibling apps felt irrelevant to setting up room enquiry calls."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-seaside-inn",
+    "Brand: Example Seaside Inn",
+    "Blurb: room enquiries answered at night"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the word 'slug'. I guessed it meant a short ID based on the hotel name."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I skimmed the intro text quickly because I just wanted to fill in the fields and keep moving."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure whether to pick basic or full. I need it to answer room questions at night, so basic sound like it just takes messages."
+    },
+    {
+     "step": "type",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not really get what 'responding' means here when it says no type answers until turned on later."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what 'public address' meant in this context since I am just looking to handle night phone calls."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just type my phone number here, but instead it is asking me technical options about browser voice and terminal."
+    },
+    {
+     "step": "reach",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The phone question was defaulted to 'no, terminal only', so I almost missed that I had to change it to set up phone answering."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had no idea what Plivo or Twilio were. I picked Twilio because the text said it includes speech, which sounded simpler than setting up two different services."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the text at the top mentioning Plivo and Deepgram since I chose Twilio earlier. I had to reread it to make sure I did not need to fill anything in."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the small text because I was not sure if searching for a number would automatically bill me right away."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to type 3 in the box for calls answered at once or if leaving it blank kept the default 3."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a Twilio Auth Token is, so I just left that question on Yes."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the script instructions about phone.buy and international format since I just want to pick a new number from a list."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the instructions about running commands to verify or port numbers because I don't want to type code. I just put our main hotel front desk phone number in the box."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box already had text in it that gave a red error, so I wasn't sure what it wanted."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I just cleared out the text box since it says it is optional and I don't know the exact international code format right now."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what cloudflared, reverse proxy, or wss mean. It sounds like complicated IT talk."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it mentions quick tunnels having no uptime guarantee, but I do not have my own HTTPS address to use instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The screen mentions both model and memory, and a skip option, so I paused to figure out if this is where I select the hosted option I want."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the description twice to figure out which option meant my front-desk PC."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if starting automatically meant it would mess with the front desk computer when it turns on, but I need it to start without me thinking about it."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am just leaving whatever is picked so I can get this done."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what an memory adapter or MCP or Mnemosyne is."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I stopped because technical jargon was thrown at me, but I just went with the recommended free built-in choice."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to skim through all these options to find which one was hosted and recommended because I don't know what an adapter or API key is."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read down the list of adapters to find Google Calendar since it defaulted to none."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see Google Calendar listed here since I just picked it on the previous screen, but only Cal.com and Calendly are shown."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what Circleback is or why a notes source adapter is needed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what outreach_check or HeyReach means for a hotel. I am just leaving it on none."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): skip"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "skipped",
+     "severity": "blocker",
+     "text": "I skipped setting up the Google API client because it asks me to open developer consoles and create projects, which I don't know how to do and don't have time to figure out right now."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just log into my Google account directly on the screen rather than following a 4-step developer setup process."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): skip.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I tried typing skip to move past this, but the red text says it must end with .apps.googleusercontent.com. I don't want to leave the page to log into a developer console right now."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I don't understand what a developer console, client secret, or terminal mean in this context."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: every_event"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which option to pick because the calendar is just for front desk bookings. I changed it to every event since no one else shares this hotel calendar."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the talk about meetings and EU laws since I just want this for night-time room calls on our hotel phone."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I skipped giving it a character because I just want to get this set up quickly so it can answer room calls tonight."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and scan through all these technical terms like embeddings and voice runtimes. It is way more technical than I expected, so I just took the recommended option to get past it."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): urgent room enquiries; guests calling at night"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by 'active project' and 'asking for a quote' because those sound like office jobs, not a hotel."
+    },
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to write anything in the greeting box or just leave it blank to get the standard one."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what format the phone number needed to be in since it asked for international form."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wanted to turn this on so it answers night room questions, but it says I have to run a terminal command later instead."
+    },
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not sure what a slug means in the command example."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I stopped because the list shows ACCOUNT_SID, AUTH_TOKEN, API_KEY, and CLIENT_SECRET as 'not set', so I am afraid to create it."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand technical terms on this screen like slug, voice_runtime, whisperAccept, systemd, or storage_adapter."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to be asked to paste my Google API key, Twilio Account SID, Auth Token, and Google Client Secret during the setup steps, but this review screen says they are 'not set'. Now it looks like the receptionist will not work when created.",
+  "confident": 2
+ }
+}

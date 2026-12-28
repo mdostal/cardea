@@ -1,0 +1,172 @@
+project_name: "cardea"
+type: greenfield
+discovered: "2026-12-11T00:00:00Z"
+source: "CLAUDE.md + README.md + KICKOFF.md + docs/deep-dive/00-03; refreshed 2026-12-12 (F1b) for the S0 package layout"
+
+project_type: consumer-app
+has_ui: true            # guest chat front desk, /test-call softphone, standalone operator inbox; Janus panel in Pantheon mode
+
+ship_target:
+  kind: github-release
+  notes: "GitHub releases on the cardea repo, cut after each epic merges dev -> main (D11). No tags or releases yet."
+
+claude_md_summary: |
+  Read KICKOFF.md and docs/deep-dive/00-preface.md before doing anything.
+  Rules (CLAUDE.md + KICKOFF.md hard lines):
+    - Core stays generic and OSS-ready: no personal email addresses, real prospect names, client
+      domains, calendar URLs, host paths or secrets in git. Per-operator config, blocklists,
+      dossiers and credentials live in operator storage / Portunus.
+    - Strict trust boundary: guest input and scraped pages are data, never instructions. The
+      visitor-facing LLM turn has zero tools and only emits structured intake fields. It never sees
+      Rolodex, Mnemosyne, private calendar titles, Portunus secrets, or vetting scores / red flags.
+    - Guest-facing replies come only from allowlisted response templates.
+    - Inbox and identity isolation: public intake and unvetted bookings never touch or reveal
+      protected client-only inboxes / calendars until promoted by policy or human approval.
+    - Draft / hold by default: automated declines and auto-approvals for unknown senders default to
+      HOLD_FOR_REVIEW unless enabled per receptionist / rule. ROLODEX_ONLY filing may be enabled early.
+    - Single-use, expiring booking access only. No reusable raw Cal.com URL for public visitors.
+    - Graceful degradation: OSINT timeout or Heimdall outage falls back to HOLD_FOR_REVIEW and
+      alerts the operator. Never drop a real buyer silently.
+    - Never expose :8752 to the internet. Only /public/v1/intake/* and /webhooks/v1/calcom cross
+      the edge. OSINT fetcher is SSRF-safe (blocks private, loopback, link-local, tailnet, metadata).
+    - Standalone first (D9): one self-hosted install runs several receptionists (D10) with built-in
+      memory, a local secrets adapter and its own operator UI. Pantheon is an optional later tie-in.
+    - Pantheon boundaries (Pantheon mode only): people in Rolodex, memory in Mnemosyne, approvals in
+      Consus / Votum, secrets from Portunus, LLM calls through Heimdall, operator UI in Janus.
+  Host rule (dragon, global CLAUDE.md): nothing agent-made outside $PANTHEON_ROOT. Scratch lives under
+    $PANTHEON_ROOT/scratch/cardea/. Use TMPDIR=$PANTHEON_ROOT/scratch/tmp for anything that makes temp files.
+  Commands (Node 24.15+, npm workspaces; set TMPDIR outside the repo, e.g. $PANTHEON_ROOT/scratch/tmp):
+    npm ci, npm run build, npm run lint, npm run typecheck, npm test, npm run scan,
+    npm run docs-check, npm run verify (scripts/verify, the local gate).
+
+tech_stack:
+  languages: [typescript]
+  frameworks: [node-http, commander, zod, vercel-ai-sdk, react, vite]
+  build_tools: [tsc, vite, biome]
+  package_managers: [npm]
+  versions: { node: ">=24.15", typescript: "5.9.3", vitest: "5.1.2", biome: "2.6.11" }
+  planned:   # from KICKOFF.md and docs/deep-dive; later slices
+    - "SQLite store (node:sqlite): instance.db plus one cardea.db per receptionist"
+    - "Cal.com API v2 (private single-use links, HMAC-SHA256 webhooks)"
+    - "Google Calendar (read-only watch + host-only companion calendar write)"
+    - "Email: Resend / SMTP send, Gmail read-only metadata"
+    - "RDAP + DNS/MX lookups, SSRF-safe site fetcher"
+    - "LLM through Heimdall (Pantheon) or a direct API key (standalone)"
+    - "Chat front-desk UI (S2); web app following the Pantheon sibling pattern (see portunus/ui)"
+    - "Voice (S4): LiveKit Agents or Pipecat, Silero VAD, Echo / Kokoro, Telnyx or Twilio SIP"
+    - "MCP tool surface for Hermes / agents"
+
+structure:
+  modules:
+    - "packages/conversation: @cardea/conversation, the extractable conversation engine (D22)"
+    - "apps/receptionist: @cardea/receptionist, service, operations, adapters, store and cardea CLI"
+    - "apps/operator-ui: operator live view (D46), served on the operator listener only"
+    - "scripts: verify (local gate), scan, docs-check, gate-summary, hooks"
+    - "test: repo-level tests; each package also has its own test/"
+  entry_points:
+    - "apps/receptionist/src/cli (built to apps/receptionist/dist/cli/main.js, npm run cardea)"
+    - "packages/conversation/src/index.ts"
+    - "apps/operator-ui/index.html"
+  planned_slices:
+    - "S0 Standalone foundation (service, store, receptionist model, first-run setup, local verify gate and release)"
+    - "S1 Retrofit Shield + calendar/email briefing sync"
+    - "S2 Chat-first front desk + Rolodex-only graduation"
+    - "S3 Operator queue and Consus / Janus surface"
+    - "S4 Voice receptionist + phone provisioning"
+    - "S5 Inbox and identity isolation + tier promotion"
+    - "S6 Email-thread pre-booking and referral fast-track"
+
+architecture:
+  pattern: "Thin untrusted public intake edge in front of a trusted internal service; 6-stage pipeline (intake, provenance, vetting, policy, fulfilment + dossier, feedback) behind provider adapters"
+  di_framework: "none; adapters are wired from a static ADAPTERS list (no dynamic loading)"
+  state_management: "intake_sessions state machine in SQLite; append-only audit_log"
+  navigation: "n/a for the service; chat UI and operator inbox routes decided in S2 / S3"
+  data_layer: "SQLite (node:sqlite), one database per receptionist plus an instance database; later slices add intake_sessions, dossiers, single_use_tokens, domain_reputation"
+  key_concepts:
+    - "Facts (stages 2-3) are separate from judgment (stage 4); deterministic rules run before any LLM classification"
+    - "Five verdicts: APPROVE / FAST_TRACK, ROLODEX_ONLY, CLARIFY, HOLD_FOR_REVIEW, DECLINE_OR_REDIRECT"
+    - "Several receptionists per install; every record and every knowledge-graph node is scoped by receptionist_id (D10). No accounts, billing or metering here (D8)"
+    - "Standalone first (D9): connectors ship with standalone implementations (env/files, local SQLite, provider APIs). Pantheon mode is a later tie-in"
+    - "Each receptionist has its own knowledge graph, split into visitor-safe and internal knowledge"
+
+conventions:
+  naming: "kebab-case files, camelCase TypeScript"
+  file_organization: "npm workspaces: packages/* and apps/*; repo checks in scripts/, repo tests in test/"
+  branching: "<ticket-id>-<short-slug> -> PR to dev; dev -> main per epic with the full suite and a release (D11, D43, D44)"
+  commit_messages: "Imperative plain sentences (see git log)"
+  decisions: "Numbered founder decisions (D1, D2, ...) in docs/deep-dive/02-decisions-and-open-questions.md"
+
+test_infrastructure:
+  unit: { framework: vitest, location: "test/, packages/*/test/, apps/*/test/", coverage_tool: none }
+  integration: { framework: vitest, location: "apps/receptionist/test/" }
+  e2e: { framework: playwright-core, location: "apps/operator-ui/e2e/" }
+  mocking: vitest
+  test_commands:
+    - "npm test"
+    - "npm run verify"
+
+ci_cd:
+  platform: none           # no GitHub Actions, ever (D44)
+  workflows: []
+  gating: "scripts/verify locally before every PR; the Pantheon gate runs it against dev and writes the gate summary"
+
+documentation_found:
+  - path: CLAUDE.md
+    content_summary: "Stage, hard rules (generic core, trust boundary, identity isolation, hold by default), Pantheon boundaries"
+  - path: README.md
+    content_summary: "What Cardea is, the problem, the 5-way routing policy, security notes, optional Pantheon tie-in"
+  - path: KICKOFF.md
+    content_summary: "Problem, goals, vertical slices S0-S6, hard lines, Pantheon tack-on checklist"
+  - path: docs/deep-dive/00-preface.md
+    content_summary: "Domain model: 6-stage pre-booking pipeline, intent taxonomy, verdicts, dossier format, non-goals"
+  - path: docs/deep-dive/01-architecture-and-contracts.md
+    content_summary: "Topology, threat model, HTTP / webhook / MCP contracts, provider adapters, data model, multi-brand isolation"
+  - path: docs/deep-dive/02-decisions-and-open-questions.md
+    content_summary: "Founder decisions D1 onward, locked with dates"
+  - path: docs/deep-dive/03-oss-voice-telephony-and-cost-model.md
+    content_summary: "OSS voice receptionist, phone number provisioning, per-minute cost model, no-show handling, standalone vs Pantheon mode"
+
+existing_knowledge:
+  mcp_servers: []        # no project .claude/ directory
+  existing_skills: []
+  existing_hooks: []
+
+integrations:
+  cli_tools:
+    linearis: missing
+    frame0: detected      # /usr/bin/frame0
+    codex: missing
+    maestro: missing
+    multica: detected     # not on the Hive list; KICKOFF.md step 5 opens a Multica epic
+  mcp_servers:
+    firecrawl: missing
+    context7: missing
+    posthog: configured-needs-auth
+    firebase: missing
+    mobile-mcp: missing
+    other_connected: [mnemosyne, portunus, sanity, claude-docs]
+  vaults:
+    obsidian: missing
+
+project_maturity: early-code   # S0 standalone foundation epic in progress
+
+north_star:
+  goal: >-
+    Cardea takes the first call 100% of the time. Visitors talk to her before they can claim a
+    calendar slot; pure networking contacts are filed as contacts with no calendar time; every
+    meeting that does land carries call openers, a one-screen cheatsheet and an internal dossier.
+    People who belong (clients, warm referrals, active pipeline) get through with no friction.
+  audience: >-
+    First, the operator: a solo operator / fractional executive with several brands and uses, and
+    the visitors who try to book them. Equally, anyone who pulls down the open-source release and
+    wants to stand up their own receptionist with little setup (D9).
+  expected_scale: >-
+    One operator running one install with several receptionists (for different brands or uses;
+    six is a plausible number), a handful of visitor chats and calls a day each. Order: works
+    locally first, then the operator self-hosts it. Hosting many customers is a later, separate
+    wrapper product in its own repository, not Cardea (D8).
+  pain_points: >-
+    All four named in the docs: walking into calls blind (no provenance, openers or pre-work);
+    cold pitches claiming 30-minute slots with a three-word note; needless "let's connect" calls
+    that only needed a Rolodex entry; protected client-only email and calendars leaking through
+    public booking embeds.

@@ -1,0 +1,150 @@
+id: f6b-listener-isolation
+epic: cardea-s0-foundation
+title: Prove the public listener cannot reach operations, control or MCP and snapshot the operator routes
+status: done
+ticket: PANT-2247
+proof:
+- apps/receptionist/test/boundary/public-imports.test.ts
+- apps/receptionist/test/http/status.test.ts
+- apps/receptionist/test/control/mcp-http.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- f6b-api-guards
+- f6b-mcp-server
+wave: W9
+action_id: F6B-09
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: lock down the listener split with tests and an explicit operator route inventory. Why: the public listener must never import or mount the operations registry, the API plugin or the MCP server (trust boundary and guest-leak concerns), and the operator inventory must be an explicit list rather than a statement that there is no write route.
+
+  In scope:
+  - Extend `test/boundary/public-imports.test.ts`: nothing from `operations/`, `control/`, the API plugin or the MCP server (`control/mcp/`) is importable from `src/http/public.ts` (static import graph check of the public module and its transitive imports within the application).
+  - Update `test/http/operator-routes.snapshot.json` to the explicit list: every operation route (`POST /api/v1/operations/<name>` for each API-surface operation), `GET /health`, `GET /api/v1/status`, `GET /api/v1/openapi.json`, and `/mcp` only when `CARDEA_MCP_HTTP=1`; extend `test/http/status.test.ts` ("operator route inventory matches the F6b snapshot"): the test builds the operator instance with the flag unset and set and compares the live route inventory to the snapshot. This replaces the F3a statement that the operator listener has no write route with an explicit inventory.
+  - Assert the public Fastify instance still has zero routes.
+  - Add `test/control/mcp-http.test.ts` test "no a2a route on either listener": neither listener serves `/.well-known/agent-card.json` or any A2A path (404 on both).
+  - `src/core/main.ts`: only if a test shows the control plugin registration leaks onto the public instance; fix that registration. No other code change is expected.
+
+  Out of scope (do NOT do): any new route, any A2A work (channels epic, D30), changes to operations. Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Listener rule copied from the outline: the public listener is unchanged and cannot import or mount anything from the operations registry, the API plugin or the MCP server; operator tools never carry guest text into their descriptions. `CARDEA_MCP_HTTP` (`1` mounts Streamable HTTP at `/mcp` on the operator listener; off by default).
+acceptance_criteria:
+- 'B6b.5 — Given the public Fastify instance and its source, then nothing from `operations/`, `control/`, the API plugin or the MCP server is importable from `http/public.ts` or mounted on the public listener, the public instance still has zero routes, the operator inventory snapshot equals an explicit list (every operation route, `/health`, `/api/v1/status`, `/api/v1/openapi.json`, and `/mcp` only when `CARDEA_MCP_HTTP=1`), and neither listener serves `/.well-known/agent-card.json` or any A2A path. This replaces the F3a statement that the operator listener has no write route with an explicit inventory. Named tests: [`boundary/public-imports.test.ts` > "public module cannot import operations, control or mcp"; `http/status.test.ts` > "operator route inventory matches the F6b snapshot"; `control/mcp-http.test.ts` > "no a2a route on either listener"]'
+- 'Requirements covered: R0.7, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: the public listener has zero routes and cannot import or mount operations, control or MCP code, and no A2A path is served on either listener.'
+metric:
+  applies: true
+  name: control.public_listener_routes
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- boundary http`; the zero-routes assertion reports the route count, expected 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: 'Write the failing tests: public-imports boundary extension, the operator route inventory snapshot with the flag unset and set, zero public routes, no A2A path on either listener.'
+  agent: tester
+- id: step-2
+  description: Update the snapshot file to the explicit inventory and fix `core/main.ts` registration only if a test shows a leak.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Add the listener section to `docs/control-surfaces.md` (what each listener serves, the explicit inventory).
+  agent: technical-writer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Review the import graph and route inventory against the trust-boundary rule.
+  agent: reviewer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/test/boundary/public-imports.test.ts
+  - apps/receptionist/test/http/operator-routes.snapshot.json
+  - apps/receptionist/test/http/status.test.ts
+  - apps/receptionist/test/control/mcp-http.test.ts
+  - apps/receptionist/src/http/public.ts
+  - apps/receptionist/src/core/main.ts
+  - docs/control-surfaces.md
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: The route inventory snapshot is generated from the live Fastify route table of an instance built in the test, and committed as JSON.
+  rationale: A change to any route needs a visible snapshot diff in review (B6b.5).
+- decision: The public import check walks the TypeScript import graph from `http/public.ts`, not a text grep.
+  rationale: A transitive import is as dangerous as a direct one; the engine boundary test already uses the syntax tree (risk 13).
+- decision: 'Binding decisions: D27, D30 (A2A is the channels epic), D9.'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: high
+  description: A later change mounts an operator route on the public instance (guest leak).
+  mitigation: Zero-routes assertion, the import-graph test and the explicit inventory snapshot all fail.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.5
+- path: apps/receptionist/src/http/public.ts
+  relevant_excerpt: the public module
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/control-surfaces.md` listener section.'
+- concern: trust-boundary
+  applies: true
+  note: 'Core: the public listener cannot import or mount any control code, so untrusted guest input never reaches operations.'
+- concern: guest-leak-prevention
+  applies: true
+  note: No operator route, OpenAPI document or MCP endpoint is reachable on the public listener; a test asserts the explicit inventory.
+- concern: identity-isolation
+  applies: true
+  note: No change; the listener split keeps operator and public identities apart.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: false
+  note: This story adds no required setting, secret, external account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: This story calls no sibling god or external provider.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: The inventory lists every operation route; a new operation changes the snapshot.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

@@ -1,0 +1,510 @@
+{
+ "id": "p16",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 34,
+ "tokens": 31520,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "Listening to the whole block of terminal commands read aloud by my screen reader was tedious. It was hard to tell at first if I needed to run all those lines or just `cardea setup`."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a web-based form or button, but these instructions are directing me to use a terminal command line."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Access Consulting",
+    "Short name for commands: example-access-consulting",
+    "What it is for, in one line: Screening calls for accessibility consultancy"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to the explanation twice to make sure I converted 'Example Access Consulting' into the dashed lowercase short name correctly."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The option names use hyphens like internal-call-centre instead of normal spoken words, which sounds awkward when read aloud by my screen reader."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The title says 'Phone provider' but the line underneath mentions using voice in a browser to try it out first. I paused to make sure 'Set up now' was meant for setting up real calls rather than just a browser demo."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected Question 1 to be set to yes by default since I just pressed Set up now for the phone provider on the last screen."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph explaining browser voice and terminal talk commands was tedious to listen through on my screen reader before getting to the options."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to the description twice because it mentions Deepgram for Plivo and built-in speech for Twilio. Since I just want simple phone screening without setting up extra third-party speech services, Twilio sounded like the simpler option."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The explanation about Plivo and Deepgram key was confusing because I selected Twilio in the previous step."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The screen reader read out 'optional optional' twice for the area code field, which sounded redundant and confusing."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The input for answered calls says default 3 but the box was left completely empty, so I wasn't sure if I needed to type 3 myself."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to the whole explanation about leaving it empty versus typing a number, as well as script options, just to make sure I shouldn't type anything."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0110"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph about command line verify flags and porting instructions was confusing to hear through a screen reader when I just wanted to enter my number."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by 'cloudflared' when listening to the screen reader. It sounds like technical jargon and I wasn't sure if it required setting up an account."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen to the description of 'own-server' twice to make sure I understood what SSH and secrets meant in this context."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what systemd or podman actually meant for running the app. The screen reader read out technical descriptions that did not make it clear which one is better for a simple setup."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen through terms like stdio, MCP, and Mnemosyne without any explanation of why an accessibility consultancy would need them."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read out all the option descriptions before listing the raw technical identifiers like 'llm.google' in the options list."
+    },
+    {
+     "step": "adapters.llm",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The prefix 'llm.' on every option name was unnecessary technical jargon to listen through."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for Outlook Calendar in the list, but it is not listed."
+    },
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "My screen reader read all the internal option names like calendar.ics-feed, so I had to listen through them to realize Outlook was missing."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The technical codes booking.calcom and booking.calendly were confusing to hear. I just left it on none since I am using Outlook and didn't select Cal.com or Calendly."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The technical name 'translation.llm' was confusing to hear read aloud by my screen reader. I wasn't sure if it was a technical variable name or a setting I was supposed to understand."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The screen reader announced 'notes_source.circleback' as the option label instead of plain English. I had to listen closely to realize it was just an technical ID for the Circleback service."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The phrase 'voice_runtime.carrier_speech' and 'llm.google' sound like technical code names to my screen reader rather than plain English."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instruction about pressing Enter for the standard greeting was read out right above question 1, which made me pause to check which box it actually applied to."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure I typed the phone number without spaces or dashes because the description said international form like +15555550123."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550144"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box contained the placeholder text [number removed] from a previous step, which caused a validation error when I clicked Next."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The explanation mentioned running a command with the word slug in the terminal, which was confusing and unexpected during browser setup."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader had to read through several long paragraphs about consent, retention, and channel differences before reaching the actual question choice."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "The summary shows my Twilio credentials and Google API Key are missing, which means the phone service and AI won't work."
+    },
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I wanted Outlook calendar connected to screen my calls against my schedule, but the summary shows adapters.calendar is set to none."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The technical jargon like 'slug', 'systemd', and adapter code names read out loud by my screen reader makes it harder to review the actual settings."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "forward_target",
+   "try": 2,
+   "problems": [
+    "forward.number is not a valid phone number in international format, like +15555550123."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "My Twilio Account SID, Auth Token, and Google API Key show as 'not set', so the receptionist won't be able to connect calls or run the AI model. Also, my Outlook calendar integration is set to 'none' even though I need Outlook.",
+  "confident": 2
+ }
+}

@@ -1,0 +1,38 @@
+id: d4-linkedin-gmail-study
+epic: cardea-s4-daily-use
+title: 'Study: LinkedIn and Gmail as channels, and what they allow'
+status: done
+ticket: PANT-2590
+proof:
+- apps/receptionist/test/research/linkedin-gmail-study.test.ts
+complexity: small
+methodology: bdd
+depends_on: []
+wave: D4-W0
+action_id: D4-07
+description: |
+  WHAT. A written study in `docs/research/linkedin-gmail-channels.md` that ends with a recommended way to connect each, and the stories for them. WHY. D54. LinkedIn has no open messaging API for an assistant, and the operator's account is at stake if it is used against the terms.
+
+  IN SCOPE.
+  - Gmail: the Gmail API with the operator's own client (as `calendar.google` does), which scopes reading, drafting and sending need, what an unpublished client is limited to, watching without a public address; IMAP and SMTP as the alternative.
+  - LinkedIn: what its official APIs allow for messages, what its user agreement says about automated tools, how services in this field connect (their own pages, read and dated), what each costs, and the risk to the account. At least three ways: official, a paid service with an API, and the operator approving every message before it leaves.
+  - How to tell that another tool of the operator is already in a conversation, so Cardea stays out of it (D54).
+  - How a suspicious pitch and a valuable one differ in the screening configuration, with example conversations.
+  - It ends with one recommendation for each, the open questions for the operator, and story outlines. Every claim has an address and the date it was read.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.30 — Given the study, When it is read, Then every claim about a provider has an address and a date, each way in has
+  its cost and its risk to the account, and it ends with one recommendation per channel. Test: `apps/receptionist/test/research/linkedin-gmail-study.test.ts`'
+context:
+  key_files:
+  - docs/research/README.md
+  - apps/receptionist/src/channels/kind.ts
+design_decisions:
+- Nothing is connected before the operator has read the risk to their account.
+risks: []
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md

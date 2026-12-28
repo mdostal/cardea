@@ -1,0 +1,11 @@
+{
+  "name": "Google Meet, description only",
+  "input": {
+    "description": "Google Meet joining info\nVideo call link: https://meet.google.com/xyz-abcd-efg\nOr dial: (US) +1 213-555-0177 PIN: 987 654 321#\nMore phone numbers: https://tel.meet/xyz-abcd-efg?pin=9876543210987"
+  },
+  "expected": {
+    "platform": "google_meet",
+    "link": "https://meet.google.com/xyz-abcd-efg",
+    "dialIn": { "e164": "+12135550177", "digits": "987654321#" }
+  }
+}

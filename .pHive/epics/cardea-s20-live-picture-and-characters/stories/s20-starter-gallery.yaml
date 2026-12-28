@@ -1,0 +1,42 @@
+id: s20-starter-gallery
+epic: cardea-s20-live-picture-and-characters
+title: A starter gallery of ready characters, with their licences and credit
+status: done
+ticket: PANT-3535
+proof:
+- apps/receptionist/test/character/starters.test.ts
+- apps/receptionist/test/adapters/character-catalogue.test.ts
+- apps/receptionist/test/control/parity.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-character-library
+wave: S20-W3
+description: |
+  WHAT. `character.starters` lists ready characters to start from: the linked Flayr account's, a folder of the operator's own, and a starter catalogue of characters other people made (adapter `character.catalogue`, reading a small index file with picture, name, licence, credit and address). `character.import --catalogue <id>` takes one, showing its licence and credit first and keeping the credit with it. WHY. An operator with no character needs something to start from, and Cardea makes no art (D66, D67).
+
+  IN SCOPE.
+  - A research note (`docs/research/starter-gallery.md`) with each source's licence for commercial use, change, redistribution and credit, read on its own page with the date, and its referral or partner programme. Unclear sources are left out.
+  - The bundled index `apps/receptionist/src/character/starters/catalogue.yaml`: text and addresses only, nothing copied into the repository.
+  - The credit and licence kept in `source.json`, returned by `character.show` and `character.list`.
+  - Paid items name who sells them; Cardea takes no payment. Referral addresses follow PANT-3528.
+
+  OUT OF SCOPE. A gallery screen in the operator UI. VRoid Hub and Sketchfab adapters. An install's own index.
+acceptance_criteria:
+- 'Given the bundled catalogue, a folder and no Flayr link, When `character starters --folder` runs, Then it lists the folder''s characters and the catalogue entries with licence, credit and address, and says Flayr is not linked. Test: `apps/receptionist/test/character/starters.test.ts`'
+- 'Given an index entry whose licence is missing or unclear, When the index is read, Then the entry is left out and named in `skipped`. Test: `apps/receptionist/test/adapters/character-catalogue.test.ts`'
+- 'Given a catalogue entry, When it is imported, Then the confirmation shows its licence and credit before anything is downloaded, and the credit and licence are kept in `source.json`. Test: `apps/receptionist/test/character/starters.test.ts`'
+- 'Given a paid entry or a referral address, When the gallery lists it, Then it names who sells it and that Cardea takes no payment, and `sign_up.referrals off` shows the plain address. Test: `apps/receptionist/test/adapters/character-catalogue.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/character/catalogue.ts
+  - apps/receptionist/src/operations/ops/character-starters.ts
+  - apps/receptionist/src/operations/ops/character.ts
+  - apps/receptionist/src/character/library.ts
+  - apps/receptionist/src/character/starters/catalogue.yaml
+design_decisions:
+- Named `character.starters` because `character.gallery` already lists one character's pictures.
+- An entry the character format cannot take straight away (a redirect, a GIF picture, a kit) is offered as a link to the maker's page only.
+references:
+- docs/character-format.md
+- docs/research/starter-gallery.md

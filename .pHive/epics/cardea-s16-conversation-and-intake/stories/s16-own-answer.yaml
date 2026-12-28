@@ -1,0 +1,16 @@
+id: s16-own-answer
+epic: cardea-s16-conversation-and-intake
+title: "Asked whether it is a real person, it answers in the operator's own words"
+status: done
+ticket: PANT-3621
+proof:
+- apps/receptionist/test/screening/person-answer.test.ts
+- apps/operator-ui/test/customize/first-words.test.tsx
+description: |
+  No receptionist calls itself an "AI assistant", "voice assistant" or "automated assistant" by itself (D137). When
+  somebody sincerely asks, it says the operator's line, which must say that it is not a person.
+acceptance_criteria:
+- "The operator picks or writes the answer beside the first words, and hears it (first-words.test.tsx)."
+- "A line that hides that it is not a person is refused, by the setting and by the screening setup (person-answer.test.ts)."
+- "The operator's line wins over the character's, which wins over the default (person-answer.test.ts)."
+- "The fixed rules never tell the model to call itself an assistant of any kind, and still forbid claiming to be human (person-answer.test.ts, safety tests)."

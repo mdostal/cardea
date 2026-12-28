@@ -1,0 +1,8 @@
+id: s7-held-call-length-warning
+epic: cardea-s7-call-quality
+title: "Warn the operator before a held call reaches its length limit"
+status: done
+ticket: PANT-3304
+proof:
+- apps/receptionist/test/takeover/held-length-warning.test.ts
+description: "Recorded with the merge; pull request 438 carries the plan and the verify output."

@@ -1,0 +1,96 @@
+export interface RuntimeCapabilities {
+  warmTransfer: boolean;
+  audioRecording: boolean;
+  bargeIn: boolean;
+  textOnlyTurns: boolean;
+  operatorSpeech: boolean;
+  speechToSpeech: boolean;
+}
+
+export type RuntimeEvent =
+  | { type: 'speech'; speaker: 'agent' | 'caller' | 'none' }
+  | { type: 'first_audio'; atMs: number }
+  | { type: 'barge_in'; heardText?: string }
+  | { type: 'silence'; ms: number }
+  | { type: 'ended'; by: 'caller' | 'engine' | 'carrier' | 'error' };
+
+export interface VoiceRuntimeAdapter extends VoiceRuntimeContract {
+  readonly runtimeId: string;
+  readonly capabilities: RuntimeCapabilities;
+  attach(s: {
+    sessionId: string;
+    contact: ContactRef;
+    conversation: LiveConversation;
+    onEvent(e: RuntimeEvent): void;
+  }): Promise<void>;
+  speak?(sessionId: string, text: string): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export interface RealtimeCostMapping {
+  inputText: number;
+  inputAudio: number;
+  outputText: number;
+  outputAudio: number;
+}
+
+export interface RealtimeUsage {
+  inputTextTokens?: number;
+  inputAudioTokens?: number;
+  outputTextTokens?: number;
+  outputAudioTokens?: number;
+}
+
+export type RealtimeInput =
+  | { type: 'heard'; turn: Turn }
+  | { type: 'reply_delta'; responseId: string; text: string }
+  | { type: 'reply_done'; responseId: string }
+  | { type: 'interrupted'; responseId: string; heardText: string }
+  | { type: 'said'; line: string }
+  | { type: 'usage'; usage: RealtimeUsage }
+  | { type: 'activity' };
+
+export type RealtimeVerdict =
+  | { readonly verdict: 'allow'; readonly guardedChars?: number }
+  | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
+  | { readonly verdict: 'drop' }
+  | { readonly verdict: 'cut' };
+
+export interface RealtimeFunctionCall {
+  name: string;
+  arguments?: unknown;
+}
+
+export type RealtimeResultCode =
+  | 'ok'
+  | 'not_allowed'
+  | 'not_offered'
+  | 'ask_first'
+  | 'invalid_arguments'
+  | 'over_budget'
+  | 'unknown_function'
+  | 'closed';
+
+export interface RealtimeFunctionResult {
+  readonly code: RealtimeResultCode;
+  readonly data?: readonly ContentPart[];
+  readonly line?: string;
+  readonly ended?: true;
+  readonly verdict?: RealtimeVerdict;
+}
+
+export interface RealtimeGovernor {
+  readonly sessionId: string;
+  readonly signal: AbortSignal;
+  readonly functions: readonly RealtimeFunctionDeclaration[];
+  observe(input: RealtimeInput): RealtimeVerdict;
+  call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
+  tick(): RealtimeVerdict | undefined;
+  hold(held: boolean): void;
+  outcome(): ConversationOutcome | undefined;
+  state(): Readonly<ConversationState>;
+  end(cause: ConversationOutcome['cause']): ConversationOutcome;
+  notice(): string | undefined;
+}
+
+REALTIME_FUNCTION_NAMES = ["forward","select","booking_reschedule","send_link","take_message","end","note_answer","look_up"]

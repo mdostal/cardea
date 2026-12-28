@@ -1,0 +1,156 @@
+id: c4-email-presentation-study
+epic: cardea-s3-channels
+title: 'Study: how an assistant should present itself in outreach email'
+status: done
+ticket: PANT-2412
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/research/email-study.test.ts
+- apps/receptionist/test/research/email-study-script.test.ts
+- apps/receptionist/test/boundary/research-scripts.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+needs_foundation: []
+hard_gates: []
+wave: C4-W0
+action_id: C4-03
+description: |
+  Track E (email study). Plan: `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`.
+
+  WHAT. A written study the operator decides from (D36): whether and how an outreach email says it was written by an assistant, the signature wording, and whether it is sent from the operator's mailbox or the assistant's own (plan section 4.8). Published sources first, then a panel of about a hundred simulated personas, then a recommendation. WHY. D36 puts this study before any email outreach is planned. No application code changes in this story.
+
+  IN SCOPE.
+  - `docs/research/email-presentation-study.md`: the question; what published sources say about how assistant-written first-contact email is received; what the law and the large mailbox providers require of such mail (disclosure, sender identity, bulk-sender rules), each claim with its source address and the date it was read, and anything looked for and not found marked as not found; the panel method; results; limits; a recommendation; and a closing section "Decision for the operator" with the three questions, a recommended answer for each and `Decided: pending`.
+  - `docs/research/email-presentation-study/personas.json`: about one hundred synthetic personas (role, sector, company size, seniority, attitude to automated mail, region), generated from a committed seed; no real person, company or address. `docs/research/email-presentation-study/options.json`: the fixed options tested (disclosure: none, in the signature, in the first line; signature wording variants; sender: operator's mailbox or the assistant's own address on an example domain) and the fixed scenarios (a cold introduction, a follow-up, a scheduling reply).
+  - `scripts/research/email-presentation-panel.mjs`: reads the personas and options, asks a language model through Cardea's own model adapter (the provider the wizard set up on the machine that runs it) to judge each option as each persona on fixed scales (would open, would reply, trust, annoyance) with a one-line reason, and writes `docs/research/email-presentation-study/results.json` with the model id, the date, the call count and the token count. A `--dry-run` flag uses a scripted model and writes nothing outside a given directory. At most 600 model calls.
+  - The report states its limit in plain words: a simulated panel shows how wording reads to a model playing a role; it is not evidence of how real recipients respond.
+  - If no model provider is set up where the story is built, the builder stops and raises `needs-operator` on the ticket; results are never invented, and the report is not written without a real `results.json`.
+  - `docs/research/README.md` lists the study.
+
+  OUT OF SCOPE. Sending any email, an email channel adapter, mailbox access, deliverability testing with real mailboxes, real recipients, any change under `apps/` or `packages/` source directories.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0010_contact_links` and `0011_a2a_peers`; `0009` is taken on `dev`); if `dev` has taken a number by build time, the story takes the next one after merging `origin/dev`. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are not edited by a story: each story asserts its own operations in its own test file and adds its own harness file. The lists that hold one line per operation or command (`test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- research/email-study`; `node scripts/research/email-presentation-panel.mjs --dry-run --out <scratch dir>`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-email-presentation-study` from `dev`, pushed before the first edit; one pull request to `dev` titled "Study: how an assistant should present itself in outreach email". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'C4.28 — Given `personas.json`, When it is validated, Then it holds between 90 and 110 personas, each with every field,
+  ids unique, every organisation name and address on an example domain or plainly invented, and the repository''s personal-data
+  scan passes over the directory. Test: `apps/receptionist/test/research/email-study.test.ts` > "personas are synthetic
+  and complete"'
+- 'C4.29 — Given `options.json`, When it is validated, Then it holds the three disclosure options, at least three signature
+  wordings, both sender options and the three scenarios, and every combination the report cites exists in it. Test: `apps/receptionist/test/research/email-study.test.ts`
+  > "options cover the three questions"'
+- 'C4.30 — Given the panel script with `--dry-run` and a scripted model, When it runs twice with the same seed, Then both
+  outputs are byte-identical, the call count is within 600, nothing is written outside the given directory and no network
+  request is made. Test: `apps/receptionist/test/research/email-study-script.test.ts` > "dry run is deterministic and offline"'
+- 'C4.31 — Given `results.json` and the report, When the figures quoted in the report''s results tables are recomputed from
+  the results, Then each matches, and the report names the model id, the date, the call count and the token count from the
+  results file. Test: `apps/receptionist/test/research/email-study.test.ts` > "report figures match the results"'
+- 'C4.32 — Given the report, When its structure is checked, Then it has the sections question, sources, requirements, method,
+  results, limits, recommendation and "Decision for the operator"; every source line has an address and a read date; the
+  limits section says the panel is simulated; and the decision section holds the three questions each with a recommendation
+  and `Decided: pending`. Test: `apps/receptionist/test/research/email-study.test.ts` > "report structure and stated limits"'
+- 'C4.33 — Given the repository after this story, When the import graph of `apps/` and `packages/` is checked, Then nothing
+  imports from `scripts/research`, and no file under `apps/*/src` or `packages/*/src` changed in this story''s pull request.
+  Test: `apps/receptionist/test/boundary/research-scripts.test.ts` > "research scripts stay outside the application"'
+metric:
+  name: acceptance tests passing
+  target: 6 of 6, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing validation tests for the personas, options, script dry run and report structure.
+  agent: tester
+- id: s2
+  description: Define the options, scenarios, scales and the persona fields; read the published sources and note each with
+    address and date.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Write the panel script, generate the personas, run the panel and commit the results.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the report with the recommendation and the decision section.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Review that every figure traces to the results file, every claim to a source, and that the limits are stated.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - docs/research/README.md
+  - docs/deep-dive/02-decisions-and-open-questions.md
+  - apps/receptionist/src/adapters/llm/
+  - scripts/
+  tech_stack:
+  - Node 24.15+
+  - vitest
+  - Vercel AI SDK through Cardea's model adapter
+design_decisions:
+- Synthetic personas from a committed seed, so the panel can be rerun and nobody real is described.
+- The panel runs through Cardea's own model adapter, so no second provider path exists.
+- 'The operator decides; the story ends with `Decided: pending` and a `needs-operator` question on the ticket.'
+risks:
+- 'A simulated panel is taken as evidence about real people: the limit is stated in the report and in the decision section.'
+- 'Legal and provider requirements differ by country and change: each claim carries its source and date, and the report
+  says it is not legal advice.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s3-channels/docs/channels-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: The study report and the research index.
+- concern: trust-boundary
+  applies: true
+  note: Model output is recorded as results data and never executed or used as instructions.
+- concern: guest-leak-prevention
+  applies: false
+  note: No receptionist conversation is involved.
+- concern: identity-isolation
+  applies: true
+  note: The study is about sender identity; nothing is sent and no mailbox is touched.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Research only; outreach is not built until the operator decides.
+- concern: receptionist-scoping
+  applies: false
+  note: No receptionist data is read.
+- concern: easy-standalone-setup
+  applies: false
+  note: Not touched by this story.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode identity (Rolodex) stays behind the same interfaces,
+    later.
+- concern: engine-boundary
+  applies: true
+  note: No source under `apps/` or `packages/` changes; a boundary test holds it.
+- concern: operation-parity
+  applies: false
+  note: No operation; a research script outside the application.
+- concern: reuse-before-build
+  applies: true
+  note: Uses the existing model adapter; no new provider path.
+- concern: conversation-safety
+  applies: false
+  note: No conversation path changes.
+parallel_allowed: true
+parallel_rationale: bounded-slice

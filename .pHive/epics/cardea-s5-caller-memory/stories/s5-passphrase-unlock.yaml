@@ -1,0 +1,9 @@
+id: s5-passphrase-unlock
+epic: cardea-s5-caller-memory
+title: Limit passphrase access to the caller’s records
+status: done
+ticket: PANT-3234
+proof:
+- apps/receptionist/test/safety/passphrase-unlock.test.ts
+acceptance_criteria:
+- Keep other contacts’ records closed and end the call after three failed attempts.

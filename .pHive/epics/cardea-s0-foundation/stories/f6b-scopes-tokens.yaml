@@ -1,0 +1,177 @@
+id: f6b-scopes-tokens
+epic: cardea-s0-foundation
+title: Enforce read_sensitive and per-receptionist tokens; add the read-only and mcp token commands
+status: done
+ticket: PANT-2245
+proof:
+- apps/receptionist/test/control/scopes-sensitive.test.ts
+- apps/receptionist/test/control/token-receptionists.test.ts
+- apps/receptionist/test/control/mcp-token.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f6b-api-guards
+wave: W9
+action_id: F6B-07
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: finish the token and scope model: the `read_sensitive` scope on operations that read transcripts, caller records and audit detail, token records limited to named receptionists with the check in the registry wrapper, a separate `mcp` token record, and the CLI to create and show the read-only and `mcp` tokens. Why: a leaked or over-broad token should reach as little as possible, and a rotate must take effect without a restart.
+
+  In scope:
+  - Scope `read_sensitive` (B6b.25): add it to the scope type; operations that read transcripts, caller records and audit detail declare it (and not plain `read`); a `read` token gets 403 on them; the MCP tool list for a `read` token omits them (via `operationsForScopes`); the operator token record holds it. Where no such operation exists yet in the foundation, the test registers a test-only operation that declares `read_sensitive` and asserts both the 403 and the omission; do not invent a product operation.
+  - Receptionist restriction (B6b.26): the registry wrapper (a function `bindOperations(registry, tokenRecord)` or equivalent in `src/operations/registry.ts`), not the handlers, checks `receptionists: "all" | Slug[]` for every operation that declares `slugArg`: a token limited to one receptionist gets 403 `forbidden` on an operation addressed to another; `createOperationRegistry` (or the surface builders) fails the build when an operation declares `slugArg` but is registered without the wrapper.
+  - Token commands (B6b.27): `cardea token rotate --scope read` creates or replaces the read-only token (asks for confirmation, audited, obeys the F3a rules); `cardea token show --scope read --header-file <path>` writes its header file (0600, same F3a rules: refuses a symlink, a path inside a git work tree and an existing file it did not create); a separate `mcp` token record (default scopes `read`), created and rotated with `--scope mcp`, revocable on its own; rotating or revoking one record never changes another; the read and `mcp` records are read per request or whenever the modification time changes (the same token-store function as B3.22), so a rotate takes effect without a restart. `cardea token show` with stdout that is not a terminal and no `--header-file` prints nothing and exits non-zero. `token rotate` stays `approval_required` over API and MCP (class built in `f6b-approvals`); the CLI at a terminal confirms by typing.
+  - Docs: `docs/control-surfaces.md` shows the header-file reference form for an HTTP MCP client (`-H @<file>`-style reference or the client's file-reference setting) and never an inline token in a repository-tracked configuration; docs-check requires the statement "control-surfaces.md shows the file-reference form" (a required phrase chosen: "reference the header file, never paste the token").
+  - `src/home/token.ts`, `src/cli/commands/token.ts`, `src/operations/ops/token.ts` changes; `.env.example` unchanged unless a variable is added.
+  - Tests: `test/control/scopes-sensitive.test.ts`, `test/control/token-receptionists.test.ts`, `test/control/mcp-token.test.ts`.
+
+  Out of scope (do NOT do): per-token user names and token listing (deferred), OAuth, a UI. Do not let any command print a token value to a non-terminal. Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Tokens and scopes. The operator token holds every scope; the read-only token holds `read` only (`cardea token rotate --scope read` creates or replaces it, `token show --scope read --header-file` writes its header file; both obey the F3a rules). A mutating operation that does not list `write` or `admin` fails registry construction. Four scopes exist: `read`, `read_sensitive` (transcripts, caller records, audit detail), `write` and `admin`. A token record carries `id`, `scopes` and `receptionists: "all" | Slug[]`; the registry wrapper, not the handlers, checks the receptionist restriction for every operation that declares `slugArg`. The read-only token holds `read` only; a separate `mcp` token record, revocable alone, is what an HTTP MCP client uses (default `read`).
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+acceptance_criteria:
+- 'B6b.25 — Given the `read_sensitive` scope, then transcripts, caller records and audit detail operations require it and a `read` token gets 403 on them; the MCP tool list for a `read` token omits them; and the operator token holds it. Named tests: [`control/scopes-sensitive.test.ts` > "read token cannot reach sensitive operations"; "tool list omits read_sensitive operations"]'
+- 'B6b.26 — Given token records with `receptionists: "all" | Slug[]`, then a token limited to one receptionist gets 403 on an operation addressed to another (any operation that declares `slugArg`), the check lives in the registry wrapper and not in handlers, and an operation that declares `slugArg` but is registered without the wrapper fails the build. Named tests: [`control/token-receptionists.test.ts` > "token limited to one receptionist gets 403 on another"; "wrapper owns the check"]'
+- 'B6b.27 — Given the `mcp` token record, then it is separate from the read token, revocable on its own, and covered by the per-request or modification-time re-read of B3.22 so that a rotate takes effect without a restart (the read token the same way); given a header file for an HTTP MCP client, then it is mode 0600 and the docs show the file-reference form, never an inline token in a repository-tracked configuration; and given `cardea token show` with stdout that is not a terminal, then it prints nothing. Named tests: [`control/mcp-token.test.ts` > "mcp token rotates alone and without restart"; "read token rotate takes effect without restart"; "token show never prints on a non-terminal"; docs-check > "control-surfaces.md shows the file-reference form"]'
+- 'Requirements covered: R0.5, R0.7, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: a read token cannot reach read_sensitive operations, the receptionist restriction is enforced by the registry wrapper and not by handlers, token values never print to a non-terminal, header files are 0600, and a rotate takes effect without a restart.'
+metric:
+  applies: true
+  name: control.cross_scope_calls_allowed
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control scopes-sensitive token-receptionists mcp-token`; value is the count of failing assertions, which must be 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: Write the failing tests `scopes-sensitive`, `token-receptionists` and `mcp-token` (403 and tool-list omission for `read_sensitive`, restricted token on another slug, wrapper owns the check, mcp token rotates alone and without restart, read token rotate without restart, show prints nothing on a non-terminal).
+  agent: tester
+- id: step-2
+  description: Add the `read_sensitive` scope, the `receptionists` restriction in the registry wrapper and the build-time failure for an unwrapped `slugArg` operation.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Extend `home/token.ts`, `cli/commands/token.ts` and `operations/ops/token.ts` for `--scope read|mcp`, header files and independent revocation.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Write the token and scope sections of `docs/control-surfaces.md` (scopes, token records, header-file reference form, rotate without restart) and update docs-check.
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Review against the F6b security items (scope enforcement location, header file modes and refusals, no token in output).
+  agent: reviewer
+  depends_on:
+  - step-4
+- id: step-6
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/home/token.ts
+  - apps/receptionist/src/cli/commands/token.ts
+  - apps/receptionist/src/operations/ops/token.ts
+  - apps/receptionist/src/operations/registry.ts
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/control/guards.ts
+  - scripts/docs-check.mjs
+  - docs/control-surfaces.md
+  - apps/receptionist/test/control/scopes-sensitive.test.ts
+  - apps/receptionist/test/control/token-receptionists.test.ts
+  - apps/receptionist/test/control/mcp-token.test.ts
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: Where no product operation reads transcripts, caller records or audit detail yet, the `read_sensitive` test registers a test-only operation.
+  rationale: The foundation has no call records (they arrive in the next epic); the scope and its enforcement must still be proven here.
+- decision: The receptionist restriction is a registry-wrapper check keyed on `slugArg`, and an unwrapped `slugArg` operation fails the build.
+  rationale: B6b.26 forbids per-handler checks; a build failure makes forgetting impossible.
+- decision: Token records are selected by `--scope read|mcp` on the existing `token rotate` and `token show` commands.
+  rationale: The outline uses `--scope read` and calls the second record `mcp`; one flag keeps the CLI small and the commands thin wrappers.
+- decision: 'Binding decisions: D41, D27, D14.'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: high
+  description: A leaked read-only or mcp token reaches transcripts or another receptionist's data.
+  mitigation: '`read_sensitive` split, per-receptionist restriction in the wrapper, separate revocable `mcp` record, header files at 0600.'
+- severity: medium
+  description: The token is cached for the process lifetime so rotate does not revoke.
+  mitigation: B3.22 per-request or mtime re-read applies to every record; `mcp-token.test.ts` asserts it.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.25 to B6b.27 and B3.22
+- path: apps/receptionist/src/home/token.ts
+  relevant_excerpt: token store
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D41
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/control-surfaces.md` scopes, tokens and header-file sections; docs-check statement.'
+- concern: trust-boundary
+  applies: true
+  note: A narrower token limits what a misled operator-side agent can reach; transcripts and caller records are gated behind `read_sensitive`.
+- concern: guest-leak-prevention
+  applies: true
+  note: Guest-derived data (transcripts, caller records) needs `read_sensitive`; the public listener is untouched.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: true
+  note: Default `mcp` record is `read`; a rotate revokes immediately.
+- concern: receptionist-scoping
+  applies: true
+  note: 'Core: a token limited to one receptionist cannot act on another; the check is in the registry wrapper and tested, including by slug.'
+- concern: easy-standalone-setup
+  applies: true
+  note: 'No required step: the read-only and `mcp` tokens are optional commands; docs show the file-reference form.'
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Tokens are local files; no Pantheon service involved.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: Scopes and the `slugArg` rule apply to all surfaces from the registry; token commands stay thin wrappers.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

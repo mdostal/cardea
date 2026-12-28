@@ -1,0 +1,210 @@
+id: ui-sse-stream
+epic: cardea-s1-conversation-calls
+title: Server-Sent Events endpoint for conversation events on the operator listener only, with bearer, scope, replay
+  and limits
+status: done
+ticket: PANT-2314
+proof:
+- apps/receptionist/test/events-stream/frames.test.ts
+- apps/receptionist/test/events-stream/auth.test.ts
+- apps/receptionist/test/events-stream/replay.test.ts
+- apps/receptionist/test/events-stream/lifecycle.test.ts
+- apps/receptionist/test/events-stream/limits.test.ts
+- apps/receptionist/test/events-stream/public-isolation.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-event-model
+needs_foundation:
+- f3-listeners-auth
+- f6b-api-guards
+- f6b-scopes-tokens
+- f6b-untrusted-envelope
+- f6b-listener-isolation
+wave: UI-W1
+action_id: UI-03
+description: |
+  Track E. The frame encoder, replay and limits are pure and STARTABLE once `ui-event-model` is on `dev`, tested on a bare Fastify instance with an injected `authorize` function. Mounting on the real operator listener waits for `f3-listeners-auth` and the shared guards of `f6b-api-guards` and `f6b-scopes-tokens`.
+
+  WHAT. `GET /api/v1/events/stream?slug=<slug>[&session=<id>]`, the streaming form of `calls.events`, on the operator listener only. WHY. The live view needs events within a fraction of a second; SSE is one long HTTP response that works through the same listener, guards and tokens as everything else.
+
+  IN SCOPE (application, `apps/receptionist/src/control/events-stream/`).
+  - `frames.ts` (pure): `formatFrame(event)` gives `id: <seq>`, `event: <type>`, `data: <one-line JSON { data, untrusted, at, sessionId }>`; `heartbeat()` gives a comment line.
+  - `stream.ts`: `createEventStream({ bus, journal, store?, limits, clock })`: replays from `Last-Event-ID` (journal first, then the store when `ui-event-store-ops` is merged), then follows the bus; heartbeat every 15 seconds; at most 4 streams per token id and 16 per receptionist (429 with a fixed message); a consumer whose pending bytes pass 256 KB receives `event: reset` and is closed; unsubscribes on disconnect; closes all streams on dispose.
+  - `plugin.ts`: the only file that touches the HTTP response. Uses `@fastify/sse` if it fits Fastify 5 (VERIFY AT BUILD TIME: name, version, licence, installs under `npm ci --ignore-scripts`), otherwise about forty lines on the raw response. Headers: `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`; never a CORS header.
+  - Guards: the bearer from the `Authorization` header only, Host validation, scope `read_sensitive`, and the token's receptionist restriction, all through the shared hook; a token in the query string or a cookie is 401 as everywhere.
+  - Registration: the route is declared as the streaming form of `calls.events` so the route inventory, the auth walk and the operator route snapshot cover it; `src/core/main.ts` mounts it on the operator listener only.
+
+  OUT OF SCOPE. The browser client (`ui-shell-tokens`), WebSocket delivery, push notifications, cross-origin access.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- events-stream`; `npm run verify`. MANUAL (recorded in the PR): with a header file from `cardea token show --header-file`, `curl -N -H @<file>` the stream while a `cardea talk` conversation runs and paste six frames with the token line removed.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-sse-stream`, one pull request to `dev` titled "Serve conversation events as Server-Sent Events on the operator listener behind the bearer and scope checks.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.15 — Given a published `turn.heard` event, When a client is connected, Then it receives one frame with `id`,
+  `event` and a single `data` line whose JSON has the text only under `untrusted`. Test: `apps/receptionist/test/events-stream/frames.test.ts`
+  > "frame carries the untrusted envelope"'
+- 'UI.16 — Given the stream route, When it is requested with no token, a token in the query string, a token in a cookie,
+  a read-only token and a token limited to another receptionist, Then the answers are 401, 401, 401, 403 and 403 and
+  no frame is sent. Test: `apps/receptionist/test/events-stream/auth.test.ts` > "stream needs a bearer header with
+  read_sensitive for that receptionist"'
+- 'UI.17 — Given a client that saw events up to `seq` 7 and reconnects with `Last-Event-ID: 7`, When three more exist,
+  Then it receives exactly 8, 9 and 10 and then live events, with no duplicate. Test: `apps/receptionist/test/events-stream/replay.test.ts`
+  > "resume after the last seen id"'
+- 'UI.18 — Given a quiet stream on a fake clock, When 15 seconds pass and then the client disconnects, Then a heartbeat
+  comment was written and the bus has no listener left for it. Test: `apps/receptionist/test/events-stream/lifecycle.test.ts`
+  > "heartbeat and cleanup on disconnect"'
+- 'UI.19 — Given a consumer that does not read and a fifth stream on one token, When events flow, Then the slow consumer
+  gets `event: reset` and is closed without delaying `publish`, and the fifth stream is refused with 429 and a fixed
+  message. Test: `apps/receptionist/test/events-stream/limits.test.ts` > "slow consumer is reset"; "per-token stream
+  cap"'
+- 'UI.20 — Given both listeners running, When the public listener is asked for `/api/v1/events/stream`, Then it answers
+  404, the public import boundary test rejects `control/events-stream`, and the operator route snapshot lists the
+  stream route. Test: `apps/receptionist/test/events-stream/public-isolation.test.ts` > "the public listener has no
+  event stream"'
+- '`npm run verify` passes and its tail is pasted in the PR. The manual `curl` check is recorded in the PR.'
+metric:
+  applies: true
+  name: events.stream_delivery_p95_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 100
+  window: story integrate step
+  source:
+    kind: manual
+    ref: In a loopback test publish 200 events and record the 95th percentile time from publish to frame received
+      in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: frame format, the auth matrix, replay, heartbeat and cleanup, limits, public
+    isolation.'
+  agent: tester
+- id: s2
+  description: Decide `@fastify/sse` or the raw response after checking it against Fastify 5 and the type provider;
+    record the reading and the licence in the PR.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement frames, the stream, the plugin and the mount on the operator listener.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Document the stream in `docs/control-surfaces.md` (address, headers, scope, resume, limits) with a
+    `curl` example that uses a header file.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the stream tests and `npm run verify`; do the manual `curl` check and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that the route exists only on the operator listener, that no token can arrive outside the header
+    and that a consumer cannot slow the bus.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/events-stream/frames.ts
+  - apps/receptionist/src/control/events-stream/stream.ts
+  - apps/receptionist/src/control/events-stream/plugin.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/test/events-stream/frames.test.ts
+  - apps/receptionist/test/events-stream/auth.test.ts
+  - apps/receptionist/test/events-stream/replay.test.ts
+  - apps/receptionist/test/events-stream/lifecycle.test.ts
+  - apps/receptionist/test/events-stream/limits.test.ts
+  - apps/receptionist/test/events-stream/public-isolation.test.ts
+  - apps/receptionist/test/http/operator-routes.snapshot.json
+  - docs/control-surfaces.md
+  tech_stack:
+  - typescript
+  - fastify 5
+  - '@fastify/sse or the raw response'
+  - vitest
+design_decisions:
+- decision: Server-Sent Events, not WebSocket.
+  rationale: One direction is enough (controls are operations); SSE is plain HTTP through the same guards and needs
+    no upgrade handling on the operator listener.
+- decision: The stream is the streaming form of `calls.events`, not a separate data source.
+  rationale: Same filter, scope and envelope, so the UI sees nothing an operation does not return (D27).
+- decision: The bearer stays in the header; the browser reads the stream with fetch.
+  rationale: The foundation refuses tokens in query strings and cookies (B3.18, B6b.3); `EventSource` cannot set a
+    header.
+risks:
+- severity: med
+  description: A proxy or tunnel buffers the response so events arrive late.
+  mitigation: '`X-Accel-Buffering: no`, a heartbeat, and the UI falls back to `calls.events` long polling when no
+    frame arrives within 20 seconds.'
+- severity: med
+  description: The shared guards are not on `dev` in time.
+  mitigation: The core is tested with an injected `authorize`; the mount is the last step.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README and `docs/operator-ui.md` gain the section for this story.
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: A test asserts the public listener answers 404 for the stream and cannot import the module.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The stream is registered as the streaming form of `calls.events`; the route inventory and the snapshot cover
+    it.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

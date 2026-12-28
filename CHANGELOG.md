@@ -1,0 +1,77 @@
+# Changelog
+
+What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
+
+## 0.1.0 (2026-12-28)
+
+The first version. Cardea is a receptionist you run on your own computer: it talks with people, finds out what they want, and then puts them through, books a time or takes a message (on the phone: not proven live).
+
+### Set up
+
+- Install with one pasted line on a Mac, on Linux, or in Ubuntu on Windows. The rest happens in your browser.
+- Start from your web address: Cardea reads your site while you listen, suggests one receptionist, shows how it would answer, and lets you talk to it on the same page. A demo company works with one press, and so does starting with no website (not proven live).
+- Make an assistant in the browser: its name, its opening line, its voice and face, what it may talk about and what it may do.
+- Talk to it on the Talk page, by typing or by voice, before anybody else does. You need no calendar or phone line for it.
+- Speak instead of typing in the setup chat and on the Talk page's typed line: a Speak button writes your words into the box, to change before you send them. It uses the speech-to-text you set up for voice, and no sound is kept (not proven live).
+- Before the first call, the Talk page asks what your company does when the assistant knows nothing yet. Say it or type it; once you approve the words, it answers callers' questions about the company from them.
+- Tell it about your company on the Knowledge page: it reads your website, you check each fact, answer what is missing, and approve once.
+- An assistant made by an older version keeps the facts you shared but does not answer from them yet. The Knowledge page says so instead of calling them heard, and offers one approval that names each change it makes: the answer rules, the level and whether it may respond.
+- Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
+- A face from Flayr brings its whole personality: traits, humour, how it treats people, catchphrases and examples, kept whole and shown on the face's page. A tone you type still wins. Refresh from Flayr brings a face you already have up to date (not proven live).
+- Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
+
+### Conversation
+
+- Two models work together: a quick one talks, a stronger one thinks behind it. It is on by default, and you can choose either model or turn the second off (on a phone call or in a meeting: not proven live).
+- An assistant can vary how it says hello: switch lines on or off under Greetings on its Customize page, or ask for ideas in its own manner. The same caller does not hear the same greeting twice in a row (on a phone call or in a meeting: not proven live).
+- An offer gets a few questions and a view with a reason, never a yes. The call does not end before the assistant asked how to reach the caller.
+
+### Phone
+
+- Get a phone number in the browser, with the price shown before anything is bought (not proven live).
+- It answers phone calls, asks who is calling and why, then forwards, books or takes a message (not proven live).
+- Recording is your choice during setup. When it is on, the caller is told.
+- Sellers and would-be partners are heard out once by default: it takes their name, company and email, asks what it costs and how it works, and asks for one page, promising nothing. You find them in the daily list as draft contacts, with a held mail asking for the page; when the page arrives in the body of a mail it is filed with them by itself in three lines (what, cost, red flags); a page sent as a file or a link you file with `cardea contacts sink propose --one-pager`. It works on calls, chat, mail and the meetings it screens or hosts; as a guest in someone else's meeting it hears nobody out. Setup lets you decline them politely or have them sent to you instead (phone and meetings: not proven live).
+
+### Calendar and meetings (not proven live)
+
+- Offers free times from Google Calendar, Cal.com or Calendly. A time a guest picks waits for your approval unless you change that.
+- Bookings show on the Calendar page, where you can add a meeting, cancel one or correct its details (a meeting it then joins: not proven live).
+- It can join a Google Meet as a guest you admit, listen, answer and leave (not proven live).
+- Notes from calls and meetings are kept with the call (from meetings: not proven live).
+
+### What you see
+
+- Follow a conversation as it happens and take it over.
+- Every new booking and mail thread gets a value rating with its reasons and where each came from. Only you see it.
+- What an AI client asks to change waits for a signed-in person when it needs approval.
+- Your rules, one screen under Settings: who always gets through, who never does, what is urgent and when, what sellers hear, what partners are asked for, what it may never say, and whether things reach you at once, in a daily list or only above a score. Try any rule on the spot with a scripted caller. It is linked from the end of setup and offered when you ask how calls should come through. "Learn from my calls" reads notes, a text file or your recent calls on this install and suggests rules, each with the sentence it came from; nothing applies until you say yes to it.
+
+### Voice and face
+
+- Customize an assistant on one page: pick a speech provider and a voice and hear it with one press, start from one of ten personas or write your own, give it a character, and talk to it before you save (hearing the real providers there: not proven live).
+- Make a copy with another voice, swap who answers, or let several take turns, a week each.
+- Choose a still picture, a 2D face or a 3D face for each assistant. A 3D face moves its mouth with the voice.
+- No character yet? `cardea character starters` lists ready ones other people made, with each one's licence and credit, beside your Flayr characters and a folder of your own. Taking one shows its licence and credit first and keeps the credit with it. Cardea takes no payment.
+- An optional setting starts the answer while the caller's pause is still being judged. It is off by default, costs extra model use, and works on the Talk page only for now. The time it saves has not been measured.
+
+### Safety
+
+- Callers cannot change its rules. What they say, and what web pages and mail say, is treated as information and never as instructions.
+- Limits on length, cost and silence are enforced in code, outside the model. A monitor can end a conversation that goes wrong.
+- When somebody sincerely asks, it says that it is an AI.
+- It never says yes on a call. A reply that agrees to an offer, a price, a trial or terms is replaced before anyone hears it, and the call goes on.
+- Prices come only from what you gave it. A reply with a price, a rate or a percentage that is not in your rules or knowledge is replaced before anyone hears it. This is on from the start.
+
+### For developers and agents
+
+- Every setting and operation is available on the command line, through the operator API and through an MCP server. The API and the MCP server are never on the public address.
+- Phone carriers, models, voices, calendars, memory and characters are adapters you can swap.
+- Run several installs on one computer: `CARDEA_VOICE_PORT_BASE` and `CARDEA_VOICE_LINK_PORT` choose where each install's local voice listens, and `cardea doctor` fails a voice port that collides with the install's other ports.
+- Upgrading an install made from `dev` before PANT-3540: one with no `sellers.handling` stored now hears sellers and would-be partners out instead of declining them, and its fixed rules version gains `+hear-out/1` (calls, and meetings it screens or hosts; in meetings: not proven live). To keep declining, choose `decline` in setup or set `sellers.handling` to `decline` and approve it at the terminal.
+
+### Known limits
+
+- Installing needs a computer and a terminal for the one pasted line. A tablet or phone can be used afterwards, not for the install.
+- Voice calls need a key from an outside voice service, and using it can cost money. The price is that provider's.
+- Joining is built first for Google Meet on a computer that has Chrome. Zoom and Teams need a separate program or a paid service. All of them are not proven live.

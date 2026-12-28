@@ -1,0 +1,183 @@
+id: f6b-api-from-operations
+epic: cardea-s0-foundation
+title: Generate the operator API and OpenAPI document from the operations registry
+status: done
+ticket: PANT-2240
+proof:
+- apps/receptionist/test/control/api-generated.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W9
+action_id: F6B-02
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: generate one validated route per operation under `/api/v1/` on the operator listener, an OpenAPI document, the single error shape and the first exclusion list, all from the registry F2 created. Why: R0.18 requires that everything the CLI can do is also an API call, with no second implementation.
+
+  In scope:
+  - `apps/receptionist/src/control/api/plugin.ts` exporting `createApiPlugin(ops, deps)`. For each operation whose `surfaces.api` is true it registers `POST /api/v1/operations/<name>`; the body is the operation input, the response is the operation output, both validated with Zod via `fastify-type-provider-zod` (set `validatorCompiler` and `serializerCompiler`). The handler builds an `OperationContext` with `via: "api"`, the home and the actor from the bearer check, and calls the operation handler. `GET /api/v1/status` is kept as a generated alias of the `status.get` operation.
+  - `apps/receptionist/src/control/api/openapi.ts`: `@fastify/swagger` configured so that `GET /api/v1/openapi.json` (behind the bearer, using the F3a bearer hook already on the operator listener) lists exactly the API operations and a bearer security scheme (`http`, scheme `bearer`).
+  - `apps/receptionist/src/control/api/errors.ts`: the one error shape `{ error: { code, message } }` with codes `unauthorized`, `forbidden`, `confirm_required`, `invalid_input`, `rate_limited`, `unsupported_surface`; `message` is a fixed string per code or built from the code, never from outside text. Chosen HTTP statuses: unauthorized 401, forbidden 403, confirm_required 409, invalid_input 400, rate_limited 429, unsupported_surface 404. A scoped `setNotFoundHandler` inside the API plugin returns `unsupported_surface` (404) for any unknown or excluded operation name, so no wildcard route exists to appear in the route inventory.
+  - `apps/receptionist/src/control/exclusions.ts`: the explicit exclusion list as an exported constant. Entry shape: `{ name: string; cli: boolean; api: boolean; mcp: boolean; why_not_cli_or_api?: string; why_not_mcp?: string }`. Initial entries: `init`, `start`, `mcp`, `token show`, each with written reasons. `f6b-parity-docs` adds the parity test and the per-surface reason rule (B6b.29); this story only creates the constant and the shape.
+  - Operation type change in `src/operations/types.ts`: add required `surfaces: { cli: boolean; api: boolean; mcp: boolean }`, optional `slugArg?: string` and optional `class?: "approval_required"`; the other additions (untrusted marking, byte cap) belong to `f6b-untrusted-envelope`, the registry's runtime refusal of an operation with no surface and the class list belong to `f6b-approvals`. Set `surfaces: { cli: true, api: true, mcp: true }` explicitly on every existing operation (the compiler enforces the field).
+  - `src/http/routes/status.ts` generated from the `status.get` operation with the same response shape as today (the existing status tests must pass unchanged).
+  - `src/core/main.ts`: register the control plugin on the operator listener only (the registration function is the single hook the later F6b stories extend). Do NOT register anything on the public listener.
+  - `apps/receptionist/package.json` and `package-lock.json`: add `@fastify/swagger` (and `fastify-type-provider-zod` if the spike did not).
+  - Test `test/control/api-generated.test.ts`.
+
+  Out of scope (do NOT do): Host validation, rate limiting, scope checks, confirmation, approvals, the untrusted envelope, MCP, CORS and content-type hardening (`f6b-api-guards` and later stories). Do not change any operation's behaviour. Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Operation type (created in F2, `apps/receptionist/src/operations/types.ts`):
+  interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
+    name: string;                                   // dotted, unique: "receptionist.add"
+    description: string;                            // static text, never built from data
+    input: I; output: O;                            // Zod 4; output never holds a secret value
+    scopes: readonly ("read" | "write" | "admin")[];
+    confirm?: { required(input: z.infer<I>): boolean; describe(input: z.infer<I>): string; scriptable: boolean };
+    handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;   // ctx: home, actor, via: "cli" | "api" | "mcp"
+  }
+  createOperationRegistry(ops: readonly Operation<any, any>[]): OperationRegistry   // refuses duplicate names and an empty scope list
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+
+  Libraries (D33). `fastify-type-provider-zod` and `@fastify/swagger` for the API and its OpenAPI document; the official MCP TypeScript SDK (v2 packages, `@modelcontextprotocol/server`, with its Fastify helper only if the spike shows it fits Fastify 5 with the Zod type provider); Zod 4 throughout. All are application dependencies; the engine still depends only on the `zod` peer. The first story is a spike because the MCP SDK v2 is young (Part 5, risk 19): if it does not meet the spike's checks, the fallback is the v1 SDK (`@modelcontextprotocol/sdk`), and because `src/control/mcp/sdk.ts` is the only file that imports the SDK, the fallback is a one-file change.
+acceptance_criteria:
+- 'B6b.2 — Given the operations registry, when the service starts, then every operation not on the exclusion list has a route under `/api/v1/` on the operator listener, its body and response are validated by the operation''s Zod schemas, and `/api/v1/openapi.json` (behind the bearer) lists exactly those operations and a bearer security scheme. Named tests: [`control/api-generated.test.ts` > "every operation has a validated route"; "openapi document lists exactly the api operations"]'
+- Every existing operation declares `surfaces` explicitly and the exclusion constant exists with its four initial entries and a reason for each.
+- The existing `/api/v1/status` response body is unchanged (existing status tests pass without edits).
+- 'Requirements covered: R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+metric:
+  applies: true
+  name: control.api_operations_without_validated_route
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control api-generated` and count operations reported by the 'every operation has a validated route' test as failing; the value is 0 when the test passes.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: 'Write the failing `test/control/api-generated.test.ts`: every non-excluded operation has a validated route, invalid bodies return `invalid_input`, an unknown or excluded name returns `unsupported_surface`, and the OpenAPI document lists exactly those operations plus a bearer scheme.'
+  agent: tester
+- id: step-2
+  description: Extend the `Operation` type with `surfaces`, `slugArg?` and `class?` and set `surfaces` on every existing operation.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Implement `control/api/{plugin,openapi,errors}.ts` and `control/exclusions.ts`, regenerate `/api/v1/status` from `status.get`, and register the plugin on the operator listener in `core/main.ts`.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Add the README paragraph that names `/api/v1/operations/<name>` and the OpenAPI path; leave `docs/control-surfaces.md` section stubs for the API for `f6b-parity-docs` to complete.
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/api/plugin.ts
+  - apps/receptionist/src/control/api/openapi.ts
+  - apps/receptionist/src/control/api/errors.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/operations/registry.ts
+  - apps/receptionist/src/http/routes/status.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/package.json
+  - apps/receptionist/test/control/api-generated.test.ts
+  - README.md
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+  - '@fastify/swagger'
+  - fastify-type-provider-zod
+design_decisions:
+- decision: Unknown or excluded operation names are answered by a plugin-scoped not-found handler with `unsupported_surface` (404), not by a wildcard route.
+  rationale: B6b.22 needs a direct call by name to return `unsupported_surface`, and the route inventory snapshot of B6b.5 must list only real operation routes.
+- decision: 'HTTP statuses: unauthorized 401, forbidden 403, confirm_required 409, invalid_input 400, rate_limited 429, unsupported_surface 404, pending approval 202.'
+  rationale: The outline fixes the codes and 202 but not the other statuses; one fixed mapping keeps the three surfaces consistent.
+- decision: '`surfaces` is a required field on the `Operation` type from this story; the runtime refusal of a no-surface operation and the class list land in `f6b-approvals`.'
+  rationale: Routes need the flag now; the compiler enforces it, and B6b.19 is owned by the approvals story.
+- decision: The exclusion entry carries two separate reason fields (`why_not_cli_or_api`, `why_not_mcp`).
+  rationale: B6b.29 requires one reason per surface; defining the shape at creation avoids a later type change.
+- decision: 'Binding decisions: D27 (operations registry, API and MCP generated from it), D33 (library choices).'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: medium
+  description: A hand-written route or a second implementation of an operation would break parity.
+  mitigation: Routes are generated in one loop over the registry; the parity story adds the test that fails on a command or route with no operation.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Phase F6b and the F2 operations layer
+- path: apps/receptionist/src/operations/registry.ts
+  relevant_excerpt: createOperationRegistry (created in F2)
+- path: apps/receptionist/src/http/routes/status.ts
+  relevant_excerpt: existing status route, to be generated
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README gains the API path and OpenAPI location; `docs/control-surfaces.md` is completed by `f6b-parity-docs`.
+- concern: trust-boundary
+  applies: true
+  note: The API plugin is registered on the operator listener only; error messages are fixed strings and never carry outside text.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: false
+  note: This story adds no required setting, secret, external account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: No Pantheon service or setting is used; the API runs on the standalone operator listener.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: Routes are generated from the registry; the exclusion list starts with `init`, `start`, `mcp`, `token show`, each with a reason. The parity test itself is `f6b-parity-docs`.
+- concern: reuse-before-build
+  applies: true
+  note: Uses `fastify-type-provider-zod` and `@fastify/swagger` (D33) in the application only; the engine keeps just the `zod` peer.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

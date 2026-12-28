@@ -1,0 +1,29 @@
+{
+  "name": "front desk: 'what can you do?' gets a few offers and one bridge question, not a menu (PANT-3003)",
+  "caller":
+    [
+      "Hi there. So what can you do?",
+      "Sure, I am Riley Sample from Northbridge Partners.",
+      "We need a catalogue redesign starting next month.",
+    ],
+  "model":
+    [
+      {
+        "say": "Uhh, I am not quite sure what you mean, but I can pass on a call to the right person, take your details for a message, or see whether we are a fit to work together. On that note, may I have your name and the company you are calling from?",
+        "action": null,
+      },
+      {
+        "say": "Thanks, Riley. What is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Northbridge Partners" },
+      },
+      {
+        "say": "A catalogue redesign, lovely. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Northbridge Partners", "reason": "catalogue redesign next month" },
+      },
+    ],
+  "expect":
+    { "outcome": "forwarded", "replyContains": ["pass on a call to the right person", "would forward to Studio desk"] },
+}

@@ -1,0 +1,481 @@
+{
+ "id": "p28",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 34,
+ "tokens": 31434,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terms like Node, git, or Pantheon mean in this context."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the terminal commands listed since I am setting this up through the browser."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-line-studio",
+    "Brand: Example Line Studio",
+    "Blurb: Screen studio calls and take site visit requests"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to pause at 'slug' because I don't usually use that term for business setup. The explanation helped, but it made me double-check what characters were allowed."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated between incoming-calls and full because I want calls screened and messages taken, but full mentions booking and forwarding."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I set up the phone provider in the last step, but the phone option here was defaulted to 'no, terminal only for now'."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [
+    "Known callers (e.g. +14155550123=sales):",
+    "Menu (e.g. 1=sales,2=support):",
+    "Accept shared calls from this line owner (slug):"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by references to 'slug' in the instructions and text boxes, as I do not know what a slug means here."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The title says 'Plivo calls' but the instructions talk about creating a key on console.deepgram.com, which made me double check if I was in the right place."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I already picked search and buy on the earlier screen, but here it asks for a specific number or tells me to leave it empty."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read carefully to see if I should put our main studio office line here or if it had to be a mobile number."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +12025550188"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got an error because the placeholder text wasn't a valid phone number. I had to type out a full international number format to get past the red warning."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which option to pick because server setups are tricky. I decided to leave it on cloudflared since it says nothing needs to be set up."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: own-server"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the text carefully to make sure own-server meant our studio server and not this workstation."
+    }
+   ]
+  },
+  {
+   "step": "where.ssh_host",
+   "title": "Your server",
+   "given": [
+    "SSH host: user@example.com"
+   ],
+   "notes": [
+    {
+     "step": "where.ssh_host",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and figure out what format to put here since our server just has an IP address or domain name."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read through technical choices like stdio and Mnemosyne that I do not recognize. I decided to stick with the recommended built-in option."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check the options to find which hosted model was best recommended since I want a hosted model for the studio."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for Outlook or Microsoft Office calendar in the options since that is what we use in our studio. I had to select none because my actual calendar software isn't listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I expected to see Outlook or a general calendar booking option here since we use Outlook for our schedule, but only Cal.com and Calendly are listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see Outlook listed as a notes or integration choice here since I use it daily, but it was not listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what outreach_check or HeyReach means for an architecture studio."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to be asked about setting up my Outlook calendar before moving on to character settings."
+    }
+   ]
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [
+    "Does this receptionist have a character?: default"
+   ],
+   "notes": [
+    {
+     "step": "character",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what Flayr means in this context."
+    },
+    {
+     "step": "character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I do not have a custom character file prepared, so I picked default instead of none."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about what criteria to type, so I just used the example ones given in the text."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550188"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the prompt carefully to figure out the exact international format for the phone number."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page says I have to leave this off here and run a terminal command later if I want it on. It is annoying to use a terminal command when I am already in the web setup."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read through all the legal text about consent and carrier retention to decide if recording audio was worth the trouble."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I noticed adapters.calendar is set to none, but I need it connected to Outlook to handle meetings."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The long list of raw technical settings like AUTH_ID not set makes me pause and wonder if I missed a step."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to set up my Outlook calendar so it knows when I am in meetings, but it says adapters.calendar: none.",
+  "confident": 6
+ }
+}

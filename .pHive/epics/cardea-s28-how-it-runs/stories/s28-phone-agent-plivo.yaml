@@ -1,0 +1,28 @@
+id: s28-phone-agent-plivo
+epic: cardea-s28-how-it-runs
+title: A voice agent hosted at Plivo as a second way to answer
+status: done
+ticket: PANT-3647
+decisions:
+- D138
+- D139
+depends_on:
+- s28-phone-agent
+proof:
+- apps/receptionist/test/conformance/phone-agent.test.ts
+- apps/receptionist/test/e2e/phone-agent-plivo.test.ts
+description: |
+  The second `phone_agent` adapter, `phone_agent.plivo`, over Plivo's Agents API, so the operator can compare
+  Cardea's own answering with an agent hosted at Plivo. It shows that a new provider needs only its own adapter:
+  nothing in src/phone-agent/ changed. One agent flow (start, one ai_agent_v2 node, a request to Cardea's ended
+  route, end), the three questions as HTTP actions to the ask route, ids Cardea owns, the full graph on every update,
+  and publishing as a second call whose 422 is said in plain words.
+acceptance_criteria:
+- "The PANT-3630 conformance suite passes for phone_agent.plivo against a fake Plivo server, with no change in src/phone-agent/ (phone-agent.test.ts)."
+- "Plivo signs nothing an action sends: each request carries one key per receptionist that Cardea made, compared in constant time and checked against the run at Plivo; a wrong key gets the fixed 404 (phone-agent.test.ts, phone-agent-plivo.test.ts)."
+- "The real service publishes at the fake Plivo server, answers the three questions, and keeps one call, one message, one booking request and the call notes; nothing private is sent out (phone-agent-plivo.test.ts)."
+- "The key check says when the account is a subaccount or outside Plivo's US region; when Cardea cannot put the agent on the number it names the agent builder page and its Phone Numbers tab."
+- "docs/live-checks.yaml lists phone-agent-plivo as not_run."
+boundaries:
+- "Never buys a number; the number must already be in the Plivo account."
+- "No real account, number or application id in the repository; every test runs against a fake Plivo server."

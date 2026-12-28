@@ -1,0 +1,246 @@
+{
+ "id": "p21",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 17,
+ "tokens": 12262,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check what all these extra tools like Rolodex, Mnemosyne, and Janus were. It is confusing to read about a multi-service ecosystem when I just want a standalone tool on my laptop."
+    },
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for explicit detail on where call data is routed or stored during these steps. The introduction mentions sorting contacts and filing dossiers, but does not state which external APIs receive the conversation text."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-ledger",
+    "Brand: Example Ledger Accounts",
+    "Blurb: Example Ledger Accounts provides professional accounting and bookkeeping servic…"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says to press Enter through defaults, but I refuse to use a default 'slug' without knowing what short name it will generate."
+    },
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not clear on why a 'slug' is necessary alongside a brand name for a phone system."
+    },
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to pause because 'blurb' is very vague. I wasn't sure if this was an internal description, a prompt for callers, or something sent to external servers."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated before typing to consider how much business information this AI will share or send off my laptop."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to carefully read the note about how no type answers on its own until responding is turned on later."
+    },
+    {
+     "step": "type",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The distinction between basic and responding in parentheses felt a bit redundant with the text below it."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure setting this up now wouldn't automatically expose my server before I review the privacy settings."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Talk to it by voice in a browser on this machine?: no",
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure browser voice wouldn't interfere with setting up phone calls later. Since I only want phone reachability, I explicitly typed 'no' instead of risking an ambiguous default."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the default option was 'no, terminal only for now'. Since I explicitly want clients to reach me by phone, I typed out the full yes answer instead of accepting the bracketed default."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default is Plivo, but it says Plivo streams audio to a third party (Deepgram) while Twilio handles speech directly. I chose Twilio to avoid sending data to extra services."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure 'welcome' wouldn't bypass my screening rules or send data somewhere unexpected. The explanation mentions Deepgram for Plivo, but I had to re-read to confirm Twilio handles its own speech without sending data to a third party here."
+    },
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to consider if allowing callers to interrupt could cause the system to miss details or cut off mid-sentence. I decided to leave it on so clients do not feel stuck listening to a long bot script."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "title": "Twilio account",
+   "given": [
+    "Account SID: left empty",
+    "Auth Token: left empty",
+    "Account SID: left empty",
+    "Auth Token: left empty",
+    "Account SID: left empty",
+    "Auth Token: left empty"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I need to open a browser and check my Twilio console to find where the Account SID is listed before I can say whether I have it ready."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated to provide an Auth Token because I left the Account SID blank on the previous step and was expecting the wizard to skip Twilio auth altogether."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not have the Twilio Account SID ready right now since I am still evaluating this setup step by step. I am hesitant to enter external API keys before reviewing how Twilio interacts with my data."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I am being asked for the Auth Token right after leaving the Account SID empty again. I need to figure out where to generate these credentials in Twilio before I can proceed."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The setup is looping on Account SID because it is required, but I do not have these credentials ready right now."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The installer keeps asking for the Twilio Auth Token and won't let me proceed without it. I don't have these credentials ready right now."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "numbers.twilio.account",
+   "try": 1,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "try": 2,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "try": 3,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "numbers.twilio.account",
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  }
+ ],
+ "ended": "left the wizard at Twilio account"
+}

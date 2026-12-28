@@ -1,0 +1,38 @@
+name: cardea-s13-inbound-desk
+title: 'The inbound desk: receptionists watch the inboxes, vet, draft and book, and hand job facts to the pipeline product'
+status: in_progress   # the P0 stories below merged; S13.9 (PANT-2947), S13.10 (PANT-2939), S13.13 (PANT-2948), S13.14 (PANT-2949), S13.8 (PANT-2946), S13.4 (PANT-2945) and the soft-networking route (PANT-2996) merged too; S13.3 and S13.15 are not built yet
+target_codebase: .
+methodology: bdd
+decisions:
+- D86
+- D87
+- D88
+done_when: See docs/plan.md (stories table); story files are written for the stories that have merged.
+docs:
+- docs/plan.md
+- docs/grill-record.md
+tracks:
+  P0:
+    name: Inbound desk, P0
+    stories:
+    - s13-gmail-listener
+    - s13-autonomy-modes
+    - s13-calendar-policy
+    - s13-busy-across-calendars
+    - s13-vetting-router
+    - s13-live-gmail-triage
+    - s13-inbox-page
+    - s13-dispatch-outcomes
+  P1:
+    name: Inbound desk, P1
+    stories:
+    - s13-earned-trust
+    - s13-inbound-acceptance
+    - s13-context-asks
+    - s13-soft-networking
+    - s13-dm-bridge
+  P2:
+    name: Inbound desk, P2
+    stories:
+    - s13-memory-layers
+    - s13-outbound-calls

@@ -1,0 +1,46 @@
+id: s9-character-voice
+epic: cardea-s9-character
+title: The receptionist speaks with its character's voice everywhere
+status: done
+ticket: PANT-2671
+proof:
+- apps/receptionist/test/character/voice-phone.test.ts
+- apps/receptionist/test/adapters/meet-browser-voice.test.ts
+- apps/receptionist/test/character/voice-none.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s9-character-format
+wave: S9-W2
+action_id: S9-03
+description: |
+  WHAT. When a character has a voice, the receptionist uses it on the phone, on the browser talk page and in meetings. WHY. D67: the character speaks with its own voice.
+
+  IN SCOPE.
+  - Phone and browser: the voice sets the `tts` adapter's model and voice (`tts.google`: a prebuilt Gemini voice such as Puck) and passes the voice instructions as the speaking style.
+  - Meetings: the printed bot command adds `--tts google --tts-arg voice_name=<voice> --tts-arg model_name=<model>` and `--env-file` pointing at a 0600 file under the home that holds the speech key; the docs say the bot then sends the receptionist's own words, and nothing callers say, to that provider.
+  - `cardea doctor` says when the running bot speaks with another voice than the character's, with the command to fix it.
+  - With no character voice, nothing changes from today.
+
+  CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S9.20 — Given a character voice Puck on Gemini, When a phone turn is spoken, Then the fake speech provider received that
+  model, that voice and the instructions. Test: `apps/receptionist/test/character/voice-phone.test.ts`'
+- 'S9.21 — Given the same character, When the meeting joiner is added, Then the printed command carries the voice arguments
+  and an env file, and no key is on the command line. Test: `apps/receptionist/test/adapters/meet-browser-voice.test.ts`'
+- 'S9.22 — Given no character voice, When a turn is spoken, Then the configured voice is used as before. Test: `apps/receptionist/test/character/voice-none.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/tts
+  - apps/receptionist/src/adapters/channel/meet-browser/settings.ts
+design_decisions:
+- joinly already has a Google speech option, so the bot needs no change for the voice.
+risks:
+- 'Speech instructions are a style prompt: capped and delimited like the persona.'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D67)
+- docs/meetings.md

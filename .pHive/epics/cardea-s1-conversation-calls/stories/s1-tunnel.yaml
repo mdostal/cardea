@@ -1,0 +1,235 @@
+id: s1-tunnel
+epic: cardea-s1-conversation-calls
+title: 'Public address: a TunnelProvider with a cloudflared quick tunnel, a pinned binary fetch and the own-address
+  alternative'
+status: done
+ticket: PANT-2291
+proof:
+- apps/receptionist/test/tunnel/cloudflared.test.ts
+- apps/receptionist/test/tunnel/restart.test.ts
+- apps/receptionist/test/tunnel/process.test.ts
+- apps/receptionist/test/tunnel/binary.test.ts
+- apps/receptionist/test/tunnel/own-url.test.ts
+- apps/receptionist/test/tunnel/check.test.ts
+- apps/receptionist/test/tunnel/install-setting.test.ts
+- apps/receptionist/test/tunnel/wizard-step.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+needs_foundation:
+- f5-settings-model
+- f6-wizard-plan-runner
+- f3-start-status
+wave: S1-W0
+action_id: S1-12
+description: |
+  Track C. STARTS NOW: the port, supervisor and binary fetch are plain application code with a fake process; the install-level setting and wizard step need the foundation settings and wizard types (steps 5 and 6), and the start hook needs s1-public-endpoint-binding's `start-hooks.ts`.
+
+  WHAT. The wizard's "public address" step (D45): the carrier must reach Cardea over https and wss, so on a machine with no address Cardea starts a tunnel. WHY. A tunnel is the one piece without which no real call can arrive on the operator's own machine. Reuse: Cloudflare's `cloudflared` quick tunnel needs no account (VERIFY AT BUILD TIME: current release asset names, the quick-tunnel command line, its log format, its terms and rate limits); the operator's own https address is the second provider.
+
+  IN SCOPE (application, `apps/receptionist/src/tunnel/`).
+  - `port.ts`: `TunnelProvider { readonly id: "cloudflared" | "own_url"; start(local: { host: string; port: number }): Promise<TunnelHandle>; }`, `TunnelHandle { publicUrl: string; onUrlChange(cb): void; stop(): Promise<void> }`. Not a registry capability: the foundation fixes ten capability ids (B4.26) and adding one is out of scope; the port is internal and the install setting selects the provider.
+  - `cloudflared.ts`: spawns the binary with a minimal environment (no secrets), parses the first `https://<random>.trycloudflare.com` address from its output, resolves when it appears (30 s default timeout, named error otherwise), restarts with backoff on a crash and reports the new address through `onUrlChange` so numbers can be re-bound; `stop` kills the process group and is idempotent.
+  - `own-url.ts`: validates an `https` URL with no credentials, query or fragment and returns it; no process.
+  - `binary.ts`: `ensureBinary({ platform, arch, home, fetcher, pins })` downloads the pinned release asset for the platform into `<home>/tools/cloudflared/<version>/` (directory 0700, file 0755), verifies the SHA-256 against `pins.ts` before it is made executable, refuses and deletes on mismatch, and names the own-address alternative when the platform has no asset. `pins.ts` holds version, asset name and hash per platform, filled and verified at build time.
+  - `check.ts`: `checkReachable(publicUrl, fetcher)` fetches `<publicUrl>/_cardea/ping` (route from s1-public-endpoint-binding; a stub in tests) and expects the fixed body.
+  - Install setting (needs `f5-settings-model`): `tunnel: { provider: "cloudflared" | "own_url" }` beside `public_base_url`, strict, audited like the other install settings; `src/wizard/steps/public-address.ts` (core step): choose the provider, show the address, run the reachability check, store `public_base_url`.
+  - Start hook (needs s1-public-endpoint-binding): starts the provider at `cardea start` when configured, stores the new address as `public_base_url` on change and triggers the numbers re-bind (through a callback the phone channel registers).
+  - `doctor`: binary present and pinned hash matches (offline), provider set, `public_base_url` https.
+
+  OUT OF SCOPE. Other tunnel vendors, a stable hostname, DNS, TLS, running as a service.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- tunnel`; `npm run verify`. MANUAL (recorded in the PR): start the real quick tunnel against a trivial local HTTP server, fetch the printed address from another network path, and stop it; record the address pattern and the time to ready.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-tunnel`, one pull request to `dev` titled "Add the public-address tunnel: a TunnelProvider port, a cloudflared quick-tunnel supervisor, pinned binary fetch and the own-address provider.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.85 — Given a fake `cloudflared` script that prints log noise then an address, When `start` runs, Then it resolves
+  with that address, ignores non-matching lines, and `stop` ends the process; given a script that never prints,
+  Then it fails after the timeout naming the cause. Test: `apps/receptionist/test/tunnel/cloudflared.test.ts` >
+  "address parsed from output"; "timeout is named"'
+- 'S1.86 — Given the fake process exits unexpectedly and is restarted with a new address, When it comes back, Then
+  `onUrlChange` fires once with the new address and the backoff does not exceed its cap. Test: `apps/receptionist/test/tunnel/restart.test.ts`
+  > "crash restarts and reports the new address"'
+- 'S1.87 — Given `stop` called twice and a spawn with a poisoned parent environment, When run, Then the second stop
+  is a no-op and the child sees none of the parent''s secret-looking variables. Test: `apps/receptionist/test/tunnel/process.test.ts`
+  > "stop is idempotent"; "minimal environment"'
+- 'S1.88 — Given a fake fetcher serving the right bytes, wrong bytes and no asset for the platform, When `ensureBinary`
+  runs, Then the first installs with mode 0755 under a 0700 directory, the second installs nothing and leaves no
+  executable file, and the third names the own-address alternative. Test: `apps/receptionist/test/tunnel/binary.test.ts`
+  > "checksum gate"; "mismatch leaves nothing"; "unsupported platform names the alternative"'
+- 'S1.89 — Given own-address inputs `http://a.example.com`, `https://user:pw@a.example.com`, `https://a.example.com/?x=1`
+  and `https://a.example.com`, When validated, Then the first three are rejected naming the rule and the last is
+  accepted. Test: `apps/receptionist/test/tunnel/own-url.test.ts` > "https only, no credentials, query or fragment"'
+- 'S1.90 — Given a stub public server, When `checkReachable` runs against a good, a wrong-body and a timing-out
+  address, Then it reports reachable, wrong service and unreachable respectively. Test: `apps/receptionist/test/tunnel/check.test.ts`
+  > "reachability outcomes"'
+- 'S1.91 — Given the install settings document, When `tunnel.provider` is set to an unknown value or `public_base_url`
+  is changed by the wizard step, Then the unknown value is rejected naming the allowed ones and the change writes
+  one audit row without values. Test: `apps/receptionist/test/tunnel/install-setting.test.ts` > "provider is validated
+  and audited" (needs the foundation settings model)'
+- 'S1.92 — Given the wizard plan with the public-address step, When scripted answers choose `cloudflared` and `own_url`
+  in turn with a fake provider, Then the step stores the address as `public_base_url`, runs the reachability check,
+  and the answers file accepts only those two providers. Test: `apps/receptionist/test/tunnel/wizard-step.test.ts`
+  > "public address step with two providers" (needs the foundation wizard runner)'
+- The manual real-tunnel check (address pattern, time to ready, reachable from outside) is recorded in the PR; `npm
+  run verify` passes and its tail is pasted in the PR.
+metric:
+  applies: true
+  name: tunnel.time_to_ready_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 15
+  window: story integrate step
+  source:
+    kind: manual
+    ref: On the dev host start the real quick tunnel five times from a warm binary and record the median time from
+      spawn to a reachable address in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write failing tests first with a fake `cloudflared` script, a fake fetcher and a stub server.
+  agent: tester
+- id: s2
+  description: Read the vendor's current quick-tunnel documentation, release asset names and terms; fill `pins.ts`
+    with the verified version and hashes; record findings and the rate-limit position in the design decisions.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the port, both providers, the binary fetch and the reachability check.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the install setting, the wizard step and the start hook once the foundation settings, wizard
+    runner and s1-public-endpoint-binding are on `dev`.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: 'Write the operator text for the step: what a tunnel is, that the quick address changes each start,
+    and the own-address alternative.'
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `npm test -w @cardea/receptionist -- tunnel` and `npm run verify`; do the manual real-tunnel
+    check and record it.
+  agent: tester
+  depends_on:
+  - s5
+- id: s7
+  description: Review the download path (checksum before execute, modes, no shell) and that no secret enters the
+    child environment.
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/tunnel/port.ts
+  - apps/receptionist/src/tunnel/cloudflared.ts
+  - apps/receptionist/src/tunnel/own-url.ts
+  - apps/receptionist/src/tunnel/binary.ts
+  - apps/receptionist/src/tunnel/pins.ts
+  - apps/receptionist/src/tunnel/check.ts
+  - apps/receptionist/src/wizard/steps/public-address.ts
+  - apps/receptionist/src/settings/install.ts
+  - apps/receptionist/test/support/fake-cloudflared.mjs
+  - apps/receptionist/test/tunnel/cloudflared.test.ts
+  - apps/receptionist/test/tunnel/restart.test.ts
+  - apps/receptionist/test/tunnel/process.test.ts
+  - apps/receptionist/test/tunnel/binary.test.ts
+  - apps/receptionist/test/tunnel/own-url.test.ts
+  - apps/receptionist/test/tunnel/check.test.ts
+  - apps/receptionist/test/tunnel/install-setting.test.ts
+  - apps/receptionist/test/tunnel/wizard-step.test.ts
+  tech_stack:
+  - typescript
+  - node:child_process via one wrapper
+  - cloudflared (verify at build time)
+  - vitest
+design_decisions:
+- decision: The tunnel is an internal `TunnelProvider` port, not an eleventh capability id.
+  rationale: B4.26 pins the capability list at ten and ids are never renamed; the port still gives two interchangeable
+    implementations and an install-level choice (D17 in spirit).
+- decision: Quick tunnel first, because it needs no account.
+  rationale: 'D45: nothing is arranged beforehand; a tunnel vendor account would be one more wizard step and one
+    more failure. Its address changes per start, which the start hook handles by re-binding.'
+- decision: The binary is fetched into the instance home with a pinned SHA-256 checked before it becomes executable.
+  rationale: A downloaded executable is the riskiest thing the wizard does; pinning in the repository and verifying
+    first is the minimum (and nothing is fetched until the operator says yes).
+- decision: The own-address provider is a first-class alternative.
+  rationale: Quick tunnels can be rate limited or blocked (plan risk 3); an operator with a stable https address
+    skips the tunnel.
+risks:
+- severity: med
+  description: The quick tunnel service is rate limited, blocked or its terms change.
+  mitigation: Own-address provider in the same step; the port allows a third provider without touching callers.
+- severity: med
+  description: The address changes while a call is in progress or between restarts and the carrier still points
+    at the old one.
+  mitigation: The start hook re-binds on every change; the number's webhook is also re-bound on every `cardea start`;
+    documented as a weekend limit.
+- severity: low
+  description: The pinned release disappears upstream.
+  mitigation: Pins record version and hash; a failed fetch names the own-address route.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s1-conversation-calls/epic.yaml
+  relevant_excerpt: 'open_for_planning: public endpoint for provider webhooks and media'
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Operator text for the step and a docs note on the quick-tunnel limit.
+- concern: trust-boundary
+  applies: true
+  note: The child process receives a minimal environment; the downloaded binary is hash-verified before it runs;
+    the tunnel exposes only the public listener.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use example hosts; the pins file holds only vendor release hashes.
+- concern: conservative-automation
+  applies: true
+  note: Nothing is downloaded or started without the operator's yes in the wizard; failures are named errors.
+- concern: receptionist-scoping
+  applies: true
+  note: The tunnel is install-level; per-receptionist routes are bound by opaque ids (s1-public-endpoint-binding).
+- concern: easy-standalone-setup
+  applies: true
+  note: Adds the public-address wizard step (D45), with the own-address alternative and the carrier-reachability
+    check.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`tunnel.status` is an operation read-only on the CLI, API and MCP; starting and stopping are part of `cardea
+    start`, not separate commands.'
+- concern: reuse-before-build
+  applies: true
+  note: Wraps `cloudflared` per the plan; builds only the port, supervisor and fetch.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the engine, a runtime, a model adapter, a prompt, limits or the monitor.
+parallel_allowed: true
+parallel_rationale: bounded-slice

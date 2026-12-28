@@ -1,0 +1,150 @@
+{
+ "id": "p12",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 6,
+ "tokens": 5936,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a box to type my practice name or web address right here, but there is just a list of buttons."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my practice details or website here, but the demo filled everything in with a bike shop's information."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I hesitated because I saw the name Cogwheel Cycle Repair and needed to make sure I could replace it with Example Calm Practice."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair and the name Ada everywhere, until I re-read the notice at the top saying it was just demo text."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The example greeting says 'this is Ada' without saying she is an AI, which makes me nervous callers will think she is a real person."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to fill in the three rules about emergencies, privacy, and what never to say right on this page, but there are no text boxes for them yet."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page mentions a bicycle shop named Cogwheel Cycle Repair, which confused me for a second because I already entered my own practice name."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when it offered a 15-minute voice chat to build the receptionist, as I want to make sure no voice data or recordings are stored anywhere."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because the text shows bicycle shop details like Cogwheel Cycle Repair and $85 tune-ups instead of my psychotherapy practice. It took a moment to realize this was just example text."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read carefully to make sure the voice was OpenAI and noted the small warning that voice goes to OpenAI to be written down, which made me think twice about privacy."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "It says by voice what I say goes to OpenAI to be written down. I specifically need nothing recorded and maximum privacy for my practice."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair everywhere when I already typed in Example Calm Practice."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.made",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.made"
+}

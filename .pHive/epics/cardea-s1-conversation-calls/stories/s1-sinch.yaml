@@ -1,0 +1,16 @@
+ticket: PANT-3027
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/sinch.test.ts
+title: Answer and forward a Sinch call
+plan:
+  - Reuse the Twilio number contract and confirmation, and the Plivo streaming call lifecycle.
+  - Rent through the Numbers API, attach the number to a Voice v2 service and point its webhook at the line.
+  - Say in setup that US prices are on request and that the v2 stream is in public preview.
+review:
+  - Send credentials to the Sinch API hosts only. Reject redirects.
+  - Verify signed webhooks with the service secret and bind media to a one-use call ticket.
+  - A dropped stream ends the call once. Only the dialled operator leg can accept.
+acceptance:
+  - Fake Sinch covers numbers conformance, confirmed rent, binding, PCM 8 kHz both ways and a dropped stream.
+  - Exercise forwarding, whisper acceptance and an unanswered forward. Record the pending live check.

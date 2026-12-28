@@ -1,0 +1,64 @@
+name: cardea-s11-install-and-launch
+title: 'Install and launch: clean-machine install, the four-choice wizard, one phone for the operator, launch checks and the first release'
+status: in_progress   # s11-release (PANT-2704) is open (reconciled 2026-12-18, PANT-2783)
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s10-live-meetings
+version_bump: minor
+decisions:
+- D9
+- D16
+- D19
+- D27
+- D41
+- D45
+- D58
+- D73
+- D74
+- D75
+- D76
+done_when: A person who has never seen Cardea installs it on a clean machine from the README alone, walks the wizard's four skippable choices (phone, where it runs, integrations, character) and its fifth, how it is built (recommended stack by default or piece by piece), forwards an existing number so screened callers reach one phone, and the install and wizard have passed thirty simulated personas and an Ariadne judgement; dev is then released to main.
+tracks:
+  I:
+    name: Install and wizard
+    stories:
+    - s11-install-rehearsal
+    - s11-wizard-four-choices
+    - s11-where-it-runs
+    - s11-wizard-under-the-hood
+    - s11-planned-adapters
+    - s11-seat-resources
+    - s11-usage-facts
+    - s11-browser-demo
+    - s11-agent-setup
+  P:
+    name: One phone
+    stories:
+    - s11-one-phone
+  C:
+    name: Company assistant
+    stories:
+    - s11-company-assistant-study
+  L:
+    name: Launch checks and release
+    stories:
+    - s11-persona-sim
+    - s11-persona-sim-screen-fixes
+    - s11-ariadne-judge
+    - s11-release
+critical_path:
+- s11-wizard-four-choices
+- s11-where-it-runs
+- s11-persona-sim
+- s11-release
+grill:
+- challenge: Why four top-level choices instead of the current capability-by-capability steps?
+  answer: The operator wants a short, obvious path a first-time person can finish. Four choices (phone, where it runs, integrations, character), each with "skip for now", let a person reach a working console receptionist in minutes and add the rest later from settings (D19). The existing capability steps stay; they move under the four choices.
+- challenge: Is "where it runs" a hosting product in disguise?
+  answer: No (D8, D9). The wizard only sets up this machine or a server the operator already controls, and hosted or local models. Selling or running hosting is the separate setup product, which starts after the first release.
+- challenge: Forwarding every number through Cardea puts the operator's real phone behind an AI. What if Cardea is down?
+  answer: An old line is retired only after its forwarding test call passes, and the carrier's own failover number (the operator's phone) is set where the carrier offers one. The whisper tells the operator who is calling and why before the caller is joined.
+- challenge: The company assistant would hold payment accounts and registered agents. Does that break the trust boundary?
+  answer: Values stay in the secrets store; the profile holds references (D73). The assistant is internal-only, at the top knowledge level, never on the public listener, and no other receptionist reads it (D10, D58). A design study precedes any code.
+- challenge: Are thirty simulated personas worth it, or noise?
+  answer: Earlier simulated panels (email presentation, memory) found real wording and order problems cheaply. Findings are ranked by how many personas hit them, and only the top ones block the release; Ariadne adds hard numbers (steps, controls, dead ends) that do not depend on a model's opinion.

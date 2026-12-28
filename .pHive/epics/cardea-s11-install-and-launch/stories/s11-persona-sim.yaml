@@ -1,0 +1,47 @@
+id: s11-persona-sim
+epic: cardea-s11-install-and-launch
+title: "30 simulated personas run the install and wizard"
+status: done
+complexity: medium
+methodology: bdd
+depends_on:
+- s11-install-rehearsal
+- s11-wizard-four-choices
+- s11-where-it-runs
+- s11-wizard-under-the-hood
+wave: S11-W3
+action_id: S11-06
+ticket: PANT-2702
+proof:
+- apps/receptionist/test/research/persona-sim.test.ts
+description: |
+  WHAT. Run thirty simulated operator personas (varied: solo consultant, small clinic, agency owner, non-technical, privacy-minded, local-models-only, phone-only, meetings-only, and so on) through the install and the wizard, by driving the answers-file and CLI paths and the operator UI wizard with a model playing each persona. Each persona reports where it hesitated, what it misread, what it skipped and why, and the order it expected. Rank findings by how many personas hit them; fix the top ones in this story and file the rest as tickets.
+  WHY. D76: the operator wants the order, wording and screens checked by many simulated people before launch.
+
+  IN SCOPE.
+  - `scripts/research/persona-sim` with thirty persona cards (invented, no real people) and a runner that uses the install's own model adapter; results in `docs/research/persona-sim/` with a summary `docs/research/persona-sim.md`.
+  - Findings ranked by persona count and severity; the top findings fixed here (copy, order, defaults), each with a test where it is code.
+  - The remaining findings filed as tickets in the Cardea project, listed in the summary.
+
+  OUT OF SCOPE. Real user testing. Ariadne measures (s11-ariadne-judge).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2702-s11-persona-sim` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the ranked findings table. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.19 \u2014 Given thirty persona cards, When the simulation runs, Then each persona's run, hesitations and expectations are saved and the summary ranks findings by count. Test: `docs/research/persona-sim.md` + `apps/receptionist/test/research/persona-sim.test.ts` for the runner with a fake model"
+- "S11.20 \u2014 Given the top findings, When they are fixed, Then a rerun of the affected personas no longer reports them. Test: rerun output in the PR"
+- "S11.21 \u2014 Given persona output, When it is stored or shown, Then it is treated as data and contains no real people. Test: `scripts/scan.mjs`"
+context:
+  key_files:
+  - scripts/research/
+  - docs/research/
+  - apps/receptionist/src/wizard/
+  - apps/operator-ui/src/wizard/
+design_decisions:
+- "Use the same model adapter the install uses, so the simulation runs on whatever the operator chose."
+risks:
+- "Simulated personas agree with each other too easily; vary them strongly and weight findings by count, not by eloquence."
+references:
+- docs/research/email-presentation-study.md (earlier simulated panel)
+- docs/deep-dive/02-decisions-and-open-questions.md (D75, D76)

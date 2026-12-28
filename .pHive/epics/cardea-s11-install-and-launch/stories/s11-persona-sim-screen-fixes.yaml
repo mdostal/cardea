@@ -1,0 +1,19 @@
+id: s11-persona-sim-screen-fixes
+epic: cardea-s11-install-and-launch
+title: "The wizard's number, carrier, call, stack and booking screens use the plain words the persona rerun asked for"
+status: done
+ticket: PANT-2746
+proof:
+- apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts
+- apps/receptionist/test/phone/existing-numbers-step.test.ts
+- apps/receptionist/test/settings/wizard-stack-default.test.ts
+- apps/receptionist/test/settings/wizard-stack-manual.test.ts
+description: |
+  Shipped as PANT-2746 (pull request #359) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Fixes persona-sim
+  findings 9-23 (s11-persona-sim): number screens with an own-country example and rejection of
+  partial phone destinations (wizard/number-format.ts), carrier and call screens that say what
+  costs money, and clearer stack, answers, meetings, recording, booking, name and address copy.
+  Results are recorded in docs/research/persona-sim.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2746, pass in scripts/verify."

@@ -1,0 +1,277 @@
+[
+  {
+    "seq": 1,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:00.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "session.started",
+    "data": {
+      "contactId": "ct_0123456789abcdef01234567",
+      "assurance": "carrier_attested",
+      "mode": "screen",
+      "runtimeId": "fake-runtime",
+      "modelId": "fake-model",
+      "rulesHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "controls": ["say", "take", "release", "forward_now", "end"]
+    },
+    "untrusted": {
+      "caller": {
+        "text": "Alex Example",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:00.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "runtime.signal",
+    "data": {
+      "signal": "first_audio",
+      "ms": 420
+    }
+  },
+  {
+    "seq": 3,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:01.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 1,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Hi, this is Alex from Example Supplies.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:01.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 1,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Hello Alex, thanks for calling. What is this about?",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:03.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 2,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "I am calling about the order we discussed last week.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:03.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 2,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Thanks. Is this about an existing order?",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 3,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Yes, it is about delivery on Friday.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 3,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Thank you, I will put you through now.",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "action.decided",
+    "data": {
+      "action": "forward",
+      "targetId": "front-desk",
+      "cause": "decision"
+    }
+  },
+  {
+    "seq": 10,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "forward.attempted",
+    "data": {
+      "targetId": "front-desk",
+      "mode": "cold",
+      "by": "model"
+    }
+  },
+  {
+    "seq": 11,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "forward.result",
+    "data": {
+      "targetId": "front-desk",
+      "mode": "cold",
+      "reached": "yes",
+      "failed": false
+    }
+  },
+  {
+    "seq": 12,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "usage.recorded",
+    "data": {
+      "items": [
+        {
+          "capability": "carrier",
+          "adapterId": "phone-test",
+          "unit": "ms",
+          "amount": 5000
+        },
+        {
+          "capability": "stt",
+          "adapterId": "fake-stt",
+          "unit": "ms",
+          "amount": 5000
+        },
+        {
+          "capability": "tts",
+          "adapterId": "fake-tts",
+          "unit": "chars",
+          "amount": 129
+        }
+      ]
+    }
+  },
+  {
+    "seq": 13,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "session.ended",
+    "data": {
+      "outcome": "forwarded",
+      "targetId": "front-desk",
+      "reached": "yes",
+      "endedBy": "forward_result",
+      "durationMs": 5000,
+      "turns": 3
+    }
+  }
+]

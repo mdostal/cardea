@@ -1,0 +1,178 @@
+id: f6b-parity-docs
+epic: cardea-s0-foundation
+title: Add the parity test, per-surface exclusion reasons and the control-surfaces docs
+status: done
+ticket: PANT-2248
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- test/scripts/docs-check.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- f6b-confirm-audit
+- f6b-listener-isolation
+- f6b-untrusted-envelope
+- f6b-scopes-tokens
+wave: W9
+action_id: F6B-10
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: add the parity test that keeps the registry, the CLI command table, the API routes and the MCP tool list in step, give the exclusion list a reason per surface, and finish `docs/control-surfaces.md` and the README section. Why: a later epic's new command must appear on all three surfaces or be excluded on purpose (D27), and the foundation handoff must describe a complete control surface.
+
+  In scope:
+  - `test/control/parity.test.ts`:
+    - "every operation is on cli, api and mcp or excluded": for every operation in the registry, its CLI command (from the commander program), its API route (from the route table) and its MCP tool (from the tool list at scope `full`) all exist, unless the name is on the exclusion list for that surface; a CLI command that is not an operation and not excluded fails.
+    - "exclusion list is exact and each entry has a reason": the list in `src/control/exclusions.ts` equals an explicit constant in the test (`init`, `start`, `mcp`, `token show`); an addition fails the test until the constant and its reason change in the same reviewed PR.
+    - "exclusion entries give a reason per surface" (B6b.29): each entry has two separate reason fields, `why_not_cli_or_api` and `why_not_mcp`, both non-empty where the entry is excluded from that surface.
+  - `src/control/exclusions.ts`: complete the written reasons (for example `init`: runs before a home or a token exists and creates the secrets file; `start`: the process that serves the API; `mcp`: it is the MCP server entry itself; `token show`: prints a credential and is terminal-only, a token must never pass through a model).
+  - `docs/control-surfaces.md` (finish): how to call the API (curl examples from the Demonstrate block), run the MCP server, the scopes, the confirmation field, the approval-required class and `cardea approve`, the untrusted envelope, the exclusion list and why, the stdio warning sentence, the header-file reference form, the SDK decision (from the spike), the environment variables.
+  - `README.md`: a short Control surfaces section pointing to the document; `.env.example` final check for `CARDEA_ALLOWED_ORIGINS`, `CARDEA_ALLOWED_HOSTS`, `CARDEA_MCP_HTTP`, `CARDEA_API_RATE_LIMIT`.
+  - `scripts/docs-check.mjs` (extend, if needed): required statements of this phase (stdio warning, file-reference form) are present; its test is updated.
+
+  Demonstrate block to document and run by hand (record output in the phase PR):
+  cardea token rotate --scope read                          # asks for confirmation; creates the read-only token
+  cardea token show --scope read --header-file "$CARDEA_HOME/read.hdr"
+  cardea start &
+  curl -s -X POST -H @"$CARDEA_HOME/auth.hdr" -H 'content-type: application/json' -d '{}' http://127.0.0.1:8752/api/v1/operations/receptionist.list
+  curl -s -X POST -H @"$CARDEA_HOME/read.hdr" -H 'content-type: application/json' -d '{"slug":"studio","key":"level","value":"responding"}' http://127.0.0.1:8752/api/v1/operations/settings.set     # 403
+  curl -s -X POST -H @"$CARDEA_HOME/auth.hdr" -H 'content-type: application/json' -d '{"slug":"studio","key":"level","value":"responding"}' http://127.0.0.1:8752/api/v1/operations/settings.set   # 202 pending_approval with an id; nothing changed
+  cardea approvals list                                     # the pending change, with the full description
+  cardea approve <id>                                       # needs a terminal; this is the only way it takes effect
+  curl -s -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/openapi.json
+  curl -s -H 'Host: evil.example' -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/status     # 403
+  cardea mcp                                                # stdio server; point an MCP client at this command
+  npm test -- control parity
+
+  Out of scope (do NOT do): new operations or surfaces, OAuth, any UI. Deferred (write in the docs): OAuth 2.1 and protected-resource metadata for remote MCP clients; an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode); a secure secret-input path over MCP (elicitation); per-token user names and token listing; A2A exposure (the channels epic, D30); any UI.
+
+  Phase PR title and merge commit message: Add the operator API and MCP server, generated from the operations registry, with scopes, confirmation, write-only secrets, audit of the surface and a parity test.
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+acceptance_criteria:
+- 'B6b.15 — Given the operations registry, the CLI command table, the API routes and the MCP tool list, when the parity test runs, then every operation appears in all three, or is on the exclusion list (`init`, `start`, `mcp`, `token show`) with a written reason; the list is exact (an addition fails the test until the constant and its reason change in review); and a CLI command that is not an operation fails. Named tests: [`control/parity.test.ts` > "every operation is on cli, api and mcp or excluded"; "exclusion list is exact and each entry has a reason"]'
+- 'B6b.29 — Given the parity exclusion list, then each entry has two separate reason fields, "why not CLI or API" and "why not MCP", both non-empty where the entry is excluded from that surface, and the list stays exact. Named tests: [`control/parity.test.ts` > "exclusion entries give a reason per surface"]'
+- '`docs/control-surfaces.md` covers every section listed in this story and docs-check passes.'
+- 'Requirements covered: R0.13, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+metric:
+  applies: true
+  name: control.unexplained_surface_gaps
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control parity`; the count of failing parity assertions must be 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: Write the failing `test/control/parity.test.ts` (three tests above).
+  agent: tester
+- id: step-2
+  description: Complete the exclusion reasons per surface in `src/control/exclusions.ts` and fix any operation or command the parity test finds out of step.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Finish `docs/control-surfaces.md`, add the README section, check `.env.example`, extend docs-check and its test.
+  agent: technical-writer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Run the Demonstrate block by hand and `npm run verify`; paste the tails for the F6b PR description.
+  agent: tester
+  depends_on:
+  - step-3
+- id: step-5
+  description: Review the document against the code and the F6b security items.
+  agent: reviewer
+  depends_on:
+  - step-4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/test/control/parity.test.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - docs/control-surfaces.md
+  - README.md
+  - .env.example
+  - scripts/docs-check.mjs
+  - test/scripts/docs-check.test.ts
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: The parity test reads the MCP tool list at scope `full` and the API route table at the operator token, so it compares what exists, not what one token can see.
+  rationale: B6b.15 compares the surfaces, not a scope.
+- decision: The exclusion constant in the test is a literal copy, not an import.
+  rationale: An addition to the exported list must fail until a reviewer changes the test constant and its reason in the same PR (B6b.15).
+- decision: 'Binding decisions: D27, D41.'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: medium
+  description: A later epic's command lands on the CLI only.
+  mitigation: The parity test fails a CLI command that is not an operation and not on the exclusion list.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.15, B6b.29 and the F6b Demonstrate block
+- path: apps/receptionist/src/control/exclusions.ts
+  relevant_excerpt: exclusion list
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Finishes `docs/control-surfaces.md`, README Control surfaces section and `.env.example`.
+- concern: trust-boundary
+  applies: true
+  note: The documentation states the stdio-client-is-the-operator warning and the untrusted envelope rule.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: The README section and demonstrate steps run from a fresh clone with no Pantheon services.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The docs state that approvals use the terminal here and Consus later behind `ApprovalsPort`.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: 'Core: the parity test is the contract that every command is an operation on every surface or is excluded with a reason per surface.'
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

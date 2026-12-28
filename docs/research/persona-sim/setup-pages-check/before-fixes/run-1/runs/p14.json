@@ -1,0 +1,173 @@
+{
+ "id": "p14",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8138,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to look for any mention of pricing or fees on this page before entering a website address, but I did not see any cost warnings yet."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type Example Helping Hands into the box, but the demo details for a bike repair shop were already filled in automatically."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The example text still says Cogwheel Cycle Repair instead of Example Helping Hands, so I paused to check if my previous entry saved."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a place to type my own introductory greeting right away instead of selecting the default options."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I want to make sure starting this call won't suddenly cost anything or call out to real volunteers yet."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The sample facts mention a bike repair shop called Cogwheel Cycle Repair instead of Example Helping Hands, which confused me for a moment."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated when I saw OpenAI listed for the voice, because I want to make sure there are no hidden costs for using it."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when I saw that voice goes to OpenAI to be transcribed. I want to make sure using this voice feature does not incur unexpected costs."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": []
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure getting a phone number won't charge me right away, since I only want free options for our charity."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I need to open another website to sign up for Plivo and Deepgram to get these keys, so I cannot finish this page right now."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'Auth ID' or 'Auth Token' mean, though I hope the 'Where to get it' link explains it once I sign up."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

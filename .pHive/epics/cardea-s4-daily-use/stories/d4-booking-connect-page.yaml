@@ -1,0 +1,18 @@
+id: d4-booking-connect-page
+epic: cardea-s4-daily-use
+title: "Cal.com and Calendly are connected on the page, in one go"
+status: done
+ticket: PANT-3608
+proof:
+- apps/receptionist/test/control/ui/booking-route.test.ts
+- apps/operator-ui/test/screens/connect-calendar.test.tsx
+- apps/operator-ui/e2e/calendar-connect.e2e.ts
+description: |
+  The adapters for Cal.com and Calendly were there, but the page led to a list of settings that started over after
+  each change, so no calendar could be connected (D49). One page now takes the key, shows what the account offers and
+  connects it, for one receptionist or several.
+acceptance_criteria:
+- "Cal.com and Calendly come first; a wrong key is refused in plain words and nothing is stored (booking-route, connect-calendar)."
+- "The account's own event types, hours and next free times are shown before anything is stored, and one click connects them with bookings held for a person (calendar-connect e2e)."
+- "A settings change says that it is saved, or that nothing changed, and leads on; it does not start over (review test)."
+- "No key is in an answer, on the page or in a log line (calendar-connect e2e)."

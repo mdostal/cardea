@@ -1,0 +1,180 @@
+id: f1-scan-rules
+epic: cardea-s0-foundation
+title: Add the personal-data scan with its rules, strict mode and external denylist
+status: done
+ticket: PANT-2201
+proof:
+- test/scripts/scan.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W1
+action_id: F1A-01
+description: |
+  Objective: `node scripts/scan.mjs` lists every personal address, calendar URL, token prefix, host path and denylist hit in the tracked files, and exits 1 when there is one.
+
+  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+
+  IN SCOPE
+  - `scripts/scan-rules.mjs`: the rule table. Rules: `email`, `url-host`, `calendar-url`, `token-prefix`, `host-path`, `abs-path`, `denylist`. `host-path` and `abs-path` cover the generic prefixes (the srv root, the var-home root, the home root, the Users root, the mnt root, the tilde-slash prefix, Windows drive letters) and the host roots listed in the scrub's prefix table (f1-scrub-apply owns that table; until it exists the scan uses the generic list only). Placeholders `example.com`, `example.org` and any `.test` host pass. Path-root rules are anchored: they match only when the prefix starts a path (start of line, or after whitespace, a quote, a backtick, an opening bracket, `=` or `:`), never in the middle of a relative path, so the repository's own `apps/receptionist/src/home/` directory and a directory merely named like a root inside another path do not hit.
+  - `scripts/scan.mjs`: reads `git ls-files`, applies the rules line by line, prints `path:line rule` for each hit, exits 1 on any hit and 0 otherwise. There is no allowlist and no per-file exception list. Also accepts `--staged` (reads `git diff --cached --name-only` instead; used by the pre-commit hook in f1-scrub-apply).
+  - The denylist file comes from `CARDEA_SCAN_DENYLIST` or `--denylist <file>`, must be outside the repository (the scan refuses a path whose realpath is inside the work tree) and its entries are never printed: output names only the rule and `path:line`.
+  - `test/scripts/scan.test.ts`; `test/fixtures/scan/pass/*` (committed, clean files using example.com, example.org and .test). Fail fixtures are NOT committed: the test builds them in a temp directory at run time from string fragments, because a committed fail fixture would itself trip the strict scan of the repository.
+  - `package.json` root: script `scan` (`node scripts/scan.mjs`).
+
+  OUT OF SCOPE (do not build): the scrub script, the pre-commit hook, `scripts/verify` change, the repository-wide pass (f1-scrub-apply); `LICENSE` and templates (f1-licence-template); history scan, SECURITY.md (next epic).
+
+  INTERFACES (copied in full)
+  ```
+  node scripts/scan.mjs [--denylist <file>] [--staged]    # CARDEA_SCAN_DENYLIST names the file; prints "path:line rule"; exit 0 or 1
+  ```
+  Rule names printed are exactly: `email`, `url-host`, `calendar-url`, `token-prefix`, `host-path`, `abs-path`, `denylist`.
+  Never write a literal host path, personal address or private domain in this story, a fixture or a rule source: rule patterns are written so their own source does not match them (for example with character classes), and planted test values are assembled from fragments at run time in a temp directory.
+acceptance_criteria:
+- 'B1.1 — Given a planted address, calendar URL, token prefix, host path, mnt path and a denylist entry,
+  When the scan runs, Then each fails with its rule name; `example.com`, `example.org` and `.test` pass.
+  Test: `test/scripts/scan.test.ts` > "each planted value fails and placeholders pass".'
+- 'B1.12 — Given one planted path for each generic rule (srv root, var-home root, home root, Users root,
+  tilde-slash, a drive letter, a root from the scrub''s prefix table), Then the scan fails on each and
+  the test names the rule that caught it. Test: `scan.test.ts` > "each generic path rule is covered" (parameterised).'
+- 'B1.13 — Given a denylist path inside the repository, Then the scan refuses to run; given a hit on a
+  denylist entry, Then the output names the rule and the location and never the entry. Tests: `scan.test.ts`
+  > "denylist must be outside the repo"; "denylist entries are never printed".'
+- 'Anchoring — Given the relative paths `apps/receptionist/src/home/resolve.ts` and `docs/notes-mnt.md`,
+  When the scan runs, Then neither is a hit, while the same prefixes at the start of a path are. Test:
+  `scan.test.ts` > "path rules match only at a path root".'
+- The scan source files (`scripts/scan.mjs`, `scripts/scan-rules.mjs`) and the committed fixtures contain
+  no string the scan itself flags (checked by running the scan on the scan's own files in the test).
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.9. Security review per the plan audit: the denylist is read from outside the
+  repository and is never printed, and the scan has no allowlist.'
+metric:
+  applies: true
+  name: scan.repository_scan_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 10
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `time node scripts/scan.mjs` on a clean clone at integrate; the repository is small, so the
+      scan must stay a few seconds
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write the failing scan.test.ts: build planted values from fragments in a temp directory
+    under TMPDIR, run the scan against a temp git repository, and assert rule names, exit codes, denylist
+    refusal and non-disclosure (B1.1, B1.12, B1.13).'
+  agent: tester
+- id: s2
+  description: 'Implement scan-rules.mjs and scan.mjs (temp-repo aware: the scan takes its working directory
+    from cwd) and add the `scan` script.'
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Review the rule table for false negatives (token prefixes of common providers, calendar
+    URL shapes, IPv4 and tailnet hosts) and add a test case per rule variant.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Add a short section to the root README developer notes: how to run the scan, where the
+    denylist lives (outside the repo, never printed).'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - scripts/scan.mjs
+  - scripts/scan-rules.mjs
+  - test/scripts/scan.test.ts
+  - test/fixtures/scan/pass/clean.md
+  - package.json
+  - README.md
+  tech_stack:
+  - Node 24.15+ (ESM .mjs)
+  - vitest
+  - git
+design_decisions:
+- decision: Fail fixtures are generated at run time from fragments, not committed.
+  rationale: The scan is strict with no allowlist (B1.2); a committed fail fixture would fail the repository
+    scan. Outline named test/fixtures/scan/fail/*; this resolves the conflict.
+- decision: Rule patterns are written so their own source does not match them.
+  rationale: Otherwise scan-rules.mjs would flag itself under the strict, no-allowlist rule.
+- decision: Host-path and abs-path rules are anchored to a path start.
+  rationale: The outline layout has a src/home directory that an unanchored home rule would flag forever
+    under the strict no-allowlist rule.
+- decision: The scan gains --staged for the pre-commit hook.
+  rationale: The outline's pre-commit hook scans staged files; a flag on the same script keeps one rule
+    table (D15 generic-core).
+- decision: The scan runs from cwd so tests can point it at a temp git repository.
+  rationale: No network and no repository state needed in unit tests.
+risks:
+- severity: medium
+  description: The scan misses a personal value or flags placeholders.
+  mitigation: A parameterised test per rule and per placeholder; strict mode with no allowlist; human
+    read of the scrub diff (outline risk 8).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F1a; Part 5 risk 8
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: generic-core concern
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D15
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer note on running the scan and the external denylist.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: 'This story is the generic-core concern made executable: the scan rules and their tests.'
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: false
+  note: The story adds no required setting, secret, account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

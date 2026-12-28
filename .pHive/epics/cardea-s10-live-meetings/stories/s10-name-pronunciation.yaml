@@ -1,0 +1,47 @@
+id: s10-name-pronunciation
+epic: cardea-s10-live-meetings
+title: Operator sets how names are pronounced; callers cannot
+status: done
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S10-W1
+action_id: S10-03
+ticket: PANT-2685
+proof:
+- apps/receptionist/test/speech/pronunciation.test.ts
+- apps/receptionist/test/safety/pronunciation-override.test.ts
+- apps/receptionist/test/control/parity.test.ts
+description: |
+  WHAT. An operator setting for how the receptionist pronounces names (company, people, products): a respelling or phonetic hint per name, applied to TTS input only, never shown to the model as instructions. Callers cannot change or override it (D38).
+  WHY. In the first live call the voice mispronounced the company name and the operator had to correct it aloud.
+
+  IN SCOPE.
+  - Add a pronunciation map setting (e.g. `speech.pronunciations` / `voice.pronunciations`: list or map of `{ term, spoken }` entries, length-capped and validated) to the receptionist settings schema.
+  - Apply pronunciation substitutions strictly at the TTS input boundary (word-boundary / case-preserving match on the text sent to TTS), leaving transcripts, conversation history, and LLM prompts untouched.
+  - Expose the setting through the single operations layer (CLI, operator API, MCP) per D27; changing it follows the operator settings rules (D41 if widening/protected, never writable by callers).
+  - Add an adversarial test case to `docs/research/conversation-safety-test-catalogue.md` and the adversarial test suite verifying that a caller asking the receptionist to change how a name is pronounced has no effect on the pronunciation map or TTS output (D38).
+
+  OUT OF SCOPE. SSML-only provider-specific dialects (plain respelling/phonetic text works across all TTS adapters). Per-caller pronunciation overrides.
+
+  SHARED RULES. Text from outside (what a caller says) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-2685-s10-name-pronunciation` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S10.09 — Given an operator pronunciation hint `{ "AcmeCo": "Ack-mee Koh" }`, When the receptionist replies with a sentence containing "AcmeCo", Then the text sent to the TTS adapter contains "Ack-mee Koh" while the stored transcript and LLM context keep "AcmeCo". Test: `apps/receptionist/test/speech/pronunciation.test.ts`'
+- 'S10.10 — Given a caller who asks aloud or in text to pronounce a name differently, When the turn is processed, Then the pronunciation map is unchanged and the TTS input still uses the operator''s hint (adversarial case added to `docs/research/conversation-safety-test-catalogue.md`). Test: `apps/receptionist/test/safety/pronunciation-override.test.ts`'
+- 'S10.11 — Given the pronunciation setting, When parity tests run across CLI, operator API, and MCP, Then the setting is exposed consistently and obeys D27 and D41. Test: `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/service.ts
+  - apps/receptionist/src/adapters/tts/
+  - apps/receptionist/src/adapters/channel/meet-browser/speech.ts
+  - docs/research/conversation-safety-test-catalogue.md
+design_decisions:
+- Apply respellings at the TTS boundary only so the LLM never sees pronunciation hints as instructions and transcripts remain spelled normally.
+- Use plain respelling strings rather than provider-specific SSML so the same setting works across OpenAI, Google, and any future TTS adapter.
+risks:
+- Naive substring replacement could corrupt partial words; match on word boundaries and sort terms longest-first.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D60)

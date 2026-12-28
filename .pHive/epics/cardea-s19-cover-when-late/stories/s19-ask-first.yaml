@@ -1,0 +1,54 @@
+id: s19-ask-first
+epic: cardea-s19-cover-when-late
+title: 'It asks the operator before it starts: start now, wait 5 more, notes only or cancel'
+status: done
+complexity: high
+methodology: bdd
+depends_on:
+- s19-cover-setting
+wave: S19-W2
+action_id: S19-20
+ticket: PANT-3366
+proof:
+- apps/receptionist/test/meetings/cover/ask-first.test.ts
+- apps/receptionist/test/meetings/cover/settings.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/operator-ui/test/live/cover-ask.test.tsx
+- apps/operator-ui/test/meetings-cover-say.test.tsx
+description: |
+  WHAT. Before it steps in, the assistant tells the operator how many people are waiting and when it starts, and acts on the answer. The operator can also say "start without me" or "wait for me" ahead of time.
+  WHY. The operator asked to be asked first, and to be able to say so in advance.
+
+  IN SCOPE.
+  - Two minutes before N (at once when N is 2 or less) and only when somebody besides the assistant and recorder bots is there: "3 people are waiting in *title*. I start at 10:05." in the live view, as a push of a new kind `cover` (body `{kind, id}` only, D77, D92) and as a notice with a link on the operator's notice channels.
+  - `meetings.cover.reply` with `start_now`, `wait_5`, `notes_only`, `cancel`, from the live view, push, CLI, API and MCP only. Text written back to a notice is still never read (decision 2 (a)).
+  - No answer: it starts at N. `wait_5` moves the start 5 minutes, three times at most; after that it is not offered.
+  - `cancel` (decision 5 (a)): "*Sam* can't make it to this meeting. I will let *Sam* know you were here.", then it leaves; the calendar entry is not touched.
+  - `meetings.cover.say late|wait`, before or during the meeting: `late` starts without asking once somebody is there; `wait` keeps notes only until the operator arrives. A later answer replaces an earlier one.
+  - It joined after N had passed (`late_join_minutes`): it asks at once and starts 2 minutes later unless told otherwise (G17).
+  - Every reply is audited with who sent it and from which surface.
+
+  OUT OF SCOPE. Slack or Telegram replies (they come with s18's verified direct message). Hosting itself (s19-step-in).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.20: Given N 5 and two guests at 10:03, Then exactly one ask is sent with "2 people are waiting" and "I start at 10:05"; push carries only kind and id. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+- 'S19.21: Given `wait_5`, Then the start moves to 10:10; given three waits, Then a fourth `wait_5` is refused. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+- 'S19.22: Given `start_now` at 10:04, Then it steps in at once; given no answer, Then it steps in at 10:05. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+- 'S19.23: Given `meetings.cover.say wait` the day before, Then it never hosts that meeting and sends no ask. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+- 'S19.24: Given text "start now" written back on the Slack notice, Then nothing happens and the start time is unchanged. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+- 'S19.25: Given `cancel`, Then it says the fixed line once and leaves, and no booking operation is called. Test: `apps/receptionist/test/meetings/cover/ask-first.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/push/notify.ts
+  - apps/receptionist/src/channels/notices.ts
+  - apps/operator-ui/src/live/MeetingBar.tsx
+risks:
+- 'A push that fails must not stop the start at N; the live view is the record.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)

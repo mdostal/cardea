@@ -1,0 +1,94 @@
+# What Cardea stores about a caller, and how to erase it
+
+You hold other people's data when you run a receptionist. This page says what is stored, how to erase one person, how to export what is known, how to set how long things are kept, and what Cardea cannot erase for you. It is not legal advice.
+
+## What is stored
+
+Everything below is in the receptionist's own directory, `<home>/receptionists/<slug>/`. Receptionists never read each other's. Nothing is encrypted at rest.
+
+| What | Where | Contains |
+| --- | --- | --- |
+| Contact | knowledge graph in `cardea.db`, or the memory adapter you chose | name, phone numbers, email addresses, notes and the relation you set |
+| Remembered calls | `cardea.db`, or the memory adapter you chose | a short summary of earlier calls, keyed on the contact |
+| Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
+| Calls | `cardea.db` | times, channel, outcome, the model's summary |
+| Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
+| Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
+| Messages | `cardea.db` | the name, number, reason and note the caller left |
+| Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
+| Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
+| Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
+| Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
+| Audit | `cardea.db` | what was done and when, with ids; never what was said |
+
+Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
+
+A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
+
+## Erase one person
+
+```bash
+cardea contacts forget <slug> --phone <number>
+cardea contacts forget <slug> --email <address>
+cardea contacts forget <slug> --contact <id>     # the id that calls show and messages show print
+```
+
+The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
+
+It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+
+- **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
+- **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
+- **People who share a number are erased together.** Cardea cannot tell them apart.
+- **The memory adapter goes first.** If the adapter you chose cannot erase one person, the command refuses and changes nothing.
+- **It can be run again.** If the carrier or an external memory system cannot be reached half way, the command says so and the next run finishes the work.
+- **A call in progress is written when it ends.** If the person is on the phone now, run the command again afterwards.
+
+## Export what is known
+
+```bash
+cardea memory export <slug> --to <file>                    # the whole knowledge
+cardea memory export <slug> --to <file> --phone <number>   # one person
+```
+
+The file is JSON Lines: one record for every node, key and edge, then a trailer with the counts. A file without its trailer is not complete. The export of one person also holds their remembered calls; read their calls and messages with `cardea calls show` and `cardea messages show`.
+
+The file holds names and numbers, so it is made with mode 0600, is never written over an existing file and is refused inside a git work tree. Over the operator API and MCP an export needs an approval and goes directly under `<home>/exports/`. Text in it may come from callers: treat it as data.
+
+## Set how long things are kept
+
+Everything is kept until you set a period, except meetings: a past meeting is deleted after `meetings.keep_days` (30), and its link as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
+
+```bash
+cardea settings set <slug> retention.transcripts_days 90
+cardea settings set <slug> retention.recordings_days 30
+cardea settings set <slug> retention.contacts_days 365
+cardea settings set <slug> retention.transcripts_days keep   # back to keeping
+cardea retention run <slug> --dry-run                        # what would be deleted now
+cardea retention run <slug>
+```
+
+A period is 1 to 3650 days. Setting one asks for confirmation, because it deletes data; over the operator API and MCP it needs an approval. The sweep runs when `cardea start` starts and once a day after that, for every receptionist with a period or with a meeting past its time.
+
+| Setting | What is deleted | What stays |
+| --- | --- | --- |
+| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
+| `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
+| `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does; also which greeting and which assistant a caller had last, when that is older than the period | every contact you gave another relation, and every contact with no relation stored |
+
+The card of a caller holds what was worth keeping from their calls, so it outlives the transcripts. To let its lines go with the transcripts they came from:
+
+```bash
+cardea settings set <slug> retention.card_follows_transcripts true
+```
+
+A line then goes when the transcript of every call that said it is deleted, and so does an earlier value from such a call. A line that a later call said again stays until that one is deleted too. Turning this on deletes data sooner, so it asks for confirmation, and over the operator API and MCP it needs an approval. `contacts forget` erases the card at once, whatever this setting says.
+
+## What Cardea cannot erase
+
+- **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore. The database copies an update kept on this machine (see [updates](updates.md)) are deleted with the person, except the copy of an update that has not ended yet; the command says so.
+- **Recordings held by the provider** when it offers no deletion or refuses. The command counts them and lists their ids, so you can delete them in the provider's console.
+- **Logs held by the provider**: the carrier's own call log, and what a speech or model provider keeps.
+- **Data in an external memory system** beyond what its adapter's erase removes.
+- **Exports you made**, and copies of them.
+- **Blocks the file system or disk keeps** after they were overwritten, such as snapshots. Use full-disk encryption if that matters.

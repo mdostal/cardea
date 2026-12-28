@@ -1,0 +1,16 @@
+ticket: PANT-3359
+status: done
+title: Choose and compare allowed assistants on a role's calls
+plan:
+  - Keep a single default until the operator enables a weighted mix through roles.assign.
+  - Resolve an explicit request first, then reuse a contact's choice when enabled or draw by weight.
+  - Store the pick with the call and compare assistants within each role through assistants.compare.
+  - Separate stories cover carrier voice and appearance (PANT-3386), booking (PANT-3387) and operator screens (PANT-3388).
+acceptance:
+  - Seeded draws follow the weights and a mix rejects an assistant outside the role's list.
+  - A returning contact keeps the same assistant unless the operator disables reuse.
+  - The role keeps its own knowledge and one assistant answers throughout a call.
+  - Fixture calls prove counts, scores, outcomes, duration, hang-ups and small sample warnings.
+proof:
+  - apps/receptionist/test/assistants/mix.test.ts
+  - apps/receptionist/test/assistants/mix-runtime.test.ts

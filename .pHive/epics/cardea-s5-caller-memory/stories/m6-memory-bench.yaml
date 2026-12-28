@@ -1,0 +1,47 @@
+id: m6-memory-bench
+epic: cardea-s5-caller-memory
+title: A memory test that runs against any adapter and model
+status: done
+ticket: PANT-2581
+proof:
+- apps/receptionist/test/research/memory-bench.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- m6-caller-card
+- m6-recall
+- m6-what-may-be-said
+wave: M6-W2
+action_id: M6-05
+description: |
+  WHAT. The study's trial as a script of the repository: invented regular callers with 40 calls each, the questions in the callers' own words and reworded, and a table of right answers, time and cost. WHY. A change of the model, the card or the adapter can make memory worse without any unit test noticing. The trial asked as the operator would and used a card the model wrote freely; the product asks as a caller and merges the card in code, so it has to be measured itself.
+
+  IN SCOPE.
+  - `scripts/research/memory-bench.mjs`, run by hand with a key, against `memory.builtin`, `memory.mcp` or another adapter; it writes JSON and a table.
+  - It goes through Cardea's own path (card, rules, recall), not through a copy of it, and the questions are put in the voice of the caller.
+  - The callers and the questions are data files under `docs/research/memory-study/`. Some calls are as long as real ones.
+  - With fake models it runs in the unit tests, so that it does not rot.
+  - The study gets a section with the first results of the real thing next to the trial's.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.40 — Given fake models, When the bench runs on two callers, Then it writes the table and the JSON without network.
+  Test: `apps/receptionist/test/research/memory-bench.test.ts`'
+- 'M6.41 — Given a real key, When it runs on the built-in memory with two separately built sets of cards, Then at least
+  36 of 45 reworded questions are right once m6-embeddings is in, and the result is in the study. Evidence: the JSON file
+  in the pull request.'
+context:
+  key_files:
+  - scripts/research/email-presentation-panel.mjs
+  - docs/research/memory-study.md
+design_decisions:
+- A result below the bar is reported and the cause looked for; the questions are not changed to pass.
+risks: []
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

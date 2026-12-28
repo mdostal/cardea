@@ -1,0 +1,200 @@
+id: f2-init-commands
+epic: cardea-s0-foundation
+title: Add init, receptionist add and receptionist list on the operations layer
+status: done
+ticket: PANT-2210
+proof:
+- apps/receptionist/test/cli/init.test.ts
+- apps/receptionist/test/cli/no-secret-flags.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f2-home-token
+- f2-store-migrate
+- f2-operations-layer
+wave: W3
+action_id: F2-05
+description: |
+  Objective: `cardea init` creates the instance home, the registry, the first receptionist and the operator token; `cardea receptionist add` adds another; `cardea receptionist list` lists them; re-running `init` changes nothing; nothing prints the token.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing. `init` here is flag-driven; the F6 wizard wraps the same functions.
+
+  IN SCOPE
+  - `apps/receptionist/src/core/init.ts`: `initInstance` and `createReceptionist`, plus `listReceptionists`, supplied to the operations as `ctx.services`. **Create order** (answers 'what if init fails half-way'): build under `receptionists/.tmp-<slug>-<random>/` (exclusive mkdir), migrate there, `rename` to `receptionists/<slug>/`, then insert the registry row and the `system_audit` row in one transaction. `createReceptionist` calls a `FaultPoints` hook at three places (`before-rename`, `after-rename`, `at-registry-insert`) so f2-init-recovery can inject crashes; this story only declares the type and calls the hook, it does not build recovery.
+  - `apps/receptionist/src/core/main.ts` does not change here; `src/cli/main.ts` (MODIFY) registers the command modules.
+  - `src/cli/commands/init.ts` and `src/cli/commands/receptionist.ts`: thin wrappers registering `init`, `receptionist add` and `receptionist list` through `registerOperationCommand`; no logic.
+  - `README.md` (MODIFY): the first-run section for `init` (the demonstration commands below, verbatim).
+  - Tests: `apps/receptionist/test/cli/init.test.ts`, `apps/receptionist/test/cli/no-secret-flags.test.ts`.
+
+  OUT OF SCOPE (do not build): crash injection, `.tmp-*` cleanup, adoption of orphan directories (f2-init-recovery); `scripts/smoke` (f2-smoke); `start` loading receptionists, `doctor`, `token show|rotate` (F3a); settings and adapters (F4, F5); the interactive wizard (F6); `receptionist remove` and `backup` (E5); the default policy row (E2); any flag that accepts a secret.
+
+  INTERFACES (copied in full)
+  ```ts
+  createReceptionist(home, input: { slug; brand; blurb }, faults?: FaultPoints): Promise<CreateResult>
+  ```
+  Commands: `cardea init --yes --receptionist <slug> --brand <name> --blurb <text>`, `cardea receptionist add <slug> --yes --brand ... --blurb ...`, `cardea receptionist list` (slug, brand, state). No flag accepts a secret. Layout: `instance.db`, `secrets.env`, `receptionists/<slug>/{cardea.db, secrets.env, adapters/}`. `init` output names what was created, the resolved home and one next command (`cardea receptionist list` until F3a adds `start`), and never prints the token. A second `init` on an existing home overwrites nothing and says what exists. Every error names the fix. Added types: `FaultPoints { hit(point: "before-rename" | "after-rename" | "at-registry-insert"): void | Promise<void> }`; `CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string }`.
+
+  Demonstration
+  ```
+  export CARDEA_HOME="$(mktemp -d)"
+  cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+  cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."   # exists, changes nothing
+  cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."
+  cardea receptionist list                         # studio, personal: slug, brand, state
+  ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
+  CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b   # refused
+  ```
+  (`mktemp -d` runs with TMPDIR set to a scratch directory outside the repository.) Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.9 — Given a clean home, When `init` runs with a name, brand and blurb, Then the home is 0700, files
+  0600, a 256-bit token exists in the install `secrets.env`, the output names what was created, the resolved
+  home and one next command, and does not print the token. Test: `apps/receptionist/test/cli/init.test.ts`
+  > "creates the instance and never prints the token" (also asserts the modes of the `.db`, `-wal`, `-shm`
+  files completing B2.14, and that the token string appears in no captured stdout, stderr or log).'
+- 'B2.10 — Given an existing home, When `init` runs again, Then nothing is overwritten and it says what
+  exists. Test: `init.test.ts` > "second init changes nothing" (hash of every file before and after).'
+- 'B2.12 — Given the CLI, When the test enumerates every declared option of every command, Then none has
+  a name matching `token|secret|key|pass|credential` unless it ends in `-file`. Test: `apps/receptionist/test/cli/no-secret-flags.test.ts`
+  > "no command declares a secret-valued flag".'
+- Two receptionists added in one home share a brand name and each lists and reads only its own records;
+  a home inside a git work tree is refused with the fix named (`CARDEA_HOME=./inside-checkout cardea init
+  ...`); each creation writes an `audit_log` row and a `system_audit` row.
+- The thin-wrapper test from f2-operations-layer passes unchanged with the two command modules present.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3, R0.4, R0.5. Security review per the plan audit: the token never appears
+  in output or logs, no flag accepts a secret, files are created with private modes, and creation is create-then-rename
+  with the registry row last.'
+metric:
+  applies: true
+  name: init.first_receptionist_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 5
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Time `cardea init --yes --receptionist studio --brand B --blurb b` against a fresh temp home
+      on the dev host (excludes npm ci and build); record in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write the failing tests: init.test.ts (B2.9, B2.10, shared brand, refused home, audit
+    rows) and no-secret-flags.test.ts (B2.12), with CARDEA_HOME set per test.'
+  agent: tester
+- id: s2
+  description: Implement core/init.ts (create order, FaultPoints calls), the two command modules and the
+    cli/main.ts registration until the tests and the thin-wrapper test pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Review the create order, the modes under umask 022 and that no code path prints or logs
+    the token.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the README first-run section from the demonstration commands and verify each by running
+    it.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/core/init.ts
+  - apps/receptionist/src/cli/commands/init.ts
+  - apps/receptionist/src/cli/commands/receptionist.ts
+  - apps/receptionist/src/cli/main.ts
+  - README.md
+  - apps/receptionist/test/cli/init.test.ts
+  - apps/receptionist/test/cli/no-secret-flags.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - commander
+  - node:fs
+  - node:crypto
+design_decisions:
+- decision: The FaultPoints type and its three call sites are built here; reactions to them (cleanup,
+    adoption, rollback) are built by f2-init-recovery.
+  rationale: Keeps this story to the happy path while giving recovery a stable seam.
+- decision: core/main.ts is not edited; only cli/main.ts changes.
+  rationale: start does not load receptionists until F3a, so the composition root stays as is.
+- decision: The next command printed after init is `cardea receptionist list` until F3a adds `start`.
+  rationale: Every output names one next step (concern easy-standalone-setup).
+- decision: The core functions are supplied to operations through ctx.services built in cli/main.ts.
+  rationale: Matches the dependency-inversion choice in f2-operations-layer.
+risks:
+- severity: medium
+  description: A half-failed init leaves a receptionist half made.
+  mitigation: Create-then-rename, registry row last; recovery story adds adoption and crash tests (outline
+    risk 11).
+- severity: low
+  description: The token reaches a log or a process listing.
+  mitigation: Never printed or logged; secrets are not accepted as flags (B2.12).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 B2.9, B2.10, B2.12 and Demonstrate
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README first-run section for init.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: true
+  note: Creation is audited and a failure never leaves a half-made receptionist visible.
+- concern: receptionist-scoping
+  applies: true
+  note: Each receptionist is created in its own file with its own audit rows; two receptionists with one
+    brand stay separate.
+- concern: easy-standalone-setup
+  applies: true
+  note: First-run path and README updated; every error names the fix; works from a fresh clone with no
+    Pantheon services.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Nothing Pantheon; the token and files are local.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: true
+  note: init, receptionist.add and receptionist.list are thin command wrappers over registered operations;
+    they write an audit row with the surface cli.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

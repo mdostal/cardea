@@ -1,0 +1,64 @@
+name: cardea-s31-launch
+title: 'Launch: installed by double-click, a website, and the first public release'
+status: in_progress
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s29-screeners-live
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D8
+- D11
+- D41
+- D43
+- D60
+- D133
+- D135
+proposed_decisions:
+- 'D149: an install without --ref takes the newest signed release and refuses a bad signature'
+- 'D150: double-click install is for the Mac; Linux and Windows keep the one line'
+done_when: A person who has never opened a terminal gets from the website to a talking assistant on a Mac, and 0.1.0 is a signed public release that installs and updates itself.
+stories:
+- id: s31-signed-install
+  title: The install line takes the newest signed release and refuses anything else
+  complexity: medium
+  depends_on: []
+- id: s31-mac-app
+  title: Install Cardea on a Mac by double-click
+  complexity: high
+  depends_on:
+  - s31-signed-install
+- id: s31-readme
+  title: A README a stranger understands
+  complexity: low
+  depends_on:
+  - s31-signed-install
+- id: s31-site
+  title: The website, with Cardea to try in the browser
+  complexity: high
+  depends_on:
+  - s31-readme
+- id: s31-site-face
+  title: The website, second step - a face to try, what sets it apart, the maker's other tools
+  complexity: medium
+  depends_on:
+  - s31-site
+- id: s31-newcomer-check
+  title: Do newcomers get through the install, on the real thing
+  complexity: medium
+  depends_on:
+  - s31-mac-app
+  - s31-site
+- id: s31-setup-pages-check
+  title: The cost of a number and the voice test, judged again on today's setup pages
+  complexity: medium
+  depends_on:
+  - s31-newcomer-check
+- id: s31-go-public
+  title: Release 0.1.0 and make it public, in an order that never breaks
+  complexity: medium
+  depends_on:
+  - s31-newcomer-check

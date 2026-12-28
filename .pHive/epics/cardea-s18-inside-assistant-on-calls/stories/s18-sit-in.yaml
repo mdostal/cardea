@@ -1,0 +1,54 @@
+id: s18-sit-in
+epic: cardea-s18-inside-assistant-on-calls
+title: 'It stays in a meeting with the operator as the internal assistant, announced, listening, saying nothing'
+status: done
+proof:
+- apps/receptionist/test/meetings/companion/sit-in.test.ts
+- apps/receptionist/test/operations/companion-surfaces.test.ts
+- apps/operator-ui/test/screens/MeetingsCompanion.test.tsx
+complexity: high
+methodology: bdd
+depends_on:
+- s17-assistants-and-roles
+wave: S18-W1
+action_id: S18-01
+ticket: PANT-3347
+description: |
+  WHAT. A meeting the operator attends can have the internal assistant switched on for it. The Meet seat then stays when the operator joins, as a second, listening role, and says only its announcement.
+  WHY. Every later story needs a seat that hears the call on behalf of the inside role. Today "I am in it, leave" sends the seat away.
+
+  IN SCOPE.
+  - A per-meeting switch `meetings.companion` (off, private), set from the CLI, API, MCP and the Meetings screen, like `meetings.mode` (D100). The room choice comes in s18-speak-up.
+  - A rule on the invitation may switch it on for meetings of one series; off by default.
+  - With the switch on, the seat stays when the operator joins or presses "I am in it", and is bound to the install's internal role and its assistant (D108).
+  - It announces itself as a participant with its assistant's name, tells late arrivals, and answers truthfully that it is not a person (D49, D52). The text is the operator's, fixed in settings.
+  - It speaks no other line: the call's conversation loop for this seat runs in listening mode only, and code refuses any spoken or chat output from it.
+  - "Stop recording" and "leave" from anybody stop it listening for the rest of that meeting.
+  - Its live state is on the event stream: sitting in, stopped, and why.
+
+  OUT OF SCOPE. Noticing (s18-notice), notes (s18-private-notes), speaking to the room (s18-speak-up), local capture and phone calls.
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.01: Given a meeting with the companion switched on, When the operator presses "I am in it", Then the seat stays, announces the change once, and no conversation turn is spoken. Test: `apps/receptionist/test/meetings/companion/sit-in.test.ts`'
+- 'S18.02: Given the switch off, When the operator joins, Then the seat leaves exactly as today. Test: `apps/receptionist/test/meetings/companion/sit-in.test.ts`'
+- 'S18.03: Given the companion seat, When a guest speaks to it by name, Then nothing is spoken or posted. Test: `apps/receptionist/test/meetings/companion/sit-in.test.ts`'
+- 'S18.04: Given a guest says "stop recording", Then listening stops for the rest of the meeting and the live view says why. Test: `apps/receptionist/test/meetings/companion/sit-in.test.ts`'
+- 'S18.05: Given `meetings.companion` set over MCP, Then it is an audited operation on all three surfaces and the parity test passes. Test: `apps/receptionist/test/operations/companion-surfaces.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/meetings/behaviour/lines.ts
+  - apps/receptionist/src/operations/ops/meetings-networking.ts
+  - apps/receptionist/src/settings/persona.ts
+  - apps/operator-ui/src/screens/LivePanel.tsx
+risks:
+- 'The seat''s loop must not answer by accident; the test speaks to it directly and fails on any output.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)

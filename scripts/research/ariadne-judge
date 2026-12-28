@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# The Ariadne judge (PANT-2703, S11.22, D76): maps and measures the operator UI with Ariadne, the operator's UI
+# mapping tool, on a test install with invented data. It starts the install over the repository's fake
+# providers (nothing reaches a network), seeds a message, a pending approval, a held booking and a live call,
+# signs in through the real sign-in screen with a code from `cardea ui pair`, and runs Ariadne's crawl at
+# desktop and phone sizes with Cardea's config (scripts/research/ariadne-judge-lib.mjs): only read operations
+# may be sent, so every button that writes is mapped and never carried out. Then Ariadne's digest measures
+# every screen and the five main flows, and a contrast pass checks each screen in light and dark.
+#
+#   scripts/research/ariadne-judge --ariadne <ariadne checkout> --scratch <dir> [--out <dir>] [--sizes desktop,mobile]
+#
+# --ariadne  an Ariadne checkout with its dependencies and Playwright's Chromium installed (its README says how);
+#            ARIADNE_DIR works too. Ariadne itself is never changed.
+# --scratch  where the crawl, its logs and the signed-in browser state go; outside this repository. It holds a
+#            session token of the test install while it runs and is emptied at the end, except the logs.
+# --out      where the map and the numbers are written (docs/research/ariadne/ in this repository); the
+#            default is <scratch>/out.
+# --hold     start and seed the install, write the crawl config and wait with an invented call in progress
+#            (touch <scratch>/stop to end), to run Ariadne by hand against it.
+# --screens-only  pictures, contrast and width of every screen, without the crawl (a few minutes).
+#
+# It needs a built UI (npm run build) and Node 24.15 or newer. Set CARDEA_UI_E2E_CHROMIUM to a Chromium for the
+# sign-in and the contrast pass when Playwright's own is not installed. A full run takes about 45 minutes.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ariadne="${ARIADNE_DIR:-}"
+scratch=""
+out=""
+sizes="desktop,mobile"
+hold=0
+screens_only=0
+
+usage() {
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  exit "${1:-2}"
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+  --ariadne) ariadne="${2:-}"; shift 2 ;;
+  --scratch) scratch="${2:-}"; shift 2 ;;
+  --out) out="${2:-}"; shift 2 ;;
+  --sizes) sizes="${2:-}"; shift 2 ;;
+  --hold) hold=1; shift ;;
+  --screens-only) screens_only=1; shift ;;
+  -h | --help) usage 0 ;;
+  *) echo "ariadne-judge: unknown argument $1" >&2; usage ;;
+  esac
+done
+
+[ -n "$ariadne" ] && [ -x "$ariadne/scripts/env.sh" ] || {
+  echo "ariadne-judge: give --ariadne <checkout> (or ARIADNE_DIR): an Ariadne checkout with scripts/env.sh" >&2
+  exit 2
+}
+[ -n "$scratch" ] || { echo "ariadne-judge: give --scratch <dir>, outside this repository" >&2; exit 2; }
+mkdir -p "$scratch"
+scratch="$(cd "$scratch" && pwd -P)"
+case "$scratch/" in
+"$repo"/*) echo "ariadne-judge: --scratch $scratch is inside the repository; use a directory outside it" >&2; exit 2 ;;
+esac
+case ",$sizes," in
+*,desktop,* | *,mobile,*) ;;
+*) echo "ariadne-judge: --sizes takes desktop and mobile" >&2; exit 2 ;;
+esac
+if [ -n "$out" ]; then
+  mkdir -p "$out"
+  out="$(cd "$out" && pwd -P)"
+fi
+
+# Node 24.15 or newer (the rule of scripts/verify).
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=15)?0:1)'
+}
+if ! node_ok; then
+  for dir in "${CARDEA_NODE_BIN:-}" "$HOME/.local/node24/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/node" ]; then
+      PATH="$dir:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+node_ok || { echo "ariadne-judge: Node >= 24.15 is required" >&2; exit 1; }
+[ -f "$repo/apps/operator-ui/dist/index.html" ] || {
+  echo "ariadne-judge: the UI is not built; run npm run build first" >&2
+  exit 1
+}
+
+# Everything the run makes stays in the scratch directory, temporary files included.
+export TMPDIR="$scratch/tmp"
+mkdir -p "$TMPDIR"
+cleanup() {
+  status=$?
+  # The signed-in state holds a session token of the test install; the crawl runs are large.
+  rm -rf "$scratch/operator-state.json" "$scratch/runs" "$scratch/tmp" "$scratch"/*.lock
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cd "$repo"
+unset CARDEA_TEST
+ARIADNE_DIR="$ariadne" ARIADNE_JUDGE_SCRATCH="$scratch" ARIADNE_JUDGE_OUT="$out" ARIADNE_JUDGE_VIEWPORTS="$sizes" \
+  ARIADNE_JUDGE_HOLD="$hold" ARIADNE_JUDGE_SCREENS_ONLY="$screens_only" npx vitest run --config scripts/research/ariadne-judge.config.ts

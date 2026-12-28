@@ -1,0 +1,197 @@
+id: f2-store-migrate
+epic: cardea-s0-foundation
+title: Build the Promise store, the registry and per-receptionist databases, and forward-only migrations
+  with isolation
+status: done
+ticket: PANT-2208
+proof:
+- apps/receptionist/test/core/audit.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/isolation.test.ts
+- apps/receptionist/test/store/receptionist-store.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f2-slug-paths
+wave: W3
+action_id: F2-03
+description: |
+  Objective: each receptionist has its own SQLite file opened through its own handle, a forward-only migration runner builds the registry and receptionist schemas, a failed migration blocks one receptionist only, and an audit row records each state change with typed columns.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+
+  IN SCOPE
+  - `apps/receptionist/src/store/sqlite.ts` (MODIFY, still the only `node:sqlite` import): a Promise-returning `Store` wrapping the synchronous driver (`exec`, `get`, `all`, `run`, `transaction`, `close`); every connection sets `PRAGMA journal_mode=WAL`, `busy_timeout` and `foreign_keys=ON`. Files and directories are created through the home helpers (`openPrivate`, `mkdirPrivate`, mode at open); if f2-home-token has not merged, use `node:fs` with an explicit mode and the same umask.
+  - `src/store/system-store.ts` (registry and migration runner only), `src/store/receptionist-store.ts` (a handle per receptionist, a lazy map, a handle opens only its own file), `src/store/migrate.ts` (forward-only, per receptionist, failure isolated), `src/store/migrations/registry/0001_registry.sql` (tables `receptionists`, `system_audit`, `schema_migrations`, plus a `meta` table holding `instance_id`), `src/store/migrations/receptionist/0001_core.sql` (tables `profile`, `audit_log`, `schema_migrations`, `meta`).
+  - `src/log/audit.ts`: typed writer; kinds so far: `receptionist_created`. Rows carry typed columns only (kind, actor, timestamp, receptionist id, an opaque id); never a secret, body or free text from outside.
+  - `scripts/copy-assets.mjs` (copies `.sql` files into `dist/` during `build`) and the root and application `package.json` `build` script runs it.
+  - Tests under `apps/receptionist/test/store/`, `apps/receptionist/test/core/audit.test.ts`.
+
+  OUT OF SCOPE (do not build): `init`, `createReceptionist`, the CLI (f2-init-commands); crash injection and adoption (f2-init-recovery); settings tables (F5), `jobs` table (next epic), `0002` and later migrations.
+
+  SCHEMA AND RULES
+  - Per-receptionist file: fixed SQLite `application_id` (a constant defined in `receptionist-store.ts`), a `meta` table holding its own receptionist id and the instance's `instance_id` (also stored in the registry `meta`), both checked on open; a mismatch fails the open.
+  - `receptionists` registry columns: `id` (opaque), `slug` (unique), `brand`, `blurb`, `state` (`ready`, `blocked`), `created_at`. `system_audit`: opaque id, kind, timestamp, receptionist id. `audit_log` (per receptionist): id, kind, actor, `at`, columns typed per kind.
+  - Every query is issued through a handle bound to one receptionist file; there is no cross-receptionist query path. A migration failure on one receptionist sets its state to `blocked` with a redacted `last_error` and the loader continues with the others.
+  - Migrations are forward-only SQL files named `NNNN_name.sql`, recorded in `schema_migrations`, applied in order inside a transaction; running twice is a no-op.
+
+  INTERFACES (copied in full)
+  ```ts
+  type Slug = string & { __brand: "Slug" };   // from f2-slug-paths
+  ```
+  Added by this story: `interface Store { exec(sql: string): Promise<void>; get<T>(sql: string, params?: unknown[]): Promise<T | undefined>; all<T>(sql: string, params?: unknown[]): Promise<T[]>; run(sql: string, params?: unknown[]): Promise<{ changes: number }>; transaction<T>(fn: (tx: Store) => Promise<T>): Promise<T>; close(): Promise<void> }`; `openStore(path: string, opts: { applicationId?: number }): Promise<Store>`; `migrate(store: Store, dir: string): Promise<{ applied: string[] }>`; `openSystemStore(home): Promise<SystemStore>`; `openReceptionistStore(home, slug, registry): Promise<ReceptionistStore>`; `writeAudit(store: Store, row: AuditRow): Promise<void>`.
+  Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.1 — Given an empty home, When migrations run, Then the registry and receptionist databases exist
+  and a second run changes nothing. Test: `apps/receptionist/test/store/migrate.test.ts` > "empty home
+  migrates; re-run is a no-op".'
+- 'B2.2 — Given receptionists A and B, When records are read or written through A''s handle, Then no record
+  of B is returned or changed, including by id. Test: `apps/receptionist/test/store/isolation.test.ts`
+  > "A cannot read or write B by id".'
+- 'B2.3 — Given two receptionists with one brand name, When records are written to each, Then each sees
+  only its own. Test: `isolation.test.ts` > "shared brand, separate records".'
+- 'B2.4 — Given a migration failure for one receptionist, When the service loads them, Then that one is
+  blocked and the others start. Test: `migrate.test.ts` > "one failed migration blocks only that receptionist".'
+- 'B2.5 — Given any state change, When it commits, Then an `audit_log` row records it with typed columns
+  only and no secret or body, and creation also writes a `system_audit` row (opaque id, timestamp). Test:
+  `apps/receptionist/test/core/audit.test.ts` > "typed rows only; creation in both audits" (store level:
+  the helper that records a creation writes both rows in one transaction).'
+- 'B2.7 — Given a receptionist file with a wrong `application_id` or receptionist id, When opened, Then
+  the open fails. Test: `apps/receptionist/test/store/receptionist-store.test.ts` > "wrong-file guard".'
+- '`rg "node:sqlite" apps packages --glob ''!**/dist/**''` still matches only `src/store/sqlite.ts` and
+  its test, and `npm run build` copies the `.sql` files into `dist/`.'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.2, R0.4. Security review per the plan audit: one handle opens only its own
+  file, a wrong file or foreign instance id fails the open, audit rows are typed and hold no secret, and
+  a failed migration cannot take down other receptionists.'
+metric:
+  applies: false
+  justification: Storage substrate; correctness claims are pass or fail isolation and migration tests.
+steps:
+- id: s1
+  description: 'Write the failing tests: migrate.test.ts (B2.1, B2.4 with a planted bad migration), isolation.test.ts
+    (B2.2, B2.3), receptionist-store.test.ts (B2.7), audit.test.ts (B2.5).'
+  agent: tester
+- id: s2
+  description: Implement the Promise Store in sqlite.ts, the two SQL migrations, migrate.ts, system-store.ts,
+    receptionist-store.ts, log/audit.ts and copy-assets.mjs until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: 'Review isolation: search for any query that is not issued through a single-receptionist
+    handle and for any place that builds a database path from a string.'
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: Add a short README developer note about the store layout and the forward-only migration
+    rule.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/store/sqlite.ts
+  - apps/receptionist/src/store/system-store.ts
+  - apps/receptionist/src/store/receptionist-store.ts
+  - apps/receptionist/src/store/migrate.ts
+  - apps/receptionist/src/store/migrations/registry/0001_registry.sql
+  - apps/receptionist/src/store/migrations/receptionist/0001_core.sql
+  - apps/receptionist/src/log/audit.ts
+  - scripts/copy-assets.mjs
+  - package.json
+  - apps/receptionist/package.json
+  - apps/receptionist/test/store/migrate.test.ts
+  - apps/receptionist/test/store/isolation.test.ts
+  - apps/receptionist/test/store/receptionist-store.test.ts
+  - apps/receptionist/test/core/audit.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - node:sqlite (via store/sqlite.ts only)
+  - SQL migrations
+design_decisions:
+- decision: The Store is Promise-returning but runs the synchronous driver inline.
+  rationale: Keeps a worker-thread move possible later without changing callers (outline Part 3b performance).
+- decision: The registry carries an instance_id in a meta table, and every receptionist file carries the
+    same instance_id.
+  rationale: Lets adoption and open refuse a directory from another install (B2.7, B2.16).
+- decision: The creation audit helper writes the audit_log row (in the receptionist file) and the system_audit
+    row (in the registry) as two transactions ordered so the registry row is last, matching the create
+    order in f2-init-commands.
+  rationale: Two files cannot share one transaction; the registry row is the commit point (D10).
+- decision: receptionist.state values are ready and blocked.
+  rationale: B2.4 needs a blocked state; doctor (F3a) reads it.
+risks:
+- severity: high
+  description: A query or path crosses receptionists.
+  mitigation: Handles are bound to one file; isolation tests by id; the F2 security:plan-audit scope names
+    this story.
+- severity: medium
+  description: node:sqlite behaviour differs on the gate host Node.
+  mitigation: B0.11 asserts version and FTS5 on the gate host.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 B2.1 to B2.5, B2.7; Part 3b migration
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: receptionist-scoping concern
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer note on layout and migrations.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: true
+  note: A failed migration blocks one receptionist and the others start; the state change is audited.
+- concern: receptionist-scoping
+  applies: true
+  note: Every table lives in a per-receptionist file or in the registry keyed by receptionist id; isolation
+    tests read and write by id across two receptionists.
+- concern: easy-standalone-setup
+  applies: true
+  note: Migrations run automatically; a failure names the file and the fix.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

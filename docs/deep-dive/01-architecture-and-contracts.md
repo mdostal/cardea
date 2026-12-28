@@ -1,5 +1,7 @@
 # Cardea — Architecture, Threat Model & Pantheon Contracts
 
+> **How to read this document (updated 2026-12-12).** It was written when Cardea was planned as a Pantheon service. Later decisions change three things. Cardea ships **standalone first** (D9): it runs with no Pantheon services, and the Pantheon gods below (Portunus, Heimdall, Rolodex, Mnemosyne, Consus, Janus, Argus) are the **optional, later Pantheon-mode** connectors behind the same adapter interfaces; standalone Cardea provides each capability itself. Records are scoped by **receptionist**, not by brand (D10): where this document says `brand_id`, read `receptionist_id`, and a brand is only a label on a receptionist. Hosting many customers, with accounts, billing and metering, is a separate wrapper product, not Cardea (D8). The threat model and the trust rules in sections 1 and 2 hold in both modes.
+
 ## 1. System Topology & Network Boundary
 
 Cardea is split across a **strict trust boundary** between a thin untrusted public intake edge and the trusted internal Pantheon service:
@@ -14,7 +16,7 @@ flowchart LR
 
     subgraph Internal["Trusted Internal Pantheon Network"]
         CARDEA["Cardea Service (:8752)<br/>Intake + OSINT + Policy + Dossier"]
-        DB[("SQLite / Postgres<br/>Sessions, Dossiers, Reputation")]
+        DB[("SQLite, one file per receptionist<br/>Sessions, Dossiers, Reputation")]
         PORT["Portunus (:7802)<br/>Secrets & OAuth Broker"]
         HEIM["Heimdall (:4870)<br/>LLM Lane Router"]
         ROLO["Rolodex<br/>Contacts SSOT"]
@@ -44,7 +46,7 @@ flowchart LR
    - `POST /public/v1/intake/*` (rate-limited, Turnstile/honeypot protected, brand-scoped)
    - `POST /webhooks/v1/calcom` (HMAC-SHA256 signature verified before body parsing)
 2. **All operator, dossier, policy, and MCP endpoints stay strictly on the internal Pantheon / tailnet network.**
-3. **SSRF-safe OSINT fetcher:** The domain/website vetting worker enforces strict egress controls — resolves DNS first, blocks RFC1918 / loopback / link-local / Tailscale (`100.64.0.0/10`) / metadata (`169.254.169.254`) ranges, caps redirects (max 3), caps response size (e.g. 512 KB), and enforces a hard timeout (4s per fetch).
+3. **SSRF-safe OSINT fetcher:** The domain/website vetting worker enforces strict egress controls — resolves DNS first, blocks RFC1918 / loopback / link-local / Tailscale (`100.64/10`) / metadata (`169.254.169.254`) ranges, caps redirects (max 3), caps response size (e.g. 512 KB), and enforces a hard timeout (4s per fetch).
 
 ---
 
@@ -67,7 +69,7 @@ Cardea neutralizes this structurally rather than relying on prompt wording alone
 
 ## 3. Pantheon L2 Service Contract
 
-Per `pantheon-v2/docs/PANTHEON-CONTRACTS.md`:
+This section applies to Pantheon mode only, a later optional tie-in (D9). Standalone Cardea serves `GET /health` and its own operator API (`docs/control-surfaces.md`) without any Pantheon registration. Per `pantheon-v2/docs/PANTHEON-CONTRACTS.md`:
 
 ### Proposed `pantheon.gods.yaml` Entry
 ```yaml
@@ -122,12 +124,16 @@ Per `pantheon-v2/docs/PANTHEON-CONTRACTS.md`:
 
 ---
 
-## 4. Calendar & Email Provider Adapters
+## 4. Adapters
+
+Every outside capability sits behind an adapter: interchangeable implementations of one capability, chosen in the setup wizard and changed in settings (D16, D17). The capability ids, the descriptor, the scope and its secrets, the key grammar and the limits are in [`docs/adapters.md`](../adapters.md), the contract for adapter authors. Adapters are compiled into the build from one static list; there is no dynamic loading, and an adapter is trusted in-process code. The calendar and email adapters below are the planned first implementations of the `calendar` and `email` capabilities; in standalone mode their credentials are stored per receptionist by the `secrets` adapter, and in Pantheon mode they may come from Portunus.
+
+### Calendar & email adapters (planned)
 
 Cardea isolates external booking tools behind clean provider interfaces so Cal.com is the default without lock-in:
 
 1. **Cal.com Adapter (`CalcomProvider`):**
-   - Uses Cal.com API v2 (key stored in Portunus under `god:cardea`).
+   - Uses Cal.com API v2 (key stored by the receptionist's `secrets` adapter; Portunus under `god:cardea` in Pantheon mode).
    - Supports **single-use booking links** (`privateLinks` / `maxUsageCount: 1` + expiry) per event type (`15m-screen`, `30m-discovery`, `client`, `vip`), pre-populating guest name/email/notes where supported.
    - Verifies incoming webhooks (`BOOKING_CREATED`, `BOOKING_RESCHEDULED`, `BOOKING_CANCELLED`) with constant-time HMAC-SHA256 verification.
    - Marks public event types as unlisted/hidden once Slice S2 goes live so strangers cannot bypass Cardea via direct Cal.com URLs.
@@ -140,7 +146,9 @@ Cardea isolates external booking tools behind clean provider interfaces so Cal.c
 
 ---
 
-## 5. Core Data Model (SQLite v1, Postgres-ready)
+## 5. Core Data Model (SQLite)
+
+Cardea stores data in SQLite: a registry `instance.db` for the install and one `cardea.db` per receptionist, which no other receptionist opens (D10; the store layout is in the README, "Store and migrations"). The tables below are the planned intake model; each lives in the receptionist's own file, so `brand_id` columns become the receptionist scope and `brands` becomes the receptionist's profile.
 
 - **`brands`** — `id`, `slug`, `display_name`, `rollout_mode` (`shadow` | `hold` | `active`), `outreach_sender`, `calendar_config_json`, `policy_json`
 - **`intake_sessions`** — `id`, `brand_id`, `channel` (`widget` | `chat` | `email` | `webhook`), `state` (`collecting` | `verifying` | `vetting` | `clarifying` | `held` | `approved` | `declined` | `booked`), `requester_email`, `requester_name`, `company_url`, `stated_goal`, `referral_claimed`, `utm_json`, `transcript_json`, `created_at`, `updated_at`
@@ -151,8 +159,8 @@ Cardea isolates external booking tools behind clean provider interfaces so Cal.c
 
 ---
 
-## 6. Multi-Brand Isolation
+## 6. Receptionist Isolation
 
-Following Fama and Suada's isolation rule:
-- Every session, dossier, policy, allowlist/blocklist override, and booking link belongs to a single `brand_id` (e.g., an advisory practice, a SaaS product, or a studio).
-- Global domain reputation (e.g., a known spammer or disposable email domain) can optionally be shared as a low-trust signal across brands, while client relationships and booking tiers stay strictly brand-scoped.
+One install runs several receptionists (D10), for example one per brand or use:
+- Every session, dossier, policy, allowlist/blocklist override, booking link, memory entry and secret belongs to a single receptionist and lives in its own store. A brand (an advisory practice, a SaaS product, a studio) is a label on a receptionist; two receptionists may share a brand and stay separate.
+- Domain reputation is not shared: each receptionist keeps its own `domain_reputation` ledger and never reads another's. A shared, install-wide list (for example known disposable-email domains) would be an operator setting copied into each receptionist, not a cross-receptionist read.

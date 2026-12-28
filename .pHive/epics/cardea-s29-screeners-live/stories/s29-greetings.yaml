@@ -1,0 +1,104 @@
+id: s29-greetings
+epic: cardea-s29-screeners-live
+title: "An assistant greets from its own list, a little different each time"
+status: done
+proof:
+- apps/receptionist/test/assistants/greetings.test.ts
+- apps/receptionist/test/assistants/greetings-runtime.test.ts
+- apps/receptionist/test/operations/assistant-greetings.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-mix.test.ts
+- apps/receptionist/test/meetings/behaviour.greetings.test.ts
+- apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/operator-ui/test/customize/greetings.test.tsx
+- apps/operator-ui/e2e/customize.e2e.ts
+ticket: PANT-3657
+complexity: high
+methodology: bdd
+depends_on: ["s29-full-personality"]
+description: |
+  Every call opens with the same sentence. Give each assistant a list of greetings of four kinds (hello, extra, asks who, offers help), each line and each kind with a switch, one pick for a call, and suggestions drafted from its manner.
+acceptance_criteria:
+- "Given a list with several lines switched on, when one caller calls twice, then the two greetings differ, and within a call the spoken line, the transcript and the model's copy are the same."
+- "Given a line or a kind switched off, then it is never said; given nothing usable is on, then today's line is said."
+- "Given a team role, then the greeting offers help; given an outside role, it asks who is calling."
+- "Given Suggest some, then lines in the assistant's manner are shown, none calls itself an assistant of any kind or promises anything, and nothing is kept until it is added and saved."
+- "Given a changed list, then one approval covers it, and Customize, Wear this, setup by talking and an older client cannot drop it."
+- "Given a withheld number, two calls at once, an unrecorded call or an erased contact, then the pick behaves as the design says."
+- "Given a meeting, then the pick is made on joining and later joiners hear only the hello."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: ui-design
+  description: "Delegate to /design for the screens (external call)"
+  agent: ui-designer
+  depends_on: [research]
+  delegates_to: design
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [ui-design]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/assistants/store.ts
+    purpose: "pickFromMix: the pattern of one pick for a call"
+  - path: apps/receptionist/src/phone/wiring.ts
+    purpose: "the spoken greeting"
+  - path: apps/receptionist/src/core/receptionist-runtime.ts
+    purpose: "the transcript and the model's copy"
+  - path: apps/receptionist/src/operations/ops/assistants.ts
+    purpose: "assistants.set replaces the whole row"
+  - path: apps/operator-ui/src/customize/FirstWordsPart.tsx
+    purpose: "where a person chooses the first words"
+files_to_modify:
+- file: apps/receptionist/src/assistants/store.ts
+  change: "pickFromMix: the pattern of one pick for a call"
+- file: apps/receptionist/src/phone/wiring.ts
+  change: "the spoken greeting"
+- file: apps/receptionist/src/core/receptionist-runtime.ts
+  change: "the transcript and the model's copy"
+- file: apps/receptionist/src/operations/ops/assistants.ts
+  change: "assistants.set replaces the whole row"
+- file: apps/operator-ui/src/customize/FirstWordsPart.tsx
+  change: "where a person chooses the first words"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/phone/wiring.ts
+  snippet: |
+    return deps.greet === false ? undefined : renderGreeting(setup.greeting, setup.receptionistName);
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-greetings with."
+risks:
+- severity: high
+  description: "Two reads in one call give two greetings."
+  mitigation: "Only the answering desk picks; every other read takes the stored pick."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

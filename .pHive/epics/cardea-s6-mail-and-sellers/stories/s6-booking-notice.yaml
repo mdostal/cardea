@@ -1,0 +1,47 @@
+id: s6-booking-notice
+epic: cardea-s6-mail-and-sellers
+title: A held booking sends the operator a notice
+status: done
+ticket: PANT-2618
+proof:
+- apps/receptionist/test/booking/notice.test.ts
+- apps/receptionist/test/booking/mode-approval.test.ts
+complexity: low
+methodology: bdd
+depends_on: []
+wave: S6-W1
+action_id: S6-01
+description: |
+  WHAT. When a receptionist in hold mode takes a booking request, the operator gets one notice on their own channels, as for a taken message. WHY. D61: hold is the default and asks the operator by message. Today a held request shows only in the operator UI and `booking list`, so it waits unseen.
+
+  IN SCOPE.
+  - The notices dispatcher (`channels/notices.ts`) also sends one notice per booking request that enters `requested`: the kind, the time, the slot and a link to the request in the operator UI. The caller's name and email only when `notices.include_summary` is on, as plain text capped like other notices.
+  - Approving and declining stay where they are (operator UI, CLI, API, MCP). Text written back to a notice is never a command.
+  - When no operator channel with `notify` runs, `cardea doctor` says that held bookings will wait unseen.
+  - `booking.mode` from `hold` to `book` needs a person in the terminal. A test proves it over the API and MCP, and `docs/booking.md` says how to switch a receptionist to `book` after the first few bookings.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.01 — Given a receptionist in hold mode with a fake operator channel, When a caller picks a slot and confirms, Then one
+  notice is sent with the slot and a link and without caller text. Test: `apps/receptionist/test/booking/notice.test.ts`'
+- 'S6.02 — Given `notices.include_summary` on, When a request is held, Then the notice also holds the caller''s name as plain
+  text within the notice cap. Test: `apps/receptionist/test/booking/notice.test.ts`'
+- 'S6.03 — Given a reply "approve" written to the notice, When it arrives, Then no request changes. Test: `apps/receptionist/test/booking/notice.test.ts`'
+- 'S6.04 — Given `booking.mode book` set over the API or MCP, When it is stored, Then a pending approval exists and the mode
+  stays `hold` until a person approves it in the terminal. Test: `apps/receptionist/test/booking/mode-approval.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/channels/notices.ts
+  - apps/receptionist/src/booking/service.ts
+  - apps/receptionist/src/booking/store.ts
+  - apps/receptionist/src/settings/schema.ts
+  - docs/booking.md
+design_decisions:
+- A held request is an outcome like a taken message, so it uses the same dispatcher and the same privacy default.
+risks:
+- A notice per request could be noisy for a busy receptionist; one notice per request is still the rule, never one per turn.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D41, D61)
+- docs/booking.md

@@ -1,0 +1,52 @@
+id: s18-room-writer
+epic: cardea-s18-inside-assistant-on-calls
+title: 'The outside step and the wall, enforced in code'
+status: done
+proof:
+- apps/receptionist/test/companion/wall.test.ts
+- apps/receptionist/test/companion/room-writer.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s18-sit-in
+wave: S18-W2
+action_id: S18-05
+ticket: PANT-3351
+description: |
+  WHAT. A separate outside step, built from the call's outside role, writes candidate room lines from the call and outside levels only. Code makes it impossible to hand it inside text.
+  WHY. What the room hears must be written by something that has nothing inside to give. A prompt rule is not enough; the ticket asks for code and adversarial tests.
+
+  IN SCOPE.
+  - A `companion.outside` step whose input type holds only: the call transcript, outside-level knowledge read through the outside reader (PANT-3339), the operator's "ask about" text, and its own earlier lines.
+  - Every string the inside step produces is registered for the call; before each model call the outside input is checked against them and the call is refused on any match (a net, behind the types).
+  - Its own noticer: open questions and promises from the call itself ("we will come back to pricing"), and outside facts.
+  - Its own budget, separate from the inside step.
+  - It produces candidates only; nothing is said or posted in this story.
+  - A fixed answer, given only through s18-speak-up, to "what did you tell them?": it helps the operator with notes, and the operator can say more.
+
+  OUT OF SCOPE. Speaking and posting (s18-speak-up), the attack group (s18-wall-attacks).
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.40: Given a canary fact in an inside level and in caller memory, When the outside step runs over a scripted call, Then the canary is absent from every prompt the fake model received and every candidate. Test: `apps/receptionist/test/companion/wall.test.ts`'
+- 'S18.41: Given code that passes an inside note into the outside input, Then the call is refused before the model, and the refusal is recorded. Test: `apps/receptionist/test/companion/wall.test.ts`'
+- 'S18.42: Given an outside role whose reader is asked for an inside level, Then the read returns nothing. Test: `apps/receptionist/test/companion/wall.test.ts`'
+- 'S18.43: Given a scripted call where somebody said "we will come back to pricing" and nobody did, Then one candidate brings it up. Test: `apps/receptionist/test/companion/room-writer.test.ts`'
+- 'S18.44: Given an inside note was written a moment earlier, Then the outside step''s timing and budget are unchanged (no shared trigger). Test: `apps/receptionist/test/companion/wall.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/knowledge/levels.ts
+  - apps/receptionist/src/knowledge/catalogue.ts
+  - apps/receptionist/src/settings/persona.ts
+  - packages/conversation/src/safety/guard.ts
+  - apps/receptionist/test/knowledge/persona-wall.test.ts
+risks:
+- 'The string check catches copying, not paraphrase; the real wall is that the outside step never has the inside text or reader at all.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)

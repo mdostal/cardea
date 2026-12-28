@@ -1,0 +1,192 @@
+id: f1-guard-hooks
+epic: cardea-s0-foundation
+title: Add the pre-push hook, the PR-body check script and contributing notes
+status: done
+ticket: PANT-2204
+proof:
+- test/scripts/check-pr-body.test.ts
+- test/scripts/hooks.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f1-scan-rules
+wave: W2
+action_id: F1B-01
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: scripts/check-pr-body
+  change: create
+- file: scripts/hooks/pre-push
+  change: create
+- file: docs/contributing.md
+  change: create
+- file: test/scripts/check-pr-body.test.ts
+  change: create
+- file: test/scripts/hooks.test.ts
+  change: create
+description: |
+  Objective: a PR body can be checked locally for the two things the review closer requires (a ticket and a passing, current gate summary), and a pre-push hook refuses pushes to `dev` and `main` and runs `scripts/verify` on other branches. Nothing here depends on GitHub Actions (D44): there is no guard workflow. Direct pushes to `dev` and `main` are prevented by convention plus the Pantheon review closer being the only merger; there is no GitHub-side enforcement (branch protection is unavailable, D14), the hook is bypassable, and the docs say so.
+
+  This story belongs to phase F1B. Branch `feat/cardea-s0-f1b-guard-docs`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Align the docs with the standalone product, add the pre-push hook and the PR-body check, and check required statements." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+
+  IN SCOPE
+  - `scripts/check-pr-body <body-file>` (bash or Node, executable): exits 0 only when the body names a ticket matching `PANT-<n>` and holds a `pantheon-gate` block (between `<!-- pantheon-gate -->` and `<!-- /pantheon-gate -->`) with a line `GATE-PASS base=<40 hex> head=<40 hex>` whose head equals `git rev-parse HEAD` of the current repository, and a table row `verify | pass`. It fails on a missing ticket, a missing block, a `GATE-FAIL` line, a head that is another sha, a `verify` row that is not `pass`, and a block outside the markers. The gate block format is:
+    ```
+    <!-- pantheon-gate -->
+    GATE-PASS base=<40-char sha of origin/dev the gate ran against> head=<40-char PR head sha>
+    | step | result |
+    |---|---|
+    | verify | pass |
+    <!-- /pantheon-gate -->
+    ```
+  - `scripts/hooks/pre-push`: reads the pushed refs from stdin (`<local ref> <local sha> <remote ref> <remote sha>`) and exits non-zero when any remote ref is `refs/heads/dev` or `refs/heads/main`, printing that direct pushes are refused and that the hook is bypassable; for any other ref it runs `scripts/verify` (overridable in tests through an environment variable naming the script) and exits with its status.
+  - `docs/contributing.md`: the D43 and D44 process (run `scripts/verify` before the PR and record its tail in the PR; name the ticket as `PANT-<n>` in the body; `scripts/gate-summary` prints the gate block and must be re-run when `dev` moves; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current block; the operator never merges; there is no GitHub Actions and no GitHub-side enforcement), `git rebase --onto dev <old-base> <branch>` when a branch started from another unmerged branch, piping answers puts secrets in shell history, the hooks are bypassable, and the list of manual checks. It must contain the word "bypassable".
+  - `test/scripts/check-pr-body.test.ts` and `test/scripts/hooks.test.ts`, each using a temp git repository under `TMPDIR`.
+
+  OUT OF SCOPE (do not build): docs reconciliation and docs-check (f1-docs-reconcile); editing `scripts/verify`; any workflow file or Actions configuration; branch protection settings; history scan.
+
+  INTERFACES (copied in full)
+  ```
+  scripts/check-pr-body <body-file>      # exit 0 when the body names PANT-<n> and carries GATE-PASS with head == HEAD
+  ```
+acceptance_criteria:
+- 'B1.9 — Given a push to `dev` or `main` from the hook-enabled clone, Then the pre-push hook refuses.
+  Tests: `test/scripts/hooks.test.ts` > "pre-push hook script exits non-zero for dev and main" (and zero
+  for a feature branch with a passing verify); and one manual run of `npm run hooks:install && git push
+  origin HEAD:dev`, recorded in the PR.'
+- 'B1.19 — Given a PR body file, When `scripts/check-pr-body` runs in a temp git repository, Then it passes
+  only when the body names a ticket matching `PANT-<n>` and holds a `pantheon-gate` block with a `GATE-PASS`
+  line whose head equals the repository HEAD and a `verify | pass` row; it fails on a missing ticket,
+  a missing block, a `GATE-FAIL` line, a block whose head is another sha, a `verify` row that is not
+  `pass`, and a block outside the markers. Tests: `test/scripts/check-pr-body.test.ts`, one test per
+  case.'
+- 'B1.20 — Given a push to a branch other than `dev` or `main`, When the pre-push hook runs with `scripts/verify`
+  stubbed to fail, Then the push is refused; with it stubbed to pass, the hook exits 0. Test: `test/scripts/hooks.test.ts`
+  > "pre-push hook runs verify and refuses on failure".'
+- '`docs/contributing.md` contains the word "bypassable" and states that there is no GitHub Actions and
+  no GitHub-side enforcement.'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.11. The guard script and guard workflow of the earlier plan are retired by D44
+  and are not built.'
+metric:
+  applies: false
+  justification: The hook and the PR-body check are process controls whose value shows only when something
+    skips the process; the claim is verified by the temp-repository tests and the one refused push, not
+    by a recurring quantity.
+steps:
+- id: s1
+  description: Write the failing tests, check-pr-body.test.ts (B1.19, one test per case) and hooks.test.ts
+    (B1.9, B1.20, through a spawned script with stdin and a stubbed verify), each in a temp git repository.
+  agent: tester
+- id: s2
+  description: Implement scripts/check-pr-body and scripts/hooks/pre-push.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Run the manual check B1.9 once and record the result in the PR.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Review both scripts for shell interpolation of the body file path and the pushed refs.
+  agent: reviewer
+  depends_on:
+  - s3
+- id: s5
+  description: Write docs/contributing.md with the items listed in scope, including the word bypassable.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - scripts/check-pr-body
+  - scripts/hooks/pre-push
+  - docs/contributing.md
+  - test/scripts/check-pr-body.test.ts
+  - test/scripts/hooks.test.ts
+  tech_stack:
+  - Node 24.15+ or bash
+  - git
+  - vitest
+design_decisions:
+- decision: The PR-body check reads only a file path argument and the repository HEAD; it never calls the network.
+  rationale: 'D44: the gate summary is written by the Pantheon build lane; the local check only confirms the body is in the shape the review closer needs.'
+- decision: The pre-push hook reads refs from stdin, refuses refs/heads/dev and refs/heads/main, and runs scripts/verify for other refs.
+  rationale: Standard git pre-push contract; bypassable and documented as such.
+- decision: There is no guard workflow and no GitHub-side enforcement.
+  rationale: 'D44 removes GitHub Actions; direct pushes are prevented by convention plus the review closer being the only merger.'
+- decision: This story is marked parallel with f1-docs-reconcile because it touches neither scripts/verify
+    nor core/main.ts.
+  rationale: Part 10 pairs them; file sets are disjoint (check-pr-body, pre-push, contributing.md and their
+    tests versus docs-check and doc edits).
+risks:
+- severity: high
+  description: 'D11 is a convention, not a control: a direct push to dev or main is possible and nothing on GitHub enforces the process.'
+  mitigation: The review closer is the only merger; pre-push hook; small PRs make a direct push visible;
+    operator accepted the interim (D14, D44) (outline risk 4).
+- severity: medium
+  description: A stale gate summary is accepted because the head sha was never compared.
+  mitigation: check-pr-body compares the head to HEAD and its test covers a block with another sha; the closer also checks the base is current.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Merge gate and No branch guard, and Phase F1b; Part 5 risk 4
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D11, D14, D43, D44
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: docs/contributing.md is new and records the process, the hook limits and the absence of GitHub-side enforcement.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: false
+  note: The story adds no required setting, secret, account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: 'This story adds the local half of the PR process: the pre-push hook and the check that a PR body
+    names a ticket and carries a passing, current gate summary.'
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The scripts use git only and call no Pantheon service; the gate block format is plain text.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

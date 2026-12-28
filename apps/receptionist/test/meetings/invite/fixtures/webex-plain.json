@@ -1,0 +1,11 @@
+{
+  "name": "Webex, personal room on the plain host, labelled layout",
+  "input": {
+    "description": "Join from the meeting link\nhttps://webex.com/meet/placeholder.person\n\nJoin by phone\n+1-415-555-0166 United States Toll\nAccess code: 2468 135 7900\n"
+  },
+  "expected": {
+    "platform": "webex",
+    "link": "https://webex.com/meet/placeholder.person",
+    "dialIn": { "e164": "+14155550166", "digits": "24681357900##" }
+  }
+}

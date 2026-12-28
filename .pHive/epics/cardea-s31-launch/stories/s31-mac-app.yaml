@@ -1,0 +1,89 @@
+id: s31-mac-app
+epic: cardea-s31-launch
+title: Install Cardea on a Mac by double-click
+status: done
+ticket: PANT-3695
+proof:
+- test/scripts/mac-app.test.ts
+- test/scripts/install.test.ts
+- test/scripts/release-files.test.ts
+- apps/receptionist/test/cli/setup-browser.test.ts
+- docs/install-mac.md
+complexity: high
+methodology: bdd
+depends_on:
+- s31-signed-install
+description: '`Install Cardea.app` in a zip: a thin window around the scripts/install of the same release. Built from plain files on any system by `scripts/mac-app`; on a Mac with a Developer ID certificate the same command signs it and has Apple check it. macOS runs a downloaded app from a read-only copy, so it works in a temporary folder. No Terminal window is shown.'
+acceptance_criteria:
+- Given the app is opened, then it says in plain words what it will do, how long it takes and that it buys nothing, and starts only after Install.
+- Given it runs, then the person sees which step it is at, never a frozen window, and at the end the setup opens in the browser, signed in.
+- Given no internet, a full disk or a failed check, then the window says what to do and offers Try again; nothing half-installed answers.
+- Given Cardea is already there, then it updates it and keeps everything.
+- Given no signing certificate, then the app is built all the same and the command says it is not signed.
+- Given a certificate, then a wrong or missing check by Apple fails the command.
+- Given the program version and the app, then they are the same version.
+test_plan:
+- Bundle layout, version and script match, on Linux, with stand-ins for the Mac's own commands.
+- Every message path with the script replaced by one that fails at that step.
+- One real walk on a Mac in a new account or an empty home, with the quarantine mark set, written down with pictures; nothing of another project on that Mac is touched.
+steps:
+- id: research
+  description: Read the files below and the design; confirm the line numbers still hold
+  agent: researcher
+- id: behavior-spec
+  description: Write the criteria as failing tests
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Make the tests pass, following the design
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the test plan
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Review against the criteria and the trust rules
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Branch, pull request to dev, full local check with scripts/verify
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - path: scripts/install
+    purpose: The only install logic; lines 237-282 the launchd agent
+  - path: .pHive/epics/cardea-s31-launch/docs/research-brief.md
+    purpose: What macOS allows
+files_to_modify:
+- file: scripts/release-files
+  change: As the criteria need
+- file: README.md
+  change: As the criteria need
+files_to_create:
+- scripts/mac-app
+- docs/install-mac.md
+cross_cutting:
+- concern: documentation
+  action: The page a person reads for this changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company; no private system named.
+metric:
+  applies: false
+  justification: Proved by its own tests and the recorded walks; Cardea and its website send no usage data home.
+risks:
+- severity: high
+  description: The security warning of an unsigned app stops people.
+  mitigation: docs/install-mac.md shows the exact clicks; s31-newcomer-check judges it.
+- severity: medium
+  description: A signing secret ends in the repository or a log.
+  mitigation: The certificate stays in the keychain of the build Mac; only its name is passed.
+references:
+- path: .pHive/epics/cardea-s31-launch/docs/design-discussion.md
+  relevant_excerpt: Section 2 has the approach; section 7 answers the review.

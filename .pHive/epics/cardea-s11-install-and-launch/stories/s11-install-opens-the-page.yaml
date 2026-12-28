@@ -1,0 +1,19 @@
+id: s11-install-opens-the-page
+epic: cardea-s11-install-and-launch
+title: "Install opens the setup page by itself, and a device is added from the page"
+status: done
+ticket: PANT-3603
+proof:
+- apps/receptionist/test/control/ui/device-route.test.ts
+- apps/receptionist/test/cli/setup-browser.test.ts
+- apps/operator-ui/test/screens/add-device.test.tsx
+- test/scripts/install.test.ts
+description: |
+  The installer printed an address and a code, and a phone could only be added at a terminal. Now the installer opens
+  the page, signed in, and the Devices page adds a phone or another computer (D135).
+acceptance_criteria:
+- "The installer opens the setup in the browser; --terminal keeps the terminal wizard; without a desktop the address and a code are printed (setup-browser.test.ts, install.test.ts)."
+- "Nothing but the installer's --open opens a browser, and never under test (setup-browser.test.ts)."
+- "Add a device shows the address, its QR code and a one-time code for the receptionists this browser reaches (device-route.test.ts, add-device.test.tsx)."
+- "A session on another device, a proxied request, the operator token and another site get no code (device-route.test.ts)."
+- "With no address another device can open, no code is made and the page says where to set one up (device-route.test.ts, add-device.test.tsx)."

@@ -1,0 +1,163 @@
+id: f2-slug-paths
+epic: cardea-s0-foundation
+title: Parse slugs and join them to receptionist paths only through one contained function
+status: done
+ticket: PANT-2206
+proof:
+- apps/receptionist/test/store/slug.test.ts
+complexity: small
+methodology: bdd
+depends_on: []
+wave: W3
+action_id: F2-01
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/store/slug.ts
+  change: create
+- file: apps/receptionist/test/store/slug.test.ts
+  change: create
+description: |
+  Objective: a slug becomes a filesystem path only through one function that validates the slug, joins it under `<home>/receptionists/` and refuses symlinks and escapes.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+
+  IN SCOPE
+  - `apps/receptionist/src/store/slug.ts` exporting `Slug`, `parseSlug`, the reserved-name list and `containedReceptionistDir` (the one contained-join function).
+  - `apps/receptionist/test/store/slug.test.ts`.
+
+  OUT OF SCOPE (do not build): the registry, the store, `init`, adoption of orphan directories (f2-init-recovery), any route parameter check (moved to the next epic's first slug route).
+
+  INTERFACES (copied in full)
+  ```ts
+  type Slug = string & { __brand: "Slug" };                         // [a-z0-9-]{1,32}, no leading hyphen, not reserved
+  parseSlug(input: string): { ok: true; slug: Slug } | { ok: false; reason: string }
+  ```
+  Contained join (added here, named by this story): `containedReceptionistDir(home: HomePath, slug: Slug, opts?: { mustExist?: boolean }): { ok: true; dir: string } | { ok: false; reason: string }`. It builds `<home>/receptionists/<slug>`, then requires that `<home>/receptionists` is a real directory (an `lstat` that is a symlink fails, naming the path), that `receptionists/<slug>` (when it exists) is not a symlink, and that the realpath of the result sits under the realpath of `<home>/receptionists/`. Creation uses an exclusive `mkdir` (`recursive: false`, failing if the directory exists) done by the caller through a helper `makeReceptionistDirExclusive(dir)` exported here. Reserved names include `_install`, `.`, `..`, `tmp`, `instance`, `adapters`, `default`, `admin`, `system`, `all`, `null`, `undefined` and any name starting with `.tmp-`. The error reason names the offending input and the fix; it never echoes NUL bytes raw.
+
+  Rules that bind later stories: every slug entry point (the CLI, the F6 answers file, a registry read, the `.tmp-*` path and the adoption path) calls `parseSlug` and then this contained join. A slug that is not in the registry is never turned into a path.
+  Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.6 — Given slug inputs `../x`, `a/b`, `..`, uppercase, unicode, NUL, a symlink and a reserved name,
+  When they enter through the CLI or a registry read, Then each is rejected and no path is built; a slug
+  not in the registry is never turned into a path. Test: `apps/receptionist/test/store/slug.test.ts` >
+  "attack inputs are rejected" (parameterised).'
+- 'B2.6b — Given a `receptionists` directory or a `receptionists/<slug>` entry that is a symlink, When
+  `init`, `receptionist add` or a registry read opens it, Then it fails naming the path; given a slug
+  that parses but whose joined realpath leaves `<home>/receptionists/`, Then it fails; given the entry
+  points listed above, Then each calls the same contained-join function. Tests: `slug.test.ts` > "symlinked
+  receptionists directory is refused"; "joined realpath must stay under receptionists"; "every entry point
+  uses the contained join" (a source scan test over `apps/receptionist/src` asserting that nothing outside
+  `store/slug.ts` joins the `receptionists` directory name with a variable; later stories keep it green).'
+- '`parseSlug` accepts `studio`, `personal-2` and a 32-character slug and rejects 33 characters, an empty
+  string and a leading hyphen.'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.2. Security review per the plan audit: slug to path is the contained join,
+  symlinks are refused, directory creation is exclusive, and the test attack list covers traversal, separators,
+  case, unicode, NUL, symlinks and reserved names.'
+metric:
+  applies: false
+  justification: Pure validation function with pass or fail attack tests; no quantity to measure.
+steps:
+- id: s1
+  description: 'Write the failing slug.test.ts: the attack table (B2.6), symlink and escape cases built
+    with real symlinks in a temp home (B2.6b), the exclusive mkdir case, and the source-scan entry-point
+    test.'
+  agent: tester
+- id: s2
+  description: 'Implement slug.ts: parseSlug, the reserved list, containedReceptionistDir and makeReceptionistDirExclusive.'
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add a short developer note in the README that slugs become paths only through store/slug.ts.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/store/slug.ts
+  - apps/receptionist/test/store/slug.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - node:fs (realpath, lstat, mkdir)
+design_decisions:
+- decision: The contained join and the exclusive mkdir helper live in slug.ts with parseSlug.
+  rationale: One file is the only place a slug becomes a path, which the entry-point test can assert (security
+    plan audit, concern receptionist-scoping).
+- decision: The reserved-name list is fixed here and includes _install and names starting with .tmp-.
+  rationale: _install is the install-level secret scope (F4) and must never collide with a slug; .tmp-
+    is the create-then-rename work directory.
+- decision: HomePath is a branded string type declared in apps/receptionist/src/home/resolve.ts by f2-home-token;
+    this story imports only its type and, until that lands, declares a local structural alias.
+  rationale: Part 10 lets slug-paths and home-token run in parallel; the alias avoids a dependency edge
+    that Part 10 does not have.
+risks:
+- severity: high
+  description: A slug reaches the filesystem through a second code path.
+  mitigation: Source-scan test that fails when any other module joins the receptionists directory with
+    a variable; the F2 security:plan-audit scope covers this story.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 interfaces and B2.6, B2.6b; Part 3 security review table (slug to
+    path)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer note; the error messages name the fix.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: true
+  note: A slug becomes a path only through a registry row and the contained join, so one receptionist's
+    directory is never reachable from another's name.
+- concern: easy-standalone-setup
+  applies: false
+  note: The story adds no required setting, secret, account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

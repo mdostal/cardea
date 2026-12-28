@@ -1,0 +1,178 @@
+id: f3-token-cmds
+epic: cardea-s0-foundation
+title: 'Operator token commands: show with header file and rotate'
+status: done
+ticket: PANT-2214
+proof:
+- apps/receptionist/test/cli/token.test.ts
+- apps/receptionist/test/http/auth.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+complexity: small
+methodology: bdd
+depends_on: []
+wave: W4
+action_id: F3A-02
+description: |
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+
+  WHAT. Add `cardea token show [--header-file <path>]` and `cardea token rotate`. `token.rotate` is an operation in the operations registry (`src/operations/ops/token.ts`);
+  the command module `src/cli/commands/token.ts` stays a thin wrapper (B2.18). `token show` is not an operation: F6b's parity exclusion list will name it with the reason
+  "prints the operator token; never exposed over a control surface". WHY. R0.3 and R0.5: an operator needs the token without it appearing in a process listing or a terminal
+  log, and needs to rotate it without restarting the service.
+
+  IN SCOPE. `src/home/token.ts` (`rotateToken`, `writeHeaderFile`), `src/operations/ops/token.ts`, `src/cli/commands/token.ts`, the `token_rotated` kind in `src/log/audit.ts`,
+  registration of the `token.rotate` operation in the registry list that F2 created, registration of the command in `src/cli/main.ts`, tests. OUT OF SCOPE. The auth hook and the
+  token reader (f3-listeners-auth), starting the service, any read-only or `mcp` token record (F6b; B6b.27 reuses the same token-store function).
+
+  INTERFACES AND BEHAVIOUR (from the outline).
+  - `cardea token show [--header-file <path>]`. With stdout that is not a terminal and no `--header-file`, it refuses. On a terminal it asks for a typed confirmation before it prints the token.
+    With `--header-file`, it refuses a symlink, a path inside a git work tree, and an existing file it did not create; otherwise it writes the file at mode 0600 holding one line
+    `Authorization: Bearer <token>`. Callers pass the file to curl as `-H @file`.
+  - `cardea token rotate` writes a new 256-bit token to the install `secrets.env` atomically (write to a temporary file in the same directory, rename, mode 0600) and writes a
+    `token_rotated` audit row. The old token stops working on the next request of a running service without a restart, because the token file is read per request or whenever its
+    modification time changes and never cached for the life of the process. The same token-store function serves every token record, so records added in F6b follow the same rule.
+  - `token.rotate` input schema (this story's choice): `{ confirm: z.string() }` where the accepted value is the sentence `rotate the operator token`; output `{ rotated: true, tokenId: string }` and never the token.
+    Scope: `admin`. The CLI asks for the typed sentence unless `--confirm "rotate the operator token"` is given. No option name matches `token|secret|key|pass|credential` unless it ends in `-file` (B2.12).
+acceptance_criteria:
+- 'B3.11 — Given `token rotate`, When it runs, Then the old token stops working and an audit row is written;
+  given `token show --header-file`, Then the file is 0600 and holds an `Authorization` header. Tests:
+  `test/cli/token.test.ts` > "rotate invalidates the old token"; "header file is 0600".'
+- 'B3.16 — Given `token show` with stdout that is not a terminal and no `--header-file`, Then it refuses;
+  given a terminal, Then it asks for a typed confirmation before it prints; given `--header-file`, Then
+  it refuses a symlink, a path inside a git work tree and an existing file it did not create, and otherwise
+  writes the file at 0600. Tests: `test/cli/token.test.ts` > "refuses stdout when not a terminal"; "asks
+  for typed confirmation"; "header file refuses symlink, git tree and foreign file".'
+- 'B3.22 — Given a running service and `token rotate`, Then the token file is read per request or whenever
+  its modification time changes, the new token is accepted and the old one is refused on the next request
+  without a restart, and the same token-store function serves every token record. Tests: `test/http/auth.test.ts`
+  > "rotate takes effect on a running service without restart"; `test/cli/token.test.ts` > "rotate while
+  running: old token refused, new accepted".'
+- The thin-wrapper test (B2.18, `test/operations/thin-wrappers.test.ts`) and the no-secret-flags test
+  (B2.12) still pass with the new command.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3 (token), R0.5 (token file modes).'
+- 'Security review per the plan audit: the token is never written to stdout when it is not a terminal,
+  never to a path inside a git work tree or through a symlink, never logged, and the rotation takes effect
+  on a running service.'
+metric:
+  applies: false
+  justification: Small command pair whose correctness is pass/fail; no measurable quantity beyond the
+    test results.
+steps:
+- id: s1
+  description: Write failing tests first for B3.11, B3.16 and B3.22, including a pty-free terminal simulation
+    by injecting `isTTY` and a prompt function, and a running Fastify test server for the rotate case.
+  agent: tester
+- id: s2
+  description: Implement `rotateToken` and `writeHeaderFile` in `home/token.ts` (atomic write, 0600, symlink
+    and git-tree refusal, foreign-file refusal), the `token_rotated` audit kind, and the `token.rotate`
+    operation with its confirm field.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add the thin command module `cli/commands/token.ts` (`show`, `rotate`), register the operation
+    and the command, and confirm B2.18 and B2.12 stay green.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Document `token show --header-file` and `token rotate` in the notes handed to f3-start-status
+    for the README, with the curl `-H @file` form.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and record the tail of the output.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that the token never reaches stdout off a terminal, a log, an audit row or an operation
+    output.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/home/token.ts
+  - apps/receptionist/src/operations/ops/token.ts
+  - apps/receptionist/src/cli/commands/token.ts
+  - apps/receptionist/src/cli/main.ts
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/test/cli/token.test.ts
+  - apps/receptionist/test/http/auth.test.ts
+  tech_stack:
+  - typescript
+  - commander
+  - zod
+  - vitest
+design_decisions:
+- decision: The `token.rotate` confirmation sentence is `rotate the operator token`, passed in a `confirm`
+    field.
+  rationale: The outline says rotation needs confirmation; the operation-parity concern requires a confirm
+    field that names the change. Bound by D27.
+- decision: Command and operation registration edits go in this story, so f3-doctor and f3-start-status
+    add theirs after it.
+  rationale: The three F3a command stories all edit the CLI entry and the operations list; no story here
+    is parallel for that reason.
+- decision: The new token is written to `secrets.env` with create-then-rename.
+  rationale: A crash mid-write must not leave a partial token file; matches the init pattern in F2 (D9).
+risks:
+- severity: high
+  description: The token leaks through stdout redirected to a file, a terminal log or a header file in
+    a repository.
+  mitigation: 'B3.16 refusals: not a terminal, symlink, git tree, foreign file, 0600 only.'
+- severity: med
+  description: A cached token keeps working after rotation.
+  mitigation: B3.22 test against a running server; the reader re-reads on mtime change.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F3a: B3.11, B3.16, B3.22; B2.18 thin wrappers'
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README token section text is prepared here and committed by f3-start-status.
+- concern: trust-boundary
+  applies: true
+  note: The operator token is the only credential on the operator listener; it never reaches a log, an
+    operation output or a non-terminal stdout.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Tests use synthetic tokens generated at test time; no real token in a fixture.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: true
+  note: The token is an install-level record, not a receptionist record; no receptionist data is read.
+- concern: easy-standalone-setup
+  applies: true
+  note: '`token show --header-file` is the documented, process-listing-safe path; a refusal names the
+    fix.'
+- concern: pr-and-release-process
+  applies: true
+  note: Tests run in `npm run verify` and the Pantheon gate.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: false
+  note: Does not touch packages/conversation and adds no adapter contract.
+- concern: operation-parity
+  applies: true
+  note: '`token.rotate` is a registered operation with a confirm field and an audit row; `token show`
+    goes on the F6b exclusion list with a reason; the command is a thin wrapper.'
+- concern: reuse-before-build
+  applies: false
+  note: Introduces no new capability, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.

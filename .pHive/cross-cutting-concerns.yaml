@@ -1,0 +1,257 @@
+# Cross-cutting concerns for Cardea.
+# No Hive template matches a TypeScript service stack, so this starts from the
+# 'documentation' default. The concerns after it come from the hard lines in
+# CLAUDE.md and KICKOFF.md and from decisions D8-D11. Edit freely: kickoff never
+# overwrites existing entries.
+concerns:
+  - id: documentation
+    name: Documentation Updates
+    description: >
+      When a story changes user-facing behavior, workflow steps, or configuration,
+      corresponding documentation must be updated.
+    applies_when: >
+      Story modifies workflows, schemas, directory structure, configuration files,
+      or adds/removes/renames reference documents
+    planning_prompt: >
+      Which documentation files reference the behavior this story changes?
+      List each doc and what section needs updating.
+    implementation_checklist:
+      - "All docs referencing changed behavior identified"
+      - "Affected sections updated to reflect new behavior"
+      - "No stale references to old behavior remain"
+
+  - id: trust-boundary
+    name: Untrusted input never becomes instructions
+    description: >
+      Visitor text and scraped pages are data. The visitor-facing LLM turn has zero tools and
+      zero access to Rolodex, Mnemosyne, Gmail, calendars or Portunus; it only emits structured
+      intake fields. OSINT synthesis is a data-only pass with strict JSON output, checked against
+      deterministic signals.
+    applies_when: >
+      Story touches intake, chat or voice turns, prompt construction, OSINT fetching or synthesis,
+      classification, or anything that passes guest or scraped text to an LLM
+    planning_prompt: >
+      Which untrusted text does this story handle, and which model call reads it? What tools and
+      internal data can that call reach? How is its output validated before policy uses it?
+    implementation_checklist:
+      - "The LLM call that reads untrusted text has no tool access and no internal records in context"
+      - "Its output is parsed against a strict schema; anything else is rejected"
+      - "A test feeds a prompt-injection string and asserts no verdict change and no data leak"
+      - "OSINT fetches go through the SSRF-safe fetcher (private, loopback, link-local, tailnet and metadata ranges blocked; redirect, size and time caps)"
+
+  - id: guest-leak-prevention
+    name: Internal intelligence never reaches a guest
+    description: >
+      Dossiers, vetting scores, red flags, Rolodex matches, Mnemosyne memories and private
+      calendar titles or availability must never appear in guest chat replies, guest emails or
+      shared invites. Guest text is rendered only from allowlisted response templates. Internal
+      briefings go only to the host-only companion calendar or the operator's inbox.
+    applies_when: >
+      Story produces any guest-facing output (chat reply, email, invite, HTTP response on
+      /public/*) or writes to any calendar
+    planning_prompt: >
+      Which fields can reach the guest through this change? Which template renders them? Could
+      the response reveal that an email exists in Rolodex before the sender is verified?
+    implementation_checklist:
+      - "Guest output is rendered from an allowlisted template with an explicit field list"
+      - "No dossier, red-flag, confidence or Rolodex field is passed to a guest template"
+      - "Known and unknown emails get the same public response until OTP / signed token verification"
+      - "Calendar writes with internal content target the companion calendar only, with zero guests"
+      - "A test asserts the guest payload contains no internal fields"
+
+  - id: identity-isolation
+    name: Inbox and identity isolation
+    description: >
+      Public intake and unvetted bookings use only the brand's outreach identity and public
+      calendar. The protected client-only identity and calendar are never referenced until policy
+      or a human promotes the contact.
+    applies_when: >
+      Story sends email, creates or mirrors calendar events, sets reply-to or organizer fields,
+      or adds brand / calendar configuration
+    planning_prompt: >
+      Which sender, reply-to, organizer and calendar ids does this flow use? Can a protected
+      identity appear in any header, invite or response of an unvetted flow?
+    implementation_checklist:
+      - "Unvetted flows read only outreach_sender / public_calendar_id"
+      - "Protected identity is never a guest-visible attendee, organizer or reply-to"
+      - "A test asserts outbound headers and invite payloads for an unvetted request"
+
+  - id: generic-core
+    name: No personal data in the repo
+    description: >
+      Core code, configs, fixtures and examples stay generic and OSS-ready. Personal email
+      addresses, real names, client domains, calendar URLs, host paths and secrets live in
+      per-operator runtime config and Portunus.
+    applies_when: Every story that adds code, config, fixtures, docs or test data
+    planning_prompt: >
+      What example data does this story need, and is all of it synthetic (example.com style)?
+      Which values must come from runtime config or Portunus?
+    implementation_checklist:
+      - "Fixtures and examples use placeholder names and example domains"
+      - "No secret, token, real address or host path in the diff"
+      - ".env.example lists new settings without values"
+
+  - id: conservative-automation
+    name: Hold by default, degrade to hold
+    description: >
+      Auto-decline and auto-approve for unknown senders are off until enabled per brand and rule
+      (D3: shadow, then hold, then per-rule active). A timeout or outage in OSINT, Heimdall or a
+      provider falls back to HOLD_FOR_REVIEW with a polite confirmation and an operator alert.
+    applies_when: >
+      Story adds or changes a policy rule, a verdict path, an automated guest reply, or a call to
+      an external dependency in the pipeline
+    planning_prompt: >
+      What does this path do in shadow, hold and active mode? What happens when each dependency
+      it calls times out or errors?
+    implementation_checklist:
+      - "Behavior is defined and tested for each rollout mode"
+      - "Every dependency failure has a tested fallback to HOLD_FOR_REVIEW"
+      - "The state transition, rule fired and model lane are written to audit_log"
+
+  - id: receptionist-scoping
+    name: Receptionists are separate
+    description: >
+      One install runs several receptionists (D10). Every record, and every node and edge of a
+      knowledge graph, belongs to exactly one receptionist. A receptionist never reads or writes
+      another's policy, identities, sessions, dossiers or knowledge. Customer accounts, billing
+      and usage metering are not in this repository (D8).
+    applies_when: >
+      Story adds a table, a query, an API route, a background job, a cache, a knowledge read or
+      write, or any setup / configuration path
+    planning_prompt: >
+      How is this data or action scoped to a receptionist? Can one receptionist read or affect
+      another's records or knowledge? What does a job or a webhook use to find its receptionist?
+    implementation_checklist:
+      - "New tables and queries carry receptionist_id"
+      - "Routes and jobs resolve one receptionist before reading or writing"
+      - "A test asserts no cross-receptionist read or write, including by id"
+      - "No account, billing or metering concept is introduced"
+
+  - id: easy-standalone-setup
+    name: Someone can pull it down and stand one up
+    description: >
+      The first receptionist must be easy to stand up from a fresh clone with no Pantheon
+      services (D9), and adding another later must not disturb the first.
+    applies_when: >
+      Story adds a required setting, secret, external account, migration, command or setup step
+    planning_prompt: >
+      What does a new user have to do because of this story? Is it in the first-run path and the
+      README? Does it work with nothing but the documented prerequisites?
+    implementation_checklist:
+      - "First-run path and README updated; .env.example lists new settings without values"
+      - "Works from a fresh clone with no Pantheon services reachable"
+      - "A clear error names any missing setting"
+
+  - id: pr-and-release-process
+    name: PR to dev, tested locally, gated by Pantheon, merged by the review closer
+    description: >
+      Feature branch to dev by pull request; dev to main per epic with the full suite, then a
+      full release (D11). No GitHub Actions and no CI (D44). The developer runs scripts/verify
+      before the PR and records it; the Pantheon gate re-runs it on merge and the build lane writes
+      a gate summary into the PR body; the review closer merges with a merge commit only on an
+      approved reviewer verdict and a passing, current summary; the operator never merges (D43).
+      Every PR body names its PANT-<n> ticket. No direct commits to dev or main.
+    applies_when: Every story
+    planning_prompt: >
+      Which checks prove this story locally before the PR, and are they all in scripts/verify so the Pantheon gate runs the same checks?
+    implementation_checklist:
+      - "The full local verify script passes before the PR is opened"
+      - "PR targets dev; the PR body names the ticket and carries the verify result and a current gate summary"
+      - "New checks are added to scripts/verify, the one gate; no workflow file is added"
+
+  - id: standalone-and-pantheon-modes
+    name: Standalone first, Pantheon later behind connectors
+    description: >
+      Secrets, contacts and knowledge, LLM, voice, approvals and notifications each sit behind a
+      connector interface. The standalone implementation (env and files, local SQLite, provider
+      APIs, OAuth) is the one that ships and is tested first (D9). A Pantheon implementation is a
+      later, separate piece of work and must not be needed for anything to run.
+    applies_when: Story calls a sibling god or an external provider
+    planning_prompt: >
+      Which connector interface does this go through? What does the standalone implementation do,
+      and is it in scope for this story or explicitly deferred?
+    implementation_checklist:
+      - "The standalone implementation is real and tested"
+      - "No Pantheon service, client or setting is required or imported outside a connector"
+      - "Secrets never enter LLM context in either mode"
+
+  - id: engine-boundary
+    name: The conversation engine stays reusable
+    description: >
+      The conversation engine (back-and-forth conversation, memory interface, adapter mechanism,
+      model adapter contracts) is its own package so other products can plug it in (D22). It
+      knows nothing about receptionists, screening, forwarding, booking, HTTP, the CLI or SQLite.
+    applies_when: >
+      Story touches packages/conversation, adds an adapter contract or capability, or adds
+      behaviour that could live in either the engine or the receptionist application
+    planning_prompt: >
+      Does this belong in the engine or in the receptionist application? Would a product with no
+      receptionist need it? Does it make the engine import anything from the application?
+    implementation_checklist:
+      - "The engine imports nothing from the application, HTTP, CLI or node:sqlite (boundary test passes)"
+      - "Receptionist-specific rules live in the application, on top of the engine"
+      - "New capabilities are added as an id, a contract and adapters, with wizard steps and a doctor check"
+
+
+  - id: operation-parity
+    name: Every command is an operation on every control surface
+    description: >
+      Each CLI command is a thin wrapper over an operation in the one operations registry
+      (name, description, input and output schemas, scopes, optional confirmation, handler),
+      and the operator API and the MCP server are generated from the same registry (D27).
+      A command with its own logic, or an operation missing from a surface without an entry
+      and a reason on the exclusion list, is a defect. The public listener never imports or
+      mounts operations.
+    applies_when: >
+      Story adds, changes or removes a CLI command, a setting, an adapter step or anything an
+      operator can do
+    planning_prompt: >
+      Which operation does this add or change? Which scopes does it need, does it need a
+      confirmation naming the change, and does its output ever hold a secret or guest text?
+      Is it on the CLI, the API and MCP, or on the exclusion list with a reason?
+    implementation_checklist:
+      - "The command is a thin wrapper over a registered operation and holds no logic"
+      - "The operation declares scopes; a mutating operation needs write or admin"
+      - "Confirmation is a confirm field that names the change, and may_respond cannot be raised by a script"
+      - "No output schema holds a secret value; guest-derived text is returned only as data"
+      - "The mutating call writes an audit row with its surface (cli, api or mcp)"
+      - "The parity test passes, or the exclusion list gains an entry with a reason in the same PR"
+
+  - id: reuse-before-build
+    name: Wrap what exists before building it
+    description: >
+      Before building a capability, check whether an existing open-source or hosted building
+      block does it and wrap that behind an adapter (D29, D33). Cardea builds the glue, policy
+      and safety rules, not real-time voice loops, model abstraction, meeting bots or chat
+      platform clients. Choices and rejections are recorded in the reuse brief.
+    applies_when: >
+      Story introduces a new capability, adapter, protocol client or dependency, or reimplements
+      something a maintained library already does
+    planning_prompt: >
+      Which existing framework, SDK or service covers this? What is its licence, maintenance
+      state and footprint? What stays Cardea's own, and which adapter wraps the rest?
+    implementation_checklist:
+      - "The reuse brief was read and the choice matches it, or the brief is updated in the same PR"
+      - "The reused piece sits behind an adapter or one wrapper file so it can be swapped"
+      - "Licence is compatible with MIT; versions, stars and prices quoted are dated and marked unverified"
+      - "Dependencies are added to the application, never to the engine package (zod peer only)"
+
+  - id: conversation-safety
+    name: Conversation safety is layered and tested (D38)
+    description: >
+      The receptionist takes no overrides from the other party, gives up nothing beyond its own
+      receptionist's memory and knowledge, and cannot be driven into loops or stalls. Three layers:
+      fixed rules stated up front that the other party cannot change; hard limits in code outside
+      the model (memory scope, tool access, turn, time, repeat and output budgets); a monitor that
+      can end, hand off or restart a live conversation.
+    applies_when: >
+      Story touches the conversation engine, a voice runtime or model adapter, prompts, limits,
+      the monitor, or anything a live other party can influence
+    planning_prompt: >
+      Which of the three layers does this story touch? What can the other party say to change a
+      rule, reach data or cause repetition, and which limit or monitor verdict stops it?
+    implementation_checklist:
+      - "Fixed rules are stated up front and no turn content can change them"
+      - "Limits (memory scope, tool access, budgets) are enforced in code, not by the prompt"
+      - "The monitor can end, hand off or restart and its verdict is audited"
+      - "Override, loop-bait and extraction tests run against every voice runtime and model combination touched"

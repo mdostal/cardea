@@ -1,0 +1,91 @@
+id: s29-put-through
+epic: cardea-s29-screeners-live
+title: "A put-through counts only when somebody took it, and the operator chooses where it rings"
+status: done
+proof:
+- apps/receptionist/test/adapters/phone-plivo/put-through.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts
+- apps/receptionist/test/live/put-through-ring.test.ts
+- apps/receptionist/test/handover/handover-fallback.test.ts
+- apps/receptionist/test/settings/handover-ring.test.ts
+ticket: PANT-3653
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  On Plivo a dial that ends as completed counts as taken, though voicemail may have answered. And once a browser takes notifications, a put-through rings that browser and never the phone. Ask the carrier for the dial's events, count a call as taken only when the key was accepted, take a message in every unclear case, and give the operator one setting for where a caller is put through.
+acceptance_criteria:
+- "Given a put-through on Plivo that voicemail answered, when the dial ends, then the caller is told and asked for a message, and the call is recorded as not put through."
+- "Given the operator presses 1, then the call is joined and recorded as put through."
+- "Given the carrier's events are missing or in an order that is not known, then the call counts as not taken."
+- "Given the setting says my phone, when a browser takes notifications, then the phone rings; with this app and then my phone, the browser is asked for 20 seconds and then the phone rings."
+- "Given the live probe has run, then what Plivo sent in each of the five cases is written down in docs/live-checks.yaml without any number."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+    purpose: "the dial, and reached decided from DialStatus alone"
+  - path: apps/receptionist/src/takeover/host-wrapper.ts
+    purpose: "a subscribed browser turns a put-through into a device handover"
+  - path: apps/receptionist/src/settings/schema.ts
+    purpose: "push.handover and its 20 seconds"
+  - path: docs/live-checks.yaml
+    purpose: "plivo-callbacks is not_run"
+files_to_modify:
+- file: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+  change: "the dial, and reached decided from DialStatus alone"
+- file: apps/receptionist/src/takeover/host-wrapper.ts
+  change: "a subscribed browser turns a put-through into a device handover"
+- file: apps/receptionist/src/settings/schema.ts
+  change: "push.handover and its 20 seconds"
+- file: docs/live-checks.yaml
+  change: "plivo-callbacks is not_run"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+  snippet: |
+    const reached =
+      params.get(dialect ? 'DialCallStatus' : 'DialStatus') === 'completed' && (!dialect || current.accepted)
+        ? 'yes' : 'no';
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-put-through with."
+risks:
+- severity: high
+  description: "Plivo does not document what connected means."
+  mitigation: "Unclear counts as not taken; the probe on the real line decides the rest."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

@@ -1,0 +1,122 @@
+{
+ "id": "p26",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 4803,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a box to type my business name, Example Seaside Inn, right away since this step is called 'Your company'."
+    },
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I skimmed past the voice and demo choices because I just want to type in our web address and get this done quickly."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type in Example Seaside Inn right away, but it loaded a bicycle repair shop demo instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was confused by all the bicycle facts checked off when I need this for a hotel."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I noticed the example text says Ada with Cogwheel Cycle Repair instead of Example Seaside Inn. I almost tried to edit it right here before realizing it was just a preview."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the choice between 'Next: talk to Ada' and 'Or talk it all through with Cardea'. I just want to click next to keep filling out forms on my screen."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the options to 'Make Ada and talk' versus 'talk it all through with Cardea'. I wasn't sure if Cardea and Ada were two different things or which button I was supposed to click to just test it out."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "The facts listed on this page are completely wrong for my hotel. They talk about bicycle repair, puncture repair, and e-bikes instead of Example Seaside Inn."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the Approve button under the wrong bicycle facts, because I do not want the receptionist telling callers about cycle repairs."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

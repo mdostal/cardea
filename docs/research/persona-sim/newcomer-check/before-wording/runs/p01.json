@@ -1,0 +1,62 @@
+{
+ "id": "p01",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1795,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the service to ask for my phone number or business name first instead of asking about my computer type."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected to enter my business phone number to start setting up a call answering service, not download technical software."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what Ubuntu or a terminal is. Having to go to a store to get another system just to paste lines of text is too complicated for me."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions say to pick a computer that stays on, but my laptop is closed at night."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

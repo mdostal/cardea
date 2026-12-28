@@ -1,0 +1,59 @@
+// Plain words for where a conversation ran and how it ended (PANT-3419). Ids such as `channel.local`, runtime and
+// model ids and the rules hash stay out of the headline; screens put them in a closed "Technical details" part.
+// Everything here is built from trusted codes only; caller text never passes through it.
+import type { CallOutcome, CallSummary } from '../api/operations';
+import { knownChannel, targetLabel, words } from '../live/text';
+
+/** Where the conversation ran: "Phone call", "Test talk", "Meeting", "Email". */
+export function channelName(call: Pick<CallSummary, 'channel_id' | 'path'>): string {
+  const known = knownChannel(call.channel_id);
+  if (known && call.path !== 'meeting') return known;
+  switch (call.path) {
+    case 'phone':
+      return 'Phone call';
+    case 'meeting':
+      return 'Meeting';
+    case 'browser_voice':
+    case 'terminal':
+      return 'Test talk';
+    default:
+      break;
+  }
+  if (/phone|carrier|telnyx|twilio|plivo|sip/i.test(call.channel_id)) return 'Phone call';
+  return 'Conversation';
+}
+
+/** How it ended, in a word or two: "Finished", "Put through", "Message taken", "Ended: caller hung up". */
+export function outcomeWords(outcome: CallOutcome): string {
+  switch (outcome.kind) {
+    case 'forwarded':
+      if (outcome.reached === 'no') return `Put through to ${targetLabel(outcome.targetId)}, not reached`;
+      return `Put through to ${targetLabel(outcome.targetId)}`;
+    case 'message_taken':
+      return 'Message taken';
+    default:
+      if (!outcome.why || outcome.why === 'completed') return 'Finished';
+      return `Ended: ${words(outcome.why)}`;
+  }
+}
+
+/** A missed call's kind in words (PANT-3654); empty for a call that is not missed. */
+export function missedWords(missed: CallSummary['missed']): string {
+  switch (missed) {
+    case 'forward_failed':
+      return 'Missed: put through, nobody answered';
+    case 'silent':
+      return 'Missed: hung up before a word';
+    case 'busy':
+      return 'Missed: line busy';
+    case 'unseen':
+      return 'Missed: Cardea could not be reached';
+    default:
+      return '';
+  }
+}
+
+/** The recording state in words. */
+export function recordingWords(state: CallSummary['recording_state']): string {
+  return { on: 'Recorded', off: 'Not recorded', stopped: 'Recording stopped part way' }[state] ?? 'Not known';
+}

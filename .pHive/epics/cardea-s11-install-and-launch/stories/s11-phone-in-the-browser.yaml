@@ -1,0 +1,19 @@
+id: s11-phone-in-the-browser
+epic: cardea-s11-install-and-launch
+title: "Get a phone number in the browser, without a terminal"
+status: done
+ticket: PANT-3453
+proof:
+- apps/receptionist/test/control/ui/phone-route.test.ts
+- apps/operator-ui/test/screens/phone-line.test.tsx
+description: |
+  The browser setup stopped at the phone: the number was chosen and bought at a terminal, and the phone
+  company, its calls and the voice were three settings pages. Settings, Phone line does all of it in order
+  for a signed-in person (D116): the company and its keys, a number the account has or one on offer with its
+  monthly price, a purchase confirmed on its own, and a restart so calls arrive. The operator token, API
+  tokens, MCP and the setup chat have no form of it.
+acceptance_criteria:
+- "A signed-in person connects the company, buys exactly one number and, after a restart, the number's calls point at this install (phone-route.test.ts)."
+- "Nothing is bought by looking or choosing, for a number this session was not shown, or twice; a second number is refused (phone-route.test.ts, phone-line.test.tsx)."
+- "The operator token, another origin and a session for another receptionist are refused; only a session for the whole install restarts it, and only the machine's own service restarts itself (phone-route.test.ts)."
+- "A wrong key changes nothing, says so in plain words, and no answer or log line holds a key (phone-route.test.ts, phone-line.test.tsx)."

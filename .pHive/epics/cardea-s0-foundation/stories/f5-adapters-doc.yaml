@@ -1,0 +1,127 @@
+id: f5-adapters-doc
+epic: cardea-s0-foundation
+title: Complete docs/adapters.md for settings, the memory contract, the swap rule, public_base_url and
+  the guarded reader
+status: done
+ticket: PANT-2232
+proof:
+- test/scripts/docs-check-adapters.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- f5-swap-proof
+- f5-safety-settings
+wave: W7
+action_id: F5-06
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add per-receptionist settings\
+  \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
+  \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
+  \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
+  \ own file; a swap between two memory adapters on a running service is proven; an install-level public_base_url\
+  \ setting exists; an F2 home is upgraded in place. Conventions: `cardea` means `npm run cardea --`;\
+  \ the CLI entry is apps/receptionist/dist/cli/main.js built from apps/receptionist/src/cli/main.ts;\
+  \ engine paths are under packages/conversation/ and application paths under apps/receptionist/ (all\
+  \ proposals until the slice creates them); tests are vitest with no network, CARDEA_TEST=1, and TMPDIR\
+  \ and CARDEA_HOME set to a scratch directory outside the repository. Every behaviour is written as a\
+  \ failing vitest it() first, named to mirror its Given/When/Then, inside a describe named for the requirement,\
+  \ for example describe(\"R0.15 settings\", ...). \nThis story completes docs/adapters.md for phase F5\
+  \ and updates README.md, and extends docs-check so a missing section fails.\nIn scope: docs/adapters.md\
+  \ (sections: settings, the memory contract, the swap rule, the install-level public_base_url, the guarded\
+  \ reader; the already present no-tools invariant section stays; the protected safety and recording blocks;\
+  \ the rule that memory is keyed on contact and receptionist, never a channel session, D32); README.md\
+  \ (settings commands); the docs-check expectations list in the docs-check script.\nOut of scope: code\
+  \ changes; the worked wizard example (F6, f6-readme-readthrough).\nThe swap rule to document: a change\
+  \ of adapter names that the old adapter's data stays at rest where it is and is not read, and the new\
+  \ adapter receives all writes from now on; --yes records confirmed_via: yes-flag in the audit row.\n"
+acceptance_criteria:
+- 'B5.21 — Given docs/adapters.md, when docs-check runs, then it finds the sections on settings, the memory
+  contract, the swap rule, the install-level public_base_url and the guarded reader. Test: docs-check
+  > "adapters.md is complete" (fails when a section heading is removed).'
+- The document states that memory is keyed on contact and receptionist and never on a channel session
+  id, and that private records need carrier_attested assurance.
+- No personal data, host path or real domain appears in the added text.
+- 'Requirements covered: R0.13.'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
+metric:
+  applies: false
+  justification: Pure documentation story; the docs-check pass is the acceptance gate and there is no
+    measurable quantity to move.
+steps:
+- id: s1
+  description: Add the docs-check expectation for the five sections so it fails first.
+  agent: tester
+- id: s2
+  description: Write the sections in docs/adapters.md and update README.md.
+  agent: technical-writer
+  depends_on:
+  - s1
+- id: s3
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s2
+context:
+  codebase: .
+  key_files:
+  - docs/adapters.md
+  - README.md
+  - scripts/docs-check
+  tech_stack:
+  - markdown
+  - node
+design_decisions:
+- decision: docs-check owns the required-section list so the documentation cannot silently lose a section.
+  rationale: Concern documentation; docs-check exists from F1b. D11.
+risks:
+- severity: low
+  description: The docs drift from the code after later phases.
+  mitigation: docs-check and the F7 reconciliation.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F5 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: This story is the documentation update for the phase.
+- concern: trust-boundary
+  applies: false
+  note: This story does not touch this concern.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story does not touch this concern.
+- concern: receptionist-scoping
+  applies: false
+  note: This story does not touch this concern.
+- concern: easy-standalone-setup
+  applies: true
+  note: README settings commands are in the first-run path.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: This story does not touch this concern.
+- concern: engine-boundary
+  applies: true
+  note: The document states which parts live in the engine and which in the application.
+- concern: operation-parity
+  applies: false
+  note: This story does not touch this concern.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

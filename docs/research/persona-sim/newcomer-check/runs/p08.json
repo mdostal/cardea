@@ -1,0 +1,78 @@
+{
+ "id": "p08",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2577,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected the setup to ask about integrating with my discovery meetings right away instead of asking about my computer type."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when it said Apple would show a malware warning. Having to go into System Settings to click Open Anyway feels a bit sketchy."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page says Cardea only answers while the computer is on and online. Since this is for my laptop, I wondered if it will miss meetings when my laptop is closed."
+    }
+   ]
+  },
+  {
+   "step": "install.mac-blocked",
+   "title": "macOS blocks the app",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.mac-blocked",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The computer popped up a warning saying Apple couldn't verify the installer for malware, and the only options are Done or Move to Trash."
+    },
+    {
+     "step": "install.mac-blocked",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the app to just open and start asking me setup questions for my meetings."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.mac-blocked",
+  "screens": [
+   "install.site",
+   "install.mac-blocked"
+  ]
+ },
+ "ended": "stopped at install.mac-blocked"
+}

@@ -1,0 +1,228 @@
+id: s1-contracts
+epic: cardea-s1-conversation-calls
+title: 'Contracts: LlmAdapter, Action and TurnDecision in the engine; channel, voice runtime, numbers, screening
+  and outcome types in the application'
+status: done
+ticket: PANT-2283
+proof:
+- packages/conversation/test/contracts/action-schema.test.ts
+- packages/conversation/test/contracts/decision-schema.test.ts
+- packages/conversation/test/contracts/llm-types.test.ts
+- packages/conversation/test/boundary.test.ts
+- apps/receptionist/test/contracts/contracts-compile.test.ts
+- apps/receptionist/test/contracts/contact-id.test.ts
+- packages/conversation/test/contracts/seam.test.ts
+complexity: small
+methodology: bdd
+depends_on: []
+needs_foundation:
+- f4-engine-types
+- f4-safety-types
+wave: S1-W0
+action_id: S1-01
+description: |
+  Track A, first story; every other S1 story compiles against it, so it is small on purpose and should merge within the first hours. STARTS NOW: needs only the F0 skeleton and `packages/conversation` on `dev`.
+
+  WHAT. Types, two Zod schemas and one pure function, no behaviour. WHY. The other fifteen stories run in parallel on three tracks; agreeing the signatures once removes the main source of rework.
+
+  FOUNDATION SEAM. The foundation types this story uses (`Turn`, `Reply`, `ReplyEvent`, `TurnHandler`, `ContactRef`, `ContentPart`, `ConversationLimits`, `GuardVerdict`, `GuardReasonCode`, `ConversationMonitor`, `OutputGuard`, `TrustedRules`, `RulesProvider`, `ModelInput`, `NoToolsMarker`, `Transport`) are specified in the foundation outline (Part 2, Phase F4 and F5) and are not on `dev` until `f4-engine-types` and `f4-safety-types` merge. Until then the single file `packages/conversation/src/seam/foundation-types.ts` (created by s1-contracts) holds structural copies, exactly as the outline spells them, with a header naming the two stories that retire it. When those stories are on `dev` the only change is to delete the seam file and re-point imports; nothing else in S1 changes.
+
+  IN SCOPE (engine, `packages/conversation/`).
+  - `src/seam/foundation-types.ts`: the structural copies named above, skipped entirely if `f4-engine-types` and `f4-safety-types` are already on `dev` (import the real modules instead).
+  - `src/llm.ts`: the model port. A refinement of the outline: `ModelInput` is `{ rules: TrustedRules; context: readonly ContentPart[] }` unchanged, and the assistant's own earlier replies travel beside it as `history` (an assistant reply is not caller data, a memory entry or a rule, so none of the four origins fits it).
+  ```ts
+  interface HistoryMessage { role: "party" | "assistant"; text: string }
+  interface LlmRequest<T> { input: ModelInput; history: readonly HistoryMessage[]; schema: ZodType<T>;
+    maxOutputTokens: number; timeoutMs: number; signal: AbortSignal; noTools: NoToolsMarker }
+  interface LlmResponse<T> { value: T; usage: { inputTokens: number; outputTokens: number };
+    finishReason: "stop" | "length" | "filtered"; model: string }
+  type LlmErrorKind = "timeout" | "rate_limit" | "auth" | "unavailable" | "invalid_output";
+  class LlmError extends Error { constructor(readonly kind: LlmErrorKind, readonly retryable: boolean, message: string) }
+  interface LlmAdapter { readonly id: string; generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> }
+  ```
+  - `src/loop/actions.ts`: `Action`, `TurnDecision` and their strict Zod schemas. Forward carries a target id, never a number.
+  ```ts
+  type Action = { type: "forward"; targetId: string }
+    | { type: "take_message"; message: { callerName?: string; callbackNumber?: string; reason?: string; note?: string } }
+    | { type: "end"; reason: "completed" | "caller_request" | "no_fit" };
+  interface TurnDecision { say: string; action: Action | null; facts?: Record<string, string> }
+  // caps: say 600 chars; targetId [a-z0-9-]{1,32}; message fields 200 chars (note 500); facts at most 16 keys, key 32 chars, value 200 chars
+  ```
+  - `src/loop/types.ts`: `Clock { now(): number }`, `ConversationState` (counters, `turns`, `facts`, `history`, `ended`), `ConversationOutcome { action: Action; cause: "decision" | "guard" | "limit" | "model_failure" | "caller_ended"; verdict?: GuardVerdict }`, `ActionGate = (action: Action, state: ConversationState) => Action`, `TargetRef { id: string; label: string }`.
+  - `src/index.ts` exports (append only), tests, and the engine README section "Contracts".
+
+  IN SCOPE (application, `apps/receptionist/src/contracts/`).
+  - `channel.ts` (`ConversationHost`, `LiveConversation`, `ChannelAdapterBase`, `MessageChannelAdapter`, `LiveChannelAdapter`, `ResolvedTarget`, `ForwardResult`), `voice-runtime.ts` (`RuntimeCapabilities`, `RuntimeEvent`, `VoiceRuntimeAdapter`), `numbers.ts` (`NumberOffer`, `OwnedNumber`, `NumbersAdapter`), `screening.ts` (`ScreeningConfig`, `ScreeningPolicy`), `outcome.ts` (`CallOutcome`, `MessageRecord`, `OutcomeSink`, `MessageStorePort`), `contact.ts` (`deriveContactId`), exactly as written in the plan, section 4.
+  - `test/support/stub-host.ts` (application tests): `createStubHost(script)` returns a `ConversationHost` over a scripted `LiveConversation` with no engine, so the phone, voice runtime and carrier stories can write and test their code before the real host exists (s1-console-channel). It lives under `test/` and is never imported by `src/`.
+  - `deriveContactId(salt: string, kind: "phone" | "console" | "voice-local", normalised: string): string`: `ct_` plus the first 24 hex characters of HMAC-SHA-256 keyed with the receptionist's salt over `kind:normalised`. Opaque, stable, never a channel session id, does not contain the number.
+
+  OUT OF SCOPE. Any behaviour, any adapter, any dependency, any change to the foundation's own files.
+
+  LOCAL COMMANDS. `npm test -w @cardea/conversation -- contracts`; `npm test -w @cardea/receptionist -- contracts`; `npm run verify`.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-contracts`, one pull request to `dev` titled "Add the LlmAdapter, action and decision types to the engine and the channel, voice runtime, numbers, screening and outcome contracts to the application.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.1 — Given the strict `ActionSchema`, When it parses a `forward` with a target id, an `end`, a `take_message`
+  and then objects with an extra `phone` or `number` field, an unknown `type` or a target id with uppercase or a
+  plus sign, Then the first three are accepted and every other object is rejected. Test: `packages/conversation/test/contracts/action-schema.test.ts`
+  > "forward carries an id and never a number"'
+- 'S1.2 — Given `TurnDecisionSchema`, When a decision exceeds any cap (say over 600 characters, 17 facts, a 33-character
+  fact key, a 201-character fact value, a message field over its cap), Then it is rejected naming the field; a decision
+  at each cap is accepted. Test: `packages/conversation/test/contracts/decision-schema.test.ts` > "caps are enforced
+  at the boundary"'
+- 'S1.3 — Given the engine entry, When the engine boundary tests run, Then `LlmAdapter`, `LlmRequest`, `LlmResponse`,
+  `LlmError`, `Action`, `TurnDecision`, `ActionGate`, `Clock` and `ConversationOutcome` are exported, no new built-in
+  import appears beyond `node:crypto` and `node:events`, and an object literal implements `LlmAdapter` with web
+  globals only. Test: `packages/conversation/test/contracts/llm-types.test.ts` > "LlmAdapter is implementable with
+  web globals only"; `packages/conversation/test/boundary.test.ts` unchanged and passing'
+- 'S1.4 — Given the application contracts, When object literals implement `MessageChannelAdapter`, `LiveChannelAdapter`,
+  `VoiceRuntimeAdapter`, `NumbersAdapter` and `ScreeningPolicy`, Then each compiles, and a `switch` over `CallOutcome["kind"]`
+  with a `never` default compiles only while every kind is handled. Test: `apps/receptionist/test/contracts/contracts-compile.test.ts`
+  > "every contract is implementable"; "CallOutcome switch is exhaustive"'
+- 'S1.5 — Given `deriveContactId`, When it runs twice with one salt and number, with two salts and one number, and
+  with two numbers, Then the first pair is equal, the other pairs differ, the result starts with `ct_`, is 27 characters
+  and contains no digit run of the input number. Test: `apps/receptionist/test/contracts/contact-id.test.ts` > "stable
+  per receptionist, opaque, never the number"'
+- 'S1.6 — Given the seam file, When the test lists engine exports, Then every foundation type is defined in exactly
+  one module (the seam file, or the foundation module once merged) and the seam file''s header names `f4-engine-types`
+  and `f4-safety-types`. Test: `packages/conversation/test/contracts/seam.test.ts` > "foundation types are defined
+  once"'
+- '`npm run verify` passes and its tail is pasted in the PR.'
+metric:
+  applies: false
+  justification: Types, schemas and one pure function; the outcome is that fifteen stories compile against one agreed
+    shape, which the compile and schema tests already prove pass or fail.
+steps:
+- id: s1
+  description: 'Write the failing tests first: schema accept and reject tables, the compile tests with object literals,
+    the contact id properties, the seam uniqueness test.'
+  agent: tester
+- id: s2
+  description: Fix the exact member lists in the design decisions below; confirm each against the outline text for
+    the foundation types the seam copies.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Add the engine files, the seam file (unless the foundation types are on dev), the application contract
+    files and `deriveContactId`; keep every engine import inside the allowlist.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write TSDoc on every exported type stating its rule (targets are ids, facts are untrusted, history
+    is not a rules channel) and add the engine README section.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm test -w @cardea/conversation -- contracts`, `npm test -w @cardea/receptionist -- contracts`
+    and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that no type carries a phone number on a model-facing path and that the seam file is the only
+    duplicate.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/seam/foundation-types.ts
+  - packages/conversation/src/llm.ts
+  - packages/conversation/src/loop/actions.ts
+  - packages/conversation/src/loop/types.ts
+  - packages/conversation/src/index.ts
+  - packages/conversation/test/contracts/action-schema.test.ts
+  - packages/conversation/test/contracts/decision-schema.test.ts
+  - packages/conversation/test/contracts/llm-types.test.ts
+  - packages/conversation/test/contracts/seam.test.ts
+  - apps/receptionist/src/contracts/channel.ts
+  - apps/receptionist/src/contracts/voice-runtime.ts
+  - apps/receptionist/src/contracts/numbers.ts
+  - apps/receptionist/src/contracts/screening.ts
+  - apps/receptionist/src/contracts/outcome.ts
+  - apps/receptionist/src/contracts/contact.ts
+  - apps/receptionist/test/contracts/contracts-compile.test.ts
+  - apps/receptionist/test/contracts/contact-id.test.ts
+  tech_stack:
+  - typescript
+  - zod (peer, engine)
+  - vitest
+design_decisions:
+- decision: '`Action` is exactly forward, take_message and end; forward holds a `targetId` and no field takes a
+    number.'
+  rationale: 'B4.31 and D42: forwarding goes only to operator-configured targets, so the type cannot express a caller-supplied
+    number.'
+- decision: '`HistoryMessage` carries the assistant''s own earlier replies beside `ModelInput` instead of widening
+    `ContentPart.origin`.'
+  rationale: The origin union (party, tool, memory, system_notice) is the foundation's trust vocabulary; an assistant
+    reply is none of those and must not be mistaken for trusted rules. Recorded as a refinement to reconcile with
+    f4-safety-types if it lands first.
+- decision: '`TurnDecision.facts` are caller-stated, untrusted, capped, and only keys named by the screening questions
+    survive in the application.'
+  rationale: Free-form model output must not become a side channel for data or instructions (D38).
+- decision: The seam file is one temporary file with a named retirement path.
+  rationale: Lets S1 start before F4 merges without two competing definitions living on `dev` (D22, engine boundary).
+risks:
+- severity: med
+  description: f4-safety-types names a member differently from the outline, so the seam copy drifts.
+  mitigation: The seam is a structural copy of the outline text; the retirement step re-reads the merged file and
+    `seam.test.ts` fails on a duplicate definition.
+- severity: low
+  description: The contracts are too narrow for a later runtime (Pipecat, SIP).
+  mitigation: Contracts are application-internal and unstable; a runtime that needs more adds optional members in
+    its own story.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: TSDoc on exported types and an engine README section.
+- concern: trust-boundary
+  applies: true
+  note: '`facts` and message fields are typed as untrusted and capped.'
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names and the reserved fictional number range.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: '`deriveContactId` is salted per receptionist, so one contact has different ids in different receptionists.'
+- concern: easy-standalone-setup
+  applies: false
+  note: No new required setting, secret, account, migration or setup step.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: Standalone only; nothing Pantheon is referenced or required.
+- concern: engine-boundary
+  applies: true
+  note: New engine files import only relative modules and zod; no receptionist word appears in engine types (forward
+    and take_message are generic actions on operator-supplied ids).
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: The reuse brief was read; these are Cardea's own contracts and add no dependency.
+- concern: conversation-safety
+  applies: true
+  note: Declares the action type that cannot carry a number and the origin-safe history channel (D38, D42).

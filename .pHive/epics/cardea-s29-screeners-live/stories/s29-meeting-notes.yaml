@@ -1,0 +1,80 @@
+id: s29-meeting-notes
+epic: cardea-s29-screeners-live
+title: "Notes with a summary, decisions and action items that stay ticked"
+status: done
+proof:
+- apps/receptionist/test/calls/action-items.test.ts
+- apps/receptionist/test/calls/call-notes.test.ts
+- apps/receptionist/test/adapters/notes-source/circleback.test.ts
+- apps/operator-ui/test/call-notes.test.tsx
+ticket: PANT-3658
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  Notes hold topics and actions as one stored value. Add a summary and decisions, and give each action item a row of its own with an owner, a day it is due and a done mark.
+acceptance_criteria:
+- "Given a meeting or call that ended, then its notes have a summary, the decisions made, topics and action items, each decision and item with the words it came from."
+- "Given an item ticked while notes are compared with another source, then the tick stays."
+- "Given notes stored before, then they show as they are, and their items can be ticked."
+- "Given a day named in the meeting, then the item has that day; given none, then none is made up."
+- "Given a contact or call that is erased, then its items go with it."
+- "Given the CLI, API and MCP, then each can list and tick items, and outside words come back under untrusted."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/calls/notes.ts
+    purpose: "the shape and the writer of notes"
+  - path: apps/receptionist/src/core/compare-notes.ts
+    purpose: "writes the whole value back"
+  - path: apps/receptionist/src/operations/ops/meetings.ts
+    purpose: "meetings.show has no call id"
+files_to_modify:
+- file: apps/receptionist/src/calls/notes.ts
+  change: "the shape and the writer of notes"
+- file: apps/receptionist/src/core/compare-notes.ts
+  change: "writes the whole value back"
+- file: apps/receptionist/src/operations/ops/meetings.ts
+  change: "meetings.show has no call id"
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-meeting-notes with."
+risks:
+- severity: medium
+  description: "The model invents a decision."
+  mitigation: "Each needs a quote that is in the transcript; code drops the rest, as it does for actions."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

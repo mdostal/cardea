@@ -1,0 +1,50 @@
+id: s11-release
+epic: cardea-s11-install-and-launch
+title: "First release: promote dev to main with notes"
+status: done
+proof:
+- CHANGELOG.md
+- test/scripts/release-gate.test.ts
+- docs/research/persona-sim/blockers.yaml
+complexity: small
+methodology: bdd
+depends_on:
+- s11-install-rehearsal
+- s11-wizard-four-choices
+- s11-where-it-runs
+- s11-one-phone
+- s11-persona-sim
+- s11-ariadne-judge
+- s11-wizard-under-the-hood
+wave: S11-W4
+action_id: S11-08
+ticket: PANT-2704
+description: |
+  WHAT. Open the release pull request from `dev` to `main`: release notes (what a receptionist can do, how to install, known limits), version bump, `scripts/release-dry-run` output, and the `scripts/verify` tail; after the review closer merges it, tag the release.
+  WHY. D11, D43: each epic ends in a full release. This is the first version the operator runs for their own business.
+
+  IN SCOPE.
+  - `CHANGELOG.md` or release notes for the version, from the merged epics.
+  - Version bump across the workspace packages.
+  - `scripts/release-dry-run` passing and its output in the PR.
+  - `npm run release:gate -- --release` passing (PANT-2782): every persona finding in `docs/research/persona-sim/blockers.yaml` fixed or accepted by the operator, and release notes that mark each behaviour whose check in `docs/live-checks.yaml` has not passed as "not proven live".
+  - The tag after merge.
+
+  OUT OF SCOPE. Publishing to package registries (a later decision).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2704-s11-release` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.24 \u2014 Given all s11 stories merged, When the release PR from dev to main is opened, Then it carries release notes, the version bump, the release dry-run output and `VERIFY OK <commit>`. Test: `scripts/release-dry-run` + `scripts/verify`"
+context:
+  key_files:
+  - scripts/release-dry-run
+  - package.json
+  - CHANGELOG.md
+design_decisions:
+- "The review closer merges; nobody commits to main directly."
+risks:
+- "Release notes overstate features; list only what passed live checks."
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D11, D43, D44)

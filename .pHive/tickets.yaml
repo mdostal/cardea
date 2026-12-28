@@ -1,0 +1,505 @@
+# Merged tickets that have no story file because they add no behaviour of their own.
+# scripts/story-status.mjs (run by docs-check) fails on a merged ticket that has neither a story
+# file nor an entry here. A feature always gets a story file with a proving test.
+tickets:
+  PANT-2194:
+    kind: epic
+    why: "Epic ticket for joining meetings; its work is in the stories of cardea-s2-meetings."
+  PANT-2195:
+    kind: epic
+    why: "Epic ticket for text channels; its work is in the stories of cardea-s3-channels."
+  PANT-2196:
+    kind: epic
+    why: "Epic ticket for deeper memory and response rules; its work is in the stories of cardea-s3-memory-rules."
+  PANT-2255:
+    kind: plan
+    why: "Amended the foundation plan for D44 (no GitHub Actions, local verify)."
+  PANT-2261:
+    kind: plan
+    why: "Plan correction for D45 (providers come from the wizard)."
+  PANT-2282:
+    kind: plan
+    why: "Planned the first working receptionist stories."
+  PANT-2302:
+    kind: plan
+    why: "Planned the operator UI stories."
+  PANT-2544:
+    kind: plan
+    why: "Recorded D49 to D56 and planned the daily-use epic."
+  PANT-2617:
+    kind: plan
+    why: "Planned epics s6 to s8 and recorded D61 to D64."
+  PANT-2668:
+    kind: plan
+    why: "Planned the character epic s9 and recorded D65 to D67."
+  PANT-2682:
+    kind: plan
+    why: "Planned epic s10, live meetings."
+  PANT-2696:
+    kind: plan
+    why: "Planned epics s11 and s12 and recorded D73 to D77."
+  PANT-2936:
+    kind: plan
+    why: "Planned epic s13, the inbound desk, and recorded D86 to D88."
+  PANT-2330:
+    kind: decision
+    why: "Recorded D46 to D48."
+  PANT-2616:
+    kind: decision
+    why: "Recorded D58 to D60."
+  PANT-2693:
+    kind: decision
+    why: "Recorded D68 to D72."
+  PANT-2721:
+    kind: decision
+    why: "Recorded D79 and D80."
+  PANT-2879:
+    kind: decision
+    why: "Recorded D81 (contacts go to Rolodex)."
+  PANT-2262:
+    kind: study
+    why: "Brand system and brand guide; documents only."
+  PANT-2299:
+    kind: study
+    why: "Design tokens and their preview page; documents only."
+  PANT-2574:
+    kind: study
+    why: "Memory study (docs/research/memory-study.md)."
+  PANT-2692:
+    kind: study
+    why: "Carrier cost-benefit study (docs/research/carriers.md)."
+  PANT-2342:
+    kind: fix
+    why: "Adapter id grammar accepts voice_runtime ids."
+  PANT-2344:
+    kind: fix
+    why: "secrets.local accepts values with = and /."
+  PANT-2351:
+    kind: fix
+    why: "Personal-data scan catches a committed secrets file and instance home."
+  PANT-2384:
+    kind: fix
+    why: "First real-model conversation fixes."
+  PANT-2399:
+    kind: fix
+    why: "Unconfirmed recording stop is not reported as stopped."
+  PANT-2406:
+    kind: fix
+    why: "A talking caller is not cut off as silent."
+  PANT-2407:
+    kind: fix
+    why: "Removing a receptionist on a call keeps the call files."
+  PANT-2408:
+    kind: fix
+    why: "LiveKit silence limit no longer counts speech."
+  PANT-2420:
+    kind: fix
+    why: "Unconfirmed recording stop shown on the ended call and in the audit log."
+  PANT-2427:
+    kind: fix
+    why: "Approval ids that start with a dash can be approved."
+  PANT-2428:
+    kind: fix
+    why: "Hosted models no longer think by default."
+  PANT-2429:
+    kind: fix
+    why: "Taking a message waits for the message."
+  PANT-2431:
+    kind: fix
+    why: "The wizard no longer suggests gemini-flash-latest."
+  PANT-2432:
+    kind: fix
+    why: "Removing a receptionist reports every call."
+  PANT-2503:
+    kind: fix
+    why: "Two database connections in one process no longer block each other."
+  PANT-2504:
+    kind: fix
+    why: "The calendar setup step is reached."
+  PANT-2518:
+    kind: fix
+    why: "adapters list marks unavailable adapters."
+  PANT-2520:
+    kind: fix
+    why: "Slack socket mode hands messages to the receptionist."
+  PANT-2522:
+    kind: fix
+    why: "A refused text channel is not shown as running."
+  PANT-2524:
+    kind: fix
+    why: "Says why the model did not answer; doctor runs beside Cardea."
+  PANT-2533:
+    kind: fix
+    why: "Doctor names the mending command."
+  PANT-2543:
+    kind: fix
+    why: "A receptionist on a Claude model can put a caller through."
+  PANT-2587:
+    kind: fix
+    why: "Removing a receptionist disconnects its chat channels."
+  PANT-2675:
+    kind: fix
+    why: "The message is taken only after the contact details are given."
+  PANT-2678:
+    kind: fix
+    why: "Knowledge level search ranks granted entries and stems."
+  PANT-2679:
+    kind: fix
+    why: "A repeated honest reply is not replaced by the refusal (D52)."
+  PANT-2730:
+    kind: fix
+    why: "Screening answers must answer the question."
+  PANT-2923:
+    kind: fix
+    why: "meetings-chat test no longer matches random ids."
+  PANT-2300:
+    kind: test
+    why: "scripts/verify finds a local Node 24."
+  PANT-2319:
+    kind: test
+    why: "Raised the test timeouts."
+  PANT-2350:
+    kind: test
+    why: "Tunnel test made stable under load."
+  PANT-2365:
+    kind: test
+    why: "operator-ui test timeouts raised."
+  PANT-2405:
+    kind: test
+    why: "Slow-host timeouts in docs and packaging tests."
+  PANT-2516:
+    kind: test
+    why: "Store lock tests no longer judge by the clock."
+  PANT-2605:
+    kind: test
+    why: "Memory test timeout under full-suite load."
+  PANT-2712:
+    kind: test
+    why: "Two load flakes fixed."
+  PANT-2728:
+    kind: test
+    why: "Tests pass with a Cardea already on port 8752 and on macOS."
+  PANT-2731:
+    kind: test
+    why: "verify reruns a crashed test file once."
+  PANT-2814:
+    kind: test
+    why: "Booking test times only the opening line."
+  PANT-2914:
+    kind: test
+    why: "Tests never open a visible browser."
+  PANT-2915:
+    kind: test
+    why: "Wall-clock flake in the remove-live-call test."
+  PANT-2998:
+    kind: test
+    why: "pack.test.ts install tests time out."
+  PANT-3004:
+    kind: test
+    why: "Test helpers never write operator files into the repository."
+  PANT-2585:
+    kind: chore
+    why: "Wizard model suggestion list changed; no new behaviour."
+  PANT-2783:
+    kind: chore
+    why: "Adds the story status and proof check to docs-check and reconciles the epics; proven by test/scripts/story-status.test.ts."
+  PANT-2919:
+    kind: chore
+    why: "Parent ticket; its work merged as PANT-2920 and PANT-2921, which have story files."
+  PANT-3006:
+    kind: chore
+    why: "verify skips the onnxruntime-node CUDA download."
+  PANT-3020:
+    kind: decision
+    why: "Recorded D89 to D91 (three places, planned adapters, renting a server); docs only."
+  PANT-3052:
+    kind: test
+    why: "scripts/new-operator forwards a custom timeout and accepts gtimeout; its test no longer needs GNU timeout."
+  PANT-3049:
+    kind: fix
+    why: "README five-minute demo and scripts/install-rehearsal use a script that forwards the caller; proved by test/e2e/install-rehearsal.test.ts."
+  PANT-3076:
+    kind: fix
+    why: "scripts/copy-assets.mjs removes a stale migration copy from dist; proved by test/scripts/copy-assets.test.ts."
+  PANT-3160:
+    kind: test
+    why: "test/e2e/live-controls-cli.test.ts holds the live call open and polls calls show longer under load; test only."
+  PANT-2744:
+    kind: test
+    why: "macOS script(1) is fed from a cat pipe in the levels suite and new-operator test helper; test only."
+  PANT-2777:
+    kind: plan
+    why: "Grill round 1 across every epic: grill records under .pHive/epics/*/docs/ and .pHive/grill/; planning only."
+  PANT-2809:
+    kind: plan
+    why: "Replanned the s12 phone path (operator address, pairing, push, phone path e2e) and recorded D92."
+  PANT-3002:
+    kind: study
+    why: "GNM-v4 live-face spike note in docs/research/live-face-gnm-v4.md; research only."
+  PANT-3079:
+    kind: chore
+    why: "Reviewer process: a current gate block is the gate result (CLAUDE.md, docs/contributing.md); docs only."
+  PANT-3208:
+    kind: test
+    why: "Sign-out in apps/operator-ui/e2e/real-service.e2e.ts no longer waits on a navigation; test only."
+  PANT-3200:
+    kind: test
+    why: "apps/receptionist/test/e2e/test-pack-start.test.ts gives the operator test-caller command more time on a loaded gate host; test only."
+  PANT-2757:
+    kind: plan
+    why: "Planned epic s13 (meetings you attend), mapped eleven meeting stories to fixtures and live checks, recorded D97 to D101; planning only."
+  PANT-2810:
+    kind: decision
+    why: "Recorded four grill decisions and narrowed D42 in docs/deep-dive/02-decisions-and-open-questions.md; docs only."
+  PANT-3167:
+    kind: test
+    why: "scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
+  PANT-3257:
+    kind: chore
+    why: "Retry of PANT-2783: merged dev into PR #326 and recorded story files for tickets merged since; .pHive only."
+  PANT-3215:
+    kind: plan
+    why: "Planned shared desk routing, scam screening and decision history for cardea-s13-inbound-desk (docs/orchestration.md); .pHive only."
+  PANT-2554:
+    kind: plan
+    why: "Planned calendar assistants in cardea-s15-calendar-assistants and recorded D103."
+  PANT-3261:
+    kind: test
+    why: "Wait for the URL change in the cloudflared restart test."
+  PANT-3275:
+    kind: test
+    why: "Extend the packaging test timeout on CPU-limited builders."
+  PANT-2553:
+    kind: plan
+    why: "Planned S14 calendar blocks across several calendars and recorded the grill decisions."
+  PANT-3212:
+    kind: test
+    why: "Allow 60 seconds per operator API call in the channels acceptance test helper."
+  PANT-3276:
+    kind: test
+    why: "The hidden-Chrome Meet test waits until the model has heard the question."
+  PANT-3295:
+    kind: test
+    why: "The new-operator e2e check answers the phone section's new skip prompt (PANT-3162 made Enter skip it)."
+  PANT-3264:
+    kind: test
+    why: "Each persona replay gets its own free port instead of the fixed operator port."
+  PANT-3280:
+    kind: test
+    why: "The Meet chat test ignores stream keep-alives when counting chat frames."
+  PANT-2695:
+    kind: chore
+    why: "Launch record and licence holder; proved by test/scripts/licence.test.ts."
+  PANT-2865:
+    kind: fix
+    why: "Imported character expressions map to conversation states; proved by test/adapters/character-flayr.test.ts."
+  PANT-3217:
+    kind: epic
+    why: "Epic ticket for proven live; its work is in the stories of cardea-s14-proven-live."
+  PANT-3262:
+    kind: test
+    why: "Call latency budgets run in their own serial verify step."
+  PANT-3282:
+    kind: fix
+    why: "Meetings can be ended for everybody; the rest of the ticket stays in story s16-call-tools, still pending."
+  PANT-3303:
+    kind: fix
+    why: "A held call hears no silence or turn limit line; proved by test/takeover/held-limits.test.ts."
+  PANT-3313:
+    kind: chore
+    why: "Lands finished pull requests together so the story records and the code arrive in one merge."
+  PANT-3319:
+    kind: fix
+    why: "The browser setup creates a receptionist with a model or browser voice, leaving each key for the terminal; proved by test/live/browser-session.test.ts."
+  PANT-3317:
+    kind: chore
+    why: "Lands the second batch of finished pull requests in one merge."
+  PANT-2729:
+    kind: plan
+    why: "Planned LiveKit carrying calls and meetings with room sound; built as PANT-3073 and PANT-3074, live check in PANT-3075."
+  PANT-3314:
+    kind: fix
+    why: "Host manners, a playbook setting and a Meet join that opens with a character; proved by test/meetings/behaviour.turns.test.ts, test/core/hedged-model.test.ts and test/adapters/meet-browser-camera.test.ts."
+  PANT-2805:
+    kind: fix
+    why: "The Meet joiner recovers its microphone and captions and tells removed, ended and lost apart; proved by test/adapters/meet-browser/recovery.test.ts."
+  PANT-3270:
+    kind: fix
+    why: "Gemini Live safety rerun for gemini-3.8-live and gemini-4-live (docs/research/live-gemini/2026-12-23.md); both models answer in audio only, so text_out is refused for them. Proved by test/adapters/gemini-live/pieces.test.ts."
+  PANT-3332:
+    kind: fix
+    why: "Commands in a new terminal use the home of the installed service, and a backup records the running version; proved by apps/receptionist/test/home/resolve.test.ts."
+  PANT-3335:
+    kind: test
+    why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3344:
+    kind: plan
+    why: "Planned rating emails and bookings by likely value and assigning who takes the call in cardea-s21-value-and-who-takes-the-call (stories PANT-3402 to PANT-3408) and proposed D113."
+  PANT-3417:
+    kind: plan
+    why: "Planned the internal assistant that looks things up and starts work in the operator's workspace over MCP while they talk in cardea-s22-workspace-assistant (ten stories, trust boundary grilled twice) and proposed D114."
+  PANT-3363:
+    kind: plan
+    why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
+  PANT-3345:
+    kind: plan
+    why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
+  PANT-3391:
+    kind: plan
+    why: "Planned guided setup calls (generated guide, showing steps in Meet, live wizard progress) and four fixes from the first guided call in cardea-s21-guided-setup-calls, and proposed D113."
+  PANT-3325:
+    kind: fix
+    why: "A partner one-pager from a call becomes a contact entry held for the operator; proved by apps/receptionist/test/contacts-outbox/one-pager.test.ts."
+  PANT-3331:
+    kind: fix
+    why: "The public half of the first release signing key is in the repository, so an install can check a signed release."
+  PANT-3338:
+    kind: fix
+    why: "The assistant that answers brings its voice and its meeting name and look; proved by apps/receptionist/test/assistants/assistants.test.ts."
+  PANT-3339:
+    kind: fix
+    why: "An inside role is refused a public phone line and guest channels, and reads outside-only knowledge unless the path is operator-only; proved by apps/receptionist/test/assistants/wall.test.ts."
+  PANT-3343:
+    kind: fix
+    why: "A sales role next to the receptionist, screener and internal ones, and a test of two assistants holding three roles; proved by apps/receptionist/test/wizard/assistants-roles.test.ts."
+  PANT-3360:
+    kind: fix
+    why: "The Plivo step walks sign-up, credit and where the keys are with links, and the browser names a terminal command that runs in an install not on PATH; proved by apps/receptionist/test/core/launcher.test.ts. The other providers follow."
+  PANT-3337:
+    kind: fix
+    why: "The phone line, the meeting invitation and the desk rule name the assistant that takes the call; proved by apps/receptionist/test/operations/meetings-surfaces.test.ts."
+  PANT-3358:
+    kind: fix
+    why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."
+  PANT-3361:
+    kind: plan
+    why: "Planned the meeting picture and the character in the live view, and characters managed in the UI with Flayr linking, in cardea-s20-live-picture-and-characters and proposed D112."
+  PANT-3393:
+    kind: fix
+    why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."
+  PANT-3409:
+    kind: fix
+    why: "Each ready-made role (screener, sales, team assistant) brings its own purpose, way of running a conversation, questions and opening line, instead of all following the call screener; proved by apps/receptionist/test/assistants/role-ways.test.ts."
+  PANT-3397:
+    kind: fix
+    why: "A signed-in person approves or turns down waiting changes and gives the model its key in the browser (D110), so setup needs no terminal after the pairing code; tokens, API clients, MCP and other origins are refused and a key is never read back; proved by apps/receptionist/test/control/ui/person-route.test.ts, apps/operator-ui/test/screens/approvals.test.tsx, apps/operator-ui/test/setup/setup-chat.test.tsx and apps/operator-ui/test/wizard/finished-keys.test.tsx."
+  PANT-3395:
+    kind: fix
+    why: "Setup asks for the assistants first, then their roles, then who does what, then the model and a test talk, in plain words; several roles are made in one run or none; proved by apps/receptionist/test/wizard/assistants-roles.test.ts and apps/operator-ui/test/wizard/pick-grid.test.tsx."
+  PANT-3392:
+    kind: fix
+    why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."
+  PANT-3410:
+    kind: fix
+    why: "setup browser, when this home's own service already answers on the port, starts nothing and prints the start page address and a one-time code; a port held by anything else keeps the in-use error; the started service logs to setup-browser.log, not above the address; setup model --help says cardea setup model; proved by apps/receptionist/test/cli/setup-browser.test.ts and apps/receptionist/test/e2e/setup-browser-home.test.ts."
+  PANT-3424:
+    kind: fix
+    why: "Three Ariadne passes over the operator app: Home says what is left before going live, Settings starts with answering and the connections in plain words, Talk puts voice first, notes read as text under one mark, every screen has a whole layout on a phone and a desktop, and a signed-in browser is no longer rate limited by ordinary use; proved by apps/operator-ui/test/screens/first-steps.test.tsx and apps/receptionist/test/control/rate-limit.test.ts."
+  PANT-3454:
+    kind: study
+    why: "Who could supply ready-made 3D bodies, with their licence terms; the library itself is not built."
+  PANT-3432:
+    kind: study
+    why: "Compare picture, layered 2D and VRM rendering on Talk and the meeting camera. The replay and results in docs/research/face-comparison.md leave application behaviour unchanged."
+  PANT-3462:
+    kind: plan
+    why: "Planned improve for others, an opt-in that shares general lessons from scored calls, checked in code and approved per share, in cardea-s23-improve-for-others and proposed D122."
+  PANT-3491:
+    kind: fix
+    why: "What a guest said reaches the outside step's model as party text, never inside a system notice, and a private note quotes the right line after 240 lines; proved by apps/receptionist/test/companion/wall.test.ts and apps/receptionist/test/companion/notice.test.ts."
+  PANT-3341:
+    kind: plan
+    why: "Planned the live call screen for the operator (quick notes, overview, research, asking Cardea) as a view on the event stream in cardea-s24-live-call-screen, and proposed D125."
+  PANT-3503:
+    kind: chore
+    why: "Retry of PANT-3404: merged dev into PR #588, renumbered its migration to 0025 and added confirm-test samples; the story is s21-suggest-confirm (PANT-3404)."
+  PANT-3514:
+    kind: chore
+    why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
+  PANT-3515:
+    kind: fix
+    why: "The setup plan's ticks, menus, Add and Take out show at once, are sent one at a time in order from what is on screen, and go back with a message when a save fails; leaving a text box by clicking a button saves the text and lands the click; proved by apps/operator-ui/test/setup/setup-chat.test.tsx."
+  PANT-3516:
+    kind: fix
+    why: "A setup chat message that says what the assistants should do fills the empty job of each role it fits, also on a plan typed by hand, and never replaces a hand-typed job; code, not the model, says what changed in the plan or that nothing changed and where to write it; outreach, lookup, funnels and social media go under For later beside the plan in the person's words; proved by apps/receptionist/test/setup-chat/setup-chat.test.ts and apps/receptionist/test/setup-chat/heard.test.ts."
+  PANT-3539:
+    kind: plan
+    why: "Planned the library of calls and meetings (notes, one-pagers, recordings) with files destinations per kind of file, a copy ledger, and deleting that reaches every copy, in cardea-s25-library, and proposed D130."
+  PANT-3525:
+    kind: test
+    why: "apps/operator-ui/e2e/spoken-setup.e2e.ts proves the PANT-3518 journey from spoken setup through approval to a call without typing."
+  PANT-3556:
+    kind: plan
+    why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
+  PANT-3672:
+    kind: fix
+    why: "A Plivo line is heard by stt.google on the key of the receptionist's Google model, so connecting a number asks for no Deepgram key and a connected line that hears nobody is finished with one press; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts and apps/receptionist/test/adapters/stt/conformance.test.ts."
+  PANT-3643:
+    kind: test
+    why: "The browser demo test expects the recorded reasoning step between model selection and the first talk."
+  PANT-3650:
+    kind: fix
+    why: "However a receptionist is made, every browser that reached the whole install reaches it too, and a page opened on the computer Cardea runs on brings an older sign-in up to date, so nothing is refused with 'This session is not allowed to do that'; the screens of a tab share one event stream and a refused one is asked for more and more slowly; proved by apps/receptionist/test/home/sessions.test.ts, apps/receptionist/test/control/ui/device-route.test.ts and apps/operator-ui/test/api/shared-stream.test.ts."
+  PANT-3649:
+    kind: fix
+    why: "No page sends a person to a terminal: page sentences and the answers that reach a page name the page and button, kept commands sit closed under At a terminal, and a missing /ui/assets/ file answers 404."
+  PANT-3651:
+    kind: plan
+    why: "The plan for two assistants screening real calls; its stories carry their own tickets and proofs."
+  PANT-3689:
+    kind: fix
+    why: "Finishing a Plivo line copies the Google key browser setup saved for the whole install, not only one receptionist's own; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts, which failed the same way as the real install before the fix. Plivo also refuses a quick tunnel's address for its first seconds, so connecting a number tries it again and shows Plivo's own reason; proved by apps/receptionist/test/adapters/numbers/plivo-new-address.test.ts."
+  PANT-3690:
+    kind: fix
+    why: "A face brought in from Flayr introduces itself with one of its sample lines; the output guard now knows they may be said, so the caller no longer hears a refusal, proved by apps/receptionist/test/screening/character-part.test.ts. The Faces page lists every library face with who wears it, also one that no receptionist's own assistant wears, proved by apps/operator-ui/test/screens/characters.test.tsx."
+  PANT-3692:
+    kind: fix
+    why: "The call to the operator's own phone opens with the assistant's name, the call they asked for and the code, and its talk no longer calls itself an automated assistant; asked sincerely it still says it is not a person, and dispatch keeps its disclosure; proved by apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/operator-call/call.test.ts and apps/receptionist/test/dispatch/calls.test.ts."
+  PANT-3700:
+    kind: fix
+    why: "A Cardea added for another organisation passes over ports another program of the computer already listens on, also in the command shown where there is no service; before, its service got such a port and never answered. Proved by apps/receptionist/test/settings/where-new-org.test.ts."
+  PANT-3702:
+    kind: fix
+    why: "Follow-up to s29-org-menu (PANT-3663): a Cardea that is gone no longer stays listed until a person edits a file (D133). The company menu shows a separate Cardea whose local address does not answer within a second as 'not running' instead of a link, without holding the menu up, and a person can take such an entry off the list after one question; only the entry goes, it adds itself again when it starts. Same visibility as the menu (D140), no API or MCP form; the probe goes only to the listed loopback address, follows no redirect and sends no token or cookie. Proved by apps/receptionist/test/home/install-probe.test.ts, apps/receptionist/test/home/installs-list.test.ts, apps/receptionist/test/control/ui/installs-route.test.ts and apps/operator-ui/test/app/org-menu.test.tsx."
+  PANT-3693:
+    kind: fix
+    status: done
+    why: "The keyboard walk of who answers the phone picks a voice and a number by typing the start of the option's label, which works on macOS and Linux, instead of ArrowDown on a closed select, which Chromium on macOS answers by opening the list; the shared helper is apps/operator-ui/e2e/select-by-keys.ts and no other browser walk presses ArrowDown on a select; proved by apps/operator-ui/e2e/who-answers.e2e.ts (4 of 4 pass on Linux)."
+  PANT-3701:
+    kind: fix
+    status: done
+    why: "The smoke check keeps the list of Cardeas in its own scratch folder; before, each run added a throwaway Cardea to the company menu of the person's own install. The tests that start the built binary with no inherited environment do the same (apps/receptionist/test/e2e/binary-rig.ts). Proved by scripts/smoke.mjs, which fails when its Cardea is not in that folder's list, and by apps/receptionist/test/e2e/local-voice.test.ts."
+  PANT-3704:
+    kind: fix
+    status: done
+    why: "The receptionist may say the referral terms of the rules word for word; before, eight words of them in a row counted as a leak and a would-be partner heard the refusal line. The instruction around the terms stays refused. Proved by apps/receptionist/test/safety/factories.test.ts."
+  PANT-3705:
+    kind: fix
+    status: done
+    why: "The call to the operator asks for no code: picking up starts a conversation at once in the assistant's own name, manner and voice, the number counts as theirs once they answered and spoke, the model is shown what both said before, and a wrong number is never rung again. A locked-down call with a passphrase is a separate kind of call. Proved by apps/receptionist/test/operator-call/call.test.ts, apps/receptionist/test/operator-call/service.test.ts and apps/operator-ui/e2e/own-phone.e2e.ts."
+  PANT-3703:
+    kind: fix
+    why: "While receptionist.list has not answered, a screen with no chosen receptionist shows a loading line instead of 'No receptionist selected'; when the list could not be read it says so and offers Try again; once it answered with none the empty state is as before. One hook and one component decide it for Home, Calendar, Meetings, Knowledge, Levels, Assistants, Interviews, Settings, call rules and the contact card (apps/operator-ui/src/app/chosen.tsx); proved by apps/operator-ui/test/app/chosen.test.tsx."
+  PANT-3707:
+    kind: fix
+    status: done
+    why: "An assistant with a voice picked by name keeps the way of speaking of the character it wears, when the same provider speaks; the call to the operator gets all of the character (its own lines, its catchphrases, a reminder beside each turn) and answers in at most 45 words; a voice that made no sound after 1.5 s is asked a second time; each phone reply logs how long its answer and its first sound took, without words. Proved by apps/receptionist/test/assistants/presence.test.ts, apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/adapters/phone-plivo/voice.test.ts and apps/receptionist/test/e2e/call-latency.test.ts."
+  PANT-3708:
+    kind: fix
+    status: done
+    why: "The choice between a still picture, 2D and 3D is on the assistant's own card on the Faces page, with the picture of the face, so a library face that only an assistant wears can be switched too; before, the choice was only on a page such a face does not have. The Talk page and the live view show the face of the assistant that answers for the receptionist, not only the one of its own (character.gallery answering), so a paired assistant is seen there in 2D and 3D. Proved by apps/receptionist/test/character/library-alias.test.ts and apps/operator-ui/test/screens/characters.test.tsx."
+  PANT-3711:
+    kind: fix
+    status: done
+    why: "On a Mac with nobody signed in at the screen (reached over SSH), the installer runs Cardea in the background session of the account and marks its launchd agent for it; before, macOS refused the desktop session and the install ended without a running Cardea. A restart after an update from a terminal uses the same session. Proved by test/scripts/install.test.ts, apps/receptionist/test/cli/restart.test.ts and a run of Install Cardea.app's installer on such a Mac."
+  PANT-3716:
+    kind: study
+    why: "What Cardea needs to run on Windows from an installer a person double-clicks, with no Ubuntu or terminal (docs/research/windows-install.md): what breaks natively with file and line, a simulated win32 unit-test run, three ways with size, warning and signing cost, and ten ordered tickets."
+  PANT-3717:
+    kind: fix
+    status: done
+    why: "An owner check that cannot run refuses instead of passing. Without process.getuid (Windows) an existing home is not adopted and the message says its owner could not be checked (apps/receptionist/src/core/init.ts), an existing header file does not count as Cardea's own (apps/receptionist/src/home/token.ts), and the browser on this computer is not trusted and gets the code screen (apps/receptionist/src/control/ui/this-computer.ts). Linux and macOS behave as before. Proved by apps/receptionist/test/core/init-failure.test.ts, apps/receptionist/test/cli/token.test.ts and apps/receptionist/test/control/ui/this-computer.test.ts."
+  PANT-3731:
+    kind: fix
+    status: done
+    why: "A pause in a meeting is never lost. When somebody spoke while the outside step was still at work, or the pause's timer fired a moment early, the ask waited until the next spoken line; now it is taken up when the step ends or the pause is really over. Nothing private was said in that state: the refusal was only recorded late. Found by a full check on a busy machine. Proved by apps/receptionist/test/companion/speak-up.test.ts."

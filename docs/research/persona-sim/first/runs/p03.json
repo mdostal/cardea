@@ -1,0 +1,465 @@
+{
+ "id": "p03",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 38,
+ "tokens": 34537,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skimmed right past all the paragraphs talking about Pantheon, Rolodex, and internal dossiers. I just want to get the setup command running."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terms like Mnemosyne, Consus, or Portunus mean here. It feels like unnecessary internal jargon."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-bright-agency",
+    "Brand: Example Bright Agency"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what a slug meant here until I skimmed the tiny subtext about short names."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost just clicked Next with incoming-calls selected, but then noticed it only takes messages. I had to skim the choices to find the one that screens callers and books appointments."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop because Question 2 defaulted to 'no, terminal only for now', but I specifically need this AI to take phone calls for my agency."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the text mentioning Deepgram instructions on a screen titled Plivo calls. It made me stop and re-read to figure out what key went where."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt mentioned running a terminal command for the Deepgram key. I hesitated because I expected to just paste the API key directly into a box on the web page."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and skim the long paragraph to figure out if leaving the text box empty was really how I get to pick a number from a list."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and think of our main office line number to type in since this asked for existing numbers."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skimmed over all the technical CLI commands about running verify and porting numbers later."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The header says 'Where it runs' but the text underneath talks about choosing a model and memory. I had to stop for a second because I thought this screen was going to ask about my virtual server."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: own-server"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left the default selected because I usually click Next right away, but I remembered we plan to host this on our rented virtual server."
+    }
+   ]
+  },
+  {
+   "step": "where.ssh_host",
+   "title": "Your server",
+   "given": [
+    "SSH host: user@example.com"
+   ],
+   "notes": [
+    {
+     "step": "where.ssh_host",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should put a full IP address, a domain, or my SSH username format here since I skimmed the instruction."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure which fast hosted model to pick at first, but I saw Google was marked as recommended so I just selected that one."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.calcom"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: booking.calcom"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why I had to pick Cal.com again right after setting up the calendar adapter."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "calendar.calcom.account",
+   "title": "Cal.com",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.calcom.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused by the box telling me to run a command in the terminal to enter the API key instead of just letting me paste it into a field."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to create a new inbox for this first or just type an example address. I typed desk@example.com to move fast."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "booking.calcom.account",
+   "title": "Cal.com booking",
+   "given": [],
+   "notes": [
+    {
+     "step": "booking.calcom.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop because it says API keys must be typed in a terminal, but I'm currently using the web setup page."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was not sure what giving a character to an AI receptionist means here. Since I want to finish quickly, I just skipped it."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I almost missed that I had to type something in question 1 because it says optional, but without typing criteria it says nobody gets put through."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what format the phone number needed to be in since it asked for international form."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text says I have to run terminal commands to turn this on later, which seems overly technical for a browser setup."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to skim through all the legal explanation about consent and retention just to make sure I wasn't missing a required checkbox or setting."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause reading this giant technical list because it shows raw code variables instead of a clear summary of what I picked."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I did not understand what 'cloudflared' means under the public address section."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "integrations",
+   "where",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected a clear confirmation of web video meeting client intake handling, but I only see reach.browser_voice set to false.",
+  "confident": 7
+ }
+}

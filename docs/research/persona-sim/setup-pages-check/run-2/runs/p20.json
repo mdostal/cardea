@@ -1,0 +1,204 @@
+{
+ "id": "p20",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 9052,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the options here like having Cardea read aloud or talking by voice. I just wanted to type my business name, Example Care at Home, but there is only a web address box."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own business name, Example Care at Home, but the text box is pre-filled with demo facts for a bicycle shop."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I hesitated seeing bike repair prices and opening hours because my home-care agency does not fix bicycles."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I was confused seeing bike shop details like Cogwheel Cycle Repair instead of my business name, Example Care at Home."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sample script asks if it should take a message for a callback, which made me worry urgent home-care callers might just be told to leave a message."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the text mentions Cogwheel Cycle Repair and Ada instead of Example Care at Home. I had to read the top note to realize it was just showing example text."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused for a moment seeing facts about a bicycle repair shop when I am setting this up for a home-care agency."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' listed here when I spent the earlier steps putting in my agency's information. I had to read the tiny note at the top to realize it was just showing an example."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when it said my voice goes to OpenAI. I care a lot about privacy, but since this is just a test call to try out the receptionist, I decided to go ahead."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused for a second because it talks about Cogwheel Cycle Repair instead of my care agency. I had to read the small text to realize it was just demo data."
+    },
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was looking for a way to test if Ada knows when to forward urgent calls to my on-call phone, but there isn't a clear prompt telling me how to test that specific rule."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the text mentions Cogwheel Cycle Repair instead of my business, which made me double-check if my previous details were saved."
+    },
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if buying a phone number here means call forwarding is already active, or if I still need to connect my main line to it."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see my agency Example Care at Home, but the text mentions a bicycle shop named Cogwheel Cycle Repair instead, which confused me."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Auth ID or Auth Token mean."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not have accounts with Plivo or Deepgram and I am worried about whether urgent after-hours callers will get connected properly, so I cannot fill out these keys."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

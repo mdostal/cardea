@@ -1,0 +1,159 @@
+# Persona findings that blocked a persona (D76, PANT-2782).
+#
+# D76: "the worst findings are fixed before release". Worst means a finding behind which at least one
+# simulated persona was blocked (`blockers` > 0 in first/findings.json). Every such finding is listed
+# here, and `npm run release:gate` (scripts/release-gate.mjs) checks that the list matches
+# first/findings.json, then fails the release while one is open and not accepted by the operator.
+#
+#   status     open or fixed
+#   fixed_by   for fixed: the ticket and the test that shows the fix
+#   accepted   for an open finding the operator ships with: who (the operator), the date and where they
+#              said so. Only the operator writes this field; an agent never fills it in.
+#   summary    this repository's own words for the finding; the persona text stays in findings.json.
+version: 1
+source: docs/research/persona-sim/first/findings.json
+findings:
+  - id: f04
+    personas: 15
+    blocked: 13
+    summary: Installing needs a terminal, Node and git; non-technical operators stop at the install section.
+    status: open
+    run: docs/research/persona-sim/newcomer-check/journey.json
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
+  - id: f14
+    personas: 10
+    blocked: 1
+    summary: Fear of unexpected charges on the number and carrier screens.
+    status: open
+    run: docs/research/persona-sim/setup-pages-check/f14.json
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
+  - id: f29
+    personas: 7
+    blocked: 3
+    summary: The review shows required keys as not set without saying when and how they are typed.
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
+    accepted: null
+  - id: f47
+    personas: 4
+    blocked: 3
+    summary: The Google Calendar step needs a Google Cloud client instead of a sign-in.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
+    accepted: null
+  - id: f48
+    personas: 4
+    blocked: 1
+    summary: Developer terms on the Google Calendar client screen.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
+    accepted: null
+  - id: f57
+    personas: 3
+    blocked: 2
+    summary: The Google Calendar client id is refused with an unclear message.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
+    accepted: null
+  - id: f58
+    personas: 3
+    blocked: 1
+    summary: Skipping where it runs leaves the conversation model unset in the review.
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
+    accepted: null
+  - id: f77
+    personas: 2
+    blocked: 1
+    summary: The review shows the calendar as none after another calendar was asked for.
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
+    accepted: null
+  - id: f78
+    personas: 2
+    blocked: 1
+    summary: The Google Calendar client secret needs a terminal command.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
+    accepted: null
+  - id: f114
+    personas: 1
+    blocked: 1
+    summary: Browser voice testing is missing from the review.
+    status: open
+    run: docs/research/persona-sim/setup-pages-check/f114.json
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
+  - id: f115
+    personas: 1
+    blocked: 1
+    summary: The terminal wizard would not go on without the Twilio auth token.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2743
+      test: apps/receptionist/test/wizard-e2e/key-later.test.ts
+    accepted: null
+  - id: f116
+    personas: 1
+    blocked: 1
+    summary: The review shows the character as none after a character was set up.
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
+    accepted: null
+  - id: f117
+    personas: 1
+    blocked: 1
+    summary: The review shows missing keys with no way to enter them.
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
+    accepted: null
+  - id: f118
+    personas: 1
+    blocked: 1
+    summary: The terminal wizard looped on the required account id and auth token.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2743
+      test: apps/receptionist/test/wizard-e2e/key-later.test.ts
+    accepted: null
+  - id: f119
+    personas: 1
+    blocked: 1
+    summary: The Google Cloud console setup keeps refusing the client id format.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
+    accepted: null

@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "build/types",
+    "tsBuildInfoFile": "build/types/.tsbuildinfo",
+    "emitDeclarationOnly": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": [
+    "src",
+    "src/**/*.json",
+    "../receptionist/src/character/live-face/driver.ts",
+    "../receptionist/src/character/live-face/voice.ts",
+    "../receptionist/src/character/live-face/controls.ts",
+    "../receptionist/src/character/live-face/layered.ts"
+  ]
+}

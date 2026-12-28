@@ -1,0 +1,5664 @@
+{
+ "date": "2026-12-16",
+ "model": "gemini-3.5-flash",
+ "personas": 30,
+ "calls": 850,
+ "tokens": 817856,
+ "order": {
+  "answered": 25,
+  "same": 12,
+  "rows": [
+   {
+    "choice": "phone",
+    "named": 25,
+    "mean": 1.56,
+    "first": 19
+   },
+   {
+    "choice": "where",
+    "named": 25,
+    "mean": 2.44,
+    "first": 1
+   },
+   {
+    "choice": "integrations",
+    "named": 25,
+    "mean": 3.16,
+    "first": 1
+   },
+   {
+    "choice": "character",
+    "named": 25,
+    "mean": 3.28,
+    "first": 2
+   },
+   {
+    "choice": "stack",
+    "named": 25,
+    "mean": 4.56,
+    "first": 2
+   }
+  ]
+ },
+ "refusals": [
+  {
+   "step": "existing_numbers",
+   "count": 7,
+   "personas": [
+    "p01",
+    "p12",
+    "p13",
+    "p16",
+    "p20",
+    "p26",
+    "p28"
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "count": 4,
+   "personas": [
+    "p01",
+    "p14",
+    "p19",
+    "p26"
+   ]
+  },
+  {
+   "step": "answers-file",
+   "count": 3,
+   "personas": [
+    "p09",
+    "p10",
+    "p30"
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "count": 2,
+   "personas": [
+    "p21",
+    "p27"
+   ]
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "count": 1,
+   "personas": [
+    "p15"
+   ]
+  },
+  {
+   "step": "embeddings.openai.reuse",
+   "count": 1,
+   "personas": [
+    "p29"
+   ]
+  },
+  {
+   "step": "numbers.plivo.account",
+   "count": 1,
+   "personas": [
+    "p15"
+   ]
+  },
+  {
+   "step": "tts.openai.reuse",
+   "count": 1,
+   "personas": [
+    "p29"
+   ]
+  }
+ ],
+ "ended": [
+  {
+   "id": "p14",
+   "front_end": "browser",
+   "ended": "could not get past calendar.google.client"
+  },
+  {
+   "id": "p15",
+   "front_end": "terminal",
+   "ended": "left the wizard at Plivo calls"
+  },
+  {
+   "id": "p19",
+   "front_end": "browser",
+   "ended": "could not get past calendar.google.client"
+  },
+  {
+   "id": "p21",
+   "front_end": "terminal",
+   "ended": "left the wizard at Twilio account"
+  },
+  {
+   "id": "p27",
+   "front_end": "terminal",
+   "ended": "left the wizard at Twilio account"
+  }
+ ],
+ "findings": [
+  {
+   "id": "f01",
+   "label": "Irrelevant background text and codenames distract users from completing setup",
+   "area": "install",
+   "count": 20,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p02",
+    "p03",
+    "p05",
+    "p06",
+    "p07",
+    "p08",
+    "p11",
+    "p13",
+    "p15",
+    "p16",
+    "p19",
+    "p20",
+    "p21",
+    "p22",
+    "p24",
+    "p25",
+    "p26",
+    "p27",
+    "p28",
+    "p30"
+   ],
+   "notes": [
+    "n055",
+    "n089",
+    "n090",
+    "n163",
+    "n203",
+    "n221",
+    "n252",
+    "n253",
+    "n290",
+    "n366",
+    "n436",
+    "n469",
+    "n470",
+    "n539",
+    "n576",
+    "n616",
+    "n636",
+    "n697",
+    "n723",
+    "n728",
+    "n729",
+    "n774",
+    "n775",
+    "n797",
+    "n840"
+   ]
+  },
+  {
+   "id": "f02",
+   "label": "Difficulty choosing between basic and full call type options",
+   "area": "name and type",
+   "count": 19,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "type"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p05",
+    "p07",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p22",
+    "p23",
+    "p24",
+    "p26",
+    "p27",
+    "p28"
+   ],
+   "notes": [
+    "n005",
+    "n057",
+    "n092",
+    "n165",
+    "n224",
+    "n293",
+    "n336",
+    "n369",
+    "n405",
+    "n472",
+    "n506",
+    "n541",
+    "n578",
+    "n640",
+    "n661",
+    "n701",
+    "n732",
+    "n780",
+    "n800"
+   ]
+  },
+  {
+   "id": "f03",
+   "label": "Unclear term 'slug' in identity step",
+   "area": "name and type",
+   "count": 19,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p07",
+    "p08",
+    "p11",
+    "p12",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p21",
+    "p23",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n003",
+    "n056",
+    "n091",
+    "n116",
+    "n164",
+    "n222",
+    "n254",
+    "n291",
+    "n335",
+    "n404",
+    "n471",
+    "n505",
+    "n540",
+    "n577",
+    "n619",
+    "n660",
+    "n699",
+    "n730",
+    "n799"
+   ]
+  },
+  {
+   "id": "f04",
+   "label": "Non-technical users struggle with developer prerequisites and terminal commands instead of a simple installer",
+   "area": "install",
+   "count": 15,
+   "blockers": 13,
+   "severity": "blocker",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p05",
+    "p07",
+    "p08",
+    "p11",
+    "p12",
+    "p13",
+    "p18",
+    "p19",
+    "p20",
+    "p23",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n001",
+    "n002",
+    "n053",
+    "n054",
+    "n114",
+    "n115",
+    "n162",
+    "n220",
+    "n251",
+    "n289",
+    "n333",
+    "n365",
+    "n503",
+    "n504",
+    "n538",
+    "n575",
+    "n657",
+    "n658",
+    "n659",
+    "n727",
+    "n798"
+   ]
+  },
+  {
+   "id": "f05",
+   "label": "Users missed changing reach Q2 because it defaulted to no or terminal only",
+   "area": "phone",
+   "count": 15,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p05",
+    "p07",
+    "p11",
+    "p12",
+    "p14",
+    "p18",
+    "p20",
+    "p21",
+    "p23",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n007",
+    "n058",
+    "n093",
+    "n167",
+    "n226",
+    "n295",
+    "n338",
+    "n406",
+    "n507",
+    "n580",
+    "n626",
+    "n664",
+    "n703",
+    "n736",
+    "n801"
+   ]
+  },
+  {
+   "id": "f06",
+   "label": "Unclear technical terms like https, wss, or reverse proxy on public_address screen",
+   "area": "phone",
+   "count": 14,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p07",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p24",
+    "p26"
+   ],
+   "notes": [
+    "n021",
+    "n063",
+    "n130",
+    "n236",
+    "n304",
+    "n349",
+    "n385",
+    "n413",
+    "n483",
+    "n515",
+    "n550",
+    "n591",
+    "n709",
+    "n746"
+   ]
+  },
+  {
+   "id": "f07",
+   "label": "Unclear concept and purpose of character setting for phone receptionist",
+   "area": "character",
+   "count": 13,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "character",
+    "choice.character"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p07",
+    "p08",
+    "p11",
+    "p13",
+    "p20",
+    "p22",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n043",
+    "n081",
+    "n107",
+    "n149",
+    "n187",
+    "n188",
+    "n240",
+    "n270",
+    "n321",
+    "n390",
+    "n606",
+    "n648",
+    "n686",
+    "n765"
+   ]
+  },
+  {
+   "id": "f08",
+   "label": "Unclear purpose and terms for adapters.outreach_check and sales tools",
+   "area": "integrations",
+   "count": 13,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.outreach_check"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p05",
+    "p11",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p23",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n031",
+    "n032",
+    "n074",
+    "n184",
+    "n316",
+    "n423",
+    "n493",
+    "n522",
+    "n559",
+    "n560",
+    "n599",
+    "n678",
+    "n679",
+    "n715",
+    "n758",
+    "n815"
+   ]
+  },
+  {
+   "id": "f09",
+   "label": "Hesitation selecting LLM adapter based on cost recommendation or performance trade-offs",
+   "area": "where it runs",
+   "count": 12,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.llm"
+   ],
+   "personas": [
+    "p02",
+    "p03",
+    "p04",
+    "p08",
+    "p11",
+    "p12",
+    "p18",
+    "p19",
+    "p20",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n070",
+    "n102",
+    "n145",
+    "n265",
+    "n311",
+    "n355",
+    "n519",
+    "n556",
+    "n596",
+    "n712",
+    "n754",
+    "n811"
+   ]
+  },
+  {
+   "id": "f10",
+   "label": "Review summary displays technical jargon and code terms",
+   "area": "review",
+   "count": 12,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p07",
+    "p08",
+    "p11",
+    "p12",
+    "p13",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n052",
+    "n088",
+    "n112",
+    "n113",
+    "n158",
+    "n249",
+    "n277",
+    "n331",
+    "n364",
+    "n400",
+    "n614",
+    "n695",
+    "n773"
+   ]
+  },
+  {
+   "id": "f11",
+   "label": "Jargon and technical memory server terms on adapters.memory screen",
+   "area": "where it runs",
+   "count": 11,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.memory"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p05",
+    "p11",
+    "p12",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p24",
+    "p26"
+   ],
+   "notes": [
+    "n068",
+    "n142",
+    "n179",
+    "n310",
+    "n354",
+    "n486",
+    "n518",
+    "n554",
+    "n595",
+    "n711",
+    "n752"
+   ]
+  },
+  {
+   "id": "f12",
+   "label": "Jargon and technical terms systemd podman Dockerfile on where.service screen",
+   "area": "where it runs",
+   "count": 11,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.service"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p08",
+    "p11",
+    "p12",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p26"
+   ],
+   "notes": [
+    "n067",
+    "n138",
+    "n261",
+    "n308",
+    "n352",
+    "n417",
+    "n485",
+    "n517",
+    "n553",
+    "n594",
+    "n751"
+   ]
+  },
+  {
+   "id": "f13",
+   "label": "Unclear term Twilio Auth Token on channel.phone-twilio.calls screen",
+   "area": "phone",
+   "count": 11,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-twilio.calls"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p07",
+    "p11",
+    "p12",
+    "p13",
+    "p19",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n015",
+    "n062",
+    "n128",
+    "n231",
+    "n300",
+    "n343",
+    "n378",
+    "n547",
+    "n585",
+    "n669",
+    "n741"
+   ]
+  },
+  {
+   "id": "f14",
+   "label": "Fear of unexpected charges when selecting numbers or carrier options",
+   "area": "phone",
+   "count": 10,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "carrier",
+    "choice.phone",
+    "numbers.twilio.number",
+    "reach"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p05",
+    "p12",
+    "p14",
+    "p18",
+    "p19",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n060",
+    "n120",
+    "n121",
+    "n124",
+    "n126",
+    "n127",
+    "n170",
+    "n341",
+    "n407",
+    "n410",
+    "n510",
+    "n545",
+    "n583",
+    "n666",
+    "n667",
+    "n739"
+   ]
+  },
+  {
+   "id": "f15",
+   "label": "Confusing technical jargon on choice stack screen",
+   "area": "how it is built",
+   "count": 10,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.stack"
+   ],
+   "personas": [
+    "p01",
+    "p04",
+    "p07",
+    "p11",
+    "p12",
+    "p13",
+    "p16",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n044",
+    "n151",
+    "n241",
+    "n324",
+    "n357",
+    "n391",
+    "n494",
+    "n607",
+    "n687",
+    "n766"
+   ]
+  },
+  {
+   "id": "f16",
+   "label": "Unclear phone number international format requirements on forward target screen",
+   "area": "final settings",
+   "count": 10,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p01",
+    "p03",
+    "p04",
+    "p07",
+    "p12",
+    "p13",
+    "p16",
+    "p18",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n047",
+    "n109",
+    "n155",
+    "n245",
+    "n360",
+    "n396",
+    "n496",
+    "n532",
+    "n769",
+    "n820"
+   ]
+  },
+  {
+   "id": "f17",
+   "label": "Unclear purpose and terms for adapters.notes_source and Circleback",
+   "area": "integrations",
+   "count": 10,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.notes_source"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p08",
+    "p11",
+    "p14",
+    "p16",
+    "p18",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n029",
+    "n030",
+    "n072",
+    "n267",
+    "n315",
+    "n422",
+    "n492",
+    "n521",
+    "n598",
+    "n676",
+    "n677",
+    "n757"
+   ]
+  },
+  {
+   "id": "f18",
+   "label": "Confused or hesitated about default greeting instructions and pressing Enter in browser",
+   "area": "final settings",
+   "count": 9,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p01",
+    "p04",
+    "p06",
+    "p07",
+    "p11",
+    "p16",
+    "p22",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n046",
+    "n154",
+    "n214",
+    "n215",
+    "n244",
+    "n326",
+    "n495",
+    "n651",
+    "n690",
+    "n768"
+   ]
+  },
+  {
+   "id": "f19",
+   "label": "Confusing long text about buying numbers versus scripts on phone_number screen",
+   "area": "phone",
+   "count": 9,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "phone_number"
+   ],
+   "personas": [
+    "p01",
+    "p03",
+    "p07",
+    "p11",
+    "p12",
+    "p13",
+    "p16",
+    "p18",
+    "p26"
+   ],
+   "notes": [
+    "n016",
+    "n096",
+    "n233",
+    "n301",
+    "n344",
+    "n380",
+    "n479",
+    "n512",
+    "n742"
+   ]
+  },
+  {
+   "id": "f20",
+   "label": "Hesitation identifying local versus remote machine on where.place screen",
+   "area": "where it runs",
+   "count": 9,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.place"
+   ],
+   "personas": [
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p06",
+    "p08",
+    "p16",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n066",
+    "n100",
+    "n135",
+    "n177",
+    "n210",
+    "n259",
+    "n484",
+    "n749",
+    "n808"
+   ]
+  },
+  {
+   "id": "f21",
+   "label": "Terminal command requirement to enable answers feels overly technical for browser wizard",
+   "area": "final settings",
+   "count": 9,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p03",
+    "p08",
+    "p11",
+    "p12",
+    "p20",
+    "p23",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n110",
+    "n274",
+    "n328",
+    "n361",
+    "n611",
+    "n692",
+    "n721",
+    "n770",
+    "n821"
+   ]
+  },
+  {
+   "id": "f22",
+   "label": "Unclear technical terms like Plivo or Deepgram on carrier screen",
+   "area": "phone",
+   "count": 9,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p07",
+    "p11",
+    "p13",
+    "p19",
+    "p20",
+    "p26"
+   ],
+   "notes": [
+    "n009",
+    "n059",
+    "n123",
+    "n228",
+    "n296",
+    "n373",
+    "n543",
+    "n581",
+    "n582",
+    "n737"
+   ]
+  },
+  {
+   "id": "f23",
+   "label": "Confusing attendees explanation and settings on invitations screen",
+   "area": "integrations",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "invitations"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p11",
+    "p18",
+    "p20",
+    "p23",
+    "p26",
+    "p29"
+   ],
+   "notes": [
+    "n039",
+    "n077",
+    "n317",
+    "n523",
+    "n603",
+    "n682",
+    "n683",
+    "n763",
+    "n835"
+   ]
+  },
+  {
+   "id": "f24",
+   "label": "Confusing CLI command instructions on existing_numbers screen",
+   "area": "phone",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p11",
+    "p12",
+    "p13",
+    "p16",
+    "p19",
+    "p20",
+    "p24",
+    "p26"
+   ],
+   "notes": [
+    "n303",
+    "n345",
+    "n348",
+    "n381",
+    "n480",
+    "n482",
+    "n549",
+    "n588",
+    "n590",
+    "n708",
+    "n743"
+   ]
+  },
+  {
+   "id": "f25",
+   "label": "Confusing terminology and hesitation about model location choices on choice.where screen",
+   "area": "where it runs",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p01",
+    "p04",
+    "p05",
+    "p06",
+    "p12",
+    "p13",
+    "p20",
+    "p24"
+   ],
+   "notes": [
+    "n023",
+    "n132",
+    "n176",
+    "n209",
+    "n351",
+    "n387",
+    "n592",
+    "n710"
+   ]
+  },
+  {
+   "id": "f26",
+   "label": "Hesitation over simultaneous/concurrent calls limit on channel.phone-twilio.calls screen",
+   "area": "phone",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-twilio.calls"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p05",
+    "p07",
+    "p12",
+    "p20",
+    "p23"
+   ],
+   "notes": [
+    "n014",
+    "n061",
+    "n129",
+    "n173",
+    "n232",
+    "n342",
+    "n584",
+    "n668"
+   ]
+  },
+  {
+   "id": "f27",
+   "label": "Hesitation selecting built-in memory adapter option based on recommendations or safety",
+   "area": "where it runs",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.memory"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p05",
+    "p08",
+    "p19",
+    "p22",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n069",
+    "n143",
+    "n180",
+    "n263",
+    "n555",
+    "n643",
+    "n753",
+    "n810"
+   ]
+  },
+  {
+   "id": "f28",
+   "label": "Unclear technical jargon slug and terminal on answers screen",
+   "area": "final settings",
+   "count": 8,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p01",
+    "p08",
+    "p11",
+    "p13",
+    "p16",
+    "p18",
+    "p24",
+    "p26"
+   ],
+   "notes": [
+    "n048",
+    "n273",
+    "n329",
+    "n397",
+    "n497",
+    "n533",
+    "n720",
+    "n771"
+   ]
+  },
+  {
+   "id": "f29",
+   "label": "Testers hesitate because review summary shows essential credentials as not set",
+   "area": "review",
+   "count": 7,
+   "blockers": 3,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p04",
+    "p05",
+    "p11",
+    "p16",
+    "p18",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n159",
+    "n201",
+    "n332",
+    "n500",
+    "n537",
+    "n772",
+    "n824"
+   ]
+  },
+  {
+   "id": "f30",
+   "label": "Excessive legal text and consent warnings on recording screen",
+   "area": "final settings",
+   "count": 7,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p01",
+    "p03",
+    "p07",
+    "p11",
+    "p13",
+    "p16",
+    "p28"
+   ],
+   "notes": [
+    "n049",
+    "n111",
+    "n247",
+    "n330",
+    "n399",
+    "n498",
+    "n822"
+   ]
+  },
+  {
+   "id": "f31",
+   "label": "Uncertainty over what email address to input on invite_address screen",
+   "area": "integrations",
+   "count": 7,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "invite_address"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p08",
+    "p18",
+    "p23",
+    "p24"
+   ],
+   "notes": [
+    "n040",
+    "n078",
+    "n105",
+    "n268",
+    "n524",
+    "n684",
+    "n716"
+   ]
+  },
+  {
+   "id": "f32",
+   "label": "Uncertainty whether skipping choice.where affects service or model setup",
+   "area": "where it runs",
+   "count": 7,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p04",
+    "p11",
+    "p13",
+    "p14",
+    "p26"
+   ],
+   "notes": [
+    "n024",
+    "n065",
+    "n133",
+    "n306",
+    "n388",
+    "n415",
+    "n748"
+   ]
+  },
+  {
+   "id": "f33",
+   "label": "Confusing EU legal compliance references on meeting_opening_line screen",
+   "area": "integrations",
+   "count": 6,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "meeting_opening_line"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p05",
+    "p11",
+    "p18",
+    "p24"
+   ],
+   "notes": [
+    "n042",
+    "n080",
+    "n186",
+    "n318",
+    "n525",
+    "n717"
+   ]
+  },
+  {
+   "id": "f34",
+   "label": "Confusing note about turning on responding later",
+   "area": "name and type",
+   "count": 6,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "type"
+   ],
+   "personas": [
+    "p04",
+    "p06",
+    "p15",
+    "p20",
+    "p21",
+    "p26"
+   ],
+   "notes": [
+    "n118",
+    "n207",
+    "n440",
+    "n579",
+    "n622",
+    "n733"
+   ]
+  },
+  {
+   "id": "f35",
+   "label": "Confusing technical terms and brand names on adapters.translation screen",
+   "area": "integrations",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.translation"
+   ],
+   "personas": [
+    "p01",
+    "p08",
+    "p18",
+    "p23",
+    "p24"
+   ],
+   "notes": [
+    "n027",
+    "n028",
+    "n266",
+    "n520",
+    "n675",
+    "n714"
+   ]
+  },
+  {
+   "id": "f36",
+   "label": "Confusing warning that leaving criteria empty prevents anyone from being put through",
+   "area": "final settings",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p03",
+    "p05",
+    "p07",
+    "p12",
+    "p20"
+   ],
+   "notes": [
+    "n108",
+    "n197",
+    "n243",
+    "n358",
+    "n608"
+   ]
+  },
+  {
+   "id": "f37",
+   "label": "Confusion on channel.phone-plivo.calls due to Deepgram key instructions on Plivo page",
+   "area": "phone",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p03",
+    "p15",
+    "p24",
+    "p28",
+    "p29"
+   ],
+   "notes": [
+    "n094",
+    "n452",
+    "n458",
+    "n706",
+    "n803",
+    "n826"
+   ]
+  },
+  {
+   "id": "f38",
+   "label": "Confusion over applicability of meeting references to phone call screening",
+   "area": "integrations",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "meeting_opening_line"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p20",
+    "p23",
+    "p26"
+   ],
+   "notes": [
+    "n041",
+    "n079",
+    "n604",
+    "n685",
+    "n764"
+   ]
+  },
+  {
+   "id": "f39",
+   "label": "Expected previously selected calendar adapter option on adapters.booking screen",
+   "area": "integrations",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p14",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n026",
+    "n071",
+    "n421",
+    "n557",
+    "n756"
+   ]
+  },
+  {
+   "id": "f40",
+   "label": "Hesitation about automatic startup impact on boot on where.start_at_boot screen",
+   "area": "where it runs",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.start_at_boot"
+   ],
+   "personas": [
+    "p04",
+    "p08",
+    "p14",
+    "p20",
+    "p26"
+   ],
+   "notes": [
+    "n137",
+    "n260",
+    "n416",
+    "n593",
+    "n750"
+   ]
+  },
+  {
+   "id": "f41",
+   "label": "Privacy and patient data safety concerns causing hesitation on call recording",
+   "area": "final settings",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p05",
+    "p20",
+    "p23"
+   ],
+   "notes": [
+    "n085",
+    "n157",
+    "n199",
+    "n612",
+    "n693"
+   ]
+  },
+  {
+   "id": "f42",
+   "label": "Uncertainty whether to type explicit 3 for default concurrent calls on channel.phone-twilio.calls",
+   "area": "phone",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-twilio.calls"
+   ],
+   "personas": [
+    "p11",
+    "p14",
+    "p18",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n299",
+    "n412",
+    "n511",
+    "n546",
+    "n740"
+   ]
+  },
+  {
+   "id": "f43",
+   "label": "Unclear technical terms like carrier, port, or VoIP on existing_numbers screen",
+   "area": "phone",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p01",
+    "p11",
+    "p12",
+    "p13",
+    "p18"
+   ],
+   "notes": [
+    "n018",
+    "n020",
+    "n302",
+    "n346",
+    "n382",
+    "n513"
+   ]
+  },
+  {
+   "id": "f44",
+   "label": "Unclear term 'blurb' or missing purpose explanation",
+   "area": "name and type",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p04",
+    "p15",
+    "p21",
+    "p27",
+    "p29"
+   ],
+   "notes": [
+    "n117",
+    "n439",
+    "n620",
+    "n778",
+    "n825"
+   ]
+  },
+  {
+   "id": "f45",
+   "label": "Unclear term line owner (slug) on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15",
+    "p16",
+    "p24",
+    "p28",
+    "p29"
+   ],
+   "notes": [
+    "n457",
+    "n463",
+    "n468",
+    "n477",
+    "n705",
+    "n802",
+    "n828"
+   ]
+  },
+  {
+   "id": "f46",
+   "label": "Worry over cloudflared/quick tunnel lack of uptime guarantee on public_address screen",
+   "area": "phone",
+   "count": 5,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p12",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n022",
+    "n064",
+    "n350",
+    "n551",
+    "n747"
+   ]
+  },
+  {
+   "id": "f47",
+   "label": "Complex developer steps required instead of standard sign-in on calendar.google.client",
+   "area": "integrations",
+   "count": 4,
+   "blockers": 3,
+   "severity": "blocker",
+   "steps": [
+    "calendar.google.client"
+   ],
+   "personas": [
+    "p01",
+    "p14",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n033",
+    "n035",
+    "n037",
+    "n038",
+    "n424",
+    "n561",
+    "n567",
+    "n570",
+    "n759",
+    "n760"
+   ]
+  },
+  {
+   "id": "f48",
+   "label": "Unclear developer jargon and concepts on calendar.google.client",
+   "area": "integrations",
+   "count": 4,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "calendar.google.client"
+   ],
+   "personas": [
+    "p01",
+    "p14",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n034",
+    "n036",
+    "n427",
+    "n431",
+    "n562",
+    "n566",
+    "n569",
+    "n574",
+    "n762"
+   ]
+  },
+  {
+   "id": "f49",
+   "label": "Expected reach screen to directly ask for phone number instead of options",
+   "area": "phone",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p01",
+    "p13",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n008",
+    "n372",
+    "n542",
+    "n735"
+   ]
+  },
+  {
+   "id": "f50",
+   "label": "Hesitation and confusion entering number on existing_numbers screen",
+   "area": "phone",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p01",
+    "p03",
+    "p07",
+    "p18"
+   ],
+   "notes": [
+    "n017",
+    "n097",
+    "n234",
+    "n514"
+   ]
+  },
+  {
+   "id": "f51",
+   "label": "Hesitation choosing local versus hosted model costs on where.models screen",
+   "area": "where it runs",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.models"
+   ],
+   "personas": [
+    "p04",
+    "p05",
+    "p12",
+    "p14"
+   ],
+   "notes": [
+    "n141",
+    "n178",
+    "n353",
+    "n418"
+   ]
+  },
+  {
+   "id": "f52",
+   "label": "Install screen lacks clear information on local data privacy and cloud model key usage",
+   "area": "install",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p05",
+    "p12",
+    "p14",
+    "p21"
+   ],
+   "notes": [
+    "n161",
+    "n334",
+    "n402",
+    "n617"
+   ]
+  },
+  {
+   "id": "f53",
+   "label": "Red error text or confusing placeholder on existing_numbers screen",
+   "area": "phone",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p13",
+    "p20",
+    "p26",
+    "p28"
+   ],
+   "notes": [
+    "n383",
+    "n589",
+    "n744",
+    "n806"
+   ]
+  },
+  {
+   "id": "f54",
+   "label": "Terminal command requirement for access token on booking.calendly.account",
+   "area": "integrations",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "booking.calendly.account"
+   ],
+   "personas": [
+    "p08",
+    "p11",
+    "p18",
+    "p24"
+   ],
+   "notes": [
+    "n269",
+    "n319",
+    "n320",
+    "n527",
+    "n718"
+   ]
+  },
+  {
+   "id": "f55",
+   "label": "Unclear terms like transcription or carrier speech on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 4,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p01",
+    "p04",
+    "p13",
+    "p16"
+   ],
+   "notes": [
+    "n011",
+    "n125",
+    "n375",
+    "n475"
+   ]
+  },
+  {
+   "id": "f56",
+   "label": "Skipping integration setup because user relies on paper schedule",
+   "area": "integrations",
+   "count": 4,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "choice.integrations"
+   ],
+   "personas": [
+    "p04",
+    "p07",
+    "p12",
+    "p13"
+   ],
+   "notes": [
+    "n148",
+    "n239",
+    "n356",
+    "n389"
+   ]
+  },
+  {
+   "id": "f57",
+   "label": "Client ID validation error message on calendar.google.client",
+   "area": "integrations",
+   "count": 3,
+   "blockers": 2,
+   "severity": "blocker",
+   "steps": [
+    "calendar.google.client"
+   ],
+   "personas": [
+    "p14",
+    "p19",
+    "p26"
+   ],
+   "notes": [
+    "n426",
+    "n428",
+    "n430",
+    "n432",
+    "n434",
+    "n563",
+    "n565",
+    "n573",
+    "n761"
+   ]
+  },
+  {
+   "id": "f58",
+   "label": "Skipping where it runs leaves conversation model unset in review summary",
+   "area": "review",
+   "count": 3,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p01",
+    "p07",
+    "p23"
+   ],
+   "notes": [
+    "n051",
+    "n250",
+    "n696"
+   ]
+  },
+  {
+   "id": "f59",
+   "label": "Confusing how to format screening fit criteria or whether to use semicolons",
+   "area": "final settings",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p01",
+    "p11",
+    "p18"
+   ],
+   "notes": [
+    "n045",
+    "n325",
+    "n530"
+   ]
+  },
+  {
+   "id": "f60",
+   "label": "Confusing technical adapter names in adapters.calendar screen",
+   "area": "integrations",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.calendar"
+   ],
+   "personas": [
+    "p01",
+    "p11",
+    "p26"
+   ],
+   "notes": [
+    "n025",
+    "n313",
+    "n755"
+   ]
+  },
+  {
+   "id": "f61",
+   "label": "Hesitation over third-party external data routing and privacy across carrier and address options",
+   "area": "phone",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier",
+    "channel.phone-twilio.calls",
+    "choice.phone",
+    "public_address",
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p05",
+    "p12",
+    "p21"
+   ],
+   "notes": [
+    "n166",
+    "n168",
+    "n169",
+    "n172",
+    "n174",
+    "n337",
+    "n339",
+    "n340",
+    "n624",
+    "n627"
+   ]
+  },
+  {
+   "id": "f62",
+   "label": "Irrelevant or confusing meeting audio recording options for phone or non-meeting setups",
+   "area": "final settings",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "meeting_recording"
+   ],
+   "personas": [
+    "p01",
+    "p18",
+    "p20"
+   ],
+   "notes": [
+    "n050",
+    "n535",
+    "n613"
+   ]
+  },
+  {
+   "id": "f63",
+   "label": "Privacy and patient data safety concerns causing hesitation on meeting recording",
+   "area": "final settings",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "meeting_recording"
+   ],
+   "personas": [
+    "p02",
+    "p05",
+    "p23"
+   ],
+   "notes": [
+    "n086",
+    "n200",
+    "n694"
+   ]
+  },
+  {
+   "id": "f64",
+   "label": "Redundant booking adapter selection after choosing calendar adapter",
+   "area": "integrations",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p03",
+    "p11",
+    "p29"
+   ],
+   "notes": [
+    "n103",
+    "n314",
+    "n833"
+   ]
+  },
+  {
+   "id": "f65",
+   "label": "Technical search_and_buy phrasing causes hesitation or code-like option confusion on numbers screens",
+   "area": "phone",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.plivo.number",
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p01",
+    "p11",
+    "p16"
+   ],
+   "notes": [
+    "n013",
+    "n298",
+    "n476"
+   ]
+  },
+  {
+   "id": "f66",
+   "label": "Terminal command requirement for entry on calendar.ics-feed.feed screen",
+   "area": "integrations",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "calendar.ics-feed.feed"
+   ],
+   "personas": [
+    "p02",
+    "p20",
+    "p23"
+   ],
+   "notes": [
+    "n075",
+    "n076",
+    "n600",
+    "n601",
+    "n602",
+    "n680",
+    "n681"
+   ]
+  },
+  {
+   "id": "f67",
+   "label": "Uncertainty about IP domain username format on where.ssh_host screen",
+   "area": "where it runs",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.ssh_host"
+   ],
+   "personas": [
+    "p03",
+    "p28",
+    "p29"
+   ],
+   "notes": [
+    "n101",
+    "n809",
+    "n830"
+   ]
+  },
+  {
+   "id": "f68",
+   "label": "Unclear adapter terminology on adapters.llm screen",
+   "area": "where it runs",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.llm"
+   ],
+   "personas": [
+    "p04",
+    "p11",
+    "p16"
+   ],
+   "notes": [
+    "n144",
+    "n312",
+    "n487"
+   ]
+  },
+  {
+   "id": "f69",
+   "label": "Unclear cost or data privacy implications of recommended stack",
+   "area": "how it is built",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.stack"
+   ],
+   "personas": [
+    "p02",
+    "p04",
+    "p05"
+   ],
+   "notes": [
+    "n082",
+    "n152",
+    "n189"
+   ]
+  },
+  {
+   "id": "f70",
+   "label": "Unclear slug formatting rules and hyphenation requirements",
+   "area": "name and type",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p15",
+    "p22",
+    "p27"
+   ],
+   "notes": [
+    "n438",
+    "n638",
+    "n777"
+   ]
+  },
+  {
+   "id": "f71",
+   "label": "Unclear technical terms root and user service on where.start_at_boot screen",
+   "area": "where it runs",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.start_at_boot"
+   ],
+   "personas": [
+    "p04",
+    "p11",
+    "p18"
+   ],
+   "notes": [
+    "n136",
+    "n307",
+    "n516"
+   ]
+  },
+  {
+   "id": "f72",
+   "label": "Unclear term public address on choice.phone screen",
+   "area": "phone",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p04",
+    "p13",
+    "p26"
+   ],
+   "notes": [
+    "n119",
+    "n370",
+    "n734"
+   ]
+  },
+  {
+   "id": "f73",
+   "label": "Unclear terminology Flayr on character screen",
+   "area": "character",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "character"
+   ],
+   "personas": [
+    "p06",
+    "p11",
+    "p28"
+   ],
+   "notes": [
+    "n212",
+    "n322",
+    "n817"
+   ]
+  },
+  {
+   "id": "f74",
+   "label": "Unnoticed or unexpected international plus sign format requirement on existing_numbers screen",
+   "area": "phone",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p01",
+    "p12",
+    "p16"
+   ],
+   "notes": [
+    "n019",
+    "n347",
+    "n481"
+   ]
+  },
+  {
+   "id": "f75",
+   "label": "Unsure whether leaving forward target empty is safe when testing browser voice",
+   "area": "final settings",
+   "count": 3,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p06",
+    "p08",
+    "p22"
+   ],
+   "notes": [
+    "n216",
+    "n272",
+    "n652"
+   ]
+  },
+  {
+   "id": "f76",
+   "label": "Excessive text causes users to skip reading stack options",
+   "area": "how it is built",
+   "count": 3,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "choice.stack"
+   ],
+   "personas": [
+    "p07",
+    "p13",
+    "p23"
+   ],
+   "notes": [
+    "n242",
+    "n392",
+    "n688"
+   ]
+  },
+  {
+   "id": "f77",
+   "label": "Review summary shows calendar adapter as none instead of connected to Outlook",
+   "area": "review",
+   "count": 2,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p16",
+    "p28"
+   ],
+   "notes": [
+    "n499",
+    "n823"
+   ]
+  },
+  {
+   "id": "f78",
+   "label": "Terminal command requirement for client secret on calendar.google.client",
+   "area": "integrations",
+   "count": 2,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "calendar.google.client"
+   ],
+   "personas": [
+    "p14",
+    "p19"
+   ],
+   "notes": [
+    "n425",
+    "n429",
+    "n433",
+    "n435",
+    "n564",
+    "n571",
+    "n572"
+   ]
+  },
+  {
+   "id": "f79",
+   "label": "Ambiguous forward label default asking what to call it",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p06",
+    "p11"
+   ],
+   "notes": [
+    "n217",
+    "n327"
+   ]
+  },
+  {
+   "id": "f80",
+   "label": "Answers file template lacks clear combined examples for enabling phone parameters and providers",
+   "area": "answers file",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p09",
+    "p10"
+   ],
+   "notes": [
+    "n279",
+    "n283"
+   ]
+  },
+  {
+   "id": "f81",
+   "label": "Audio recording setting feels irrelevant when using browser voice transcript only",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p06",
+    "p22"
+   ],
+   "notes": [
+    "n218",
+    "n655"
+   ]
+  },
+  {
+   "id": "f82",
+   "label": "Concern that skipping phone setup on choice.phone also skips browser voice",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p06",
+    "p22"
+   ],
+   "notes": [
+    "n208",
+    "n641"
+   ]
+  },
+  {
+   "id": "f83",
+   "label": "Concerns regarding privacy and recordings with Circleback adapter",
+   "area": "integrations",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.notes_source"
+   ],
+   "personas": [
+    "p02",
+    "p05"
+   ],
+   "notes": [
+    "n073",
+    "n183"
+   ]
+  },
+  {
+   "id": "f84",
+   "label": "Expectation to paste Deepgram key directly into web page rather than terminal",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p03",
+    "p16"
+   ],
+   "notes": [
+    "n095",
+    "n478"
+   ]
+  },
+  {
+   "id": "f85",
+   "label": "Hesitation confirming local default model name on llm.openai-compatible.model screen",
+   "area": "where it runs",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "llm.openai-compatible.model"
+   ],
+   "personas": [
+    "p06",
+    "p22"
+   ],
+   "notes": [
+    "n211",
+    "n645"
+   ]
+  },
+  {
+   "id": "f86",
+   "label": "Hesitation finding main office number format on existing_numbers screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p20",
+    "p28"
+   ],
+   "notes": [
+    "n587",
+    "n805"
+   ]
+  },
+  {
+   "id": "f87",
+   "label": "Hesitation over changing public address on every start on public_address screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p11",
+    "p13"
+   ],
+   "notes": [
+    "n305",
+    "n386"
+   ]
+  },
+  {
+   "id": "f88",
+   "label": "Hesitation verifying local server URL on llm.openai-compatible.base_url screen",
+   "area": "where it runs",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "llm.openai-compatible.base_url"
+   ],
+   "personas": [
+    "p14",
+    "p22"
+   ],
+   "notes": [
+    "n419",
+    "n644"
+   ]
+  },
+  {
+   "id": "f89",
+   "label": "Long text with technical jargon on reach screen caused hesitation",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p13",
+    "p16"
+   ],
+   "notes": [
+    "n371",
+    "n473"
+   ]
+  },
+  {
+   "id": "f90",
+   "label": "Mismatch between choice.where header and page content text",
+   "area": "where it runs",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p03",
+    "p19"
+   ],
+   "notes": [
+    "n099",
+    "n552"
+   ]
+  },
+  {
+   "id": "f91",
+   "label": "Missing appointment software options on adapters.booking screen",
+   "area": "integrations",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p20",
+    "p23"
+   ],
+   "notes": [
+    "n597",
+    "n673",
+    "n674"
+   ]
+  },
+  {
+   "id": "f92",
+   "label": "Missing Outlook/Microsoft 365 calendar option on adapters.calendar screen",
+   "area": "integrations",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.calendar",
+    "choice.integrations"
+   ],
+   "personas": [
+    "p16",
+    "p28"
+   ],
+   "notes": [
+    "n488",
+    "n489",
+    "n490",
+    "n812"
+   ]
+  },
+  {
+   "id": "f93",
+   "label": "Missing Outlook/Microsoft 365 option on adapters.booking screen",
+   "area": "integrations",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p16",
+    "p28"
+   ],
+   "notes": [
+    "n491",
+    "n813"
+   ]
+  },
+  {
+   "id": "f94",
+   "label": "Privacy concern about forward target number exposure to third parties or callers",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p05",
+    "p23"
+   ],
+   "notes": [
+    "n198",
+    "n691"
+   ]
+  },
+  {
+   "id": "f95",
+   "label": "Quickstart example command conflicts with text instructions for running setup interactively",
+   "area": "install",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p15",
+    "p22"
+   ],
+   "notes": [
+    "n437",
+    "n637"
+   ]
+  },
+  {
+   "id": "f96",
+   "label": "Screening examples about quotes and companies do not fit non-office businesses",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p13",
+    "p26"
+   ],
+   "notes": [
+    "n394",
+    "n767"
+   ]
+  },
+  {
+   "id": "f97",
+   "label": "Selected cloudflared because no setup was required on public_address screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p04",
+    "p28"
+   ],
+   "notes": [
+    "n131",
+    "n807"
+   ]
+  },
+  {
+   "id": "f98",
+   "label": "Setup wizard order places application settings before deployment stack and host",
+   "area": "review",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p09",
+    "p25"
+   ],
+   "notes": [
+    "n281",
+    "n725"
+   ]
+  },
+  {
+   "id": "f99",
+   "label": "Uncertainty about greeting behavior for welcome option on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p01",
+    "p21"
+   ],
+   "notes": [
+    "n012",
+    "n628"
+   ]
+  },
+  {
+   "id": "f100",
+   "label": "Uncertainty around filling optional identity fields versus pressing Enter",
+   "area": "name and type",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p11",
+    "p13"
+   ],
+   "notes": [
+    "n292",
+    "n368"
+   ]
+  },
+  {
+   "id": "f101",
+   "label": "Uncertainty whether leaving phone_number blank is safe before review",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "phone_number"
+   ],
+   "personas": [
+    "p20",
+    "p29"
+   ],
+   "notes": [
+    "n586",
+    "n829"
+   ]
+  },
+  {
+   "id": "f102",
+   "label": "Uncertainty whether typing is needed after choosing search_and_buy on phone_number screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "phone_number"
+   ],
+   "personas": [
+    "p19",
+    "p28"
+   ],
+   "notes": [
+    "n548",
+    "n804"
+   ]
+  },
+  {
+   "id": "f103",
+   "label": "Unclear model version name on llm.google.model screen",
+   "area": "where it runs",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "llm.google.model"
+   ],
+   "personas": [
+    "p04",
+    "p29"
+   ],
+   "notes": [
+    "n146",
+    "n832"
+   ]
+  },
+  {
+   "id": "f104",
+   "label": "Unclear technical jargon on where.service screen causing hesitation",
+   "area": "where it runs",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.service"
+   ],
+   "personas": [
+    "p04",
+    "p11"
+   ],
+   "notes": [
+    "n139",
+    "n309"
+   ]
+  },
+  {
+   "id": "f105",
+   "label": "Unclear terminology fit criteria on screening screen",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p04",
+    "p13"
+   ],
+   "notes": [
+    "n153",
+    "n393"
+   ]
+  },
+  {
+   "id": "f106",
+   "label": "Unclear whether character setup involves extra cost",
+   "area": "character",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.character"
+   ],
+   "personas": [
+    "p04",
+    "p22"
+   ],
+   "notes": [
+    "n150",
+    "n647"
+   ]
+  },
+  {
+   "id": "f107",
+   "label": "Unsure if forward target can be left blank for conditional forwarding",
+   "area": "final settings",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p02",
+    "p20"
+   ],
+   "notes": [
+    "n084",
+    "n609"
+   ]
+  },
+  {
+   "id": "f108",
+   "label": "Vague blurb field prompt causes hesitation or skipping",
+   "area": "name and type",
+   "count": 2,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p06",
+    "p22"
+   ],
+   "notes": [
+    "n206",
+    "n639"
+   ]
+  },
+  {
+   "id": "f109",
+   "label": "Cleared text field and skipped optional input on existing_numbers screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p13",
+    "p26"
+   ],
+   "notes": [
+    "n384",
+    "n745"
+   ]
+  },
+  {
+   "id": "f110",
+   "label": "Confusing label text containing redundant term 'responding' in type options",
+   "area": "name and type",
+   "count": 2,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "type"
+   ],
+   "personas": [
+    "p21",
+    "p23"
+   ],
+   "notes": [
+    "n623",
+    "n662"
+   ]
+  },
+  {
+   "id": "f111",
+   "label": "Expected character voice settings on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p18",
+    "p19"
+   ],
+   "notes": [
+    "n509",
+    "n544"
+   ]
+  },
+  {
+   "id": "f112",
+   "label": "Skipped adding known callers on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15",
+    "p29"
+   ],
+   "notes": [
+    "n455",
+    "n461",
+    "n466",
+    "n827"
+   ]
+  },
+  {
+   "id": "f113",
+   "label": "Skipped technical CLI instructions on existing_numbers screen",
+   "area": "phone",
+   "count": 2,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "existing_numbers"
+   ],
+   "personas": [
+    "p03",
+    "p07"
+   ],
+   "notes": [
+    "n098",
+    "n235"
+   ]
+  },
+  {
+   "id": "f114",
+   "label": "Browser voice call testing option is missing from review summary",
+   "area": "review",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p06"
+   ],
+   "notes": [
+    "n219"
+   ]
+  },
+  {
+   "id": "f115",
+   "label": "Missing Twilio Auth Token credentials on numbers.twilio.account screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n792",
+    "n794",
+    "n795"
+   ]
+  },
+  {
+   "id": "f116",
+   "label": "Review summary shows character adapter as none despite prior character setup",
+   "area": "review",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n536"
+   ]
+  },
+  {
+   "id": "f117",
+   "label": "Review summary shows missing API credentials with no way to enter them",
+   "area": "review",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p02"
+   ],
+   "notes": [
+    "n087"
+   ]
+  },
+  {
+   "id": "f118",
+   "label": "Setup looping on required Account SID and Auth Token on numbers.twilio.account",
+   "area": "phone",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n634",
+    "n635"
+   ]
+  },
+  {
+   "id": "f119",
+   "label": "This whole Google Cloud console setup is way too complicated and keeps throwing errors about the client id format.",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 1,
+   "severity": "blocker",
+   "steps": [
+    "calendar.google.client"
+   ],
+   "personas": [
+    "p19"
+   ],
+   "notes": [
+    "n568"
+   ]
+  },
+  {
+   "id": "f120",
+   "label": "Answers file template lacks clear instructions for switching from local to hosted OpenAI models",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p30"
+   ],
+   "notes": [
+    "n841"
+   ]
+  },
+  {
+   "id": "f121",
+   "label": "Answers file template lacks example configuration for Anthropic API keys and models",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p09"
+   ],
+   "notes": [
+    "n278"
+   ]
+  },
+  {
+   "id": "f122",
+   "label": "Answers file template leaves where section keys commented out without explicit defaults",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p17"
+   ],
+   "notes": [
+    "n501"
+   ]
+  },
+  {
+   "id": "f123",
+   "label": "Answers file template omits required adapters.memory configuration block and options",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.2",
+    "answers-file.3"
+   ],
+   "personas": [
+    "p10"
+   ],
+   "notes": [
+    "n285",
+    "n287"
+   ]
+  },
+  {
+   "id": "f124",
+   "label": "Answers file validation fails on Anthropic model placeholder version syntax",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.2"
+   ],
+   "personas": [
+    "p09"
+   ],
+   "notes": [
+    "n280"
+   ]
+  },
+  {
+   "id": "f125",
+   "label": "Cannot turn off specific default screening questions like asking for company name",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p02"
+   ],
+   "notes": [
+    "n083"
+   ]
+  },
+  {
+   "id": "f126",
+   "label": "Confusing key reuse prompts when conversation model is set to Google",
+   "area": "how it is built",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "embeddings.openai.reuse",
+    "tts.openai.reuse"
+   ],
+   "personas": [
+    "p29"
+   ],
+   "notes": [
+    "n837",
+    "n838",
+    "n839"
+   ]
+  },
+  {
+   "id": "f127",
+   "label": "Confusing text about Plivo and Deepgram after choosing Twilio on voice_runtime.carrier_speech",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p26"
+   ],
+   "notes": [
+    "n738"
+   ]
+  },
+  {
+   "id": "f128",
+   "label": "Confusion over Auth Token prompt after leaving Account SID blank on numbers.twilio.account",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n631",
+    "n633"
+   ]
+  },
+  {
+   "id": "f129",
+   "label": "Confusion over entering token after skipping Account SID on numbers.twilio.account",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n789"
+   ]
+  },
+  {
+   "id": "f130",
+   "label": "Default stack choices do not meet local confidentiality requirements",
+   "area": "how it is built",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.tts",
+    "choice.stack"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n190",
+    "n191"
+   ]
+  },
+  {
+   "id": "f131",
+   "label": "Desire to disclose AI receptionist identity immediately in greeting",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p12"
+   ],
+   "notes": [
+    "n359"
+   ]
+  },
+  {
+   "id": "f132",
+   "label": "Desire to ensure recordings and data remain local on this machine",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "storage_destination"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n196"
+   ]
+  },
+  {
+   "id": "f133",
+   "label": "Disabled voice runtimes in review cause uncertainty about browser voice support",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n656"
+   ]
+  },
+  {
+   "id": "f134",
+   "label": "Expected AI model or character setup next on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n453"
+   ]
+  },
+  {
+   "id": "f135",
+   "label": "Expected calendar integration step at various points in phone wizard flow",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier",
+    "choice.phone",
+    "numbers.twilio.account",
+    "reach",
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n781",
+    "n782",
+    "n783",
+    "n785",
+    "n787",
+    "n790",
+    "n793",
+    "n796"
+   ]
+  },
+  {
+   "id": "f136",
+   "label": "Expected clear guidance on internal server routing on public_address screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n175"
+   ]
+  },
+  {
+   "id": "f137",
+   "label": "Expected phone answering to be enabled by default on reach screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p16"
+   ],
+   "notes": [
+    "n474"
+   ]
+  },
+  {
+   "id": "f138",
+   "label": "Expected phone number prompt instead of public address or carrier choices on choice.phone",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p01"
+   ],
+   "notes": [
+    "n006"
+   ]
+  },
+  {
+   "id": "f139",
+   "label": "Expected phone or calendar setup instead of blurb step",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n779"
+   ]
+  },
+  {
+   "id": "f140",
+   "label": "Expected video call configuration options on identity and type steps",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity",
+    "type"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n255",
+    "n256"
+   ]
+  },
+  {
+   "id": "f141",
+   "label": "Had to guess area code to find local numbers on numbers.twilio.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n230"
+   ]
+  },
+  {
+   "id": "f142",
+   "label": "Hesitated because no public knowledge entries were available yet",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n398"
+   ]
+  },
+  {
+   "id": "f143",
+   "label": "Hesitation and lack of clear carrier pricing details on carrier screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p14"
+   ],
+   "notes": [
+    "n408",
+    "n409"
+   ]
+  },
+  {
+   "id": "f144",
+   "label": "Hesitation configuring server command string on memory.mcp.server screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "memory.mcp.server"
+   ],
+   "personas": [
+    "p29"
+   ],
+   "notes": [
+    "n831"
+   ]
+  },
+  {
+   "id": "f145",
+   "label": "Hesitation confirming privacy options on adapters.llm screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.llm"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n181"
+   ]
+  },
+  {
+   "id": "f146",
+   "label": "Hesitation due to missing custom character file and choosing default instead",
+   "area": "character",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "character"
+   ],
+   "personas": [
+    "p28"
+   ],
+   "notes": [
+    "n818"
+   ]
+  },
+  {
+   "id": "f147",
+   "label": "Hesitation due to missing Deepgram key when prepared with Gemini credentials",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n454"
+   ]
+  },
+  {
+   "id": "f148",
+   "label": "Hesitation over boss permission to set up phone line on choice.phone screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n663"
+   ]
+  },
+  {
+   "id": "f149",
+   "label": "Hesitation over caller interrupt option risks on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n629"
+   ]
+  },
+  {
+   "id": "f150",
+   "label": "Hesitation when re-prompted for required Account SID on numbers.twilio.account screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n791"
+   ]
+  },
+  {
+   "id": "f151",
+   "label": "I do not know what a slug or blurb means here. I had to guess what to type.",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n367"
+   ]
+  },
+  {
+   "id": "f152",
+   "label": "I picked Twilio because the text says it includes speech, which sounds simpler than the other option.",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n374"
+   ]
+  },
+  {
+   "id": "f153",
+   "label": "I was not sure which carrier to pick because I do not handle our phone bills. I switched to Twilio because the note says it includes speech and sounds simpler.",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n665"
+   ]
+  },
+  {
+   "id": "f154",
+   "label": "I was not sure which company to pick. The helper text said Twilio includes speech, which sounded simpler to me than setting up two different services.",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n508"
+   ]
+  },
+  {
+   "id": "f155",
+   "label": "Install screen lacks an immediate option to connect Cal com calendar",
+   "area": "install",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n776"
+   ]
+  },
+  {
+   "id": "f156",
+   "label": "Install screen lacks an option for bilingual language configuration",
+   "area": "install",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n698"
+   ]
+  },
+  {
+   "id": "f157",
+   "label": "Jargon and technical terms on where.place screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.place"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n134"
+   ]
+  },
+  {
+   "id": "f158",
+   "label": "Lack of clarity on pricing for booking adapter choices",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p14"
+   ],
+   "notes": [
+    "n420"
+   ]
+  },
+  {
+   "id": "f159",
+   "label": "Long answer option text alongside Enter default is confusing",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n654"
+   ]
+  },
+  {
+   "id": "f160",
+   "label": "Long text about carrier reporting prices on numbers.twilio.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n377"
+   ]
+  },
+  {
+   "id": "f161",
+   "label": "Looking for video meeting setup option on choice.phone screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n257"
+   ]
+  },
+  {
+   "id": "f162",
+   "label": "Missing browse button for file path input on character folder screen",
+   "area": "character",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "character_folder"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n529"
+   ]
+  },
+  {
+   "id": "f163",
+   "label": "Missing CalDAV booking adapter on adapters.booking screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.booking"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n182"
+   ]
+  },
+  {
+   "id": "f164",
+   "label": "Missing language settings before choice.integrations screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.integrations"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n713"
+   ]
+  },
+  {
+   "id": "f165",
+   "label": "Missing Outlook notes adapter option on adapters.notes_source screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.notes_source"
+   ],
+   "personas": [
+    "p28"
+   ],
+   "notes": [
+    "n814"
+   ]
+  },
+  {
+   "id": "f166",
+   "label": "Need to check Twilio console for Account SID on numbers.twilio.account screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n630",
+    "n632"
+   ]
+  },
+  {
+   "id": "f167",
+   "label": "Pressing Enter to select default local option on choice.where screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n642"
+   ]
+  },
+  {
+   "id": "f168",
+   "label": "Privacy concerns about local business data shared with AI",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n621"
+   ]
+  },
+  {
+   "id": "f169",
+   "label": "Recommended stack option overwrites earlier local LLM selection",
+   "area": "how it is built",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.stack"
+   ],
+   "personas": [
+    "p06"
+   ],
+   "notes": [
+    "n213"
+   ]
+  },
+  {
+   "id": "f170",
+   "label": "Reluctance to accept auto-generated default slug without preview",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n618"
+   ]
+  },
+  {
+   "id": "f171",
+   "label": "Repeated prompt about Plivo token verification on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n459"
+   ]
+  },
+  {
+   "id": "f172",
+   "label": "Repeated prompt for missing Deepgram API key on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n460",
+    "n464",
+    "n465"
+   ]
+  },
+  {
+   "id": "f173",
+   "label": "Repeated setup loop asking for known callers and menu options on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n462"
+   ]
+  },
+  {
+   "id": "f174",
+   "label": "Review screen displays phone number dash and raw code for skipped sections",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n401"
+   ]
+  },
+  {
+   "id": "f175",
+   "label": "Review screen shows Calendly token as not set without prior input field",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n276"
+   ]
+  },
+  {
+   "id": "f176",
+   "label": "Review summary lacks detailed options for keypress actions and department routing",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p10"
+   ],
+   "notes": [
+    "n288"
+   ]
+  },
+  {
+   "id": "f177",
+   "label": "Review summary shows unavailable features instead of user-configured business details",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p30"
+   ],
+   "notes": [
+    "n844"
+   ]
+  },
+  {
+   "id": "f178",
+   "label": "Reviewing audio recording and voice runtime settings causes pause over privacy",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p12"
+   ],
+   "notes": [
+    "n363"
+   ]
+  },
+  {
+   "id": "f179",
+   "label": "Screening terminology about callers and put through is confusing for terminal use",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n650"
+   ]
+  },
+  {
+   "id": "f180",
+   "label": "Skipped character section shows alarming missing persona notice in review",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n202"
+   ]
+  },
+  {
+   "id": "f181",
+   "label": "Skipping character screen results in missing or unconfigured greeting in review",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n160"
+   ]
+  },
+  {
+   "id": "f182",
+   "label": "Skipping choice.where due to lack of permission to choose AI model locations",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n672"
+   ]
+  },
+  {
+   "id": "f183",
+   "label": "Terminal command requirement for API key on booking.calcom.account",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "booking.calcom.account"
+   ],
+   "personas": [
+    "p03"
+   ],
+   "notes": [
+    "n106"
+   ]
+  },
+  {
+   "id": "f184",
+   "label": "Terminal command requirement for API key on calendar.calcom.account",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "calendar.calcom.account"
+   ],
+   "personas": [
+    "p03"
+   ],
+   "notes": [
+    "n104"
+   ]
+  },
+  {
+   "id": "f185",
+   "label": "Terminal credential instructions on calendar.caldav.account screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "calendar.caldav.account"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n185"
+   ]
+  },
+  {
+   "id": "f186",
+   "label": "Terminology uses calls and callers on screening screen when setting up for video",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n271"
+   ]
+  },
+  {
+   "id": "f187",
+   "label": "Tester paused to verify on-call forwarding phone number line by line",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p20"
+   ],
+   "notes": [
+    "n615"
+   ]
+  },
+  {
+   "id": "f188",
+   "label": "Uncertainty choosing browser voice versus phone calls on reach screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p21"
+   ],
+   "notes": [
+    "n625"
+   ]
+  },
+  {
+   "id": "f189",
+   "label": "Uncertainty entering Plivo Auth Token when Auth ID was left blank on numbers.plivo.account",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.plivo.account"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n447",
+    "n448",
+    "n449"
+   ]
+  },
+  {
+   "id": "f190",
+   "label": "Uncertainty how leaving phone_number blank buys a number from a list",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "phone_number"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n707"
+   ]
+  },
+  {
+   "id": "f191",
+   "label": "Uncertainty if browser voice was required when setting up phone on reach screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n442"
+   ]
+  },
+  {
+   "id": "f192",
+   "label": "Uncertainty whether to click skip on choice.phone screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p11"
+   ],
+   "notes": [
+    "n294"
+   ]
+  },
+  {
+   "id": "f193",
+   "label": "Unclear character option types and confusing folder upload path",
+   "area": "character",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "character"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n528"
+   ]
+  },
+  {
+   "id": "f194",
+   "label": "Unclear explanation of audio recording toggle behavior when turning off",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p12"
+   ],
+   "notes": [
+    "n362"
+   ]
+  },
+  {
+   "id": "f195",
+   "label": "Unclear jargon terms on booking.calendly.account screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "booking.calendly.account"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n526"
+   ]
+  },
+  {
+   "id": "f196",
+   "label": "Unclear language code input format on translation.llm.languages screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "translation.llm.languages"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n719"
+   ]
+  },
+  {
+   "id": "f197",
+   "label": "Unclear meaning of forward label field name on forward target screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n653"
+   ]
+  },
+  {
+   "id": "f198",
+   "label": "Unclear option text 'nothing to set up' on public_address screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n670"
+   ]
+  },
+  {
+   "id": "f199",
+   "label": "Unclear provider and model names on where.models screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "where.models"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n140"
+   ]
+  },
+  {
+   "id": "f200",
+   "label": "Unclear technical header text on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n229"
+   ]
+  },
+  {
+   "id": "f201",
+   "label": "Unclear term carrier on numbers.twilio.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n376"
+   ]
+  },
+  {
+   "id": "f202",
+   "label": "Unclear terminology fit caller and put through on forward target screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n395"
+   ]
+  },
+  {
+   "id": "f203",
+   "label": "Unclear whether disabling speech-to-text breaks browser voice",
+   "area": "how it is built",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.stack"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n649"
+   ]
+  },
+  {
+   "id": "f204",
+   "label": "Unclear whether meeting audio is included in call recording settings",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n275"
+   ]
+  },
+  {
+   "id": "f205",
+   "label": "Unexpected requirement to create external Plivo account mid-wizard on numbers.plivo.account screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "numbers.plivo.account"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n446"
+   ]
+  },
+  {
+   "id": "f206",
+   "label": "Unexpected step order with character settings appearing before Outlook calendar setup",
+   "area": "character",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "choice.character"
+   ],
+   "personas": [
+    "p28"
+   ],
+   "notes": [
+    "n816"
+   ]
+  },
+  {
+   "id": "f207",
+   "label": "Unexpected wizard step sequence on screens expected to be calendar setup",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.memory",
+    "choice.where",
+    "where.service"
+   ],
+   "personas": [
+    "p08"
+   ],
+   "notes": [
+    "n258",
+    "n262",
+    "n264"
+   ]
+  },
+  {
+   "id": "f208",
+   "label": "Unsure what screening criteria to enter so copied given examples",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p28"
+   ],
+   "notes": [
+    "n819"
+   ]
+  },
+  {
+   "id": "f209",
+   "label": "Unsure who to allow through so copied screening example text",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n689"
+   ]
+  },
+  {
+   "id": "f210",
+   "label": "Users must carefully verify local Ollama data privacy settings",
+   "area": "how it is built",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "adapters.embeddings",
+    "embeddings.openai-compatible.base_url",
+    "embeddings.openai-compatible.model",
+    "embeddings.openai-compatible.reuse"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n192",
+    "n193",
+    "n194",
+    "n195"
+   ]
+  },
+  {
+   "id": "f211",
+   "label": "Validation error required adjusting model name to an allowed schema value",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "slowed",
+   "steps": [
+    "answers-file.2"
+   ],
+   "personas": [
+    "p30"
+   ],
+   "notes": [
+    "n843"
+   ]
+  },
+  {
+   "id": "f212",
+   "label": "Answers file comments lack documentation for keypress and DTMF feature options",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers-file.2"
+   ],
+   "personas": [
+    "p10"
+   ],
+   "notes": [
+    "n286"
+   ]
+  },
+  {
+   "id": "f213",
+   "label": "Answers file template comments omit example model names for Google LLMs",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p10"
+   ],
+   "notes": [
+    "n284"
+   ]
+  },
+  {
+   "id": "f214",
+   "label": "Answers file template lacks configuration options for .ics calendar feeds",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p30"
+   ],
+   "notes": [
+    "n842"
+   ]
+  },
+  {
+   "id": "f215",
+   "label": "Cannot enable knowledge answers directly from wizard screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n534"
+   ]
+  },
+  {
+   "id": "f216",
+   "label": "Expected carrier screen to ask for phone number instead of carrier names",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p01"
+   ],
+   "notes": [
+    "n010"
+   ]
+  },
+  {
+   "id": "f217",
+   "label": "Expected default line name to be on-call staff instead of the owner",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p20"
+   ],
+   "notes": [
+    "n610"
+   ]
+  },
+  {
+   "id": "f218",
+   "label": "Expected free phone number options on numbers.twilio.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p14"
+   ],
+   "notes": [
+    "n411"
+   ]
+  },
+  {
+   "id": "f219",
+   "label": "Expected language selection step on choice.phone screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n702"
+   ]
+  },
+  {
+   "id": "f220",
+   "label": "Expected option to insert Calendly link on screening screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "screening"
+   ],
+   "personas": [
+    "p18"
+   ],
+   "notes": [
+    "n531"
+   ]
+  },
+  {
+   "id": "f221",
+   "label": "Expected phone number setup on identity step",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p01"
+   ],
+   "notes": [
+    "n004"
+   ]
+  },
+  {
+   "id": "f222",
+   "label": "Expected secondary language settings on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n704"
+   ]
+  },
+  {
+   "id": "f223",
+   "label": "Expected to enter existing phone number on numbers.twilio.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "numbers.twilio.number"
+   ],
+   "personas": [
+    "p05"
+   ],
+   "notes": [
+    "n171"
+   ]
+  },
+  {
+   "id": "f224",
+   "label": "Expected viewing bookings setup instead of voice runtime carrier speech settings",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p11"
+   ],
+   "notes": [
+    "n297"
+   ]
+  },
+  {
+   "id": "f225",
+   "label": "Hesitation about requiring API key on local server on llm.openai-compatible.api_key screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "llm.openai-compatible.api_key"
+   ],
+   "personas": [
+    "p22"
+   ],
+   "notes": [
+    "n646"
+   ]
+  },
+  {
+   "id": "f226",
+   "label": "Hesitation over cloudflared requiring paid accounts or extra service on public_address",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p14"
+   ],
+   "notes": [
+    "n414"
+   ]
+  },
+  {
+   "id": "f227",
+   "label": "Hesitation reading introduction text before completing fields",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p26"
+   ],
+   "notes": [
+    "n731"
+   ]
+  },
+  {
+   "id": "f228",
+   "label": "I paused because I do not really care about carrier features, but Twilio sounded easier since it includes speech directly.",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n784"
+   ]
+  },
+  {
+   "id": "f229",
+   "label": "Install screen contains confusing developer terms like fixtures and convo yaml",
+   "area": "install",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "install"
+   ],
+   "personas": [
+    "p14"
+   ],
+   "notes": [
+    "n403"
+   ]
+  },
+  {
+   "id": "f230",
+   "label": "Long paragraph about trial accounts on channel.phone-twilio.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "channel.phone-twilio.calls"
+   ],
+   "personas": [
+    "p13"
+   ],
+   "notes": [
+    "n379"
+   ]
+  },
+  {
+   "id": "f231",
+   "label": "Missing custom MCP memory server option on adapters.notes_source screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "adapters.notes_source"
+   ],
+   "personas": [
+    "p29"
+   ],
+   "notes": [
+    "n834"
+   ]
+  },
+  {
+   "id": "f232",
+   "label": "Missing primary language selection option on identity screen",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n700"
+   ]
+  },
+  {
+   "id": "f233",
+   "label": "Missing recruitment CRM or Notion options on adapters.notes_source screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "adapters.notes_source"
+   ],
+   "personas": [
+    "p19"
+   ],
+   "notes": [
+    "n558"
+   ]
+  },
+  {
+   "id": "f234",
+   "label": "Prefer simple messaging over managing audio recording files",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "recording"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n248"
+   ]
+  },
+  {
+   "id": "f235",
+   "label": "Pressed Enter for default search_and_buy option on numbers.plivo.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "numbers.plivo.number"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n450"
+   ]
+  },
+  {
+   "id": "f236",
+   "label": "Pressing Enter used default option unexpectedly on choice.phone screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "choice.phone"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n441"
+   ]
+  },
+  {
+   "id": "f237",
+   "label": "Repeated prompt for Cal.com account settings on booking.calcom.account screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "booking.calcom.account"
+   ],
+   "personas": [
+    "p29"
+   ],
+   "notes": [
+    "n836"
+   ]
+  },
+  {
+   "id": "f238",
+   "label": "Review screen lacks an option to export configuration to code file",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p09"
+   ],
+   "notes": [
+    "n282"
+   ]
+  },
+  {
+   "id": "f239",
+   "label": "Review summary lacks explicit configuration for specific second screening language",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p24"
+   ],
+   "notes": [
+    "n722"
+   ]
+  },
+  {
+   "id": "f240",
+   "label": "Review summary lacks network binding details to verify public interface security",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p25"
+   ],
+   "notes": [
+    "n726"
+   ]
+  },
+  {
+   "id": "f241",
+   "label": "Review summary lists wizard choices like speech-to-text and email as unavailable",
+   "area": "review",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "review"
+   ],
+   "personas": [
+    "p17"
+   ],
+   "notes": [
+    "n502"
+   ]
+  },
+  {
+   "id": "f242",
+   "label": "Skipped area code input on numbers.plivo.number screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "numbers.plivo.number"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n451"
+   ]
+  },
+  {
+   "id": "f243",
+   "label": "Skipped details and accepted defaults on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n444",
+    "n445"
+   ]
+  },
+  {
+   "id": "f244",
+   "label": "Skipped IVR menu setup on channel.phone-plivo.calls screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "channel.phone-plivo.calls"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n456",
+    "n467"
+   ]
+  },
+  {
+   "id": "f245",
+   "label": "Skipped reading carrier comparison and pressed Enter on carrier screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "carrier"
+   ],
+   "personas": [
+    "p15"
+   ],
+   "notes": [
+    "n443"
+   ]
+  },
+  {
+   "id": "f246",
+   "label": "Skipped reading introductory header text on reach screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n227"
+   ]
+  },
+  {
+   "id": "f247",
+   "label": "Skipped reading knowledge entries explanation on answers screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n246"
+   ]
+  },
+  {
+   "id": "f248",
+   "label": "Skipped reading long help text on type step",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "type"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n225"
+   ]
+  },
+  {
+   "id": "f249",
+   "label": "Skipped reading text under options on public_address screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n237"
+   ]
+  },
+  {
+   "id": "f250",
+   "label": "Skipped writing the blurb field due to device inconvenience",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n223"
+   ]
+  },
+  {
+   "id": "f251",
+   "label": "Skipping choice.where step due to wanting default or cheap settings",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "choice.where"
+   ],
+   "personas": [
+    "p07"
+   ],
+   "notes": [
+    "n238"
+   ]
+  },
+  {
+   "id": "f252",
+   "label": "Uncertainty whether to enter brand name or slug first",
+   "area": "name and type",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p06"
+   ],
+   "notes": [
+    "n204",
+    "n205"
+   ]
+  },
+  {
+   "id": "f253",
+   "label": "Unclear dynamic bracket notation on meeting_opening_line screen",
+   "area": "integrations",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "meeting_opening_line"
+   ],
+   "personas": [
+    "p20"
+   ],
+   "notes": [
+    "n605"
+   ]
+  },
+  {
+   "id": "f254",
+   "label": "Unclear reference to the model on forward target screen",
+   "area": "final settings",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "forward_target"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n156"
+   ]
+  },
+  {
+   "id": "f255",
+   "label": "Unclear technical term voice_runtime.carrier_speech.interruptible on voice_runtime.carrier_speech screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "voice_runtime.carrier_speech.voice_runtime.carrier_speech"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n786"
+   ]
+  },
+  {
+   "id": "f256",
+   "label": "Unclear term 're-binds your number' on public_address screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "public_address"
+   ],
+   "personas": [
+    "p23"
+   ],
+   "notes": [
+    "n671"
+   ]
+  },
+  {
+   "id": "f257",
+   "label": "Unclear term Account SID on numbers.twilio.account screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "numbers.twilio.account"
+   ],
+   "personas": [
+    "p27"
+   ],
+   "notes": [
+    "n788"
+   ]
+  },
+  {
+   "id": "f258",
+   "label": "Unclear terms slug or carrier account on reach screen",
+   "area": "phone",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "reach"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n122"
+   ]
+  },
+  {
+   "id": "f259",
+   "label": "Unclear whether forward.number accepts an empty string or requires key omission",
+   "area": "answers file",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "answers-file.1"
+   ],
+   "personas": [
+    "p25"
+   ],
+   "notes": [
+    "n724"
+   ]
+  },
+  {
+   "id": "f260",
+   "label": "Unexpected file import requirement instead of standard voice and booking setup",
+   "area": "character",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "character"
+   ],
+   "personas": [
+    "p11"
+   ],
+   "notes": [
+    "n323"
+   ]
+  },
+  {
+   "id": "f261",
+   "label": "Worry about potential hidden fees on llm.google.model screen",
+   "area": "where it runs",
+   "count": 1,
+   "blockers": 0,
+   "severity": "minor",
+   "steps": [
+    "llm.google.model"
+   ],
+   "personas": [
+    "p04"
+   ],
+   "notes": [
+    "n147"
+   ]
+  }
+ ]
+}

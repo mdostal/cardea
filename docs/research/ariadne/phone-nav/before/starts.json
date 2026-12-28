@@ -1,0 +1,152 @@
+[
+ {
+  "flow": "finish the wizard",
+  "size": "desktop",
+  "phase": "main",
+  "press": "link \"Settings\"",
+  "box": {
+   "x": 0,
+   "y": 508.96875,
+   "width": 339,
+   "height": 44.796875
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "approve a pending change",
+  "size": "desktop",
+  "phase": "main",
+  "press": "link \"Approvals\"",
+  "box": {
+   "x": 0,
+   "y": 553.765625,
+   "width": 339,
+   "height": 44.796875
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "read a message",
+  "size": "desktop",
+  "phase": "main",
+  "press": "link \"Messages\"",
+  "box": {
+   "x": 0,
+   "y": 240.1875,
+   "width": 339,
+   "height": 44.796875
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "book a meeting",
+  "size": "desktop",
+  "phase": "main",
+  "press": "link \"Meetings\"",
+  "box": {
+   "x": 0,
+   "y": 374.578125,
+   "width": 339,
+   "height": 44.796875
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "finish the wizard",
+  "size": "mobile",
+  "phase": "main",
+  "press": "link \"Settings\"",
+  "box": {
+   "x": 572.40625,
+   "y": 800,
+   "width": 54.71875,
+   "height": 44
+  },
+  "onScreen": false,
+  "bigEnough": true,
+  "reason": "outside the 390 × 844 window"
+ },
+ {
+  "flow": "approve a pending change",
+  "size": "mobile",
+  "phase": "main",
+  "press": "link \"Approvals\"",
+  "box": {
+   "x": 627.125,
+   "y": 800,
+   "width": 97.8125,
+   "height": 44
+  },
+  "onScreen": false,
+  "bigEnough": true,
+  "reason": "outside the 390 × 844 window"
+ },
+ {
+  "flow": "read a message",
+  "size": "mobile",
+  "phase": "main",
+  "press": "link \"Messages\"",
+  "box": {
+   "x": 167.28125,
+   "y": 800,
+   "width": 97.46875,
+   "height": 44
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "book a meeting",
+  "size": "mobile",
+  "phase": "main",
+  "press": "link \"Meetings\"",
+  "box": {
+   "x": 416.1875,
+   "y": 800,
+   "width": 61.4375,
+   "height": 44
+  },
+  "onScreen": false,
+  "bigEnough": true,
+  "reason": "outside the 390 × 844 window"
+ },
+ {
+  "flow": "take over a live call",
+  "size": "desktop",
+  "phase": "live",
+  "press": "button \"Take over\"",
+  "box": {
+   "x": 386,
+   "y": 731.40625,
+   "width": 339.3125,
+   "height": 44
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ },
+ {
+  "flow": "take over a live call",
+  "size": "mobile",
+  "phase": "live",
+  "press": "button \"Take over\"",
+  "box": {
+   "x": 25,
+   "y": 651.40625,
+   "width": 116.65625,
+   "height": 44
+  },
+  "onScreen": true,
+  "bigEnough": true,
+  "reason": null
+ }
+]

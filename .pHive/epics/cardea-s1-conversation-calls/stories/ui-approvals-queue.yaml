@@ -1,0 +1,185 @@
+id: ui-approvals-queue
+epic: cardea-s1-conversation-calls
+title: 'Approvals queue screen: what waits for approval, when it expires and the exact terminal command, with no way
+  to approve in the browser'
+status: done
+ticket: PANT-2304
+proof:
+- apps/operator-ui/test/screens/approvals.test.tsx
+- apps/operator-ui/test/build/no-approve-call.test.ts
+- apps/operator-ui/test/api/pending-notice.test.tsx
+complexity: small
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+needs_foundation:
+- f6b-approvals
+- f2-operations-layer
+wave: UI-W1
+action_id: UI-13
+description: |
+  Track S. STARTS once `ui-shell-tokens` is on `dev`, against the fake client; it merges after `f6b-approvals` so the contract test runs against the real list operation.
+
+  WHAT. A read-only view of pending approvals (D41). WHY. A change requested from the browser, the API or MCP does nothing until a human approves it at a terminal; the operator needs to see that something waits and how to approve it.
+
+  IN SCOPE (`apps/operator-ui/src/screens/Approvals.tsx` and `src/app/`).
+  - The list from the foundation's approvals list operation (the operation behind `cardea approvals list`; use its registered name): id, the described change, which surface asked, the expiry as a countdown; refreshed every ten seconds while visible and on window focus; expired entries leave the list.
+  - For each: "To approve, at a terminal on the machine that runs Cardea:" and `cardea approve <id>` with a Copy button. There is no approve control and the UI code has no call that approves.
+  - A badge with the count on the navigation; the shared client turns any 202 `pending_approval` answer into a notice that links here.
+  - If the described change holds outside text, it is shown through `UntrustedText`.
+
+  OUT OF SCOPE. Approving or rejecting in the browser, Consus (Pantheon mode), approval history.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/operator-ui -- approvals`; `npm run verify`.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-approvals-queue`, one pull request to `dev` titled "Add the approvals queue screen that shows pending approvals and the terminal command for each.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.81 — Given two pending approvals and a fake clock, When the screen renders and one expires, Then both show with
+  id, change, asking surface and countdown, the expired one leaves the list, and the navigation badge follows the
+  count. Test: `apps/operator-ui/test/screens/approvals.test.tsx` > "pending approvals with countdown and badge"'
+- 'UI.82 — Given a pending approval, When its row renders, Then it shows `cardea approve <id>` with a Copy button
+  that copies exactly that text, and the document has no approve or reject control. Test: `apps/operator-ui/test/screens/approvals.test.tsx`
+  > "the command is shown; nothing approves here"'
+- 'UI.83 — Given the UI source and the client''s operation list, When they are scanned, Then no approve operation
+  name or route appears anywhere in the bundle. Test: `apps/operator-ui/test/build/no-approve-call.test.ts` > "the
+  browser cannot approve"'
+- 'UI.84 — Given any operation that answers 202 with a pending approval, When the client receives it, Then a notice
+  with the id appears and links to this screen. Test: `apps/operator-ui/test/api/pending-notice.test.tsx` > "a 202
+  becomes a notice"'
+- 'UI.85 — Given a described change that holds markup, When it renders, Then it is inert text in an untrusted block.
+  Test: `apps/operator-ui/test/screens/approvals.test.tsx` > "outside text in a summary is inert"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too.'
+metric:
+  applies: true
+  name: ui.approvals_refresh_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 10
+  window: story integrate step
+  source:
+    kind: manual
+    ref: With the fake client, record the longest time between a new pending approval and it showing on the screen
+      in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: list with countdown and badge, the command and no approve control, the
+    bundle scan, the 202 notice, inert text.'
+  agent: tester
+- id: s2
+  description: Read the merged approvals list operation and its output; fix the wording so it matches the terminal
+    exactly.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the screen, the badge and the shared notice; replace the placeholder route.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the approvals section to `docs/operator-ui.md`, stating plainly that approval happens only at a
+    terminal.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the tests and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that nothing in the bundle can approve and that the wording cannot be read as an approve button.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/src/screens/Approvals.tsx
+  - apps/operator-ui/src/app/PendingNotice.tsx
+  - apps/operator-ui/src/app/routes.tsx
+  - apps/operator-ui/test/screens/approvals.test.tsx
+  - apps/operator-ui/test/build/no-approve-call.test.ts
+  - apps/operator-ui/test/api/pending-notice.test.tsx
+  tech_stack:
+  - typescript
+  - react
+  - vitest with happy-dom
+  - '@testing-library/react'
+design_decisions:
+- decision: The browser shows approvals and never approves.
+  rationale: 'D41: approval is out of band, at a terminal; the foundation refuses `cardea approve` over any other
+    channel.'
+- decision: Polling, not the event stream.
+  rationale: Approvals are install-level and rare; a ten second refresh needs no new event type.
+risks:
+- severity: low
+  description: The operator expects an approve button.
+  mitigation: The screen says where approval happens and gives the command; allowing it in the browser is an operator
+    question in the plan.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/operator-ui.md` gains the screen, its operations and how it is tested.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: true
+  note: The screen cannot approve; the approval-required class is untouched.
+- concern: receptionist-scoping
+  applies: true
+  note: Shows only approvals the session's token may list.
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The screen calls existing operations by name through the generated API; it adds no route of its own.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

@@ -1,0 +1,66 @@
+{
+ "id": "p05",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2645,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "linux"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was hesitant because the prompt asks which computer I am at 'now', but the small office server in the cupboard where Cardea will actually run is a separate Linux machine from my desktop."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the terminal command carefully to make sure running a shell script directly from the web was secure for our firm's system."
+    }
+   ]
+  },
+  {
+   "step": "install.terminal",
+   "title": "The install line",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.terminal",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The installer downloaded Node 24 directly from nodejs.org during the setup process. I am concerned about data leaving the office network without prior explicit authorization."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "linux",
+  "reached_setup": false,
+  "stopped_at": "install.terminal",
+  "screens": [
+   "install.site",
+   "install.terminal"
+  ]
+ },
+ "ended": "stopped at install.terminal"
+}

@@ -1,0 +1,39 @@
+id: s15-templates
+epic: cardea-s15-calendar-assistants
+title: Start a receptionist from a template
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S15-W1
+action_id: S15-02
+description: |
+  WHAT. Four templates as code data in `src/settings/templates.ts` next to `presets.ts`: `screens-strangers`, `internal`, `personal`, `books-for-me`. A template names a type (so a capability level and memory), the defaults of the settings it touches, and the questions it must ask. `cardea receptionist add --template <id>` asks only those questions, or reads them from an answers file. Operations `templates.list` and `templates.show` (read, all surfaces).
+  WHY. PANT-2554 ask 3.
+
+  IN SCOPE.
+  - Templates reference the default knowledge level ids (`public`, `role`, `receptionist`, `private`; `knowledge/catalogue.ts:24-29`), never level names, and resolve them against the install's catalogue at add time; a template whose level is missing from the install fails with a plain message (G8).
+  - `receptionist.add` over API or MCP with a template that sets any protected key (`settings/protected.ts`: knowledge levels, `meetings.auto_join`, trusted organisers, booking event type, and the rest) or chooses an adapter creates a pending approval (D41, G7). `may_respond` stays off until a person turns it on in the terminal.
+  - "template" added to the `.pHive/CONTEXT.md` glossary, kept apart from "response template".
+  - No names, addresses or numbers in a template (D60).
+
+  OUT OF SCOPE. Calendar questions and default grants (s15-templates-calendars). The UI form (s15-roster-ui).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.08 — Given each of the four templates, When `cardea receptionist add --template <id>` runs with an answers file, Then the receptionist is created with the template''s defaults and only the template''s questions were asked. Test: `apps/receptionist/test/settings/templates.test.ts`'
+- 'S15.09 — Given a template that sets a protected key or chooses an adapter, When an API or MCP client adds a receptionist from it, Then only a pending approval is created; from the terminal it runs with a confirmation. Test: `apps/receptionist/test/operations/template-add-approval.test.ts`'
+- 'S15.10 — Given an install whose knowledge levels were renamed, When a template is applied, Then it resolves by level id; and Given an install missing a level the template needs, Then the add fails with a plain message and nothing is created. Test: `apps/receptionist/test/settings/template-levels.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/presets.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/operations/ops/receptionist.ts
+  - apps/receptionist/src/knowledge/catalogue.ts
+  - answers.example.yaml
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

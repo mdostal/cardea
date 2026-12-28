@@ -1,0 +1,104 @@
+id: s23-setting-and-approval
+epic: cardea-s23-improve-for-others
+title: 'The setting share.improve_for_others (protected, browser-approvable) and each share approved by a person after reading its exact bytes, on every surface'
+status: done
+ticket: PANT-3499
+proof:
+- apps/receptionist/test/share/share-setting.test.ts
+- apps/receptionist/test/share/share-ops.test.ts
+- apps/receptionist/test/share/share-approve.test.ts
+- apps/receptionist/test/share/share-browser.test.ts
+- apps/receptionist/test/share/install-index.test.ts
+- apps/receptionist/test/share/share-docs.test.ts
+- apps/operator-ui/test/screens/improve-for-others.test.tsx
+complexity: medium
+methodology: bdd
+depends_on: [s23-restate]
+track: M
+description: |
+  WHAT. The install-wide setting `share.improve_for_others` and the shares it lets Cardea prepare: a person lists
+  them, reads each file byte for byte, approves one at a time, rewords a lesson or drops a share. Every share
+  operation is one operation on the CLI, the operator API and MCP (D27). Sections 4.1 to 4.3 of docs/plan.md.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what
+  its scored calls taught, as a reviewed change, so the product improves for everybody. Nothing may leave unless a
+  person read exactly what leaves and approved it, and nothing an AI client does can stand in for that person.
+
+  IN SCOPE.
+  - Migration `0027_share.sql` in `instance.db`: `share_config` (the setting, off by default), `shares` (one row per
+    share: its id, the receptionist it came from, its state `waiting`, `approved` or `dropped`, the exact bytes of
+    the file, their sha256, the kinds and the candidates it came from) and `share_audit` (action, share id, kinds,
+    hash, surface, time; no column for any text).
+  - `apps/receptionist/src/share/store.ts`: the store of the setting, the shares and the audit. The hash is the
+    sha256 of the UTF-8 bytes of the file (`lessonFileText`).
+  - `apps/receptionist/src/operations/ops/share.ts`, install-wide (a token limited to some receptionists is refused),
+    on the CLI, the API and MCP:
+    - `share.list` (`cardea share list`): the setting, the plain-words line of section 4.2, the help of section 4.3
+      and each share with its full file, its hash and its kinds.
+    - `share.set` (`cardea share set on|off`): switching on is approval-required (D41): at the CLI a person types
+      yes at a terminal, a script cannot; the API, MCP (and so the setup chat, which reaches operations only through
+      them) only create a pending approval, which a person approves with `cardea approve <id>` (the code typed back)
+      or with one click in a signed-in browser (D110, browser-approvable). Switching off is not protected and takes
+      effect at once: every share not approved is deleted and no new one is prepared.
+    - `share.prepare` (`cardea share prepare <slug>`): only while on. Restates the receptionist's candidates
+      (`prepareLessons`, its own `improve.budget_cents`), skipping candidates already in a share, gathers the lessons
+      into files of at most 5, runs `checkShareFile` (the across-lessons check included) against a freshly built
+      private index on each file, falls back to one lesson per file for a file that is refused, and stores what
+      passes as waiting shares. Refusals are counted, never stored.
+    - `share.approve` (`cardea share approve <id>`): approval-required, one share per call (there is no approve-all).
+      At the CLI the full file and the line of section 4.2 are shown, then a person types yes at a terminal. The
+      API, MCP and the browser pass the hash they were shown; that only creates a pending approval whose summary
+      names the share and its hash. The approval applies only if the stored bytes still have that hash.
+    - `share.edit` (`cardea share edit <id> --lesson <n> --text "..."`): rewords one lesson; the whole file runs the
+      full check again, refusals name the layer, field and rule only, and a passing edit stores new bytes and a new
+      hash and puts the share back to waiting, so it needs its own approval, even when it had been approved.
+    - `share.drop` (`cardea share drop <id>`): deletes the file; the row keeps only the candidates it came from, so
+      they are not prepared again.
+    Each change is written to `share_audit` with the share id, the kinds and the hash, never any lesson text.
+  - `install-index.ts` leaves the share tables out of the private index: a share's own text must not refuse it when
+    it is checked again after an edit.
+  - Browser: `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop` run, `share.approve` only asks;
+    Settings, Improve for others in `apps/operator-ui` shows the help, the switch, and each waiting share in a
+    monospaced block under the line of section 4.2 with its own Approve here and Drop.
+  - `docs/improve-for-others.md` and the help text of section 4.3.
+
+  OUT OF SCOPE. Writing the file and the prefilled issue link, `cardea share export` (s23-export). Preparing shares on
+  a schedule: preparing is a command a person runs. D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). A person merges a lesson change; issue
+  form first; one browser click per share; `question_pattern` stays in. The ticket says every surface (D27): so
+  `share.approve` is on MCP and the API too (grill G8 had it as an MCP exclusion), but there it only creates a
+  pending approval, as section 4.2 says, so an AI client can never approve. "Terminal code" for `share.approve` at
+  the CLI is a confirmation a script cannot give (a person types yes at a terminal after reading the file); a pending
+  approval from the API, MCP or the browser is approved with `cardea approve <id>`, which shows the file and asks for
+  its code, or with one click in a signed-in browser. Switching off keeps approved shares (s23-export writes them
+  only while on) so their hash stays in the audit.
+acceptance_criteria:
+- 'S23.28: Given a new install, Then `share.improve_for_others` is off; Given `share.set on` over the API with a token or over MCP, Then a pending approval is made and the setting stays off; at the CLI a script (`--yes`) is refused and a person typing yes at a terminal switches it on; a pending approval applies after `cardea approve <id>` with its code; `share.set off` takes effect at once with a scriptable confirmation and deletes every share not approved. Test: `apps/receptionist/test/share/share-setting.test.ts`'
+- 'S23.29: Given the setting off, Then `share.prepare` is refused and prepares nothing; Given it on, Then the lessons the restater gives are gathered into files of at most 5, each file runs `checkShareFile` against the install, a refused file falls back to one lesson per file, a lesson still refused is counted and stored nowhere, and each stored share holds the exact bytes of `lessonFileText` and their sha256; a candidate already in a share is not restated again. Test: `apps/receptionist/test/share/share-ops.test.ts`'
+- 'S23.30: Given waiting shares, Then `share.list` shows each full file byte for byte with its hash and kinds, the line "This text will be public on GitHub under your own account. It holds no name, number or words from your calls; Cardea checked it against everything this install keeps." and the help of section 4.3. Test: `apps/receptionist/test/share/share-ops.test.ts`'
+- 'S23.31: Given a waiting share, Then `share.approve` over the API or MCP with its hash only makes a pending approval whose summary names the share and the hash, without its hash or with another hash it is refused, at the CLI a script is refused and a person at a terminal sees the full file before typing yes; `cardea approve <id>` with the code approves it; an approval whose share was edited after it was asked for is rejected and changes nothing; one call approves one share. Test: `apps/receptionist/test/share/share-approve.test.ts`'
+- 'S23.32: Given a signed-in browser, Then switching the setting on and approving one share each wait for Approve in the page and apply after one click; `share.approve` asked in the browser never applies without that click. Test: `apps/receptionist/test/share/share-browser.test.ts`'
+- 'S23.33: Given `share.edit` with text that holds a word the install keeps, a digit run or two lines, Then it is refused with the layer, field and rule and nothing changes; with clean text the file gets new bytes and a new hash and an approved share goes back to waiting. `share.drop` deletes the file and its candidates are not prepared again. Test: `apps/receptionist/test/share/share-ops.test.ts`'
+- 'S23.34: Given every share action (on, off, prepared, approved, edited, dropped), Then `share_audit` holds the share id, the kinds, the hash and the surface, and no lesson text is anywhere in `share_audit`, `system_audit` or the stored approvals. Test: `apps/receptionist/test/share/share-ops.test.ts`'
+- "S23.35: Given stored shares, Then the install's private index leaves the share tables out and a share's own text does not refuse it when checked again; every other table is still indexed. Test: `apps/receptionist/test/share/install-index.test.ts`"
+- 'S23.36: Given a token limited to some receptionists, Then every share operation is refused; every share operation is on the CLI, the API and MCP. Test: `apps/receptionist/test/share/share-ops.test.ts`'
+- 'S23.37: Given the Settings screen, Then Improve for others shows the help before switching on, switching on waits for Approve here, each waiting share is shown in a monospaced block under the line of section 4.2 with its own Approve (which sends that share''s id and hash) and Drop, and there is no approve-all. Test: `apps/operator-ui/test/screens/improve-for-others.test.tsx`'
+- 'S23.38: Given `docs/improve-for-others.md`, Then it says what kinds leave, what never leaves, that the GitHub account is visible, that Cardea sends nothing itself and that a filed lesson is public under the MIT licence. Test: `apps/receptionist/test/share/share-docs.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/store/migrations/registry/0027_share.sql
+  - apps/receptionist/src/share/store.ts
+  - apps/receptionist/src/operations/ops/share.ts
+  - apps/receptionist/src/share/install-index.ts
+  - apps/receptionist/src/share/prepare.ts
+  - apps/receptionist/src/control/ui/browser-operations.ts
+  - apps/operator-ui/src/share/ImproveForOthers.tsx
+  - docs/improve-for-others.md
+risks:
+- 'A person can still approve a bad share; the check runs first and the last step is their own browser on GitHub (grill G2).'
+- 'The share tables are left out of the private index, so the index never sees a share; a share holds only checked text.'
+- 'A real share from a real install is not proven live (docs/live-checks.yaml, share-approve-real-install).'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 4.1 to 4.3, 9, 10)
+- docs/browser-approvals.md
+- apps/receptionist/src/operations/ops/value.ts

@@ -1,0 +1,361 @@
+// PANT-3170: the live face on the Meet camera, rendered by a real Chromium.
+//
+// The joiner's own page scripts (the live-face kit and the voice and camera script) run on a fake
+// meeting page served here for meet.google.com: no Google page is ever loaded. The model is the small
+// rigged test head from `test/support/face-model.ts`, marked as a test model so the camera says so.
+// Frames are sampled from the track the page gets from `getUserMedia`, as Meet would get them.
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { installVoice, type MeetCameraBoot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
+import type { FrameBudgetStats } from '../../../src/character/live-face/driver.js';
+import {
+  LIVE_FACE_BUDGET_MS,
+  LIVE_FACE_COOLDOWN_MS,
+  LIVE_FACE_MAX_FALLBACKS,
+  type LiveFaceKit,
+  type LiveFacePayload,
+  liveFaceKitScript,
+} from '../../../src/character/live-face/index.js';
+import { readFaceModel } from '../../../src/character/live-face/model.js';
+import { faceModelPayload } from '../../../src/character/live-face/payload.js';
+import { faceModelBytes } from '../../support/face-model.js';
+import { discPng } from '../../support/png.js';
+
+const MEET_LINK = 'https://meet.google.com/abc-defg-hij';
+const NOTICE = 'Test model: synthetic head, not the character';
+
+/** A Chromium on this machine: named, Playwright's own, or the newest one in Playwright's cache. */
+function findChromium(): string | undefined {
+  const named = process.env.CARDEA_MEET_TEST_CHROMIUM || process.env.CARDEA_UI_E2E_CHROMIUM;
+  if (named) return named;
+  const own = chromium.executablePath();
+  if (existsSync(own)) return own;
+  const caches = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH,
+    join(homedir(), '.cache', 'ms-playwright'),
+    join(homedir(), 'Library', 'Caches', 'ms-playwright'),
+  ].filter((dir): dir is string => Boolean(dir) && existsSync(dir as string));
+  for (const cache of caches) {
+    const builds = readdirSync(cache)
+      .filter((name) => /^chromium(?:_headless_shell)?-\d+$/.test(name))
+      .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+    for (const build of builds) {
+      for (const file of [
+        join(cache, build, 'chrome-linux64', 'chrome'),
+        join(cache, build, 'chrome-headless-shell-linux64', 'chrome-headless-shell'),
+        join(cache, build, 'chrome-linux', 'chrome'),
+        join(cache, build, 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell'),
+        join(cache, build, 'chrome-headless-shell-mac-x64', 'chrome-headless-shell'),
+      ]) {
+        if (existsSync(file)) return file;
+      }
+    }
+  }
+  return undefined;
+}
+
+const CHROMIUM = findChromium();
+
+/** A second of a loud tone: 24 kHz 16-bit mono WAV, base64. */
+function toneWav(seconds = 1): string {
+  const rate = 24_000;
+  const samples = rate * seconds;
+  const buf = Buffer.alloc(44 + samples * 2);
+  buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(36 + samples * 2, 4);
+  buf.write('WAVE', 8, 'ascii');
+  buf.write('fmt ', 12, 'ascii');
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36, 'ascii');
+  buf.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++)
+    buf.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 20_000), 44 + i * 2);
+  return buf.toString('base64');
+}
+
+// The page puts its camera on a tile, as Meet does, and samples it at 320x180.
+const FAKE_MEETING = `<!doctype html><html><body>
+<video id="tile" autoplay muted playsinline width="320" height="180"></video>
+<script>
+  const tile = document.getElementById('tile');
+  window.fake = {
+    async join() {
+      tile.srcObject = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      await tile.play();
+    },
+    ready: () => tile.readyState >= 2 && tile.videoWidth > 0,
+    sample() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(tile, 0, 0, 320, 180);
+      // Keep the typed array so Playwright transfers bytes instead of serializing 230,400 numbers.
+      return ctx.getImageData(0, 0, 320, 180).data;
+    },
+  };
+</script>
+</body></html>`;
+
+interface Fake {
+  join(): Promise<void>;
+  ready(): boolean;
+  sample(): Uint8ClampedArray;
+}
+declare const window: {
+  fake: Fake;
+  cardeaLiveFaceKit: LiveFaceKit;
+  pose: string;
+  cardeaVoice: { play(encoded: string): Promise<void> };
+  cardeaCamera?: {
+    setState(state: string): void;
+    loadFace(p: LiveFacePayload): boolean;
+    liveFace(): FrameBudgetStats | undefined;
+  };
+};
+declare const HTMLCanvasElement: { prototype: { getContext(kind: string, ...rest: unknown[]): unknown } };
+
+/** How many pixels differ clearly between two frames, inside a box of the 320x180 sample. */
+function changed(a: Uint8ClampedArray, b: Uint8ClampedArray, box = { x0: 0, y0: 0, x1: 320, y1: 180 }): number {
+  let count = 0;
+  for (let y = box.y0; y < box.y1; y++) {
+    for (let x = box.x0; x < box.x1; x++) {
+      const i = (y * 320 + x) * 4;
+      const d =
+        Math.abs((a[i] ?? 0) - (b[i] ?? 0)) +
+        Math.abs((a[i + 1] ?? 0) - (b[i + 1] ?? 0)) +
+        Math.abs((a[i + 2] ?? 0) - (b[i + 2] ?? 0));
+      if (d > 60) count += 1;
+    }
+  }
+  return count;
+}
+
+/** Pixels in the notice's colour (#fde68a) in the camera's top right, where the notice is drawn. */
+function noticePixels(frame: Uint8ClampedArray): number {
+  let count = 0;
+  for (let y = 8; y < 20; y++) {
+    for (let x = 160; x < 312; x++) {
+      const i = (y * 320 + x) * 4;
+      const [r = 0, g = 0, b = 0] = frame.slice(i, i + 3);
+      // At quarter resolution, glyph edges blend with the dark banner. Count amber edges too.
+      if (r > 120 && g > 110 && b < 190 && r - b > 35) count += 1;
+    }
+  }
+  return count;
+}
+
+async function until<T>(read: () => Promise<T> | T, ok: (value: T) => boolean, what: string, ms = 20_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await Promise.resolve()
+      .then(read)
+      .catch(() => undefined);
+    if (value !== undefined && ok(value)) return value;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The live face as the service sends it: the test head, read and packed by the joiner's own code. */
+function payload(): LiveFacePayload {
+  const read = readFaceModel(faceModelBytes({ testModel: NOTICE }));
+  if (!read.ok) throw new Error(read.reason);
+  return faceModelPayload(read.model);
+}
+
+const STILLS: MeetCameraBoot = {
+  background: '#202733',
+  states: { idle: `data:image/png;base64,${discPng(256, [90, 110, 200]).toString('base64')}` },
+};
+
+describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera (real Chromium)', () => {
+  let browser: Browser;
+  const contexts: BrowserContext[] = [];
+  beforeAll(async () => {
+    browser = await chromium.launch({
+      executablePath: CHROMIUM,
+      headless: true,
+      // Software WebGL, so the test draws the same on a machine without a GPU.
+      args: [
+        '--disable-gpu',
+        '--autoplay-policy=no-user-gesture-required',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+      ],
+    });
+  });
+  afterEach(async () => {
+    for (const context of contexts.splice(0)) await context.close().catch(() => {});
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  /** The meeting page with the joiner's scripts, in the order `join` adds them, joined and showing frames. */
+  async function meeting(
+    faceBudget: NonNullable<MeetCameraBoot['faceBudget']>,
+    options: { noWebgl?: boolean } = {},
+  ): Promise<Page> {
+    const context = await browser.newContext();
+    contexts.push(context);
+    await context.route('**/*', (route) =>
+      route.request().url().startsWith(MEET_LINK)
+        ? route.fulfill({ status: 200, contentType: 'text/html', body: FAKE_MEETING })
+        : route.abort(),
+    );
+    const page = await context.newPage();
+    if (options.noWebgl) {
+      await page.addInitScript(() => {
+        const own = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: unknown, kind: string, ...rest: unknown[]) {
+          return kind.startsWith('webgl') ? null : own.call(this, kind, ...rest);
+        };
+      });
+    }
+    await page.addInitScript({ content: liveFaceKitScript() });
+    await page.addInitScript(installVoice, { ...STILLS, displayName: 'Ember · Front desk', faceBudget });
+    await page.goto(MEET_LINK);
+    await page.evaluate(() => window.fake.join());
+    await until(
+      () => page.evaluate(() => window.fake.ready()),
+      (ready) => ready,
+      'camera frames',
+    );
+    return page;
+  }
+
+  const sample = (page: Page) => page.evaluate(() => window.fake.sample());
+  const stats = (page: Page) => page.evaluate(() => window.cardeaCamera?.liveFace());
+  const live = {
+    budgetMs: LIVE_FACE_BUDGET_MS,
+    cooldownMs: LIVE_FACE_COOLDOWN_MS,
+    maxFallbacks: LIVE_FACE_MAX_FALLBACKS,
+  };
+
+  it('draws the model in place of the stills, says it is a test model, and moves its mouth with the voice', async () => {
+    // Exercise motion even when software WebGL misses 15 fps. The next test forces a budget miss.
+    const page = await meeting({ ...live, budgetMs: 5_000 });
+    await pause(300);
+    const still = await sample(page);
+    expect(noticePixels(still)).toBe(0);
+
+    expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(true);
+    const drawing = await until(
+      () => stats(page),
+      (s) => (s?.frames ?? 0) >= 5,
+      'live face frames',
+    );
+    expect(drawing?.onStills).toBe(false);
+    await pause(200);
+    const quiet = await sample(page);
+    // The head is not the stills' disc, and the camera says the head is a stand-in.
+    expect(changed(still, quiet)).toBeGreaterThan(2_000);
+    expect(noticePixels(quiet)).toBeGreaterThan(100);
+
+    // The mouth region: below the head's centre, in the middle of the tile.
+    const mouth = { x0: 120, y0: 85, x1: 200, y1: 140 };
+    await pause(150);
+    const quietAgain = await sample(page);
+    const idleMotion = changed(quiet, quietAgain, mouth);
+
+    await page.evaluate(() => window.cardeaCamera?.setState('speaking'));
+    const speaking = page.evaluate((tone) => window.cardeaVoice.play(tone), toneWav(2));
+    let loudest = 0;
+    for (let i = 0; i < 8; i++) {
+      await pause(120);
+      loudest = Math.max(loudest, changed(quiet, await sample(page), mouth));
+    }
+    await speaking;
+    expect(loudest).toBeGreaterThan(Math.max(30, idleMotion * 2));
+
+    const after = await stats(page);
+    expect(after?.frames).toBeGreaterThan(drawing?.frames ?? 0);
+    expect(after?.p50).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('latency budgets and independent gaze, jaw and head motion on a bone-only camera track (PANT-3431)', async () => {
+    const read = readFaceModel(faceModelBytes({ morphs: [], jawBone: 'skin', eyeBones: true }));
+    if (!read.ok) throw new Error(read.reason);
+    // Keep sampling through individual software WebGL stalls. Compare the median with the production budget.
+    const page = await meeting({ ...live, budgetMs: 5_000 });
+    expect(
+      await page.evaluate((model) => {
+        const kit = window.cardeaLiveFaceKit;
+        const driver = kit.createFaceDriver();
+        driver.update = () => ({
+          weights: { [window.pose]: 1 },
+          yaw: window.pose === 'turn' ? 20 : 0,
+          pitch: 0,
+          roll: 0,
+        });
+        kit.createFaceDriver = () => driver;
+        window.pose = 'rest';
+        return window.cardeaCamera?.loadFace(model);
+      }, faceModelPayload(read.model)),
+    ).toBe(true);
+    const frame = async (pose: string) => {
+      const before = (await stats(page))?.frames ?? 0;
+      await page.evaluate((name) => {
+        window.pose = name;
+      }, pose);
+      await until(
+        () => stats(page),
+        (s) => (s?.frames ?? 0) >= before + 5 && !s?.onStills,
+        pose,
+      );
+      return sample(page);
+    };
+    const rest = await frame('rest');
+    for (const pose of ['lookLeft', 'jawOpen', 'turn']) {
+      expect(changed(rest, await frame(pose)), pose).toBeGreaterThan(5);
+    }
+    expect(changed(rest, await frame('rest'))).toBeLessThan(5);
+    const timing = await stats(page);
+    expect(timing?.onStills).toBe(false);
+    // Like the call latency checks, measure with one worker in the dedicated gate step.
+    if (process.env.CARDEA_LATENCY_BUDGETS === '1') {
+      console.info('Bone-only camera draw times (ms)', timing);
+      expect(timing?.p50).toBeLessThanOrEqual(LIVE_FACE_BUDGET_MS);
+    }
+  }, 60000);
+
+  it('falls back to the stills when frames miss the budget', async () => {
+    // A budget no frame can keep: every live frame is a miss, so the camera goes to the stills.
+    const page = await meeting({ budgetMs: 0.001, cooldownMs: 60_000, maxFallbacks: 3 });
+    await pause(300);
+    const still = await sample(page);
+    expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(true);
+    const fell = await until(
+      () => stats(page),
+      (s) => (s?.fallbacks ?? 0) >= 1,
+      'a fallback',
+    );
+    expect(fell?.onStills).toBe(true);
+    await pause(300);
+    const now = await sample(page);
+    expect(changed(still, now)).toBeLessThan(500);
+    expect(noticePixels(now)).toBe(0);
+  }, 60_000);
+
+  it('keeps the stills when the page has no WebGL', async () => {
+    const page = await meeting(live, { noWebgl: true });
+    await pause(300);
+    const still = await sample(page);
+    expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(false);
+    await pause(300);
+    expect(await stats(page)).toBeUndefined();
+    expect(changed(still, await sample(page))).toBeLessThan(500);
+  }, 60_000);
+});

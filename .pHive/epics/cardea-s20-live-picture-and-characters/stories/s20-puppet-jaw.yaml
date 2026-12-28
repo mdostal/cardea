@@ -1,0 +1,16 @@
+id: s20-puppet-jaw
+epic: cardea-s20-live-picture-and-characters
+title: "A model without face shapes talks by turning its jaw bone"
+status: done
+ticket: PANT-3455
+proof:
+- apps/receptionist/test/character/live-face-bones.test.ts
+- apps/operator-ui/test/live/face-scene-bones.test.ts
+description: |
+  Generated and creature heads usually carry no face morphs, so they stood still. When a model has no mouth
+  shape, its jaw bone (the VRM humanoid jaw, or one found by name) opens with the voice; when it has no blink,
+  its upper eyelid bones shut. It works on the meeting camera and in the operator UI.
+acceptance_criteria:
+- "A model with only a jaw bone opens and shuts its mouth with the voice, on the camera and in the browser."
+- "A model with mouth and blink shapes moves exactly as before."
+- "With no eyelid bone and no blink shape, the blink is skipped."

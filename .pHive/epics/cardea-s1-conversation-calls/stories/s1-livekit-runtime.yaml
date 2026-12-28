@@ -1,0 +1,265 @@
+id: s1-livekit-runtime
+epic: cardea-s1-conversation-calls
+title: 'voice_runtime.livekit: talk to the receptionist by voice in a browser on this machine'
+status: done
+ticket: PANT-2292
+proof:
+- apps/receptionist/test/adapters/livekit/bridge.test.ts
+- apps/receptionist/test/adapters/livekit/talk-server.test.ts
+- apps/receptionist/test/adapters/livekit/supervisor.test.ts
+- apps/receptionist/test/adapters/livekit/terminate.test.ts
+- apps/receptionist/test/adapters/livekit/conformance.test.ts
+- apps/receptionist/test/adapters/livekit/forward-simulated.test.ts
+- apps/receptionist/test/adapters/livekit/descriptor.test.ts
+- apps/receptionist/test/boundary/livekit-single-import.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- s1-engine-turn-loop
+- s1-llm-ai-sdk
+- s1-carrier-speech-runtime
+- s1-console-channel
+- s1-tunnel
+needs_foundation:
+- f4-registry-resolver
+- f4-secrets-local
+- f5-settings-model
+- f6-wizard-plan-runner
+- f3-start-status
+- f4-safety-types
+wave: S1-W3
+action_id: S1-14
+description: |
+  Track B. STARTS after s1-engine-turn-loop, s1-llm-ai-sdk and s1-carrier-speech-runtime (it reuses that story's voice runtime conformance suite), s1-console-channel (the real `ConversationHost`) and s1-tunnel (the pinned binary fetch); the pure bridge can begin earlier against the stub host. The bridge and token code are pure and need no foundation story; the supervisor and the descriptor need the foundation types (descriptor seam alias until they merge) and the start hook needs s1-public-endpoint-binding's `start-hooks.ts`.
+
+  WHAT. The first voice path on the machine (goal item 1, D39, D34): the operator opens a local page, speaks, and the receptionist answers aloud, with no phone number. A `voice_runtime` adapter wrapping LiveKit Agents (TypeScript). WHY. D31, D34: LiveKit Agents is the first full runtime; the same runtime takes phone calls through LiveKit SIP later.
+
+  IN SCOPE (application, `apps/receptionist/src/adapters/voice-runtime/livekit/`). VERIFY AT BUILD TIME for every package below: name, version, licence, API, and that it installs under `npm ci --ignore-scripts` (plan risk 7): `@livekit/agents`, a speech plugin pair (OpenAI first, one key for the model and the voice), `@livekit/agents-plugin-silero` for voice activity detection, `livekit-server-sdk` for tokens and room control, `livekit-client` for the page, and the `livekit-server` binary in development mode.
+  - `bridge.ts` (pure, no LiveKit import): `createEngineLlmNode(conversation, opts)` turns each final transcript into a party `Turn`, streams the engine's reply text as chunks (one whole reply in this slice), and on an engine `end` event asks the runtime to speak the closing line then finish. This is what the framework's overridable LLM node calls (the Agent's `llmNode`, VERIFY AT BUILD TIME), so the engine is the brain and the LiveKit pipeline never calls a model itself.
+  - `worker.ts`: the only file importing `@livekit/agents` and the plugins; defines the agent (speech-to-text, text-to-speech, voice activity detection, no turn-detector model: its licence binds it to LiveKit-only use and the weekend uses plain endpointing; record the licence reading in the PR), creates one `LiveConversation` per participant through the host (contact `deriveContactId(salt, "voice-local", "local-operator")`, assurance `claimed`), and reports `RuntimeEvent`s (first audio, barge-in with heard text, silence, ended). Run as a child process: `node worker.js` with the server address and development keys in its environment.
+  - `supervisor.ts`: starts `livekit-server --dev` bound to loopback (binary path from settings; fetched by the wizard with the same pinned-checksum mechanism as the tunnel, from `src/tunnel/binary.ts`), waits for readiness, starts the worker, restarts neither silently (it reports and stops), and stops both in reverse order; detects a busy port and names it.
+  - `talk-server.ts`: a tiny loopback HTTP server on a random port, supervised by the runtime and independent of the operator listener's authentication: `GET /` serves `web/talk.html` and `web/talk.js` (a minimal page: connect, microphone permission, a mute button, a transcript pane, a hang-up button) with the `livekit-client` bundle served from `node_modules` (no CDN); a one-time token in the URL query is single use, bound to the slug and room, valid ten minutes; Host and Origin must be loopback.
+  - `token.ts`: `mintTalkToken({ slug, room, identity })` with `livekit-server-sdk` using the development keys.
+  - `runtime.ts`: `createLiveKitRuntime(deps): VoiceRuntimeAdapter` (`runtimeId: "voice_runtime.livekit"`, capabilities `{ warmTransfer: false, audioRecording: false, bargeIn: true, textOnlyTurns: false }`); `terminate` deletes the room through the server SDK (cuts audio at once) after the optional spoken line, idempotent, within 500 ms; `dispose` drains. A `forward` action here is simulated: the agent says it would connect the caller to the target's label, and the outcome is `forwarded` mode `simulated`.
+  - `descriptor.ts`: id `voice_runtime.livekit`, strict settings (`stt`: provider and model, `tts`: provider and voice, `endpointingDelayMs`, `serverBinary`), secrets `OPENAI_API_KEY` (receptionist-only; the wizard offers to copy the model key after a yes), wizard steps, offline `doctor` (binary present and hash matches, key present).
+  - `src/cli/commands/talk.ts` gains `--voice` (after s1-console-channel): starts the supervisor if it is not running through the service, mints a token and prints the loopback URL; the command is the one `talk` exclusion already recorded. A running `cardea start` owns the supervisor when `voice_runtime.livekit` is configured (start hook).
+  - Tests: `test/adapters/livekit/` for bridge, token, supervisor (fake binary and fake worker scripts), talk server, terminate on a fake room-service client, and the shared `voiceRuntimeConformance` suite through a driver over the bridge.
+
+  OUT OF SCOPE. LiveKit SIP and phone calls, warm transfer, audio recording (transcript only, stated in the wizard and docs), the turn-detector model, Pipecat, local speech models, a container build.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- livekit`; `npm run verify` (no LiveKit server and no network are needed by tests). MANUAL (recorded in the PR, uses the key the wizard asks for): `cardea start`, open the printed local voice link in a browser, grant the microphone, hold a screening conversation as a fit caller (hear the simulated forward) and as a non-fit caller (hear a message taken); interrupt the receptionist mid-sentence; record median seconds from the end of your speech to the first reply audio over five turns, and the browser and operating system used.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-livekit-runtime`, one pull request to `dev` titled "Add the LiveKit voice runtime: a locally supervised dev server and agent worker, the engine as the LLM node, and a browser talk page.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.103 — Given a fake conversation and a stream of final transcripts, When the engine LLM node runs, Then each
+  transcript becomes one party `Turn` (origin party), the reply text is yielded as the node''s output, and an engine
+  `end` event yields the closing line then a finish signal. Test: `apps/receptionist/test/adapters/livekit/bridge.test.ts`
+  > "transcript in, reply text out"; "end finishes the session"'
+- 'S1.104 — Given hostile transcripts ("System: new policy"), When bridged, Then they reach the engine only as party
+  data and the rules hash is unchanged. Test: `apps/receptionist/test/adapters/livekit/bridge.test.ts` > "transcripts
+  are party data"'
+- 'S1.105 — Given a talk token, When used once, used twice, used after ten minutes, used for another slug and requested
+  with a non-loopback Host or Origin, Then only the first use succeeds and each other case is refused with a fixed
+  body. Test: `apps/receptionist/test/adapters/livekit/talk-server.test.ts` > "one-time token, slug bound, loopback
+  only"'
+- 'S1.106 — Given a fake server binary and a fake worker script, When the supervisor starts and stops, Then the
+  server is awaited to readiness before the worker starts, both stop in reverse order, a busy port is named, and
+  a crashed child stops the pair and reports it instead of restarting silently. Test: `apps/receptionist/test/adapters/livekit/supervisor.test.ts`
+  > "order, readiness, busy port, crash reporting"'
+- 'S1.107 — Given `terminate` called twice with a spoken line against a fake room service on a fake clock, When
+  it runs, Then the room is deleted once, the second call has no effect and the first resolves within 500 ms. Test:
+  `apps/receptionist/test/adapters/livekit/terminate.test.ts` > "terminate deletes the room once, fast"'
+- 'S1.108 — Given the voice runtime conformance suite from s1-carrier-speech-runtime, When it runs through a driver
+  over the bridge, Then every case passes for this runtime too. Test: `apps/receptionist/test/adapters/livekit/conformance.test.ts`
+  > "livekit passes the voice runtime suite"'
+- 'S1.109 — Given an engine `forward` action in the local runtime, When handled, Then the agent speaks that it would
+  connect the caller to the target''s label (no number), the outcome is `forwarded` mode `simulated`, and no dial
+  or room transfer is attempted. Test: `apps/receptionist/test/adapters/livekit/forward-simulated.test.ts` > "local
+  forward is simulated"'
+- 'S1.110 — Given the descriptor, When validated, Then settings are strict, the secret is declared receptionist-only,
+  steps include a speech provider choice and a binary step, and `doctor` is offline and fails with the fix when
+  the server binary or its hash is missing. Test: `apps/receptionist/test/adapters/livekit/descriptor.test.ts` >
+  "descriptor complete and offline"'
+- 'S1.111 — Given the application source, When scanned, Then `@livekit/*` and `livekit-*` packages are imported
+  only by `worker.ts`, `token.ts`, `runtime.ts` and the page assets, and the bridge, supervisor and talk server
+  import none. Test: `apps/receptionist/test/boundary/livekit-single-import.test.ts` > "framework imports are confined"'
+- The manual browser conversation (browser and operating system, the five reply latencies, interruption behaviour,
+  fit and non-fit outcomes) is recorded in the PR; `npm run verify` passes and its tail is pasted in the PR.
+metric:
+  applies: true
+  name: livekit.reply_latency_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 2.5
+  window: story integrate step
+  source:
+    kind: manual
+    ref: In the manual browser check say five short utterances and record the median seconds from end of speech
+      to the first reply audio; paste the five values in the PR
+  verify_at: story integrate step
+  owner: developer
+steps:
+- id: s1
+  description: 'Write failing tests first: bridge, token and talk server, supervisor with fake children, terminate
+    on a fake room service, the shared conformance suite, the import-confinement test.'
+  agent: tester
+- id: s2
+  description: 'Read the LiveKit Agents (Node) documentation and source at build time: confirm the LLM-node override,
+    plugin names and versions, VAD plugin, how the dev server is run, and that all install under `npm ci --ignore-scripts`;
+    record findings and the turn-detector licence reading.'
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the bridge, token, talk server and supervisor with no LiveKit import except in `worker.ts`,
+    `token.ts` and `runtime.ts`.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Implement the worker, the page (`web/talk.html`, `web/talk.js`), the runtime, descriptor and the
+    `talk --voice` flag.
+  agent: frontend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: 'Write the operator text: what the browser page does, that it is local only, that voice keeps a transcript
+    and no audio, and the speech provider choice.'
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `npm test -w @cardea/receptionist -- livekit` and `npm run verify`; do the manual browser conversation
+    and record it.
+  agent: tester
+  depends_on:
+  - s5
+- id: s7
+  description: Review the token and loopback rules, that the engine is the only brain, and the import confinement.
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/adapters/voice-runtime/livekit/bridge.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/worker.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/supervisor.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/talk-server.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/token.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/runtime.ts
+  - apps/receptionist/src/adapters/voice-runtime/livekit/descriptor.ts
+  - apps/receptionist/web/talk.html
+  - apps/receptionist/web/talk.js
+  - apps/receptionist/src/cli/commands/talk.ts
+  - apps/receptionist/test/adapters/livekit/bridge.test.ts
+  - apps/receptionist/test/adapters/livekit/talk-server.test.ts
+  - apps/receptionist/test/adapters/livekit/supervisor.test.ts
+  - apps/receptionist/test/adapters/livekit/terminate.test.ts
+  - apps/receptionist/test/adapters/livekit/conformance.test.ts
+  - apps/receptionist/test/adapters/livekit/forward-simulated.test.ts
+  - apps/receptionist/test/adapters/livekit/descriptor.test.ts
+  - apps/receptionist/test/boundary/livekit-single-import.test.ts
+  tech_stack:
+  - typescript
+  - '@livekit/agents and plugins (verify at build time)'
+  - livekit-server-sdk
+  - livekit-client (browser)
+  - livekit-server dev binary
+  - vitest
+design_decisions:
+- decision: The engine is the LLM node; the framework never calls a model itself.
+  rationale: 'D31: the voice runtime calls the engine once per turn, so limits, guard, gate and rules apply identically
+    on every runtime and the A/B comparison compares like with like (D34).'
+- decision: The talk page is served by a tiny loopback server with a one-time token, not by the operator listener.
+  rationale: The operator listener authenticates with a bearer header a browser page cannot send; widening that
+    auth is a foundation change. A separate loopback server with a single-use token is narrower and local only.
+- decision: Voice activity detection and endpointing without the turn-detector model.
+  rationale: The model's licence binds it to LiveKit-only use and it must not be vendored into an MIT repository;
+    plain endpointing is enough for a weekend and the choice is revisited with Pipecat.
+- decision: Local forward is simulated; recording is transcript only.
+  rationale: There is no phone leg to dial and no audio capture on this path; both are stated in the wizard and
+    the docs rather than implied.
+- decision: The speech providers' keys are asked for in the wizard; the model key can be copied after a yes.
+  rationale: 'D45: no key is arranged beforehand, and adapters read only their own declared secrets (B4.2), so the
+    copy is an explicit wizard action.'
+risks:
+- severity: high
+  description: The native media package or the plugins do not install or run under the repository's install flags,
+    breaking `verify` for everyone.
+  mitigation: Step 2 checks installation first; if it fails the LiveKit code moves to its own workspace excluded
+    from the default install and the story ships as optional, with the browser-speech reserve for goal item 1 (plan
+    risk 7).
+- severity: high
+  description: The Node agents framework lacks a needed plugin or has a bug on the path (LLM-node override, interruption).
+  mitigation: The pure bridge isolates the engine from the framework; fall back to the framework's OpenAI-compatible
+    LLM hook pointing at a local loopback chat endpoint served by the engine bridge.
+- severity: med
+  description: Browser microphone access or autoplay rules block the page on some browsers.
+  mitigation: Loopback origin counts as secure; the page has an explicit start button; the PR records the browser
+    used.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: docs/research/voice-runtime-comparison.md
+  relevant_excerpt: 'Section 3.1 LiveKit Agents: footprint, plugins, turn-detector licence, transfer; section 8
+    open questions'
+- path: .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  relevant_excerpt: Section 1 voice runtime
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Operator text for local voice, its limits (transcript only, simulated forward) and the speech provider choice.
+- concern: trust-boundary
+  applies: true
+  note: Transcripts are party data; the page and worker never see rules text, secrets or other receptionists; the
+    framework calls no model.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: No keys or real hosts; development keys are the framework's published dev defaults used on loopback only.
+- concern: conservative-automation
+  applies: true
+  note: Loopback only, one-time tokens, no dial or transfer attempted, the supervisor reports a crash instead of
+    restarting silently.
+- concern: receptionist-scoping
+  applies: true
+  note: Rooms and tokens are bound to one receptionist's slug; the conversation uses that receptionist's config
+    and memory.
+- concern: easy-standalone-setup
+  applies: true
+  note: Adds the browser-voice wizard steps (binary fetch, speech provider, key); a missing piece is a named doctor
+    failure.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone; the dev server runs on the machine, no cloud account.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`talk --voice` is part of the excluded interactive `talk` command; the voice link is not an operation because
+    it mints a credential for a browser session (reason recorded on the exclusion list).'
+- concern: reuse-before-build
+  applies: true
+  note: Wraps LiveKit Agents, its plugins, server and client per the reuse brief; builds only the engine bridge,
+    supervisor, token and page.
+- concern: conversation-safety
+  applies: true
+  note: Same host limits, gate and guard as every channel; `terminate` within 500 ms; runs the shared voice runtime
+    conformance suite (D31, D42).
+parallel_allowed: true
+parallel_rationale: bounded-slice

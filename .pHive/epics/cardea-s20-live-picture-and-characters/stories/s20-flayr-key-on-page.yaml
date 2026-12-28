@@ -1,0 +1,42 @@
+id: s20-flayr-key-on-page
+epic: cardea-s20-live-picture-and-characters
+title: 'Connect Flayr with a read key on the page; say plainly when Flayr cannot start a link'
+status: done
+proof:
+- apps/receptionist/test/character/flayr-link.test.ts
+- apps/receptionist/test/control/ui/flayr-route.test.ts
+- apps/operator-ui/test/screens/flayr-account.test.tsx
+- apps/operator-ui/test/build/dist-scan.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-flayr-link
+wave: S20-W2
+ticket: PANT-3536
+description: |
+  WHAT. When Flayr's device link answers 404 the page says "Flayr cannot start links yet. Paste a read key instead." and opens a key field. A signed-in person pastes a read-only key made at https://flayr.social/developers; it goes through `/api/v1/ui/key`, is tried with one read, and is stored as the install's one Flayr key.
+  WHY. Flayr's live site has no `POST /api/v2/link/device` yet (404 "No API route"), and "Use a key instead" sent the person to a terminal, so nobody could connect Flayr from the page.
+
+  IN SCOPE.
+  - A 404 from the link address is told apart from other failures; no "try again" for something that cannot work.
+  - The key field is for a full browser session only (D110); this replaces the terminal-only sentence in D112 for the Flayr key.
+  - The key is tried with one read of the character list before it is stored; a refused key is not stored. It never appears in an answer, a log or the event stream, and the page clears it once stored.
+  - If Flayr's whoami says the key can do more than read, the page names the scopes and offers "Use this key anyway" or "Make a narrower key".
+  - After connecting ("Connected, N characters") the character list opens by itself.
+  - The link to Flayr's key page is the only outside address in the UI bundle; it is clicked, never loaded (pinned in dist-scan).
+
+  OUT OF SCOPE. API tokens and MCP still cannot set the key. The link button is unchanged and works again once Flayr answers it.
+acceptance_criteria:
+- 'S20.113: Given the link address answers 404, Then the page says "Flayr cannot start links yet. Paste a read key instead." with no "try again" and opens the key field. Test: `apps/receptionist/test/character/flayr-link.test.ts`, `apps/operator-ui/test/screens/flayr-account.test.tsx`'
+- 'S20.114: Given a signed-in person pastes a read key, Then it is tried with one read, stored as the install key, held by no answer or log, and the page shows "Connected, N characters" and opens the character list. Test: `apps/receptionist/test/control/ui/flayr-route.test.ts`, `apps/operator-ui/test/screens/flayr-account.test.tsx`'
+- 'S20.115: Given Flayr refuses the key, Then nothing is stored and the answer says why in Cardea words. Test: `apps/receptionist/test/control/ui/flayr-route.test.ts`'
+- 'S20.116: Given the key can do more than read, Then the page names it and stores it only once the person goes on. Test: `apps/receptionist/test/control/ui/flayr-route.test.ts`'
+- 'S20.117: Given the operator token, an MCP client or a partial session, Then the key route refuses with 403. Test: `apps/receptionist/test/control/ui/flayr-route.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/character/flayr-key.ts
+  - apps/receptionist/src/control/ui/person-route.ts
+  - apps/operator-ui/src/screens/FlayrAccount.tsx
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/stories/s20-flayr-link.yaml
+- docs/deep-dive/02-decisions-and-open-questions.md (D110, D112)

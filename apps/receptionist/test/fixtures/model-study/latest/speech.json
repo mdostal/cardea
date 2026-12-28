@@ -1,0 +1,48 @@
+{
+  "stt": [
+    {
+      "id": "fixture/hear-a",
+      "clips": 90,
+      "errors": 0,
+      "keysKept": 172,
+      "keysTotal": 180,
+      "wer": 0.076,
+      "waitMs": 414,
+      "waitP90Ms": 576,
+      "usdPerMin": 0.0037
+    },
+    {
+      "id": "fixture/hear-b",
+      "clips": 90,
+      "errors": 1,
+      "keysKept": 160,
+      "keysTotal": 180,
+      "wer": 0.11,
+      "waitMs": 900,
+      "waitP90Ms": 1300,
+      "usdPerMin": 0.006
+    }
+  ],
+  "tts": [
+    {
+      "id": "fixture/say-a",
+      "lines": 15,
+      "errors": 0,
+      "readBackSame": 15,
+      "wer": 0.03,
+      "waitMs": 388,
+      "waitP90Ms": 729,
+      "usdPerKchar": 0.04
+    },
+    {
+      "id": "fixture/say-b",
+      "lines": 15,
+      "errors": 0,
+      "readBackSame": 14,
+      "wer": 0.05,
+      "waitMs": 800,
+      "waitP90Ms": 1200,
+      "usdPerKchar": 0.0
+    }
+  ]
+}

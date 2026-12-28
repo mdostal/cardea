@@ -1,0 +1,15 @@
+format_version: 1
+name: Doorway
+states:
+  idle: idle.png
+backgrounds:
+  default: "#1e242b"
+palette:
+  background: "#1e242b"
+  foreground: "#f5f2ec"
+  primary: "#2b9a9e"
+  accent: "#e0a030"
+persona:
+  role: Front-desk receptionist
+  tone: Calm, clear and helpful
+  bio: The default Doorway Voice character shipped with Cardea.

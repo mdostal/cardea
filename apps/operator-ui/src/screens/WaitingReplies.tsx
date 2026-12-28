@@ -1,0 +1,313 @@
+// Waiting replies screen (s6-replies-that-wait, D61): lists held text-channel replies waiting for
+// the operator, shows the draft and the conversation as plain text (never HTML), and lets the
+// operator approve, edit, or drop each held reply.
+import { useCallback, useEffect, useState } from 'react';
+import {
+  type HeldReplyConversationLine,
+  type HeldReplyRow,
+  type SkippedThread,
+  type Untrusted,
+  untrustedAt,
+} from '../api/operations';
+import { useSelection, useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { StatusLine } from '../components/StatusLine';
+import { UntrustedText } from '../components/UntrustedText';
+import { channelName } from '../records/plain';
+import { when } from '../records/text';
+import { ManualSend, replyText } from './LinkedIn';
+
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'ready'; replies: HeldReplyRow[]; skipped: (SkippedThread & { thread: string })[] };
+
+interface Detail {
+  reply: HeldReplyRow;
+  conversation: HeldReplyConversationLine[];
+  untrusted: Untrusted;
+}
+
+/** No page shows a reply longer than an answer carries yet (PANT-3649); the terminal shows it whole. */
+export const TOO_LONG_HERE = 'This reply is too long to show here in full, and no page shows all of it yet.';
+export function WaitingReplies() {
+  const { client } = useServices();
+  const { slug } = useSelection();
+  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [draftEdit, setDraftEdit] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reload = useCallback(
+    async (currentSlug: string) => {
+      setLoaded({ kind: 'loading' });
+      try {
+        const res = await client.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
+        if (res.kind !== 'done') {
+          setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
+          return;
+        }
+        setLoaded({
+          kind: 'ready',
+          skipped: (res.data.skipped ?? []).map((row, i) => ({
+            ...row,
+            thread: untrustedAt(res.untrusted, `skipped[${i}].thread`)?.text ?? '',
+          })),
+          replies: res.data.replies.map((row, i) => ({
+            ...row,
+            draft_text: replyText(res.untrusted, `replies[${i}]`)?.text ?? '',
+          })),
+        });
+      } catch {
+        setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
+      }
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    if (!slug) return;
+    setSelectedId(null);
+    setDetail(null);
+    setNotice(null);
+    void reload(slug);
+  }, [slug, reload]);
+
+  useEffect(() => {
+    if (!slug || !selectedId) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await client.call('replies.show', { slug, id: selectedId });
+        if (cancelled || res.kind !== 'done') return;
+        setDetail({
+          reply: res.data.reply,
+          conversation: res.data.conversation,
+          untrusted: res.untrusted,
+        });
+        const draft = replyText(res.untrusted);
+        setDraftEdit(draft?.truncated ? '' : (draft?.text ?? ''));
+        setNotice(draft?.truncated ? TOO_LONG_HERE : null);
+      } catch {
+        if (!cancelled) setNotice('Could not load reply details.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, selectedId, client]);
+
+  if (!slug) {
+    return (
+      <EmptyState title="Waiting replies">
+        <p>Choose a receptionist to view waiting replies.</p>
+      </EmptyState>
+    );
+  }
+
+  const handleSaveEdit = async () => {
+    if (!detail || !draftEdit.trim()) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await client.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
+      if (res.kind === 'done') {
+        setDetail({ ...detail, reply: res.data.reply, untrusted: { ...detail.untrusted, ...res.untrusted } });
+        setNotice('Draft updated.');
+      }
+    } catch {
+      setNotice('Could not save edit.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const changed = draftEdit.trim() !== (replyText(detail.untrusted)?.text ?? '').trim();
+      const res = await client.call('replies.approve', {
+        slug,
+        id: detail.reply.id,
+        ...(changed && draftEdit.trim() ? { text: draftEdit.trim() } : {}),
+      });
+      if (res.kind === 'done') {
+        setNotice('Reply sent.');
+        setSelectedId(null);
+        setDetail(null);
+        await reload(slug);
+      }
+    } catch {
+      setNotice('Could not send reply.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDrop = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await client.call('replies.drop', { slug, id: detail.reply.id });
+      if (res.kind === 'done') {
+        setNotice('Reply dropped.');
+        setSelectedId(null);
+        setDetail(null);
+        await reload(slug);
+      }
+    } catch {
+      setNotice('Could not drop reply.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label="Waiting replies">
+      <header className="screen-head">
+        <h1>Waiting replies</h1>
+        <p className="muted">Draft replies held for your approval before anything is sent.</p>
+      </header>
+
+      {loaded.kind === 'ready' && loaded.skipped.length > 0 && (
+        <section aria-label="Skipped threads">
+          <h2>Skipped threads</h2>
+          <ul className="record-list">
+            {loaded.skipped.map((row) => (
+              <li key={row.channel + row.thread}>
+                <strong>
+                  {row.channel === 'channel.imap' ? 'IMAP' : row.channel === 'channel.gmail' ? 'Gmail' : 'LinkedIn'}
+                </strong>{' '}
+                · {when(row.checked_at)}
+                <p>
+                  {
+                    {
+                      marked: 'Another tool marked this person for outreach.',
+                      campaign: 'This person is in an outreach campaign.',
+                      unknown: 'Cardea could not verify campaign membership.',
+                    }[row.reason]
+                  }
+                </p>
+                <UntrustedText source="party" label="Thread" text={row.thread} inline />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {notice && <StatusLine tone="ok">{notice}</StatusLine>}
+      {notice === TOO_LONG_HERE && detail ? (
+        <AtATerminal command={`cardea replies show ${slug} ${detail.reply.id}`} />
+      ) : null}
+      {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
+      {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
+      {loaded.kind === 'ready' && loaded.replies.length === 0 && (
+        <EmptyState complete title="No waiting replies">
+          All held replies have been handled.
+        </EmptyState>
+      )}
+
+      {loaded.kind === 'ready' && loaded.replies.length > 0 && (
+        <div className="replies-layout">
+          <ul className="record-list" aria-label="Held replies list">
+            {loaded.replies.map((item) => (
+              <li key={item.id} className={selectedId === item.id ? 'record-item selected' : 'record-item'}>
+                <button type="button" className="record-link" onClick={() => setSelectedId(item.id)}>
+                  <span className="record-title">{channelName({ channel_id: item.channel_id, path: null })}</span>
+                  <span className="record-meta">{when(item.created_at)}</span>
+                  <span className="record-preview">{item.edited_text ?? item.draft_text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {detail && (
+            <section className="reply-detail" aria-label="Selected held reply">
+              <h2>Reply on {channelName({ channel_id: detail.reply.channel_id, path: null })}</h2>
+              <p className="muted">Expires {when(detail.reply.expires_at)}</p>
+              <details className="technical">
+                <summary>Technical details</summary>
+                <p className="small muted">
+                  Channel {detail.reply.channel_id} · reply {detail.reply.id}
+                </p>
+              </details>
+
+              <h3>Conversation</h3>
+              {detail.conversation.length === 0 ? (
+                <p className="muted">No conversation lines recorded.</p>
+              ) : (
+                <ul className="conversation-lines">
+                  {detail.conversation.map((line, i) => {
+                    const text = untrustedAt(detail.untrusted, `conversation[${i}].text`)?.text ?? line.text ?? '';
+                    return (
+                      <li key={`${line.at}-${line.speaker}-${text.slice(0, 16)}`}>
+                        <UntrustedText label={`${line.speaker}`} source="party" text={text} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <h3>Draft reply</h3>
+              {/^channel\.imap(:|$)/.test(detail.reply.channel_id) ? (
+                <p>Review, edit, send or delete this draft in your IMAP mail client.</p>
+              ) : detail.reply.channel_id === 'channel.gmail' ? (
+                <>
+                  <p>Review, edit, send or delete this draft in Gmail. Cardea shows the original draft here.</p>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{replyText(detail.untrusted)?.text}</p>
+                </>
+              ) : (
+                <>
+                  <textarea
+                    aria-label="Reply text"
+                    rows={5}
+                    value={draftEdit}
+                    onChange={(e) => setDraftEdit(e.target.value)}
+                    disabled={busy}
+                  />
+
+                  <div className="actions">
+                    {['channel.linkedin-paste', 'channel.dm-bridge'].includes(detail.reply.channel_id) ? (
+                      <ManualSend
+                        key={detail.reply.id}
+                        slug={slug}
+                        id={detail.reply.id}
+                        text={draftEdit}
+                        disabled={busy || !draftEdit || draftEdit !== replyText(detail.untrusted)?.text}
+                        onSent={(at) => {
+                          setSelectedId(null);
+                          setDetail(null);
+                          setNotice(`Marked sent ${when(at)}`);
+                          void reload(slug);
+                        }}
+                      />
+                    ) : (
+                      <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
+                        Approve and send
+                      </Button>
+                    )}
+                    <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>
+                      Save edit
+                    </Button>
+                    <Button variant="danger" onClick={handleDrop} disabled={busy}>
+                      Drop
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,63 @@
+id: s16-closing
+epic: cardea-s16-conversation-and-intake
+title: 'Close a call properly: notice it is over, recap, say goodbye, end it'
+status: done
+ticket: PANT-3283
+proof:
+- apps/receptionist/test/meetings/behaviour.leave-rules.test.ts
+- apps/receptionist/test/adapters/meet-browser/clear-room.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s16-call-tools
+action_id: S16-03
+description: |
+  WHAT. A closing sequence owned by code. 1. Notice the call is over: a request to end it in ordinary words, or everybody saying goodbye. 2. One short recap with the next step and who does it. 3. Say goodbye and "I am ending the call now, unless there is something else." 4. After "okay", "bye" or five quiet seconds, end or leave, and confirm it. Anything else that is said goes on with the call. When people simply leave, skip to 4.
+  WHY. "How about we just cancel this call", "do you know how to cancel the call" and "kick us all out" were each missed: `leave-phrase.ts` matches a fixed list. After the last person left, the receptionist stayed because two recording bots kept the head-count above one.
+  IN SCOPE. An `end` intent from the model as a second way in; a spoken request can only end the call, never keep it open. Known recorders and other AI assistants do not count as people. It leaves within 30 seconds of the last person leaving. It does not say "I can't hear anyone" to an empty room.
+
+  SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
+acceptance_criteria:
+- 'S16.30 — Given each of the three missed sentences, When said to the host receptionist, Then it closes the call.
+  Test: `apps/receptionist/test/meetings/closing.test.ts`'
+- 'S16.31 — Given "I have to cancel my gym membership", When said, Then the call goes on. Test: `apps/receptionist/test/meetings/closing.test.ts`'
+- 'S16.32 — Given the last person leaves two recorders behind, When 30 seconds pass, Then the call has ended for
+  everyone. Test: `apps/receptionist/test/meetings/closing.test.ts`'
+- 'S16.33 — Given the person says "no, one more thing" after the recap, Then the call goes on. Test: `apps/receptionist/test/meetings/closing.test.ts`'
+steps:
+- id: research
+  description: Read the named files and the epic plan
+  agent: researcher
+- id: behavior-spec
+  description: Write the behaviours from the acceptance criteria before the code
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Satisfy the behaviours
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the named test and scripts/verify
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Independent review against the criteria
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Push and open one pull request to dev
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/leave-phrase.ts
+  - apps/receptionist/src/meetings/behaviour/leave-rules.ts
+  - apps/receptionist/src/meetings/people.ts
+references:
+- .pHive/epics/cardea-s16-conversation-and-intake/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D104 to D107)

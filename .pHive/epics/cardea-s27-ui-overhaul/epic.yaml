@@ -1,0 +1,63 @@
+name: cardea-s27-ui-overhaul
+title: 'Finish the operator UI: one word for each thing, one home for each setting, and proof with a keyboard and a screen reader'
+status: in_progress   # s27-setup-return done (PANT-3617); planned 2026-12-26 from the UI audit and the polish audit (PANT-3612); one independent grill; the operator has not reviewed it
+ticket: PANT-3612
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D27, D41, D46, D65, D108, D110]
+done_when: >-
+  Every screen, approval sentence and operator doc uses the same three words. Who answers is set in one place for a role
+  and in one for a number. What waits is one number everywhere. Conversations fits a phone and every old address still
+  opens its item. Setup leads back to itself and ticks what is really connected. The five main paths are walked with the
+  keyboard only and with a screen reader, and no group of judges scores lower than in the last pass.
+stories:
+- id: s27-words
+  ticket: PANT-3613
+  title: 'One word for each thing, on every screen, in every approval sentence and in the docs'
+  complexity: medium
+  depends_on: []
+- id: s27-who-answers
+  ticket: PANT-3614
+  title: 'Who answers: one home for the role, one for the number, and a line that leads there from everywhere else'
+  complexity: medium
+  depends_on: [s27-words]
+- id: s27-waiting
+  ticket: PANT-3615
+  title: 'One count of what waits, from one place'
+  complexity: low
+  depends_on: []
+- id: s27-conversations
+  ticket: PANT-3616
+  title: 'Conversations: three headings on top, the kinds one step below, every old address still opens its item'
+  complexity: medium
+  depends_on: [s27-waiting]
+- id: s27-setup-return
+  ticket: PANT-3617
+  title: 'Setup knows what is done and every page it opens leads back'
+  complexity: medium
+  depends_on: []
+- id: s27-motion
+  ticket: PANT-3618
+  title: 'The remaining motion: lists close up, setup slides, sheets go back, loading in the shape of rows'
+  complexity: low
+  depends_on: []
+- id: s27-moments
+  ticket: PANT-3619
+  title: 'Meet it, the first real call, things to try, and empty places that help'
+  complexity: medium
+  depends_on: [s27-words]
+- id: s27-early-edit
+  ticket: PANT-3642
+  title: 'Inbox: an edit made as the card appears is not mixed with the old draft'
+  complexity: low
+  depends_on: [s27-waiting]
+- id: s27-proof
+  ticket: PANT-3620
+  title: 'Keyboard only and a screen reader over the main paths, written down'
+  complexity: medium
+  depends_on: [s27-who-answers, s27-conversations, s27-setup-return, s27-motion, s27-moments]

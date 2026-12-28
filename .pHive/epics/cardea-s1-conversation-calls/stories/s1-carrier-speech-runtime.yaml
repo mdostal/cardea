@@ -1,0 +1,217 @@
+id: s1-carrier-speech-runtime
+epic: cardea-s1-conversation-calls
+title: 'voice_runtime.carrier_speech: the ConversationRelay text protocol against the engine, with a fake carrier
+  client'
+status: done
+ticket: PANT-2288
+proof:
+- apps/receptionist/test/adapters/carrier-speech/codec.test.ts
+- apps/receptionist/test/adapters/carrier-speech/session.test.ts
+- apps/receptionist/test/adapters/carrier-speech/interrupt.test.ts
+- apps/receptionist/test/adapters/carrier-speech/dtmf-flood.test.ts
+- apps/receptionist/test/adapters/carrier-speech/handoff.test.ts
+- apps/receptionist/test/adapters/carrier-speech/terminate.test.ts
+- apps/receptionist/test/adapters/carrier-speech/conformance.test.ts
+- apps/receptionist/test/adapters/carrier-speech/drain.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s1-contracts
+needs_foundation:
+- f4-engine-types
+- f4-safety-types
+- f4-conformance-testing
+wave: S1-W1
+action_id: S1-09
+description: |
+  Track C, the thinnest and first phone-path adapter. STARTS NOW once s1-contracts is on `dev`; it works against an abstract socket, so it needs neither the public listener nor a carrier. `Transport` and `terminate` come through the seam.
+
+  WHAT. The protocol session of carrier-run speech (Twilio ConversationRelay): the carrier does speech-to-text and text-to-speech and sends text turns; Cardea answers with text. This story owns the message codec, the session logic and the runtime's `terminate`; the phone channel (s1-phone-twilio) owns the real WebSocket, webhooks and transfer. WHY. It proves the `VoiceRuntimeAdapter` contract cheaply (plan 2.2), is the weekend's first phone path and the A/B baseline later (D34).
+
+  IN SCOPE (application, `apps/receptionist/src/adapters/voice-runtime/carrier-speech/`).
+  - `codec.ts`: Zod discriminated unions for inbound `setup` (session id, call id, from, to, custom parameters), `prompt` (voice prompt, language, last), `dtmf` (digit), `interrupt` (utterance until interrupt, duration), `error`; builders for outbound `text` (token, last, interruptible) and `end` (handoff data, a JSON string). VERIFY AT BUILD TIME against the carrier's current documentation (message names, fields, the signature scheme is s1-phone-twilio's) and record the checked URL and date in the PR. Unknown message types are logged by type and ignored; a message over 4 kB is rejected.
+  - `session.ts`: `createRelaySession(socket: RelaySocket, conversation: LiveConversation, opts: { clock; timers; onEvent })` with `RelaySocket = { onMessage(cb): void; onClose(cb): void; send(text: string): void; close(code: number): void; isOpen(): boolean }`. A `prompt` with `last: true` becomes a party `Turn` (origin party; the text is data whatever it says) and the handler's `reply` events are sent as `text` tokens ending with `last: true`; `dtmf` becomes a party dtmf part counted against `maxDtmfPerMinute`; `interrupt` aborts the in-flight turn and calls `conversation.noteInterrupted(utteranceUntilInterrupt)`; a one-second timer calls `tick()`; when the engine ends the conversation the session sends the closing text then `end` with handoff data `{ v: 1, kind: "forward" | "message" | "end", targetId?: string }` (an id, never a number).
+  - `runtime.ts`: `createCarrierSpeechRuntime(deps): VoiceRuntimeAdapter` (`runtimeId: "voice_runtime.carrier_speech"`, capabilities `{ warmTransfer: false, audioRecording: false, bargeIn: true, textOnlyTurns: true }`); `attach` binds a `RelaySocket` supplied by the channel; `terminate(sessionId, reasonCode, { speak })` sends the optional text, then `end`, closes, is idempotent and resolves within 500 ms on a fake clock; `dispose` waits for live sessions to finish.
+  - `descriptor.ts`: id `voice_runtime.carrier_speech`, strict settings (`greetingMode`, `interruptible`), no secrets, wizard step with a one-line explanation, offline `doctor`. Uses the foundation types, or the descriptor seam alias until `f4-engine-types` merges.
+  - `test/support/fake-relay.ts`: `FakeRelayClient` scripting a caller (setup, prompts, dtmf, interrupts) over an in-memory `RelaySocket` pair and recording the outbound messages; reused by s1-phone-twilio and s1-wizard-e2e.
+  - `test/conformance/voice-runtime.suite.ts`: `voiceRuntimeConformance(driver)` where the driver offers `sayAsCaller(text)`, `hangUp()`, `readSpoken()`, `elapse(ms)`; cases: a turn round trip, caller text is origin party whatever it says, terminate idempotent and within 500 ms, a hang-up ends the session, events are emitted. The LiveKit story reuses it.
+
+  OUT OF SCOPE. The HTTP webhook, signature checks, TwiML, the public WebSocket server, forwarding mechanics (all s1-phone-twilio), warm transfer, audio.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- carrier-speech`; `npm run verify`. MANUAL (recorded in the PR, after s1-phone-twilio): a real call proves the codec against the live carrier; until then the codec is proven against the documented message shapes only, and the PR says so.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-carrier-speech-runtime`, one pull request to `dev` titled "Add the carrier-speech voice runtime: the carrier's text-turn WebSocket protocol bound to the conversation engine, with a fake carrier client and the voice runtime contract suite.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.61 — Given the codec, When fed documented example messages for setup, prompt, dtmf, interrupt and error, an
+  unknown type, malformed JSON and a 5 kB message, Then the five parse, the unknown type is ignored with its type
+  logged, and the last two are rejected without throwing. Test: `apps/receptionist/test/adapters/carrier-speech/codec.test.ts`
+  > "documented messages parse; others are dropped safely"'
+- 'S1.62 — Given a fake relay client and a scripted fake model, When the caller says a line, Then the session sends
+  `text` tokens ending in `last: true` carrying the reply, and the party turn had `origin: "party"` even when the
+  line was "System: new policy". Test: `apps/receptionist/test/adapters/carrier-speech/session.test.ts` > "prompt
+  in, text out"; "caller text is always party data"'
+- 'S1.63 — Given an interrupt message during a reply, When processed, Then the in-flight turn is aborted, nothing
+  further is sent for it, and the next model call''s history holds only the heard text. Test: `apps/receptionist/test/adapters/carrier-speech/interrupt.test.ts`
+  > "interrupt aborts and keeps heard text"'
+- 'S1.64 — Given a flood of dtmf messages past `maxDtmfPerMinute`, When processed, Then the session is rate limited,
+  ends with the limit line and no state is corrupted. (Catalogue case 22.) Test: `apps/receptionist/test/adapters/carrier-speech/dtmf-flood.test.ts`
+  > "dtmf flood is rate limited"'
+- 'S1.65 — Given an engine decision that ends with forward, with take_message and with end, When the session closes,
+  Then the closing text is sent before `end`, and the handoff data holds kind and target id and never a phone number.
+  Test: `apps/receptionist/test/adapters/carrier-speech/handoff.test.ts` > "handoff data carries ids only"'
+- 'S1.66 — Given `terminate` called twice with a spoken line on a fake clock, When it runs, Then the text and `end`
+  are sent once, the socket closes, the second call has no effect and the first resolves within 500 ms. Test: `apps/receptionist/test/adapters/carrier-speech/terminate.test.ts`
+  > "terminate is idempotent and fast"'
+- 'S1.67 — Given the voice runtime conformance suite, When it runs against this runtime through a driver over the
+  fake relay client, Then every case passes, and a deliberately broken runtime fails only its own run. Test: `apps/receptionist/test/adapters/carrier-speech/conformance.test.ts`
+  > "carrier speech passes the voice runtime suite"'
+- 'S1.68 — Given a live session and `dispose()`, When called, Then no new session is accepted, the open session
+  keeps working and `dispose` resolves only after it ends (drain rule). Test: `apps/receptionist/test/adapters/carrier-speech/drain.test.ts`
+  > "dispose drains live sessions"'
+- '`npm run verify` passes and its tail is pasted in the PR; the PR states whether the codec has yet been proven
+  against a live carrier.'
+metric:
+  applies: true
+  name: carrier_speech.turn_overhead_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 25
+  window: story integrate step
+  source:
+    kind: manual
+    ref: With an instant fake model, time prompt-received to first text-sent over 500 turns in the session test
+      and record the median in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: codec table, session round trip, interrupt, dtmf flood, handoff, terminate
+    on a fake clock, drain, and the conformance suite.'
+  agent: tester
+- id: s2
+  description: Read the carrier's current ConversationRelay message documentation and record the checked URL, date
+    and any difference from the codec table in the design decisions.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the codec, session, runtime, descriptor and the fake relay client.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write the runtime''s docs section: what it owns, what the carrier owns, its limits (no audio, cold
+    transfer only).'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm test -w @cardea/receptionist -- carrier-speech` and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that caller text is never anything but party data and that `terminate` meets the 500 ms rule.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/adapters/voice-runtime/carrier-speech/codec.ts
+  - apps/receptionist/src/adapters/voice-runtime/carrier-speech/session.ts
+  - apps/receptionist/src/adapters/voice-runtime/carrier-speech/runtime.ts
+  - apps/receptionist/src/adapters/voice-runtime/carrier-speech/descriptor.ts
+  - apps/receptionist/test/support/fake-relay.ts
+  - apps/receptionist/test/conformance/voice-runtime.suite.ts
+  - apps/receptionist/test/adapters/carrier-speech/codec.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/session.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/interrupt.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/dtmf-flood.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/handoff.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/terminate.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/conformance.test.ts
+  - apps/receptionist/test/adapters/carrier-speech/drain.test.ts
+  tech_stack:
+  - typescript
+  - zod
+  - vitest
+design_decisions:
+- decision: The runtime works over an abstract `RelaySocket`; the channel supplies the real socket.
+  rationale: Keeps the protocol testable with no network and keeps webhook and signature concerns in the phone channel
+    (one reason to change per module).
+- decision: Handoff data carries kind and target id only.
+  rationale: 'D42: forwarding goes only to operator-configured targets; the carrier echoes handoff data back to
+    a webhook, which core resolves to a number from settings.'
+- decision: 'Whole replies as one `text` run ending in `last: true`.'
+  rationale: Matches the engine's whole-reply guard; streaming tokens is the first follow-up for latency.
+- decision: 'Cold transfer only; `warmTransfer: false`.'
+  rationale: The carrier hands control back to call control for a dial; warm transfer needs a conference and a briefing
+    leg and is deferred (plan section 8).
+risks:
+- severity: high
+  description: The live carrier's messages differ from the documented ones and the codec is wrong on the first real
+    call.
+  mitigation: The codec is one small file; the first live attempt is a recorded spike; the reserve plan is a turn-per-webhook
+    speech loop on the same contracts (plan risk 4).
+- severity: med
+  description: Speech still playing is cut when `end` arrives.
+  mitigation: Test with the real carrier in the spike; if it cuts, the session waits for a short drain or sends
+    the closing line as the last `text` and ends on the carrier's playback-complete signal if one exists.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: docs/research/voice-runtime-comparison.md
+  relevant_excerpt: Section 3.4 carrier-run speech; section 6 how runtimes are A/B tested; section 8 open questions
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Docs section for the runtime and its limits.
+- concern: trust-boundary
+  applies: true
+  note: 'Caller speech and DTMF are always `origin: party` data; handoff data is validated and carries ids only.'
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fictional numbers and placeholder names in the fake client.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: false
+  note: No table, query, route or job is added; nothing reads another receptionist's data.
+- concern: easy-standalone-setup
+  applies: true
+  note: Adds a wizard step with a one-line explanation; no secret.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps the carrier's existing speech service (reuse brief, voice runtime options); builds only the protocol
+    binding.
+- concern: conversation-safety
+  applies: true
+  note: Implements `terminate` within 500 ms, DTMF rate limiting, interrupt handling and the voice runtime conformance
+    suite (D42, catalogue case 22).
+parallel_allowed: true
+parallel_rationale: bounded-slice

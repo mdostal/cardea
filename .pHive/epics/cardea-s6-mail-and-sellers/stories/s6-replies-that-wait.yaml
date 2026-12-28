@@ -1,0 +1,48 @@
+id: s6-replies-that-wait
+epic: cardea-s6-mail-and-sellers
+title: Replies that wait for the operator
+status: done
+ticket: PANT-2619
+proof:
+- apps/receptionist/test/channels/text/replies-hold.test.ts
+- apps/receptionist/test/control/parity.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S6-W1
+action_id: S6-02
+description: |
+  WHAT. A text channel can hold a reply as a draft, and the operator approves, changes or drops it in the operator UI, the CLI, the API and MCP. WHY. Mail and LinkedIn need drafts first (docs/research/linkedin-gmail-channels.md), and D61 sets the pattern: on by default, switched off later by a person.
+
+  IN SCOPE.
+  - A per-channel setting `replies.hold` (on or off). New mail and LinkedIn channels start with it on; existing chat channels keep it off so nothing changes for them. Turning it off needs a person in the terminal (D41).
+  - A held reply is stored with its conversation, channel and text. Its states are held, sent (as written or changed) or dropped. Approving twice sends once. One held reply per conversation at a time; the conversation waits for it.
+  - Operations `replies list|show|approve|edit|drop` on the CLI, the API and MCP, and an operator UI screen "Waiting replies" that shows the draft and the conversation as text.
+  - A notice per held reply on the operator's channels, through the notices dispatcher.
+  - A held reply that nobody handles is dropped after `replies.expire_days` (default 7) and the conversation is marked for the operator.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.10 — Given `replies.hold` on, When the receptionist answers, Then nothing is sent until the reply is approved. Test:
+  `apps/receptionist/test/channels/text/replies-hold.test.ts`'
+- 'S6.11 — Given a held reply, When the operator edits and approves it, Then the edited text is sent and both texts are kept.
+  Test: `apps/receptionist/test/channels/text/replies-hold.test.ts`'
+- 'S6.12 — Given two approvals at once, When both run, Then the reply is sent once. Test: `apps/receptionist/test/channels/text/replies-hold.test.ts`'
+- 'S6.13 — Given `replies.hold off` over the API or MCP, When it is stored, Then only a pending approval exists. Test: `apps/receptionist/test/channels/text/replies-hold.test.ts`'
+- 'S6.14 — Given the parity test, When it runs, Then every `replies` operation is on all three surfaces. Test: `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/channels/text/runner.ts
+  - apps/receptionist/src/channels/notices.ts
+  - apps/receptionist/src/operations/index.ts
+  - apps/operator-ui/src/screens
+  - docs/channels.md
+design_decisions:
+- A held reply is part of the text channel runner, so every text channel gets it, not only mail.
+risks:
+- A caller on a chat channel waits for a held reply; the setting stays off there unless the operator turns it on.
+references:
+- docs/research/linkedin-gmail-channels.md
+- docs/channels.md

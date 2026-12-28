@@ -1,0 +1,49 @@
+id: s11-where-it-runs
+epic: cardea-s11-install-and-launch
+title: "Choose where Cardea and its AI run: this machine or your own server; hosted or local models"
+status: done
+complexity: large
+methodology: bdd
+depends_on:
+- s11-wizard-four-choices
+wave: S11-W2
+action_id: S11-03
+ticket: PANT-2699
+proof:
+- apps/receptionist/test/settings/where-this-machine.test.ts
+- apps/receptionist/test/settings/where-own-server.test.ts
+- apps/receptionist/test/adapters/llm-local.test.ts
+- apps/receptionist/test/operations/where-approval.test.ts
+description: |
+  WHAT. Fill the wizard's "where it runs" choice: (1) this machine, or the operator's own server reached over SSH, where the wizard installs Cardea as a service (systemd user unit or a Podman container) and moves the receptionist there; (2) hosted models (the existing model adapters, Gemini first) or local models through an OpenAI-compatible local server such as Ollama, for the conversation model, speech-to-text and text-to-speech where an adapter exists.
+  WHY. D75: the operator asked for a choice of where to run the servers and the AI. Some operators want everything on their own hardware; most want hosted models on this machine.
+
+  IN SCOPE.
+  - "This machine" (default): the current behaviour, plus an option to install a user service that starts at boot.
+  - "Your own server": the wizard asks for an SSH host the operator already uses, checks Node 24 or Podman there, installs, copies the receptionist's settings (never the secrets in clear: they are re-entered or moved through the secrets backend), starts the service and prints the operator listener address; a human approves the move in the terminal (D41).
+  - Models: hosted (existing adapters) or local through an OpenAI-compatible endpoint, with a check call and a latency note; the voice runtime warns when a local model is too slow for calls.
+  - Settings and operations for all of the above on CLI, API and MCP (D27), with the parity test.
+
+  OUT OF SCOPE. Selling or running hosting for others (the setup product, D8). Cloud provider sign-ups (D45: the operator's own server only). Kubernetes.
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2699-s11-where-it-runs` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the live own-server run. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.08 \u2014 Given the wizard, When \"this machine\" and \"start at boot\" are chosen, Then a user service is written and `cardea status` shows it enabled. Test: `apps/receptionist/test/settings/where-this-machine.test.ts` (fake service manager)"
+- "S11.09 \u2014 Given \"your own server\" with a reachable SSH host, When the move is approved in the terminal, Then Cardea is installed and started there, settings arrive, secrets never cross in clear, and the wizard prints the operator listener address. Test: `apps/receptionist/test/settings/where-own-server.test.ts` (fake SSH runner) + a live run recorded in the PR"
+- "S11.10 \u2014 Given a local OpenAI-compatible model endpoint, When chosen for the conversation model, Then a check call passes and conversations use it; a slow endpoint gets a latency warning for calls. Test: `apps/receptionist/test/adapters/llm-local.test.ts`"
+- "S11.11 \u2014 Given an API or MCP client, When it asks to move the receptionist to another server, Then only a pending approval is created (D41). Test: `apps/receptionist/test/operations/where-approval.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/wizard/steps/
+  - apps/receptionist/src/adapters/
+  - apps/receptionist/src/settings/install.ts
+  - apps/receptionist/src/operations/
+design_decisions:
+- "Moving to a server is an approval-required operation (D41) because it changes where secrets and calls live."
+risks:
+- "SSH and service managers differ between hosts; support systemd user units and Podman first and say clearly when a host has neither."
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D29, D41, D45, D75)
+- docs/research/voice-runtime-comparison.md

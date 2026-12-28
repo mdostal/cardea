@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="{{CSP}}" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Cardea is an AI receptionist you run yourself. Free and open source. Install it, or try the demo in your browser."
+    />
+    <title>Cardea: an AI receptionist you run yourself</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer></script>
+    <script type="module" src="face/face.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="site-head">
+      <nav class="top" aria-label="Site">
+        <a class="brand" href="./">
+          <picture>
+            <source srcset="logo-on-dark.svg" media="(prefers-color-scheme: dark)" />
+            <img src="logo.svg" alt="" width="36" height="36" />
+          </picture>
+          <span>Cardea</span>
+        </a>
+        <a class="top-link" href="{{REPO}}">Source code</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-grid">
+          <div class="hero-text">
+            <h1 id="hero-title">An AI receptionist you run yourself.</h1>
+            <p class="lead">
+              Cardea answers your phone and joins your video meetings. It asks who is calling and what they want, then
+              puts the call through to you, books a time or takes a message&nbsp;<a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>. It runs on your own computer
+              and is free and open source.
+            </p>
+            <div class="actions">
+              <a class="button primary" href="#install">Install</a>
+              <a class="button" href="demo/">Try it in your browser</a>
+            </div>
+            <p class="small">No account with us. Nothing is sent home. The demo needs no install and no key.</p>
+            <p class="small">
+              Still being tested: calls on a real number and real meetings are not proven live yet. Untested parts carry a
+              ◇ and are all in <a href="#proven">the list of what is not proven</a>.
+            </p>
+          </div>
+          <figure class="face" data-face aria-labelledby="face-caption">
+            <div class="face-frame">
+              <svg class="face-picture" data-face-picture viewBox="0 0 64 64" role="img" aria-label="Doorway, Cardea's own face: an arched doorway with two eyes, two brows and three voice bars for a mouth">
+                <path class="face-plate" d="M11 57V30a21 21 0 0 1 42 0V57Z" />
+                <path class="face-arch" d="M11 57V30a21 21 0 0 1 42 0V57" />
+                <g data-features>
+                  <g data-brows="neutral" class="face-mark">
+                    <rect x="21" y="17.5" width="6" height="2" rx="1" />
+                    <rect x="37" y="17.5" width="6" height="2" rx="1" />
+                  </g>
+                  <g data-brows="raised" class="face-mark" display="none">
+                    <rect x="21" y="15.5" width="6" height="2" rx="1" />
+                    <rect x="37" y="15.5" width="6" height="2" rx="1" />
+                  </g>
+                  <g data-brows="furrowed" class="face-line" display="none">
+                    <path d="M21.5 16.5L27 19" />
+                    <path d="M42.5 16.5L37 19" />
+                  </g>
+                  <g data-gaze>
+                    <g data-eyes="open" class="face-mark">
+                      <rect x="22" y="22" width="5" height="8" rx="2.5" />
+                      <rect x="37" y="22" width="5" height="8" rx="2.5" />
+                    </g>
+                    <g data-eyes="closed" class="face-mark" display="none">
+                      <rect x="21.5" y="25.2" width="6" height="1.6" rx="0.8" />
+                      <rect x="36.5" y="25.2" width="6" height="1.6" rx="0.8" />
+                    </g>
+                    <g data-eyes="wide" class="face-mark" display="none">
+                      <rect x="21.8" y="20.8" width="5.4" height="10.4" rx="2.7" />
+                      <rect x="36.8" y="20.8" width="5.4" height="10.4" rx="2.7" />
+                    </g>
+                    <g data-eyes="squint" class="face-line" display="none">
+                      <path d="M21.5 27.5Q24.5 22.5 27.5 27.5" />
+                      <path d="M36.5 27.5Q39.5 22.5 42.5 27.5" />
+                    </g>
+                  </g>
+                  <rect class="face-bar" data-bar="0" x="19" y="43" width="6" height="6" rx="3" />
+                  <rect class="face-bar face-bar-middle" data-bar="1" x="29" y="41" width="6" height="10" rx="3" />
+                  <rect class="face-bar" data-bar="2" x="39" y="43" width="6" height="6" rx="3" />
+                </g>
+              </svg>
+              <div class="face-stage" data-face-stage hidden></div>
+            </div>
+            <div class="face-controls" data-face-controls hidden>
+              <fieldset class="face-states">
+                <legend class="face-legend">Show the face</legend>
+                <button type="button" class="chip" data-state="listening">Listening</button>
+                <button type="button" class="chip" data-state="thinking">Thinking</button>
+                <button type="button" class="chip" data-state="speaking">Speaking</button>
+                <button type="button" class="chip" data-state="pleased">Pleased</button>
+              </fieldset>
+              <button type="button" class="chip chip-3d" data-face-3d hidden>Show in 3D</button>
+            </div>
+            <p class="small face-status" role="status" aria-live="polite" data-face-status></p>
+            <figcaption id="face-caption">
+              The face your assistant shows on its camera in video meetings, speaking with its own
+              voice&nbsp;<a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>. It comes with Cardea, and you can bring your own face and voice.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How a call goes</h2>
+        <ol class="steps">
+          <li>
+            <strong>Someone calls.</strong> Cardea greets them with the name and opening line you wrote, and says it is
+            an assistant if they sincerely ask. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
+          </li>
+          <li>
+            <strong>It finds out who and why.</strong> It asks who they are and what they want, and remembers people who
+            called before.
+          </li>
+          <li>
+            <strong>It follows your rules.</strong> It puts the caller through to you, books a time, or writes down
+            what they want for you, as you decided. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
+          </li>
+          <li>
+            <strong>You stay in charge.</strong> You see the conversation as it happens in your browser, can take over,
+            and read a short summary afterwards.
+          </li>
+        </ol>
+        <figure class="call" aria-labelledby="call-caption">
+          <div class="call-head">
+            <span class="call-who">Jordan Vale, Juniper Lane Studio</span>
+            <span class="call-number">+1 555 0142</span>
+          </div>
+          <ol class="call-lines">
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Good afternoon, this is Cardea for Alex Rivera. Who is calling, please?
+            </li>
+            <li class="said-guest">
+              <span class="speaker">Jordan</span>Hi, it's Jordan from Juniper Lane Studio. We spoke last month about the
+              shop sign.
+            </li>
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Welcome back, Jordan. Alex is busy just now. Shall I book you a time
+              this week?
+            </li>
+            <li class="said-guest"><span class="speaker">Jordan</span>Thursday morning would be great.</li>
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Thursday at 10:30 is free. It is in Alex's calendar, and I have sent you
+              the details.
+            </li>
+          </ol>
+          <div class="call-outcome"><span class="tag">Booked</span> Thursday 10:30, Jordan Vale</div>
+          <figcaption id="call-caption">
+            An invented call, the way Cardea shows one to you. Every person, business and number on this page is made
+            up.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="apart" aria-labelledby="apart-title">
+        <h2 id="apart-title">What sets it apart</h2>
+        <p>Each links to the documentation that shows how.</p>
+        <ul class="cards">
+          <li class="card">
+            <h3>Several assistants, each behind its own wall</h3>
+            <p>One install runs several assistants, say one per team, each with its own rules, voice, calendar and memory.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/multi-persona-roster.md">How several assistants work</a></p>
+          </li>
+          <li class="card">
+            <h3>Every part can be swapped</h3>
+            <p>The phone company, model, voice, memory and calendar each plug in and can be changed in settings.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/adapters.md#the-swap-rule">How swapping works</a></p>
+          </li>
+          <li class="card">
+            <h3>Facts are checked before callers hear them</h3>
+            <p>A caller hears only what a person approved, word for word, at the computer.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/knowledge.md#making-an-entry-public-needs-a-person-at-the-terminal">How approval works</a></p>
+          </li>
+          <li class="card">
+            <h3>You see what a call costs to run</h3>
+            <p>Setup shows each service&rsquo;s price per minute before you buy, and every call keeps what it used.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/usage.md">What is counted</a></p>
+          </li>
+          <li class="card">
+            <h3>A caller cannot change its rules</h3>
+            <p>Its rules come only from you and its code. A caller&rsquo;s words are answered, never obeyed.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/adapters.md#conversation-safety">How its rules are kept</a></p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="install" aria-labelledby="install-title" tabindex="-1">
+        <h2 id="install-title">Install</h2>
+        <p>
+          You need a Mac or a Linux or Windows computer and an internet connection. <strong>Cardea answers only while that
+          computer is on and online</strong>, so pick one that stays on. The steps for the
+          computer you are using now are shown first. A tablet is not enough to install it, but can use it afterwards. Installing buys nothing. A Mac asks once for the password you log in with, to let the installer open.
+        </p>
+        <div class="installs">
+          <section class="install-card" data-os="mac" aria-labelledby="mac-title">
+            <h3 id="mac-title">On a Mac</h3>
+            <p><a class="button primary" href="{{MAC_DOWNLOAD}}">Download for Mac</a></p>
+            <p class="small">{{MAC_FILE}}</p>
+            <ol>
+              <li>Double-click the downloaded zip, then open <strong>Install Cardea</strong> and press Install.</li>
+              <li>
+                Your Mac then says Apple could not verify that "Install Cardea" is free of malware, with only
+                Done and Move to Trash. That is expected: version 0.1 is not yet signed by Apple. Press <strong>Done</strong>.
+              </li>
+              <li>
+                Open System Settings, then Privacy &amp; Security, and scroll down to Security. Press
+                <strong>Open Anyway</strong>, press it again when your Mac asks, and type the password you log in with.
+                Install Cardea opens; press Install. It checks that what it installs is a signed Cardea release.
+              </li>
+              <li>Cardea opens in your browser, already signed in.</li>
+            </ol>
+          </section>
+          <section class="install-card" data-os="linux windows" aria-labelledby="line-title">
+            <h3 id="line-title">On Linux or Windows</h3>
+            <p>
+              On Windows, first get <strong>Ubuntu</strong> from the Microsoft Store: it is free and lets Windows run
+              Cardea. Open it from the Start menu; the first time, it asks you to make up a user name and a password.
+            </p>
+            <p>
+              Then open a terminal (on Windows, the Ubuntu window: a window where you type commands), paste this one line
+              and press Enter. It is the only line you type:
+            </p>
+            <div class="line">
+              <pre><code id="install-line">{{INSTALL_LINE}}</code></pre>
+              <button type="button" class="button copy" data-copy="install-line">Copy</button>
+            </div>
+            <p class="small" role="status" aria-live="polite" data-copy-status></p>
+            <p>
+              It installs the newest release after checking that it is the real one. If it is not, nothing is
+              installed. It downloads Node, the engine Cardea runs on, from nodejs.org and Cardea from its releases on
+              GitHub. Cardea then opens in your browser, already signed in; if no browser opens, copy the address it shows into
+              your browser.
+            </p>
+          </section>
+        </div>
+        <p>
+          Then follow the steps to make your assistant. You can talk to it before you connect a number or a calendar. To
+          update, run the installer again: your assistants and keys are kept.
+        </p>
+      </section>
+
+      <section id="try" aria-labelledby="try-title">
+        <h2 id="try-title">Try it in your browser</h2>
+        <p>
+          The demo is Cardea's real screens with example calls, messages and a setup you can click and type through. It
+          runs only in your browser, needs no key and no account, and sends nothing anywhere.
+        </p>
+        <p><a class="button" href="demo/">Open the demo</a></p>
+      </section>
+
+      <section id="costs" aria-labelledby="costs-title">
+        <h2 id="costs-title">What it costs to run</h2>
+        <p>
+          Cardea is free. You pay only the services you choose, at their own list prices in US dollars, shown here with
+          the page and the day they were read. Setup shows the price again before anything is bought.
+        </p>
+        <!-- costs -->
+      </section>
+
+      <section id="proven" aria-labelledby="proven-title">
+        <h2 id="proven-title">What is not proven yet</h2>
+        <p>
+          Every part of Cardea is tested on every change against stand-ins for the phone companies, models, calendars
+          and video services. The checks against the real services are below. Until one has passed, what it covers is
+          not proven live.
+        </p>
+        <!-- proven -->
+      </section>
+
+      <section id="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions people ask</h2>
+        <div class="faq">
+          <h3>Does it cost anything?</h3>
+          <p>Cardea is free and open source. The services you connect bill you directly, at the prices above.</p>
+          <h3>Does the computer have to stay on?</h3>
+          <p>
+            Yes: it answers only while that computer is on, awake and online. On a Mac it keeps running after you close
+            its window. There is a <a href="{{REPO}}/blob/main/docs/install-server.md">guide for a rented server</a>;
+            running it on your own server <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.
+          </p>
+          <h3>What leaves my computer?</h3>
+          <p>
+            Nothing goes to us. What a caller says goes to the phone company and the model service you choose, under
+            your own accounts, or to a model server on your own computer. Transcripts and memory stay with you.
+          </p>
+          <h3>Does it record calls?</h3>
+          <p>
+            Setup asks you, and callers are always told. Phone audio is recorded only if you turn it on, by your phone
+            company in your account. Otherwise it keeps a written transcript only.
+          </p>
+          <h3>What happens to an urgent call?</h3>
+          <p>
+            You say what counts as urgent and when. Then an urgent caller is put through at once, or it takes a message
+            marked urgent. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
+          </p>
+          <h3>Which calendars does it work with?</h3>
+          <p>Cal.com, Calendly, iCal feeds, CalDAV and Google Calendar <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.</p>
+          <h3>Which languages does it speak?</h3>
+          <p>
+            Turn on translation and it shows each line in your language and answers callers in theirs, when the voice
+            can speak it.
+          </p>
+          <h3>Can I set it up from a file, or with no browser?</h3>
+          <p>
+            Yes. <code>cardea setup apply</code> reads a YAML file (<a href="{{REPO}}/blob/main/docs/setup-apply.md">the
+            format</a>); keys are typed at the terminal. The installer's <code>--terminal</code> option runs setup there.
+            Its pages listen on this computer only.
+          </p>
+          <h3>Can I use it from my phone?</h3>
+          <p>Install it on a computer, then open its pages in any browser. As a phone app <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.</p>
+          <h3>Can my own AI assistant use it?</h3>
+          <p>Claude or another assistant can work with it over MCP, read-only unless you allow more.</p>
+          <h3>Where do I report a problem?</h3>
+          <p>Open an issue on the <a href="{{REPO}}/issues">project page</a>.</p>
+        </div>
+      </section>
+
+      <section id="maker" aria-labelledby="maker-title">
+        <h2 id="maker-title">Other tools by the same maker</h2>
+        <ul class="maker">
+          <li><a href="https://github.com/mdostal">The maker&rsquo;s other projects on GitHub</a></li>
+          <li><a href="https://flayr.social">Flayr, to make a character</a> with its own face and voice for Cardea.</li>
+        </ul>
+      </section>
+
+      <section id="licence" aria-labelledby="licence-title">
+        <h2 id="licence-title">Licence</h2>
+        <p>
+          Cardea is open source under the <a href="{{REPO}}/blob/main/LICENSE">MIT licence</a>. The source is on
+          <a href="{{REPO}}">the project page</a>. Doorway, the face above, is drawn from Cardea&rsquo;s own logo and
+          shares that licence.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Cardea. MIT licence. This page sets no cookie, tracks nothing and loads nothing from another site.</p>
+    </footer>
+  </body>
+</html>

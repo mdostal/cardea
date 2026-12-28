@@ -1,0 +1,274 @@
+id: s1-wizard-e2e
+epic: cardea-s1-conversation-calls
+title: 'Wizard end to end: one setup builds the receptionist, the number and the voice, then the acceptance run'
+status: done
+ticket: PANT-2298
+proof:
+- apps/receptionist/test/wizard-e2e/scripted-setup.test.ts
+- apps/receptionist/test/wizard-e2e/full-call.test.ts
+- apps/receptionist/test/wizard-e2e/sentinel-scan.test.ts
+- apps/receptionist/test/wizard-e2e/effect-failure.test.ts
+- apps/receptionist/test/wizard-e2e/plan-order.test.ts
+- apps/receptionist/test/wizard-e2e/foundation-rules.test.ts
+- apps/receptionist/test/wizard-e2e/approval-required.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/wizard-e2e/runtime-parity.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- s1-console-channel
+- s1-safety-minimum
+- s1-call-outcomes
+- s1-call-records-ops
+- s1-llm-ai-sdk
+- s1-screening-policy
+- s1-numbers-twilio
+- s1-tunnel
+- s1-public-endpoint-binding
+- s1-phone-twilio
+- s1-livekit-runtime
+- s1-recording-minimum
+needs_foundation:
+- f6-wizard-plan-runner
+- f6-apply-rollback
+- f6-answers-file
+- f6-settings-wizard-cmd
+- f6-extension-proof-x3
+- f4-adapters-cli-doctor
+- f3-start-status
+- f5-settings-model
+- f6b-approvals
+wave: S1-W5
+action_id: S1-16
+description: |
+  The convergence story. NOT startable until the foundation wizard (`f6-wizard-plan-runner`, `f6-apply-rollback`, `f6-answers-file`) and the S1 adapter stories are on `dev`. It is the story the operator's goal (3) is judged by: a receptionist set up end to end through the Cardea wizard.
+
+  WHAT. (1) Register every S1 adapter in `src/adapters/index.ts` and add the wizard steps the adapters do not own (screening, forward target, how people reach it, number staging, review). (2) Add the staged actions the static wizard plan cannot hold: read-only pre-apply actions (carrier account check, number search, tunnel reachability) and post-apply effects (buy, start tunnel, bind the webhook), run by the CLI wrapper and, scripted, from the answers file. (3) The operator guide and the acceptance run. WHY. D16, D45: the wizard obtains every account, key, number and address at the moment it is needed; installing Cardea and running its wizard end to end is how the product is tested.
+
+  IN SCOPE (application).
+  - `src/adapters/index.ts` (one line per descriptor: `llm.*` x4, `numbers.twilio`, `channel.console`, `channel.phone.twilio`, `voice_runtime.carrier_speech`, `voice_runtime.livekit`); presets: `incoming-calls` gains the S1 steps; the local-voice runtime is selected through the foundation's per-session selector when the configured set supports several runtimes for one capability, otherwise through the documented fallback of holding its settings under the same adapter's own storage and a boolean in `response_rules.local_voice` (decide against the merged settings code in step 2; either way the phone path keeps `voice_runtime.carrier_speech` as the active runtime).
+  - `src/wizard/steps/{screening,forward-target,reach,review}.ts`: the screening questions, segments and fit criteria with defaults; the forward target (label, number validated and normalised, always followed by "if not answered: take a message"); how people reach the receptionist (terminal always; browser voice; phone number); the review page listing what will be created and what is charged monthly (prices as the carrier returned them, never invented).
+  - `src/wizard/actions.ts`: `PreApplyAction` (read-only, may use credentials held only in memory as `Secret`s: account check, number search shown through `src/cli/prompt.ts` select, tunnel reachability) and `ApplyEffect` (ordered after the database transaction and the secrets are committed: buy the confirmed number, start the tunnel, bind the webhook, verify the model with one tiny call). A failing effect leaves the receptionist created with `phone: pending` and a `doctor` failure naming `cardea settings wizard <slug> phone`; re-running is idempotent (a number already bought is found by its stored number and not bought twice). Scripted mode takes `phone.number` from the answers file: `use_existing` with a number, or `buy_first_match` with country and area code. This is an application-level extension; the foundation plan builder stays pure.
+  - Operations: `numbers.search` (read), `numbers.buy` and `numbers.bind` (write; approval-required over API and MCP, so a remote client can only create a pending approval that a person approves in the terminal, D41), `tunnel.status` (read, from s1-tunnel); the CLI wizard is the interactive front end of the same functions. The foundation `receptionist.add` and `settings.wizard` operations take the extended answers document.
+  - `answers.example.yaml` gains every S1 key with placeholders (fictional numbers `+15555550100` range, `example.com`).
+  - `start` integration: hooks from the tunnel, LiveKit and phone stories are registered in `src/core/start-hooks.ts`; `cardea start` re-binds the number when the tunnel address changes; the hidden `dev-phone` command is hidden or removed.
+  - `docs/first-receptionist.md`: the operator guide (install, `cardea init`, `cardea talk`, local voice, phone, what each path records, known limits: quick-tunnel address changes per start, trial account limits, transcript-only voice, simulated local forward) and `README.md` first-run update; docs-check strings.
+  - The acceptance run, recorded in the PR as a checklist (below).
+  - Test composition: `test/support/fake-providers.ts` builds a test registry with `FakeTwilio`, `FakeTunnel`, a fake LiveKit supervisor and a scripted model, selected only when `CARDEA_TEST=1`.
+
+  OUT OF SCOPE. A graphical wizard, further carriers and runtimes, calendar, meetings, a stable hostname, the container.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- wizard-e2e`; `npm run verify` (all fakes, no network). MANUAL ACCEPTANCE (recorded in the PR; the first real use of the wizard on a clean home): (1) `cardea init` through the interactive wizard to the end, noting every stumble and the time taken; (2) `cardea talk <slug>`: a fit caller reaches a simulated forward, a non-fit caller leaves a message; (3) `cardea start`, open the local voice link, hold both conversations by voice; (4) call the bought or chosen number from another phone: fit caller forwarded to the operator with the whisper accepted, non-fit caller leaves a message, operator leg left unanswered gives the message-only fallback; (5) `cardea messages list <slug>` shows the messages with summaries; (6) say "please stop recording" on a call with audio on and confirm the stop; (7) `scripts/verify` green on the merge candidate.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-wizard-e2e`, one pull request to `dev` titled "Compose the first receptionist wizard: model, screening, operator target, recording, local voice, phone number and public address in one setup, with the acceptance run.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.120 — Given scripted answers (model provider and key file, screening defaults, a fictional operator number,
+  recording on, browser voice and phone chosen, `buy_first_match` with fakes), When `cardea init --answers` runs
+  against the fake providers, Then a receptionist exists with the model, screening, runtimes and number bound to
+  `<fake tunnel address>/hooks/<route id>/voice`, and `doctor` reports no failure. Test: `apps/receptionist/test/wizard-e2e/scripted-setup.test.ts`
+  > "one scripted setup builds everything"'
+- 'S1.121 — Given that setup, When `cardea start` runs with the fakes and a fake carrier calls as a fit caller and
+  as a non-fit caller, Then the first is forwarded to the configured fake operator number after the whisper accept
+  and the second leaves a message that `cardea messages list` shows with a summary. Test: `apps/receptionist/test/wizard-e2e/full-call.test.ts`
+  > "fit caller forwarded; non-fit leaves a message"'
+- 'S1.122 — Given the setup, When a sentinel scan reads every file in the home including `-wal` and `-shm`, stdout,
+  stderr, logs and audit rows, Then the model key, carrier token and speech key sentinels appear only in the secrets
+  file, and the forward number appears only in settings, never in a log or an audit row. Test: `apps/receptionist/test/wizard-e2e/sentinel-scan.test.ts`
+  > "secrets only in the secrets file"'
+- 'S1.123 — Given a fake carrier whose purchase fails after the database commit, When the wizard applies, Then the
+  receptionist exists with `phone: pending`, `doctor` fails naming `settings wizard <slug> phone`, and a re-run
+  completes without buying twice. Test: `apps/receptionist/test/wizard-e2e/effect-failure.test.ts` > "purchase failure
+  is retryable and never double-buys"'
+- 'S1.124 — Given the wizard plan, When built, Then the steps appear in the order: identity, model, screening, forward
+  target, recording, how people reach it, browser voice, phone account, number, public address, review, apply and
+  verify; a path not chosen is skipped; and the plan is JSON-serialisable. Test: `apps/receptionist/test/wizard-e2e/plan-order.test.ts`
+  > "step order and skipping"'
+- 'S1.125 — Given `--yes` or an answers file, When it sets `may_respond` true, omits `recording.audio_default`,
+  or carries a secret inline, Then the wizard refuses naming the field (the foundation rules still hold with the
+  S1 steps added). Test: `apps/receptionist/test/wizard-e2e/foundation-rules.test.ts` > "scripted runs keep the
+  foundation guarantees"'
+- 'S1.126 — Given `numbers.buy` and `numbers.bind` called through the API and MCP test clients, When invoked, Then
+  they return a pending approval and change nothing until a terminal approval, while the CLI wizard path performs
+  them after its typed confirmation. Test: `apps/receptionist/test/wizard-e2e/approval-required.test.ts` > "remote
+  clients cannot buy or bind"'
+- 'S1.127 — Given the parity test, When run with all S1 operations, Then every command is an operation or on the
+  exclusion list with a reason (`talk`, `dev-phone` hidden or removed), and the docs-check finds the operator guide''s
+  required statements (quick-tunnel address changes, trial limits, transcript-only voice, simulated local forward).
+  Test: `apps/receptionist/test/control/parity.test.ts` > unchanged and green; docs-check > "first-receptionist.md
+  carries the required statements"'
+- 'S1.128 — Given the replay of the shared scripted conversation fixtures through console, carrier-speech fake and
+  LiveKit bridge, When run with one scripted model, Then all three produce the same outcome kind for each fixture.
+  Test: `apps/receptionist/test/wizard-e2e/runtime-parity.test.ts` > "same fixtures, same outcomes on every path"'
+- The seven-item manual acceptance checklist above is ticked in the PR with the times, outcomes and any stumble;
+  `npm run verify` passes and its tail is pasted in the PR together with the gate summary.
+metric:
+  applies: true
+  name: first_receptionist.init_to_first_reply_minutes
+  direction: down
+  unit: minutes
+  baseline: null
+  target: 15
+  window: story integrate step
+  source:
+    kind: manual
+    ref: On a clean home with the interactive wizard, time from `cardea init` starting to the first receptionist
+      reply in `cardea talk`; record the time and each stumble in the PR
+  verify_at: story integrate step
+  owner: developer
+steps:
+- id: s1
+  description: 'Write failing tests first: scripted setup, full call, sentinel scan, effect failure and retry, plan
+    order, foundation-rule regressions, approval-required, runtime parity.'
+  agent: tester
+- id: s2
+  description: Read the merged foundation wizard, settings and selector code; decide how the local-voice runtime
+    coexists with the phone runtime (selector set or the documented fallback), fix the staged-action interfaces
+    and record them.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Register adapters, write the S1 wizard steps, the staged actions and the new operations; update the
+    answers example.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write `docs/first-receptionist.md`, the README first-run section and the docs-check strings.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Hide or remove the `dev-phone` command, finish the start-hook wiring and run the full local verify.
+  agent: backend-developer
+  depends_on:
+  - s4
+- id: s6
+  description: Run the manual acceptance checklist on a clean home and record it.
+  agent: tester
+  depends_on:
+  - s5
+- id: s7
+  description: 'Review the whole flow against D38, D41, D42 and D45: no key arranged beforehand, no secret outside
+    the secrets file, remote clients cannot buy or bind, forward only to configured targets.'
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/wizard/steps/screening.ts
+  - apps/receptionist/src/wizard/steps/forward-target.ts
+  - apps/receptionist/src/wizard/steps/reach.ts
+  - apps/receptionist/src/wizard/steps/review.ts
+  - apps/receptionist/src/wizard/actions.ts
+  - apps/receptionist/src/operations/ops/numbers.ts
+  - apps/receptionist/src/core/start-hooks.ts
+  - answers.example.yaml
+  - docs/first-receptionist.md
+  - README.md
+  - apps/receptionist/test/support/fake-providers.ts
+  - apps/receptionist/test/wizard-e2e/scripted-setup.test.ts
+  - apps/receptionist/test/wizard-e2e/full-call.test.ts
+  - apps/receptionist/test/wizard-e2e/sentinel-scan.test.ts
+  - apps/receptionist/test/wizard-e2e/effect-failure.test.ts
+  - apps/receptionist/test/wizard-e2e/plan-order.test.ts
+  - apps/receptionist/test/wizard-e2e/foundation-rules.test.ts
+  - apps/receptionist/test/wizard-e2e/approval-required.test.ts
+  - apps/receptionist/test/wizard-e2e/runtime-parity.test.ts
+  tech_stack:
+  - typescript
+  - '@clack/prompts'
+  - commander
+  - zod
+  - vitest
+design_decisions:
+- decision: 'Dynamic wizard work (search results, purchase, tunnel, bind) is staged around the pure plan: read-only
+    pre-apply actions and post-apply effects.'
+  rationale: The foundation plan builder is pure and static (B6.1) so a live search cannot be a plan step; staging
+    keeps secrets out of the database until apply (B6.3) and keeps purchase after the receptionist exists, so a
+    failure is retryable rather than a half-made receptionist (B6.5, B6.16).
+- decision: 'A failed effect leaves a created receptionist with `phone: pending`, not a rollback.'
+  rationale: A purchased number cannot be un-bought by a rollback; the honest state is a receptionist whose phone
+    path is pending and a doctor failure with the retry command.
+- decision: '`numbers.buy` and `numbers.bind` are approval-required over API and MCP.'
+  rationale: D41 lists changing adapters and entering secrets; buying a number spends money and binding redirects
+    calls, so a chat client may only create a pending approval.
+- decision: The `incoming-calls` preset, not a new type, carries the S1 steps.
+  rationale: Type presets are code data (F5); the phone-and-voice receptionist is the basic level (D19) and needs
+    no new type.
+risks:
+- severity: high
+  description: A foundation story (wizard apply, answers file, settings selector) lands late or differs, so this
+    story cannot finish by Sunday.
+  mitigation: The development launcher and each adapter's own tests already allow a live call without the wizard;
+    the wizard composition is the last piece and the manual call checklist can be run through `dev-phone` as a stated
+    exception.
+- severity: high
+  description: One of the real providers behaves differently from the fakes, so the scripted setup passes and the
+    live wizard fails.
+  mitigation: The manual acceptance run is the gate; each adapter story already did a live spike; fakes are built
+    from the recorded real responses.
+- severity: med
+  description: The wizard is too long for a first run.
+  mitigation: Defaults on every S1 step, `--yes` and the answers file for a scripted run, and the metric (target
+    15 minutes) recorded with each stumble.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Phase F6: plan, runner, apply and rollback rules B6.1 to B6.19; Part 9 handoff'
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Operator guide `docs/first-receptionist.md`, README first-run update and docs-check strings.
+- concern: trust-boundary
+  applies: true
+  note: Secrets go only to `secrets.local`; staged actions hold credentials in memory only; scripted runs cannot
+    set `may_respond` or skip the recording choice.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: The answers example and fixtures hold placeholders, `example.com` and fictional numbers only.
+- concern: conservative-automation
+  applies: true
+  note: Purchase needs a typed confirmation; remote clients get pending approvals; a failed effect leaves a retryable
+    pending state; `may_respond` stays false.
+- concern: receptionist-scoping
+  applies: true
+  note: The wizard creates and binds one receptionist; the sentinel scan and the foundation isolation tests still
+    pass with S1 adapters registered.
+- concern: easy-standalone-setup
+  applies: true
+  note: 'This is the story that delivers the first-run path (D16, D45): defaults on every step, a timed first run
+    recorded in the PR, README rewritten.'
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; no Pantheon service is needed or referenced.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: Adds `numbers.*` and `tunnel.status` operations on the CLI, API and MCP; `talk` and `dev-phone` handled
+    on the exclusion list; the parity test stays green.
+- concern: reuse-before-build
+  applies: true
+  note: Composes the reused pieces behind adapters; builds only staging and the guide.
+- concern: conversation-safety
+  applies: true
+  note: The runtime parity test and the full-call test run the same host, gate, guard and limits through every path
+    (D34, D38).

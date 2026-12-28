@@ -1,0 +1,592 @@
+{
+ "id": "p20",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 38,
+ "tokens": 35929,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I was looking for a simple setup page, but this looks like computer code and terminal commands. I do not know how to run Node, git, or any of these typed commands on my office PC."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what all these names mean, like Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, or Echo."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-care-at-home",
+    "Brand: Example Care at Home",
+    "Blurb: After-hours call answering for home care clients"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the word 'slug' and didn't know what it meant for my business, so I just typed my business name with dashes."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I worried when I saw incoming-calls said it takes a message, because urgent callers cannot just leave a message. I picked full so it can forward urgent calls."
+    },
+    {
+     "step": "type",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "I had to read the line at the bottom twice because it said no type answers on its own until turned on later, which made me wonder if forwarding would even work yet."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why 'no' was selected for answering a phone number when I specifically need Cardea to answer after-hours calls from families."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read the descriptions because I do not know what Deepgram means or why shared numbers matter."
+    },
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what the word Deepgram means in this context."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused about whether searching actually buys the number immediately or if I get to see the exact monthly cost first."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was worried about what happens if multiple urgent family members call at once, so I set concurrent calls to 1 to make sure the on-call phone isn't overwhelmed."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't know what 'Twilio Auth Token' actually means, but I left it set to Yes since it was already selected."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't completely sure if leaving this blank would break anything, but the text says it will show me a list of numbers to buy after the review."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause to think about which number my clients currently dial so I can put it in international format."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what `--how port` or `cardea numbers existing verify` meant in the instructions."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +12025550188"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box had '[number removed]' in it, which triggered a red error message about international format."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'cardea numbers existing verify' or '--how port' means in the text above."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'https and wss' or 'reverse proxy' mean. I am just leaving cloudflared selected because I do not have my own URL for this machine."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the phrase 'local model and memory' because I just want the hosted option on my office PC and wasn't sure if skipping would mess that up."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to think if this means the office PC needs to stay on all the time for after-hours calls to work."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am just leaving systemd selected because it says default."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what memory adapter, stdio, or Mnemosyne mean here. I am just leaving it on the recommended option so I do not mess up how the system remembers things."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which hosted provider to choose, so I just went with the one that says recommended and cheapest."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.ics-feed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and look for an option for my staff rota software, but only Cal.com and Calendly were listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not sure what notes_source or Circleback means in this context. I just left it as none since I do not use Circleback."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an outreach check or campaign membership is for a home care business. I am leaving it on none."
+    }
+   ]
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to paste the calendar feed web address right into the text box, but the page tells me I have to use a terminal instead."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not sure what it means by 'terminal' here."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if skipping this step would break the setup. Since it says setup goes on without it, I am moving on."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: every_event"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the attendee option twice because I do not have a specific email address to put in for calendar invites, this is just our work schedule file."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for Example Care at Home."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by meeting opening lines since I am setting this up for phone calls, not meeting joins."
+    },
+    {
+     "step": "meeting_opening_line",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I did not understand why {answers_for} was in brackets or if I should leave it as text or replace it with my business name."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was not sure what giving the receptionist a character meant or why it would need one for taking urgent calls."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read all these technical terms like voice runtime and embeddings. It was intimidating, but I saw it recommended Google which I chose earlier, so I decided to trust the recommended set."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): urgent issues; family of a client with an emergency; on-call issues"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I worried about the rule saying 'With none, nobody is put through and every caller leaves a message.' I had to think carefully to make sure I typed the right urgent situations so callers aren't forced to leave a message."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550188",
+    "What to call it: the on-call phone"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and make sure that leaving this number didn't mean callers would just be left to leave a message, because the explanation mentioned taking messages if unanswered."
+    },
+    {
+     "step": "forward_target",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected the default name for the line to say 'the on-call staff' instead of 'the owner'."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused by the text talking about terminal commands like cardea settings rules set. I don't use the terminal so I just left it on 'no' as instructed."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read the carrier recording note carefully because it mentions forwarding, but I turned off recording to keep client privacy high and avoid legal complications."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why meeting recordings were being asked about after already setting call recording to 'no' on a previous screen."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "This summary screen shows a lot of technical code terms like 'adapters' and 'storage.local' that I don't really understand."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and check line by line to make sure my on-call number [number removed] was correctly listed for forwarding."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I skipped the character section earlier and hoped it would let me type specific instructions for urgent after-hours emergencies on this final review screen, but I don't see a place to edit that.",
+  "confident": 7
+ }
+}

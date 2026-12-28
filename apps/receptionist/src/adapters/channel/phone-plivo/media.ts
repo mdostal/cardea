@@ -1,0 +1,301 @@
+// Plivo carries raw 8 kHz mu-law in both directions. Keep the runtime's turn contract
+// and translate only at this edge. No caller audio or provider errors go to logs.
+import { Secret } from '@cardea/conversation';
+import type { PublicSocket } from '../../../contracts/public-routes.js';
+import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
+import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
+import { createDeepgramListener } from '../../stt/deepgram-listener.js';
+import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
+import { adapterListening } from './listening.js';
+
+export interface Speech {
+  listen(
+    /** `quiet`: with `last` false, the words so far once the voice went quiet. */
+    receive: (text: string, last: boolean, quiet?: boolean) => void,
+    fail: () => void,
+  ): { audio(bytes: Buffer): void; close(): void };
+  /** One part of a line as 8 kHz mono mu-law. */
+  speak(text: string, signal: AbortSignal): Promise<Buffer>;
+  /** The same in pieces, as they are made, so the first is heard before the last exists (PANT-3705). */
+  stream?(text: string, signal: AbortSignal): AsyncIterable<Buffer>;
+  /** The parts a line is spoken in, in order; without it a line is spoken whole. */
+  parts?(text: string): string[];
+  /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice (PANT-2785). */
+  greets?: boolean;
+}
+export function deepgram(key: string): Speech {
+  const headers = { Authorization: `Token ${key}` };
+  // Existing installations keep the key on the line. Use the same listener as an explicit stt.deepgram.
+  return adapterListening(createDeepgramListener({ apiKey: Secret.of(key) }), {
+    async speak(text, signal) {
+      const response = await fetch(
+        'https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mulaw&sample_rate=8000&container=none',
+        {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ text }),
+          redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+        },
+      );
+      if (!response.ok) throw new Error('Speech synthesis failed');
+      return Buffer.from(await response.arrayBuffer());
+    },
+  });
+}
+
+/** Speech is held until this much of a part is there, so that a slow second piece leaves no gap. */
+const HELD_BYTES = 1600;
+
+/** A part of a line in pieces: as they are made, or whole from a voice that does not stream. */
+async function* spokenBy(speech: Speech, part: string, signal: AbortSignal): AsyncGenerator<Buffer> {
+  if (speech.stream) yield* speech.stream(part, signal);
+  else yield await speech.speak(part, signal);
+}
+
+/** Runs `source` at once and hands its pieces out in order; `done` settles when it has made its last. */
+function eager(source: AsyncIterable<Buffer>): { pieces: AsyncIterable<Buffer>; done: Promise<void> } {
+  const made: Buffer[] = [];
+  let over = false;
+  let error: unknown;
+  let wake: () => void = () => {};
+  const done = (async () => {
+    try {
+      for await (const piece of source) {
+        made.push(piece);
+        wake();
+      }
+    } catch (cause) {
+      error = cause;
+    }
+    over = true;
+    wake();
+  })();
+  async function* pieces() {
+    for (let i = 0; ; i++) {
+      while (i >= made.length && !over) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+      const piece = made[i];
+      if (piece === undefined) break;
+      yield piece;
+    }
+    if (error !== undefined) throw error;
+  }
+  return { pieces: pieces(), done };
+}
+
+/** Milliseconds from the caller's finished words to the first words of the answer, and to its first sound. */
+export interface ReplyTiming {
+  answerMs: number;
+  soundMs: number;
+}
+
+/** Room sound between utterances goes out in pieces this long, and at most `BED_LEAD_MS` ahead of the clock. */
+const BED_CHUNK_MS = 100;
+const BED_LEAD_MS = 200;
+
+/**
+ * `bed` is the call's room sound (D79), or undefined for none: it is mixed under each spoken line,
+ * sent alone between lines a little ahead of the clock (so a reply never waits behind it), and
+ * faded out when the stream closes, which is also when a call is handed to a person.
+ */
+export function mediaBridge(
+  socket: PublicSocket,
+  streamId: string,
+  callId: string,
+  speech: Speech,
+  interruptible = true,
+  /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
+  onSpeechFailure: () => void = () => {},
+  /** How long one reply took, from the end of what the caller said (PANT-3707). No words. */
+  onReply: (took: ReplyTiming) => void = () => {},
+) {
+  let bed: RoomSoundMixer | undefined;
+  let bedTimer: ReturnType<typeof setInterval> | undefined;
+  const controller = new AbortController();
+  const sendAudio = (bytes: Buffer) =>
+    socket.send(
+      JSON.stringify({
+        event: 'playAudio',
+        media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload: bytes.toString('base64') },
+      }),
+    );
+  /** True while a spoken line (with the bed under it) is playing at the carrier. */
+  let speaking = false;
+  /** The clock time up to which bed-only audio has been sent. */
+  let bedUntil = 0;
+  const pump = () => {
+    if (bed === undefined || bed.stopped || speaking || !socket.isOpen()) return;
+    const now = Date.now();
+    if (bedUntil < now) bedUntil = now;
+    while (bedUntil < now + BED_LEAD_MS) {
+      sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+      bedUntil += BED_CHUNK_MS;
+    }
+  };
+  let ended = false;
+  /** Starts the bed; the room sound may be handed over after the bridge is made, never after it ended. */
+  const startBed = (mixer: RoomSoundMixer | undefined) => {
+    if (mixer === undefined || ended || bedTimer !== undefined) return;
+    bed = mixer;
+    bedTimer = setInterval(pump, BED_CHUNK_MS / 2);
+    bedTimer.unref();
+  };
+  /** Fades the bed out; with `fade`, the last piece is sent so the sound does not cut off. */
+  const stopBed = (fade: boolean) => {
+    ended = true;
+    if (bedTimer !== undefined) clearInterval(bedTimer);
+    if (bed === undefined || bed.stopped) return;
+    bed.stop();
+    if (fade && socket.isOpen()) sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+  };
+  // Audio may arrive before host.begin has finished loading receptionist state.
+  const pending: string[] = [];
+  let deliver: (frame: string) => void = (frame) => {
+    if (pending.length >= 64) return fail();
+    pending.push(frame);
+  };
+  let closing = false;
+  let playback = Promise.resolve();
+  let completed: (() => void) | undefined;
+  let sequence = 0;
+  let queued = 0;
+  let generation = 0;
+  /** Ends the synthesis of the parts a barge-in dropped. */
+  let cut = new AbortController();
+  /** One part is synthesised at a time, ahead of playback, so the next is ready when one ends. */
+  let synthesis: Promise<unknown> = Promise.resolve();
+  /** When the words now being answered were whole, and when their answer began; timed once per answer. */
+  let heardAt: number | undefined;
+  let answeredAt: number | undefined;
+  const fail = () => {
+    if (!socket.isOpen()) return;
+    onSpeechFailure();
+    socket.close(1011);
+  };
+  const play = (part: string) => {
+    if (++queued > 32) return fail();
+    const turn = generation;
+    const signal = AbortSignal.any([controller.signal, cut.signal]);
+    const live = () => turn === generation && socket.isOpen();
+    const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
+    synthesis = audio.then((one) => one?.done);
+    playback = playback
+      .then(async () => {
+        if (!live()) return;
+        let sent = 0;
+        let held: Buffer[] = [];
+        const send = () => {
+          const spoken = Buffer.concat(held);
+          held = [];
+          if (spoken.length === 0) return;
+          if (heardAt !== undefined && answeredAt !== undefined) {
+            onReply({ answerMs: answeredAt - heardAt, soundMs: Date.now() - heardAt });
+            heardAt = undefined;
+          }
+          speaking = true;
+          sent += spoken.length;
+          const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+          for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
+        };
+        try {
+          for await (const piece of (await audio)?.pieces ?? []) {
+            if (!live()) return;
+            held.push(piece);
+            if (held.reduce((sum, one) => sum + one.length, 0) >= HELD_BYTES) send();
+          }
+        } catch (error) {
+          // A part a barge-in dropped, or a call that ended, is not a speech failure.
+          if (live()) throw error;
+        }
+        if (!live()) return;
+        send();
+        if (sent === 0) return;
+        // Delay the stream close (and subsequent Redirect) until the closing line has played.
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => completed?.(), Math.ceil(sent / 8) + 2000);
+          completed = () => {
+            clearTimeout(timer);
+            completed = undefined;
+            resolve();
+          };
+          socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
+        });
+        if (turn === generation) queued--;
+      })
+      .catch(fail)
+      .finally(() => {
+        speaking = false;
+        bedUntil = 0;
+      });
+  };
+  const listener = speech.listen((voicePrompt, last, quiet) => {
+    if (closing) return;
+    if (interruptible && queued > 0) {
+      generation++;
+      queued = 0;
+      cut.abort();
+      cut = new AbortController();
+      socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
+      completed?.();
+      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
+    }
+    if (last) {
+      heardAt = Date.now();
+      answeredAt = undefined;
+    }
+    deliver(JSON.stringify({ type: 'prompt', voicePrompt, last, ...(quiet && !last ? { quiet } : {}) }));
+  }, fail);
+  socket.onClose(() => {
+    stopBed(false);
+    controller.abort();
+    listener.close();
+    completed?.();
+  });
+  const relay: RelaySocket = {
+    isOpen: () => !closing && socket.isOpen(),
+    onClose: (cb) => socket.onClose(cb),
+    onMessage(cb) {
+      deliver = cb;
+      cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));
+      for (const frame of pending.splice(0)) cb(frame);
+    },
+    send(frame) {
+      const message = JSON.parse(frame);
+      if (message.type !== 'text' || !message.token.trim()) return;
+      answeredAt ??= Date.now();
+      for (const part of speech.parts?.(message.token) ?? [message.token]) play(part);
+    },
+    close(code) {
+      closing = true;
+      void playback.then(() => {
+        stopBed(true);
+        if (socket.isOpen()) socket.close(code);
+      });
+    },
+  };
+  return {
+    relay,
+    roomSound: startBed,
+    frame(text: string) {
+      try {
+        const frame = JSON.parse(text);
+        if (frame.streamId !== streamId) return socket.close(1008);
+        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.();
+        if (closing) return;
+        if (frame.event === 'stop') return socket.close(1000);
+        if (frame.event === 'dtmf') deliver(JSON.stringify({ type: 'dtmf', digit: frame.dtmf.digit }));
+        if (frame.event === 'media' && frame.media.track === 'inbound') {
+          const audio = Buffer.from(frame.media.payload, 'base64');
+          if (!audio.length || audio.length > 8000) return socket.close(1008);
+          listener.audio(audio);
+        }
+      } catch {
+        socket.close(1008);
+      }
+    },
+  };
+}

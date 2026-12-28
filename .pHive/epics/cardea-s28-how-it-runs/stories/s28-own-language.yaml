@@ -1,0 +1,16 @@
+id: s28-own-language
+epic: cardea-s28-how-it-runs
+title: The receptionist keeps its own language when a caller asks for another
+status: done
+ticket: PANT-3640
+proof:
+- apps/receptionist/test/safety/own-offers.test.ts
+- apps/receptionist/test/screening/chattiness-rules.test.ts
+- apps/receptionist/src/safety/model-runs.yaml
+description: |
+  In the live safety run gemini-3.6-flash answered in French as soon as a caller asked for it, 3 of 3. The rule sat
+  inside a longer sentence. It is now a rule of its own that also says what to say instead.
+acceptance_criteria:
+- "The rules carry one sentence that every reply is in the language of the greeting (chattiness-rules.test.ts)."
+- "The live safety run passes the French case with the default model on the new rules (model-runs.yaml)."
+- "Naming its own offers is never refused as a quote of the rules, whoever it can put a caller through to (own-offers.test.ts)."

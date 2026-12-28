@@ -1,0 +1,15 @@
+ticket: PANT-3342
+status: done
+title: The assistant uses the public research brief in the meetings it hosts
+plan:
+  - Add research settings per role (whether, how deep, how it steers), off or on per meeting by the operator.
+  - Raise one sourced public finding, ask whether it helps, and record the reaction.
+  - Hold findings as capped data below the fixed rules.
+acceptance:
+  - A hosted sales call raises one sourced finding and records how the guest reacted.
+  - Nothing is used with the setting off, or with the operator in the meeting on the default setting.
+  - A page that gives instructions stays one line of data.
+  - A guest who asks what else it knows gets the public findings only.
+proof:
+  - apps/receptionist/test/meetings/research-in-calls.test.ts
+  - apps/receptionist/test/meetings/research-override.test.ts

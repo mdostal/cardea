@@ -1,6 +1,12 @@
 node_modules/
 dist/
+dist-demo/
+dist-site-face/
+dist-site/
+dist-videos/
 build/
+# The operator UI's build tests (named by the ui-shell-tokens story) are source, not output.
+!/apps/operator-ui/test/build/
 .env
 .env.*
 !.env.example
@@ -8,8 +14,33 @@ build/
 *.db-wal
 *.db-shm
 *.sqlite
+*.db-journal
+
+# Cardea instance homes created inside the checkout (CARDEA_HOME, --home). The home guard refuses a
+# home inside a git work tree and npm run scan refuses these paths; this keeps them out of git status.
+secrets.env
+**/instance/
+**/receptionists/*/
 *.log
 .DS_Store
 .pHive/scratch/
 .pHive/cache/
 coverage/
+*.tsbuildinfo
+
+# Hive runtime state (same rules as ariadne and portunus)
+**/.pHive/agent-complete/
+**/.pHive/interrupts/
+**/.pHive/metrics/
+**/.pHive/session-effort.txt
+**/.pHive/respawn-summaries/
+.hive-task-status.json
+
+# Local instance homes and their secrets are runtime state, never source (PANT-2227).
+apps/receptionist/instance/
+secrets.env
+apps/scratch/
+
+# Fake or real operator key files and answers a test helper or a hand run left in a checkout; they belong
+# in CARDEA_HOME or a scratch dir outside the repo, so never commit one (PANT-3004).
+**/operator-files/

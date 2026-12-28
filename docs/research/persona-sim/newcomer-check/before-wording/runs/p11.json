@@ -1,0 +1,78 @@
+{
+ "id": "p11",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2371,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure whether to click Mac or Windows first because I just want to set up my calendar and phone screening fast."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The message about Apple blocking the file and needing to go into System Settings looks like a potential problem or hassle."
+    },
+    {
+     "step": "install.site",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the whole section for Linux and Windows since I am on a Mac."
+    }
+   ]
+  },
+  {
+   "step": "install.mac-blocked",
+   "title": "macOS blocks the app",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.mac-blocked",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "My Mac says Apple cannot verify this file and only gives me options to click Done or Move to Trash. I am afraid of getting a virus or compromising my computer, so I stopped."
+    },
+    {
+     "step": "install.mac-blocked",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I looked for an option to open or run the installer anyway on the popup warning, but there is no button for it."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.mac-blocked",
+  "screens": [
+   "install.site",
+   "install.mac-blocked"
+  ]
+ },
+ "ended": "stopped at install.mac-blocked"
+}

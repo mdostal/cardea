@@ -1,0 +1,60 @@
+id: d4-calendar-calendly
+epic: cardea-s4-daily-use
+title: 'Calendar adapter: Calendly'
+status: done
+ticket: PANT-2547
+proof:
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.window.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.mapping.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.limits.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.secret.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: D4-W0
+action_id: D4-02
+description: |
+  WHAT. `calendar.calendly`, an adapter of the read-only `calendar` capability that reads the operator's Calendly events. WHY. D49.
+
+  IN SCOPE.
+  - `apps/receptionist/src/adapters/calendar/calendly/`, built like `calendar.google` beside it.
+  - The API (read 2026-12-14, https://developer.calendly.com): base `https://api.calendly.com`; `Authorization: Bearer <personal access token>`; `GET /users/me` for the user's `uri`; `GET /scheduled_events?user=&min_start_time=&max_start_time=&count=&page_token=`; `GET /scheduled_events/{uuid}/invitees` for names and addresses; pagination `next_page_token`. Scopes to tick when the token is made: `users:read` and `scheduled_events:read`. Read it again before building; record what differs.
+  - Mapping to `CalendarEvent`: the event `uri`'s last part is the uid; `active` is confirmed, `canceled` cancelled; `name`; the notes; the members' and invitees' addresses are attendees; a `location.join_url` (Zoom, Google Meet, Teams, Webex) becomes a `conference` link, and a phone location a phone entry. A join link exists only once its status is `pushed`: until then the event is read without one and found again at the next read.
+  - Invitees are fetched only for events in the window that are active and not read before, four at a time, to stay inside 50 requests a minute on the free plan (500 on paid plans).
+  - Wizard step: where the token is made and which two scopes to tick. A 403 that names `required_scopes` says which is missing.
+
+  OUT OF SCOPE. Booking, slots and links (d4-booking-*). Webhooks: polling is enough and needs no public address.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.7 — Given the adapter over the fake provider as a subject file, When the calendar conformance suite runs, Then every
+  case passes with no change to the suite. Test: `apps/receptionist/test/conformance/calendar.test.ts`'
+- 'D4.8 — Given a window of three pages and a failing second page, When events are read, Then a good read returns the whole
+  window and a failed one what it had with `complete: false`. Test: `apps/receptionist/test/adapters/calendar/calendly.window.test.ts`'
+- 'D4.9 — Given a Zoom event whose link is not pushed yet, then is, a phone event, and a cancelled event, When they are
+  read twice, Then the link appears at the second read under the same uid, the phone entry reaches the parser and the cancelled
+  one is cancelled. Test: `apps/receptionist/test/adapters/calendar/calendly.mapping.test.ts`'
+- 'D4.10 — Given forty events and a limit of 50 requests a minute, When the calendar is read every five minutes, Then no
+  minute has more than 50 requests and no event is missing its attendees. Test: `apps/receptionist/test/adapters/calendar/calendly.limits.test.ts`'
+- 'D4.11 — Given a token with a marker and one without a scope, When setup, reads and doctor run, Then the marker is only
+  in the secret store and the missing scope is named. Test: `apps/receptionist/test/adapters/calendar/calendly.secret.test.ts`'
+- 'D4.12 — Given `docs/calendar.md` and `docs/adapters.md`, When docs-check runs, Then both list the adapter. Test: `npm
+  run -s docs-check`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/test/support/fake-calendar.ts
+  - apps/receptionist/test/conformance/calendar-readers/
+  - docs/calendar.md
+design_decisions:
+- 'A personal access token, not OAuth: Cardea ships no shared application secret (D8).'
+risks:
+- 'On the free plan many events mean many invitee requests. Mitigation: each event is asked about once, and what was read
+  is kept in memory for the window.'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md

@@ -1,0 +1,42 @@
+name: cardea-s12-app
+title: 'The Cardea app: the operator UI as a PWA from your own install, with push and phone pairing'
+status: in_progress   # s12-operator-address (PANT-3088) and s12-phone-nav (PANT-2739) merged; the other stories are not built yet
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s11-install-and-launch
+version_bump: minor
+decisions:
+- D27
+- D41
+- D45
+- D46
+- D77
+- D92
+done_when: The scripted run in `scripts/verify` (s12-phone-path-e2e) passes on `dev`; a wizard step sets the operator address, a browser trusts it, signs in with a code from `cardea ui pair` at a pty, receives a push with only a kind and an id and opens the right screen, and an unopened handover push falls back to taking a message. The live check pwa-on-a-phone (an Android phone over adb, real push service) is recorded passed in `docs/live-checks.yaml`. No app store and no Cardea-run service.
+tracks:
+  A:
+    name: App
+    stories:
+    - s12-pwa-shell
+    - s12-phone-nav
+    - s12-operator-address
+    - s12-phone-pairing
+    - s12-push
+    - s12-phone-path-e2e
+critical_path:
+- s12-operator-address
+- s12-phone-pairing
+- s12-push
+- s12-phone-path-e2e
+replanned_by: PANT-2809 (grill round 1 findings s12 H1 H3 U1 V1 V2 V3 P1)
+grill:
+- challenge: Why a PWA and not native apps?
+  answer: The operator wants to push and pull their own app on their own network. A PWA is served by the install itself, needs no store review, and updates when the install updates.
+- challenge: Does reaching the operator UI from a phone weaken D27 (API and MCP only on the operator listener)?
+  answer: No. The phone reaches the same operator listener at the operator address (D92), which the wizard sets to the operator's own tailnet or an https address on their own network and refuses when it would be public; nothing moves to the public listener. A phone signs in like any browser, with a code `cardea ui pair` prints at the terminal, and its session can be revoked with `ui.sessions.revoke`.
+- challenge: Where does a phone get a trusted https address, with no Cardea-run service and no public operator listener?
+  answer: From the operator_address wizard step (D92). Tailscale serve gives the tailnet name a certificate browsers already trust; an own_url is the operator's own proxy. Cardea never makes a CA or asks for a profile on the phone.
+- challenge: What if a handover push is lost while a caller waits?
+  answer: Push is never the only route. The receptionist waits at most handover.wait_seconds for a device to take the call, then takes a message (D92, s12-push S12.12).
+- challenge: Push messages pass through the browser vendor's push service. Could they leak caller data?
+  answer: Push bodies carry only a kind and an id ("1 approval waiting"); the app fetches details from the install after opening. Caller text never goes into a push.

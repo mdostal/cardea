@@ -1,0 +1,172 @@
+id: f2-init-recovery
+epic: cardea-s0-foundation
+title: Make init and add survive crashes, clean leftovers and adopt only matching directories
+status: done
+ticket: PANT-2211
+proof:
+- apps/receptionist/test/core/init-failure.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f2-init-commands
+wave: W3
+action_id: F2-06
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/core/init.ts
+  change: add fault reactions, cleanup, rollback and adoption
+- file: apps/receptionist/test/core/init-failure.test.ts
+  change: create
+- file: README.md
+  change: add the recovery note
+description: |
+  Objective: a crash at any of three points during receptionist creation leaves nothing half-made, the next run recovers, and a directory is adopted only when it provably belongs to this instance.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+
+  IN SCOPE
+  - `apps/receptionist/src/core/init.ts` (MODIFY): react to the three fault points and implement recovery. A leftover `receptionists/.tmp-*` directory is removed by the next run (after the same containment and symlink checks). If the registry insert fails after the rename, the renamed directory is removed (rolled back). A slug directory with no registry row is adopted (row written, `system_audit` row written, output says "recovered") only when every one of these holds: its SQLite `application_id` matches, its `meta` receptionist id matches the slug's row candidate, its `meta` `instance_id` equals this instance's, the owner uid is the current user, the modes are 0700 for directories and 0600 for files, and `lstat` shows no symlink anywhere in the tree. Any other orphan, including a directory from another instance, is refused naming the path and the fix.
+  - Tests: `apps/receptionist/test/core/init-failure.test.ts`.
+
+  OUT OF SCOPE (do not build): the happy path and the commands (f2-init-commands); `doctor` (F3a; this story only guarantees what `doctor` will see); removal and backup (E5).
+
+  INTERFACES (copied in full)
+  ```ts
+  createReceptionist(home, input: { slug; brand; blurb }, faults?: FaultPoints): Promise<CreateResult>
+  ```
+  Create order (from f2-init-commands): build under `receptionists/.tmp-<slug>-<random>/`, migrate there, `rename` to `receptionists/<slug>/`, then insert the registry row and the `system_audit` row in one transaction; if the insert fails remove the renamed directory. Every slug entry point, including the `.tmp-*` path and the adoption path, goes through `parseSlug` and the contained join from f2-slug-paths. `FaultPoints.hit` is called with `before-rename`, `after-rename` and `at-registry-insert`; a test fault throws at the named point.
+  Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.11 — Given a crash injected before the rename, after the rename and before the registry row, and
+  at the registry insert, When `init` is re-run, Then the first leaves nothing, the second is adopted,
+  the third is rolled back, and `doctor` (F3a) never sees a half-made receptionist (asserted at store
+  level: the registry lists no receptionist without a complete directory). Tests: `apps/receptionist/test/core/init-failure.test.ts`
+  > one test per fault point named "crash before rename leaves nothing"; "crash after rename is adopted
+  on re-run"; "failed registry insert is rolled back".'
+- 'B2.16 — Given a directory under `receptionists/` with a valid `application_id` and `meta` but an `instance_id`
+  of another install, a different owner uid, loose modes or a symlink, When `init` or `add` runs, Then
+  it is refused and not adopted; given a directory from this instance that matches on every check, Then
+  it is adopted. Tests: `init-failure.test.ts` > "foreign-instance directory is refused"; "matching directory
+  is adopted" (the foreign case also covers wrong owner where the test environment permits, loose modes
+  and a planted symlink).'
+- A leftover `.tmp-*` directory is removed by the next run and its removal is audited as a typed row;
+  the refusal message names the path and the fix.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3. Security review per the plan audit: adoption checks instance id, application
+  id, receptionist id, owner uid, modes and lstat; a foreign or symlinked directory is refused; every
+  path goes through the contained join.'
+metric:
+  applies: false
+  justification: Recovery correctness is pass or fail under injected faults; there is no recurring quantity
+    to measure.
+steps:
+- id: s1
+  description: 'Write the failing init-failure.test.ts: one test per fault point, the adoption matrix
+    (matching, foreign instance, loose mode, symlink, other owner when possible), and the leftover .tmp-*
+    cleanup.'
+  agent: tester
+- id: s2
+  description: 'Implement the reactions in core/init.ts: tmp cleanup, rollback, adoption checks with the
+    contained join, audit rows for recovered and removed.'
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Review adoption for time-of-check to time-of-use races and for any path built outside the
+    contained join.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Add a README note under first run: what ''recovered'' means and that an orphan from another
+    instance is refused.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/core/init.ts
+  - apps/receptionist/test/core/init-failure.test.ts
+  - README.md
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - node:fs
+design_decisions:
+- decision: 'Adoption writes the registry row and a system_audit row and reports recovered: true; refusal
+    names the path and the fix and never deletes the foreign directory.'
+  rationale: Deleting an unverified directory could destroy another instance's data.
+- decision: This story is marked parallel with f2-smoke only; it touches core/init.ts and its test, not
+    scripts/verify.
+  rationale: Part 10 pairs them; f2-smoke owns scripts/smoke and scripts/verify.
+- decision: Owner-uid refusal is tested when the test environment can chown; otherwise the check is unit-tested
+    through an injected stat function.
+  rationale: Tests run unprivileged on the gate host.
+risks:
+- severity: medium
+  description: Half-failed init leaves a receptionist half made, or adoption takes a directory that is
+    not ours.
+  mitigation: Crash injection at three points and the adoption matrix (outline risk 11, B2.16).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 create order, B2.11, B2.16; Part 7 stress tests on init failure
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README note on recovered and refused orphans.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: true
+  note: Every fault ends in a safe state (nothing, adopted or rolled back) and recovery is audited.
+- concern: receptionist-scoping
+  applies: true
+  note: Adoption refuses any directory whose instance id, receptionist id, owner or modes do not match;
+    a foreign receptionist is never claimed.
+- concern: easy-standalone-setup
+  applies: true
+  note: Re-running init is the recovery path; the messages name the path and the fix.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

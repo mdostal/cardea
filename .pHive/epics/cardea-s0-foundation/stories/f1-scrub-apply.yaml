@@ -1,0 +1,185 @@
+id: f1-scrub-apply
+epic: cardea-s0-foundation
+title: Add the host-path scrub, the pre-commit hook and apply the scrub across the repository
+status: done
+ticket: PANT-2203
+proof:
+- test/scripts/scrub.test.ts
+- test/scripts/scan.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f1-scan-rules
+wave: W1
+action_id: F1A-03
+description: |
+  Objective: the host-path scrub rewrites known host prefixes to placeholders deterministically, is applied to the whole repository in a diff that contains nothing else, and then `npm run scan` exits 0 with no allowlist.
+
+  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. The scrub diff is the bulk of the PR and must be a separate commit from the script and tests, so a person can read it as mechanical (B1.11).
+
+  IN SCOPE
+  - `scripts/scrub-host-paths.mjs`: a deterministic map from known host prefixes (the prefix table lives at the top of the file and is also read by the scan's `host-path` rule) to placeholders. Default mode rewrites files in place; `--check` lists offending files (one per line) and exits 1 when any exist; a second run changes nothing. Accepts optional file arguments (used by the hook for staged files).
+  - `scripts/hooks/pre-commit`: runs the scan with `--staged` and the scrub `--check` on the staged files; refuses the commit when either fails.
+  - `package.json` root: scripts `scrub:host-paths` and `hooks:install` (sets `git config core.hooksPath scripts/hooks`), and keep `scan`.
+  - `scripts/verify`: add the `scan` step after tests.
+  - `CLAUDE.md`: the scratch-path line is replaced by a pointer to the operator's global instructions, for example "Agent scratch lives in a scratch directory outside the repository; see the operator's global instructions", not a bare placeholder.
+  - Apply the scrub to every file under `.pHive/`, `CLAUDE.md` and `docs/` that it rewrites (the diff holds no other change).
+  - Tests: `test/scripts/scrub.test.ts`; add the repository-wide case to `test/scripts/scan.test.ts`.
+
+  OUT OF SCOPE (do not build): the pre-push hook, the PR-body check, docs reconciliation (F1b); history scan, SECURITY.md and any history rewrite (the next epic; `dev` history keeps host paths until then).
+
+  INTERFACES (copied in full)
+  ```
+  node scripts/scrub-host-paths.mjs [--check] [files...]   # --check lists offending files and exits 1; default rewrites; idempotent
+  ```
+  Never write a literal host path, personal address or private domain in this story, a fixture or a rule source: rule patterns are written so their own source does not match them (for example with character classes), and planted test values are assembled from fragments at run time in a temp directory.
+acceptance_criteria:
+- 'B1.2 — Given the repository after the scrub, When `npm run scan` runs with an empty allowlist, Then
+  it exits 0. Test: `test/scripts/scan.test.ts` > "repository passes with no allowlist".'
+- 'B1.3 — Given fixtures with each known host prefix, When the scrub runs, Then each maps to its placeholder,
+  nothing else changes, and a second run changes nothing; `--check` fails on a planted path. Test: `test/scripts/scrub.test.ts`
+  > "maps known prefixes, is idempotent and --check fails on a planted path".'
+- 'B1.8 — Given a staged new `.pHive/` file with a host path, When the pre-commit hook runs, Then it refuses.
+  Test: `scrub.test.ts` > "pre-commit check refuses a staged host path" (runs the hook in a temp git repository).'
+- 'B1.11 — Given the `.pHive/` diff produced by the scrub, Then a person has read it: the scrub commit
+  contains only rewritten host paths (a test or script check that every changed line differs from its
+  original only inside a prefix-table match) and the PR template checklist item is ticked in the PR.'
+- 'B1.14 — Given the scrubbed `CLAUDE.md`, Then the former scratch-path line is a pointer to the operator''s
+  global instructions and holds no host path. Test: `scrub.test.ts` > "CLAUDE.md scratch line points to
+  the global instructions".'
+- '`npm run scrub:host-paths -- --check` exits 0 after the scrub and `npm run hooks:install` leaves `core.hooksPath`
+  set to `scripts/hooks`.'
+- '`npm run verify` passes, now including the scan step.'
+- 'Requirements covered: R0.9, R0.12. Security review per the plan audit: the scrub never writes outside
+  the repository, never follows symlinks out of it, and the hook cannot be tricked by a staged path containing
+  shell syntax (arguments are passed as an array).'
+metric:
+  applies: true
+  name: scan.host_path_hits_after_scrub
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `node scripts/scan.mjs` and count lines with rule host-path or abs-path on the story branch
+      head; baseline is the count before the scrub commit
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write the failing tests: scrub.test.ts (B1.3, B1.8, B1.14 with temp files and a temp git
+    repository) and the repository-wide scan case (B1.2, expected to fail until the scrub is applied).'
+  agent: tester
+- id: s2
+  description: Implement scrub-host-paths.mjs with the prefix table, the pre-commit hook, the package.json
+    scripts and the verify scan step; commit these (script, hook, tests) separately from the scrub.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Run the scrub on the repository, edit CLAUDE.md's scratch line to the pointer, and commit
+    that diff alone as the mechanical scrub commit; run `npm run scan` until it exits 0.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Read the whole scrub diff line by line, confirm every change is a prefix substitution,
+    and record the confirmation for the PR template checklist.
+  agent: reviewer
+  depends_on:
+  - s3
+- id: s5
+  description: Document hooks:install, the scan and the scrub in the README developer notes; explain that
+    the hook is a convenience, not a control.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - scripts/scrub-host-paths.mjs
+  - scripts/hooks/pre-commit
+  - scripts/verify
+  - package.json
+  - CLAUDE.md
+  - test/scripts/scrub.test.ts
+  - test/scripts/scan.test.ts
+  - README.md
+  tech_stack:
+  - Node 24.15+ (ESM .mjs)
+  - bash
+  - git
+  - vitest
+design_decisions:
+- decision: The prefix table is one shared data structure read by both the scrub and the scan.
+  rationale: They cannot drift apart; B1.12 tests the table roots.
+- decision: The scrub and the hook accept file arguments and the scan accepts --staged.
+  rationale: The hook must check only staged files; no second code path.
+- decision: The scrub is a separate commit from the script.
+  rationale: 'B1.11: the diff a person reads is mechanical.'
+- decision: This story touches scripts/verify, so it is serial.
+  rationale: Part 10 list of serialised stories.
+risks:
+- severity: medium
+  description: The scrub misses or breaks a file, or Hive later writes new host paths.
+  mitigation: Strict scan with no allowlist in verify; pre-commit check; human read of the diff; idempotent
+    scrub with --check (outline risk 8).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F1a; Part 5 risk 8
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer notes for hooks:install, scan and scrub; CLAUDE.md scratch line replaced by a
+    pointer.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Applies the scrub across the repository so the scan passes strictly with no allowlist.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: false
+  note: The story adds no required setting, secret, account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

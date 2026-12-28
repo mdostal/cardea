@@ -1,0 +1,56 @@
+id: s10-meet-ears
+epic: cardea-s10-live-meetings
+title: Hear each participant and answer in under a second
+status: done   # PANT-2684 merged as pull request #229 (reconciled 2026-12-21, PANT-2783)
+complexity: high
+methodology: bdd
+depends_on:
+- s10-meet-browser-join
+wave: S10-W2
+action_id: S10-02
+ticket: PANT-2684
+proof:
+- apps/receptionist/test/adapters/meet-browser-ears.test.ts
+- apps/receptionist/test/adapters/meet-browser-barge-in.test.ts
+- apps/receptionist/test/adapters/meet-browser-ears-fallback.test.ts
+description: |
+  WHAT. Hear each meeting participant separately: wrap `RTCPeerConnection` in the meeting page, tap each remote audio track to per-speaker PCM, feed the voice runtime's streaming speech-to-text, and keep Meet captions as the fallback. Support barge-in so speech over the receptionist stops its playback.
+  WHY. Captions gave roughly 2 seconds from end of sentence to reply and no reliable end-of-turn detection; responsive voice agents answer in 500 to 800 ms. Per-track WebRTC capture (as used by Attendee on Meet) gives clean per-speaker audio and fast turn endpoints.
+
+  IN SCOPE.
+  - Page script wrapping `RTCPeerConnection` to tap each remote audio track into per-speaker PCM streams attributed to the participant's display name.
+  - Stream per-speaker PCM into the voice runtime's streaming STT adapter; fall back automatically to Meet captions if track capture is unavailable or fails, logging the fallback reason.
+  - Barge-in: when a participant speaks while the receptionist's audio is playing, stop playback within 300 ms and cancel/truncate the interrupted turn cleanly.
+  - Measure and emit per-turn latency metrics (end-of-speech to first reply audio, barge-in stop time) on the meeting telemetry/event stream (D46).
+
+  OUT OF SCOPE. Changing the browser launch or profile sign-in flow (`s10-meet-browser-join`). Name pronunciation overrides (`s10-name-pronunciation`).
+
+  SHARED RULES. Text from outside (participant speech transcripts, display names, captions) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-2684-s10-meet-ears` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the live 10-turn latency and barge-in measurements. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S10.05 — Given two simulated remote `RTCPeerConnection` audio tracks with distinct speaker metadata, When both participants speak, Then per-speaker PCM frames are delivered to streaming STT with the right speaker attribution. Test: `apps/receptionist/test/adapters/meet-browser-ears.test.ts`'
+- 'S10.06 — Given the receptionist is playing a reply, When a participant audio track crosses the barge-in speech threshold, Then playback stops within 300 ms and the new utterance is processed. Test: `apps/receptionist/test/adapters/meet-browser-barge-in.test.ts`'
+- 'S10.07 — Given `RTCPeerConnection` track capture fails or yields no audio, When a meeting is active, Then the adapter falls back to Meet captions without dropping the call. Test: `apps/receptionist/test/adapters/meet-browser-ears-fallback.test.ts`'
+- 'S10.08 — Given a live Google Meet call of 10 turns, When participants speak and interrupt, Then median time from end of speech to first reply audio is under 1.2 s, speaker names are right, and barge-in stops speech within 300 ms; numbers are recorded in the PR. Test: live verification recorded in PR + `scripts/verify`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/events/
+design_decisions:
+- Wrap RTCPeerConnection before Meet constructs peer connections so every remote audio track is tapped with zero extra browser permissions.
+- Keep captions as an automatic fallback so a Meet WebRTC change degrades latency rather than deafening the receptionist.
+risks:
+- Speaker-to-track mapping on Meet can lag when participants join or unmute; correlate RTC track/SSRC with Meet's active-speaker DOM state and fall back to "Participant" if unknown.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D38, D46)
+- .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-browser-join.yaml
+implementation_plan: |
+  PANT-2684. Install the receiver hook before navigation. Enable forwarding only after
+  admission and the opening disclosure. Use a bounded stream per receiver and the
+  selected LiveKit speech settings. Never send speaker labels to the provider.
+  Check simultaneous tracks, missing identities, interruption during synthesis or
+  playback, protected lines, silent tracks, failed STT and teardown with offline fakes.
+  Compare timestamps from the same page clock. Keep acoustic live verification separate
+  from local playback scheduling. No new settings or operations (D27).

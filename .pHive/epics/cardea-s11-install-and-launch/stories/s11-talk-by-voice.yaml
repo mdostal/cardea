@@ -1,0 +1,35 @@
+id: s11-talk-by-voice
+epic: cardea-s11-install-and-launch
+title: "Talk to an assistant by voice inside the app, one click"
+status: done
+ticket: PANT-3415
+proof:
+- apps/receptionist/test/control/ui/voice-route.test.ts
+- apps/receptionist/test/control/ui/key-route.test.ts
+- apps/receptionist/test/operations/talk-ops.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
+- apps/operator-ui/test/talk-voice.test.ts
+- apps/operator-ui/e2e/talk-voice.e2e.ts
+description: |
+  D110 (the operator's 24 Dec request): Talk was typed only, and its voice note sent the operator to a link
+  `cardea start` prints in a terminal. Now:
+  1. A "Talk by voice" button beside Start asks for the microphone and talks to the receptionist's own
+     local voice pair in the same tab, over one same-origin WebSocket (`GET /api/v1/ui/voice`) on the
+     operator listener: 16 kHz PCM both ways into a new `talk-` room, where the voice worker answers and
+     is interrupted by speaking over it. The transcript and the character follow the session's event
+     stream, as in a typed conversation. End ends it.
+  2. Only a signed-in browser session with write for that receptionist starts one, from a page of the
+     same listener, with its token in the socket's first message: never the address, a log line or an
+     answer. The operator token, API tokens and MCP cannot. One conversation per browser session.
+  3. When voice is not ready `talk.voice` says what is missing: the voice runtime setting, the
+     receptionist, the speech key (typed in the page's key box, which now takes the key of browser voice
+     held beside the phone) or the running service.
+  4. On plain http from another device the button is disabled and the page says to use the installed
+     app on the https address or this computer.
+acceptance_criteria:
+- "Talk by voice asks for the microphone, connects to the receptionist's voice runtime, shows the live transcript, and the assistant can be interrupted (talk.test.tsx, voice-route.test.ts, talk-voice.e2e.ts)."
+- "The character is shown in its current state when it has one (talk.test.tsx)."
+- "The session is one-time and tied to the browser session; no token in the address, a log or an answer; an API token and MCP cannot start one (voice-route.test.ts, talk-voice.test.ts, talk-voice.e2e.ts)."
+- "When voice is not set up the page says what is missing and leads to the setting or the key box (talk.test.tsx, talk-ops.test.ts, key-route.test.ts)."
+- "It works from the installed app on https and says why not on plain http from another device (talk.test.tsx, talk-voice.test.ts)."
+- "A headless browser walk with a fake voice runtime: click, speak, hear, interrupt, end (talk-voice.e2e.ts)."

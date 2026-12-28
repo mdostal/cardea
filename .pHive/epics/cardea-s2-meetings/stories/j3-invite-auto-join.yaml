@@ -1,0 +1,226 @@
+id: j3-invite-auto-join
+epic: cardea-s2-meetings
+title: From a calendar invitation to joining by itself (headline, D35)
+status: done
+ticket: PANT-2497
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/e2e/meeting-headline.test.ts
+- apps/receptionist/test/meetings/sync.held.test.ts
+- apps/receptionist/test/meetings/sync.changes.test.ts
+- apps/receptionist/test/meetings/sync.retarget.test.ts
+- apps/receptionist/test/meetings/scheduler.once.test.ts
+- apps/receptionist/test/meetings/scheduler.late.test.ts
+- apps/receptionist/test/meetings/recovery.test.ts
+- apps/receptionist/test/meetings/sync.private.test.ts
+- apps/receptionist/test/meetings/sync.model-input.test.ts
+- apps/receptionist/test/meetings/sync.failure.test.ts
+- apps/receptionist/test/operations/meetings-sync.test.ts
+- apps/receptionist/test/meetings/drain.test.ts
+- apps/receptionist/test/meetings/wiring.test.ts
+- apps/receptionist/test/meetings/sync.series.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- j3-meetings-store-policy-ops
+- j3-calendar-contract-ics
+- j3-invite-parser
+- j3-meeting-join-contract
+needs_foundation:
+- f3-doctor
+- f2-operations-layer
+- s1-call-outcomes
+- ui-event-model
+hard_gates: []
+wave: J3-W2
+action_id: J3-08
+description: |
+  Track I (invitations and policy). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The headline of the epic (D35): the receptionist reads its calendar on a schedule, turns each invitation into a meeting through the parser and the policy, and at the start time joins by itself through the runner, with no operator step. This story adds the sync loop, the scheduler and the `meetings.sync` operation. WHY. Everything before this story is a part; this is where an invitation sent to the receptionist ends with the receptionist in the meeting. It is also where the dangerous cases live: moved and cancelled meetings, restarts, double joins, and private calendar text.
+
+  IN SCOPE.
+  - `apps/receptionist/src/meetings/sync.ts`: every `meetings.sync_minutes` (default 5) reads the calendar window through the receptionist's `CalendarReader`, selects invitations, parses each, runs the policy, and writes the result to the store keyed by uid and original start: new, moved (times updated), cancelled, vanished (treated as cancelled, but only after a read that said `complete: true`), changed organiser or way in (back through the policy; an earlier approval does not carry over).
+  - `apps/receptionist/src/meetings/scheduler.ts`: at `join_before_seconds` before the start of a `scheduled` meeting, claims it in the store (one claim wins) and hands it to the runner with the ordered joiners; a meeting found already started but within `late_join_minutes` is joined late; one past that is `missed`.
+  - A held meeting that reaches its start without approval becomes `missed`. Each change publishes one `meeting.state` event; turning events into alerts is the UI story's, and with no operator page open nothing is delivered until epic 4's notices exist.
+  - Restart recovery: on start, a meeting left in `joining` or `in_meeting` by a process that died is marked `failed` with reason `lost` and its joiner is told to leave; nothing is joined twice.
+  - Calendar failure: a failed read keeps the last known meetings, retries with a growing delay up to a cap, and shows in `cardea doctor` and `cardea status`; it never cancels meetings.
+  - `meetings.sync` (plain) in `apps/receptionist/src/operations/ops/meetings-sync.ts`, sent to the running service from a separate CLI process like `meetings.join`.
+  - Shutdown: the loop and scheduler stop on drain; a meeting in progress is left through the runner.
+  - The end-to-end headline test with the fake calendar, the scripted joiner and a scripted model.
+  - Wiring: the start hook, the change in `apps/receptionist/src/core/main.ts`, and the meeting side of receptionist removal. The hook gets the runtime whether or not the public listener is on, since a browser join needs no public address. Removing or draining a receptionist stops its scheduler and leaves its meetings, including one that is only `joining` or `waiting`.
+
+  OUT OF SCOPE. Any calendar write. Joining on a text or spoken request from someone outside (deferred; the operator's `meetings.join` exists). Behaviour inside the meeting. The UI.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/meetings apps/receptionist/test/e2e/meeting-headline.test.ts; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-invite-auto-join` from `dev`, pushed before the first edit; one pull request to `dev` titled "From a calendar invitation to joining by itself (headline, D35)". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.67 — Given a receptionist with a calendar adapter, a trusted organiser and a joiner, and an invitation from that organiser
+  starting in ten minutes, When the clock advances with no operator action at all, Then the meeting is synced, scheduled,
+  joined at its start, announced, a conversation is held, the receptionist leaves, and a record with path `meeting` exists.
+  Test: `apps/receptionist/test/e2e/meeting-headline.test.ts` > "an invitation ends with the receptionist in the meeting"'
+- 'J3.68 — Given an invitation from an unknown organiser, When it is synced, Then it is `held` and one `meeting.state` event
+  with `held` is published; When `meetings.approve` is confirmed before the start, Then it is joined; When nothing is done,
+  Then it becomes `missed` at its start; and in all three cases the calendar adapter was asked only to read. Test:
+  `apps/receptionist/test/meetings/sync.held.test.ts` > "unknown organisers wait for the operator"'
+- 'J3.69 — Given a scheduled meeting, When the next complete read shows it moved, cancelled, or gone, Then it is joined at
+  the new time, or not joined and marked `cancelled` in the last two cases; When it is gone from a read that says `complete:
+  false`, Then it stays scheduled; and When a meeting in progress is cancelled on the calendar, Then the receptionist is not
+  pulled out (the leave rules decide). Test: `apps/receptionist/test/meetings/sync.changes.test.ts` > "moved, cancelled and
+  vanished meetings"'
+- 'J3.70 — Given a meeting approved by the operator or scheduled by trust, When the next sync shows a different organiser, a
+  different link or a different dial-in number for the same occurrence, Then it goes back through the policy with the new
+  values: a now-unknown organiser or an approved meeting with a changed way in is `held` again with the reason in its event.
+  Test: `apps/receptionist/test/meetings/sync.retarget.test.ts` > "an approval does not carry over to a changed invitation"'
+- 'J3.71 — Given two scheduler ticks, two processes on one store, and a sync that returns the same event twice, When the start
+  time arrives, Then the runner is called exactly once for the meeting. Test: `apps/receptionist/test/meetings/scheduler.once.test.ts`
+  > "never joins twice"'
+- 'J3.72 — Given Cardea starting when a scheduled meeting began three minutes ago and another began an hour ago, When the
+  scheduler runs, Then the first is joined late and the second is `missed`. Test: `apps/receptionist/test/meetings/scheduler.late.test.ts`
+  > "late join within the limit"'
+- 'J3.73 — Given a process that died while one meeting was `joining` and another `in_meeting`, When Cardea starts, Then both
+  are `failed` with reason `lost`, each joiner''s `leave` is called, neither is joined again, and one event is published for
+  each. Test: `apps/receptionist/test/meetings/recovery.test.ts` > "a restart cleans up and does not rejoin"'
+- 'J3.74 — Given a calendar holding one invitation and several private events with markers in title, description and attendees,
+  When sync runs with `select: attendee`, Then one row is stored, and the markers appear in no store table, log line, event
+  or operation result. Test: `apps/receptionist/test/meetings/sync.private.test.ts` > "private events never enter Cardea"'
+- 'J3.75 — Given an invitation whose title, description, location, organiser name and attendee names each carry a distinct
+  marker and instructions to the assistant, When the meeting is synced, joined and a conversation is held, Then no marker
+  appears in any text sent to the model in any turn, and the policy result equals that of the same invitation without the
+  text. Test: `apps/receptionist/test/meetings/sync.model-input.test.ts` > "invitation text never reaches the model"'
+- 'J3.76 — Given a calendar that fails for an hour and then recovers, When sync runs through it, Then scheduled meetings are
+  kept and joined on time from the last good read, retries grow to the cap and no further, doctor and status show the failure
+  with its reason, and the first good read clears it. Test: `apps/receptionist/test/meetings/sync.failure.test.ts` > "a broken
+  calendar cancels nothing"'
+- 'J3.77 — Given the operations registry, When `meetings.sync` is called from the CLI, the API and MCP, Then each runs one
+  read and returns counts by state with no invitation text, a second call inside the minimum interval is answered from the
+  first, and the parity test passes. Test: `apps/receptionist/test/operations/meetings-sync.test.ts`
+  > "sync now, on every surface"'
+- 'J3.78 — Given a meeting in progress and a sync under way, When Cardea is told to stop, Then the sync ends, the receptionist
+  says the fixed leaving line and leaves through the runner, the record is closed, and the process exits within the drain
+  limit; and given `max_joins_per_day` reached, the next trusted invitation is `held` with `daily_cap`. Test: `apps/receptionist/test/meetings/drain.test.ts`
+  > "stops cleanly, and the daily cap holds"'
+- 'J3.137 — Given the public listener off and a joiner that needs no public address, When a scheduled meeting starts, Then it
+  is joined; and Given a meeting that is `waiting`, When its receptionist is removed, Then the join is aborted, the joiner
+  leaves, the scheduler of that receptionist stops and another receptionist''s goes on. Test:
+  `apps/receptionist/test/meetings/wiring.test.ts` > "runs without a public address and stops with its receptionist"'
+- 'J3.138 — Given a trusted daily series with one occurrence moved, one cancelled and one approved by hand, When three days
+  pass, Then each occurrence is joined or not on its own terms and none is joined twice. Test:
+  `apps/receptionist/test/meetings/sync.series.test.ts` > "a series is many meetings"'
+metric:
+  name: acceptance tests passing
+  target: 14 of 14, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing headline test and the sync, scheduler and recovery tests on an injected clock.
+  agent: tester
+- id: s2
+  description: Write the sync loop and its store updates.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Write the scheduler, the claim, late join, recovery and drain.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write `meetings.sync`, the doctor and status lines; add this story's lines to the shared lists.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the 'how an invitation becomes a join' section of `docs/meetings.md`.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `scripts/verify`; read the model input capture for any invitation text.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/meetings/sync.ts
+  - apps/receptionist/src/meetings/scheduler.ts
+  - apps/receptionist/src/operations/ops/meetings-sync.ts
+  - apps/receptionist/src/meetings/store.ts
+  - apps/receptionist/src/meetings/policy.ts
+  - apps/receptionist/test/e2e/
+  - docs/meetings.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+design_decisions:
+- 'Polling on a short interval, not push from the calendar: it works with every adapter and needs no public address for the
+  calendar.'
+- The store is the single source of what will be joined; the scheduler acts only on stored rows and claims a row before joining,
+  so two ticks or two processes cannot both join.
+- 'After a crash Cardea does not rejoin: it cannot know what the meeting heard, and arriving twice is worse than being absent.
+  The operator is told and can join by hand.'
+- 'A vanished event is a cancelled event: the receptionist does not turn up to something that is no longer on the calendar.'
+risks:
+- 'A slow feed delays the news of a move or a cancellation. Mitigation: documented with the feed adapter; a sync is forced
+  shortly before each start.'
+- 'Clock or time-zone errors make the receptionist early or late. Mitigation: instants throughout, an injected clock in tests,
+  zone cases in the calendar suite.'
+- 'The forced sync before a start fails. Mitigation: the last good read stands; the join goes ahead.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: The path from invitation to join, the states and the failure behaviour in `docs/meetings.md`.
+- concern: trust-boundary
+  applies: true
+  note: Invitation text is stored as untrusted data and proven absent from model input, logs and events.
+- concern: guest-leak-prevention
+  applies: true
+  note: Private calendar events are dropped before storage; tested with markers.
+- concern: identity-isolation
+  applies: true
+  note: Only invitations to the receptionist's own address are kept by default.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Unknown organisers are held; changed invitations are decided again; no calendar write; no rejoin after a crash.
+- concern: receptionist-scoping
+  applies: true
+  note: One loop per receptionist over its own calendar, store rows and joiners.
+- concern: easy-standalone-setup
+  applies: true
+  note: Starts by itself once a calendar adapter is chosen; no separate switch.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: '`meetings.sync` on CLI, API and MCP.'
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the calendar reader, parser, policy, store and runner; adds only the loop and the scheduler.
+- concern: conversation-safety
+  applies: true
+  note: Nothing an outsider writes in an invitation reaches the model or moves the policy; tested.
+parallel_allowed: true
+parallel_rationale: bounded-slice

@@ -1,0 +1,16 @@
+id: s28-xai-voices
+epic: cardea-s28-how-it-runs
+title: xAI voices for replies, with Ara, in Customize
+status: done
+ticket: PANT-3625
+proof:
+- apps/receptionist/test/adapters/tts/xai.test.ts
+description: |
+  A speech adapter for xAI's voices beside OpenAI's and Google's: finished audio, and the sound as it is made for a
+  live call.
+acceptance_criteria:
+- "It passes the shared contract of every speech adapter (xai.test.ts)."
+- "It sends the text, the voice and the format, and nothing about the receptionist (xai.test.ts)."
+- "A live call hears whole samples as they are made (xai.test.ts)."
+- "A refusal names neither the key nor what the provider wrote (xai.test.ts)."
+- "A character that names xai is spoken by it, and its voices are listed for Customize (xai.test.ts)."

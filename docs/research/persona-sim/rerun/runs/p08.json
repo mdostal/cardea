@@ -1,0 +1,401 @@
+{
+ "id": "p08",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 29,
+ "tokens": 26350,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what 'npm ci --ignore-scripts' meant or why I had to paste terminal commands before setting up my receptionist."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see an option for setting up video meetings right away instead of developer terminal steps."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Close Coaching",
+    "Short name for commands: example-close-coaching",
+    "What it is for, in one line: Joins discovery meetings and books follow-ups"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the first setup screen to ask about video meetings or calendar integration right away instead of asking for a short technical folder name."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and re-read the instructions to figure out how to format the short command name with hyphens."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I was looking for an option about video meetings or calendar handling here. All three options talk about calls and callers, which is not what I want Cardea for."
+    },
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because none of the choices mentioned video calls. I picked 'full' since it mentions booking a time."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up video meetings right away, but it is asking about phone calls instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The heading says 'Where it runs' but the text underneath talks about local or hosted models. I hesitated because I was looking for where to specify it runs on my laptop or where to connect my meetings."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [
+    "Service: systemd"
+   ],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had no idea what systemd or podman meant. I just left systemd selected because it said default."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what MCP or Mnemosyne mean here. I just picked the recommended builtin option so I don't break anything."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was expecting to set up calendar and meeting tools by now, but it is asking technical details about internal memory."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to scan through the technical provider names to find the hosted option that was recommended in the text."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": [
+    {
+     "step": "llm.google.model",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up my discovery meetings and calendar links by now instead of picking another AI model detail."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: booking.calendly"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to check why it said booking.calendly instead of just Calendly again since I already picked Calendly on the last screen."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should invent an address or use my own, so I just typed the example address from the label."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is Example Close Coaching's AI assistant answering for {answers_for…"
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to figure out if I should leave {name} in the box or replace it with my business name since I wanted it to sound natural."
+    }
+   ]
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [
+    "Calendly plan (free: 5 bookings/day; paid: higher limit): paid"
+   ],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The box says to use a terminal to set the access token because secrets are never typed in a browser, which makes no sense since I am using the browser setup wizard."
+    },
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to stop and figure out if I needed to run a terminal command right now or if I could just click Next and finish it later."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): someone booking a discovery meeting; active coaching clients"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by references to callers and calls since I do not use phone calls at all. I filled in fit criteria assuming this applies to meeting guests."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only):"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused seeing a phone number question when I do everything through video meetings and do not use a phone. I left it empty so it won't try to call me."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I got confused seeing terminal commands like cardea settings rules set when I am just trying to set this up in a browser."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I don't use phone calls at all, but the explanation said meetings are transcript-only unless audio is turned on, so I wasn't sure if selecting 'do not record' would break meeting transcripts."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected video meetings to be a primary top-level setup category rather than buried under integrations and generic meeting settings."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "integrations",
+   "character",
+   "where",
+   "phone",
+   "stack"
+  ],
+  "missing": "I expected to set up my Calendly link or connect my video meeting software (like Zoom or Google Meet) directly early on.",
+  "confident": 7
+ }
+}

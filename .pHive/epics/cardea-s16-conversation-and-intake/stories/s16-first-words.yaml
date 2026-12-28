@@ -1,0 +1,17 @@
+id: s16-first-words
+epic: cardea-s16-conversation-and-intake
+title: "The first words are chosen, and do not open with \"automated assistant\""
+status: done
+ticket: PANT-3609
+proof:
+- apps/receptionist/test/screening/first-words.test.ts
+- apps/operator-ui/test/customize/first-words.test.tsx
+description: |
+  What a caller hears first is the operator's choice (D136). The default says who answers and for whom. "Automated
+  assistant" is said up front only when the operator turns it on; asked sincerely, it always says so, and a recording
+  is always announced.
+acceptance_criteria:
+- "The defaults for calls, for the team and for meetings say neither automated nor AI (first-words tests)."
+- "A receptionist that stored the old default gets the new one by itself; a line somebody wrote stays (first-words.test.ts)."
+- "The page offers ready lines, own words and the switch, plays each line, and approves in place (first-words.test.tsx)."
+- "The fixed rules still answer the question truthfully (safety tests, unchanged)."

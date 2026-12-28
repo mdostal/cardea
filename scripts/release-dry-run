@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Local release dry run: packs @cardea/conversation and @cardea/receptionist,
+# checks both tarball file lists against the allowlist, installs both tarballs
+# into an empty temp directory, and from that install runs `cardea version`
+# (it must print the version in the root package.json, which both packages must
+# carry too), `cardea setup --answers answers.example.yaml` on a fresh CARDEA_HOME
+# and one scripted `cardea talk` that must end in a forward, then the release gate
+# (scripts/release-gate.mjs). Then it cleans up.
+# PANT-2782: the version is never hard-coded here, so the release bump keeps verify green.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+tarball_dir=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tarball-dir)
+      tarball_dir="${2:-}"
+      shift 2
+      ;;
+    *)
+      echo "release-dry-run: unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/cardea-release-dry-run.XXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT
+
+pack_dir="$work_dir/pack"
+install_dir="$work_dir/install"
+mkdir -p "$pack_dir" "$install_dir"
+
+if [ -n "$tarball_dir" ]; then
+  cp "$tarball_dir"/*.tgz "$pack_dir/"
+else
+  npm pack -w @cardea/conversation --pack-destination "$pack_dir" >/dev/null
+  npm pack -w @cardea/receptionist --pack-destination "$pack_dir" >/dev/null
+fi
+
+conv_tgz="$(ls "$pack_dir"/cardea-conversation-*.tgz | head -n 1)"
+rec_tgz="$(ls "$pack_dir"/cardea-receptionist-*.tgz | head -n 1)"
+
+if [ ! -f "$conv_tgz" ] || [ ! -f "$rec_tgz" ]; then
+  echo "release-dry-run: expected both @cardea/conversation and @cardea/receptionist tarballs" >&2
+  exit 1
+fi
+
+check_tarball() {
+  local name="$1"
+  local tgz="$2"
+  local allow_web="$3"
+  local bad=0
+
+  echo "== $name files =="
+  while IFS= read -r entry; do
+    local rel="${entry#package/}"
+    echo "  $rel"
+    case "$rel" in
+      package.json|LICENSE|README.md)
+        ;;
+      dist/*)
+        case "$rel" in
+          *.tsbuildinfo)
+            echo "release-dry-run: unexpected file in $name: $rel" >&2
+            bad=1
+            ;;
+        esac
+        ;;
+      web/*)
+        if [ "$allow_web" != "1" ]; then
+          echo "release-dry-run: unexpected file in $name: $rel" >&2
+          bad=1
+        fi
+        ;;
+      *)
+        echo "release-dry-run: unexpected file in $name: $rel" >&2
+        bad=1
+        ;;
+    esac
+  done < <(tar -tzf "$tgz" | sort)
+
+  if [ "$bad" -ne 0 ]; then
+    exit 1
+  fi
+}
+
+check_tarball "@cardea/conversation" "$conv_tgz" 0
+check_tarball "@cardea/receptionist" "$rec_tgz" 1
+
+# The guides `cardea mcp` serves to AI agents ship in the package (PANT-3396).
+rec_files="$(tar -tzf "$rec_tgz")"
+while IFS= read -r guide; do
+  if ! grep -qxF "package/dist/$guide" <<<"$rec_files"; then
+    echo "release-dry-run: $guide is not in the @cardea/receptionist package" >&2
+    exit 1
+  fi
+done < <(git ls-files AGENTS.md llms.txt skills)
+
+(
+  cd "$install_dir"
+  npm init -y >/dev/null 2>&1
+  npm install --prefer-offline --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
+)
+
+expected_version="$(node -p 'require("./package.json").version')"
+for manifest in packages/conversation/package.json apps/receptionist/package.json; do
+  package_version="$(node -p "require('./$manifest').version")"
+  if [ "$package_version" != "$expected_version" ]; then
+    echo "release-dry-run: $manifest has version $package_version, the root package.json has $expected_version" >&2
+    exit 1
+  fi
+done
+
+cardea_bin="$install_dir/node_modules/.bin/cardea"
+
+actual_version="$("$cardea_bin" version)"
+echo "cardea version: $actual_version"
+if [ "$actual_version" != "$expected_version" ]; then
+  echo "release-dry-run: expected version $expected_version, got $actual_version" >&2
+  exit 1
+fi
+
+# The installed program, not the workspace, runs setup and one conversation. The answers file
+# and the conversation script are copied out of the checkout so nothing reads the repository.
+run_dir="$work_dir/run"
+mkdir -p "$run_dir/home"
+cp answers.example.yaml "$run_dir/answers.yaml"
+# The fixture forwards to `studio-desk`; a receptionist made by setup has one target, `operator`
+# (as in apps/receptionist/test/wizard-e2e/stored-talk.test.ts).
+sed 's/"targetId": "studio-desk"/"targetId": "operator"/' \
+  apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml >"$run_dir/fit-forward.convo.yaml"
+grep -q '"targetId": "operator"' "$run_dir/fit-forward.convo.yaml" || {
+  echo "release-dry-run: fit-forward.convo.yaml no longer forwards to studio-desk; update this script" >&2
+  exit 1
+}
+
+echo "== cardea setup --answers answers.example.yaml =="
+(cd "$run_dir" && CARDEA_HOME="$run_dir/home" "$cardea_bin" setup --answers answers.yaml)
+
+echo "== cardea talk example-studio --script fit-forward.convo.yaml =="
+talk_out="$(cd "$run_dir" && CARDEA_HOME="$run_dir/home" "$cardea_bin" talk example-studio --script fit-forward.convo.yaml)"
+printf '%s\n' "$talk_out"
+if ! printf '%s\n' "$talk_out" | grep -q 'would forward to'; then
+  echo "release-dry-run: the scripted talk did not end in a forward" >&2
+  exit 1
+fi
+
+# The release gate (PANT-2782): the ledger of live checks and the persona blockers register are well
+# formed; on a release version, an open blocker the operator has not accepted or release notes that
+# promise an unproven behaviour fail the dry run.
+echo "== release gate =="
+node scripts/release-gate.mjs
+
+echo "release-dry-run: ok ($expected_version)"

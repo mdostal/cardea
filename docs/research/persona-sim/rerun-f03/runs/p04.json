@@ -1,0 +1,489 @@
+{
+ "id": "p04",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 25,
+ "tokens": 24039,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what a terminal, git, or Node 24.15 are. These technical words make no sense to me."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I am looking at a block of computer code instructions with strange symbols. I do not know where I am supposed to type these commands."
+    },
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a simple start button or a normal form to fill out for my business."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Oak Workshop",
+    "Short name for commands: example-oak-workshop"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what commands or folders are on a computer. I just left the second box alone once it filled itself in."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: incoming-calls"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the description for incoming-calls twice to make sure it wouldn't send messages or charge me money before I was ready."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if clicking Set up now would start charging my card right away for phone calls."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just put in my phone number here, but it asked me yes or no instead."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read all the technical words about carriers and machine addresses slowly, which made me pause to figure out if I was answering right."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Plivo, Twilio, or Deepgram mean. I had to read the sentence twice to guess which one does not need extra things added."
+    },
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because it says Twilio includes speech, which sounds like what a phone needs, so I changed it from Plivo."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what speech transcription or Plivo calls mean. I just read through the sentences slowly to make sure I wasn't being signed up for a paid service."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read that buying a number gets charged monthly. I do not want to accidentally buy something or get charged for pressing the wrong thing, so I am choosing to skip this."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a Twilio Auth Token is. I left that question set to Yes because I did not want to break anything."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to think about how many calls to answer at once. I am just one person in a workshop, so I typed 1 so I do not get confused by multiple calls."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'cloudflared' or 'own_url' mean. I am sticking with the pre-selected option because the note says to keep it if not sure."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read all the text about internet addresses carefully twice, but I do not understand how my computer talks to the phone carrier."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a hosted or local model means on this screen. I am just reading every word to figure out what to click."
+    },
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I do not want to click 'Skip for now' if that skips setting up the receptionist properly, so I chose 'Set up now'."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what ssh, boot, user service, or terminal mean in this explanation."
+    },
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I was not sure if this machine meant my daughter's laptop that I am currently using."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the text twice to figure out what 'boot' meant. I realized it means when the computer turns on."
+    },
+    {
+     "step": "where.start_at_boot",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'user service' or 'root' means in this sentence."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. They sound like computer coding stuff."
+    },
+    {
+     "step": "where.service",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read all the words slowly about units and Dockerfiles but none of it makes sense to me. I am leaving it on systemd since it says default."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.models",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Gemini, Ollama, or API mean. The explanation talks about server machines and keys instead of simple words."
+    },
+    {
+     "step": "where.models",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because it warns that the model might be too slow for calls. I am not sure if hosted costs money or if local requires technical setup."
+    }
+   ]
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what memory.mcp or Mnemosyne or stdio mean. I am staying with the recommended one because it says there is no extra cost."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what conversation model or AI model means, nor API key or endpoint."
+    },
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It says optional leave on none, but also says without one it cannot talk, so I picked the google one it recommended."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": [
+    {
+     "step": "llm.google.model",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a Google model or gemini is. I read the explanation slowly but it sounds like computer code to me."
+    },
+    {
+     "step": "llm.google.model",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because it talks about low cost versus larger models. I do not want to click something that will send me a surprise bill."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped this step because I use a paper diary on my workbench for all my scheduling, so I don't have a calendar or service to connect to this computer."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a character means here when it talks about a receptionist, voice, and manner made in another tool."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read through all these computer parts slowly because I was scared picking the wrong one would cost me extra money on my phone bill."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what words like speech to text, llm.google, or embeddings mean on this list."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to read the box instructions twice because fit criteria sounds like hiring someone, but the example cleared it up."
+    },
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped at the greeting question because it says press Enter, but I am clicking buttons with my mouse. I just left it blank to get the standard one."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0144"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the example number carefully because it asked for international form without spaces or dashes."
+    },
+    {
+     "step": "forward_target",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'the model' means in the sentence saying callers and the model never see the number."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read all the rules about rules in different places and auditing changes. It made me worried I might do something illegal or get charged by my phone company if I turn audio recording on."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what slug, adapters, or systemd mean on this screen."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "It says numbers.twilio ACCOUNT_SID not set and AUTH_TOKEN not set. I am worried it will not work or will cost money if it is not finished right."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "character",
+   "integrations",
+   "where",
+   "stack"
+  ],
+  "missing": "I expected to see a place to put in my phone account details or set up how it answers, but it says ACCOUNT_SID not set and AUTH_TOKEN not set.",
+  "confident": 2
+ }
+}

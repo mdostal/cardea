@@ -1,0 +1,16 @@
+id: s13-earned-trust
+epic: cardea-s13-inbound-desk
+title: "S13.9 earned trust: automatic replies earned by route and kind, and the inbound desk activity report"
+status: done
+ticket: PANT-2947
+proof:
+- apps/receptionist/test/adapters/channel/gmail/trust.test.ts
+- apps/receptionist/test/channels/desk-notices.test.ts
+- apps/receptionist/test/triage/trust-ops.test.ts
+- apps/operator-ui/test/screens/inbox.test.tsx
+description: |
+  Shipped as PANT-2947 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. Design: docs/earned-trust.md. The
+  ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2947, pass in scripts/verify."

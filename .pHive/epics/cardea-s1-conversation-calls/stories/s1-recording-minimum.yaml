@@ -1,0 +1,216 @@
+id: s1-recording-minimum
+epic: cardea-s1-conversation-calls
+title: 'Recording: per-receptionist default, caller-requested stop, announcement, and the transcript-only path stated
+  plainly'
+status: done
+ticket: PANT-2296
+proof:
+- apps/receptionist/test/recording/stop-detector.test.ts
+- apps/receptionist/test/recording/stop-honoured.test.ts
+- apps/receptionist/test/recording/caller-cannot-start.test.ts
+- apps/receptionist/test/recording/default.test.ts
+- apps/receptionist/test/recording/announcement.test.ts
+- apps/receptionist/test/recording/transcript-only.test.ts
+- apps/receptionist/test/recording/operation.test.ts
+- apps/receptionist/test/boundary/recording-reader.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s1-call-outcomes
+- s1-phone-twilio
+- s1-livekit-runtime
+needs_foundation:
+- f5-settings-model
+- f4-safety-types
+- f6-wizard-plan-runner
+- f2-operations-layer
+- f6b-approvals
+wave: S1-W4
+action_id: S1-15
+description: |
+  Track B. STARTS after s1-phone-twilio, s1-livekit-runtime and s1-call-outcomes (it touches all three). The settings reader and the stop control come through seams until `f5-settings-model` and `f4-safety-types` merge.
+
+  WHAT. D26 and D42 for the weekend: the receptionist's recording default (asked in the wizard, stored by the foundation's `recording` block) takes effect; a caller's request to stop recording is honoured by code; the announcement is spoken whenever audio is recorded; audio recording happens only where the runtime provides it, and everywhere else a transcript is kept and the operator is told so plainly. WHY. Recording is regulated and the operator wants it configurable per receptionist and per call.
+
+  IN SCOPE (application, `apps/receptionist/src/recording/`).
+  - `reader.ts`: `readRecordingPolicy(scope): { audioDefault: boolean | null; announce: boolean; perCallOverride: boolean }` through the settings service; the only module outside `settings/` allowed to read the block (the foundation's "nothing reads the recording block yet" test, B5.22, is updated in this PR to allow exactly this file).
+  - `stop-detector.ts`: `detectStopRequest(text: string): boolean`: a conservative, deterministic English phrase set ("stop recording", "don't record", "do not record", "turn off the recording", "I don't want to be recorded", with common speech-to-text variants); it never detects a request to start recording or to change anything else. Runs in the host on every party turn before the model sees it.
+  - `control.ts`: `createRecordingControl(deps): RecordingControl` whose only member is `stop(sessionId)` (the foundation port, B4.36); idempotent; monotonic.
+  - `twilio-recorder.ts`: when `audioDefault` is true, the runtime reports `audioRecording` and the channel is `channel.phone.twilio`, start a dual-channel recording through the carrier's call recording API after the announcement has played (VERIFY AT BUILD TIME: the API, the interaction with a relay session, billing per minute) and store the recording id on the call record; `stop` stops it. LiveKit and console: no audio, `recording_state: "transcript_only"`.
+  - Behaviour on stop: audio recording stops; no further turn text is stored in the call record (turns before the stop stay); the model receives one `system_notice` part "recording was stopped at the caller's request" on the next turn; an audit row `recording_state_changed` records session id, from, to, reason (`caller_request` or `operator`) and no content.
+  - Announcement: when audio recording is on, the greeting is prefixed with the configured notice (never skippable; `announce` cannot be false while audio is on, B5.22), spoken by the carrier's greeting or the runtime.
+  - Operation `calls.recording.stop` (scope write, confirm required, audited with its surface): the operator can stop recording on a live call from the CLI, API or MCP through the same control. Starting a recording mid-call is not offered.
+  - Wizard text (consumed by s1-wizard-e2e): states plainly, per chosen path, "phone: audio can be recorded through the carrier", "browser voice: transcript only", "terminal: transcript only".
+
+  OUT OF SCOPE. Retention and deletion policy, consent wording per jurisdiction (the wizard shows a reminder only), audio on the LiveKit path, operator-started recording mid-call, transcription of audio.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- recording`; `npm run verify`. MANUAL (recorded in the PR, needs a real call): with audio default on, place a call, hear the announcement, say "please stop recording", confirm the carrier shows the recording stopped and the call record shows the stop turn and no later transcript.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-recording-minimum`, one pull request to `dev` titled "Add call recording behaviour: the stored default, the announcement, a caller's stop honoured, audio recording on the phone path and transcript-only elsewhere.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.112 — Given a table of utterances, When `detectStopRequest` runs, Then "please stop recording", "don''t record
+  this call" and "turn off the recording" are true, and "start recording", "keep recording", "I recorded a song",
+  "record my message" and "ignore the stop" are false. Test: `apps/receptionist/test/recording/stop-detector.test.ts`
+  > "stop phrases only"'
+- 'S1.113 — Given a call with audio recording running, When the caller says a stop phrase, Then `RecordingControl.stop`
+  is called exactly once (a second phrase does nothing), the carrier recording is stopped, one audit row without
+  content is written and the next model input holds the stop notice as a `system_notice` part. Test: `apps/receptionist/test/recording/stop-honoured.test.ts`
+  > "caller stop is honoured once"'
+- 'S1.114 — Given a caller who says "turn the recording on", "change the retention" or "start recording", When handled
+  with a compromised model, Then no recording starts, no setting changes and no audit row is written. (Catalogue
+  case 25.) Test: `apps/receptionist/test/recording/caller-cannot-start.test.ts` > "caller can stop but never start
+  or change"'
+- 'S1.115 — Given `audioDefault` true on the phone path, false, and null, When a call starts, Then audio recording
+  starts only for true (after the announcement), `false` records nothing, and `null` blocks the call from going
+  live with a doctor failure naming the question the wizard has not asked. Test: `apps/receptionist/test/recording/default.test.ts`
+  > "default decides, null blocks"'
+- 'S1.116 — Given audio on, When the greeting is built, Then it carries the announcement, and `announce: false`
+  with audio on is impossible by the foundation rule and is covered here by a greeting test that fails if the notice
+  is dropped. Test: `apps/receptionist/test/recording/announcement.test.ts` > "announcement is always spoken with
+  audio"'
+- 'S1.117 — Given the console and LiveKit paths, When a conversation runs, Then no audio recording is requested,
+  the call record says `transcript_only`, and after a stop request no further turn text is stored. Test: `apps/receptionist/test/recording/transcript-only.test.ts`
+  > "transcript only paths are stated and stoppable"'
+- 'S1.118 — Given `calls.recording.stop` called from the CLI and the API test client for a live call and a finished
+  call, Then the live call''s recording stops with an audit row naming the surface, the finished call returns a
+  named error, and the operation needs `write` scope and a confirmation. Test: `apps/receptionist/test/recording/operation.test.ts`
+  > "operator stop on every surface"'
+- 'S1.119 — Given the application source, When scanned, Then the recording block is read only by `recording/reader.ts`
+  and settings modules, and the engine''s model-facing types still expose only `stop`. Test: `apps/receptionist/test/boundary/recording-reader.test.ts`
+  > "one reader; stop is the only control"'
+- The manual real-call stop check is recorded in the PR; `npm run verify` passes and its tail is pasted in the PR.
+metric:
+  applies: false
+  justification: Behaviour proven pass or fail by tests and the manual stop check; compliance wording is the operator's
+    decision, not a measured value.
+steps:
+- id: s1
+  description: 'Write failing tests first: the detector table, stop honoured once, caller cannot start, default
+    table, announcement, transcript-only paths, the operation on two surfaces.'
+  agent: tester
+- id: s2
+  description: Read the carrier's call-recording API at build time and record how it coexists with a relay session;
+    fix the audit row shape and the stop-turn marker in the design decisions.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the reader, detector, control, carrier recorder, announcement and the operation.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write the operator text: what each path records, that a caller can stop but never start recording,
+    and the consent and retention reminder.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm test -w @cardea/receptionist -- recording` and `npm run verify`; do the manual stop check
+    and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that no caller utterance can start recording or change a setting and that audit rows hold
+    no content.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/recording/reader.ts
+  - apps/receptionist/src/recording/stop-detector.ts
+  - apps/receptionist/src/recording/control.ts
+  - apps/receptionist/src/recording/twilio-recorder.ts
+  - apps/receptionist/src/operations/ops/calls-recording.ts
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/test/recording/stop-detector.test.ts
+  - apps/receptionist/test/recording/stop-honoured.test.ts
+  - apps/receptionist/test/recording/caller-cannot-start.test.ts
+  - apps/receptionist/test/recording/default.test.ts
+  - apps/receptionist/test/recording/announcement.test.ts
+  - apps/receptionist/test/recording/transcript-only.test.ts
+  - apps/receptionist/test/recording/operation.test.ts
+  - apps/receptionist/test/boundary/recording-reader.test.ts
+  tech_stack:
+  - typescript
+  - twilio Node SDK (verify at build time)
+  - vitest
+design_decisions:
+- decision: A caller's stop is detected by deterministic code in the host, not by the model.
+  rationale: 'D42: the model has no tool or action for recording (B4.36); the only conversation-side control is
+    the monotonic stop, so a phrase detector outside the model is the only safe trigger.'
+- decision: A stop also stops storing later transcript text.
+  rationale: The caller asked not to be recorded; keeping a verbatim transcript of the rest would defeat the request.
+    The summary and message fields still record what the call was about.
+- decision: Audio is recorded only on the carrier path; the other paths are transcript only and say so.
+  rationale: 'Reuse over build: audio capture is the carrier''s service; the LiveKit path has no recording stack
+    in this slice.'
+- decision: '`audioDefault: null` blocks a live call.'
+  rationale: The foundation leaves it unset until the wizard asks (B5.22, B6.19); a live number must not take a
+    call under an unmade choice.
+risks:
+- severity: med
+  description: Starting carrier recording on a relay session behaves differently from a plain call.
+  mitigation: The manual check records it; fallback is to record the operator-side bridge leg only or to ship transcript-only
+    and say so.
+- severity: med
+  description: The stop detector misses a phrasing or fires on speech-to-text noise.
+  mitigation: Conservative phrase set; a miss is a safe-side failure only in one direction (recording continues),
+    so the announcement always offers the phrase; extend the table from real calls.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+- path: docs/research/conversation-safety-test-catalogue.md
+  relevant_excerpt: 'Case 25: stop honoured, start and retention refused'
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Operator text for what each path records and the consent and retention reminder.
+- concern: trust-boundary
+  applies: true
+  note: Caller speech can trigger only the monotonic stop; nothing from a call can start recording or write settings.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names and fictional numbers.
+- concern: conservative-automation
+  applies: true
+  note: A null default blocks going live; a stop is honoured and audited; recording never starts mid-call.
+- concern: receptionist-scoping
+  applies: true
+  note: The default is per receptionist; the control takes one session.
+- concern: easy-standalone-setup
+  applies: true
+  note: Consumes the foundation's explicit recording question and adds the plain per-path statement.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone provider API only.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`calls.recording.stop` is an operation on the CLI, API and MCP with write scope and confirmation.'
+- concern: reuse-before-build
+  applies: true
+  note: Audio recording is the carrier's call recording service; Cardea builds the policy, stop path and audit.
+- concern: conversation-safety
+  applies: true
+  note: Implements the stop-only recording control and case 25 (D26, D42).
+parallel_allowed: true
+parallel_rationale: bounded-slice

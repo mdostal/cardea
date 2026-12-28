@@ -1,0 +1,18 @@
+id: s21-voice-first-setup
+epic: cardea-s21-guided-setup-calls
+ticket: PANT-3518
+title: Speak during setup and call the assistant after creation
+status: done
+description: |
+  Make speech the primary way to set up and try an assistant. Keep typing
+  available by choice. Company briefing and per-room voice selection are
+  tracked separately in PANT-3546 and PANT-3526.
+acceptance_criteria:
+  - Talk it through starts the interview and offers microphone access after disclosure.
+  - After approval each assistant has a named call button. Explain missing voice settings.
+  - Show when knowledge is missing using only the paired receptionist's count.
+proof:
+  - apps/operator-ui/test/setup/setup-chat.test.tsx
+  - apps/operator-ui/test/setup/talk-setup.test.tsx
+  - apps/operator-ui/test/screens/talk.test.tsx
+  - apps/receptionist/test/live/browser-session.test.ts

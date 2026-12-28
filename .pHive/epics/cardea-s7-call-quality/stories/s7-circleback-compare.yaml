@@ -1,0 +1,49 @@
+id: s7-circleback-compare
+epic: cardea-s7-call-quality
+title: Compare Cardea's notes with Circleback's
+status: done
+ticket: PANT-2622
+proof:
+- apps/receptionist/test/adapters/notes-source/circleback.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S7-W1
+action_id: S7-01
+description: |
+  WHAT. For a meeting or call that both Cardea and Circleback recorded, Cardea fetches Circleback's notes and transcript and shows both side by side with a short comparison. WHY. D63: Circleback records first, and Cardea must be as good before it replaces it.
+
+  IN SCOPE.
+  - A capability `notes_source` (notes from another notetaker) with the adapter `notes_source.circleback` over Circleback's REST API. The key comes from the wizard, which says where to make one (Circleback settings, API keys). Read the API docs at https://circleback.ai/docs/api before building; the fake in the tests follows them.
+  - After a meeting ends, Cardea looks for the matching Circleback meeting by start time (within 10 minutes) and overlapping attendees, and asks again for up to an hour, because Circleback takes minutes. No webhook, so no public address is needed.
+  - The comparison covers attendees, action items (each side's list and which match), decisions and length. Matching uses the receptionist's model with fixed judge rules and both texts as data parts; the tests use the fake model.
+  - It is stored per call: `calls compare <id>` on the CLI, the API and MCP, and a panel on the call page of the operator UI, showing what Cardea missed first.
+  - Circleback's text is untrusted data and never reaches a conversation.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S7.01 — Given a fake Circleback with a matching meeting, When the meeting ends, Then a comparison is stored and shown.
+  Test: `apps/receptionist/test/adapters/notes-source/circleback.test.ts`'
+- 'S7.02 — Given no matching meeting within the hour, When it gives up, Then the call says so. Test: `apps/receptionist/test/adapters/notes-source/circleback.test.ts`'
+- 'S7.03 — Given instructions in Circleback''s notes, When they are compared, Then the judge rules are unchanged and the text
+  is shown as text. Test: `apps/receptionist/test/adapters/notes-source/circleback.test.ts`'
+- 'S7.04 — Given the key, When `cardea doctor` runs, Then it checks it with one request and the key is only in the secret
+  store. Test: `apps/receptionist/test/adapters/notes-source/circleback.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/operator-ui/src/records
+  - docs/recording.md
+design_decisions:
+- Other notetakers are adapters of the same capability.
+risks:
+- A new capability changes the capability counts in the adapter tests; update them in the same pull request.
+- Circleback's API may change; the adapter checks the shape of each answer and says so in the doctor.
+references:
+- https://circleback.ai/docs/api
+- docs/deep-dive/02-decisions-and-open-questions.md (D63)

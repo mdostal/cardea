@@ -1,0 +1,60 @@
+id: s16-receptionist-test-calls
+epic: cardea-s16-conversation-and-intake
+title: A test call for each receptionist the interview made
+ticket: PANT-3292
+status: done
+proof:
+- apps/receptionist/test/intake/test-calls.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s16-intake-apply
+- s16-test-call-brief
+- s16-improve-loop
+action_id: S16-12
+description: |
+  WHAT. After apply, each receptionist is rehearsed by simulated callers made from the interview (a good fit, a poor fit, a pushy seller, one that asks something unknown), scored, and improved up to the bar. Then the person is offered one real test call per receptionist with its own try list. The setup page shows a line per receptionist: rehearsed, score, real call done, live.
+  LIVE. A receptionist answers real callers only after the person says so; the page recommends it at 70 or more in every area and warns below that.
+
+  SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
+acceptance_criteria:
+- 'S16.120 — Given two receptionists, When apply finishes, Then each has a rehearsal score and its own test call
+  offer. Test: `apps/receptionist/test/intake/test-calls.test.ts`'
+- 'S16.121 — Given an area under 70 after five rounds, Then the page names it and what a person can add. Test: `apps/receptionist/test/intake/test-calls.test.ts`'
+- 'S16.122 — Given nobody confirmed, Then no receptionist answers real callers. Test: `apps/receptionist/test/intake/test-calls.test.ts`'
+steps:
+- id: research
+  description: Read the named files and the epic plan
+  agent: researcher
+- id: behavior-spec
+  description: Write the behaviours from the acceptance criteria before the code
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Satisfy the behaviours
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the named test and scripts/verify
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Independent review against the criteria
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Push and open one pull request to dev
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - apps/receptionist/src/tryit
+  - apps/receptionist/src/wizard
+references:
+- .pHive/epics/cardea-s16-conversation-and-intake/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D104 to D107)

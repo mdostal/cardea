@@ -1,0 +1,185 @@
+export type MemoryVisibility = 'public' | 'private';
+
+export type MemoryScopeKind = 'receptionist' | 'install';
+
+export type MemoryProvenance = 'operator' | 'transcript' | 'summary' | 'external';
+
+export interface MemoryFeatures {
+  readonly graph: boolean;
+  readonly search: boolean;
+  readonly erase: boolean;
+  readonly export: boolean;
+  readonly conversations?: boolean;
+  readonly installScope?: boolean;
+}
+
+export type MemoryWriter = 'operator' | 'import' | 'system';
+
+export type KnowledgeKeyKind = 'email' | 'phone' | 'domain' | 'name';
+
+export interface KnowledgeKey {
+  readonly kind: KnowledgeKeyKind;
+  readonly value: string;
+}
+
+export type KnowledgePropValue = string | number | boolean | null;
+
+export interface KnowledgeNode {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly body?: string;
+  readonly props: Readonly<Record<string, KnowledgePropValue>>;
+  readonly visibility: MemoryVisibility;
+  readonly provenance: MemoryProvenance;
+  readonly contactId?: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface KnowledgeNodeInput {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly body?: string;
+  readonly props?: Readonly<Record<string, KnowledgePropValue>>;
+  readonly visibility?: MemoryVisibility;
+  readonly contactId?: string;
+}
+
+export interface KnowledgeEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly rel: string;
+  readonly valid_from?: string;
+  readonly valid_to?: string;
+  readonly visibility: MemoryVisibility;
+  readonly provenance: MemoryProvenance;
+}
+
+export interface SearchHit {
+  readonly node: KnowledgeNode;
+  readonly score: number;
+  readonly snippet?: string;
+}
+
+export interface KnowledgeGraph {
+  upsertNode(node: KnowledgeNodeInput): Promise<KnowledgeNode>;
+  getNode(id: string): Promise<KnowledgeNode | undefined>;
+  removeNode(id: string): Promise<boolean>;
+  listNodes(opts?: { kind?: string; limit?: number; after?: string }): Promise<readonly KnowledgeNode[]>;
+  setKeys(id: string, keys: readonly KnowledgeKey[]): Promise<void>;
+  lookup(kind: KnowledgeKeyKind, value: string): Promise<readonly KnowledgeNode[]>;
+  link(edge: KnowledgeEdge): Promise<void>;
+  unlink(from: string, to: string, rel: string): Promise<boolean>;
+  neighbours(id: string, opts?: { rel?: string; depth?: 1 | 2 | 3; at?: string }): Promise<readonly KnowledgeNode[]>;
+  search(query: string, opts?: { kinds?: readonly string[]; limit?: number }): Promise<readonly SearchHit[]>;
+}
+
+export interface ForgetReport {
+  readonly contactId: string;
+  readonly nodesRemoved: number;
+  readonly keysRemoved: number;
+  readonly edgesRemoved: number;
+  readonly recordsRemoved: number;
+  readonly conversationsRemoved?: number;
+}
+
+export interface ConversationTurnInput {
+  readonly role: 'party' | 'assistant';
+  readonly text: string;
+}
+
+export interface ConversationRecordInput {
+  readonly conversationId: string;
+  readonly startedAt: string;
+  readonly channel: string;
+  readonly turns: readonly ConversationTurnInput[];
+  readonly sourceReceptionistId?: string;
+}
+
+export interface RecallOptions {
+  readonly limit?: number;
+  readonly excludeConversation?: string;
+  readonly sourceReceptionistId?: string;
+}
+
+export interface RecallPassage {
+  readonly conversationId: string;
+  readonly day: string;
+  readonly text: string;
+}
+
+export type ExportRecord =
+  | { readonly type: 'node'; readonly node: KnowledgeNode }
+  | { readonly type: 'key'; readonly nodeId: string; readonly kind: KnowledgeKeyKind; readonly value: string }
+  | { readonly type: 'edge'; readonly edge: KnowledgeEdge };
+
+export interface MemoryPutOptions {
+  visibility?: MemoryVisibility;
+  contact?: ContactRef;
+  provenance?: MemoryProvenance;
+  scope?: MemoryScopeKind;
+  sourceReceptionistId?: string;
+}
+
+export interface MemoryGetOptions {
+  contact?: ContactRef;
+  scope?: MemoryScopeKind;
+  sourceReceptionistId?: string;
+}
+
+export interface MemoryEntry {
+  readonly value: unknown;
+  readonly visibility: MemoryVisibility;
+  readonly provenance: MemoryProvenance;
+  readonly sourceReceptionistId?: string;
+}
+
+export interface MemoryCapability {
+  put(key: string, value: unknown, opts?: MemoryPutOptions): Promise<void>;
+  get(key: string, opts?: MemoryGetOptions): Promise<unknown | undefined>;
+  entry(key: string, opts?: MemoryGetOptions): Promise<MemoryEntry | undefined>;
+  public(): PublicKnowledgeReader;
+  features(): MemoryFeatures;
+  graph?(writer: MemoryWriter): KnowledgeGraph;
+  putForContact?(contactId: string, key: string, value: string): Promise<void>;
+  forget?(contactId: string): Promise<ForgetReport>;
+  export?(): AsyncIterable<ExportRecord>;
+  putConversation?(contact: ContactRef, input: ConversationRecordInput): Promise<void>;
+  recall?(contact: ContactRef, query: string, opts?: RecallOptions): Promise<readonly RecallPassage[]>;
+  removeConversation?(conversationId: string): Promise<boolean>;
+}
+
+export class MemoryRefusedError extends Error {
+  readonly reason: 'assurance' | 'public_contact';
+  constructor(reason: 'assurance' | 'public_contact') {
+    super(
+      reason === 'assurance'
+        ? 'memory refused the write: a private record about a contact needs carrier-attested assurance'
+        : 'memory refused the write: a public record cannot be about a contact',
+    );
+    this.name = 'MemoryRefusedError';
+    this.reason = reason;
+  }
+}
+
+export function writerProvenance(writer: MemoryWriter): MemoryProvenance;
+
+export function mayHoldPrivate(contact: ContactRef | undefined): boolean;
+
+export function readVisibility(stored: unknown): MemoryVisibility;
+
+export function readProvenance(stored: unknown): MemoryProvenance;
+
+export function checkPut(
+  key: string,
+  value: unknown,
+  opts: MemoryPutOptions = {},
+): { json: string; contactId: string | undefined; visibility: MemoryVisibility; provenance: MemoryProvenance };
+
+export function checkKey(key: string): void;
+
+export function contactIdOf(contact: ContactRef | undefined): string | undefined;
+
+export const MEMORY_KEY_MAX_CHARS = 256;

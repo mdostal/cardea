@@ -1,0 +1,84 @@
+id: s29-meetings-page
+epic: cardea-s29-screeners-live
+title: "Meetings: what was decided and who does what, on one page"
+status: done
+ticket: PANT-3659
+proof:
+- apps/operator-ui/test/meeting-page.test.tsx
+- apps/operator-ui/test/screens/Meetings.test.tsx
+- apps/operator-ui/test/app/phone-nav.test.tsx
+complexity: medium
+methodology: bdd
+depends_on: ["s29-meeting-notes"]
+description: |
+  A Meetings entry in the side menu: past and coming meetings, and for each the summary, decisions, action items with ticks, topics, transcript, and Copy. Today a past meeting shows none of this.
+acceptance_criteria:
+- "Given the side menu, then Meetings is an entry of its own, with coming and past meetings."
+- "Given a past meeting, then its page shows summary, decisions, action items, topics and transcript, in that order."
+- "Given an item, when it is ticked, then it stays ticked after a reload and on another device."
+- "Given Copy, then the clipboard has the notes as plain text without links to this install."
+- "Given a phone screen, a keyboard only and a screen reader, then every part can be reached."
+- "Given words from the meeting, then they are shown as text, never as HTML."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: ui-design
+  description: "Delegate to /design for the screens (external call)"
+  agent: ui-designer
+  depends_on: [research]
+  delegates_to: design
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [ui-design]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/operator-ui/src/app/routes.tsx
+    purpose: "the side menu"
+  - path: apps/operator-ui/src/records/Notes.tsx
+    purpose: "how notes are shown for a call"
+  - path: apps/operator-ui/src/screens/Meetings.tsx
+    purpose: "the list as it is"
+files_to_modify:
+- file: apps/operator-ui/src/app/routes.tsx
+  change: "the side menu"
+- file: apps/operator-ui/src/records/Notes.tsx
+  change: "how notes are shown for a call"
+- file: apps/operator-ui/src/screens/Meetings.tsx
+  change: "the list as it is"
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-meetings-page with."
+risks:
+- severity: low
+  description: "One more entry in the menu."
+  mitigation: "It replaces the tab under Conversations."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

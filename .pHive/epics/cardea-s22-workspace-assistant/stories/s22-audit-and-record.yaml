@@ -1,0 +1,41 @@
+id: s22-audit-and-record
+epic: cardea-s22-workspace-assistant
+title: 'An audit row per call, live events, the call record and budgets'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s22-ask-while-talking
+wave: S22-W3
+action_id: S22-07
+description: |
+  WHAT. Every workspace call writes one audit row and one live event, and the call record keeps request and answer as untrusted.
+  WHY. The ticket asks for an audit row per call; the operator must see what was asked and done.
+
+  IN SCOPE.
+  - Audit: conversation, tool, kind, outcome (answered, refused:<why>, timeout, failed, cancelled), duration, answer size; no arguments, answer text or credential.
+  - Live events `workspace.requested`, `workspace.answered`, `workspace.refused`, ids and enums only; text in the call record under `untrusted`.
+  - Budget hits are audited and shown on the live view.
+
+  AFTER GRILL ROUND 2. The workspace credential is on the output guard's secret list (workspace is a registered capability); server error text reaches neither notices nor audit, failures use fixed wording; live answers only to read_sensitive subscribers (R2-14).
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.60: Given a talk with look-ups, an action and a refusal, Then there is one audit row per call with no argument or answer text and no credential. Test: `apps/receptionist/test/workspace/audit.test.ts`'
+- 'S22.61: Given a reply that would contain the workspace credential, Then the output guard blocks it. Test: `apps/receptionist/test/workspace/audit.test.ts`'
+- 'S22.62: Given a server error carrying text, Then the audit row and the notice use fixed wording, and a read subscriber sees no answer text. Test: `apps/receptionist/test/workspace/audit.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/src/events/types.ts
+risks:
+- 'none beyond the shared ones'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)

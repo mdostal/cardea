@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Builds the website (s31-site): the page from site/ and the browser demo under demo/, in one folder that a
+# person copies to the gh-pages branch at launch (docs/launch.md). Prints the folder it wrote.
+#
+#   scripts/site-build [--out dist-site] [--demo apps/operator-ui/dist-demo]
+#     [--face apps/operator-ui/dist-site-face] [--version 0.1.0]
+#
+# Without --version the Mac button opens the newest release's page; with it, the named release's app.
+# The demo and the face must be built first: npm run build.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Node 24.15 or newer reads the price facts straight from TypeScript; take it from CARDEA_NODE_BIN or
+# $HOME/.local/node24/bin when the default Node is older, as scripts/verify does.
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=15)?0:1)'
+}
+if ! node_ok; then
+  for dir in "${CARDEA_NODE_BIN:-}" "$HOME/.local/node24/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/node" ]; then
+      PATH="$dir:$PATH"
+      break
+    fi
+  done
+fi
+if ! node_ok; then
+  echo "site-build: Node >= 24.15 is required; found $(node -v 2>/dev/null || echo none)." >&2
+  exit 1
+fi
+
+exec node "$here/site-build.mjs" "$@"

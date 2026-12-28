@@ -1,0 +1,105 @@
+export interface MeetingUtterance {
+  speechEnd?: number;
+  text: string;
+  speaker?: string;
+  kind?: 'speech' | 'chat';
+}
+
+export interface MeetingRoomAllowChange {
+  kind: 'allowed' | 'stopped';
+  by: 'chat' | 'voice' | 'left';
+  notAllowed: number;
+  name: string;
+}
+
+export interface MeetingHearingSample {
+  captionsOn: boolean;
+  othersSpeaking: boolean;
+  othersCaptioned?: boolean;
+}
+
+export interface JoinRequest {
+  onKnocks?: (door: {
+    read(): Promise<string[] | null>;
+    act(name: string, deny: boolean): Promise<boolean>;
+  }) => Promise<void>;
+  meetingId: string;
+  target: MeetingJoinTarget;
+  signal: AbortSignal;
+  onWaiting: () => void;
+}
+
+export interface MeetingRecorder {
+  start(meetingId: string): Promise<{ recordingId: string }>;
+  stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+export interface MeetingPcm {
+  listen(
+    stream: StreamingStt,
+    caption: (line: MeetingUtterance) => void,
+    interrupt: () => void,
+    report: (metric: MeetingAudioMetric) => void,
+  ): void;
+  play(bytes: Buffer): Promise<void>;
+  synthesize(text: string, signal: AbortSignal): Promise<Uint8Array>;
+  stop(): void;
+}
+
+export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
+
+export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached: 'no' };
+
+export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
+
+removePerson: fn<(name: string) => Promise<void>>().optional(),
+
+removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
+
+endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
+
+canEndForAll: fn<() => Promise<boolean>>().optional(),
+
+onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
+
+onPeople: fn<(cb: (others: number) => void) => void>().optional(),
+
+close: fn<() => Promise<void>>(),
+
+pauseRoomSound: fn<(paused: boolean) => void>().optional(),
+
+guests: fn<() => number | undefined>().optional(),
+
+onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+
+pcm: fn<() => MeetingPcm>().optional(),
+
+listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
+
+speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
+
+interrupt: fn<() => void>(),
+
+onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
+
+sendChat: fn<(text: string) => Promise<void>>().optional(),
+
+onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+
+onRoomAllow: fn<(cb: (change: MeetingRoomAllowChange) => void) => void>().optional(),
+
+welcomeMedia: fn<() => TextMeetingMedia>().optional(),
+
+attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
+
+speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+
+forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
+
+canJoin: fn<(target: MeetingJoinTarget) => boolean>(),
+
+join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
+
+leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),

@@ -1,0 +1,207 @@
+// B3.12 and B3.20 (f3-dockerfile): a text lint of the Dockerfile, .dockerignore and the README's
+// container section. It parses the files line by line and needs no container engine and no network;
+// the engine-dependent proof (B3.13) is scripts/container-check in the next story.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const repoRoot = new URL('../../../../', import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, repoRoot), 'utf8');
+
+interface Instruction {
+  keyword: string;
+  args: string;
+}
+
+/** Dockerfile instructions with comments dropped and `\` continuation lines joined. */
+function parse(text: string): Instruction[] {
+  const logical: string[] = [];
+  let current = '';
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('#')) continue;
+    if (line.endsWith('\\')) {
+      current += `${line.slice(0, -1).trimEnd()} `;
+      continue;
+    }
+    current += line;
+    if (current.trim() !== '') logical.push(current.trim());
+    current = '';
+  }
+  return logical.map((line) => {
+    const match = /^(\S+)\s*(.*)$/.exec(line) as RegExpExecArray;
+    return { keyword: (match[1] ?? '').toUpperCase(), args: match[2] ?? '' };
+  });
+}
+
+/** The instructions of each stage, split at every FROM (the FROM itself opens the stage). */
+function stages(instructions: Instruction[]): Instruction[][] {
+  const out: Instruction[][] = [];
+  for (const instruction of instructions) {
+    if (instruction.keyword === 'FROM') out.push([]);
+    out.at(-1)?.push(instruction);
+  }
+  return out;
+}
+
+/** `.dockerignore` patterns, comments and blank lines dropped. */
+function ignorePatterns(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'));
+}
+
+const SECRET_NAME = /token|secret|key|pass|credential/i;
+const SECRET_PATH = /(^|\/)(\.env[^/]*|secrets\.env|[^/]*\.db[^/]*|\.npmrc|[^/]*\.pem|\.git|\.pHive)$/;
+
+/** Names declared by ARG and ENV (`ENV A=1 B=2`, the legacy `ENV A 1`, `ARG A`, `ARG A=1`). */
+function declaredNames(instructions: Instruction[]): string[] {
+  return instructions.flatMap(({ keyword, args }) => {
+    if (keyword === 'ARG') return [args.split('=')[0] ?? ''];
+    if (keyword !== 'ENV') return [];
+    if (!/^\S+=/.test(args)) return [args.split(/\s+/)[0] ?? ''];
+    return [...args.matchAll(/(?:^|\s)([A-Za-z_][A-Za-z0-9_]*)=/g)].map((m) => m[1] ?? '');
+  });
+}
+
+/** Source paths of COPY and ADD, flags dropped, both the shell and the JSON form. */
+function copySources(instructions: Instruction[]): string[] {
+  return instructions
+    .filter(({ keyword }) => keyword === 'COPY' || keyword === 'ADD')
+    .flatMap(({ args }) => {
+      const rest = args.replace(/^(--\S+\s+)*/, '');
+      const words = rest.startsWith('[') ? (JSON.parse(rest) as string[]) : rest.split(/\s+/);
+      return words.slice(0, -1);
+    });
+}
+
+/** Port mappings given to `-p` or `--publish` anywhere in a text. */
+function publishedPorts(text: string): string[] {
+  return [...text.matchAll(/(?:^|[\s`])(?:-p|--publish)(?:\s+|=)([\w.:[\]]*\d+:\d+)/g)].map((m) => m[1] ?? '');
+}
+
+const dockerfile = parse(read('Dockerfile'));
+const dockerignore = ignorePatterns(read('.dockerignore'));
+const readme = read('README.md');
+const byStage = stages(dockerfile);
+const runtime = byStage.at(-1) ?? [];
+const npmCi = dockerfile.filter(({ keyword, args }) => keyword === 'RUN' && /\bnpm ci\b/.test(args));
+const runtimeNpmCi = runtime.filter(({ keyword, args }) => keyword === 'RUN' && /\bnpm ci\b/.test(args));
+const of = (stage: Instruction[], keyword: string) => stage.filter((i) => i.keyword === keyword);
+
+describe('Dockerfile lint (B3.12)', () => {
+  it('pins every base image by digest', () => {
+    const aliases = new Set(of(dockerfile, 'FROM').map(({ args }) => /\sAS\s+(\S+)/i.exec(args)?.[1] ?? ''));
+    const bases = of(dockerfile, 'FROM')
+      .map(({ args }) => args.split(/\s+/).find((word) => !word.startsWith('--')) ?? '')
+      .filter((image) => !aliases.has(image));
+    expect(bases.length).toBeGreaterThan(0);
+    for (const image of bases) expect(image).toMatch(/^node:24-slim@sha256:[0-9a-f]{64}$/);
+  });
+
+  it('is multi-stage', () => {
+    expect(of(dockerfile, 'FROM').length).toBeGreaterThan(1);
+  });
+
+  it('runs every npm ci with --ignore-scripts, in the build and the runtime stage', () => {
+    expect(npmCi.length).toBeGreaterThanOrEqual(2);
+    for (const { args } of npmCi) expect(args).toContain('--ignore-scripts');
+    expect(byStage[0]?.some(({ keyword, args }) => keyword === 'RUN' && /\bnpm run build\b/.test(args))).toBe(true);
+  });
+
+  it('runs npm ci --omit=dev in the runtime stage', () => {
+    expect(runtimeNpmCi).toHaveLength(1);
+    expect(runtimeNpmCi[0]?.args).toMatch(/--omit=dev\b/);
+    expect(runtimeNpmCi[0]?.args).toContain('--ignore-scripts');
+  });
+
+  it('runs as a numeric user that is not root', () => {
+    const users = of(runtime, 'USER');
+    expect(users.length).toBeGreaterThan(0);
+    const user = users.at(-1)?.args ?? '';
+    expect(user).toMatch(/^\d+(:\d+)?$/);
+    for (const id of user.split(':')) expect(Number(id)).not.toBe(0);
+  });
+
+  it('has a HEALTHCHECK that uses node and fetch', () => {
+    const checks = of(runtime, 'HEALTHCHECK');
+    expect(checks).toHaveLength(1);
+    expect(checks[0]?.args).toMatch(/\bnode\b/);
+    expect(checks[0]?.args).toMatch(/\bfetch\(/);
+    expect(checks[0]?.args).not.toMatch(/\b(curl|wget)\b/);
+  });
+
+  it('dockerignore lists .env*, .git and .pHive', () => {
+    expect(dockerignore).toEqual(expect.arrayContaining(['.env*', '.git', '.pHive']));
+  });
+
+  it('runs cardea start from a /data home, listening on every address inside, with no EXPOSE', () => {
+    const env = of(runtime, 'ENV')
+      .map(({ args }) => args)
+      .join(' ');
+    expect(env).toMatch(/\bCARDEA_HOME=\/data\b/);
+    expect(env).toMatch(/\bCARDEA_HOST=0\.0\.0\.0\b/);
+    expect(env).toMatch(/\bCARDEA_IN_CONTAINER=1\b/);
+    expect(env).toMatch(/\bTMPDIR=\/tmp\b/);
+    expect(env).toMatch(/\bPATH=\/app\/node_modules\/\.bin:/);
+    expect(of(runtime, 'VOLUME').map(({ args }) => args)).toEqual([expect.stringMatching(/\/data\b/)]);
+    expect(of(runtime, 'ENTRYPOINT').map(({ args }) => args)).toEqual(['["cardea"]']);
+    expect(of(runtime, 'CMD').map(({ args }) => args)).toEqual(['["start"]']);
+    expect(of(dockerfile, 'EXPOSE')).toEqual([]);
+  });
+});
+
+describe('Dockerfile secrets and publishing (B3.20)', () => {
+  it('dockerignore lists secret files', () => {
+    expect(dockerignore).toEqual(expect.arrayContaining(['secrets.env', '*.db*', '.npmrc', '*.pem']));
+    expect(dockerignore).toEqual(expect.arrayContaining(['node_modules', '**/dist', '.github']));
+  });
+
+  it('no secret-shaped ARG or ENV', () => {
+    const names = declaredNames(dockerfile);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => SECRET_NAME.test(name))).toEqual([]);
+  });
+
+  it('no COPY of a secret', () => {
+    const sources = copySources(dockerfile);
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((source) => SECRET_PATH.test(source.replace(/\/+$/, '')))).toEqual([]);
+    // Copying the whole context would make the image depend on .dockerignore alone.
+    expect(sources.filter((source) => source === '.' || source === './')).toEqual([]);
+  });
+
+  it('README publishes only to loopback', () => {
+    const ports = publishedPorts(readme);
+    expect(ports.length).toBeGreaterThan(0);
+    for (const port of ports) expect(port).toBe('127.0.0.1:8752:8752');
+    expect(readme).toContain('-p 127.0.0.1:8752:8752');
+  });
+
+  it('the rules catch a planted violation', () => {
+    const bad = parse(
+      [
+        'FROM node:24-slim AS build',
+        'ARG NPM_TOKEN',
+        'ENV API_KEY=x OTHER=1',
+        'ENV DB_PASSWORD hunter2',
+        'COPY .env secrets.env ./',
+        'COPY --chown=1:1 ["certs/server.pem", "/app/"]',
+        'RUN npm ci \\',
+        '  && npm run build',
+      ].join('\n'),
+    );
+    expect(declaredNames(bad)).toEqual(['NPM_TOKEN', 'API_KEY', 'OTHER', 'DB_PASSWORD']);
+    expect(declaredNames(bad).filter((name) => SECRET_NAME.test(name))).toHaveLength(3);
+    expect(copySources(bad).filter((source) => SECRET_PATH.test(source))).toEqual([
+      '.env',
+      'secrets.env',
+      'certs/server.pem',
+    ]);
+    expect(bad.at(-1)).toEqual({ keyword: 'RUN', args: 'npm ci && npm run build' });
+    expect(publishedPorts('docker run -p 8752:8752 x\ndocker run --publish=0.0.0.0:1:1 x\nmkdir -p a/b')).toEqual([
+      '8752:8752',
+      '0.0.0.0:1:1',
+    ]);
+  });
+});

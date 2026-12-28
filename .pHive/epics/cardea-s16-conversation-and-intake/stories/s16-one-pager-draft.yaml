@@ -1,0 +1,25 @@
+id: s16-one-pager-draft
+epic: cardea-s16-conversation-and-intake
+title: "Asking a partner for a one-pager holds a draft email that leaves only when the operator approves it"
+status: done
+ticket: PANT-3326
+proof:
+- apps/receptionist/test/dispatch/one-pager.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+description: |
+  Part 2b of PANT-3315 (partner conversations). `dispatch.one_pager` (CLI `cardea dispatch one-pager <slug> <to>`,
+  the API and MCP) is a one-person dispatch from the source `partner_intake` on the receptionist's email connection.
+  It reuses the dispatch engine and the held replies of D61, so there is no new held-draft kind: the draft leaves
+  only through `replies approve` or a send from Gmail. The subject and wording are a fixed default or the operator's
+  own with `{name}` filled in; no model writes the text. The usual refusals apply: observe only, a person left to
+  another tool, a draft already waiting, an address that is not email, a connection the receptionist does not have.
+  Fetching what the partner attaches in reply needs an operator decision first and is not part of this story.
+acceptance_criteria:
+- "Given a partner's email address, When the operator asks for a one-pager, Then one draft in the default wording is held and nothing is sent. Test: `apps/receptionist/test/dispatch/one-pager.test.ts`"
+- "Given the operator's own subject and wording, Then the draft uses them with the name filled in. Test: `apps/receptionist/test/dispatch/one-pager.test.ts`"
+- "Given a draft already waiting for that person, or a person left to another tool, Then the ask is skipped and nothing new is held. Test: `apps/receptionist/test/dispatch/one-pager.test.ts`"
+- "Given an address that is not email or a connection the receptionist does not have, Then the ask is refused. Test: `apps/receptionist/test/dispatch/one-pager.test.ts`"
+- "Given the op on CLI, API and MCP, Then it holds only a draft, so it needs no terminal approval and is audited by the way it came in. Test: `apps/receptionist/test/control/confirm.test.ts`, `apps/receptionist/test/control/audit-via.test.ts`"
+references:
+- docs/dispatch.md (Asking a partner for a one-pager)

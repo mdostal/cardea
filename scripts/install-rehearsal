@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Clean-machine install rehearsal (S11.01, PANT-2697):
+# Clones HEAD into a clean environment (a fresh container user with only Node 24 and git when a
+# container engine is available, or an isolated local user home under TMPDIR otherwise), runs the
+# exact commands from the README "Install from a clone" block, checks that `cardea --version`,
+# `cardea setup --answers answers.example.yaml`, `cardea doctor`, and a console conversation work,
+# and prints seconds per step.
+#
+# Keep the commands between BEGIN-INSTALL-COMMANDS and END-INSTALL-COMMANDS identical to the
+# fenced `sh` block under `## Install from a clone` in README.md; `scripts/docs-check.mjs`
+# enforces that they match.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+say() {
+  printf 'install-rehearsal: %s\n' "$*"
+}
+
+fail() {
+  printf 'install-rehearsal: FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+# Resolve Node 24.15+ (same rule as scripts/verify).
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=15)?0:1)'
+}
+if ! node_ok; then
+  for dir in "${CARDEA_NODE_BIN:-}" "$HOME/.local/node24/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/node" ]; then
+      PATH="$dir:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+
+tmp_parent="${TMPDIR:-/tmp}"
+tmp_parent="$(cd "$tmp_parent" 2>/dev/null && pwd -P)" || fail "TMPDIR ${TMPDIR:-} is not a directory"
+case "$tmp_parent/" in
+"$repo"/*) fail "TMPDIR $tmp_parent is inside the repository $repo; point TMPDIR at a scratch directory outside it" ;;
+esac
+
+work="$(mktemp -d "$tmp_parent/cardea-install-rehearsal.XXXXXX")"
+cleanup() {
+  status=$?
+  trap - EXIT INT TERM
+  chmod -R u+rwX "$work" 2>/dev/null || true
+  rm -rf "$work"
+  if [ "$status" -ne 0 ]; then
+    say "failed (exit $status); removed $work" >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# ---- the exact README "Install from a clone" commands (checked by scripts/docs-check.mjs) --
+read -r -d '' INSTALL_COMMANDS <<'REHEARSAL_EOF' || true
+# BEGIN-INSTALL-COMMANDS
+npm ci --ignore-scripts && npm run build
+cardea() { npm run -s cardea -- "$@"; }
+cardea --version
+cardea setup --answers answers.example.yaml
+cardea doctor
+cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml
+# END-INSTALL-COMMANDS
+REHEARSAL_EOF
+
+run_timed_script() {
+  local runner_script="$work/run-steps.sh"
+  cat >"$runner_script" <<'SCRIPT_HEAD'
+#!/usr/bin/env bash
+set -euo pipefail
+
+total_start="$(date +%s)"
+step_num=0
+
+run_step() {
+  local cmd="$1"
+  step_num=$((step_num + 1))
+  local t0 t1 elapsed
+  t0="$(date +%s)"
+  printf '\n-- step %d: %s\n' "$step_num" "$cmd"
+  eval "$cmd"
+  t1="$(date +%s)"
+  elapsed=$((t1 - t0))
+  printf 'install-rehearsal: step %d (%s): %ss\n' "$step_num" "$cmd" "$elapsed"
+}
+SCRIPT_HEAD
+
+  while IFS= read -r line; do
+    case "$line" in
+      "" | "# BEGIN-INSTALL-COMMANDS" | "# END-INSTALL-COMMANDS") continue ;;
+    esac
+    if [[ "$line" == "cardea() "* ]]; then
+      printf '%s\n' "$line" >>"$runner_script"
+    else
+      printf 'run_step %q\n' "$line" >>"$runner_script"
+    fi
+  done <<<"$INSTALL_COMMANDS"
+
+  cat >>"$runner_script" <<'SCRIPT_TAIL'
+total_end="$(date +%s)"
+printf '\nINSTALL REHEARSAL OK total=%ss\n' "$((total_end - total_start))"
+SCRIPT_TAIL
+  chmod 0755 "$runner_script"
+}
+
+run_timed_script
+
+# ---- engine selection (container when available, clean local user fallback otherwise) ---------
+engine_answers() {
+  command -v "$1" >/dev/null 2>&1 && "$1" info >/dev/null 2>&1
+}
+
+engine=""
+if [ "${CARDEA_REHEARSAL_MODE:-auto}" != "local" ]; then
+  if [ -n "${CARDEA_CONTAINER_ENGINE:-}" ] && [ "$CARDEA_CONTAINER_ENGINE" != "none" ]; then
+    if engine_answers "$CARDEA_CONTAINER_ENGINE"; then
+      engine="$CARDEA_CONTAINER_ENGINE"
+    fi
+  else
+    for candidate in docker podman; do
+      if engine_answers "$candidate"; then
+        engine="$candidate"
+        break
+      fi
+    done
+  fi
+fi
+
+t_clone_0="$(date +%s)"
+commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo HEAD)"
+git clone --quiet --no-hardlinks "$repo" "$work/cardea"
+git -C "$work/cardea" checkout --quiet --detach "$commit"
+t_clone_1="$(date +%s)"
+say "clone HEAD (${commit:0:12}): $((t_clone_1 - t_clone_0))s"
+
+if [ -n "$engine" ]; then
+  say "mode: container ($engine, node:24-slim, clean non-root user)"
+  "$engine" run --rm \
+    -v "$work/cardea:/workspace/cardea" \
+    -v "$work/run-steps.sh:/workspace/run-steps.sh:ro" \
+    -w /workspace/cardea \
+    node:24-slim \
+    bash -c '
+      set -euo pipefail
+      apt-get update -qq >/dev/null && apt-get install -y -qq git >/dev/null
+      useradd -m -u 10001 newcomer
+      chown -R 10001:10001 /workspace/cardea
+      su - newcomer -c "cd /workspace/cardea && bash /workspace/run-steps.sh"
+    '
+else
+  if ! node_ok; then
+    fail "Node >= 24.15 is required; found $(node -v 2>/dev/null || echo none). Set CARDEA_NODE_BIN to a directory holding Node 24.15+."
+  fi
+  node_dir="$(dirname "$(command -v node)")"
+  git_dir="$(dirname "$(command -v git)")"
+  clean_path="$node_dir:$git_dir:/usr/bin:/bin"
+  mkdir -p "$work/clean-home/.local/share"
+  say "mode: clean local user (no container engine; isolated HOME, XDG_DATA_HOME, minimal PATH)"
+  (
+    cd "$work/cardea"
+    env -i \
+      HOME="$work/clean-home" \
+      XDG_DATA_HOME="$work/clean-home/.local/share" \
+      PATH="$clean_path" \
+      TERM="${TERM:-xterm}" \
+      bash "$work/run-steps.sh"
+  )
+fi

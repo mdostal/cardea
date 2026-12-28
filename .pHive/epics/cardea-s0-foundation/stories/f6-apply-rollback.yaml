@@ -1,0 +1,216 @@
+id: f6-apply-rollback
+epic: cardea-s0-foundation
+title: Apply the wizard transactionally with secret rollback, the simplest path, doctor secret check and
+  init wiring
+status: done
+ticket: PANT-2235
+proof:
+- apps/receptionist/test/core/doctor.test.ts
+- apps/receptionist/test/wizard/apply.test.ts
+- apps/receptionist/test/wizard/rollback.test.ts
+- apps/receptionist/test/wizard/simplest-path.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- f6-wizard-plan-runner
+wave: W8
+action_id: F6-03
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add the wizard framework: setup\
+  \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
+  \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
+  \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
+  \ settings wizard reconfigures one capability; a test proves that three adapters of a reserved capability\
+  \ become setup-able by adding adapters and nothing else. The step and field types and Answers already\
+  \ live in the engine (created in F4). Conventions: `cardea` means `npm run cardea --`; engine paths\
+  \ are under packages/conversation/ and application paths under apps/receptionist/ (proposals until the\
+  \ slice creates them); tests are vitest with no network, CARDEA_TEST=1, TMPDIR and CARDEA_HOME set to\
+  \ a scratch directory outside the repository. Every behaviour is a failing vitest it() first, named\
+  \ to mirror its Given/When/Then, inside a describe named for the requirement, for example describe(\"\
+  R0.16 wizard\", ...). \nThis story builds applyWizard, wires init and receptionist add to the wizard,\
+  \ exposes the non-interactive core as the operation receptionist.add, and makes doctor report a missing\
+  \ required secret. It carries the security:impl-audit for phase F6 (secret fields, answers files, rollback).\
+  \ If it runs long, split into apply and rollback; this story is the only L story in the epic.\n\nSerial\
+  \ note: it touches apps/receptionist/src/core/main.ts (receptionist add is live in a running service)\
+  \ and scripts/smoke, so it is dispatched alone inside the phase.\nIn scope: apps/receptionist/src/wizard/apply.ts;\
+  \ apps/receptionist/src/core/init.ts; apps/receptionist/src/cli/commands/{init,receptionist}.ts (flags\
+  \ map to answers; --answers <file>; --yes; the interactive front end is the CLI wrapper only; the operation\
+  \ receptionist.add takes the answers document); apps/receptionist/src/core/doctor.ts (required-secret\
+  \ check); scripts/smoke (README commands use the scripted wizard); tests apps/receptionist/test/wizard/{apply,rollback,simplest-path}.test.ts\
+  \ and apps/receptionist/test/core/doctor.test.ts.\nOut of scope: the answers loader (f6-answers-file);\
+  \ the settings wizard command (f6-settings-wizard-cmd); isolation test and README (f6-readme-readthrough).\n\
+  \nInterfaces (copied from the outline):\n\n// WizardStep, WizardField and Answers are imported from\
+  \ @cardea/conversation (created in F4)\ninterface WizardStep { id: string; title: string; help?: string;\
+  \ fields: WizardField[]; when?(answers: Answers): boolean; check?(answers: Answers): string | undefined\
+  \ }\ninterface WizardField { key: string; kind: \"text\" | \"choice\" | \"boolean\" | \"number\" | \"\
+  secret\"; label: string; help?: string; default?: unknown; schema: ZodTypeAny }\nbuildWizardPlan(registry:\
+  \ Registry, preset: TypePreset, answers: Answers): { next: WizardStep | null; unavailable: string[]\
+  \ }   // pure, JSON-serialisable\napplyWizard(ctx, answers): Promise<ApplyResult>     // one transaction\
+  \ (profile, settings, audit), then secrets; rollback on failure\n\n\nPlan order: identity (slug, brand,\
+  \ blurb), type, one adapter choice per capability the type asks about that has an adapter, the chosen\
+  \ adapters' steps filtered by `when`, review, apply, verify. A capability with no adapter is one line,\
+  \ \"not available in this version\", and skipped. Front ends: interactive, `--answers <file>`, `--yes`.\
+  \ Neither --yes nor an answers file can set may_respond to true.\n\nApply order: one database transaction\
+  \ (profile, settings, audit), then secrets written through secrets.local; any failure rolls back the\
+  \ transaction and deletes only the secrets written by this run, leaving earlier ones. Secret fields\
+  \ go only to secrets.local, never into settings, answers files, logs or audit. A process kill between\
+  \ the database commit and the secret writes leaves no half-made receptionist on re-run: the partial\
+  \ result is rolled back or completed from the answers. The prompt reader accepts an injected muted output\
+  \ stream. init uses create-then-rename and adoption on re-run (F2 rule stays).\n"
+acceptance_criteria:
+- 'B6.3 — Given a secret field answered with a distinctive fake secret, when the wizard applies, then
+  a sentinel scan of the whole home (every file including -wal and -shm), stdout, stderr, the logs and
+  the audit rows finds that value only in the secrets file. Test: test/wizard/apply.test.ts > "sentinel
+  secret appears only in the secrets file".'
+- 'B6.5 — Given a failure injected at apply, and a secret-write failure after the database commit, then
+  nothing remains (no receptionist, no partial secrets) and the message names the step. Tests: test/wizard/rollback.test.ts
+  > "apply failure leaves nothing", "secret-write failure after commit leaves nothing".'
+- 'B6.6 — Given the simplest path (name, brand, blurb, defaults), then a working receptionist exists with
+  the built-in memory only, and doctor then start succeed. Test: test/wizard/simplest-path.test.ts > "three
+  answers give a startable receptionist".'
+- 'B6.16 — Given a process kill injected between the database commit and the secret writes, when init
+  or add is re-run, then no receptionist is left half-made (rolled back or completed from the answers)
+  and doctor never reports a ready receptionist with a missing required secret. Test: test/wizard/rollback.test.ts
+  > "kill between commit and secrets leaves nothing or completes".'
+- 'B6.17 — Given a receptionist whose adapter has a required secret that is missing, then doctor reports
+  fail ("required secret missing", with the fix); given a rollback, then it deletes only the secrets written
+  by this run and leaves earlier ones. Tests: test/core/doctor.test.ts > "required secret missing is a
+  fail"; test/wizard/rollback.test.ts > "rollback deletes only this run''s secrets".'
+- 'B6.18 — Given the prompt reader with an injected muted output stream, when a secret field is answered,
+  then nothing of the value is written to the stream. Test: test/wizard/apply.test.ts > "secret prompt
+  does not echo".'
+- init, receptionist add and the operation receptionist.add all run the same plan and apply; the CLI commands
+  hold no logic beyond mapping flags to answers; the parity test passes.
+- 'Requirements covered: R0.5, R0.16.'
+- 'Security review per the plan audit: secrets reach only secrets.local; the whole-home sentinel scan
+  including -wal and -shm finds the secret only in the secrets file; rollback deletes only this run''s
+  secrets; a kill between commit and secret writes leaves no half-made receptionist; run security:impl-audit
+  on secret fields, answers files and rollback for phase F6 before the PR merges.'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
+metric:
+  applies: false
+  justification: Correctness and safety story whose result is the pass of the rollback and sentinel tests;
+    there is no continuous quantity to move.
+steps:
+- id: s1
+  description: Write the failing tests for B6.3, B6.5, B6.6, B6.16, B6.17 and B6.18, including injected
+    failures and a kill point.
+  agent: tester
+- id: s2
+  description: Implement apply.ts with one transaction then secret writes, and rollback that deletes only
+    this run's secrets.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Wire init, receptionist add and the receptionist.add operation to the plan and apply; add
+    the doctor required-secret check; make add live without restart.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Update scripts/smoke to use the scripted wizard and update README commands accordingly.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Run security:impl-audit on secret fields, answers files and rollback and record the result
+    in the PR.
+  agent: reviewer
+  depends_on:
+  - s4
+- id: s6
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/wizard/apply.ts
+  - apps/receptionist/src/core/init.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/core/doctor.ts
+  - apps/receptionist/src/cli/commands/init.ts
+  - apps/receptionist/src/cli/commands/receptionist.ts
+  - apps/receptionist/test/wizard/apply.test.ts
+  - apps/receptionist/test/wizard/rollback.test.ts
+  - apps/receptionist/test/wizard/simplest-path.test.ts
+  - apps/receptionist/test/core/doctor.test.ts
+  - scripts/smoke
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - '@clack/prompts'
+  - yaml
+  - biome
+design_decisions:
+- decision: Database changes commit first in one transaction, then secrets are written; on any later failure
+    the rollback removes the receptionist and the secrets this run wrote.
+  rationale: The outline names this order; a half-made receptionist is risk 11. D9, D16.
+- decision: Re-run after a kill either rolls back or completes from the answers; doctor never reports
+    ready with a missing required secret.
+  rationale: B6.16 and risk 11.
+- decision: Split into apply and rollback stories if the work runs long.
+  rationale: This is the epic's only L story (Part 10).
+risks:
+- severity: high
+  description: A secret leaks into settings, logs, audit, answers files or a partially created receptionist.
+  mitigation: Secret fields go only to secrets.local; whole-home sentinel scan; rollback with kill points;
+    security:impl-audit after F6.
+- severity: medium
+  description: Half-failed init leaves a receptionist half made.
+  mitigation: Create-then-rename, registry row last, adoption on re-run and injected-crash tests.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F6 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README first-run commands in scripts/smoke match the scripted wizard.
+- concern: trust-boundary
+  applies: true
+  note: Secret answers are data that go only to secrets.local; none reach an LLM, settings, logs or audit.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: A failure at any step rolls back; doctor fails on a missing required secret; may_respond stays
+    false.
+- concern: receptionist-scoping
+  applies: true
+  note: Add is live in a running service and leaves other receptionists untouched.
+- concern: easy-standalone-setup
+  applies: true
+  note: Three answers give a startable receptionist with built-in memory; errors name the step.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Uses secrets.local and local adapters only; secrets never enter LLM context.
+- concern: engine-boundary
+  applies: true
+  note: apply and the plan runner live in the application; step types stay in the engine.
+- concern: operation-parity
+  applies: true
+  note: receptionist.add is an operation taking the answers document; the CLI is a thin wrapper; the audit
+    row records the surface.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

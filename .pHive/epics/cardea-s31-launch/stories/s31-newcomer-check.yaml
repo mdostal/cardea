@@ -1,0 +1,74 @@
+id: s31-newcomer-check
+epic: cardea-s31-launch
+title: Do newcomers get through the install, on the real thing
+status: done
+ticket: PANT-3698
+proof:
+- apps/receptionist/test/research/newcomer-check.test.ts
+- test/scripts/release-gate.test.ts
+- docs/research/persona-sim/newcomer-check/journey.json
+complexity: medium
+methodology: bdd
+depends_on:
+- s31-mac-app
+- s31-site
+description: 'f04: 13 of 15 personas stopped because installing needed a terminal. Judge the new way as it really is, with the warning an unsigned app gets, from the website to the first talk. Fix what stops people. Changes the finding to fixed only on that evidence; `accepted` is the operator''s field and is not touched.'
+acceptance_criteria:
+- Given the 15 personas of f04, when they go from the website to the setup page, then the run, its pictures and where each stopped are stored under docs/research/persona-sim/.
+- Given at most 1 of 15 is stopped, then f04 is set to fixed with the run as proof; otherwise it stays open and the report says what stopped them.
+- Given any version, then the accepted field is unchanged by this story.
+test_plan:
+- npm run release:gate shows f04 as the run found it.
+steps:
+- id: research
+  description: Read the files below and the design; confirm the line numbers still hold
+  agent: researcher
+- id: behavior-spec
+  description: Write the criteria as failing tests
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Make the tests pass, following the design
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the test plan
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Review against the criteria and the trust rules
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Branch, pull request to dev, full local check with scripts/verify
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - path: docs/research/persona-sim/blockers.yaml
+    purpose: The finding
+  - path: docs/research/persona-sim.md
+    purpose: How a run is made
+files_to_modify:
+- file: docs/research/persona-sim/blockers.yaml
+  change: As the criteria need
+cross_cutting:
+- concern: documentation
+  action: The page a person reads for this changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company; no private system named.
+metric:
+  applies: false
+  justification: Proved by its own tests and the recorded walks; Cardea and its website send no usage data home.
+risks:
+- severity: medium
+  description: Simulated people are kinder than real ones.
+  mitigation: The report says it is a simulation.
+references:
+- path: .pHive/epics/cardea-s31-launch/docs/design-discussion.md
+  relevant_excerpt: Section 2 has the approach; section 7 answers the review.

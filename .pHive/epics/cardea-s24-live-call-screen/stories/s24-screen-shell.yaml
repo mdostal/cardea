@@ -1,0 +1,54 @@
+id: s24-screen-shell
+epic: cardea-s24-live-call-screen
+title: 'The screen route, its layout on a second monitor and a phone, and the overview from events that exist'
+status: done
+ticket: PANT-3507
+proof:
+- apps/operator-ui/test/screen/overview.test.tsx
+- apps/operator-ui/test/screen/layout.test.tsx
+- apps/receptionist/test/operations/screen-surfaces.test.ts
+- apps/receptionist/test/http/screen-route.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S24-W1
+action_id: S24-01
+description: |
+  WHAT. A new operator UI route `/screen/<meeting id>` with the four panels of plan section 4, fed by the existing event stream through the live panel's reducer. This story fills the overview from what exists (who is on, purpose, time left), shows the s18 private notes in the Cardea panel, and leaves empty states in the rest.
+  WHY. The operator asked for one screen to keep open during a call; it must be a view on D46 to D48, not a second pipeline.
+
+  IN SCOPE.
+  - The route, behind the signed-in session like every screen; a "Call screen" button on the meeting bar and on the meeting's card that opens it in a new window (`noopener`).
+  - Layout of plan 9.2: three columns at 1280 px and wider, two columns from 768 px, a sticky band and four tabs (Notes, Cardea, Overview, Research) under 768 px, with counts of what is new.
+  - Overview: who is on from `meeting.state` (recorders apart, the assistant marked "AI, listening"); purpose from the brief's private part or the operator's own calendar title or "No purpose given"; time left from the meeting record's scheduled end, then "over by N min", or time since start when no end is known. The timer is a `timer`, never a live region.
+  - `screen.show <slug> <meeting id>`: one read operation returning the overview and the screen's items, `untrusted` fields marked, on the CLI, the API and MCP.
+  - "Private: do not share" on the band; Escape or a tap on the band blanks the panels until pressed again.
+  - One `aria-live="polite"` region per panel.
+
+  OUT OF SCOPE. Every new producer (later stories); a transcript panel (the live panel has one; the screen links to it).
+
+  THE WALL (D58, D108, proposed D120). Every string a screen step writes, and every operator note, is registered with the call's wall (`InsideOutput.register`) before it is published; the outside step refuses input carrying five words in a row of them that nobody said. No screen step has a path to `calls.live.say`, the meeting chat or a guest channel. The operator is the only bridge.
+
+  SHARED RULES. Call text, participant names and page text come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, rendered through `UntrustedText`. Screen events are `operator_only` and published like `companion.note`. Limits are enforced in code, outside the models. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings only create a pending approval over the API and MCP (D41). The engine package gets no meeting or screen code (D22). No prices in Cardea (D8): spend is the internal estimate of `noticeCostCents`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S24.01: Given a meeting with three people and the seat sitting in, When the screen opens, Then who is on lists them through UntrustedText, recorders apart, and a leave shows within 2 seconds of its event. Test: `apps/operator-ui/test/screen/overview.test.tsx`'
+- 'S24.02: Given a meeting with a scheduled end, Then time left counts down and shows "over by" after the end; Given none, Then the time since start shows. Test: `apps/operator-ui/test/screen/overview.test.tsx`'
+- 'S24.03: Given a participant named "<img src=x onerror=alert(1)>", Then it renders as text. Test: `apps/operator-ui/test/screen/overview.test.tsx`'
+- 'S24.04: Given widths 1920, 1024 and 390, Then the layout is three columns, two columns, and band plus tabs respectively. Test: `apps/operator-ui/test/screen/layout.test.tsx`'
+- 'S24.05: Given Escape, Then every panel is blanked until Escape again. Test: `apps/operator-ui/test/screen/layout.test.tsx`'
+- 'S24.06: Given screen.show over MCP, Then names and note text are in untrusted fields, and the parity test passes. Test: `apps/receptionist/test/operations/screen-surfaces.test.ts`'
+- 'S24.07: Given a guest listener, Then /screen is not served. Test: `apps/receptionist/test/http/screen-route.test.ts`'
+context:
+  key_files:
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/src/live/reduce.ts
+  - apps/operator-ui/src/live/MeetingBar.tsx
+  - apps/operator-ui/src/live/meeting.ts
+  - apps/receptionist/src/events/types.ts
+risks:
+- 'Purpose from the private calendar title must stay on the operator listener; the guest-leak tests cover it.'
+references:
+- .pHive/epics/cardea-s24-live-call-screen/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D42, D47, D58, D108, D109, proposed D125)

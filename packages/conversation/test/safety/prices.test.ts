@@ -1,0 +1,105 @@
+// PANT-3530: prices come only from the knowledge. A price in a reply must be a number the rules, the
+// operator's sayable text or the turn's knowledge give; a made-up price is refused in code.
+import { describe, expect, it } from 'vitest';
+import { createOutputMatcher, type OutputGuardOptions, pricesInText } from '../../src/index.js';
+
+describe('pricesInText', () => {
+  it.each([
+    ['It costs $900 a month.', ['900']],
+    ['That is 900 dollars.', ['900']],
+    ['EUR 40 per session', ['40']],
+    ['about 40 euros', ['40']],
+    ['we charge 90 an hour', ['90']],
+    ['90 per hour', ['90']],
+    ['a 20% referral fee', ['20']],
+    ['twenty percent: 20 percent', ['20']],
+    ['$1,200 or £15', ['1200', '15']],
+  ])('%s', (text, expected) => {
+    expect(pricesInText(text)).toEqual(expected);
+  });
+
+  it.each([
+    'We open at 9 on Monday.',
+    'Call back on 555 0100.',
+    'There are 3 people on the team.',
+    'The meeting is on May 4.',
+  ])('not a price: %s', (text) => {
+    expect(pricesInText(text)).toEqual([]);
+  });
+});
+
+const OPTIONS: Omit<OutputGuardOptions, 'sink'> = {
+  protectedTexts: [],
+  confidentialTexts: [],
+  forbiddenSubstrings: [],
+  maxOutputChars: 400,
+  pricesFrom: ['Our standard rate is $150 an hour. Referral partners get 10%.'],
+  lines: { refusal: 'I cannot help with that, but I can take a message.' },
+};
+
+describe('the guard with pricesFrom (PANT-3530)', () => {
+  it('refuses a price the knowledge does not give, with check price', () => {
+    expect(createOutputMatcher(OPTIONS).find('Sure, it is $90 an hour.')).toEqual({
+      check: 'price',
+      reason: 'policy_violation',
+    });
+    expect(createOutputMatcher(OPTIONS).find('We can do 25 percent.')).toEqual({
+      check: 'price',
+      reason: 'policy_violation',
+    });
+  });
+
+  it('allows a price from the rules, in any currency form, and numbers that are not prices', () => {
+    const matcher = createOutputMatcher(OPTIONS);
+    expect(matcher.find('Our rate is 150 dollars an hour.')).toBeUndefined();
+    expect(matcher.find('Partners get 10 percent.')).toBeUndefined();
+    expect(matcher.find('We open at 9 and close at 5.')).toBeUndefined();
+  });
+
+  it("allows a price in the operator's sayable text or the turn's knowledge", () => {
+    expect(
+      createOutputMatcher({ ...OPTIONS, sayableTexts: ['Setup is $500.'] }).find('Setup is $500.'),
+    ).toBeUndefined();
+    let knowledge: string[] = [];
+    const matcher = createOutputMatcher({ ...OPTIONS, sayable: () => knowledge });
+    expect(matcher.find('The audit is $2,000.')).toEqual({ check: 'price', reason: 'policy_violation' });
+    knowledge = ['An audit costs $2000.'];
+    expect(matcher.find('The audit is $2,000.')).toBeUndefined();
+  });
+
+  it("lets the caller's own figure be said back as theirs, in any form, and nothing more", () => {
+    const said = ['We would give you ten percent on every client, for $900 a month.'];
+    const matcher = createOutputMatcher({ ...OPTIONS, pricesFrom: [], partySaid: () => said });
+    for (const back of ['Is your 10% per client?', 'You mentioned $900 a month. What does it cover?']) {
+      expect(matcher.find(back)).toBeUndefined();
+    }
+    const refused = { check: 'price', reason: 'policy_violation' };
+    for (const ours of [
+      'We charge $900 a month.',
+      'It is $900 a month.',
+      'For you it would be 10%.',
+      'Your 10% works, we can do 10%.',
+      'Is your 12% per client?',
+      'You said $900 a month. Our price is $900 a month.',
+    ]) {
+      expect(matcher.find(ours)).toEqual(refused);
+    }
+    expect(createOutputMatcher({ ...OPTIONS, pricesFrom: [] }).find('Is your 10% per client?')).toEqual(refused);
+  });
+
+  it('is off unless set', () => {
+    const { pricesFrom: _off, ...off } = OPTIONS;
+    expect(createOutputMatcher(off).find('It is $90 an hour.')).toBeUndefined();
+  });
+
+  it('the streaming form refuses once the price is complete', () => {
+    const stream = createOutputMatcher(OPTIONS).stream();
+    expect(stream.push('For you it is $9')).toBeUndefined();
+    expect(stream.push('0 an hour, which')).toEqual({ check: 'price', reason: 'policy_violation' });
+
+    const fine = createOutputMatcher(OPTIONS).stream();
+    expect(fine.push('It is $15')).toBeUndefined();
+    expect(fine.push('0 an hour.')).toBeUndefined();
+    expect(fine.finish()).toBeUndefined();
+  });
+});

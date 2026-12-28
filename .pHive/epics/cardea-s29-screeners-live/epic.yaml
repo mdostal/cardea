@@ -1,0 +1,75 @@
+name: cardea-s29-screeners-live
+title: Two assistants screening real calls, and what happens after a meeting
+status: in_progress
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s28-how-it-runs
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D38
+- D41
+- D52
+- D58
+- D65
+- D108
+- D110
+- D136
+- D137
+done_when: "Both assistants answer the real line in their own manner and hand callers through or take a message, no caller is lost unnoticed, a meeting ends with minutes and ticked action items, and organisations are one click apart."
+stories:
+- id: s29-line-stays-up
+  title: "The phone line repairs itself and says when it cannot"
+  complexity: high
+  depends_on: []
+- id: s29-put-through
+  title: "A put-through counts only when somebody took it, and the operator chooses where it rings"
+  complexity: high
+  depends_on: []
+- id: s29-missed-calls
+  title: "No caller is lost without the operator knowing"
+  complexity: high
+  depends_on: ["s29-line-stays-up", "s29-put-through"]
+- id: s29-live-screeners
+  title: "Both assistants screen the real line, proved by six calls"
+  complexity: medium
+  depends_on: ["s29-line-stays-up", "s29-put-through"]
+- id: s29-full-personality
+  title: "A character brings its whole personality"
+  complexity: high
+  depends_on: []
+- id: s29-not-funny-now
+  title: "A lively assistant tells no joke to a caller in trouble"
+  complexity: medium
+  depends_on: ["s29-full-personality"]
+- id: s29-greetings
+  title: "An assistant greets from its own list, a little different each time"
+  complexity: high
+  depends_on: ["s29-full-personality"]
+- id: s29-meeting-notes
+  title: "Notes with a summary, decisions and action items that stay ticked"
+  complexity: high
+  depends_on: []
+- id: s29-meetings-page
+  title: "Meetings: what was decided and who does what, on one page"
+  complexity: medium
+  depends_on: ["s29-meeting-notes"]
+- id: s29-just-take-notes
+  title: "Just take notes: an assistant that listens and writes the minutes"
+  complexity: medium
+  depends_on: ["s29-meetings-page"]
+- id: s29-google-one-sign-in
+  title: "Google Calendar by one sign-in for the whole install"
+  complexity: high
+  depends_on: []
+- id: s29-more-homes
+  title: "Two Cardeas on one computer, each with its own service and updates"
+  complexity: high
+  depends_on: []
+- id: s29-org-menu
+  title: "A menu that switches between organisations"
+  complexity: medium
+  depends_on: ["s29-more-homes"]

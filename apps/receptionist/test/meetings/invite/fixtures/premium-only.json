@@ -1,0 +1,7 @@
+{
+  "name": "Only a premium-rate dial-in",
+  "input": {
+    "description": "Dial in: +1 900 555 0100,,11223344#"
+  },
+  "expected": { "platform": "unknown", "reason": "number_not_allowed" }
+}

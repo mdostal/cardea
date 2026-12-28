@@ -1,0 +1,54 @@
+id: s20-flayr-link
+epic: cardea-s20-live-picture-and-characters
+title: 'Link a Flayr account in one step with a device code'
+status: done
+proof:
+- apps/receptionist/test/character/flayr-link.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/control/ui/flayr-route.test.ts
+- apps/operator-ui/test/screens/flayr-account.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s20-character-library
+wave: S20-W2
+action_id: S20-09
+ticket: PANT-3381
+description: |
+  WHAT. "Link Flayr" (UI) or `cardea character flayr link` (CLI) runs a device-code link (RFC 8628) against Flayr and stores a read-only key for the install.
+  WHY. One step instead of making a key in Flayr and typing it into the wizard. A self-hosted install has no address Flayr can allowlist, so there is no return address.
+
+  IN SCOPE.
+  - `POST /api/v2/link/device` with client `cardea` and scope `characters:read characters:export`; show the code; open Flayr's link page in a new tab.
+  - Poll `POST /api/v2/link/token` at the interval Flayr gives until a key or expiry (10 minutes); honour `slow_down`.
+  - The key goes straight into the install's secret store; never in the browser, the event stream, a log or an API response. The Flayr key moves from one receptionist to the install (one linked account per install), migrated from the existing secret.
+  - Decision 1: (a) the key waits as a pending approval for `cardea approve`, or (b) proposed D112 stores it at once. The story builds whichever the operator chose.
+  - Over MCP the link cannot be started (written exclusion).
+  - Unlink deletes the key and asks Flayr to revoke it.
+  - Until Flayr ships the endpoints, "Use a key instead" keeps the paste-a-key path; a setting points at the Flayr base address so the fake can stand in.
+
+  OUT OF SCOPE. Picking and importing (s20-flayr-pick-import).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.80: Given a fake Flayr that approves after two polls, When the link runs, Then a key is in the secret store and no response, log line or event holds it. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
+- 'S20.81: Given the code expires, Then the link reports "expired" and nothing is stored. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
+- 'S20.82: Given an MCP client calls the link operation, Then it is refused by the written exclusion. Test: `apps/receptionist/test/control/parity.test.ts`'
+- 'S20.83: Given unlink, Then the key is deleted and the fake Flayr saw a revoke. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
+- 'S20.84 (dropped: the operator chose D112 option (b), so the key is stored at once and never waits for `cardea approve`): Given decision 1 (a), Then the key waits for `cardea approve` and the link shows the approval id.'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/character/flayr-http.ts
+  - apps/receptionist/src/wizard/apply.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/src/control/ui/browser-operations.ts
+risks:
+- 'Device-code phishing: someone sends the operator a code. Read-only scope, the Flayr page names the machine, 10-minute codes (G11).'
+- 'Blocked until the Flayr link ticket ships; the fake follows the endpoint shapes agreed there.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D45, D66, proposed D112)

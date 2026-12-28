@@ -1,0 +1,237 @@
+id: ui-auth-session
+epic: cardea-s1-conversation-calls
+title: 'Browser session for the operator UI: terminal pairing code, a revocable `ui` token kept out of URLs and cookies,
+  sign-in screen, and static serving on the operator listener'
+status: done
+ticket: PANT-2305
+proof:
+- apps/receptionist/test/control/ui/pair.test.ts
+- apps/receptionist/test/control/ui/session.test.ts
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+- apps/receptionist/test/control/ui/token-limits.test.ts
+- apps/receptionist/test/control/ui/static.test.ts
+- apps/receptionist/test/control/ui/origin.test.ts
+- apps/operator-ui/test/screens/sign-in.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+needs_foundation:
+- f3-listeners-auth
+- f3-token-cmds
+- f2-operations-layer
+- f6b-scopes-tokens
+- f6b-api-guards
+- f6b-parity-docs
+wave: UI-W1
+action_id: UI-05
+description: |
+  Track S. The sign-in screen and the session storage are STARTABLE once `ui-shell-tokens` is on `dev` (fake client). The server part needs the operator listener (`f3-listeners-auth`), token records with scopes (`f6b-scopes-tokens`, `f3-token-cmds`) and the shared guards (`f6b-api-guards`).
+
+  WHAT. How a browser gets a session without a token in a URL, and how Cardea serves the app. WHY. The foundation accepts a bearer only in the `Authorization` header (B3.18, B6b.3); the UI keeps that rule and adds a way to hand a browser its own, limited, revocable token.
+
+  IN SCOPE (server, `apps/receptionist/`).
+  - `src/control/ui/pairing.ts`: a one-time pairing code: eight characters from an unambiguous alphabet, from `node:crypto`, stored only as a hash, valid five minutes, single use; five wrong attempts in a minute lock pairing for that minute and write an audit row.
+  - `src/operations/ops/ui.ts` and `src/cli/commands/ui.ts`: `ui.pair` (terminal only: `surfaces.api` and `surfaces.mcp` false, on the exclusion list with both reasons, requires a TTY; `cardea ui pair [--receptionist <slug>]… [--name <label>]` prints the UI address and the code once), `ui.sessions.list` (scope `read`), `ui.sessions.revoke` (scope `write`, confirmation).
+  - `src/home/token.ts`: a `ui` token record: own id, scopes exactly `read`, `read_sensitive`, `write` (never `admin`), `receptionists` from the pairing, a device label, an expiry (12 hours, or 30 days when the browser asked to stay signed in); re-read per request like the other records, so a revoke needs no restart.
+  - `src/control/ui/session-route.ts`: `POST /api/v1/ui/session` with a JSON body `{ code, device, remember }`; the one route without a bearer: Host validated, same-origin only, JSON content type, rate limited, fixed error messages; returns `{ token, expires_at, scopes, receptionists }` once.
+  - `src/control/ui/static.ts`: `@fastify/static` (VERIFY AT BUILD TIME) serves `apps/operator-ui/dist` under `/ui/` with a history fallback and the headers from the plan (the Content-Security-Policy, `nosniff`, `no-referrer`); if `dist` is missing it serves one plain page naming the build command. Mounted on the operator listener only.
+  - `src/control/guards.ts`: a request whose `Origin` equals the listener's own validated origin is accepted (the UI is same-origin); every other origin rule is unchanged.
+
+  IN SCOPE (browser, `apps/operator-ui/`).
+  - `src/screens/SignIn.tsx`: a code field and "stay signed in on this device"; `src/api/session.ts`: memory and `sessionStorage` by default, `localStorage` only when staying signed in; sign-out revokes the session; `src/screens/Devices.tsx`: list and revoke.
+
+  OUT OF SCOPE. Accounts, passwords, single sign-on, several operators, approving anything in the browser, a certificate helper for the local network.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- control/ui`; `npm test -w @cardea/operator-ui -- sign-in`; `npm run verify`. MANUAL (recorded in the PR): `cardea start`, `cardea ui pair`, sign in on loopback, revoke from the terminal and see the page return to sign-in.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-auth-session`, one pull request to `dev` titled "Serve the operator UI on the operator listener and sign a browser in with a one-time pairing code from the terminal.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.28 — Given `cardea ui pair`, When stdout is not a terminal, Then it prints nothing and fails naming the reason;
+  at a terminal it prints the address and one code, and a sentinel scan of the logs, the audit rows and the home finds
+  only the hash. Test: `apps/receptionist/test/control/ui/pair.test.ts` > "pairing needs a terminal"; "code is stored
+  only as a hash"'
+- 'UI.29 — Given a fresh code, When it is posted once, Then a `ui` token record is returned with scopes exactly `read`,
+  `read_sensitive`, `write` and the paired receptionists; posted again, expired, or wrong, the answer is 401 with
+  one fixed message; after five wrong codes in a minute a correct one is refused until the minute passes. Test: `apps/receptionist/test/control/ui/session.test.ts`
+  > "code exchanges once"; "wrong, used and expired codes look the same"; "attempts are rate limited"'
+- 'UI.30 — Given the live operator route inventory, When it is walked, Then the only routes that answer without a
+  bearer are `/ui/*` and `POST /api/v1/ui/session`, each listed with a reason, and a token in a query string or a
+  cookie is still 401 on every other route. Test: `apps/receptionist/test/control/ui/route-inventory.test.ts` > "bearer-less
+  routes are exactly the shell and the pairing exchange"'
+- 'UI.31 — Given a `ui` token, When it calls an operation in the approval-required class and then is revoked, Then
+  the call returns a pending approval and changes nothing, and the next request after `ui.sessions.revoke` is 401
+  with no restart. Test: `apps/receptionist/test/control/ui/token-limits.test.ts` > "ui token cannot approve"; "revoke
+  takes effect at once"'
+- 'UI.32 — Given the static mount, When `/ui/` and a deep link are fetched on the operator listener and on the public
+  listener, Then the operator listener serves the shell with the security headers and the public listener answers
+  404 for both. Test: `apps/receptionist/test/control/ui/static.test.ts` > "shell is served with its headers"; "public
+  listener has no ui"'
+- 'UI.33 — Given a POST to the session route from another origin, from the same origin, and with a form content type,
+  Then they are refused, accepted and refused. Test: `apps/receptionist/test/control/ui/origin.test.ts` > "same origin
+  only"'
+- 'UI.34 — Given the sign-in screen, When a code is submitted with and without "stay signed in", Then the code travels
+  in the JSON body, the token is written to `localStorage` only in the first case, the address bar never changes to
+  hold a code or token, and sign-out calls `ui.sessions.revoke` and clears storage. Test: `apps/operator-ui/test/screens/sign-in.test.tsx`
+  > "code in body, token in the chosen storage, nothing in the address"; "sign out revokes"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too. The manual pairing check is recorded in the
+  PR.'
+metric:
+  applies: true
+  name: ui.pair_to_signed_in_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 30
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Time from running `cardea ui pair` to the live panel showing on loopback and record it in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: pairing, exchange, rate limit, route inventory, token limits, static headers
+    and public isolation, origin, the sign-in screen.'
+  agent: tester
+- id: s2
+  description: Read the merged token record, guards and exclusion list; fix how the `ui` record extends them and record
+    deviations.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement pairing, the operations and CLI, the token record, the session route, the static mount and
+    the same-origin rule; then the sign-in and devices screens.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Document signing in, staying signed in, revoking a device and the phone-on-the-network note in the
+    README and `docs/operator-ui.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run both test sets and `npm run verify`; do the manual pairing and revoke check and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review every bearer-less route, that no code or token can reach a URL, cookie or log, and that the
+    `ui` token has no `admin` scope.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/ui/pairing.ts
+  - apps/receptionist/src/control/ui/session-route.ts
+  - apps/receptionist/src/control/ui/static.ts
+  - apps/receptionist/src/operations/ops/ui.ts
+  - apps/receptionist/src/cli/commands/ui.ts
+  - apps/receptionist/src/home/token.ts
+  - apps/receptionist/src/control/guards.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/test/control/ui/pair.test.ts
+  - apps/receptionist/test/control/ui/session.test.ts
+  - apps/receptionist/test/control/ui/route-inventory.test.ts
+  - apps/receptionist/test/control/ui/token-limits.test.ts
+  - apps/receptionist/test/control/ui/static.test.ts
+  - apps/receptionist/test/control/ui/origin.test.ts
+  - apps/operator-ui/src/screens/SignIn.tsx
+  - apps/operator-ui/src/screens/Devices.tsx
+  - apps/operator-ui/src/api/session.ts
+  - apps/operator-ui/test/screens/sign-in.test.tsx
+  tech_stack:
+  - typescript
+  - fastify 5
+  - '@fastify/static'
+  - node:crypto
+  - react
+  - vitest
+design_decisions:
+- decision: Pairing by a short one-time code printed at a terminal, exchanged in a POST body.
+  rationale: No token ever appears in a URL, and the act that grants a browser access happens at the terminal, in
+    the spirit of D41 for credentials.
+- decision: The browser holds a bearer and sends it as a header; there is no cookie session.
+  rationale: Keeps the foundation rule that a bearer is accepted only from the `Authorization` header and avoids cross-site
+    request forgery by construction.
+- decision: The `ui` token never has `admin`.
+  rationale: 'A browser session is an API client: approval-required changes stay approved at a terminal (D41).'
+- decision: The static shell is served without a bearer.
+  rationale: It is the same open-source bundle on every install and holds no data; requiring a header would make it
+    impossible for a browser to load at all.
+risks:
+- severity: high
+  description: A token in browser storage is readable by any script that runs in the page.
+  mitigation: Strict Content-Security-Policy with no inline script, the text-node rule, a limited scope set, short
+    lifetime and per-device revoke.
+- severity: med
+  description: The foundation token and guard code is not merged, or differs.
+  mitigation: The browser half lands against the fake; the server half reads the merged code first (step 2).
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README and `docs/operator-ui.md` gain the section for this story.
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: true
+  note: A browser session cannot approve or perform approval-required changes.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: One command and one code; no account, password or provider.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`ui.sessions.list` and `ui.sessions.revoke` are on all three surfaces; `ui.pair` is a terminal-only exclusion
+    with both reasons.'
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

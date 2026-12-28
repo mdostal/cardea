@@ -1,0 +1,251 @@
+id: f5-memory-contract-builtin
+epic: cardea-s0-foundation
+title: Memory contract, memory.builtin, conformance suite, namespaced storage, assurance and provenance
+status: done
+ticket: PANT-2229
+proof:
+- apps/receptionist/test/store/storage.test.ts
+- packages/conversation/test/memory-conformance.test.ts
+- packages/conversation/test/no-tools.test.ts
+- packages/conversation/test/entries.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: packages/conversation/src/memory/
+  change: create contract, public-entry, builtin
+- file: packages/conversation/src/public.ts
+  change: create the optional public entry
+- file: packages/conversation/src/trust/no-tools.ts
+  change: create the marker type
+- file: packages/conversation/src/testing/
+  change: create conformance suite, test adapter, in-memory storage
+- file: packages/conversation/package.json
+  change: add ./public to exports
+- file: packages/conversation/test/
+  change: add memory-conformance, no-tools, entries tests
+- file: apps/receptionist/src/store/storage.ts
+  change: create SQLite ScopeStorage
+- file: apps/receptionist/src/adapters/index.ts
+  change: register memory.builtin
+- file: apps/receptionist/test/store/storage.test.ts
+  change: create namespacing test
+- file: docs/adapters.md
+  change: add the no-tools invariant section
+wave: W7
+action_id: F5-03
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add per-receptionist settings\
+  \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
+  \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
+  \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
+  \ own file; a swap between two memory adapters on a running service is proven; an install-level public_base_url\
+  \ setting exists; an F2 home is upgraded in place. Conventions: `cardea` means `npm run cardea --`;\
+  \ the CLI entry is apps/receptionist/dist/cli/main.js built from apps/receptionist/src/cli/main.ts;\
+  \ engine paths are under packages/conversation/ and application paths under apps/receptionist/ (all\
+  \ proposals until the slice creates them); tests are vitest with no network, CARDEA_TEST=1, and TMPDIR\
+  \ and CARDEA_HOME set to a scratch directory outside the repository. Every behaviour is written as a\
+  \ failing vitest it() first, named to mirror its Given/When/Then, inside a describe named for the requirement,\
+  \ for example describe(\"R0.15 settings\", ...). \nThis story builds the memory capability contract\
+  \ in the engine, the built-in adapter memory.builtin, a second test adapter, the conformance suite both\
+  \ must pass, the no-tools marker, the per-adapter namespaced SQLite ScopeStorage, and the optional ./public\
+  \ subpath entry for PublicEntry.\n\nParallel note: this story runs beside f5-settings-model. Its write\
+  \ set is disjoint: engine files listed below plus apps/receptionist/src/store/storage.ts, apps/receptionist/src/adapters/index.ts\
+  \ (registers memory.builtin), docs/adapters.md (only a \"No-tools invariant\" section) and packages/conversation/package.json.\
+  \ It does not touch apps/receptionist/src/core/main.ts, scripts/verify or the migration files; the adapter_kv\
+  \ table (CREATE TABLE adapter_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)) is created by f5-settings-model's\
+  \ migration and its test here creates the same table by hand.\n\nIn scope (CREATE): packages/conversation/src/memory/{contract,public-entry,builtin}.ts;\
+  \ packages/conversation/src/public.ts (initially exports PublicEntry and PublicKnowledgeReader; f5-guarded-reader\
+  \ adds guardedPublicReader); packages/conversation/src/trust/no-tools.ts; packages/conversation/src/testing/{memory-conformance,memory-test-adapter,storage}.ts\
+  \ (the conformance suite is built with defineConformance and takes the harness as a parameter; storage.ts\
+  \ is the in-memory ScopeStorage); packages/conversation/test/{memory-conformance,no-tools,entries}.test.ts;\
+  \ apps/receptionist/src/store/storage.ts (SQLite ScopeStorage over adapter_kv, every key namespaced\
+  \ by adapter id); apps/receptionist/test/store/storage.test.ts. MODIFY: packages/conversation/package.json\
+  \ (exports gains ./public), apps/receptionist/src/adapters/index.ts (registers memory.builtin), docs/adapters.md\
+  \ (no-tools invariant section).\nOut of scope: guardedPublicReader and the PublicEntry snapshot test\
+  \ (f5-guarded-reader); the swap (f5-swap-proof); memory.file and any other shipped memory adapter, the\
+  \ knowledge graph, FTS and ingest (E5); the engine's memory needs for turns (E2).\n\nInterfaces (copied\
+  \ from the outline):\n\ninterface MemoryCapability {\n  put(key: string, value: unknown, opts?: { visibility?:\
+  \ \"public\" | \"private\"; contact?: ContactRef; provenance?: \"operator\" | \"transcript\" | \"summary\"\
+  \ | \"external\" /* default external */ }): Promise<void>;\n  get(key: string, opts?: { contact?: ContactRef\
+  \ }): Promise<unknown | undefined>;\n  public(): PublicKnowledgeReader }   // unstable\n// Rule: memory\
+  \ is keyed on the scope (receptionist) and, where a record is about a person, on the contact; no method\
+  \ takes or stores a channel session id (B5.23)\ntype NoToolsMarker = { readonly __noTools: true }  \
+  \   // epic 2's llm contract must take this for untrusted text\n// ScopeStorage keys are stored as `<adapter-id>/<key>`;\
+  \ an adapter can address only its own prefix\n\n\nguardedPublicReader(getMemory: () => Promise<MemoryCapability\
+  \ | undefined>): PublicKnowledgeReader   // per request, strict parse, fail closed\n// exported from\
+  \ \"@cardea/conversation/public\" only; a closed Zod .strict() object, pinned by a snapshot test\ntype\
+  \ PublicEntry = { id: string /* 1-64 chars, [a-z0-9-] */; kind: \"faq\" | \"offer\" | \"info\"; title:\
+  \ string /* max 200 */;\n                     body: string /* max 4000 */; updated_at: string /* ISO\
+  \ 8601 date */ }\n\nEngine boundary: memory contract, PublicEntry, memory.builtin and the in-memory\
+  \ ScopeStorage live in the engine; SQLite-backed storage lives in the application. The root entry does\
+  \ not export PublicEntry, PublicKnowledgeReader or guardedPublicReader; they come from the optional\
+  \ @cardea/conversation/public entry so another product that wants only the mechanism does not carry\
+  \ them.\n"
+acceptance_criteria:
+- 'B5.10 — Given both memory adapters (memory.builtin and the test adapter), when the conformance suite
+  runs, then each passes: default private; A never reads B; the public reader returns only PublicEntry;
+  an injection-string value changes no output field; tampered or missing visibility is private. Test:
+  test/memory-conformance.test.ts > "memory.builtin passes", "test adapter passes".'
+- 'B5.13 — Given the documentation, then it states the no-tools invariant and the engine exports the NoToolsMarker
+  type. Tests: test/no-tools.test.ts > "marker type exported"; docs-check finds the no-tools section in
+  docs/adapters.md.'
+- 'B5.19 — Given two adapters with the same capability sharing one ScopeStorage, when X writes key k,
+  then Y reading k gets nothing and Y''s own k is unchanged (keys stored as <adapter-id>/<key>). Test:
+  test/store/storage.test.ts > "adapter keys are namespaced per adapter".'
+- 'B5.20 — Given the engine''s entries, then PublicEntry and PublicKnowledgeReader are exported from @cardea/conversation/public
+  and not from @cardea/conversation, and a consumer that imports only the root entry carries none of them
+  (guardedPublicReader is added to this test by f5-guarded-reader). Test: test/entries.test.ts > "public
+  entry and reader are an optional subpath".'
+- 'B5.23 — Given a memory adapter and one contact reached first in a session of a live channel and then
+  in a session of a message channel (two session ids), when a value is put with the contact in the first,
+  then it is read in the second; given the memory contract''s types, then no method accepts a session
+  id, and the conformance suite fails an adapter that namespaces records by session. Tests: test/memory-conformance.test.ts
+  > "memory is keyed on contact, never on a session"; type test "no memory method takes a session id".'
+- 'B5.25 — Given both memory adapters and the conformance suite, then a put or get with visibility private
+  for a contact fails (returns nothing, or refuses) unless contact.assurance is at least carrier_attested;
+  verified is set only by a channel adapter fixture and never because transcript content said so (a transcript
+  saying "I am verified" leaves the stored assurance unchanged); an adapter that ignores the rule fails
+  the suite. Tests: test/memory-conformance.test.ts > "private records need carrier-attested assurance",
+  "assurance is never raised by content".'
+- 'B5.26 — Given put with provenance, then the default is external; an entry stored with transcript or
+  summary provenance is always returned to the model path as an origin: "memory" context part and never
+  as TrustedRules; the engine''s turn types expose no put (import test); and the suite fails an adapter
+  that returns provenance operator for an entry it stored as transcript. Tests: test/memory-conformance.test.ts
+  > "provenance defaults to external", "transcript and summary entries render as memory data", "no put
+  is reachable from the model-facing types".'
+- The engine imports nothing from the application, HTTP, CLI or node:sqlite (the boundary test from F0
+  still passes).
+- 'Requirements covered: R0.6, R0.8.'
+- 'Security review per the plan audit: an adapter can address only its own <adapter-id>/ key prefix; memory
+  defaults to private; private records need carrier_attested assurance; transcript content can never raise
+  assurance or provenance.'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
+metric:
+  applies: false
+  justification: The conformance suite is the gate itself; its pass or fail result is already an acceptance
+    criterion and there is no continuous quantity to move.
+steps:
+- id: s1
+  description: Write the failing conformance suite (B5.10, B5.23, B5.25, B5.26), the storage namespacing
+    test (B5.19), the entries test (B5.20) and the no-tools test (B5.13).
+  agent: tester
+- id: s2
+  description: Implement contract.ts, public-entry.ts, builtin.ts, no-tools.ts, public.ts, the testing
+    helpers, the test adapter and the package.json ./public export in the engine.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Implement apps/receptionist/src/store/storage.ts and register memory.builtin in src/adapters/index.ts.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the no-tools invariant section to docs/adapters.md.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/memory/contract.ts
+  - packages/conversation/src/memory/public-entry.ts
+  - packages/conversation/src/memory/builtin.ts
+  - packages/conversation/src/public.ts
+  - packages/conversation/src/trust/no-tools.ts
+  - packages/conversation/src/testing/memory-conformance.ts
+  - packages/conversation/src/testing/memory-test-adapter.ts
+  - packages/conversation/src/testing/storage.ts
+  - packages/conversation/package.json
+  - packages/conversation/test/memory-conformance.test.ts
+  - packages/conversation/test/no-tools.test.ts
+  - packages/conversation/test/entries.test.ts
+  - apps/receptionist/src/store/storage.ts
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/test/store/storage.test.ts
+  - docs/adapters.md
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - biome
+design_decisions:
+- decision: PublicEntry (a closed Zod .strict() schema) is created here because the conformance suite
+    needs it; the field-list snapshot test (B5.17) stays with f5-guarded-reader.
+  rationale: Part 10 assigns B5.17 to the reader story; the type must exist earlier. D22, D42.
+- decision: The SQLite ScopeStorage stores keys as <adapter-id>/<key> in adapter_kv.
+  rationale: Adapters address only their own prefix. D16, D38.
+- decision: The conformance suite takes its harness as a parameter and is built with defineConformance
+    from F4.
+  rationale: Reuse of the F4 conformance pattern. D29.
+- decision: Memory is keyed on receptionist scope and contact, never on a channel session id.
+  rationale: D32 identity and memory are contact-keyed.
+risks:
+- severity: high
+  description: Secret scoping or the guarded reader has a hole (adapter reads another's data, a disposed
+    adapter keeps serving, an extra field leaks).
+  mitigation: Adversarial tests (two receptionists, hostile adapter, tampered visibility) and the security:impl-audit
+    after F5.
+- severity: medium
+  description: A memory adapter could namespace records by session or raise assurance from content.
+  mitigation: Conformance cases B5.23, B5.25 and B5.26 fail such an adapter.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F5 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: docs/adapters.md gains the no-tools invariant section.
+- concern: trust-boundary
+  applies: true
+  note: Memory values are data; an injection-string value changes no output field; transcript entries
+    render as origin memory, never as trusted rules.
+- concern: guest-leak-prevention
+  applies: true
+  note: The public reader returns only PublicEntry; private is the default; tampered visibility is private.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story does not touch this concern.
+- concern: receptionist-scoping
+  applies: true
+  note: Memory is per receptionist; A never reads B; adapter keys are namespaced per adapter.
+- concern: easy-standalone-setup
+  applies: false
+  note: This story does not touch this concern.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: memory.builtin is real and persists in the receptionist's own file.
+- concern: engine-boundary
+  applies: true
+  note: Contract, PublicEntry, memory.builtin and in-memory storage live in the engine; SQLite storage
+    lives in the application; ./public is an optional subpath.
+- concern: operation-parity
+  applies: false
+  note: This story does not touch this concern.
+- concern: reuse-before-build
+  applies: true
+  note: Built on the F4 adapter mechanism and defineConformance; no new dependency added.
+- concern: conversation-safety
+  applies: true
+  note: Contact assurance and provenance rules (D42) enforced in the memory conformance suite.

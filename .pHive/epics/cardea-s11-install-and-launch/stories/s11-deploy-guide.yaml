@@ -1,0 +1,16 @@
+id: s11-deploy-guide
+epic: cardea-s11-install-and-launch
+title: "From this computer to a server, one guide and one screen"
+ticket: PANT-3529
+status: done
+proof:
+- apps/operator-ui/test/screens/where-and-voices.test.tsx
+- apps/receptionist/test/control/ui/person-route.test.ts
+complexity: medium
+methodology: classic
+depends_on: [s21-voice-first-setup]
+description: |
+  WHAT. The guide and the screen "Where it runs" go through the same steps. The rehearsal on an empty server is not done yet and is tracked on the ticket.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: The guide and the screen \"Where it runs\" go through the same steps. The rehearsal on an empty server is not done yet and is tracked on the ticket. Test: `where-and-voices.test.tsx`"

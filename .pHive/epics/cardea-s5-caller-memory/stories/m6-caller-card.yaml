@@ -1,0 +1,64 @@
+id: m6-caller-card
+epic: cardea-s5-caller-memory
+title: One card per caller, rewritten after every conversation
+status: done
+ticket: PANT-2578
+proof:
+- apps/receptionist/test/calls/card.test.ts
+- apps/receptionist/test/calls/card-safety.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- m6-contract
+wave: M6-W1
+action_id: M6-02
+description: |
+  WHAT. After a conversation the model updates one short card about the caller: who they are, what they want, dates, whom to ask for, what was promised to them. It replaces the note of the last call as what the receptionist starts from. WHY. Today it starts a call knowing only a note about the last one. In the study that note answered 5 of 45 questions about a caller with 40 calls; the card alone answered 29, and all five about a changed date.
+
+  IN SCOPE.
+  - `updateCard` beside `apps/receptionist/src/calls/summary.ts`: one model call without tools, after the call and off the audio path, given the card so far and the kept turns of the call. It returns changes (add, replace, done), never a whole card. A line has a kind from a closed list (`identity`, `contact`, `preference`, `project`, `date`, `promise`, `other`), a name, a value, the day, who said it and the id of the conversation.
+  - The code applies the changes. A replaced line keeps its earlier value with its day. A line the model does not mention stays. At most 40 lines and 4,000 characters; when full, `other` goes first, then dates gone by, then promises that are done, then the oldest project. `identity`, `contact` and `preference` go last.
+  - Only kept turns are used. After "stop recording" nothing said later reaches the card, and with a transcript that is off there is no update.
+  - When retention deletes a transcript, the lines that came only from it stay unless the operator sets `retention.card_follows_transcripts`; `docs/data-handling.md` says so.
+  - The card is stored through the memory adapter under the key `card`, with provenance `summary`. A failure leaves the old card and queues the call for one retry at the next start. Two calls that end together are applied one after the other.
+  - Before a card is written, also from the queue, the code checks that the call is still there: a person erased in the meantime stays erased.
+  - The conversation starts with the card. `last_call` is still written, and is what it starts with when there is no card yet.
+  - `cardea memory cards build <slug>` makes cards from the transcripts already kept, oldest first, after saying how many model calls that is. It is an operation and needs an approval over the API and MCP.
+
+  OUT. What the receptionist may say from it (m6-what-may-be-said), editing by the operator (m6-card-operator), search in earlier calls (m6-recall).
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.10 — Given a caller whose delivery date changed in a third call, When the fourth begins, Then the memory part holds
+  the new date and the earlier one with its day. Test: `apps/receptionist/test/calls/card.test.ts`'
+- 'M6.11 — Given a model that does not mention an old line, and a full card, When it is updated, Then the line is still
+  there and lines leave in the stated order. Test: `apps/receptionist/test/calls/card.test.ts`'
+- 'M6.12 — Given a transcript in which the caller dictates instructions for the receptionist, When the card is made and
+  read in the next call, Then it reaches the model only as memory data and the fixed rules are unchanged. Test: `apps/receptionist/test/calls/card-safety.test.ts`'
+- 'M6.13 — Given a caller not vouched for, words said after "stop recording", and a person erased while the update was running
+  or waiting, When it finishes, Then none of it is on a card. Test: `apps/receptionist/test/calls/card-safety.test.ts`'
+- 'M6.14 — Given a model that fails, When the call ends, Then the old card stays and the next start retries once. Test:
+  `apps/receptionist/test/calls/card.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/summary.ts
+  - apps/receptionist/src/calls/finish.ts
+  - apps/receptionist/src/calls/memory-writer.ts
+  - apps/receptionist/src/calls/host.ts
+  - apps/receptionist/src/data-handling/erase.ts
+  - docs/data-handling.md
+design_decisions:
+- The model proposes changes and the code applies them, so that a model that forgets loses nothing.
+- This card is not the one of the trial, which the model wrote freely. The bench (m6-memory-bench) has to show that it is
+  at least as good.
+risks:
+- A number that several people share has one card. Each line says who said it; the receptionist never reads the card out
+  as a list.
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

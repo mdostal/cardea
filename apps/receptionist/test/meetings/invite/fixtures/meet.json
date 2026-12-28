@@ -1,0 +1,15 @@
+{
+  "name": "Google Meet, structured conference entries",
+  "input": {
+    "conference": [
+      { "kind": "link", "value": "https://meet.google.com/abc-defg-hij" },
+      { "kind": "phone", "value": "tel:+1-212-555-0142", "digits": "123 456 789#" }
+    ],
+    "description": "Join with Google Meet: https://meet.google.com/abc-defg-hij\nJoin by phone\n(US) +1 212-555-0142 PIN: 123 456 789#\nMore phone numbers: https://tel.meet/abc-defg-hij?pin=1234567890123"
+  },
+  "expected": {
+    "platform": "google_meet",
+    "link": "https://meet.google.com/abc-defg-hij",
+    "dialIn": { "e164": "+12125550142", "digits": "123456789#" }
+  }
+}

@@ -1,0 +1,52 @@
+id: s12-push
+epic: cardea-s12-app
+title: "Push for approvals, handovers, bookings and messages, with a handover that never depends on it"
+status: done   # PANT-2706
+proof:
+- apps/receptionist/test/events/push-notify.test.ts
+- apps/receptionist/test/settings/push-kinds.test.ts
+- apps/receptionist/test/handover/handover-fallback.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s12-phone-pairing
+wave: S12-W3
+action_id: S12-03
+ticket: PANT-2706
+description: |
+  WHAT. Send web push to signed-in browser sessions that subscribed, when an approval is pending, a live conversation asks for the operator (handover), a booking arrives or a message waits. Push keys (VAPID) are made on this machine the first time a browser asks for the public key (`ui.push.key`, which every subscription needs first) and kept in the secrets backend; the wizard writes only the secrets the operator gives it, so its rollback and secret-isolation guarantees stay as they were. A push body is `{kind, id}` and nothing else; tapping it opens the screen for that kind with the item selected (Approvals, Live, Calls or Inbox; a route gains an `:id` where it lacks one, and bookings open in Calls until a bookings screen exists), and the screen fetches the details from the install. Push goes through a `push` port with a `webpush` adapter and a fake push service for tests.
+  A handover never waits on push alone (D92 point 6): the receptionist tells the caller it is fetching the operator, waits at most `handover.wait_seconds` (default 20, a setting) for a paired device to take the conversation, and otherwise takes a message, as it does when a forward fails. The push that went out then opens a screen saying a message was taken.
+  WHY. D77, D92. Replanned by PANT-2809 from grill round 1 (s12 H3): delivery is best effort, and a lost handover push must not leave a caller on a silent line.
+
+  IN SCOPE.
+  - Subscription per browser session (`ui.push.subscribe` and `ui.push.unsubscribe` in the browser operation list; the subscription is deleted with its session).
+  - Kinds `approval`, `handover`, `booking`, `message`, each on or off in settings.
+  - The handover wait and its fallback to taking a message, with the line the caller hears.
+  - A notification click handler in the service worker that opens the screen for the kind and id.
+
+  OUT OF SCOPE. Native apps. SMS or email alerts. A Cardea-run push relay (D77).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2706-s12-push` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S12.05 — Given a subscribed session and the fake push service, When an approval becomes pending, Then exactly one push is sent and its decrypted body has the keys `kind` and `id` only, never caller text. Test: `apps/receptionist/test/events/push-notify.test.ts`"
+- "S12.06 — Given a kind switched off in settings, When that event happens, Then no push is sent. Test: `apps/receptionist/test/settings/push-kinds.test.ts`"
+- "S12.12 — Given a live call on the fake carrier whose caller asks for the operator, When no device takes the conversation within `handover.wait_seconds`, Then the caller hears the fetching line, then the receptionist takes a message and the handover record ends `message_taken`. Test: `apps/receptionist/test/handover/handover-fallback.test.ts` (fake clock)"
+context:
+  key_files:
+  - apps/receptionist/src/events/
+  - apps/receptionist/src/settings/
+  - apps/receptionist/src/takeover/
+  - apps/receptionist/src/handover/
+  - apps/operator-ui/public/notify-sw.js
+design_decisions:
+- "Push bodies carry no caller data (D38, D47, D92)."
+- "Push is a courtesy for a live caller; the wait and the message are the guarantee (D92)."
+risks:
+- "Push services are run by browser vendors; delivery is best effort, so the app always shows the live state on open."
+- "iPhone delivers web push only to an app added to the home screen over a trusted https origin; that is what s12-operator-address provides."
+references:
+- docs/events.md
+- docs/takeover.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D45, D47, D77, D92)

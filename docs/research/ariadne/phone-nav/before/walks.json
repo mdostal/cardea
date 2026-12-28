@@ -1,0 +1,74 @@
+[
+ {
+  "name": "finish the wizard",
+  "size": "desktop",
+  "found": true,
+  "reason": null,
+  "steps": 4,
+  "clicks": 4,
+  "typingFields": 2,
+  "screens": 3,
+  "wizardSteps": [
+   "Your receptionist"
+  ],
+  "path": [
+   "click link \"Settings\"",
+   "click link \"Set up another receptionist\"",
+   "type in textbox \"Name callers hear\"",
+   "type in textbox \"Short name for commands\"",
+   "click button \"Skip to review\"",
+   "click button \"Create the receptionist\" (not pressed)"
+  ]
+ },
+ {
+  "name": "finish the wizard",
+  "size": "mobile",
+  "found": true,
+  "reason": null,
+  "steps": 4,
+  "clicks": 4,
+  "typingFields": 2,
+  "screens": 3,
+  "wizardSteps": [
+   "Your receptionist"
+  ],
+  "path": [
+   "click link \"Settings\"",
+   "click link \"Set up another receptionist\"",
+   "type in textbox \"Name callers hear\"",
+   "type in textbox \"Short name for commands\"",
+   "click button \"Skip to review\"",
+   "click button \"Create the receptionist\" (not pressed)"
+  ]
+ },
+ {
+  "name": "take over a live call",
+  "size": "desktop",
+  "found": true,
+  "reason": null,
+  "steps": 2,
+  "clicks": 2,
+  "typingFields": 0,
+  "screens": 1,
+  "wizardSteps": [],
+  "path": [
+   "click button \"Take over\"",
+   "click button \"Take over\" (in the sheet)"
+  ]
+ },
+ {
+  "name": "take over a live call",
+  "size": "mobile",
+  "found": true,
+  "reason": null,
+  "steps": 2,
+  "clicks": 2,
+  "typingFields": 0,
+  "screens": 1,
+  "wizardSteps": [],
+  "path": [
+   "click button \"Take over\"",
+   "click button \"Take over\" (in the sheet)"
+  ]
+ }
+]

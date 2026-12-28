@@ -1,0 +1,548 @@
+// One Gmail connection (PANT-2937): a history cursor per mailbox and account, read every
+// `poll_seconds` with jitter, in every audience. Each new inbound message becomes a turn in its
+// thread's text session. A message Cardea may not draft for (the connection only observes, the
+// thread is the operator's or another tool's, it is Spam, or somebody is drafting in it) is still
+// handed to the runner, marked as observed: it joins the session and nothing is drafted. Only the
+// first run of a connection reads back `rescan_days`; after that a cursor Gmail no longer knows
+// resumes from the newest message and leaves a gap note, and nothing older is read again.
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { ScopeStorage } from '@cardea/conversation';
+import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/autonomy.js';
+import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
+import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
+import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import type { ObserveReasonNote } from '../../../events/types.js';
+import type { RecipientIdentity } from '../../../policy/identity.js';
+import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
+import type { MailMessage, VettedMail } from '../../../triage/mail.js';
+import type { GmailApi } from './api.js';
+import { header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
+import { type MailSettings, signed } from './settings.js';
+
+interface Waiting {
+  draft: string;
+  thread: string;
+  session: string;
+  held: string;
+  /** The message a reply answers; empty for a mail Cardea starts (PANT-2939). */
+  parent: string;
+  /** For a mail Cardea starts: how many mails of the thread were sent when its draft was made. */
+  outbound?: number;
+}
+
+/** A new mail to prepare as a draft (PANT-2939): never sent from here. */
+export interface ComposeMessage {
+  to: string;
+  subject: string;
+  text: string;
+  sessionId: string;
+  contactId: string;
+  /** The thread of an earlier mail of ours, for a follow-up in it. */
+  thread?: string | undefined;
+}
+
+/** What a connection may do with mail (PANT-2940): one of the autonomy modes. */
+export type MailAutonomy = Autonomy;
+
+/** A stretch of history that could not be read: Gmail no longer knew the cursor. */
+export interface GapNote {
+  at: string;
+  from: string;
+  to: string;
+}
+const GAPS_KEPT = 20;
+
+export interface MailboxContext {
+  stayOut: NonNullable<ChannelContext['stayOut']>;
+  audience: ChannelContext['audience'];
+  mailbox: NonNullable<ChannelContext['mailbox']>;
+  resume(session: string): void;
+  settled(): Promise<void>;
+  onError(error: Error): void;
+  wait?(signal: AbortSignal): Promise<void>;
+  /** The connection's account label; absent for the default account. Keeps two links of one address apart. */
+  account?: string;
+  /** Who answers each thread of this connection; in memory when absent. */
+  threads?: ThreadOwners;
+  /** What the connection may do now; by default it drafts only while it serves guests. */
+  autonomy?(): MailAutonomy;
+  /** The leak guard every mail passes before Cardea sends it; without it Cardea sends nothing. */
+  outbound?(draft: OutboundDraft): Promise<boolean>;
+  /** Publishes that a held reply was sent, on its session. */
+  sent?(sessionId: string, held: string, automatic: boolean): void;
+  /** Publishes a change of who answers a thread on the session of the message that showed it. */
+  announce?(sessionId: string, change: OwnerChange): void;
+  /** Told when a gap was noted. */
+  mismatch?(sessionId: string): void;
+  gap?(note: GapNote): void;
+  /**
+   * Inbound triage (PANT-2985): routes each message before it is handed over, observe-only included, and
+   * records the route in the session it was taken into (`sessionId` undefined: none was opened). Absent,
+   * nothing is routed.
+   */
+  inbound?: {
+    vet(message: MailMessage): Promise<VettedMail>;
+    record(vetted: VettedMail, sessionId: string | undefined, routed: boolean): Promise<void>;
+  };
+  /**
+   * A message arrived in `thread` (PANT-2939): lets a dispatch that started the thread note the reply,
+   * or a scam signal. Told once per message, whatever the connection does with it.
+   */
+  dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
+  /**
+   * A message arrived from `sender` (PANT-3540): lets the one-page summary a heard-out seller or would-be partner
+   * was asked for be filed onto their record. Not told about Spam or a scam.
+   */
+  onePager?: { inbound(mail: { sender: string; text: string }): Promise<void> };
+  /** For the jitter of the poll interval; Math.random by default. */
+  random?(): number;
+}
+
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+// Both mailbox transports feed the same thread, triage and held-reply state machine.
+// Only Gmail supplies approval and send operations.
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'compose' | 'thread' | 'exists'> &
+  Partial<Pick<GmailApi, 'send' | 'draft' | 'compose'>> & {
+    exists(draft: string, parent: string): Promise<boolean>;
+    thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
+    namespace?: string;
+    wait?(signal: AbortSignal): Promise<void>;
+    close?(): void;
+  };
+
+export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSettings, ctx: MailboxContext) {
+  const stop = new AbortController();
+  const threads = ctx.threads ?? memoryThreadOwners();
+  const autonomy = ctx.autonomy ?? (() => (ctx.audience() === 'guests' ? 'draft_only' : 'observe_only'));
+  const drafts = () => draftsIn(autonomy());
+  let address = '';
+  let prefix = '';
+  let waiting: Waiting[] = [];
+  /** The messages being handed to the runner as observed, by reference, and why. */
+  const observing = new Map<string, ObserveReasonNote>();
+  /** What `host.begin` is told about the sender of each message being handed over, by reference. */
+  const beginnings = new Map<string, SessionBeginning>();
+  /** The triage decision of each message being handed over, until it is recorded. */
+  const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
+  const mismatches = new Set<string>();
+  const announcing = new Set<Promise<void>>();
+  const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
+  const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
+
+  async function reconcile() {
+    for (const item of [...waiting]) {
+      if (await api.exists(item.draft, item.parent)) continue;
+      const messages = await api.thread(item.thread, item.parent);
+      const sentMessages = messages.filter((m) => m.labelIds.includes('SENT'));
+      // A reply is found by its In-Reply-To; a dispatch's new thread (PANT-2939) by one more sent message.
+      const sent =
+        item.outbound === undefined
+          ? sentMessages.find((m) => header(m.payload, 'in-reply-to') === item.parent)
+          : sentMessages.length > item.outbound
+            ? sentMessages.at(-1)
+            : undefined;
+      // IMAP reconciles with headers alone, so the final text may be unknown.
+      const text = sent ? outgoing(sent.payload).text : undefined;
+      await ctx.mailbox.finish(item.held, !!sent, text || undefined);
+      waiting = waiting.filter((w) => w !== item);
+      await save();
+      ctx.resume(item.session);
+    }
+  }
+
+  /** The thread as it reads now, with which of its sent replies were Cardea's drafts. */
+  async function look(thread: string) {
+    const messages = await api.thread(thread);
+    const ours = new Set<string>();
+    for (const m of messages) {
+      const parent = m.labelIds.includes('SENT') ? header(m.payload, 'in-reply-to') : '';
+      if (parent && (await storage.get(draftedKey(parent)))) ours.add(parent);
+    }
+    const seen = inspect(messages, address, s, (parent) => ours.has(parent));
+    if (!seen) return;
+    const handed = seen.operatorSent ? await threads.dispatchedAt?.(thread) : undefined;
+    const mismatch =
+      handed !== undefined &&
+      messages.some(
+        (m) =>
+          m.labelIds.includes('SENT') && Number(m.internalDate) > handed && !ours.has(header(m.payload, 'in-reply-to')),
+      );
+    return { ...seen, mismatch };
+  }
+  type Look = NonNullable<Awaited<ReturnType<typeof look>>>;
+
+  /** Why a thread may only be observed, or undefined when Cardea may draft in it. */
+  async function observeWhy(thread: string, seen: Look): Promise<ObserveReasonNote | undefined> {
+    if (seen.mismatch) return 'other_tool';
+    if (seen.observe) return seen.observe;
+    let owner = await threads.get(thread);
+    // The operator wrote in it and Cardea had not been handed it: theirs from now on.
+    if (owner === undefined && seen.operatorSent) owner = await threads.detect(thread, 'operator');
+    if (owner === 'operator' || owner === 'other_tool') return owner;
+    return drafts() ? undefined : 'observe_only';
+  }
+
+  async function current(thread: string) {
+    if (stop.signal.aborted || !drafts() || waiting.some((w) => w.thread === thread)) return;
+    const seen = await look(thread);
+    if (!seen || seen.mail.thread !== thread || stop.signal.aborted) return;
+    if ((await observeWhy(thread, seen)) !== undefined) return;
+    if (await ctx.stayOut(seen.mail.sender, thread)) return;
+    if (!stop.signal.aborted && drafts()) return seen.mail;
+  }
+  async function write(thread: string, text: string, ref?: string) {
+    // The operator may have replied or started drafting during the model turn.
+    const mail = await current(thread);
+    if (!mail || (ref && mail.ref !== ref)) return;
+    const draft = await api.create(mail, address, text);
+    // A reply sent from this draft is Cardea's, not the operator's taking over the thread.
+    await storage.set(draftedKey(mail.parent), '1');
+    return { draft, mail };
+  }
+  // The runner swallows delivery errors. Persist one turn before doing network I/O,
+  // then flush it from the serial poll loop before advancing the mailbox cursor.
+  async function hold(input: HeldReplyDraft) {
+    await storage.set(prefix + 'pending', JSON.stringify({ ...input, text: signed(input.text, s) }));
+  }
+  async function flush() {
+    const key = prefix + 'pending';
+    const raw = await storage.get(key);
+    if (!raw) return;
+    const input = JSON.parse(raw) as HeldReplyDraft & { created?: { draft: string; parent: string } };
+    const thread = input.thread.id;
+    if (!input.created) {
+      const result = await write(thread, input.text, input.inReplyTo);
+      if (!result) {
+        await storage.delete(key);
+        ctx.resume(input.sessionId);
+        return;
+      }
+      input.created = { draft: result.draft, parent: result.mail.parent };
+      await storage.set(key, JSON.stringify(input));
+    }
+    let fresh: string | undefined;
+    if (!waiting.some((w) => w.draft === input.created?.draft)) {
+      const held = await ctx.mailbox.hold(input);
+      fresh = held;
+      waiting.push({ held, session: input.sessionId, thread, ...input.created });
+      await save();
+    }
+    await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
+    await storage.delete(key);
+    // Only the first flush of a new draft may attempt an automatic send.
+    if (fresh && api.send && api.draft && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
+      const id = fresh;
+      const sent = await ctx.mailbox.automatic(id, (expected, stillAllowed) =>
+        sendHeld(id, { expected, stillAllowed }),
+      );
+      if (sent) ctx.resume(input.sessionId);
+    }
+  }
+
+  /** Routes one message with inbound triage, when the connection has it. */
+  async function vet(mail: Mail): Promise<VettedMail | undefined> {
+    if (ctx.inbound === undefined) return undefined;
+    return ctx.inbound.vet({
+      thread: mail.thread,
+      messageRef: mail.ref,
+      sender: mail.sender,
+      text: mail.text,
+      mail: mail.meta,
+      receivedAt: mail.receivedAt ?? new Date().toISOString(),
+    });
+  }
+
+  /** Records a message's route once: in the session it was taken into, or with no session at all. */
+  function record(ref: string, sessionId: string | undefined): Promise<void> {
+    const entry = vetting.get(ref);
+    if (entry === undefined || entry.recorded || ctx.inbound === undefined) return Promise.resolve();
+    entry.recorded = true;
+    return ctx.inbound
+      .record(entry.vetted, sessionId, entry.routed)
+      .catch(() => ctx.onError(new Error('Inbound triage could not be recorded')));
+  }
+
+  /** Gmail no longer knows the cursor: resume from the newest message and note what was skipped. */
+  async function noteGap(from: string, to: string) {
+    const note: GapNote = { at: new Date().toISOString(), from, to };
+    const gaps = JSON.parse((await storage.get(prefix + 'gaps')) ?? '[]') as GapNote[];
+    await storage.set(prefix + 'gaps', JSON.stringify([...gaps, note].slice(-GAPS_KEPT)));
+    ctx.gap?.(note);
+  }
+
+  /** Reads the mailbox's address, its storage prefix and the drafts waiting in it. */
+  async function open() {
+    const profile = await api.profile();
+    address = profile.emailAddress;
+    prefix =
+      digest((api.namespace ?? '') + (ctx.account === undefined ? address : `${address}\u0000${ctx.account}`)) + '/';
+    waiting = JSON.parse((await storage.get(prefix + 'waiting')) ?? '[]') as Waiting[];
+    return profile;
+  }
+
+  /**
+   * Sends one held draft the operator approved (PANT-2940): as Gmail holds it now, with the
+   * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
+   * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
+   */
+  async function sendHeld(
+    held: string,
+    auto?: { expected: string; stillAllowed: () => Promise<boolean> },
+  ): Promise<{ text: string }> {
+    if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
+    if (!prefix) await open();
+    const item = waiting.find((w) => w.held === held);
+    if (!item) throw new Error('This draft is no longer waiting in Gmail');
+    const message = await api.draft(item.draft);
+    if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
+    const { text, recipients } = outgoing(message.payload);
+    if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
+    // Only the sender of the message answered can be verified, by that message's own results.
+    // A dispatch's first message (PANT-2939) answers nothing, and its new thread has no history to read.
+    const history = item.parent === '' ? [] : await api.thread(item.thread);
+    const answered = history.find((m) => header(m.payload, 'message-id') === item.parent);
+    const sender = answered === undefined ? undefined : senderOf(answered.payload);
+    const meta = answered === undefined ? undefined : metadata(answered.payload, s);
+    const identities = recipients.map(
+      (to): RecipientIdentity =>
+        to === sender && meta !== undefined ? mailIdentity(to, meta) : { kind: 'mail', address: to },
+    );
+    const allowed = (await ctx.outbound?.({ sessionId: item.session, text, recipients: identities })) ?? false;
+    if (!allowed) throw new Error('The leak guard refused this draft; edit it in Gmail');
+    // The mode may have changed while the draft was read: check it once more, just before the send.
+    if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    if (auto) {
+      const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+      if (
+        !answered ||
+        latest !== answered ||
+        !sender ||
+        recipients.length !== 1 ||
+        recipients[0] !== sender ||
+        header(message.payload, 'in-reply-to') !== item.parent ||
+        message.payload.mimeType !== 'text/plain' ||
+        text !== auto.expected.replaceAll('\r', '') ||
+        (await ctx.stayOut(sender, item.thread)) ||
+        !(await auto.stillAllowed()) ||
+        autonomy() !== 'auto_screen' ||
+        stop.signal.aborted
+      )
+        throw new Error('This draft needs operator approval');
+    }
+    await api.send(item.draft);
+    waiting = waiting.filter((w) => w.held !== held);
+    await save();
+    ctx.sent?.(item.session, held, !!auto);
+    return { text };
+  }
+
+  /**
+   * Prepares a new mail as a draft in the mailbox and holds it for the operator (PANT-2939): to one
+   * person, in a thread of its own or in `message.thread`. Nothing is sent: the draft is approved like
+   * any other (`sendHeld`) or sent by the operator in Gmail. Throws, with nothing made, when the
+   * connection does not draft.
+   */
+  async function compose(message: ComposeMessage): Promise<{ thread: string; held: string }> {
+    if (!api.compose) throw new Error('This connection only drafts replies');
+    if (stop.signal.aborted) throw new Error('This connection is stopped');
+    if (!drafts()) throw new Error('This connection does not draft mail');
+    if (!prefix) await open();
+    const text = signed(message.text, s);
+    const sentBefore =
+      message.thread === undefined
+        ? 0
+        : (await api.thread(message.thread)).filter((m) => m.labelIds.includes('SENT')).length;
+    const made = await api.compose(message.to, address, message.subject, text, message.thread);
+    const held = await ctx.mailbox.hold({
+      sessionId: message.sessionId,
+      thread: { id: made.thread },
+      inReplyTo: `dispatch:${message.sessionId}`,
+      contactId: message.contactId,
+      text,
+    });
+    waiting.push({
+      draft: made.draft,
+      thread: made.thread,
+      session: message.sessionId,
+      held,
+      parent: '',
+      outbound: sentBefore,
+    });
+    await save();
+    return { thread: made.thread, held };
+  }
+
+  async function poll(sink: InboundSink) {
+    const profile = await open();
+    const key = prefix + 'cursor';
+    const cursor = await storage.get(key);
+    let changes: { refs: Map<string, string>; checkpoint: string | undefined } | undefined;
+    if (cursor) {
+      changes = await api.changes(cursor);
+      if (!changes) {
+        await noteGap(cursor, profile.historyId);
+        changes = { refs: new Map(), checkpoint: profile.historyId };
+      }
+    } else {
+      // The first run only. The profile was read first, so what lands meanwhile comes in the next poll.
+      changes = await api.changes(undefined);
+    }
+    if (!changes) throw new Error('Mail history unavailable');
+    if (drafts()) await flush();
+    await reconcile();
+    for (const thread of new Set(changes.refs.values())) {
+      if (stop.signal.aborted) return;
+      const seen = await look(thread);
+      if (!seen || !changes.refs.has(seen.mail.ref)) continue;
+      const { mail } = seen;
+      const seenKey = prefix + 'seen/' + mail.ref;
+      if (await storage.get(seenKey)) continue;
+      let why = await observeWhy(thread, seen);
+      if (seen.mismatch) mismatches.add(mail.ref);
+      if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
+      // Before anything could be drafted, in every mode (G23): a thread the operator or another tool
+      // answers is read for its owner only, and Spam for scam records only (G14).
+      const vetted = why === 'operator' || why === 'other_tool' ? undefined : await vet(mail);
+      if (vetted !== undefined) {
+        const { decision } = vetted;
+        if (why === undefined && (!decision.mayDraft || vetted.quarantinedThread))
+          why = decision.held ? 'held' : 'quarantined';
+        // The context-first ask (PANT-2946): the operator's own lines are the draft, so the model takes no turn.
+        else if (why === undefined && vetted.ask !== undefined) why = 'context_ask';
+        vetting.set(mail.ref, { vetted, routed: why !== 'spam', recorded: false });
+      }
+      // A reply to a thread a dispatch started is an outcome, whatever the connection does with it.
+      await ctx.dispatch
+        ?.inbound({ thread, ref: mail.ref, scam: vetted?.decision.route === 'quarantine_scam' })
+        .catch(() => ctx.onError(new Error('Dispatch outcome could not be recorded')));
+      if (why !== 'spam' && vetted?.decision.route !== 'quarantine_scam') {
+        await ctx.onePager
+          ?.inbound({ sender: mail.sender, text: mail.text })
+          .catch(() => ctx.onError(new Error('A one-page summary could not be filed')));
+      }
+      if (why !== undefined) observing.set(mail.ref, why);
+      beginnings.set(mail.ref, {
+        identity: mailIdentity(mail.sender, mail.meta),
+        ...(vetted === undefined ? {} : { inbound: { route: vetted.decision.route, seller: vetted.decision.seller } }),
+      });
+      try {
+        await sink({
+          type: 'message',
+          thread: { id: thread },
+          messageRef: mail.ref,
+          author: { id: mail.sender },
+          direct: true,
+          attachments: 0,
+          text: mail.text,
+          mail: mail.meta,
+        });
+        await ctx.settled();
+        await Promise.all(announcing);
+        // Taken into no session (none could be opened): a quarantine is still stored.
+        await record(mail.ref, undefined);
+      } finally {
+        mismatches.delete(mail.ref);
+        observing.delete(mail.ref);
+        beginnings.delete(mail.ref);
+        vetting.delete(mail.ref);
+      }
+      if (why === undefined || why === 'context_ask') await flush();
+      await storage.set(seenKey, '1');
+    }
+    await storage.set(key, changes.checkpoint ?? profile.historyId);
+  }
+
+  /** The runner took a message into a session: publish a pending change of its thread's owner there. */
+  function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string, contactId: string) {
+    if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
+    const ask = vetting.get(event.messageRef)?.vetted.ask;
+    if (ask !== undefined && observing.get(event.messageRef) === 'context_ask') {
+      // Held like a model reply would be: persisted now, written to Gmail by the flush after the hand-over.
+      const holding = hold({ sessionId, thread: event.thread, inReplyTo: event.messageRef, contactId, text: ask.text })
+        .catch(() => ctx.onError(new Error('The context-first ask could not be held')))
+        .finally(() => announcing.delete(holding));
+      announcing.add(holding);
+    }
+    const routed = record(event.messageRef, sessionId);
+    const work = threads.announce(event.thread.id).then(
+      (change) => {
+        if (change !== undefined) ctx.announce?.(sessionId, change);
+      },
+      () => ctx.onError(new Error('Gmail thread owner unavailable')),
+    );
+    const recorded = routed.finally(() => announcing.delete(recorded));
+    announcing.add(recorded);
+    const tracked = work.finally(() => announcing.delete(tracked));
+    announcing.add(tracked);
+  }
+
+  const interval = () => Math.round(s.poll_seconds * 1000 * (0.9 + 0.2 * (ctx.random ?? Math.random)()));
+
+  const parts: MessageChannelParts = {
+    traits: { kind: 'message', features: ['text', 'threads'] },
+    identity: { kind: 'email', assurance: 'claimed', selfPairing: false },
+    limits: { maxTextLength: 32000 },
+    async listen(sink, signal) {
+      const running = AbortSignal.any([signal, stop.signal]);
+      while (!running.aborted) {
+        try {
+          await poll(sink);
+          if (api.wait && !running.aborted) {
+            await api.wait(running);
+            continue;
+          }
+        } catch {
+          if (!running.aborted)
+            ctx.onError(new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'));
+        }
+        if (running.aborted) return;
+        await (
+          ctx.wait?.(running) ?? delay(api.wait ? s.poll_seconds * 1000 : interval(), undefined, { signal: running })
+        ).catch(() => {});
+      }
+    },
+    async deliver(thread, text, ref) {
+      if (!address) address = (await api.profile()).emailAddress;
+      const result = await write(thread.id, text, ref);
+      if (!result) throw new Error('Mail thread unavailable');
+      return { messageRef: result.draft };
+    },
+    async dispose() {
+      stop.abort();
+      api.close?.();
+    },
+  };
+  /**
+   * Sends one mail from this mailbox to this mailbox's own address, the one Gmail reports for the account
+   * (the operator's daily brief, PANT-3340). The recipient is never a parameter, so nothing a caller wrote
+   * and no stored address can redirect it; the draft is sent at once and never held. Throws, with nothing
+   * sent, when the connection cannot compose and send, or the account has no address.
+   */
+  async function toSelf(subject: string, text: string): Promise<void> {
+    if (!api.compose || !api.send) throw new Error('This connection cannot send mail');
+    if (stop.signal.aborted) throw new Error('This connection is stopped');
+    const own = (await api.profile()).emailAddress;
+    if (typeof own !== 'string' || !/^[^\s@]+@[^\s@]+$/.test(own)) throw new Error('This mailbox has no address');
+    address = own;
+    const made = await api.compose(own, own, subject, text);
+    await api.send(made.draft);
+  }
+
+  return {
+    parts,
+    hold,
+    poll,
+    sendHeld,
+    compose,
+    toSelf,
+    taken,
+    interval,
+    /** Why the runner should only observe this message, while it is being handed over. */
+    observing: (messageRef: string) => observing.get(messageRef),
+    /** What `host.begin` is told about the sender of a message, while it is being handed over. */
+    beginning: (messageRef: string) => beginnings.get(messageRef),
+  };
+}

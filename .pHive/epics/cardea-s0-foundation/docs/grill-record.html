@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grill Record — cardea-s0-foundation</title>
+  <style>*, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    color: #1a1a1a;
+    background: #f3f4f6;
+    margin: 0;
+    padding: 0;
+  }
+  .page-wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+  }
+  .content {
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 2.5rem 3rem;
+  }
+  h1, h2, h3, h4 { margin-top: 2rem; margin-bottom: 0.5rem; font-weight: 600; }
+  h1 { font-size: 1.75rem; border-bottom: 2px solid #e5e5e5; padding-bottom: 0.5rem; }
+  h2 { font-size: 1.35rem; border-bottom: 1px solid #f0f0f0; padding-bottom: 0.25rem; }
+  p { margin: 0.75rem 0; }
+  pre {
+    background: #f6f6f6;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.875em;
+  }
+  code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 0.875em; background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  pre code { background: none; padding: 0; font-size: 1em; }
+  blockquote { border-left: 3px solid #ccc; margin: 1rem 0; padding: 0.5rem 1rem; color: #555; }
+  ul, ol { padding-left: 1.5rem; }
+  li { margin: 0.25rem 0; }
+  figure {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border: 1px dashed #ccc;
+    border-radius: 4px;
+    background: #f9f9f9;
+    text-align: center;
+  }
+  figure img { max-width: 100%; height: auto; border-radius: 3px; }
+  figure figcaption { font-size: 0.85em; color: #666; margin-top: 0.5rem; }
+  figure[data-placeholder]::before {
+    content: attr(data-placeholder);
+    display: block;
+    font-style: italic;
+    color: #888;
+    padding: 2rem;
+  }
+  .mermaid { margin: 1.5rem 0; }
+  hr { border: none; border-top: 1px solid #e5e5e5; margin: 2rem 0; }
+  a { color: #0066cc; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
+  th { background: #f5f5f5; font-weight: 600; }
+
+  /* ── Story cards ─────────────────────────────────────────── */
+  .story-card {
+    border: 1px solid #e0e7ef;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem 1rem;
+    margin: 1.5rem 0;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  }
+  .story-card > h2:first-child { margin-top: 0; }
+  .complexity-low    { border-left: 4px solid #10b981; }
+  .complexity-medium { border-left: 4px solid #f59e0b; }
+  .complexity-high   { border-left: 4px solid #ef4444; }
+
+  /* ── Status badges ───────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    font-size: 0.7em;
+    font-weight: 700;
+    padding: 0.2em 0.65em;
+    border-radius: 12px;
+    vertical-align: middle;
+    margin-left: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-pending     { background: #fef3c7; color: #92400e; }
+  .badge-in-progress { background: #dbeafe; color: #1e40af; }
+  .badge-done        { background: #d1fae5; color: #065f46; }
+  .badge-blocked     { background: #fee2e2; color: #991b1b; }
+  .badge-todo        { background: #f3f4f6; color: #374151; }
+
+  /* ── Collapsible details ─────────────────────────────────── */
+  details {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin: 0.75rem 0;
+    overflow: hidden;
+  }
+  details > summary {
+    padding: 0.55rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #f9fafb;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before {
+    content: 'B6';
+    font-size: 0.6em;
+    transition: transform 0.15s;
+    flex-shrink: 0;
+    color: #9ca3af;
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details[open] > summary { border-bottom: 1px solid #e5e7eb; }
+  .details-body { padding: 0.75rem 1rem; }
+
+  /* ── Sticky TOC ──────────────────────────────────────────── */
+  .toc-nav {
+    position: sticky;
+    top: 1rem;
+    width: 210px;
+    flex-shrink: 0;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.82em;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+  .toc-nav h4 {
+    margin: 0 0 0.6rem;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #6b7280;
+  }
+  .toc-nav ol { padding-left: 1rem; margin: 0; list-style: none; padding-left: 0; }
+  .toc-nav li { margin: 0.25rem 0; }
+  .toc-nav li.toc-h3 { padding-left: 0.9rem; }
+  .toc-nav a { color: #374151; text-decoration: none; }
+  .toc-nav a:hover { color: #0066cc; text-decoration: underline; }
+
+  /* ── Syntax highlight ────────────────────────────────────── */
+  .hl-k { color: #7c3aed; font-weight: 600; }
+  .hl-s { color: #059669; }
+  .hl-c { color: #9ca3af; font-style: italic; }
+  .hl-n { color: #d97706; }
+
+  /* ── Dark mode ───────────────────────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    body { color: #e5e7eb; background: #0f172a; }
+    .content { background: #1e293b; border-color: #334155; }
+    h1 { border-bottom-color: #334155; }
+    h2 { border-bottom-color: #263045; }
+    pre { background: #0f172a; border-color: #334155; }
+    code { background: #334155; color: #e2e8f0; }
+    blockquote { border-color: #4b5563; color: #9ca3af; }
+    th { background: #334155; }
+    th, td { border-color: #4b5563; }
+    figure { border-color: #4b5563; background: #0f172a; }
+    figure figcaption { color: #9ca3af; }
+    a { color: #60a5fa; }
+    hr { border-color: #334155; }
+    .story-card { background: #1e293b; border-color: #334155; box-shadow: none; }
+    .toc-nav { background: #0f172a; border-color: #334155; }
+    .toc-nav h4 { color: #9ca3af; }
+    .toc-nav a { color: #d1d5db; }
+    .toc-nav a:hover { color: #60a5fa; }
+    details { border-color: #334155; }
+    details > summary { background: #0f172a; }
+    details[open] > summary { border-color: #334155; }
+    .badge-pending     { background: #451a03; color: #fde68a; }
+    .badge-in-progress { background: #1e3a5f; color: #93c5fd; }
+    .badge-done        { background: #064e3b; color: #6ee7b7; }
+    .badge-blocked     { background: #450a0a; color: #fca5a5; }
+    .badge-todo        { background: #1e293b; color: #9ca3af; }
+    .hl-k { color: #a78bfa; }
+    .hl-s { color: #34d399; }
+    .hl-c { color: #6b7280; }
+    .hl-n { color: #fbbf24; }
+  }
+
+  /* ── Print ───────────────────────────────────────────────── */
+  @media print {
+    body { background: #fff; color: #000; }
+    .page-wrap { display: block; padding: 0; max-width: 100%; }
+    .toc-nav { display: none; }
+    .content { border: none; box-shadow: none; border-radius: 0; padding: 0.5rem 0; }
+    .story-card { box-shadow: none; break-inside: avoid; border: 1px solid #ccc; }
+    details > :not(summary) { display: block !important; }
+    details { border: none; }
+    details > summary { background: none; border: none; cursor: default; }
+    details > summary::before { display: none; }
+    a { color: #000; text-decoration: underline; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  }</style>
+  
+</head>
+<body>
+  <div class="page-wrap">
+    <nav class="toc-nav"><h4>Contents</h4><ol><li><a href="#summary">Summary</a></li><li><a href="#vocabulary-mismatches">Vocabulary mismatches</a></li><li><a href="#hidden-assumptions">Hidden assumptions</a></li><li><a href="#unresolved-tensions">Unresolved tensions</a></li><li><a href="#convention-violations">Convention violations</a></li><li><a href="#posture-mismatches">Posture mismatches</a></li><li><a href="#notes">Notes</a></li><li><a href="#out-of-scope-this-pass">Out of scope (this pass)</a></li></ol></nav>
+    <div class="content">
+      <h1 id="grill-record-cardea-s0-foundation">Grill Record — cardea-s0-foundation</h1>
+<p><strong>Source draft:</strong> <code>.pHive/epics/cardea-s0-foundation/docs/design-discussion.md</code> (revision 2, rewritten for D8 revised, D9, D10, D11) <strong>CONTEXT.md substrate:</strong> present <strong>inconsistency_risk_signals:</strong> present <strong>round_number:</strong> 1 <strong>unresolved_count:</strong> 24 <strong>Generated:</strong> 2026-12-11T20:23:40-06:00</p>
+<p>This record replaces the earlier one, which was run against the Pantheon tack-on draft. Finding ids below are new and do not correspond to the ids in the draft's appendix (&quot;grill finding resolution map&quot;).</p>
+<section class="story-card"><h2 id="summary">Summary</h2>
+<ul>
+<li>Vocabulary mismatches: 3 findings</li>
+<li>Hidden assumptions: 8 findings</li>
+<li>Unresolved tensions: 7 findings</li>
+<li>Convention violations: 3 findings</li>
+<li>Posture mismatches: 3 findings</li>
+</ul>
+<p>Of the five <code>inconsistency_risk_signals</code> in the research brief, the draft treats three directly (the <code>01</code> data-model conflict, the public-route question as B1, branch protection as A4). The other two (Pantheon wording left in README and KICKOFF; &quot;Postgres-ready&quot; in the team config) are covered only by a one-line reconciliation item in F7; see C2.</p>
+<p>The pass was weighted toward the operator's words in <code>direction-change.md</code> items 3 to 6 and D8 to D11.</p>
+</section><section class="story-card"><h2 id="vocabulary-mismatches">Vocabulary mismatches</h2>
+<ul>
+<li><strong>V1</strong> — &quot;works&quot; and &quot;the first PR&quot; (draft) against the operator's &quot;a full working knowledge graph ... and having that work&quot; and D10's &quot;its own working knowledge graph&quot;.</li>
+</ul>
+<p>  - Draft location: line 96 (&quot;so the graph can 'work' for a receptionist&quot; introduces an interface, a type and an in-memory implementation), line 100 (&quot;a receptionist that holds a profile but no queryable knowledge&quot;), line 102 (&quot;The operator's requirement is that the graph works, not that it ships in the first PR&quot;)   - Reference: <code>direction-change.md</code> item 4; D10; <code>.pHive/CONTEXT.md</code> &quot;Receptionist&quot; (&quot;Each has its own persona, policy, calendars, sender identities and knowledge graph&quot;)   - Question for planner: Option B moves the graph to a different epic and a different release (0.2.0), not a later PR; in the wording the operator will read at the gate, is a 0.1.0 receptionist with no knowledge graph still a &quot;receptionist&quot; as the glossary defines one, and which sentence tells the operator plainly that the first full release does not contain the thing item 4 says must work?</p>
+<ul>
+<li><strong>V2</strong> — &quot;internal&quot; is used alone in three senses after the draft rules that it is not.</li>
+</ul>
+<p>  - Draft location: line 15 (&quot;The word 'internal' alone is not used&quot;), line 96 (&quot;<code>public</code> or <code>internal</code>, default <code>internal</code>&quot;), line 104 (&quot;internal routes 404 on the public one&quot;), line 122 (&quot;(internal)&quot; as what a user can do), line 182 (&quot;bearer token on internal routes&quot;)   - Reference: draft section 0 Terms; <code>.pHive/CONTEXT.md</code> Conventions (&quot;Port <code>8752</code> is internal only&quot;); PRD R0.7 (&quot;internal route&quot;)   - Question for planner: Which of the three senses (a listener, a visibility label on knowledge, a slice with nothing user-visible) keeps the bare word, and what are the other two called in stories and test names?</p>
+<ul>
+<li><strong>V3</strong> — <code>hold</code> (a rollout mode) and <code>HOLD_FOR_REVIEW</code> (a verdict) are used for the same default, the mode is scoped &quot;per receptionist&quot; where the glossary says &quot;per brand&quot;, and the default starts at <code>hold</code> where D3 starts at <code>shadow</code>.</li>
+</ul>
+<p>  - Draft location: line 41 (&quot;a policy (rollout mode, default <code>hold</code>; D3)&quot;), line 68 (&quot;policy <code>hold</code>&quot;), line 83 (&quot;absent policy fields default to hold ... cannot silently loosen <code>HOLD_FOR_REVIEW</code>&quot;), line 172 (C8)   - Reference: <code>.pHive/CONTEXT.md</code> &quot;Rollout mode&quot; (&quot;per brand, <code>shadow</code> ... <code>hold</code> ... <code>active</code>&quot;) and &quot;Verdict&quot;; D3 (&quot;<code>shadow</code> in S1 ... <code>hold</code> + <code>ROLODEX_ONLY</code> for the first 2 weeks of S2&quot;); PRD R0.5 (&quot;then the policy is <code>HOLD_FOR_REVIEW</code>&quot;)   - Question for planner: Is the thing that defaults a rollout mode or a verdict; is it a property of the receptionist or of the brand when two receptionists share one brand; and does a new receptionist begin in <code>shadow</code> (D3's order) or <code>hold</code> (the draft)?</p>
+</section><section class="story-card"><h2 id="hidden-assumptions">Hidden assumptions<span class="badge badge-done">done</span></h2>
+<ul>
+<li><strong>H1</strong> — Draft assumes that deferring the knowledge graph to the next epic satisfies item 4 (&quot;and that must work&quot;) and item 5 (&quot;first we test and ensure it all works locally&quot;).</li>
+</ul>
+<p>  - Draft location: line 21 (&quot;The knowledge graph is the open scope question&quot;), lines 98-102 (options A and B, &quot;Recommendation: B&quot;), line 127 (definition of done for release 0.1.0), line 151 (A1)   - Why this matters: D11 makes the end of an epic a &quot;full release&quot;. Under B the first full release contains several separate receptionists, none of which knows anything; the draft's own downside line says so. The recommendation rests on a reading of the operator's intent (&quot;not that it ships in the first PR&quot;) that the operator has not stated, and A1 presents it as a scheduling choice. If the operator meant &quot;the first thing I can pull down has a working graph&quot;, 0.1.0 is released against the direction.   - Question for planner: What does the operator see, at the 0.1.0 release, that shows &quot;a full working knowledge graph ... having that work&quot;, and if the answer is &quot;nothing until 0.2.0&quot;, is 0.1.0 still a release D11 calls for, or a <code>dev</code> milestone?</p>
+<ul>
+<li><strong>H2</strong> — Draft assumes &quot;a first receptionist running locally&quot; is something a newcomer can see, while the only observable is a status row behind a token that is never printed.</li>
+</ul>
+<p>  - Draft location: line 19 (&quot;has a first receptionist running locally&quot;), line 81 (&quot;generates the operator token into <code>secrets.env</code> (0600) and never prints it&quot;), line 104 (&quot;Everything except <code>/health</code> needs a bearer token&quot;; &quot;serves no routes in this epic&quot;), line 118 (&quot;stand up a first receptionist from a clean clone&quot;), line 168 (C4)   - Why this matters: The operator's words are &quot;see and stand up their first one&quot;. In this epic a receptionist takes no visitor input, has no persona in use, no knowledge and no public route. The one place it appears is <code>GET /api/v1/status</code>, which needs a token the user has to dig out of a 0600 file (inside a volume owned by a numeric non-root user on the Docker path). &quot;The README quickstart is under ten lines&quot; has to carry that step too.   - Question for planner: After the last quickstart command, what does the person look at to know their receptionist exists and is theirs, and how do they obtain the token on the plain and Docker paths?</p>
+<ul>
+<li><strong>H3</strong> — Draft assumes &quot;someone pulls the repo down&quot; while the repository is private, and recommends keeping it so through the 0.1.0 release.</li>
+</ul>
+<p>  - Draft location: line 9 (&quot;anyone who pulls down the open-source release&quot;), line 33 (&quot;this private personal repository&quot;), line 110 (&quot;make the repository public ... but history needs the personal-data scan first&quot;; &quot;I recommend the third now and revisiting at the release&quot;), line 123 (&quot;pull the release and follow the README&quot;), line 171 (C7, LICENSE added in F7)   - Why this matters: A GitHub release on a private repository can be pulled only by the owner. The manual check (&quot;a fresh clone followed from the README by a person who did not write it&quot;, line 183) needs someone with access. The scan in line 108 covers <code>git ls-files</code>, not history, and no slice F0 to F7 scans history, so the precondition the draft names for going public has no owner. No LICENSE exists until the last slice.   - Question for planner: At which point between F0 and the 0.1.0 release does the repository become pullable by someone other than the operator, and which slice carries the history scan that line 110 says must come first?</p>
+<ul>
+<li><strong>H4</strong> — Draft assumes <code>npx cardea</code> resolves to this checkout's build, and that one quickstart serves both the clone and the release tarball.</li>
+</ul>
+<p>  - Draft location: lines 71-78 (<code>npm ci &amp;&amp; npm run build</code>, then <code>npx cardea init</code> and the rest), line 110 (&quot;<code>gh release create</code> ... with an <code>npm pack</code> tarball&quot;), line 171 (&quot;Distribution is <code>git clone</code> plus the GitHub release tarball; npm publish is out&quot;)   - Why this matters: With npm publish out, <code>npx cardea</code> depends on how npm resolves a bin for the current project; if it does not resolve locally it goes to the registry for whatever package holds that name, which is not this code. An <code>npm pack</code> tarball normally carries built output and no lockfile or sources, so <code>npm ci &amp;&amp; npm run build</code> is a different path there. Neither is in the verification list (line 182).   - Question for planner: What evidence shows <code>npx cardea</code> runs the local build from a fresh clone with no network, and what are the exact commands for someone who downloaded the release tarball instead of cloning?</p>
+<ul>
+<li><strong>H5</strong> — Draft assumes the newcomer has Node 24.15 or newer, states the <code>node:sqlite</code> stability label as fact, and has <code>doctor</code> block on FTS5.</li>
+</ul>
+<p>  - Draft location: line 29 (&quot;<code>node:sqlite</code> is Stability 1.2 (release candidate) from Node 24.15&quot;), line 39 (&quot;<code>engines</code> <code>&gt;=24.15</code>&quot;), line 81 (&quot;<code>doctor</code> checks Node <code>&gt;=24.15</code>, FTS5 via <code>pragma_compile_options</code>&quot;)   - Why this matters: <code>research-raw-knowledge.md</code> item 13 lists the stability label on the 24.x docs as unverified. <code>doctor</code> is itself a Node program in this package, so on an older Node the failure may come from <code>npm ci</code> (engines) or an import error before <code>doctor</code> can name the problem. Under option B nothing in 0.1.0 uses FTS5, yet its absence stops a first run. Audience line 9 says &quot;with little setup&quot;.   - Question for planner: What does a person on the current Node LTS before 24.15 see, and at which command; what is the source for the stability claim; and why is FTS5 a blocking check in a release whose graph is deferred?</p>
+<ul>
+<li><strong>H6</strong> — Draft assumes the CLI and a running service agree on state without saying how.</li>
+</ul>
+<p>  - Draft location: line 76 (&quot;<code>npx cardea start</code> # opens every receptionist&quot;), line 77 (<code>receptionist add</code>), line 78 (<code>remove</code>, <code>backup</code>), line 110 (smoke: &quot;<code>start</code>, status, add a second receptionist, assert isolation&quot;), line 167 (C3, home default)   - Why this matters: PRD R0.4 reads &quot;Given a running install, when <code>receptionist add personal</code> runs ... then a second receptionist exists&quot;. The draft does not say whether <code>add</code> and <code>remove</code> write the registry and files directly while <code>start</code> holds them open, go through the operator API (which then has routes this epic does not list), or need a restart. <code>remove</code> deleting a directory whose database the server has open, and <code>backup</code> of a file in use, depend on the answer. It also does not say how <code>doctor</code>, <code>start</code> and <code>receptionist</code> find a home that interactive <code>init</code> placed somewhere other than the default.   - Question for planner: Does a running service pick up an added or removed receptionist, by what mechanism, and how do later commands locate the instance home chosen at <code>init</code>?</p>
+<ul>
+<li><strong>H7</strong> — Draft assumes &quot;the receptionist handle&quot; can be the first argument of every connector method, the LLM connector included, without saying what that handle can reach.</li>
+</ul>
+<p>  - Draft location: line 53 (&quot;A <code>ReceptionistStore</code> handle ... opens only that receptionist's file&quot;), line 85 (&quot;Every method takes the receptionist handle first&quot;), line 91 (&quot;<code>completeStructured</code> takes no tool definitions and no secret; the call site type <code>visitor_turn</code> cannot carry private data&quot;), line 96 (&quot;the visitor-facing call sees only the public projection and never queries the graph&quot;)   - Why this matters: If the handle is the store handle, the LLM and notification connectors receive read and write access to the file that will hold the <code>internal</code> knowledge, which sits against &quot;never queries the graph&quot;. If it is an id or a narrower object, the draft uses one phrase for two things and the import-boundary test (line 53, line 182) is written against the wrong one.   - Question for planner: What type is &quot;the receptionist handle&quot; that connectors receive, what can be read through it, and is it the same object the visitor-facing call site gets?</p>
+<ul>
+<li><strong>H8</strong> — Draft assumes an in-memory <code>KnowledgeStore</code> is a sound stand-in for a per-receptionist, on-disk graph, and that tests against it carry over.</li>
+</ul>
+<p>  - Draft location: line 74 (&quot;<code>init --example</code> # a demo receptionist ... example.com contacts only&quot;), line 94 (&quot;Interface plus deterministic fake under option B&quot;), line 96 (&quot;the graph lives in the receptionist's own file&quot;; &quot;a deterministic in-memory implementation&quot;; &quot;the two-receptionist leak test pattern that the graph epic extends&quot;), line 100 (&quot;<code>init</code> cannot yet seed offers and FAQs&quot;)   - Why this matters: An in-memory store is per process and empty after every restart, so under B the example's &quot;contacts&quot; have nowhere to live, and PRD R0.8's &quot;Given two receptionists with knowledge&quot; can only be set up inside a test. A leak test that passes on two in-memory maps says nothing about FTS5, recursive CTEs or the public projection over SQLite, which the research names as where leaks occur.   - Question for planner: Under option B, what does <code>init --example</code> create beyond a profile, and what does a passing R0.8 test on the in-memory implementation entitle the graph epic to assume?</p>
+</section><section class="story-card"><h2 id="unresolved-tensions">Unresolved tensions<span class="badge badge-done">done</span></h2>
+<ul>
+<li><strong>U1</strong> — Draft says this epic &quot;is the first half&quot; of the operator's order (local, then self-host) and also places self-hosting three epics later, while building the container in this one.</li>
+</ul>
+<p>  - Draft location: line 10 (&quot;Works locally first, then the operator self-hosts&quot;), line 23 (&quot;This epic is the first half&quot;), line 102 (order: foundation, graph, retrofit shield, chat front desk), line 110 (Dockerfile, hardening, compose), line 159 (B3: self-hosting &quot;after the graph and before S1 goes live&quot;)   - Tension: The operator's order has two steps. The draft's epic order in line 102 has no self-hosting step; B3 adds one as a later decision; and container hardening for a hosted setting is done now. It is unclear whether &quot;it all works locally&quot; is finished at 0.1.0, at the graph, or only once a visitor can reach a receptionist (S2).   - Question for planner: Where in the epic sequence does &quot;ensure it all works locally&quot; end and &quot;host our own&quot; begin, and is the container in this epic part of the local half or an early piece of the hosting half?</p>
+<ul>
+<li><strong>U2</strong> — Draft gives the <code>SystemStore</code> a job claimer and also puts every <code>jobs</code> table inside a receptionist's own file.</li>
+</ul>
+<p>  - Draft location: line 53 (&quot;A <code>SystemStore</code> serves only the registry, the migration runner and the job claimer&quot;), line 63 (&quot;Each file has its own <code>jobs</code> table; a worker loop per receptionist (later)&quot;), line 122 (&quot;<code>jobs</code> table with claim, retry and lock-expiry tests (worker deferred)&quot;)   - Tension: A claimer that lives in the system store must open receptionist files to claim, which is the cross-file access the handle rule forbids; a claimer per receptionist does not belong to the <code>SystemStore</code>. Lock expiry is tested with no worker and no job producer in the epic.   - Question for planner: Which component claims jobs, through which handle, and what does the lock-expiry test exercise when nothing in 0.1.0 enqueues or runs a job?</p>
+<ul>
+<li><strong>U3</strong> — Draft wants removal to be provable erasure and also wants removal and creation audited, with the audit log inside the file that is erased.</li>
+</ul>
+<p>  - Draft location: line 41 (&quot;The records that exist in this epic are its profile, <code>audit_log</code>, <code>jobs</code> and <code>schema_migrations</code>&quot;), line 61 (&quot;Remove the directory; erasure is provable&quot;), line 106 (&quot;the audit test exercises real transitions (receptionist created, config seeded, job state change, receptionist removed)&quot;)   - Tension: A &quot;receptionist removed&quot; row written to that receptionist's <code>audit_log</code> is deleted with the directory; written anywhere else it is a record about a receptionist held outside its file, which the registry is not described as holding. PRD R0.2 requires an <code>audit_log</code> row for &quot;any state change&quot;.   - Question for planner: Where is the &quot;receptionist removed&quot; (and &quot;created&quot;) audit row stored, and does keeping it conflict with &quot;erasure is provable&quot;?</p>
+<ul>
+<li><strong>U4</strong> — Draft says each receptionist is &quot;fully separate&quot; and also resolves secrets &quot;per receptionist first, then install-wide&quot;.</li>
+</ul>
+<p>  - Draft location: line 19 (&quot;each fully separate from the others&quot;), line 50 (&quot;install-wide secrets (operator token, shared LLM key)&quot;), line 83 (&quot;Secrets resolve per receptionist first, then install-wide&quot;)   - Tension: With a fallback, a receptionist that lacks its own value silently uses a shared one. For an LLM key that is a convenience; for a sender or calendar credential added in S1 it is one receptionist acting with another identity, which D10 (&quot;its own ... calendars and sender identities&quot;) and the <code>identity-isolation</code> concern speak to. The operator's word was &quot;separate&quot;.   - Question for planner: Which secret names may fall back to the install-wide file and which may not, and how does a receptionist's owner see that it is running on a shared credential?</p>
+<ul>
+<li><strong>U5</strong> — Draft describes three different PR shapes for the same epic.</li>
+</ul>
+<p>  - Draft location: line 13 (&quot;strategy per-epic (feature branch to <code>dev</code> by PR ...)&quot;), line 102 (&quot;split at the graph slice into two PRs to <code>dev</code>&quot;), line 125 (&quot;F3, F4 and F5 in parallel&quot;), line 127 (&quot;F0 to F7 merged to <code>dev</code> by PR, each tested locally first and CI green&quot;), line 231 (&quot;with it included the epic should be two PRs to dev&quot;)   - Tension: Line 127 reads as one PR per slice (eight), line 231 implies one PR under option B and two under A, and <code>hive.config.yaml</code> sets <code>branch_strategy: per-epic</code> and <code>pr_style: single-commit</code> on one branch (<code>feat/cardea-s0-foundation</code>), on which three slices cannot run in parallel. D11's unit is &quot;a feature branch&quot; reaching <code>dev</code> by PR.   - Question for planner: How many PRs to <code>dev</code> does this epic make, from which branches, and what does &quot;each tested locally first and CI green&quot; attach to?</p>
+<ul>
+<li><strong>U6</strong> — Draft treats CI as optional (C9) under a locked decision that says every PR &quot;must pass CI&quot;, and relies on Actions for the release either way.</li>
+</ul>
+<p>  - Draft location: line 33 (&quot;whether this account has minutes is unverified&quot;), line 110 (&quot;is the gate of record; CI repeats it&quot;), line 138, line 173 (C9: &quot;if not, <code>scripts/verify</code> alone gates, and the release workflow is exercised on the dry-run tag&quot;), line 187   - Tension: D11 and the operator's &quot;following CI/CD&quot; make CI a requirement, not a repeat. If Actions cannot run, the dry-run tag cannot exercise <code>release.yml</code> either, so C9's fallback contradicts itself, and the 0.1.0 definition of done (&quot;<code>release.yml</code> has produced the GitHub release&quot;) cannot be met. Nothing records that <code>scripts/verify</code> passed locally before a PR was opened.   - Question for planner: Is the epic allowed to proceed past F0 before it is known whether Actions run on this account, and what is the evidence on a PR that the local gate passed?</p>
+<ul>
+<li><strong>U7</strong> — Draft and PRD give two outcomes for a loose secret-file mode, and two rules for where the instance home may be.</li>
+</ul>
+<p>  - Draft location: line 43 (&quot;the load fails if it resolves inside the repo root&quot;), line 81 (&quot;non-zero exit on blocking failures&quot;; &quot;outside any git repo&quot;), line 83 (&quot;Secret files must be 0600 and <code>doctor</code> warns otherwise&quot;)   - Tension: PRD R0.3 lists &quot;loose secret-file mode&quot; and &quot;home inside a git repo&quot; among the conditions where <code>doctor</code> &quot;exits non-zero&quot;; PRD R0.5 says for the same file mode &quot;then it warns&quot; and rejects a home &quot;inside the repository root&quot;. &quot;Must be 0600&quot; with a warning, and &quot;the Cardea repo&quot; against &quot;any git repo&quot;, are each two different tests.   - Question for planner: Is a group-readable secret file a blocking failure or a warning, and is the rule &quot;not inside this checkout&quot; or &quot;not inside any git repository&quot;?</p>
+</section><section class="story-card"><h2 id="convention-violations">Convention violations</h2>
+<ul>
+<li><strong>C1</strong> — Draft proposes a whole-tree scan that fails on files already tracked, which contradicts running it as a gate from F0.</li>
+</ul>
+<p>  - Draft location: line 108 (&quot;Over the whole tracked tree (<code>git ls-files</code>): ... <code>home</code>, <code>$PANTHEON_ROOT/</code> and <code>Users</code> paths&quot;), line 116 (F0 includes the scan in <code>scripts/verify</code> and CI)   - Convention: <code>generic-core</code> concern (&quot;No secret, token, real address or host path in the diff&quot;); CLAUDE.md &quot;Core stays generic&quot;. Tracked files containing <code>$PANTHEON_ROOT/</code> paths today: <code>CLAUDE.md</code>, <code>.pHive/CONTEXT.md</code>, <code>.pHive/project-profile.yaml</code>, <code>.pHive/teams/cardea-team.yaml</code>. The draft itself and the research brief (in <code>.pHive/epics/</code>, not yet tracked) cite <code>$PANTHEON_ROOT/scratch/...</code> and <code>$PANTHEON_ROOT/code</code>.   - Question for planner: Are the operator's host paths in <code>CLAUDE.md</code> and <code>.pHive/</code> removed, allowlisted, or kept out of the published tree, and is <code>.pHive/</code> (planning records naming this host and sibling private repos) part of what &quot;someone pulling this down&quot; receives?</p>
+<ul>
+<li><strong>C2</strong> — Draft lists the docs reconciliation as three items in the last slice, which leaves the first thing a newcomer reads describing a Pantheon god for the whole epic.</li>
+</ul>
+<p>  - Draft location: line 116 (F0: &quot;README start&quot;), line 123 (F7: &quot;docs reconciliation&quot;), line 127 (&quot;deep-dive <code>01</code> data model and <code>brand_id</code> wording, README, team config&quot;)   - Convention: <code>documentation</code> concern (&quot;List each doc and what section needs updating&quot;; &quot;No stale references to old behavior remain&quot;); research brief signals 4 and 5. Not in the draft's list: <code>CLAUDE.md</code> lines 3 and 5 (&quot;Pantheon's ... god&quot;, &quot;queued to tack into <code>pantheon-v2</code>&quot;, &quot;D1–D8&quot;), <code>README.md</code> lines 3, 9, 43, 62, 68, the <code>KICKOFF.md</code> tack-on checklist, <code>.pHive/project-profile.yaml</code> lines 47, 52, 75 (&quot;Postgres-ready&quot;, &quot;LLM through Heimdall&quot;), the team config's &quot;L2 HTTP service&quot; and &quot;Postgres-ready&quot;, and <code>CONTEXT.md</code> Conventions (&quot;cross the edge&quot;).   - Question for planner: Which slice owns each of these edits, and is it acceptable for <code>dev</code> to carry a README that opens &quot;In Pantheon, Cardea is ...&quot; alongside a standalone quickstart from F0 to F7?</p>
+<ul>
+<li><strong>C3</strong> — Draft attaches four concerns to every story and leaves out two whose <code>applies_when</code> covers every story, and calls six fakes &quot;standalone implementations&quot;.</li>
+</ul>
+<p>  - Draft location: line 21 (&quot;eight connector interfaces with standalone implementations only&quot;), lines 89-94 (two real, six &quot;interface plus fake&quot;), line 144 (&quot;Concerns attached to every story: documentation, generic-core, receptionist scoping ..., standalone-and-pantheon-modes&quot;)   - Convention: <code>.pHive/cross-cutting-concerns.yaml</code>: <code>pr-and-release-process</code> (<code>applies_when: Every story</code>), <code>easy-standalone-setup</code> (any required setting, command or setup step; &quot;Works from a fresh clone with no Pantheon services reachable&quot;), and <code>standalone-and-pantheon-modes</code> checklist item &quot;The standalone implementation is real and tested&quot; (its <code>applies_when</code> is &quot;Story calls a sibling god or an external provider&quot;, which no story here does)   - Question for planner: Are <code>easy-standalone-setup</code> and <code>pr-and-release-process</code> omitted on purpose, and for each of the six fake connectors is &quot;real and tested&quot; explicitly deferred to a named later epic or considered met by the fake?</p>
+</section><section class="story-card"><h2 id="posture-mismatches">Posture mismatches</h2>
+<ul>
+<li><strong>P1</strong> — Draft keeps a connector set, an audit column and two open questions that are shaped by Pantheon's services, in an epic stated to need nothing from Pantheon.</li>
+</ul>
+<p>  - Draft location: line 94 (&quot;contacts, memory, pipeline context ... backed by the receptionist's own graph under option A&quot;), line 106 (<code>audit_log</code> column <code>lane</code>), line 157 (B1: &quot;against D5 and PRD R2.1 and the exact-match edge allowlist&quot;), line 158 (B2: &quot;the 'only two paths cross the edge' rule&quot;), line 144 (<code>standalone-and-pantheon-modes</code> on every story)   - Posture reference: D9 (&quot;first and foremost an open-source receptionist&quot;; &quot;read it as the optional Pantheon mode&quot;); <code>direction-change.md</code> item 2; research brief section 4 (&quot;Edge allowlisting is ... a concern of the Pantheon edge and the D5 proxy, not of this epic&quot;)   - Question for planner: Standalone, what are &quot;contacts&quot;, &quot;memory&quot; and &quot;pipeline context&quot; as three separate interfaces over one receptionist's graph, what does <code>lane</code> record without Heimdall, and are B1 and B2 decided against a standalone install's needs or against the Pantheon edge's allowlist?</p>
+<ul>
+<li><strong>P2</strong> — Draft keeps design choices justified by a later host of many receptionists, which D8 places outside this repository.</li>
+</ul>
+<p>  - Draft location: line 39 (&quot;keeps a worker thread or a later wrapper possible&quot;), line 41 (&quot;each with <code>receptionist_id</code> stored for export&quot;), line 60 (&quot;hand one to another operator&quot;), lines 62-63 (&quot;a failed one blocks that receptionist only&quot;; &quot;no cross-receptionist lock contention&quot;; &quot;one heavy import slows every receptionist&quot;), line 119 (&quot;per-receptionist migration failure isolation&quot;)   - Posture reference: D8 (&quot;None of that wrapper's concerns ... belong in this repository&quot;); draft line 10 (scale: one operator, about six receptionists, a handful of chats a day)   - Question for planner: At the stated scale, which of these (a Promise-returning store for a later wrapper, a redundant <code>receptionist_id</code> column inside a single-receptionist file, contention and failure isolation between receptionists) are needed by one operator's install, and which are being carried for the wrapper product?</p>
+<ul>
+<li><strong>P3</strong> — Draft ships, in a &quot;full release&quot;, several parts that nothing in the release calls, against &quot;first we test and ensure it all works&quot;.</li>
+</ul>
+<p>  - Draft location: line 91 (LLM: &quot;The provider call lands with the first slice that needs it&quot;), lines 92-94 (fakes for notifications, approvals, contacts, memory, pipeline context), line 104 (public listener &quot;serves no routes in this epic&quot;; <code>TemplateReply</code>), line 122 (jobs with &quot;worker deferred&quot;; <code>KnowledgeStore</code> in-memory), line 184 (&quot;Not verifying: ... the public listener beyond 'off by default, empty, 404 for everything'&quot;)   - Posture reference: <code>direction-change.md</code> item 5 (&quot;first test and ensure it all works locally&quot;); D11 (&quot;full testing, then a full release&quot;); <code>easy-standalone-setup</code> concern   - Question for planner: For each seam with no caller in 0.1.0 (six fake connectors, <code>jobs</code>, the public listener, <code>TemplateReply</code>, <code>KnowledgeStore</code>), what does &quot;works&quot; mean and how would a failure show before the epic that first uses it; and is carrying them in the first release an explicit, justified choice?</p>
+</section><section class="story-card"><h2 id="notes">Notes</h2>
+<ul>
+<li>Facts checked and found consistent with the sources: PRD S0 is R0.1 to R0.11 and matches the slice table's content; <code>architecture.md</code> carries the same A1 and A2 decisions; the research brief's isolation and first-run recommendations are reproduced accurately; <code>dev</code> and <code>main</code> exist. The draft's &quot;R0.1 to R0.x&quot; (lines 127 and 180) does not name the upper bound, and the slice table does not map slices to requirement numbers.</li>
+<li>The research's &quot;minimum for a useful first receptionist&quot; is a brand and operator profile, a few offers or FAQs, policy defaults and one calendar target (<code>research-raw-knowledge.md</code> line 150). The draft's first-run minimum (name, brand, blurb; line 68) is below that by the research's own measure; the research brief says so and the draft does not repeat it.</li>
+<li>&quot;Slice&quot; names both S0 to S6 (<code>CONTEXT.md</code>, <code>KICKOFF.md</code>) and F0 to F7, and the proposed graph and self-hosting epics have no S number while S1 and S2 keep theirs. PRD's S0 section already says the graph is &quot;its own epic&quot;, which presumes the answer to A1.</li>
+<li><code>ROLODEX_ONLY</code> and &quot;Rolodex-only filing&quot; (line 102) remain the name of a first-class outcome in a product that no longer writes to Rolodex by default. Outside this epic; recorded as an observation.</li>
+<li><code>/health</code> is given a fixed shape with the literal <code>&quot;version&quot;:&quot;0.1.0&quot;</code> (line 104) where the PRD has <code>&lt;semver&gt;</code>.</li>
+<li><code>npm audit</code> is in both <code>scripts/verify</code> and CI (line 110); it needs the network and can fail on an advisory unrelated to the change, which bears on &quot;the gate of record&quot; and on &quot;no network at test time&quot; (line 144).</li>
+<li>A4 (branch protection) is acknowledged by the draft with options and a question, so it is not listed as a finding. Its public-repository option is tied to H3 and C1.</li>
+<li>The appendix maps findings from the previous grill record, which this record overwrites; the ids there now refer to a record that no longer exists.</li>
+</ul>
+</section><section class="story-card"><h2 id="out-of-scope-this-pass">Out of scope (this pass)</h2>
+<p>Grill does NOT propose solutions, score quality, gate work, or prioritize findings. Each finding ends with a question for the planner; the planner's job is to revise the draft (or document accepted deviations) before stories are written.</p></section>
+    </div>
+  </div>
+</body>
+</html>

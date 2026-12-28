@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Runs every local check in order and stops at the first failure.
+# The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
+# smoke needs TMPDIR (or CARDEA_SMOKE_SCRATCH) pointing outside the repository.
+# A skippable command returns 77 under verify. Keep running after a skip so
+# the summary records all missing prerequisites. Ordinary failures stop here.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+  printf '\n== verify: %s ==\n' "$1"
+}
+
+# Nested verify runs in the test suite must not write to the outer gate report.
+export -n CARDEA_GATE_RESULTS
+missing=0
+report() {
+  printf 'verify: %s %s (%s)\n' "$1" "$2" "$3"
+  if [[ -n "${CARDEA_GATE_RESULTS:-}" ]]; then
+    printf '%s %s %s\n' "$1" "$2" "$3" >> "$CARDEA_GATE_RESULTS"
+  fi
+  if [[ $2 == SKIP && $3 == required ]]; then missing=1; fi
+}
+
+check() {
+  local name=$1 policy=$2 code=0
+  shift 2
+  step "$name"
+  CARDEA_VERIFY_STEP="$name" "$@" || code=$?
+  case $code in
+    0) report "$name" PASS "$policy" ;;
+    77) report "$name" SKIP "$policy" ;;
+    *) report "$name" FAIL "$policy"; exit "$code" ;;
+  esac
+}
+
+# Node 24.15 or newer is required (package.json engines). When the default
+# Node is older, use one from CARDEA_NODE_BIN or $HOME/.local/node24/bin.
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=15)?0:1)'
+}
+if ! node_ok; then
+  for dir in "${CARDEA_NODE_BIN:-}" "$HOME/.local/node24/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/node" ]; then
+      PATH="$dir:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+if ! node_ok; then
+  echo "verify: Node >= 24.15 is required; found $(node -v 2>/dev/null || echo none). Set CARDEA_NODE_BIN to a directory holding a newer node." >&2
+  exit 1
+fi
+
+step install
+npm ci --ignore-scripts
+
+step lint
+npm run lint
+
+step typecheck
+npm run typecheck
+
+step build
+npm run build
+
+step acceptance-personas
+npm run acceptance:personas
+
+# Reruns, once, only test files whose worker crashed on a signal (SIGSEGV and the like);
+# never a file that failed a test. See scripts/test-rerun-crashed.mjs.
+step test
+npm run test:verify
+
+# The PANT-2789 call latency budgets, alone with one worker: a parallel suite stalls workers
+# past them (PANT-3262), so the test step checks that call without the budgets.
+step test-latency
+npm run test:latency
+
+# The real-Chrome Meet test on Cardea's hidden display (PANT-3218): after the desktop boundary test passes,
+# with one worker. Skipped (77) with the reason where there is no browser or no display program.
+check hidden-chrome optional npm run test:hidden-chrome
+
+step scan
+npm run scan
+
+step docs-check
+npm run docs-check
+
+step smoke
+npm run smoke
+
+step smoke-service
+npm run smoke:service
+
+step acceptance-memory
+npm run acceptance:memory
+
+step new-operator
+npm run acceptance:new-operator
+
+step acceptance-callers
+npm run acceptance:callers
+
+step acceptance-agent
+npm run acceptance:agent
+
+step acceptance-inbound
+npm run acceptance:inbound
+
+step live-acceptance
+npm run acceptance:live
+
+check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
+if (( missing )); then
+  report ui:e2e:service SKIP required
+else
+  check ui:e2e:service required npm run ui:e2e:service -w @cardea/operator-ui
+fi
+# The phone path (S12.13, S12.14) skips itself, with the reason, without a browser, python3 or openssl.
+check ui:e2e:phone required npm run ui:e2e:phone -w @cardea/operator-ui
+check ui:e2e:site required npm run ui:e2e:site -w @cardea/operator-ui
+
+container=optional
+if [[ ${CARDEA_REQUIRE_CONTAINER:-0} == 1 ]]; then container=required; fi
+check container-check "$container" npm run container:check
+
+step audit-check
+npm run audit:check
+
+step release-dry-run
+npm run release:dry-run
+
+if (( missing )); then
+  echo 'verify: required step skipped' >&2
+  exit 1
+fi
+
+commit="$(git rev-parse --short=12 HEAD)"
+printf '\nVERIFY OK %s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

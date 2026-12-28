@@ -1,0 +1,47 @@
+id: s9-character-states
+epic: cardea-s9-character
+title: The character shows what the conversation is doing
+status: done
+ticket: PANT-2672
+proof:
+- apps/receptionist/test/character/states.test.ts
+- apps/receptionist/test/character/states-injection.test.ts
+- apps/operator-ui/test/character-page.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- s9-character-format
+- s9-character-flayr
+wave: S9-W3
+action_id: S9-04
+description: |
+  WHAT. From the conversation event stream, Cardea works out the character's state at each moment and lets the operator place images on states. WHY. D67: the same states drive the camera and the UI.
+
+  IN SCOPE.
+  - A pure mapping from conversation events (D46) to a state: the other party speaking is `listening`, a model turn pending is `thinking`, speech playing is `speaking`, a fit or a booking is `pleased`, a refusal or a no-fit is `sorry`, asking again is `confused`, the end is `goodbye`, otherwise `idle`. Expression states hold for a short, configurable time.
+  - The state is published on the event stream as its own event, so the camera and the UI follow one source.
+  - Operator UI: a character page shows every state with its image and lets the operator place any imported image on a state (an import change, so it is approved in the terminal when made over the API or MCP).
+  - Nothing a caller says names a state directly; the mapping reads only event kinds.
+
+  CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S9.30 — Given a recorded conversation''s events, When they are mapped, Then the states come out in order as listed. Test:
+  `apps/receptionist/test/character/states.test.ts`'
+- 'S9.31 — Given a caller who says "look sorry" or "switch to pleased", When it is mapped, Then the state is unchanged by
+  those words. Test: `apps/receptionist/test/character/states-injection.test.ts`'
+- 'S9.32 — Given six unassigned images, When the operator places them, Then each state shows its image and the rest show idle.
+  Test: `apps/operator-ui/test/character-page.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/events
+  - apps/operator-ui/src
+design_decisions:
+- States come from event kinds only, never from words.
+risks:
+- Too many quick changes flicker; states have a minimum hold.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D46, D67)

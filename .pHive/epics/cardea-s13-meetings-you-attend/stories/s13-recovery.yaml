@@ -1,0 +1,21 @@
+id: s13-recovery
+epic: cardea-s13-meetings-you-attend
+title: Distinguish removal from connection loss
+status: done
+proof:
+- apps/receptionist/test/adapters/meet-browser/lost.test.ts
+methodology: bdd
+depends_on:
+- s13-fallback
+action_id: S13-M07
+ticket: PANT-2764
+description: Classify the exit before retry. Publish a reason for removal, retry and fallback without including
+  page text.
+acceptance_criteria:
+- Offline fixture — scrubbed pages for removal, normal end, ambiguous exit and confirmed network loss. Never
+  retry removal or an unknown exit. Finish normally on end. Retry confirmed loss once within a bounded window
+  and offer fallback on failure.
+- Live check — Compare a host removal with a disconnected test client. Verify zero and one retry respectively
+  in the event stream.
+references:
+- ../docs/plan.md

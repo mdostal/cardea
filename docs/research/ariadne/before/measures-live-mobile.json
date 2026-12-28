@@ -1,0 +1,74 @@
+{
+ "phase": "live",
+ "viewport": "mobile",
+ "screens": [
+  {
+   "state": "04147edd1b2fbb95",
+   "route": "/ui/live",
+   "dialogs": [
+    "Take over this call?"
+   ],
+   "score": 27.9,
+   "controls": 25,
+   "controlsAboveFold": 25,
+   "words": 212,
+   "fields": 2,
+   "requiredFields": 0,
+   "depth": 1,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 16
+  },
+  {
+   "state": "b38c862e6cb272e6",
+   "route": "/ui/live",
+   "dialogs": [],
+   "score": 24.1,
+   "controls": 23,
+   "controlsAboveFold": 23,
+   "words": 137,
+   "fields": 2,
+   "requiredFields": 0,
+   "depth": 0,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 18
+  },
+  {
+   "state": "801cf3d859ca78e4",
+   "route": "/ui/live",
+   "dialogs": [],
+   "score": 16.9,
+   "controls": 18,
+   "controlsAboveFold": 18,
+   "words": 41,
+   "fields": 1,
+   "requiredFields": 0,
+   "depth": 1,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 17
+  }
+ ],
+ "flows": [
+  {
+   "name": "take over a live call",
+   "found": false,
+   "reason": "final action /\"take over\"/ not found on state 04147edd1b2fbb95",
+   "steps": 0,
+   "clicks": 0,
+   "typingFields": 0,
+   "screens": 0,
+   "branches": 0,
+   "deadEnds": 0,
+   "long": false,
+   "path": [
+    "click button \"Take over\""
+   ]
+  }
+ ],
+ "deadEnds": []
+}

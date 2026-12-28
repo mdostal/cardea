@@ -1,0 +1,478 @@
+id: cardea-s0-foundation
+title: 'Foundation: standalone receptionist skeleton, adapters, settings, wizard, control surfaces'
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
+methodology: bdd
+description: 'Standalone foundation for Cardea (D8-D13): packages, local hooks and PR-body check, receptionist store, service and container, adapter
+  mechanism, settings and built-in memory, setup wizard, API and MCP control surfaces, pack check and handoff. Eleven PRs
+  to dev, one per phase. No release is cut from this epic (D12, D23); it merges to dev as a milestone.'
+version_bump: none
+version_bump_note: No release from the foundation (D12, D23). The first release is cut by the conversation-and-calls epic.
+sidecar_retention: committed
+merge_process: 'D43 and D44: there is no GitHub Actions; the developer runs scripts/verify locally and records the result in the PR, and on merge the Pantheon gate runs the registered gate step (verify, command scripts/verify) against the up-to-date dev and the build lane writes a pantheon-gate summary block into the PR body. The review closer merges with a merge commit only on an approved reviewer verdict and a passing, current block; every PR body names its PANT-<n> ticket and the operator never merges.'
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+  pr_per_phase: true
+planning_team:
+  tags:
+  - architecture
+  - security
+  - data
+  roster:
+  - researcher
+  - technical-writer
+  - tpm
+  - architect
+  - security-reviewer
+decisions: D1-D44 in docs/deep-dive/02-decisions-and-open-questions.md
+docs:
+- docs/research-brief.md
+- docs/design-discussion.md
+- docs/grill-record.md
+- docs/horizontal-plan.md
+- docs/vertical-plan.md
+- docs/structured-outline.md
+- docs/reuse-brief.md
+requirements: R0.1-R0.18 in .pHive/planning/prd.md
+escalations:
+- security:plan-audit (passed after two revision rounds; diff-only pass before F4 merges)
+- security:impl-audit (after F5, F6, F6b)
+phases:
+- id: F0
+  wave: W0
+  branch: feat/cardea-s0-f0
+  stories:
+  - f0-workspaces-boundary
+  - f0-health-node-check
+  - f0-sqlite-redact
+  - f0-verify-ci
+- id: F1a
+  wave: W1
+  branch: feat/cardea-s0-f1a
+  stories:
+  - f1-scan-rules
+  - f1-licence-template
+  - f1-scrub-apply
+- id: F1b
+  wave: W2
+  branch: feat/cardea-s0-f1b
+  stories:
+  - f1-guard-hooks
+  - f1-docs-reconcile
+- id: F2
+  wave: W3
+  branch: feat/cardea-s0-f2
+  stories:
+  - f2-slug-paths
+  - f2-home-token
+  - f2-store-migrate
+  - f2-operations-layer
+  - f2-init-commands
+  - f2-init-recovery
+  - f2-smoke
+- id: F3a
+  wave: W4
+  branch: feat/cardea-s0-f3a
+  stories:
+  - f3-listeners-auth
+  - f3-token-cmds
+  - f3-doctor
+  - f3-start-status
+- id: F3b
+  wave: W5
+  branch: feat/cardea-s0-f3b
+  stories:
+  - f3-dockerfile
+  - f3-container-check-ci
+- id: F4
+  wave: W6
+  branch: feat/cardea-s0-f4
+  stories:
+  - f4-engine-types
+  - f4-safety-types
+  - f4-paper-calls-adapter
+  - f4-registry-resolver
+  - f4-secrets-local
+  - f4-conformance-testing
+  - f4-adapters-cli-doctor
+  - f4-adapters-doc
+- id: F5
+  wave: W7
+  branch: feat/cardea-s0-f5
+  stories:
+  - f5-settings-model
+  - f5-safety-settings
+  - f5-memory-contract-builtin
+  - f5-guarded-reader
+  - f5-swap-proof
+  - f5-adapters-doc
+- id: F6
+  wave: W8
+  branch: feat/cardea-s0-f6
+  stories:
+  - f6-wizard-plan-runner
+  - f6-answers-file
+  - f6-apply-rollback
+  - f6-extension-proof-x3
+  - f6-settings-wizard-cmd
+  - f6-readme-readthrough
+- id: F6b
+  wave: W9
+  branch: feat/cardea-s0-f6b
+  stories:
+  - f6b-mcp-spike
+  - f6b-api-from-operations
+  - f6b-api-guards
+  - f6b-mcp-server
+  - f6b-approvals
+  - f6b-untrusted-envelope
+  - f6b-scopes-tokens
+  - f6b-confirm-audit
+  - f6b-listener-isolation
+  - f6b-parity-docs
+- id: F7
+  wave: W10
+  branch: feat/cardea-s0-f7
+  stories:
+  - f7-pack-install-dryrun
+  - f7-handoff-dod
+stories:
+- id: f0-workspaces-boundary
+  title: Create the npm workspaces, the engine package with Secret, and the enforced engine boundary tests
+  wave: W0
+  complexity: medium
+  depends_on: []
+- id: f0-health-node-check
+  title: Start the operator service with GET /health and the Node version check
+  wave: W0
+  complexity: small
+  depends_on:
+  - f0-workspaces-boundary
+- id: f0-sqlite-redact
+  title: Add the node:sqlite adapter proof and secret and body redaction for logs
+  wave: W0
+  complexity: small
+  depends_on:
+  - f0-workspaces-boundary
+- id: f0-verify-ci
+  title: Add the verify script, the gate summary script and the no-workflows test
+  wave: W0
+  complexity: medium
+  depends_on:
+  - f0-workspaces-boundary
+- id: f1-scan-rules
+  title: Add the personal-data scan with its rules, strict mode and external denylist
+  wave: W1
+  complexity: medium
+  depends_on: []
+- id: f1-licence-template
+  title: Add the MIT licence, the PR template and .env.example
+  wave: W1
+  complexity: small
+  depends_on: []
+- id: f1-scrub-apply
+  title: Add the host-path scrub, the pre-commit hook and apply the scrub across the repository
+  wave: W1
+  complexity: medium
+  depends_on:
+  - f1-scan-rules
+- id: f1-guard-hooks
+  title: Add the pre-push hook, the PR-body check script and contributing notes
+  wave: W2
+  complexity: medium
+  depends_on:
+  - f1-scan-rules
+- id: f1-docs-reconcile
+  title: Reconcile the docs with the standalone product and add docs-check
+  wave: W2
+  complexity: medium
+  depends_on:
+  - f1-scrub-apply
+- id: f2-slug-paths
+  title: Parse slugs and join them to receptionist paths only through one contained function
+  wave: W3
+  complexity: small
+  depends_on: []
+- id: f2-home-token
+  title: Resolve and guard the instance home, set modes and umask, and create the operator token
+  wave: W3
+  complexity: small
+  depends_on: []
+- id: f2-store-migrate
+  title: Build the Promise store, the registry and per-receptionist databases, and forward-only migrations with isolation
+  wave: W3
+  complexity: medium
+  depends_on:
+  - f2-slug-paths
+- id: f2-operations-layer
+  title: Add the one operations registry that every CLI command wraps
+  wave: W3
+  complexity: medium
+  depends_on:
+  - f2-store-migrate
+- id: f2-init-commands
+  title: Add init, receptionist add and receptionist list on the operations layer
+  wave: W3
+  complexity: medium
+  depends_on:
+  - f2-home-token
+  - f2-store-migrate
+  - f2-operations-layer
+- id: f2-init-recovery
+  title: Make init and add survive crashes, clean leftovers and adopt only matching directories
+  wave: W3
+  complexity: medium
+  depends_on:
+  - f2-init-commands
+- id: f2-smoke
+  title: 'Add scripts/smoke: a fresh clone runs the README commands and isolation holds'
+  wave: W3
+  complexity: small
+  depends_on:
+  - f2-init-commands
+- id: f3-listeners-auth
+  title: Operator and public listeners, bearer auth, status route and the import boundaries around them
+  wave: W4
+  complexity: medium
+  depends_on: []
+- id: f3-token-cmds
+  title: 'Operator token commands: show with header file and rotate'
+  wave: W4
+  complexity: small
+  depends_on: []
+- id: f3-doctor
+  title: 'doctor command: checks, exit codes and the public base URL rule'
+  wave: W4
+  complexity: medium
+  depends_on: []
+- id: f3-start-status
+  title: start command, composition root wiring and the status operation
+  wave: W4
+  complexity: medium
+  depends_on:
+  - f3-listeners-auth
+- id: f3-dockerfile
+  title: Hardened Dockerfile, .dockerignore and the Dockerfile lint tests
+  wave: W5
+  complexity: medium
+  depends_on:
+  - f3-start-status
+- id: f3-container-check-ci
+  title: container-check script and verify step
+  wave: W5
+  complexity: medium
+  depends_on:
+  - f3-dockerfile
+- id: f4-engine-types
+  title: 'Engine types: descriptor, scope, transport, turn, wizard, doctor, selector and safety ports'
+  wave: W6
+  complexity: medium
+  depends_on: []
+- id: f4-safety-types
+  title: 'Conversation-safety contract: trusted rules, limits, output guard, kill path, contact assurance'
+  wave: W6
+  complexity: medium
+  depends_on:
+  - f4-engine-types
+- id: f4-paper-calls-adapter
+  title: Paper phone-channel adapter in docs/adapters.md with its gap list
+  wave: W6
+  complexity: small
+  depends_on:
+  - f4-engine-types
+- id: f4-registry-resolver
+  title: Capability registry rules, scope factory and resolver with the drain rule
+  wave: W6
+  complexity: medium
+  depends_on:
+  - f4-engine-types
+- id: f4-secrets-local
+  title: Secret key grammar, scoped secrets, the secrets.local adapter and per-adapter scope directories
+  wave: W6
+  complexity: medium
+  depends_on:
+  - f4-engine-types
+- id: f4-conformance-testing
+  title: 'Conformance harness: one suite runs against many adapters, with no vitest import in the engine'
+  wave: W6
+  complexity: medium
+  depends_on:
+  - f4-registry-resolver
+- id: f4-adapters-cli-doctor
+  title: Application capabilities, static adapter list, adapters commands, doctor aggregation and boundary tests
+  wave: W6
+  complexity: medium
+  depends_on:
+  - f4-registry-resolver
+  - f4-secrets-local
+- id: f4-adapters-doc
+  title: docs/adapters.md first part and the docs-check statements; plan-audit gate
+  wave: W6
+  complexity: small
+  depends_on:
+  - f4-engine-types
+  - f4-safety-types
+  - f4-paper-calls-adapter
+  - f4-registry-resolver
+  - f4-secrets-local
+  - f4-conformance-testing
+  - f4-adapters-cli-doctor
+- id: f5-settings-model
+  title: Settings model, presets, confirmation, audit and install-level public_base_url
+  wave: W7
+  complexity: medium
+  depends_on: []
+- id: f5-safety-settings
+  title: Reserved safety block, rules hash, protected recording and safety changes, no write path from the engine
+  wave: W7
+  complexity: medium
+  depends_on:
+  - f5-settings-model
+  - f4-safety-types
+- id: f5-memory-contract-builtin
+  title: Memory contract, memory.builtin, conformance suite, namespaced storage, assurance and provenance
+  wave: W7
+  complexity: medium
+  depends_on: []
+- id: f5-guarded-reader
+  title: 'Guarded public reader: strict parse, fail closed, per request'
+  wave: W7
+  complexity: medium
+  depends_on:
+  - f5-memory-contract-builtin
+- id: f5-swap-proof
+  title: 'Swap proof: running service, in-flight call, hostile adapter, wiring the chooser and guarded reader into main'
+  wave: W7
+  complexity: medium
+  depends_on:
+  - f5-settings-model
+  - f5-guarded-reader
+- id: f5-adapters-doc
+  title: Complete docs/adapters.md for settings, the memory contract, the swap rule, public_base_url and the guarded reader
+  wave: W7
+  complexity: small
+  depends_on:
+  - f5-swap-proof
+  - f5-safety-settings
+- id: f6-wizard-plan-runner
+  title: Wizard plan builder, runner, core and recording steps, and the prompt wrapper
+  wave: W8
+  complexity: medium
+  depends_on: []
+- id: f6-answers-file
+  title: 'Answers file: safe YAML load, *_FILE secret rules, token check, no may_respond from scripts'
+  wave: W8
+  complexity: small
+  depends_on:
+  - f6-wizard-plan-runner
+- id: f6-apply-rollback
+  title: Apply the wizard transactionally with secret rollback, the simplest path, doctor secret check and init wiring
+  wave: W8
+  complexity: large
+  depends_on:
+  - f6-wizard-plan-runner
+- id: f6-extension-proof-x3
+  title: 'Extension proof: three numbers adapters set up by adding adapters alone, and the no-hard-coded-capability-ids grep
+    test'
+  wave: W8
+  complexity: medium
+  depends_on:
+  - f6-wizard-plan-runner
+- id: f6-settings-wizard-cmd
+  title: 'settings wizard command: reconfigure one capability'
+  wave: W8
+  complexity: small
+  depends_on:
+  - f6-apply-rollback
+- id: f6-readme-readthrough
+  title: Isolation at six receptionists, README rewritten around the wizard, timed read-through
+  wave: W8
+  complexity: small
+  depends_on:
+  - f6-wizard-plan-runner
+  - f6-answers-file
+  - f6-apply-rollback
+  - f6-extension-proof-x3
+  - f6-settings-wizard-cmd
+- id: f6b-mcp-spike
+  title: Spike the MCP TypeScript SDK on Fastify 5 and record the v2 or v1 decision
+  wave: W9
+  complexity: small
+  depends_on: []
+- id: f6b-api-from-operations
+  title: Generate the operator API and OpenAPI document from the operations registry
+  wave: W9
+  complexity: medium
+  depends_on: []
+- id: f6b-api-guards
+  title: 'Guard the operator API: bearer from the header only, Host validation, scopes, rate limit and HTTP hardening'
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-api-from-operations
+- id: f6b-mcp-server
+  title: Serve the operations registry as MCP tools over stdio and optional Streamable HTTP
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-mcp-spike
+  - f6b-api-from-operations
+- id: f6b-approvals
+  title: Add the approval-required class with terminal-only approval
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-api-guards
+- id: f6b-untrusted-envelope
+  title: Return outside text only in the marked untrusted envelope with caps and stripping
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-api-from-operations
+  - f6b-mcp-server
+- id: f6b-scopes-tokens
+  title: Enforce read_sensitive and per-receptionist tokens; add the read-only and mcp token commands
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-api-guards
+- id: f6b-confirm-audit
+  title: Add the confirm field, may_respond rule, write-only secrets and per-call audit of surface, client and token
+  wave: W9
+  complexity: medium
+  depends_on:
+  - f6b-api-guards
+  - f6b-approvals
+- id: f6b-listener-isolation
+  title: Prove the public listener cannot reach operations, control or MCP and snapshot the operator routes
+  wave: W9
+  complexity: small
+  depends_on:
+  - f6b-api-guards
+  - f6b-mcp-server
+- id: f6b-parity-docs
+  title: Add the parity test, per-surface exclusion reasons and the control-surfaces docs
+  wave: W9
+  complexity: small
+  depends_on:
+  - f6b-confirm-audit
+  - f6b-listener-isolation
+  - f6b-untrusted-envelope
+  - f6b-scopes-tokens
+- id: f7-pack-install-dryrun
+  title: Add the local release dry-run script, tarball contents check, install test and audit exceptions
+  wave: W10
+  complexity: medium
+  depends_on:
+  - f6b-parity-docs
+- id: f7-handoff-dod
+  title: Write the epic 2 handoff, record the source layout and check the definition of done
+  wave: W10
+  complexity: small
+  depends_on:
+  - f7-pack-install-dryrun
+next_epics:
+- cardea-s1-conversation-calls
+- cardea-s2-meetings
+- cardea-s3-channels
+- cardea-s3-memory-rules

@@ -1,0 +1,62 @@
+id: d4-calendar-calcom
+epic: cardea-s4-daily-use
+title: 'Calendar adapter: Cal.com'
+status: done
+ticket: PANT-2546
+proof:
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.window.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.mapping.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.secret.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.setup.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: D4-W0
+action_id: D4-01
+description: |
+  WHAT. `calendar.calcom`, an adapter of the read-only `calendar` capability that reads the operator's Cal.com bookings, so the receptionist joins meetings booked there. WHY. D49: Cal.com is one of the two calendars the product is for.
+
+  IN SCOPE.
+  - `apps/receptionist/src/adapters/calendar/calcom/`, built like `calendar.google` beside it: settings, descriptor, reader, index.
+  - The API (read 2026-12-14, https://cal.com/docs/api-reference/v2): `Authorization: Bearer <key>`; `GET /v2/bookings` with header `cal-api-version: 2026-05-01`, `afterStart`, `beforeEnd`, `limit` up to 100, `cursor`; answer `{status, data, pagination: {nextCursor, hasMore}}`. Read it again before building; record what differs in the pull request.
+  - Mapping to `CalendarEvent`: `icsUid` or `uid` is the uid; `start`, `end`; `accepted` is confirmed, `pending` and `awaiting_host` tentative, `cancelled` and `rejected` cancelled; `title`, `description`; `attendees` with the hosts' addresses among them, so `meetings.select: attendee` works; a web address in `location` (or the deprecated `meetingUrl`) becomes a `conference` link. A rescheduled booking has a new uid and `rescheduledFromUid`: the old one is cancelled, the new one is a new occurrence.
+  - Settings: the key (secret `API_KEY`) and an optional base address for a self-hosted Cal.com, under the same address rules as CalDAV (https; a private address only after a yes in the terminal).
+  - Wizard step: where in Cal.com the key is made. After the review the calendar is read once, as for the other adapters.
+  - Limits: the account's 120 requests a minute; 429 and 5xx are one retry, then `provider_error`.
+
+  OUT OF SCOPE. Booking, slots and links (d4-booking-*). Webhooks: polling is enough and needs no public address.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.1 — Given the adapter over the fake provider as a subject file, When the calendar conformance suite runs, Then every
+  case passes with no change to the suite. Test: `apps/receptionist/test/conformance/calendar.test.ts`'
+- 'D4.2 — Given a window of three pages and a second page that fails once and then keeps failing, When events are read,
+  Then the first read returns the whole window and the second returns what it had with `complete: false`. Test: `apps/receptionist/test/adapters/calendar/calcom.window.test.ts`'
+- 'D4.3 — Given bookings of every status, a rescheduled one and one whose location is a meeting link, When they are read,
+  Then statuses map as above, the old occurrence is cancelled and the new one confirmed, and the invitation parser recognises
+  the link. Test: `apps/receptionist/test/adapters/calendar/calcom.mapping.test.ts`'
+- 'D4.4 — Given a key with a marker, When setup, reads, failures and doctor run, Then the marker is only in the secret store.
+  Test: `apps/receptionist/test/adapters/calendar/calcom.secret.test.ts`'
+- 'D4.5 — Given a refused key and a self-hosted address on a private network, When setup reads the calendar, Then the first
+  says the key was refused and the second asks for a yes in the terminal, and neither stores anything. Test: `apps/receptionist/test/adapters/calendar/calcom.setup.test.ts`'
+- 'D4.6 — Given `docs/calendar.md` and `docs/adapters.md`, When docs-check runs, Then both list the adapter and the calendar
+  page names it first with Calendly. Test: `npm run -s docs-check`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/test/support/fake-calendar.ts
+  - apps/receptionist/test/conformance/calendar-readers/
+  - docs/calendar.md
+design_decisions:
+- Plain requests with zod-checked answers; the provider has no small client package worth pinning.
+- 'The whole window is polled on every read, as for the other adapters: a list of changes would look like cancellations.'
+risks:
+- 'The API is versioned per endpoint and changes often. Mitigation: the version header is one constant, and an answer that
+  does not match the schema is `provider_error`, never a guess.'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md

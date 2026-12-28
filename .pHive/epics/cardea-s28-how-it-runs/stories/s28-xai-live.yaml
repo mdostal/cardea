@@ -1,0 +1,18 @@
+id: s28-xai-live
+epic: cardea-s28-how-it-runs
+title: xAI's live voice agent as a way to answer calls
+status: done
+ticket: PANT-3626
+proof:
+- apps/receptionist/test/adapters/xai-live/wire.test.ts
+- apps/receptionist/test/adapters/xai-live/call.test.ts
+- apps/receptionist/test/adapters/xai-live/descriptor.test.ts
+description: |
+  A receptionist whose replies come from xAI's live voice model, on the same session, speech check and rules as
+  Gemini Live, offered once it has passed the same safety run.
+acceptance_criteria:
+- "It sets a session up with the rules, the voice and Cardea's own functions, and never xAI's web search (wire.test.ts)."
+- "A caller who speaks over a reply stops it at once, and a sound never cuts the opening line (call.test.ts)."
+- "A call ends at its spending limit though xAI counts no tokens (call.test.ts)."
+- "A model name ending in latest is refused, and the runtime is refused without a passing safety run (descriptor.test.ts)."
+- "The setup can copy the key of the xAI voice, and the cost line counts xAI's price a minute (descriptor.test.ts)."

@@ -1,0 +1,184 @@
+id: f1-docs-reconcile
+epic: cardea-s0-foundation
+title: Reconcile the docs with the standalone product and add docs-check
+status: done
+ticket: PANT-2205
+proof:
+- test/scripts/docs-check.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- f1-scrub-apply
+wave: W2
+action_id: F1B-02
+description: |
+  Objective: what a newcomer reads matches the product (standalone first, adapters, several receptionists, no accounts), the required safety statements are present, the stale strings are gone, and a script keeps it so.
+
+  This story belongs to phase F1B. Branch `feat/cardea-s0-f1b-guard-docs`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Align the docs with the standalone product, add the pre-push hook and the PR-body check, and check required statements." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+
+  IN SCOPE
+  - `scripts/docs-check.mjs`: reads the files named below; fails (exit 1, printing file and statement) when a required statement is missing or a stale string is present.
+    - Required statements and where each must be present: "not secure erase", "unencrypted at rest", "trusted in-process code" and "no dynamic loading" in the root `README.md` section "Security notes"; "lint, not a sandbox" in `packages/conversation/README.md`; "bypassable" in `docs/contributing.md`. Until `docs/adapters.md` exists (F4), these are the carrying files; from F4 `docs/adapters.md` must carry the first four too and docs-check reads both (the F4 story updates the table).
+    - Stale strings that must be absent: "Postgres-ready" and "queued to tack into". Checked in `README.md`, `KICKOFF.md`, `CLAUDE.md`, `docs/deep-dive/*.md`, `.pHive/CONTEXT.md`, `.pHive/project-profile.yaml`; planning documents under `.pHive/epics/` and `.pHive/planning/` are history and are not checked.
+  - `scripts/verify`: add the `docs-check` step after `scan`.
+  - `package.json` root: script `docs-check`.
+  - MODIFY these documents (each stale statement from the outline):
+    - `README.md`: a "Security notes" section with the four statements above (0600 files protect against other local users only; nothing is encrypted at rest and the docs say "unencrypted at rest"; deletion is "not secure erase"; adapters are "trusted in-process code" with "no dynamic loading"); Pantheon described as an optional later tie-in.
+    - `KICKOFF.md`: order per D20 to D24 (calls first, screener is the core, extractable engine, containerized, three providers per capability); the tack-on checklist marked deferred.
+    - `CLAUDE.md`: Pantheon wording (standalone first, Pantheon an optional later tie-in) and the project stage line (no longer "queued to tack into"; the foundation epic is in progress). Keep the scrubbed scratch pointer from f1-scrub-apply.
+    - `docs/deep-dive/01-architecture-and-contracts.md`: `brand_id` wording, remove "Postgres-ready", shared domain reputation, an adapter section pointing to `docs/adapters.md` once it exists.
+    - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: hosted multi-tenant read as the wrapper product (D8).
+    - `.pHive/CONTEXT.md`: rollout mode per receptionist and the package layout.
+    - `.pHive/project-profile.yaml` and `.pHive/teams/cardea-team.yaml`: build, lint and test commands (`npm run build`, `npm run lint`, `npm test`, `npm run verify`, with TMPDIR set outside the repository) and the real source domains (`apps/receptionist/src/**`, `packages/conversation/src/**`, `test/**`, `scripts/**`).
+    - `hive.config.yaml`: only if a statement is stale.
+  - Tests: `test/scripts/docs-check.test.ts`.
+
+  OUT OF SCOPE (do not build): `docs/adapters.md` (F4, F5); history scan; SECURITY.md; editing the decisions document `docs/deep-dive/02-decisions-and-open-questions.md` (none planned).
+
+  INTERFACES (copied in full)
+  ```
+  node scripts/docs-check.mjs        # exit 0 when every required statement is present and no stale string remains; exit 1 otherwise
+  ```
+acceptance_criteria:
+- 'B1.7 — Given the docs, When docs-check runs, Then the required statements are present in the files
+  named above and the stale strings are gone. Test: `test/scripts/docs-check.test.ts` > "required statements
+  present, stale strings absent" (runs on the repository and on temp copies with a missing statement and
+  a planted stale string, which each fail).'
+- '`npm run docs-check` exits 0 on the story branch and `scripts/verify` runs it after `scan`.'
+- '`.pHive/teams/cardea-team.yaml` `lint_commands` and `test_commands` are no longer empty and `domain`
+  paths match the real layout.'
+- No file edited by this story contains a host path, personal address or private domain (`npm run scan`
+  exits 0).
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.13 (first bullet).'
+metric:
+  applies: true
+  name: docs.stale_string_count
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: 'Run `npm run docs-check`; the count of stale strings reported is 0 (baseline is the count before
+      this story: grep the files in scope for the two stale strings)'
+  verify_at: story integrate step
+  owner: technical-writer
+steps:
+- id: s1
+  description: 'Write the failing docs-check.test.ts (B1.7: repository case plus temp copies with a missing
+    statement and a stale string).'
+  agent: tester
+- id: s2
+  description: Implement docs-check.mjs, the package.json script and the verify step.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Read each edited document end to end for statements that contradict D8 to D42 (accounts,
+    Pantheon required, single receptionist, release in this epic) and fix them.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Edit README, KICKOFF, CLAUDE.md, the two deep-dive files, CONTEXT.md, project-profile and
+    team config so docs-check passes and every stale statement named in scope is fixed.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - scripts/docs-check.mjs
+  - scripts/verify
+  - package.json
+  - README.md
+  - KICKOFF.md
+  - CLAUDE.md
+  - docs/deep-dive/01-architecture-and-contracts.md
+  - docs/deep-dive/03-oss-voice-telephony-and-cost-model.md
+  - .pHive/CONTEXT.md
+  - .pHive/project-profile.yaml
+  - .pHive/teams/cardea-team.yaml
+  - test/scripts/docs-check.test.ts
+  tech_stack:
+  - Node 24.15+ (ESM .mjs)
+  - Markdown
+  - vitest
+design_decisions:
+- decision: The statement 'no dynamic loading' lives in the README Security notes and 'bypassable' in
+    docs/contributing.md until F4 creates docs/adapters.md.
+  rationale: The outline lists six statements and says only that README and the engine README carry four
+    of them until F4; this places the other two.
+- decision: Stale strings are checked only in the reconciled live documents, not in planning history under
+    .pHive/epics and .pHive/planning.
+  rationale: Those files quote the stale strings on purpose when describing what to fix.
+- decision: This story touches scripts/verify, so it is serial and not marked parallel, although Part
+    10 pairs it with f1-guard-hooks.
+  rationale: 'Brief: a story that touches scripts/verify is not marked parallel.'
+risks:
+- severity: medium
+  description: Docs drift again after this story because nothing checks meaning.
+  mitigation: docs-check enforces the load-bearing statements and stale strings in verify; the
+    final F7 reconciliation re-reads the whole set.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F1b; Part 3b documentation impact
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D8 to D24 wording the docs must follow
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: This story is the documentation reconciliation; every stale statement is listed in scope with
+    its file.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: true
+  note: README first-run wording matches the standalone product.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Pantheon wording becomes 'optional later tie-in' in README, KICKOFF and CLAUDE.md.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

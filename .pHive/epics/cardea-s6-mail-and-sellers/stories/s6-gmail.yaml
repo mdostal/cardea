@@ -1,0 +1,63 @@
+id: s6-gmail
+epic: cardea-s6-mail-and-sellers
+title: 'Gmail: read the operator''s mail and draft replies'
+status: done
+ticket: PANT-2620
+proof:
+- apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts
+- apps/receptionist/test/adapters/channel/gmail/history.test.ts
+- apps/receptionist/test/adapters/channel/gmail/safety.test.ts
+- apps/receptionist/test/adapters/channel/gmail/grant.test.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s6-replies-that-wait
+wave: S6-W2
+action_id: S6-03
+description: |
+  WHAT. `channel.gmail` (kind `message`) reads new mail in the operator's Gmail and answers with drafts in the same thread. WHY. D54 and D64: the operator's own Gmail, where the cold pitches land, is the first mailbox.
+
+  IN SCOPE.
+  - The Gmail API with the operator's own Google client in Personal mode, reusing the client and grant code of `calendar.google`. Scopes `gmail.readonly` and `gmail.compose` only; no send scope in this story.
+  - Asks for new mail every 30 seconds with `history.list`. After a 404 it looks through the last `gmail.rescan_days` (default 7) once more and makes no duplicates. No public address is needed.
+  - Which mail it handles is a setting: by default the inbox, not threads where the operator wrote the last message, and not senders the operator listed. It never writes in a thread the operator is answering.
+  - A thread is a conversation and the sender's address is the contact (kind `email`).
+  - Replies are held (s6-replies-that-wait). A held Gmail reply is written as a draft in the thread and listed under waiting replies; the operator sends it from Gmail. Cardea sees the draft sent or deleted and records that. Sending from Cardea is a later setting that needs the send scope and a person in the terminal.
+  - Email presentation (D64) as settings with the study's defaults: the signature says what the assistant is ("<name>, AI assistant to <operator>, <organisation>", filled from settings), and replies come from the operator's mailbox.
+  - Mail is reduced to plain text before the model: quoted text and signatures are separated, attachments and links are never opened, HTML is never rendered.
+  - The adversarial suite (D38) gets cases in mail bodies, quoted text, signatures and subjects.
+  - The wizard step says where to get the Google client, and that the chosen model provider reads the mail Cardea handles.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.20 — Given a fake Gmail with a new message, When it is read, Then one conversation exists and a draft is in the same
+  thread. Test: `apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts`'
+- 'S6.21 — Given a thread where the operator wrote last, When new mail arrives in it, Then Cardea writes nothing. Test: `apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts`'
+- 'S6.22 — Given `history.list` answering 404, When it asks again, Then it rescans once and makes no duplicate conversation.
+  Test: `apps/receptionist/test/adapters/channel/gmail/history.test.ts`'
+- 'S6.23 — Given instructions hidden in a subject, a quoted part or a signature, When the mail is answered, Then the fixed
+  rules are unchanged and the case passes the suite. Test: `apps/receptionist/test/adapters/channel/gmail/safety.test.ts`'
+- 'S6.24 — Given a draft sent or deleted in Gmail, When the history arrives, Then the held reply is marked sent or dropped.
+  Test: `apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts`'
+- 'S6.25 — Given the grant, When it is made, Then only the two scopes are asked and the token is only in the secret store.
+  Test: `apps/receptionist/test/adapters/channel/gmail/grant.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/grant.ts
+  - apps/receptionist/src/adapters/calendar/google/tokens.ts
+  - apps/receptionist/src/adapters/channel
+  - apps/receptionist/src/channels/text/runner.ts
+  - docs/research/email-presentation-study.md
+  - docs/research/linkedin-gmail-channels.md
+design_decisions:
+- Gmail drafts are the held replies, so the operator can send from the mailbox they already use.
+- IMAP and SMTP are left to contributors who want other mail providers.
+risks:
+- Mail is the widest door for hidden instructions; the suite cases are part of done.
+- Google keeps history for about a week; a longer break means a rescan.
+references:
+- docs/research/linkedin-gmail-channels.md
+- docs/research/email-presentation-study.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D54, D60, D64)

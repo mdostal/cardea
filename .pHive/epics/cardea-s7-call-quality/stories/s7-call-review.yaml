@@ -1,0 +1,41 @@
+id: s7-call-review
+epic: cardea-s7-call-quality
+title: Review calls and turn them into test cases
+status: done
+ticket: PANT-2625
+proof:
+- apps/receptionist/test/calls/review.test.ts
+- apps/receptionist/test/calls/review-export.test.ts
+- apps/receptionist/test/control/parity.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S7-W1
+action_id: S7-02
+description: |
+  WHAT. The operator marks a finished call or meeting as good or needs work, with a note, and can turn it into a test case. WHY. D63: recorded calls are taken in to improve the receptionists.
+
+  IN SCOPE.
+  - A review per call: `good` or `needs_work`, a note, and tags (pitch, booking, memory, tone). Listed and filtered.
+  - `calls review|reviews` on the CLI, the API and MCP, and on the call page of the operator UI.
+  - Export of a reviewed call as a conversation fixture in the format of `apps/receptionist/test/fixtures/conversations`, with names, numbers, addresses and organisations replaced by placeholders. The export is a file on this machine; nothing is sent anywhere.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S7.10 — Given a finished call, When it is reviewed, Then the review is stored and listed with its tags. Test: `apps/receptionist/test/calls/review.test.ts`'
+- 'S7.11 — Given a reviewed call with a name, a number and an email, When it is exported, Then the fixture holds only placeholders.
+  Test: `apps/receptionist/test/calls/review-export.test.ts`'
+- 'S7.12 — Given the parity test, When it runs, Then the review operations are on all three surfaces. Test: `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/test/fixtures/conversations
+  - apps/operator-ui/src/records
+design_decisions:
+- Reviews feed the suites, so what went wrong once is tested every time.
+risks:
+- A placeholder pass can miss a name said in an odd way; the export shows the result before it is written.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D63)

@@ -1,0 +1,61 @@
+id: d4-held-or-booked-straight-away
+epic: cardea-s4-daily-use
+title: "Bookings you can see and trust: held requests are obvious, or it books straight away"
+status: done
+ticket: PANT-3416
+proof:
+- apps/receptionist/test/meetings/behaviour.booking.test.ts
+- apps/receptionist/test/booking/expired.test.ts
+- apps/receptionist/test/booking/hold.test.ts
+- apps/receptionist/test/booking/mode-approval.test.ts
+- apps/receptionist/test/push/request-push.test.ts
+- apps/receptionist/test/settings/push-kinds.test.ts
+- apps/operator-ui/test/bookings.test.tsx
+- apps/operator-ui/test/screens/settings.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- d4-booking-times-and-requests
+description: |
+  WHAT. In the 22 Dec test meetings five requests were stored as `requested`; nobody saw them, no
+  invitation went out and nothing asked anyone to approve, so booking looked broken. A held booking is
+  now impossible to miss, the assistant says in the room that it is a request waiting for a yes, and a
+  receptionist can be switched to "Book it straight away" (D113), which books in meetings too when the
+  person confirmed their own email address or is a verified inside person. WHY. PANT-3416.
+
+  IN SCOPE.
+  - A count on Meetings in the menu, a "Waiting for your yes" section first in the Inbox with Approve
+    and Turn it down, and the push kind `request` (setting `push.request`) that opens `/inbox/<id>`.
+  - The held line: "That is a request, not a booking: it waits for a yes, and the invitation goes out
+    once it is approved."
+  - Settings > Booking: "Ask me first" (default) or "Book it straight away"; the change sets
+    `booking.mode` and takes effect only after a signed-in person approves it (D110).
+  - D113: in a meeting, book mode books only for a confirmed email or a verified inside person; the daily
+    limit, notice hours and screening questions still apply; everything else is held (D95 otherwise).
+  - The booking shows time, who, whether the invitation went out and the video link.
+  - An unanswered request whose time passed becomes `expired`, says so, and can no longer be approved.
+
+  OUT OF SCOPE. Live proof against a real Google calendar: done by the shepherd on a separate test
+  install, never with an outside guest.
+acceptance_criteria:
+- 'Given a held request, When the operator opens the app, Then Meetings shows a count and the Inbox lists it first with Approve and Turn it down, and a device with push.request on gets a request push. Tests: `apps/operator-ui/test/bookings.test.tsx`, `apps/receptionist/test/push/request-push.test.ts`'
+- 'Given hold mode in a meeting, When the person picks a time, Then the assistant says it is a request waiting for a yes, and approving it makes one event with one invitation. Test: `apps/receptionist/test/meetings/behaviour.booking.test.ts`'
+- 'Given Settings, When the operator chooses Book it straight away, Then settings.set booking.mode=book waits for a signed-in person to approve it. Tests: `apps/operator-ui/test/screens/settings.test.tsx`, `apps/receptionist/test/booking/mode-approval.test.ts`'
+- 'Given book mode in a meeting, When the person confirmed their email, Then it books once; when they did not, Then nothing is booked and the request is held. Test: `apps/receptionist/test/meetings/behaviour.booking.test.ts`'
+- 'Given an unanswered request whose time passed, When anyone lists or approves it, Then it is expired and says so. Tests: `apps/receptionist/test/booking/expired.test.ts`, `apps/operator-ui/test/bookings.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/booking/session.ts
+  - apps/receptionist/src/booking/service.ts
+  - apps/receptionist/src/booking/store.ts
+  - apps/receptionist/src/booking/format.ts
+  - apps/receptionist/src/core/main.ts
+  - apps/operator-ui/src/inbox/HeldBookings.tsx
+  - apps/operator-ui/src/meetings/held.tsx
+  - apps/operator-ui/src/meetings/BookingMode.tsx
+design_decisions:
+- D113 is the next free decision number; D111 and D112 are reserved by the s19 and s20 work.
+- Book mode in a meeting needs an email the person confirmed by read-back or a verified inside person, so a stranger in a meeting cannot book on someone else's address.
+references:
+- docs/booking.md
+- docs/deep-dive/02-decisions-and-open-questions.md

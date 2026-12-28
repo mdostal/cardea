@@ -1,0 +1,15 @@
+id: s9-likeness-consent
+epic: cardea-s9-character
+title: "A character carries its licence and likeness consent, and Cardea refuses to place a real person's likeness without consent"
+status: done
+ticket: PANT-2894
+proof:
+- apps/receptionist/test/character/likeness-consent.test.ts
+description: |
+  Shipped as PANT-2894 (pull request #340) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the test that proves it. sheet.licence and
+  sheet.likeness are optional parts of the character format (character/format.ts);
+  placementRefusals() refuses an unconsented real-person likeness or a licence without live
+  agent use on every placement path (import, wizard, refresh).
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2894, pass in scripts/verify."

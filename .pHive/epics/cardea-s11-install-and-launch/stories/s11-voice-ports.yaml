@@ -1,0 +1,20 @@
+id: s11-voice-ports
+epic: cardea-s11-install-and-launch
+title: "An install sets its voice runtime ports, so several installs share one host"
+status: done
+ticket: PANT-3634
+proof:
+- apps/receptionist/test/channels/local/voice-ports.test.ts
+- apps/receptionist/test/core/doctor.test.ts
+description: |
+  Local voice took fixed LiveKit ports from 7880 and system-picked ports for the rest, so a second install on
+  the same host collided with the first. `CARDEA_VOICE_PORT_BASE` moves livekit-server's ports (receptionist i
+  on base + 3 × i and the next two) and `CARDEA_VOICE_LINK_PORT` fixes each receptionist's worker link, talk
+  page and worker health ports (link + 3 × i and the next two), read from the environment as `CARDEA_PORT` is.
+  Unset, both keep today's behaviour. `cardea doctor` fails a voice port that collides with the install's
+  operator port, public port or another voice port.
+acceptance_criteria:
+- "With both variables unset the ports are today's (voice-ports.test.ts)."
+- "Two installs on one machine with different values each answer a talk page call and a SIP call, with every voice listener on its own ports (voice-ports.test.ts)."
+- "A bad value or overlapping blocks are refused, naming the variable (voice-ports.test.ts)."
+- "cardea doctor fails a voice port on the operator or public port and reports clear ports as ok (doctor.test.ts)."

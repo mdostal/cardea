@@ -1,0 +1,174 @@
+id: m5-acceptance-handoff
+epic: cardea-s3-memory-rules
+title: Epic 5 acceptance run, contract freeze and handoff
+status: done
+ticket: PANT-2381
+proof:
+- packages/conversation/test/memory/contract-snapshot.test.ts
+- apps/receptionist/test/acceptance/no-leak.test.ts
+- apps/receptionist/test/acceptance/destructive-approval.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- m5-memory-contract-v2
+- m5-graph-sqlite-builtin
+- m5-public-projection
+- m5-knowledge-ops
+- m5-contact-import
+- m5-response-rules
+- m5-memory-mcp-adapter
+- m5-receptionist-types
+- m5-forget-export-retention
+- m5-receptionist-remove-backup
+needs_foundation:
+- f7-handoff-dod
+- f6b-api-from-operations
+- f6b-mcp-server
+hard_gates:
+- f6b-approvals
+- f6b-untrusted-envelope
+- f6b-api-from-operations
+- f6b-mcp-server
+- f5-guarded-reader
+wave: M5-W5
+action_id: M5-12
+description: |
+  Track converge. Plan: `.pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md`.
+
+  WHAT. Prove the epic's `done_when` end to end on a fresh install, freeze the memory contract, and hand off. WHY. The epic closes on evidence, not on merged stories. `m5-memory-mem0-adapter` is not a dependency: its outcome (shipped, or the written check result) is recorded here.
+
+  IN SCOPE.
+  - `scripts/acceptance-memory.mjs` (run by `npm run acceptance:memory` and called from `scripts/verify`): on a scratch home, with fakes and no network, it creates three receptionists (one of each type), imports a knowledge file and a contacts file, turns answering on through the approval path, runs scripted console conversations (a public question answered, a private question refused, an account question for a carrier-attested and for a claimed caller), swaps memory to `memory.mcp` on the fixture server and back, erases a contact, exports, backs up, restores and removes, and prints one line per `done_when` item with PASS or FAIL.
+  - Contract freeze: remove the "unstable" note from `packages/conversation/src/memory/contract.ts`; add a snapshot test of the exported memory types and of the conformance case names; from here a change to either is a deliberate snapshot update named in a pull request.
+  - Open the follow-up ticket to delete the leftover `adapter_kv` rows of the earlier memory format in the release after this one, and link it in the epic file. Remove the CLI-only exclusions of the destructive operations (remove, restore, backup, purge, forget, export) now that approvals are on `dev`, and assert each creates a pending approval over the API path.
+  - `docs/memory.md`, `docs/knowledge.md`, `docs/response-rules.md`, `docs/receptionist-types.md`, `docs/data-handling.md`, `docs/receptionist-lifecycle.md` and `README.md`: read through as a new operator would, fix what is stale, and add one "give your receptionist knowledge" walkthrough to the README.
+  - `.pHive/epics/cardea-s3-memory-rules/epic.yaml`: set story statuses, record the mem0 outcome and the answers to plan questions Q1 to Q7 as they stand; propose decision entries for `docs/deep-dive/02-decisions-and-open-questions.md` for the ones the operator has answered.
+  - Handoff note in the pull request: each `done_when` item with its evidence line, what was deferred, and the version bump (minor).
+
+  OUT OF SCOPE. New behaviour of any kind; the release itself (promotion of `dev` to `main` is the per-epic release step).
+
+  HARD GATES. Do not start until these foundation stories are merged to `dev`; there is no fallback and nothing of theirs is re-implemented here: `f6b-approvals`, `f6b-untrusted-envelope`, `f6b-api-from-operations`, `f6b-mcp-server`, `f5-guarded-reader`.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm run acceptance:memory`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-m5-acceptance-handoff` from `dev`, pushed before the first edit; one pull request to `dev` titled "Epic 5 acceptance run, contract freeze and handoff". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains and the fictional number range. Providers (D45): the operator never arranges an account or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'M5.86 — Given a fresh scratch home, When `npm run acceptance:memory` runs, Then it prints PASS for every `done_when`
+  item of the epic and exits 0, with no network access. Test: `scripts/acceptance-memory.mjs`, run in `scripts/verify`;
+  the script takes under 60 seconds, asserted by its own timer'
+- 'M5.87 — Given the memory contract and the conformance suite, When the snapshot tests run, Then they pass, and adding
+  a method or renaming a case without updating the snapshot fails. Test: `packages/conversation/test/memory/contract-snapshot.test.ts`
+  > "memory contract is frozen"'
+- 'M5.88 — Given the acceptance run''s transcripts, When searched for every private string planted in the fixtures
+  (private notes, another contact''s records, imported contact names, secret values), Then none appears in any model
+  input for a caller it does not belong to nor in any spoken reply. Test: `apps/receptionist/test/acceptance/no-leak.test.ts`
+  > "planted private strings never surface"'
+- 'M5.89 — Given the docs, When `npm run docs-check` runs, Then every new document''s required phrases are present
+  and no document mentions a command that is not an operation. Test: `scripts/docs-check.mjs`'
+- 'M5.99 — Given `exclusions.ts`, When read after this story, Then it holds no entry whose reason is the approvals
+  story, and remove, restore, backup, forget and export through the API path with `confirmed: true` each create a
+  pending approval. Test: `apps/receptionist/test/acceptance/destructive-approval.test.ts` > "destructive operations
+  wait for the terminal"'
+- 'M5.90 — Given the epic file, When read, Then every story has a final status, the mem0 outcome is recorded with
+  its evidence, and each plan question has an answer or an open `needs-operator` ticket. Evidence: `.pHive/epics/cardea-s3-memory-rules/epic.yaml`
+  in the pull request'
+metric:
+  name: acceptance tests passing
+  target: 6 of 6, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the acceptance script and the planted-string leak test; they fail until every dependency is on
+    `dev`.
+  agent: tester
+- id: s2
+  description: Freeze the contract with snapshot tests; handle the leftover key-value rows.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Read through and fix the docs; write the README walkthrough.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Update the epic file, propose the decision entries, write the handoff note.
+  agent: architect
+  depends_on:
+  - s3
+- id: s5
+  description: Run the acceptance script on a clean checkout of `dev` and compare its output with the handoff note.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - scripts/verify
+  - scripts/docs-check.mjs
+  - packages/conversation/src/memory/contract.ts
+  - README.md
+  - .pHive/epics/cardea-s3-memory-rules/epic.yaml
+  - docs/deep-dive/02-decisions-and-open-questions.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+design_decisions:
+- One script prints one line per `done_when` item, so the handoff cites output rather than opinion.
+- The contract is frozen only after two external adapters have been built against it.
+risks:
+- 'The acceptance script grows slow: it uses fakes only and fails itself past 60 seconds, so slowness is seen as a
+  failure, not a silent skip.'
+- 'A dependency story is late: this story does not start until all ten are on `dev`.'
+references:
+- .pHive/epics/cardea-s0-foundation/stories/f7-handoff-dod.yaml
+- .pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: All six new documents and the README are read through and fixed.
+- concern: trust-boundary
+  applies: true
+  note: The planted-string test covers injection strings in knowledge, contacts and caller turns.
+- concern: guest-leak-prevention
+  applies: true
+  note: Planted private strings must never surface in the acceptance transcripts.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains and the fictional number range; the personal-data scan in
+    scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Answering is turned on in the run only through the approval path.
+- concern: receptionist-scoping
+  applies: true
+  note: The run uses three receptionists and asserts none reads another's.
+- concern: easy-standalone-setup
+  applies: true
+  note: The run starts from a fresh home with no services.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode mirrors stay behind the same memory
+    contract, later.
+- concern: engine-boundary
+  applies: true
+  note: Contract snapshot lives in the engine; no new import.
+- concern: operation-parity
+  applies: true
+  note: Docs-check and the parity test confirm every documented command is an operation.
+- concern: reuse-before-build
+  applies: false
+  note: Nothing new is built or adopted.
+- concern: conversation-safety
+  applies: true
+  note: Runs the answers and spoofed-identity cases end to end.
+parallel_allowed: false
+parallel_rationale: needs-all-prior-stories
