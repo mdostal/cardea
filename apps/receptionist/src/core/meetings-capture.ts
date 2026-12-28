@@ -153,17 +153,29 @@ const keyOf = (slug: Slug, id: string) => `${slug}\u0000${id}`;
 /** The channel a captured meeting's call is recorded on: this computer, with no bot in the room. */
 export const CAPTURE_CHANNEL = 'channel.capture';
 
-/** The turns of a capture: the operator's own voice as the operator, everyone else in the room as a party. */
+/** The speaker of what the microphone heard: the operator's side of the room, kept as outside text. */
+export const OPERATOR_MICROPHONE = 'Operator microphone';
+
+/**
+ * The turns of a capture, every one a party turn (D42): what a microphone hears is transcribed outside speech,
+ * whoever is near the laptop and the remote people out of its speakers, so it never reaches a model as trusted
+ * text. The microphone is labelled as the operator's side; a remote speaker is named only when the capture named them.
+ */
 export function capturedTurns(segments: readonly StoredSegment[], startedAt: string): StoredTurn[] {
   const start = Date.parse(startedAt);
   return segments
     .filter((segment) => segment.text.trim() !== '')
     .map((segment, idx) => {
       const at = Date.parse(segment.at) - start;
-      const speaker = segment.speaker === 'named' ? segment.name?.trim() : undefined;
+      const speaker =
+        segment.speaker === 'operator'
+          ? OPERATOR_MICROPHONE
+          : segment.speaker === 'named'
+            ? segment.name?.trim()
+            : undefined;
       return {
         idx,
-        role: segment.speaker === 'operator' ? ('operator' as const) : ('party' as const),
+        role: 'party' as const,
         text: segment.text,
         ...(speaker ? { speaker } : {}),
         ...(Number.isFinite(at) && at >= 0 ? { atMs: at } : {}),
