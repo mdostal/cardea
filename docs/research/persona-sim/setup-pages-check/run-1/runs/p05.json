@@ -1,0 +1,110 @@
+{
+ "id": "p05",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 4976,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused at the statement that Cardea reads my website. I want to be completely sure it only reads public pages and does not transmit our office data elsewhere."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected an input field to type our business name 'Example Counsel' and our web address, but the screen showed pre-filled demo data for a bike repair shop instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to carefully read all five scraped facts to ensure no internal policy or sensitive data was accidentally being included."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The demo text mentions Ada giving out pricing right away before getting a name. I want to make sure my receptionist screens for conflicts and gets contact details first."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the screen mentions voice interaction for 15 minutes. I need to be sure that talking to Ada or Cardea here won't transmit any audio or voice data outside our local office server."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "The voice option clearly states 'Alloy, from OpenAI' and notes that voice audio goes to OpenAI. My requirement is strictly local-only with zero data leaving the office."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the screen shows demo facts for 'Cogwheel Cycle Repair' instead of 'Example Counsel', which confused me about whether my inputs were saved."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

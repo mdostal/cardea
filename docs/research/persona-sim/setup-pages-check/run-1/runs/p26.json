@@ -1,0 +1,210 @@
+{
+ "id": "p26",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8836,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a spot to type the name Example Seaside Inn right away, but I only see a box for a web address."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own hotel website and name here, but it pulled up a bicycle repair demo automatically."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused because there was no obvious text box to type my business name in, but I decided to hit next anyway to get past the demo."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see my hotel name here, but it keeps talking about a bicycle shop instead."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the example caller conversation and the three things to settle because I just want to get to the next step."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the page suddenly mentions a bicycle shop named Cogwheel Cycle Repair, which confused me since my business is a hotel."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was not sure whether to click the main button or use the 15-minute voice option, but I decided to just press the main button to keep moving."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing facts about a bike repair shop when I'm setting this up for a hotel."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if I needed to click the Approve buttons or just click Next."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' and 'Ada' on the page when I expected to see Example Seaside Inn."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if I should click 'Next: connect it' or try calling first, but I just want to keep moving."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' pop up here when I'm trying to set up my seaside inn. I had to read the top note twice to realize it was just demo text."
+    },
+    {
+     "step": "pages.talk.calling",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped all the extra buttons at the bottom like 'Another voice' and 'Change it' because I just want to finish testing the call and move on quickly."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair listed at the top. I thought my hotel details had been overwritten."
+    },
+    {
+     "step": "pages.connect",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see Example Seaside Inn listed on this page instead of example company text."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are. I wanted to finish this setup right now without creating new accounts or looking up technical keys."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair mentioned at the top when my business is Example Seaside Inn."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

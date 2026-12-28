@@ -25,6 +25,7 @@ findings:
     blocked: 1
     summary: Fear of unexpected charges on the number and carrier screens.
     status: open
+    run: docs/research/persona-sim/setup-pages-check/f14.json
     accepted: null
   - id: f29
     personas: 7
@@ -94,6 +95,7 @@ findings:
     blocked: 1
     summary: Browser voice testing is missing from the review.
     status: open
+    run: docs/research/persona-sim/setup-pages-check/f114.json
     accepted: null
   - id: f115
     personas: 1

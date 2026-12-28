@@ -240,34 +240,49 @@ export function runSummary(runs, { date, pages }) {
 }
 
 /**
- * A finding as the runs found it (the file its register entry names). f14 is fixed when nobody stopped and
- * everybody could say the price, in every run; f114 when nobody stopped and everybody found the voice talk.
- * `personas` and `stopped` are per run added up, so `allowed` 0 means none in any run.
+ * The personas of each finding in the first run (first/findings.json): only they count for it, so f114 is
+ * judged on p06 alone and f14 on its ten.
  */
-export function findingSummary(finding, runs) {
+export function personasOf(finding) {
+  const first = JSON.parse(readFileSync(join(root, 'docs/research/persona-sim/first/findings.json'), 'utf8'));
+  return first.findings.find((one) => one.id === finding)?.personas ?? [];
+}
+
+/**
+ * A finding as the runs found it (the file its register entry names), counted over that finding's own
+ * personas. f14 is fixed when none of them stopped and all could say the price, in every run; f114 when
+ * none stopped and all found the voice talk. `personas` and `stopped` are per run added up, so `allowed`
+ * 0 means none in any run.
+ */
+export function findingSummary(finding, runs, personas = personasOf(finding)) {
   if (!FINDINGS.includes(finding)) throw new Error(`setup pages: ${finding} is not judged here`);
-  const missed = (run) => (finding === 'f14' ? run.cost_unclear : run.voice_not_found);
-  const stopped = runs.reduce((sum, run) => sum + run.stopped, 0);
-  const missing = runs.reduce((sum, run) => sum + missed(run), 0);
+  const counted = runs.map((run) => {
+    const rows = run.rows.filter((row) => personas.includes(row.persona));
+    return {
+      date: run.date,
+      personas: rows.length,
+      stopped: rows.filter((row) => row.stopped_at !== null).length,
+      missing: rows.filter((row) => !(finding === 'f14' ? row.says_cost : row.finds_voice)).length,
+      stopped_at: Object.fromEntries(rows.map((row) => [row.persona, row.stopped_at])),
+      calls: run.calls,
+      tokens: run.tokens,
+    };
+  });
+  const sum = (key) => counted.reduce((total, run) => total + run[key], 0);
+  const stopped = sum('stopped');
+  const missing = sum('missing');
   return {
     finding,
     date: runs.at(-1)?.date ?? '',
     simulated: true,
     model: runs.find((run) => run.model)?.model ?? '',
     runs: runs.length,
-    personas: runs.reduce((sum, run) => sum + run.personas, 0),
+    personas: sum('personas'),
     stopped,
     allowed: 0,
     [finding === 'f14' ? 'cost_unclear' : 'voice_not_found']: missing,
-    verdict: runs.length >= 2 && stopped === 0 && missing === 0 ? 'fixed' : 'open',
-    by_run: runs.map((run) => ({
-      date: run.date,
-      personas: run.personas,
-      stopped: run.stopped,
-      missing: missed(run),
-      calls: run.calls,
-      tokens: run.tokens,
-    })),
+    verdict: runs.length >= 2 && sum('personas') > 0 && stopped === 0 && missing === 0 ? 'fixed' : 'open',
+    by_run: counted,
   };
 }
 

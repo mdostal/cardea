@@ -1,0 +1,128 @@
+{
+ "id": "p04",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 5105,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a regular place to type my business name, Example Oak Workshop, but it only asks for a web address."
+    },
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I stopped to check if clicking any of these buttons would cost me money right away."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to put in Example Oak Workshop, but it shows bike repair details from a demo page instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read all these facts about bicycle repair to figure out why they were listed on my screen."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I was confused why it said Cogwheel Cycle Repair and Ada instead of Example Oak Workshop. I had to read the note at the top twice to understand it was just an example."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I stopped at the button that says 'Or talk it all through with Cardea' because I do not know if a 15-minute voice call will cost me extra money."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The top text says this page is about a bike shop called Cogwheel Cycle Repair, which confused me because I am setting this up for Example Oak Workshop."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand why there is a button to talk to Ada and another option to talk with Cardea. I thought Cardea was the whole system."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "blocker",
+     "text": "I read that this page is about a bicycle shop called Cogwheel Cycle Repair instead of Example Oak Workshop. I am worried something went wrong and I am about to set up a phone line for the wrong business."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It mentions OpenAI next to the voice option. I am worried this might cost me money or charge my account without me knowing."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

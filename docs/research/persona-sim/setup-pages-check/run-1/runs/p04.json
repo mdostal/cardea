@@ -1,0 +1,134 @@
+{
+ "id": "p04",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 5156,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was afraid to click anything at first because I do not want to get charged for doing the wrong thing."
+    },
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a box to type my business name, Example Oak Workshop, but I only saw a place for a web address."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type in Example Oak Workshop, but it has already filled the screen with information about a bicycle repair shop."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I read through all five facts carefully to make sure I understood what the screen was showing me before moving forward."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' because I typed my business name as Example Oak Workshop on the last page. I had to read the note at the top twice to understand it was just a sample."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped at the three choices for what the receptionist says first because it says Ada instead of the name I would pick, so I stayed on the pre-selected first option."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it mentions 'Cogwheel Cycle Repair' at the top, but my business is Example Oak Workshop. I had to read carefully to realize it was just an example."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was cautious about pressing 'Make Ada and talk' in case it started charging my card or broadcasting to real callers right away. The sentence saying it answers nobody outside helped reassure me."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected to see my own business name, Example Oak Workshop, but this screen is talking about bicycle repairs and e-bikes."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what OpenAI is or why the voice comes from it."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure whether I should press Approve or Turn it down when the facts listed are about the wrong business."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

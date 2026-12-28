@@ -1,0 +1,210 @@
+{
+ "id": "p19",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8768,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for a field to type my business name, Example Talent Search, but only saw a web address box."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type in Example Talent Search and my own website address here, but it loaded a bicycle repair shop demo instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was confused why I was looking at bicycle service prices and puncture repairs when I am trying to set up a recruiting business."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair everywhere when I already entered my business as Example Talent Search on the previous step."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused at the three things to settle now because it asks questions about emergencies and privacy, but there are no text boxes to type the answers."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it mentions Ada and Cogwheel Cycle Repair again. I was expecting to see my own business name, Example Talent Search, on this step."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused for a second seeing 'Cogwheel Cycle Repair' and bike pricing since my business is Example Talent Search."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see my own recruitment business details summarized here instead of a bike shop template."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair everywhere. I thought I had typed in Example Talent Search earlier, so seeing bicycle shop details made me pause."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "I skimmed past the note explaining that this was just demo data. I had to go back and reread it to realize my actual business info would show up later."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused seeing 'Cogwheel Cycle Repair' on the screen when I expected my business name 'Example Talent Search' to be used."
+    },
+    {
+     "step": "pages.talk.calling",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the fine print explainers and just focused on testing the call."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused by the mention of 'Cogwheel Cycle Repair' at the top because I expected to see Example Talent Search here."
+    },
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to stop and read carefully to make sure getting a phone number wouldn't charge me money right away."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected to just type my phone number and pick a main carrier or service I know, not set up separate technical accounts like Plivo and Deepgram."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Auth ID, Auth Token, or Deepgram keys are or why I need two different accounts to connect a phone line."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because it says it is using a demo business called Cogwheel Cycle Repair instead of Example Talent Search which I expected to see."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}
