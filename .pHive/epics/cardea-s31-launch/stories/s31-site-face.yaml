@@ -1,0 +1,32 @@
+id: s31-site-face
+epic: cardea-s31-launch
+title: The website, second step - a face to try, what sets it apart, the maker's other tools
+status: done
+ticket: PANT-3713
+proof:
+- test/scripts/site-build.test.ts
+- apps/operator-ui/e2e/site.spec.ts
+- apps/operator-ui/test/site-face/face.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s31-site
+description: Adds to the s31-site page, keeping all its rules. Doorway, the bundled face, is drawn by the operator UI's own face code (apps/operator-ui/src/site-face/, built to dist-site-face/ and copied to face/ by scripts/site-build); 2D first, 3D only when asked for. Five checkable cards of what sets Cardea apart, each linked to its documentation. The maker's other tools near the end. The first screen says "not proven live" once; elsewhere a ◇ mark links to the list. Ariadne and the 30 personas again, recorded in docs/research/site-personas.md.
+acceptance_criteria:
+- Given the page, then the face is high on it with Listening, Thinking, Speaking and Pleased buttons and a line that you can bring your own face and voice; the first screen reads the same without it.
+- Given the page loads, then the 3D part is not fetched until a person asks for it.
+- Given reduced motion, then the face does not move by itself.
+- Given the cards of what sets it apart, then each links to the documentation that shows it, and none compares with a named competitor.
+- Given the end of the page, then plain links to the maker's GitHub profile and to Flayr.
+- Given the page, then "not proven live" appears once outside the list, and each ◇ mark links to the list and is read as not proven live by the claims check.
+- Given the last pass, then no persona group scores lower than in the last pass of s31-site.
+test_plan:
+- The site browser test (ui:e2e:site) covers the face buttons, 3D on request and reduced motion.
+- The site-build tests cover the mark, the maker links, the card links and the claims.
+- The passes with their numbers in docs/research/site-personas.md and the pull request.
+cross_cutting:
+- concern: generic-core
+  action: Only bundled art under the repository's licence; no real person or company on the page.
+metric:
+  applies: false
+  justification: Proved by its own tests and the recorded passes; the website sends no usage data home.

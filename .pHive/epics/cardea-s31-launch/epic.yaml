@@ -41,6 +41,11 @@ stories:
   complexity: high
   depends_on:
   - s31-readme
+- id: s31-site-face
+  title: The website, second step - a face to try, what sets it apart, the maker's other tools
+  complexity: medium
+  depends_on:
+  - s31-site
 - id: s31-newcomer-check
   title: Do newcomers get through the install, on the real thing
   complexity: medium

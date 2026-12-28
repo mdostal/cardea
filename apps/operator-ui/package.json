@@ -11,8 +11,8 @@
   "scripts": {
     "tokens": "node scripts/tokens.mjs",
     "icons": "node scripts/icons.mjs",
-    "build": "node scripts/tokens.mjs && vite build && vite build --config vite.demo.config.ts",
-    "build:demo": "node scripts/tokens.mjs && vite build --config vite.demo.config.ts",
+    "build": "node scripts/tokens.mjs && vite build && vite build --config vite.demo.config.ts && vite build --config vite.site-face.config.ts",
+    "build:demo": "node scripts/tokens.mjs && vite build --config vite.demo.config.ts && vite build --config vite.site-face.config.ts",
     "dev": "node scripts/tokens.mjs && vite",
     "test": "node scripts/tokens.mjs && vitest run --config ../../vitest.config.ts --project operator-ui",
     "ui:e2e": "node e2e/smoke.spec.ts",
