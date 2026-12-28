@@ -1,13 +1,19 @@
 id: s32-windows-bundle
 epic: cardea-s32-windows
 title: A Windows bundle in the release, with Node, the built app and its Windows parts
-status: in_progress
+status: done
 ticket: PANT-3726
+proof:
+- test/scripts/windows-bundle.test.ts
+- test/scripts/release-files.test.ts
+- test/scripts/mac-app.test.ts
+- docs/updates.md
+- docs/live-checks.yaml
 complexity: medium
 methodology: bdd
 depends_on: []
 description: >-
-  Ticket 7 of docs/research/windows-install.md, section 3 (Option A). `scripts/windows-bundle` makes
+  Ticket 7 of docs/research/windows-install.md, section 3 (Option A). `scripts/windows-bundle.mjs` makes
   `cardea-<version>-win-x64.zip` from a signed release: the pinned Node 24 for Windows x64, the app built from that
   release with its production dependencies for win32/x64 (npm ci --os=win32 --cpu=x64), onnxruntime trimmed to
   win32/x64, and a `cardea.cmd` that runs that Node. It signs the zip with the release key, over a message of its
@@ -17,7 +23,7 @@ acceptance_criteria:
 - Given a signed release folder and the pinned Node zip, then the command writes cardea-<version>-win-x64.zip and its .sig, and the zip holds node/node.exe, cardea.cmd, bundle.json and the built app at that version.
 - Given the bundle, then every native binary in it is a Windows x64 file; onnxruntime keeps only win32/x64, and a Linux or macOS binary or a Windows ARM one left in it fails the build.
 - Given the bundle, then it holds no link, no name Windows cannot hold (reserved names, forbidden characters, a trailing dot or space, two names that differ only in case) and no path longer than the room under MAX_PATH in the per-user folder.
-- Given a release no trusted key signed, a Node zip that is not the pinned one, or an out folder that is not empty, then nothing is written and the message says why.
+- Given a release no trusted key signed, a Node zip that is not the pinned one, a signing key whose public half is not trusted, or a bundle already in the out folder, then nothing is written or replaced and the message says why.
 - Given the command runs on Windows, then it refuses with a plain message and writes nothing.
 - Given --check on a bundle, then it checks the signature, the file list and the size without building, and refuses a bundle whose zip was changed.
 - Given release-files and a Windows bundle in the release folder, then the zip and its .sig go into the release files and SHA256SUMS; without one, the files are as before and the command says the Windows bundle is missing.
@@ -35,7 +41,6 @@ context:
   - path: scripts/zip-folder.mjs
     purpose: The zip writer the Mac app uses
 files_to_create:
-- scripts/windows-bundle
 - scripts/windows-bundle.mjs
 - scripts/windows-bundle.d.mts
 - packaging/windows/node.json

@@ -84,7 +84,35 @@ To publish a release, tag it, then sign it and upload both files as assets of th
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
 
-`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. It uploads nothing; attach the six files to the GitHub release yourself.
+`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. When the folder also holds the Windows bundle and its signature (below), they are checked and added too, and `SHA256SUMS` names them. It uploads nothing; attach the files it lists (six, or eight with the Windows bundle) to the GitHub release yourself.
+
+### The Windows bundle
+
+`cardea-<version>-win-x64.zip` is what the Windows installer unpacks into the person's own folder: no administrator, no Ubuntu, no Node of their own. It holds one folder, `Cardea`, with:
+
+- `node`: Node for Windows x64, the version pinned in `packaging/windows/node.json`. Any other file is refused, by its SHA-256.
+- `app`: the release, built, with its production dependencies installed for Windows x64. `onnxruntime` keeps only `win32/x64`. Links, `.bin` folders and source maps are left out, so Windows can unpack it without special rights.
+- `cardea.cmd`: the `cardea` command. It runs that Node and no other.
+- `bundle.json`: the version, the system and the SHA-256 of the release archive it was built from.
+
+Build it on Linux or macOS, after signing the release, with the same key:
+
+```sh
+node scripts/windows-bundle.mjs 1.2.0 --from dist-release --key <private-key.pem>
+```
+
+It checks the release's signature, downloads the pinned Node from nodejs.org (or takes `--node <zip>`), builds and installs the release, then zips it. It then checks the zip and refuses it if:
+
+- a native file is not Windows x64, or a file is a Linux or macOS binary;
+- it holds a link;
+- a name Windows refuses or reserves (`aux`, `con`, a colon), or two names that differ only in case;
+- a path would pass 215 characters with the `Cardea` folder in it. That limit is MAX_PATH under `C:\Users\<20 characters>\AppData\Local`;
+- a required file is missing;
+- it is larger than 400 MB.
+
+It signs the zip over `cardea windows bundle <version> win32-x64 sha256:<hex>`, a message of its own, so the bundle and the release archive can't pass for each other. It writes the zip and its `.sig` next to the release and never replaces them. `node scripts/windows-bundle.mjs --check <zip>` runs the same check on a bundle you already have.
+
+It refuses to run on Windows itself. Nothing on Linux starts `node.exe`, loads the native modules or runs `cardea.cmd`, and the command says so after each build. Until it is run on a real Windows computer, the bundle is not proven to work there: `windows-bundle-runs` in [live-checks.yaml](live-checks.yaml) is `not_run`. The first build, of 0.1.0-dev.0 on Linux, was 272 MB zipped (625 MB unpacked), 45,579 files, and its longest name was 182 characters.
 
 Attach the set-up videos made from that tag as well (`npm run videos -w @cardea/operator-ui`, see [demo.md](demo.md#set-up-videos)), so they show the release they come with.
 
