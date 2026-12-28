@@ -186,10 +186,12 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
       ) : null}
       {meeting.reason === 'imported' ? (
         <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
+      ) : meeting.reason === 'started_here' ? (
+        <p className="small muted">You started it on this computer; nobody joined the call for you.</p>
       ) : meeting.origin === 'operator' ? (
         <p className="small muted">You had it joined by hand.</p>
       ) : null}
-      <MeetingText untrusted={untrusted} at={`meetings[${index}]`} />
+      <MeetingText untrusted={untrusted} at={`meetings[${index}]`} own={meeting.reason === 'started_here'} />
       {meeting.state === 'held' ? <p className="small">{timeLeft(meeting.starts_at, now)}.</p> : null}
       {missedButOn ? (
         <p className="small">It is still going on. Its link was deleted when it was missed, so paste it to join.</p>

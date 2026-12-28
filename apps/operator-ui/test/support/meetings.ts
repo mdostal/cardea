@@ -21,6 +21,7 @@ import {
   meetingsCaptureStartOperation,
   meetingsCaptureStatusOperation,
   meetingsCaptureStopOperation,
+  meetingsStartOperation,
 } from '../../../receptionist/src/operations/ops/meetings-capture.ts';
 import {
   meetingsChatImportOperation,
@@ -66,6 +67,7 @@ export const MEETING_OPERATIONS = {
   meetingsChatImportOperation,
   meetingsChatListOperation,
   followUpShow,
+  meetingsStartOperation,
   meetingsCaptureStartOperation,
   meetingsCaptureStopOperation,
   meetingsCaptureStatusOperation,
@@ -323,6 +325,16 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
             untrusted[`people[${i}].draft`] = { text: p.draft, source: 'summary', truncated: false };
         });
         return { data: { built_at: all.length ? minutes(-30) : null, people }, untrusted };
+      }
+      case 'meetings.start': {
+        const row = meeting('m-here', 0, {
+          origin: 'operator',
+          state: 'ended',
+          reason: 'started_here',
+          way_in: 'none',
+        });
+        server.meetings = [...server.meetings, { ...row, platform: 'unknown' }];
+        return { data: { id: 'm-here', starts_at: row.starts_at }, untrusted: {} };
       }
       case 'meetings.capture.start': {
         const tracks = input.tracks === 'mic' ? 'mic' : 'room_and_mic';

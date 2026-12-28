@@ -20,6 +20,7 @@ import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { MeetingPage } from '../meetings/MeetingPage';
 import { OPENED, openMeeting } from '../meetings/open';
+import { StartMeeting } from '../meetings/StartMeeting';
 import { refusal } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { useMeetings } from '../meetings/useMeetings';
@@ -171,6 +172,7 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 
   return (
     <>
+      <StartMeeting slug={slug} meetings={list?.meetings ?? null} />
       <div className="meeting-top">
         <Button variant="secondary" aria-disabled={busy} onClick={sync}>
           Read the calendar now

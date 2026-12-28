@@ -3,7 +3,7 @@
 // Copy, and the transcript. The notes and the transcript are the recorded call the meeting was held in
 // (`meetings.show` gives its `call_id`); ticks go through `calls.items.tick`, so they are kept by the service
 // and show the same after a reload and on another device. Every word from the meeting is marked text.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { StreamEvent } from '../api/events';
 import type { MeetingRecord, Untrusted } from '../api/operations';
@@ -13,6 +13,7 @@ import { Transcript } from '../components/Transcript';
 import { NotesPanel } from '../records/Notes';
 import { when } from '../records/text';
 import { turnEvents } from '../records/turns';
+import { MeetingCapture } from './MeetingCapture';
 import { MeetingText } from './MeetingText';
 import { platformText, refusal } from './text';
 
@@ -55,10 +56,19 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
   );
 }
 
+/** How often, and how many times, a meeting that just stopped is read again until its record is there. */
+const RECORD_MS = 1000;
+const RECORD_TRIES = 30;
+
+/** Where a meeting was: its platform, or this computer for one started here (PANT-3740). */
+const placeOf = (meeting: MeetingRecord) =>
+  meeting.reason === 'started_here' ? 'on this computer' : platformText(meeting.platform);
+
 export function MeetingPage({ slug, id }: { slug: string; id: string }) {
   const { client } = useServices();
   const [shown, setShown] = useState<Shown | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [after, setAfter] = useState<'recording' | 'nothing' | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -75,9 +85,34 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
     };
   }, [client, slug, id]);
 
+  // A capture that stopped becomes the meeting's record a moment later; the page then turns into its notes.
+  const stopped = useCallback((heard: number) => setAfter(heard > 0 ? 'recording' : 'nothing'), []);
+  useEffect(() => {
+    if (after !== 'recording') return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let left = RECORD_TRIES;
+    const read = async () => {
+      const result = await client.call('meetings.show', { slug, id }).catch(() => undefined);
+      if (!live) return;
+      if (result?.kind === 'done' && result.data.meeting.call_id) {
+        setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
+        return setAfter(null);
+      }
+      left -= 1;
+      if (left > 0) timer = setTimeout(() => void read(), RECORD_MS);
+      else setAfter(null);
+    };
+    void read();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [after, client, slug, id]);
+
   const meeting = shown?.meeting;
   const callId = meeting?.call_id ?? null;
-  const heading = meeting ? `Meeting, ${when(meeting.starts_at)}, ${platformText(meeting.platform)}` : '';
+  const heading = meeting ? `Meeting, ${when(meeting.starts_at)}, ${placeOf(meeting)}` : '';
   return (
     <article className="meeting-page" aria-labelledby="meeting-page-title">
       <p className="small">
@@ -88,13 +123,23 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
       {meeting && shown ? (
         <>
           <h2 id="meeting-page-title">
-            <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time>, {platformText(meeting.platform)}
+            <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time>, {placeOf(meeting)}
           </h2>
-          <MeetingText untrusted={shown.untrusted} at="meeting" />
+          <MeetingText untrusted={shown.untrusted} at="meeting" own={meeting.reason === 'started_here'} />
           {callId ? (
             <>
               <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} />
               <MeetingTranscript key={`turns:${slug}:${callId}`} slug={slug} callId={callId} />
+            </>
+          ) : meeting.reason === 'started_here' ? (
+            <>
+              {after === 'recording' ? (
+                <StatusLine tone="info">Stopped. The notes are being written.</StatusLine>
+              ) : null}
+              {after === 'nothing' ? (
+                <StatusLine tone="warn">Stopped. Nothing was heard, so there are no notes.</StatusLine>
+              ) : null}
+              <MeetingCapture slug={slug} id={id} startedHere onStopped={stopped} />
             </>
           ) : (
             <p>

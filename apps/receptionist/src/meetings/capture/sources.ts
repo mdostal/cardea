@@ -83,6 +83,44 @@ export function pickCaptureSource(
   return order.find((id) => machine.has(CAPTURE_COMMANDS[id].room[0] as string));
 }
 
+/** The start of a Sun AU stream, which newer PipeWire writes before the samples, themselves then big-endian. */
+const AU_MAGIC = Buffer.from('.snd');
+const AU_HEADER_BYTES = 24;
+
+/**
+ * Reads 16-bit samples from what a recorder writes (PANT-3740). `pw-record -` gives plain little-endian samples on
+ * older PipeWire and an AU stream on newer (seen on 1.6): read as plain ones, those are noise nobody can transcribe.
+ */
+export function sampleReader(samples: (chunk: Int16Array) => void): (data: Buffer) => void {
+  let held: Buffer = Buffer.alloc(0);
+  /** Undefined until the first bytes said which of the two it is. */
+  let big: boolean | undefined;
+  let skip = 0;
+  return (data) => {
+    held = held.length > 0 ? Buffer.concat([held, data]) : data;
+    if (big === undefined) {
+      if (held.length < AU_MAGIC.length) return;
+      big = held.subarray(0, AU_MAGIC.length).equals(AU_MAGIC);
+      if (big && held.length < AU_HEADER_BYTES) {
+        big = undefined;
+        return;
+      }
+      if (big) skip = Math.max(AU_HEADER_BYTES, held.readUInt32BE(4));
+    }
+    if (skip > 0) {
+      const dropped = Math.min(skip, held.length);
+      held = held.subarray(dropped);
+      skip -= dropped;
+    }
+    const count = held.length >> 1;
+    if (count === 0) return;
+    const chunk = new Int16Array(count);
+    for (let i = 0; i < count; i += 1) chunk[i] = big ? held.readInt16BE(i * 2) : held.readInt16LE(i * 2);
+    held = held.subarray(count * 2);
+    samples(chunk);
+  };
+}
+
 /** A track read from a child process; `close` kills it and drops whatever it still writes. */
 function processTrack(
   argv: readonly string[],
@@ -92,17 +130,10 @@ function processTrack(
 ): CaptureStream {
   const [program, ...args] = argv as [string, ...string[]];
   let open = true;
-  let rest: Buffer | undefined;
+  const read = sampleReader(samples);
   const child: ChildProcess = run(program, args, { stdio: ['ignore', 'pipe', 'ignore'] });
   child.stdout?.on('data', (data: Buffer) => {
-    if (!open) return;
-    const bytes = rest ? Buffer.concat([rest, data]) : data;
-    const whole = bytes.length - (bytes.length % 2);
-    rest = whole < bytes.length ? bytes.subarray(whole) : undefined;
-    if (whole === 0) return;
-    const copy = new Int16Array(whole / 2);
-    for (let i = 0; i < copy.length; i += 1) copy[i] = bytes.readInt16LE(i * 2);
-    samples(copy);
+    if (open) read(data);
   });
   const finish = () => {
     if (!open) return;

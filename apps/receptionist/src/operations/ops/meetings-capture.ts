@@ -1,5 +1,7 @@
 // Local capture (PANT-2762, D97): hear a meeting from the operator's own machine, with no bot in it.
 //
+// - `meetings.start` makes a meeting that starts now, with no calendar (PANT-3740). It opens no audio and joins
+//   nothing; a capture is then started on it.
 // - `meetings.capture.start` always needs the operator's confirmation. Room audio also needs the notice:
 //   the operator says how they told the meeting (`notice`: chat or aloud), and without it the start is
 //   refused with the line to give. `tracks: mic` is the operator's own voice notes, with no room audio.
@@ -33,6 +35,32 @@ const captureOf = (ctx: OperationContext): MeetingCaptureServices => {
     throw new RefusedOperationError('Local capture is not available in this build.');
   }
   return ctx.services.meetingCapture;
+};
+
+const beginInput = z.strictObject({
+  slug: slugField,
+  /** What to call it, for yourself. */
+  title: z.string().trim().max(200).default(''),
+});
+
+const beginOutput = z.strictObject({ id: z.string(), starts_at: z.string() });
+
+/** Makes a meeting that starts now, to be heard from this machine. */
+export const meetingsStartOperation: Operation<typeof beginInput, typeof beginOutput> = {
+  name: 'meetings.start',
+  description:
+    'Make a meeting that starts now, without a calendar or a link, and return its id. It opens no audio and joins nothing: hear it from this machine with meetings.capture.start on that id, and its notes are written when the capture stops.',
+  input: beginInput,
+  output: beginOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, title }) {
+    const { typedConfirmation: _none, ...by } = changedBy(ctx);
+    const made = await captureOf(ctx).begin(ctx.home, slug, title, by);
+    return { id: made.id, starts_at: made.startsAt };
+  },
 };
 
 const startInput = z.strictObject({
@@ -207,6 +235,7 @@ export const meetingsCaptureStatusOperation: Operation<typeof statusInput, typeo
 };
 
 export const MEETINGS_CAPTURE_OPERATIONS = [
+  meetingsStartOperation,
   meetingsCaptureStartOperation,
   meetingsCaptureStopOperation,
   meetingsCaptureStatusOperation,

@@ -175,6 +175,7 @@ export const MEETING_ACTIONS = [
   'followup_build',
   // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
   'capture_start',
+  'start_here',
   'capture_stop',
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',

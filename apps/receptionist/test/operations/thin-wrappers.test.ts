@@ -258,6 +258,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings chat import': 'meetings.chat.import',
       'meetings chat list': 'meetings.chat.list',
       'meetings chat live': 'meetings.chat.live',
+      'meetings start': 'meetings.start',
       'meetings capture start': 'meetings.capture.start',
       'meetings capture stop': 'meetings.capture.stop',
       'meetings capture status': 'meetings.capture.status',

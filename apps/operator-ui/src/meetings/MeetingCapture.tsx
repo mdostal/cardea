@@ -6,7 +6,7 @@
 // The notetaker fallback (PANT-2763): one tap says the notetaker was removed or never invited, and an
 // offer of local capture stands until the operator starts a capture or says no. A tap never opens audio,
 // and a removal counts as an objection, so room audio stays off and voice notes remain.
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type Confirm, OperationError } from '../api/client';
 import type {
   CaptureNotice,
@@ -21,14 +21,14 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { refusal } from './text';
 
 export const CAPTURE_NAME_LABEL = 'Speaker, as the meeting names them';
 export const CAPTURE_TEXT_LABEL = 'What was said';
 
-const NOTICES: Record<CaptureNotice, string> = {
+export const NOTICES: Record<CaptureNotice, string> = {
   chat: 'I posted it in the meeting chat',
   aloud: 'I said it aloud',
 };
@@ -39,9 +39,24 @@ const OBJECTED: Record<'objection' | 'removed', string> = {
     'The receptionist or the notetaker was removed from this meeting, or kept out of it, so its room audio is not captured.',
 };
 
+/** How often what is heard is read again while a capture runs. */
+const LIVE_MS = 2000;
+
 const SPEAKERS = { operator: 'You', unknown: 'Someone in the meeting' } as const;
 
-export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
+export function MeetingCapture({
+  slug,
+  id,
+  startedHere = false,
+  onStopped,
+}: {
+  slug: string;
+  id: string;
+  /** The operator started this meeting here (PANT-3740): no notetaker was ever expected in it. */
+  startedHere?: boolean;
+  /** Told once a capture that was running here has stopped, for whatever reason. */
+  onStopped?: (heard: number) => void;
+}) {
   const { client } = useServices();
   const [fallback, setFallback] = useState<FallbackStatus | null>(null);
   const [shown, setShown] = useState<{ status: CaptureStatus; untrusted: Untrusted } | null>(null);
@@ -97,6 +112,20 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
     void load();
   }, [load]);
 
+  // While it runs, what is heard is shown as it comes.
+  const capturing = shown?.status.capturing === true;
+  useEffect(() => {
+    if (!capturing) return;
+    const timer = setInterval(() => void load(), LIVE_MS);
+    return () => clearInterval(timer);
+  }, [capturing, load]);
+  const ran = useRef(false);
+  const heard = shown?.status.segments ?? 0;
+  useEffect(() => {
+    if (ran.current && !capturing) onStopped?.(heard);
+    ran.current = capturing;
+  }, [capturing, heard, onStopped]);
+
   const start = (tracks: CaptureTracks) => async (confirm: Confirm) => {
     setProblem(null);
     try {
@@ -140,9 +169,15 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
               ? 'Your microphone is being transcribed, as your own voice notes.'
               : 'This meeting is being heard from this machine: the meeting app and your microphone.'}
           </StatusLine>
+          {status.transcribing === false ? (
+            <StatusLine tone="warn">
+              Nothing is being written down right now. Cardea keeps trying; if this stays, check the voice or the Google
+              key under Settings, Connections.
+            </StatusLine>
+          ) : null}
           <div className="actions">
-            <Button variant="danger" aria-disabled={busy} onClick={() => void stop('done')}>
-              Stop capture
+            <Button variant="primary" aria-disabled={busy} onClick={() => void stop('done')}>
+              Stop and write the notes
             </Button>
             {status.tracks === 'mic' ? null : (
               <>
@@ -172,7 +207,7 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
                 </Button>
               </div>
             </section>
-          ) : fallback && fallback.signal === null ? (
+          ) : !startedHere && fallback && fallback.signal === null ? (
             <div className="actions">
               <Button variant="secondary" aria-disabled={busy} onClick={() => void report('removed')}>
                 My notetaker was removed
@@ -219,43 +254,29 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
         </>
       )}
       {status && status.segments > 0 ? (
-        <>
-          <p className="small">
-            {status.segments === 1 ? '1 segment' : `${status.segments} segments`} transcribed. What people said is shown
-            as data.
-          </p>
-          <ol className="meeting-chat-list">
-            {status.recent.map((segment, index) => {
-              const name = untrustedAt(shown?.untrusted ?? {}, `recent[${index}].name`);
-              const text = untrustedAt(shown?.untrusted ?? {}, `recent[${index}].text`);
-              return (
-                <li key={segment.seq} data-seq={segment.seq} data-speaker={segment.speaker}>
-                  <p className="small muted">
-                    <time dateTime={segment.at}>{when(segment.at)}</time>{' '}
-                    {segment.speaker === 'named' ? null : SPEAKERS[segment.speaker]}
-                  </p>
-                  {segment.speaker === 'named' && name ? (
-                    <UntrustedText
-                      inline
-                      text={name.text}
-                      source="party"
-                      truncated={name.truncated}
-                      label={CAPTURE_NAME_LABEL}
-                    />
-                  ) : null}
-                  {text ? (
-                    <UntrustedText
-                      text={text.text}
-                      source="party"
-                      truncated={text.truncated}
-                      label={CAPTURE_TEXT_LABEL}
-                    />
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
-        </>
+        <div className="capture-heard">
+          <UntrustedCard mark="What was said, shown as text">
+            <ol className="meeting-chat-list">
+              {status.recent.map((segment, index) => {
+                const name = untrustedAt(shown?.untrusted ?? {}, `recent[${index}].name`);
+                const text = untrustedAt(shown?.untrusted ?? {}, `recent[${index}].text`);
+                return (
+                  <li key={segment.seq} data-seq={segment.seq} data-speaker={segment.speaker}>
+                    <span className="small muted">
+                      <time dateTime={segment.at}>{when(segment.at)}</time>{' '}
+                      {segment.speaker === 'named' && name ? (
+                        <UntrustedText bare {...name} label={CAPTURE_NAME_LABEL} />
+                      ) : segment.speaker === 'named' ? null : (
+                        SPEAKERS[segment.speaker]
+                      )}
+                    </span>
+                    {text ? <UntrustedText bare {...text} label={CAPTURE_TEXT_LABEL} /> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </UntrustedCard>
+        </div>
       ) : null}
     </section>
   );

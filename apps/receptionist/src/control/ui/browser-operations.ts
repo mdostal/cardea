@@ -154,6 +154,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.followup.show': 'run',
   // Local capture on the operator's own machine (PANT-2762, D97): the "Local capture" panel under a
   // meeting's Details. Starting still needs the confirmation and, for room audio, the notice given.
+  'meetings.start': 'run',
   'meetings.capture.start': 'run',
   'meetings.capture.status': 'run',
   'meetings.capture.stop': 'run',
