@@ -47,6 +47,21 @@ rm $HOME/Library/LaunchAgents/local.cardea.plist  # and remove it for good
 
 On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
 
+### Windows: stopping Cardea (PANT-3724)
+
+Windows has no `SIGTERM`: ending Cardea from outside would stop it at once, before it closes its calls and the programs it started. So on Windows, from another window:
+
+```sh
+cardea stop                # asks the Cardea of this home to close, and waits until it has
+cardea stop --home <path>  # the same for another home
+```
+
+`cardea stop` leaves a request in the home naming the running Cardea's process; Cardea looks for it once a second, closes as it does on Ctrl+C, and says `Cardea stopped.` It says so plainly when no Cardea runs on the home, and when Cardea is still running 30 seconds later. Ctrl+C in Cardea's own window still works too.
+
+When Cardea stops a program it started (the voice runtime, the tunnel, the phone bridge, the meeting display), it stops the programs that one started as well: on Windows with `taskkill /T`, asking first and forcing only when the program does not end, and elsewhere through the program's process group, as before. No console window opens for them.
+
+On Linux and macOS `cardea stop` does nothing and says how Cardea stops there: Ctrl+C, `systemctl --user stop cardea.service`, or `launchctl bootout` as above. Neither of these has been run on a real Windows computer yet; `docs/live-checks.yaml` lists them as not run.
+
 ## Your own server
 
 Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:
