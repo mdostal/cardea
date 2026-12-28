@@ -96,7 +96,8 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
     driver = createFaceDriver(Math.floor(Math.random() * 1e9) + 1);
     driver.setState(state);
     driver.update(now - SETTLE_MS);
-    if (state === 'speaking') driver.setVoice({ level: 0.4, voiced: true, aa: 0.8, ih: 0, ou: 0, ee: 0, oh: 0 }, now);
+    // The mouth follows a reading only from the next one on, so the still "aa" is read a moment earlier.
+    if (state === 'speaking') driver.setVoice({ level: 0.4, voiced: true, aa: 0.8, ih: 0, ou: 0, ee: 0, oh: 0 }, now - 100);
     const p = driver.update(now);
     if (reducedQuery.matches) {
       Object.assign(p, { yaw: 0, pitch: 0, roll: 0 });

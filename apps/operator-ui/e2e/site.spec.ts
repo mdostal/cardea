@@ -8,7 +8,9 @@
 // - every link on the page that stays on the site leads somewhere (no dead end);
 // - Try it opens the demo from the subfolder, which says it is a demo, with no page error;
 // - the page and the demo break no rule of their content policy, ask nothing of another host and set no cookie;
-// - under reduced motion nothing on the page or in the demo moves by itself.
+// - under reduced motion nothing on the page or in the demo moves by itself;
+// - the face (PANT-3713) answers its four buttons, moves while speaking and stays still under reduced motion, and
+//   its 3D part is fetched from the site only once asked for (drawn, or the picture stays with a plain message).
 //
 // Without an installed Chromium it prints `skipped: no browser installed` and exits 0 (77 under scripts/verify).
 //   CARDEA_UI_E2E_SHOTS=<folder> also leaves `site-<width>-<light|dark>.png`.
@@ -54,21 +56,28 @@ async function launch(): Promise<Browser | null> {
   }
 }
 
-async function buildDemo(): Promise<string> {
+async function buildWith(config: string, folder: string): Promise<string> {
   const nodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
   try {
     await build({
       root: UI_ROOT,
-      configFile: join(UI_ROOT, 'vite.demo.config.ts'),
+      configFile: join(UI_ROOT, config),
       mode: 'production',
       logLevel: 'warn',
     });
   } finally {
     process.env.NODE_ENV = nodeEnv;
   }
-  return join(UI_ROOT, 'dist-demo');
+  return join(UI_ROOT, folder);
 }
+
+/** The maker's other tools: the only links that leave for another site besides the repository. */
+const MAKER_LINKS = ['https://github.com/mdostal', 'https://flayr.social'];
+
+/** The heights of the face's three mouth bars, as drawn now. */
+const barHeights = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll('[data-bar]')].map((bar) => bar.getAttribute('height')).join(','));
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -170,7 +179,13 @@ if (browser === null) {
 }
 const out = mkdtempSync(join(tmpdir(), 'cardea-site-e2e-'));
 const folder = join(out, 'site');
-buildSite({ root: REPO, out: folder, demo: await buildDemo(), version: '0.1.0' });
+buildSite({
+  root: REPO,
+  out: folder,
+  demo: await buildWith('vite.demo.config.ts', 'dist-demo'),
+  face: await buildWith('vite.site-face.config.ts', 'dist-site-face'),
+  version: '0.1.0',
+});
 const { server, origin } = await serve(folder);
 const home = `${origin}${BASE}`;
 const problems: string[] = [];
@@ -245,7 +260,7 @@ try {
       [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.getAttribute('href') ?? ''),
     );
     for (const href of links) {
-      if (/^https:\/\/github\.com\/mdostal\/cardea(\/|$)/.test(href)) continue;
+      if (/^https:\/\/github\.com\/mdostal\/cardea(\/|$)/.test(href) || MAKER_LINKS.includes(href)) continue;
       if (href.startsWith('#')) {
         if ((await page.locator(href).count()) !== 1) fail(`dead end: ${href} names no part of the page`);
         continue;
@@ -255,8 +270,69 @@ try {
       const response = await context.request.get(target.href);
       if (!response.ok()) fail(`dead end: ${href} answers ${response.status()}`);
     }
+    for (const href of MAKER_LINKS) {
+      const link = page.locator(`#maker a[href="${href}"]`);
+      if ((await link.count()) !== 1 || (await link.getAttribute('target')) !== null)
+        fail(`maker: ${href} is not one plain link in its section`);
+    }
     await context.close();
     done.push(`${links.length} links lead somewhere`);
+  }
+
+  // The face: a picture first, four buttons, moving while speaking, 3D fetched only once asked for.
+  {
+    const context = await newContext(browser);
+    const page = await context.newPage();
+    watch(page, origin, problems, 'face');
+    const fetched: string[] = [];
+    page.on('request', (request) => fetched.push(new URL(request.url()).pathname));
+    await page.goto(home);
+    await page.waitForLoadState('load');
+    if (!fetched.some((path) => path.endsWith('/face/face.js'))) fail('face: face.js was not loaded');
+    if (fetched.some((path) => /face-three/.test(path))) fail('face: the 3D part loaded before it was asked for');
+    const face = page.locator('[data-face]');
+    for (const name of ['Listening', 'Thinking', 'Speaking', 'Pleased']) {
+      const button = face.getByRole('button', { name, exact: true });
+      await button.click();
+      if ((await button.getAttribute('aria-pressed')) !== 'true') fail(`face: ${name} is not shown as pressed`);
+      if ((await face.getAttribute('data-face-state')) !== name.toLowerCase())
+        fail(`face: ${name} did not change the face`);
+    }
+    await face.getByRole('button', { name: 'Pleased', exact: true }).click();
+    if ((await face.getAttribute('data-face-state')) !== 'idle') fail('face: pressing Pleased again did not rest');
+    await face.getByRole('button', { name: 'Speaking', exact: true }).click();
+    const seen = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      seen.add(await barHeights(page));
+      await page.waitForTimeout(120);
+    }
+    if (seen.size < 2) fail('face: the mouth does not move while speaking');
+    const toggle = face.locator('[data-face-3d]');
+    let threeD = 'no 3D button (no WebGL)';
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      const status = face.locator('[data-face-status]');
+      await page.waitForFunction(
+        () => /Showing the face in 3D|could not draw/.test(document.querySelector('[data-face-status]')?.textContent ?? ''),
+        undefined,
+        { timeout: 20_000 },
+      );
+      const said = (await status.textContent()) ?? '';
+      if (!fetched.some((path) => /\/face\/face-three-[\w-]+\.js$/.test(path))) fail('face: 3D came from nowhere on the site');
+      if (/Showing the face in 3D/.test(said)) {
+        if (!(await face.locator('[data-face-stage] canvas').isVisible())) fail('face: 3D said shown but no canvas');
+        if ((await toggle.textContent()) !== 'Show in 2D') fail('face: the 3D button does not offer 2D back');
+        await toggle.click();
+        if (!(await face.locator('[data-face-picture]').isVisible())) fail('face: 2D did not come back');
+        threeD = '3D drawn and back to 2D';
+      } else {
+        if (!(await face.locator('[data-face-picture]').isVisible())) fail('face: the picture went with the 3D');
+        threeD = `3D refused by this browser, picture kept ("${said}")`;
+      }
+    }
+    if (shots) await face.screenshot({ path: join(shots, 'site-face.png') });
+    await context.close();
+    done.push(`face: four buttons, mouth moves while speaking, 3D only when asked (${threeD})`);
   }
 
   // Try it: the demo from the subfolder says it is a demo; no cookie anywhere; under reduced motion nothing moves.
@@ -268,6 +344,10 @@ try {
     await page.waitForLoadState('load');
     const moving = await page.evaluate(() => document.getAnimations().length);
     if (moving > 0) fail(`page: ${moving} animation(s) under reduced motion`);
+    await page.locator('[data-face]').getByRole('button', { name: 'Speaking', exact: true }).click();
+    const first = await barHeights(page);
+    await page.waitForTimeout(600);
+    if ((await barHeights(page)) !== first) fail('face: the mouth moves by itself under reduced motion');
     await page.locator('.hero').getByRole('link', { name: 'Try it in your browser' }).click();
     await page.waitForURL(`${home}demo/`);
     const banner = page.getByRole('complementary', { name: 'Demo' });
@@ -284,7 +364,7 @@ try {
     if (!policy?.includes("default-src 'self'")) fail(`demo: content policy ${policy}`);
     await context.close();
   }
-  done.push('the demo from demo/ says it is a demo, no cookie, nothing moves under reduced motion');
+  done.push('the demo from demo/ says it is a demo, no cookie, nothing (the face included) moves under reduced motion');
   if (problems.length > 0) fail(problems.join('\n'));
   console.log(`ui:e2e:site: ${done.join('; ')}; no page error, policy refusal or request to another host`);
 } catch (error) {
