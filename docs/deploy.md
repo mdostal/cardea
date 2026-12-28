@@ -138,6 +138,8 @@ Each change is approved at the terminal; `cardea operator-address show` shows th
 
 `cardea tunnel status` shows the public address in use; `cardea doctor` warns when it is not plain https.
 
+**On Windows (x64)** Cardea fetches its own `cloudflared.exe` for the quick tunnel and `livekit-server.exe` for browser voice, from pinned releases whose checksums it checks before anything is saved, and keeps them in the Cardea home. Tailscale is never fetched there: install it from tailscale.com first, and Cardea uses that install (in `Program Files` or on `PATH`); without one, `cardea operator-address set --provider tailscale` says Tailscale is not installed and changes nothing. Windows on ARM has no pinned release of either; use `own_url` and a LiveKit server of your own. Running these on a real Windows computer is not proven live yet (`docs/live-checks.yaml`, `windows-helper-binaries`).
+
 ## 4. Check it answers
 
 On the server (prefix each command with `ssh -t <host> .local/share/cardea/bin/` when you are on your computer):

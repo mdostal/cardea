@@ -85,7 +85,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       reuse_voice_account: false,
     }),
     // Browser voice: OpenAI speech with its default voice. Copying the model key is an explicit yes.
-    // Where a pinned server release exists (Linux) the download is the default, since a "no" there
+    // Where a pinned server release exists (Linux, Windows x64) the download is the default, since a "no" there
     // is refused unless a path is given (PANT-3321); on macOS the path of an installed server is asked.
     'voice_runtime.livekit': Object.freeze({
       stt_provider: 'openai',
