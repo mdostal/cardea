@@ -26,7 +26,7 @@ it('lives in the account config folder, never in a test default or inside the in
   const { home, config } = scratch();
   expect(installsFolder({ XDG_CONFIG_HOME: config })).toBe(join(config, 'cardea'));
   // A test never reaches the real one: without a scratch XDG_CONFIG_HOME there is no list at all.
-  expect(installsFolder({ HOME: '/home/someone' })).toBeUndefined();
+  expect(installsFolder({ HOME: join(testHomeRoot(), 'account-home') })).toBeUndefined();
   expect(installsFolder({ XDG_CONFIG_HOME: 'relative/path' })).toBeUndefined();
   expect(openInstallsList({}, home)).toBe(NO_INSTALLS);
   expect(openInstallsList({ XDG_CONFIG_HOME: join(home, 'inside') }, home)).toBe(NO_INSTALLS);
