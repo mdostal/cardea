@@ -1,0 +1,60 @@
+id: s32-windows-bundle
+epic: cardea-s32-windows
+title: A Windows bundle in the release, with Node, the built app and its Windows parts
+status: in_progress
+ticket: PANT-3726
+complexity: medium
+methodology: bdd
+depends_on: []
+description: >-
+  Ticket 7 of docs/research/windows-install.md, section 3 (Option A). `scripts/windows-bundle` makes
+  `cardea-<version>-win-x64.zip` from a signed release: the pinned Node 24 for Windows x64, the app built from that
+  release with its production dependencies for win32/x64 (npm ci --os=win32 --cpu=x64), onnxruntime trimmed to
+  win32/x64, and a `cardea.cmd` that runs that Node. It signs the zip with the release key, over a message of its
+  own so the zip cannot pass as the release archive. It builds on Linux or macOS and refuses on Windows. The
+  installer that unpacks it is ticket 8 (PANT-3729); running it on Windows is a live check, not run.
+acceptance_criteria:
+- Given a signed release folder and the pinned Node zip, then the command writes cardea-<version>-win-x64.zip and its .sig, and the zip holds node/node.exe, cardea.cmd, bundle.json and the built app at that version.
+- Given the bundle, then every native binary in it is a Windows x64 file; onnxruntime keeps only win32/x64, and a Linux or macOS binary or a Windows ARM one left in it fails the build.
+- Given the bundle, then it holds no link, no name Windows cannot hold (reserved names, forbidden characters, a trailing dot or space, two names that differ only in case) and no path longer than the room under MAX_PATH in the per-user folder.
+- Given a release no trusted key signed, a Node zip that is not the pinned one, or an out folder that is not empty, then nothing is written and the message says why.
+- Given the command runs on Windows, then it refuses with a plain message and writes nothing.
+- Given --check on a bundle, then it checks the signature, the file list and the size without building, and refuses a bundle whose zip was changed.
+- Given release-files and a Windows bundle in the release folder, then the zip and its .sig go into the release files and SHA256SUMS; without one, the files are as before and the command says the Windows bundle is missing.
+- Given what only Windows can prove (node.exe starts, the native modules load, cardea.cmd runs), then the command says it was not checked and docs/live-checks.yaml has it as not_run.
+test_plan:
+- test/scripts/windows-bundle.test.ts builds a bundle on Linux with a stand-in npm and a stand-in Node zip under a test pin, no network.
+- test/scripts/release-files.test.ts with and without a bundle.
+- One real build from the dev checkout on Linux (the real npm and the real pinned Node zip), file count and size written in the pull request.
+context:
+  key_files:
+  - path: docs/research/windows-install.md
+    purpose: Section 1.7 (native modules, npm ci --os=win32 --cpu=x64) and section 3, ticket 7
+  - path: scripts/release-files
+    purpose: What a release publishes
+  - path: scripts/zip-folder.mjs
+    purpose: The zip writer the Mac app uses
+files_to_create:
+- scripts/windows-bundle
+- scripts/windows-bundle.mjs
+- scripts/windows-bundle.d.mts
+- packaging/windows/node.json
+- packaging/windows/cardea.cmd
+- test/scripts/windows-bundle.test.ts
+files_to_modify:
+- file: scripts/zip-folder.mjs
+  change: Writes entry by entry instead of in memory, and can be imported
+- file: scripts/release-files
+  change: Takes the Windows bundle when it is there
+- file: docs/updates.md
+  change: How the Windows bundle is made and checked
+- file: docs/live-checks.yaml
+  change: windows-bundle-runs, not_run
+cross_cutting:
+- concern: documentation
+  action: docs/updates.md (Verified releases) changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company.
+metric:
+  applies: false
+  justification: Proved by its own tests and one real build; the Windows run is a live check.
