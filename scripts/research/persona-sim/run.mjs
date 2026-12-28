@@ -1123,7 +1123,7 @@ async function main(argv) {
   const [provider, model, keyFile, out] = ['provider', 'model', 'key-file', 'out'].map((name) => argument(argv, name));
   if (!provider || !model || !keyFile || !out) {
     throw new Error(
-      'usage: npm run build, then run.mjs --provider <id> --model <id> --key-file <file> --out <dir> [--rerun <dir> --findings f01,f02] [--only p01,p02]',
+      'usage: npm run build, then run.mjs --provider <id> --model <id> --key-file <file> --out <dir> [--rerun <dir> --findings f01,f02 | --journey site [--finding f04] [--allowed 1]] [--only p01,p02]',
     );
   }
   const load = (path) => import(pathToFileURL(path).href);
@@ -1159,7 +1159,24 @@ async function main(argv) {
       date: new Date().toISOString().slice(0, 10),
     };
     const before = argument(argv, 'rerun');
-    if (before === undefined) {
+    if (argument(argv, 'journey') === 'site') {
+      // PANT-3698: the personas of a finding (default f04) go from the website to the setup page.
+      const { newcomerCheck, loadTexts, siteJourney } = await import('./newcomer.mjs');
+      const finding = argument(argv, 'finding') ?? 'f04';
+      const first = JSON.parse(readFileSync(join(root, 'docs/research/persona-sim/first/findings.json'), 'utf8'));
+      const ids = new Set(first.findings.find((f) => f.id === finding)?.personas ?? []);
+      const journey = siteJourney(loadTexts(root));
+      const { summary } = await newcomerCheck({
+        ...common,
+        cards: cards.filter((card) => ids.has(card.id)),
+        deps: async (card) => ({ ...deps(card), journey }),
+        finding,
+        allowed: Number(argument(argv, 'allowed') ?? 1),
+      });
+      console.log(
+        `${summary.personas} personas, ${summary.stopped} stopped before the setup page (at most ${summary.allowed}): ${summary.verdict}; ${summary.calls} calls, ${summary.tokens} tokens, ${summary.model}`,
+      );
+    } else if (before === undefined) {
       const { result } = await study(common);
       console.log(
         `${result.personas} personas, ${result.findings.length} findings, ${result.calls} calls, ${result.tokens} tokens, ${result.model}`,
