@@ -8,7 +8,7 @@ import { ttsConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { describe, expect, it, vi } from 'vitest';
 import { mediaBridge, type Speech } from '../../../src/adapters/channel/phone-plivo/media.js';
-import { adapterSpeech, spokenParts } from '../../../src/adapters/channel/phone-plivo/voice.js';
+import { adapterSpeech, SECOND_ASK_MS, spokenParts } from '../../../src/adapters/channel/phone-plivo/voice.js';
 import { createGoogleSpeech } from '../../../src/adapters/tts/ai-sdk-speech.js';
 import { GOOGLE_SPEECH_MAX_CHARS, TTS_GOOGLE_ID } from '../../../src/adapters/tts/google.js';
 import { formatVoiceInstructions } from '../../../src/character/voice.js';
@@ -156,6 +156,36 @@ describe('phone speech over a speech adapter', () => {
     expect(channel.said).toEqual([]);
     await pieces(phone, 'Three.');
     expect(channel.said).toEqual(['Three.']);
+  });
+
+  it('asks again when the voice has not started in time, and stops the slow one (PANT-3707)', async () => {
+    const pcm = Buffer.from(toneWav(GOOGLE_SHAPE, 0.1)).subarray(44);
+    const signals: AbortSignal[] = [];
+    const tts: TtsAdapter = {
+      id: 'tts.slow',
+      formats: ['wav'],
+      maxChars: 400,
+      speak: () => Promise.reject(new Error('not asked')),
+      async *stream({ signal }) {
+        signals.push(signal);
+        if (signals.length === 1) {
+          await new Promise((_, reject) =>
+            signal.addEventListener('abort', () => reject(new TtsError('cancelled', 'tts.slow: cancelled'))),
+          );
+        }
+        yield pcm;
+      },
+    };
+    const warn = vi.fn();
+    const speech = adapterSpeech(tts, channelVoice(), { warn });
+    const started = Date.now();
+    const out: Buffer[] = [];
+    for await (const piece of speech.stream?.('Hello.', new AbortController().signal) ?? []) out.push(piece);
+    expect(Buffer.concat(out).length).toBe(800);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(SECOND_ASK_MS - 50);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('a cancelled part is not a failure; a failed adapter hands the rest of the call to the channel voice', async () => {

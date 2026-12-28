@@ -86,7 +86,8 @@ async function call(model: LlmAdapter, voice: TtsAdapter) {
       throw new Error('Unexpected speech fallback');
     },
   });
-  const bridge = mediaBridge(socket, 'stream', 'call', speech);
+  const replies: { answerMs: number; soundMs: number }[] = [];
+  const bridge = mediaBridge(socket, 'stream', 'call', speech, true, undefined, (took) => replies.push(took));
   const session = createRelaySession(bridge.relay, conversation, {
     clock,
     timers: { setInterval, clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout) },
@@ -126,6 +127,9 @@ async function call(model: LlmAdapter, voice: TtsAdapter) {
       turns.push({ turn: turns.length + 1, firstAudioMs: elapsed(0, 1), bargeStopMs: elapsed(2, 3) });
     }
     expect(conversation.modelCalls).toHaveLength(script.length);
+    // PANT-3707: what the log of a real call says about each reply.
+    expect(replies).toHaveLength(script.length);
+    for (const { answerMs, soundMs } of replies) expect(soundMs).toBeGreaterThanOrEqual(answerMs);
     return turns;
   } finally {
     socket.close(1000);

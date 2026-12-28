@@ -87,6 +87,12 @@ function eager(source: AsyncIterable<Buffer>): { pieces: AsyncIterable<Buffer>; 
   return { pieces: pieces(), done };
 }
 
+/** Milliseconds from the caller's finished words to the first words of the answer, and to its first sound. */
+export interface ReplyTiming {
+  answerMs: number;
+  soundMs: number;
+}
+
 /** Room sound between utterances goes out in pieces this long, and at most `BED_LEAD_MS` ahead of the clock. */
 const BED_CHUNK_MS = 100;
 const BED_LEAD_MS = 200;
@@ -104,6 +110,8 @@ export function mediaBridge(
   interruptible = true,
   /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
   onSpeechFailure: () => void = () => {},
+  /** How long one reply took, from the end of what the caller said (PANT-3707). No words. */
+  onReply: (took: ReplyTiming) => void = () => {},
 ) {
   let bed: RoomSoundMixer | undefined;
   let bedTimer: ReturnType<typeof setInterval> | undefined;
@@ -160,6 +168,9 @@ export function mediaBridge(
   let cut = new AbortController();
   /** One part is synthesised at a time, ahead of playback, so the next is ready when one ends. */
   let synthesis: Promise<unknown> = Promise.resolve();
+  /** When the words now being answered were whole, and when their answer began; timed once per answer. */
+  let heardAt: number | undefined;
+  let answeredAt: number | undefined;
   const fail = () => {
     if (!socket.isOpen()) return;
     onSpeechFailure();
@@ -181,6 +192,10 @@ export function mediaBridge(
           const spoken = Buffer.concat(held);
           held = [];
           if (spoken.length === 0) return;
+          if (heardAt !== undefined && answeredAt !== undefined) {
+            onReply({ answerMs: answeredAt - heardAt, soundMs: Date.now() - heardAt });
+            heardAt = undefined;
+          }
           speaking = true;
           sent += spoken.length;
           const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
@@ -228,6 +243,10 @@ export function mediaBridge(
       completed?.();
       deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
     }
+    if (last) {
+      heardAt = Date.now();
+      answeredAt = undefined;
+    }
     deliver(JSON.stringify({ type: 'prompt', voicePrompt, last, ...(quiet && !last ? { quiet } : {}) }));
   }, fail);
   socket.onClose(() => {
@@ -247,6 +266,7 @@ export function mediaBridge(
     send(frame) {
       const message = JSON.parse(frame);
       if (message.type !== 'text' || !message.token.trim()) return;
+      answeredAt ??= Date.now();
       for (const part of speech.parts?.(message.token) ?? [message.token]) play(part);
     },
     close(code) {

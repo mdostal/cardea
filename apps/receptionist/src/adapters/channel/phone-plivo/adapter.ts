@@ -249,7 +249,15 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   const raw = takesMedia(runtime) ? heldMedia(socket) : undefined;
   const bridge = raw
     ? undefined
-    : mediaBridge(socket, streamId, id, call.speech, wiring.interruptible, () => failed(call));
+    : mediaBridge(
+        socket,
+        streamId,
+        id,
+        call.speech,
+        wiring.interruptible,
+        () => failed(call),
+        (took) => wiring.log?.info?.({ ...took }, 'Plivo reply timing'),
+      );
   if (bridge) {
     // A room sound that cannot be opened is no room sound, never a failed call.
     void wiring.roomSound?.().then(bridge.roomSound, () => undefined);
