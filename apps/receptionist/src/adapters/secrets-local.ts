@@ -75,6 +75,10 @@ const privateSeen = new WeakMap<AccessHost, Map<string, { stamp: string; at: num
 
 /** The machine's own access host, made once so its verdicts are kept between reads. */
 let systemAccess: AccessHost | undefined;
+function systemAccessHost(): AccessHost {
+  if (!systemAccess) systemAccess = defaultAccessHost();
+  return systemAccess;
+}
 
 /**
  * Throws, naming the file and the icacls fix, when the access list of `path` lets anyone in but the current
@@ -120,7 +124,7 @@ function readPrivateFile(
   path: string,
   opts: { noFollow?: boolean; access?: AccessHost; noFollowFlag?: number | undefined } = {},
 ): string | undefined {
-  const access = opts.access ?? (systemAccess ??= defaultAccessHost());
+  const access = opts.access ?? systemAccessHost();
   let fd: number;
   try {
     fd = opts.noFollow
