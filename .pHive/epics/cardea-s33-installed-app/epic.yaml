@@ -1,6 +1,6 @@
 name: cardea-s33-installed-app
 title: "An installed app that tells you what happened, puts callers through and plays the call"
-status: planned   # s33-start-meeting done (PANT-3740); the rest waits for the operator's read of this plan
+status: in_progress   # s33-start-meeting done (PANT-3740); the rest waits for the operator's read of this plan
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s29-screeners-live

@@ -503,3 +503,6 @@ tickets:
     kind: fix
     status: done
     why: "A pause in a meeting is never lost. When somebody spoke while the outside step was still at work, or the pause's timer fired a moment early, the ask waited until the next spoken line; now it is taken up when the step ends or the pause is really over. Nothing private was said in that state: the refusal was only recorded late. Found by a full check on a busy machine. Proved by apps/receptionist/test/companion/speak-up.test.ts."
+  PANT-3735:
+    kind: epic
+    why: "Epic ticket for the installed app that tells the operator what happened, puts callers through and plays the call; its plan and work are in cardea-s33-installed-app."
