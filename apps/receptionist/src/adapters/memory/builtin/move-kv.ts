@@ -1,7 +1,5 @@
 // One-time data move of `memory.builtin` key-value records from `adapter_kv` into the SQLite
-// knowledge graph (M5.11, plan section 4.3). Runs once on first open after migration 0008, leaves
-// the old `adapter_kv` rows in place for one release, and writes a marker row so subsequent opens
-// change nothing.
+// knowledge graph (M5.11). The cleanup step follows the committed copy marker.
 import { createHash } from 'node:crypto';
 import type { MemoryProvenance } from '@cardea/conversation';
 import { type GraphStorage, KNOWLEDGE_ID_PATTERN, PublicEntrySchema } from '@cardea/conversation/public';

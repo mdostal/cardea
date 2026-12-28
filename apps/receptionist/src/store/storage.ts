@@ -6,7 +6,7 @@ import { adapterStorageKey, type ScopeStorage } from '@cardea/conversation';
 import { registerBuiltinSqliteHost } from '../adapters/memory/builtin/index.js';
 import { registerChannelSaltResolver } from '../channels/kind.js';
 import { ensureContactSalt } from './contact-salt.js';
-import { hasSqliteFts5, type Store } from './sqlite.js';
+import { clearWriteAheadLog, hasSqliteFts5, type Store } from './sqlite.js';
 
 /** The table the settings migration creates: `adapter_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`. */
 export const ADAPTER_KV_TABLE = 'adapter_kv';
@@ -45,6 +45,7 @@ registerBuiltinSqliteHost({
   storeForScopeStorage,
   installMemoryForScopeStorage,
   createInstallScopeStorage: (installStore, adapterId) => createSqliteScopeStorage(installStore as Store, adapterId),
+  clearWriteAheadLog: (store) => clearWriteAheadLog(store as Store),
   ensureContactSalt: (store) => ensureContactSalt(store as Store),
   hasFts5: hasSqliteFts5,
 });

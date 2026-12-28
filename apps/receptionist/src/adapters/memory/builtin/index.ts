@@ -10,6 +10,7 @@ import {
   MEMORY_BUILTIN_ID,
 } from '@cardea/conversation/public';
 import { registerApplicationKinds } from '../../../knowledge/kinds.js';
+import { cleanupKv, withGraphLookup } from './cleanup-kv.js';
 import { createSqliteConversationStorage } from './conversation-storage.js';
 import { createSqliteGraphStorage, type SqlStore } from './graph-storage.js';
 import { moveKvToGraph } from './move-kv.js';
@@ -31,6 +32,7 @@ export interface BuiltinSqliteHost {
   storeForScopeStorage(storage: ScopeStorage): SqlStore | undefined;
   installMemoryForScopeStorage?(storage: ScopeStorage): SqlStore | undefined;
   createInstallScopeStorage?(installStore: SqlStore, adapterId: string): ScopeStorage;
+  clearWriteAheadLog(store: SqlStore): Promise<boolean>;
   ensureContactSalt(store: SqlStore): Promise<string>;
   hasFts5(): boolean;
 }
@@ -90,6 +92,8 @@ export function createMemoryBuiltinDescriptor(opts: MemoryBuiltinDescriptorOptio
             : undefined;
         const graph = createSqliteGraphStorage(store, contactSalt !== undefined ? { contactSalt } : {});
         await moveKvToGraph(store, graph);
+        const host = sqliteHost;
+        if (host) await cleanupKv(store, () => host.clearWriteAheadLog(store));
         const installStore = sqliteHost?.installMemoryForScopeStorage?.(scope.storage);
         const installStorage =
           installStore !== undefined && sqliteHost?.createInstallScopeStorage !== undefined
@@ -103,7 +107,7 @@ export function createMemoryBuiltinDescriptor(opts: MemoryBuiltinDescriptorOptio
               : undefined;
         const conversations =
           convStore !== undefined ? createSqliteConversationStorage(convStore, { graphDb: store }) : undefined;
-        return createBuiltinMemory(scope.storage, {
+        return createBuiltinMemory(withGraphLookup(scope.storage, store), {
           graph,
           ...(conversations !== undefined ? { conversations } : {}),
           ...(installStorage !== undefined ? { installStorage } : {}),
