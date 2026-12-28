@@ -56,9 +56,10 @@ function talker(answers: Record<string, { kind: string; say: string }>, asked: L
 }
 
 async function running() {
-  // The tests run at any hour, and an agent may ask for a call by day only: the clock starts at noon.
-  const noon = new Date().setHours(12, 0, 0, 0) - performance.now();
-  vi.spyOn(Date, 'now').mockImplementation(() => Math.round(noon + performance.now()));
+  // The tests run at any hour, and an agent may ask for a call by day only: the clock starts at noon. Both
+  // `Date.now()` and `new Date()` read this one clock and it keeps moving, so a pairing code stamped by one and
+  // redeemed by the other is not thirty minutes old before noon (PANT-3693). Timers stay real.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date().setHours(12, 0, 0, 0), shouldAdvanceTime: true });
   const fake = carrier();
   const h = fakeInstall();
   install = h;
