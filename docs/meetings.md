@@ -32,9 +32,10 @@ Each is also on the operator API, and all but `decline`, `leave` and `open` are 
 
 ### In the operator UI
 
-The Meetings screen (`/ui/meetings`) does the same from a browser signed in with `cardea ui pair`.
+The Meetings screen (`/ui/meetings`) does the same from a browser signed in with `cardea ui pair`. Meetings is an entry of its own in the side menu (on a phone, under More).
 
-- **Held meetings come first**, the next one on top, with the reason and the time left to decide. Below them are the ones it is in now, the ones coming up, and the last ones that are over or were not joined, each with the reason in words.
+- **Coming, then past.** Under Coming, held meetings come first, the next one on top, with the reason and the time left to decide; below them are the ones it is in now and the ones coming up. Under Past are the last ones that are over or were not joined, each with the reason in words.
+- **A past meeting has a page of its own**: "Notes and actions" on its row opens it. It shows what was decided and who does what, in this order: the summary, the decisions, the action items with a box to tick, the topics, and the transcript. A tick is kept by Cardea, so it is still there after a reload and on your other devices. **Copy** puts the notes on the clipboard as plain text, with no link back to this install and without the invitation's title. Everything said in the meeting is shown as text. A meeting the receptionist was not in has no notes, and its page says so.
 - **Approve and Decline** ask first, with the same text as the command. "Open the meeting" opens the link in a new tab, or hands the number and its digits to the phone app; neither is shown on the page.
 - **Join a meeting** takes a link, or a number with its digits, and forgets it once it is sent. A meeting that was missed and is still going on shows "Join now", which leads to this form: the link of a missed meeting is deleted, so it has to be pasted again.
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.

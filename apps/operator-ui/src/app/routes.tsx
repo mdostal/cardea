@@ -1,6 +1,6 @@
-// The screens, one line each, and the eight menu entries they sit under (PANT-3419). A screen story replaces its
+// The screens, one line each, and the menu entries they sit under (PANT-3419). A screen story replaces its
 // placeholder by changing its own line only. Every screen keeps its own address, so old links still work; the menu
-// shows the eight entries, and an entry with several screens shows them as tabs above the screen.
+// shows the entries, and an entry with several screens shows them as tabs above the screen.
 import type { ComponentType, ReactNode } from 'react';
 import type { MenuIconName } from '../components/icons';
 import { Approvals } from '../screens/Approvals';
@@ -81,11 +81,17 @@ export const sections: readonly Section[] = [
       { path: '/waiting', label: 'Waiting', screen: <Approvals title="Waiting" /> },
       { path: '/live', pattern: '/live/:id?', label: 'Live', screen: <LivePanel /> },
       { path: '/messages', pattern: '/messages/:id?', label: 'Messages', screen: <Messages /> },
-      { path: '/meetings', pattern: '/meetings/:id?', label: 'Meetings', screen: <Meetings /> },
       { path: '/inbox', pattern: '/inbox/:id?', label: 'Mail threads', screen: <Inbox /> },
       { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
       { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
     ],
+  },
+  {
+    // Its own entry (PANT-3659): coming and past meetings, and for a past one what was decided and who does what.
+    path: '/meetings',
+    label: 'Meetings',
+    icon: 'meetings',
+    screens: [{ path: '/meetings', pattern: '/meetings/:id?/:part?', label: 'Meetings', screen: <Meetings /> }],
   },
   {
     path: '/calendar',

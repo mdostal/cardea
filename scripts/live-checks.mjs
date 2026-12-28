@@ -318,20 +318,35 @@ export function mentions(text, phrase) {
  * without saying "not proven live" in the same item.
  */
 export function checkReleaseNotes(root, ledger = loadLedger(root), patterns = RELEASE_NOTES_FILES) {
+  const problems = [];
+  for (const file of releaseNotesFiles(root, patterns)) {
+    problems.push(
+      ...checkClaims(file, readFileSync(join(root, file), 'utf8'), ledger).map(
+        (problem) => `release notes: ${problem}`,
+      ),
+    );
+  }
+  return problems;
+}
+
+/**
+ * Returns one problem per item of `text` (a paragraph, list item or heading of `file`) that names a
+ * behaviour whose live check has not passed without saying "not proven live" in the same item.
+ * Used for release notes and the README's first screen (s31-readme).
+ */
+export function checkClaims(file, text, ledger) {
   if (!ledger || !Array.isArray(ledger.checks)) return [];
   const open = ledger.checks.filter((check) => check && check.status !== 'passed' && Array.isArray(check.claims));
   const problems = [];
-  for (const file of releaseNotesFiles(root, patterns)) {
-    for (const item of noteItems(readFileSync(join(root, file), 'utf8'))) {
-      const text = item.text.replace(/\s+/g, ' ');
-      if (mentions(text, NOT_PROVEN)) continue;
-      for (const check of open) {
-        const claim = check.claims.find((phrase) => isText(phrase) && mentions(text, phrase));
-        if (claim !== undefined) {
-          problems.push(
-            `release notes: ${file}:${item.line}: "${claim}" relies on live check ${check.id} (${check.status}); mark it "${NOT_PROVEN}"`,
-          );
-        }
+  for (const item of noteItems(text)) {
+    const words = item.text.replace(/\s+/g, ' ');
+    if (mentions(words, NOT_PROVEN)) continue;
+    for (const check of open) {
+      const claim = check.claims.find((phrase) => isText(phrase) && mentions(words, phrase));
+      if (claim !== undefined) {
+        problems.push(
+          `${file}:${item.line}: "${claim}" relies on live check ${check.id} (${check.status}); mark it "${NOT_PROVEN}"`,
+        );
       }
     }
   }

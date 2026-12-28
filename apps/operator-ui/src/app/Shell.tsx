@@ -1,5 +1,5 @@
-// The frame around every screen. The menu has eight entries (PANT-3419, PANT-3521): Home, Talk, Conversations, Calendar,
-// Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
+// The frame around every screen. The menu entries (PANT-3419, PANT-3521, PANT-3659) are in `routes.tsx`: Home, Talk,
+// Conversations, Meetings, Calendar, Contacts, Knowledge, Assistants, Phone numbers and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
 // More for the rest (PANT-2739). From 700 px the menu sits beside the screen: from 700 to 1023 px as a narrow rail of
 // icons with their names under them, from 1024 px as the full side menu (PANT-3645).

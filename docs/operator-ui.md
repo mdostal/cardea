@@ -82,14 +82,15 @@ bottom bar sits in the shell's last row, so the end of every page stays above it
 rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
 (Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
 
-The menu (PANT-3419) has nine entries, in plain words: Home, Talk, Conversations, Calendar, Contacts, Knowledge,
-Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+The menu (PANT-3419) has ten entries, in plain words: Home, Talk, Conversations, Meetings (PANT-3659), Calendar,
+Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
 
 | Entry | Screens (tabs) |
 | --- | --- |
 | Home | Home, Approvals |
 | Talk | Talk |
 | Conversations | All, Waiting, Live |
+| Meetings | Meetings (coming and past; a past meeting's page at `/meetings/:id/notes`) |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
 | Assistants | Assistants, Faces, Compare assistants, Interviews |
@@ -110,7 +111,8 @@ is back. So the list's title and first open step are on the first screen at 1440
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
-Under **All**, choose Calls, Messages, Meetings, Mail threads, Waiting replies or LinkedIn. Calls opens the
+Under **All**, choose Calls, Messages, Mail threads, Waiting replies or LinkedIn. Meetings is an entry of its
+own in the menu ([Meetings](#meetings)); on a phone it is under More. Calls opens the
 existing conversation history. The lists stay separate. Mail threads appears for a connected Gmail or IMAP
 account. See Settings → Connections and the [channels guide](channels.md) to add one. LinkedIn works by paste.
 Direct links still select a record, including `/messages/:id`, `/calls/:id`, `/live/:id`, `/meetings/:id`
@@ -650,6 +652,18 @@ says what it shows.
   and from the list when the panel opens in the middle of one. It needs no stream of its own.
 - **Notifications** (`src/notify/meeting-state.ts`): `held`, `operator_asked` and `missed`, each once per
   meeting. Clicking one opens `/meetings`.
+- **Coming and past** (PANT-3659): Meetings is its own menu entry, no longer a tab under Conversations. The
+  list has two groups: Coming (Held, Now, Upcoming) and Past. Each past meeting links to its page with
+  "Notes and actions".
+- **A past meeting's page** is `/meetings/:id/notes` (`src/meetings/MeetingPage.tsx`); `/meetings/:id` alone
+  still opens the list with that meeting's Details. The page reads `meetings.show` for the time, platform and
+  the invitation's title, and with its `call_id` shows the notes (`calls.notes`, through the call page's own
+  `src/records/Notes.tsx`) in this order: summary, decisions, action items, topics, then the transcript
+  (`calls.show`). Ticking an item is `calls.items.tick`, kept by the service, so it shows after a reload and
+  on another device. **Copy** writes the notes as plain text (`src/records/notes-text.ts`): any address of
+  this install (its origin and `/ui/` paths) is left out, and so is the invitation's title. Every word from
+  the meeting is marked text. A meeting Cardea was not in has no `call_id` and the page says there are no
+  notes. No new operation: the page uses existing ones only.
 - **Words** for states, reasons and platforms are in `src/meetings/text.ts`.
   `test/contract/meetings.test.ts` fails when the server gains a code without words or a protected meeting
   setting that the settings screen would let the browser change.
@@ -657,7 +671,9 @@ says what it shows.
 A signed-in browser may also ask for `meetings.joiners.add`, which stores a pending approval and adds
 nothing. No screen offers it.
 
-Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, `test/live/meeting-live.test.tsx`,
+Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, PANT-3659 in `test/meeting-page.test.tsx`
+(order, ticks across a reload and a second device, Copy, markup as text, keyboard, 390 and 1440 px),
+`test/live/meeting-live.test.tsx`,
 `test/pwa/meeting-notify.test.ts` and `test/screens/Settings.meetings.test.tsx`; J3.142 in
 `test/contract/browser-access.test.ts` runs every action against the real operator listener.
 

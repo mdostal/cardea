@@ -1281,6 +1281,22 @@ textarea.field {
   margin-top: var(--space-2);
 }
 
+/* A past meeting's page (PANT-3659): one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
+.meeting-page {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.meeting-page > * {
+  min-width: 0;
+}
+
+.meetings-group > .card + .card {
+  margin-top: var(--space-3);
+}
+
 .meeting-cover-ask {
   border: 0;
   padding: 0;
