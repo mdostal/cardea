@@ -8,7 +8,7 @@
 //   once the window closes;
 // - anything else: the same command runs again in this window, and this process waits for it.
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { HostShell } from '../where/host.js';
@@ -51,7 +51,9 @@ export async function restartOnNewProgram(io: RestartIo): Promise<void> {
   const agent = io.launchAgent ?? launchAgentPath();
   if (io.platform === 'darwin' && existsSync(agent)) {
     await io.close();
-    const domain = `gui/${io.uid ?? process.getuid?.() ?? 0}`;
+    // An agent installed with nobody signed in at the screen runs in the background session (scripts/install, PANT-3711).
+    const session = /<string>Background<\/string>/.test(readFileSync(agent, 'utf8')) ? 'user' : 'gui';
+    const domain = `${session}/${io.uid ?? process.getuid?.() ?? 0}`;
     const loaded = await io.shell.run(['launchctl', 'bootstrap', domain, agent], { timeoutMs: 15_000 });
     // Already loaded (it waited for the port this window held): start it now.
     const started =

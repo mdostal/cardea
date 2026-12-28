@@ -302,6 +302,16 @@ await_restart() {
 
 launchctl_cmd() { ${CARDEA_INSTALL_LAUNCHCTL:-launchctl} "$@"; }
 
+# Where launchd runs the agent: the user's desktop session, or, on a Mac nobody is signed in to at the screen (a
+# server reached over SSH), the user's background session. macOS refuses the first there (PANT-3711).
+agent_domain() {
+  if launchctl_cmd print "gui/$(id -u)" >/dev/null 2>&1; then
+    printf 'gui/%s\n' "$(id -u)"
+  else
+    printf 'user/%s\n' "$(id -u)"
+  fi
+}
+
 agent_file() { printf '%s\n' "$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"; }
 
 xml_escape() {
@@ -312,7 +322,8 @@ xml_escape() {
 
 # The launchd agent that runs `cardea start` while the user is signed in, also once this window closes.
 # A failed exit is restarted, which is how Cardea restarts on a new install (cli/restart.ts); a clean
-# stop stays stopped. `launchctl bootout gui/$(id -u)/local.cardea` stops it.
+# stop stays stopped. `launchctl bootout gui/$(id -u)/local.cardea` stops it (user/ instead of gui/ on a Mac with
+# nobody signed in at the screen, whose agent is marked for the background session).
 write_agent() {
   local bin=$1 node_bin=$2 file logs="$HOME/Library/Logs/Cardea"
   file=$(agent_file)
@@ -323,6 +334,9 @@ write_agent() {
     printf '<!-- Written by scripts/install (PANT-3605): keeps Cardea running. -->\n'
     printf '<plist version="1.0">\n<dict>\n'
     printf '  <key>Label</key><string>%s</string>\n' "$AGENT_LABEL"
+    case "$(agent_domain)" in
+    user/*) printf '  <key>LimitLoadToSessionType</key><string>Background</string>\n' ;;
+    esac
     printf '  <key>ProgramArguments</key>\n  <array>\n    <string>%s</string>\n    <string>start</string>\n  </array>\n' "$(xml_escape "$bin/cardea")"
     printf '  <key>EnvironmentVariables</key>\n  <dict>\n'
     printf '    <key>CARDEA_SUPERVISOR</key><string>launchd</string>\n'
@@ -344,8 +358,10 @@ write_agent() {
 # Starts the agent (again, with the plist just written) and waits for Cardea to answer on home $1.
 start_agent() {
   local home=$1 domain waited=0
-  domain="gui/$(id -u)"
-  launchctl_cmd bootout "$domain/$AGENT_LABEL" >/dev/null 2>&1 || true
+  domain=$(agent_domain)
+  # From whichever session it was started in before.
+  launchctl_cmd bootout "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
+  launchctl_cmd bootout "user/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
   if ! launchctl_cmd bootstrap "$domain" "$(agent_file)" >/dev/null 2>&1; then
     say "the launchd agent did not start; run \"cardea start\" to start Cardea in a window"
     return 1
