@@ -15,6 +15,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
   },
   {
+    command: 'stop',
+    reason:
+      'asks the service of a home on this computer to stop, through a file in that home (Windows has no SIGTERM, PANT-3724); ' +
+      'a running service is not stopped from a network call',
+  },
+  {
     command: 'mcp',
     reason: 'owns the MCP stdio transport process; it is the MCP server entry itself',
   },
