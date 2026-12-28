@@ -65,7 +65,7 @@ describe('the built page', () => {
   const { out, page } = built('0.1.0');
 
   it('says what Cardea does and offers Install and Try it in your browser on the first screen', () => {
-    const hero = /<header[\s\S]*?<\/header>/.exec(page)?.[0] ?? '';
+    const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(page)?.[0] ?? '';
     expect(plain(hero)).toMatch(/answers your phone/i);
     expect(hero).toMatch(/<a[^>]+href="#install"[^>]*>\s*Install\s*<\/a>/);
     expect(hero).toMatch(/<a[^>]+href="demo\/"[^>]*>\s*Try it in your browser\s*<\/a>/);

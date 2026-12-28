@@ -45,9 +45,11 @@ async function readPage(browser, size) {
     const first = [];
     for (const element of document.querySelectorAll('h1, h2, p, a, button, figcaption, li')) {
       const box = element.getBoundingClientRect();
+      // biome-ignore lint/performance/useDomNodeTextContent: the panel reads what a visitor sees, not hidden text
       const text = element.innerText.trim();
       if (text && box.top < height && box.bottom > 0 && !first.includes(text)) first.push(text);
     }
+    // biome-ignore lint/performance/useDomNodeTextContent: the panel reads what a visitor sees, not hidden text
     return { first: first.join('\n'), all: document.body.innerText };
   }, size.height);
   await page.close();
@@ -181,10 +183,10 @@ const summary = {
 writeFileSync(join(values.out, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
 const bySection = {};
 for (const one of results)
-  for (const note of one.notes ?? [])
-    (bySection[note.section] ??= []).push(
-      `- ${one.id} (${one.device}, comfort ${one.tech}, ${note.severity}): ${note.text}`,
-    );
+  for (const note of one.notes ?? []) {
+    bySection[note.section] ??= [];
+    bySection[note.section].push(`- ${one.id} (${one.device}, comfort ${one.tech}, ${note.severity}): ${note.text}`);
+  }
 writeFileSync(
   join(values.out, 'notes.md'),
   Object.entries(bySection)

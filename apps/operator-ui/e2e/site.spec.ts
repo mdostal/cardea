@@ -185,9 +185,9 @@ try {
       const page = await context.newPage();
       watch(page, origin, problems, where);
       await page.goto(home);
-      const lead = (await page.locator('header .lead').textContent()) ?? '';
+      const lead = (await page.locator('.hero .lead').textContent()) ?? '';
       if (!/answers your phone/i.test(lead)) fail(`${where}: the first screen does not say what Cardea does`);
-      for (const selector of ['header h1', 'header .lead', 'header a[href="#install"]', 'header a[href="demo/"]'])
+      for (const selector of ['.hero h1', '.hero .lead', '.hero a[href="#install"]', '.hero a[href="demo/"]'])
         if (!(await onFirstScreen(page, selector, size.height)))
           fail(`${where}: ${selector} is not on the first screen`);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -268,7 +268,7 @@ try {
     await page.waitForLoadState('load');
     const moving = await page.evaluate(() => document.getAnimations().length);
     if (moving > 0) fail(`page: ${moving} animation(s) under reduced motion`);
-    await page.locator('header').getByRole('link', { name: 'Try it in your browser' }).click();
+    await page.locator('.hero').getByRole('link', { name: 'Try it in your browser' }).click();
     await page.waitForURL(`${home}demo/`);
     const banner = page.getByRole('complementary', { name: 'Demo' });
     await banner.getByText('Demo: example data and scripted replies').waitFor();
