@@ -3327,6 +3327,9 @@
         "intake": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "notes": {
+          "type": "boolean"
         }
       },
       "required": [
