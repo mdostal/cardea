@@ -1,7 +1,7 @@
 {
  "date": "2026-12-28",
  "simulated": true,
- "pages": "docs/research/persona-sim/setup-pages-check/pages-1",
+ "pages": "docs/research/persona-sim/setup-pages-check/before-fixes/pages-1",
  "model": "gemini-3.5-flash",
  "personas": 11,
  "stopped": 11,
