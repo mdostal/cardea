@@ -492,3 +492,6 @@ tickets:
     kind: fix
     status: done
     why: "On a Mac with nobody signed in at the screen (reached over SSH), the installer runs Cardea in the background session of the account and marks its launchd agent for it; before, macOS refused the desktop session and the install ended without a running Cardea. A restart after an update from a terminal uses the same session. Proved by test/scripts/install.test.ts, apps/receptionist/test/cli/restart.test.ts and a run of Install Cardea.app's installer on such a Mac."
+  PANT-3716:
+    kind: study
+    why: "What Cardea needs to run on Windows from an installer a person double-clicks, with no Ubuntu or terminal (docs/research/windows-install.md): what breaks natively with file and line, a simulated win32 unit-test run, three ways with size, warning and signing cost, and ten ordered tickets."
