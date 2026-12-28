@@ -414,7 +414,7 @@ export const EXAMPLES: Examples = {
         character: null,
         voice: null,
         derived: false,
-        roles: [{ role: 'front-desk', audience: 'outside' as const, default: i === 0 }],
+        roles: [{ role: EXAMPLE_SLUG, audience: 'outside' as const, default: i === 0 }],
       })),
     },
     untrusted: Object.fromEntries(
@@ -423,6 +423,23 @@ export const EXAMPLES: Examples = {
         [`assistants[${i}].tone`, text(one.tone, 'operator')],
       ]),
     ),
+  }),
+  'character.show': (input) => ({
+    data: {
+      receptionist: input.slug,
+      id: null,
+      installed: false,
+      adapter: null,
+      imported_at: null,
+      states: [],
+      fallbacks: [],
+      defaultBackground: null,
+      sheet: null,
+      wiki: [],
+      hasLayers: false,
+      mouthShapes: [],
+      models: [],
+    },
   }),
   'character.list': () => ({ data: { characters: [] } }),
   'character.flayr.status': () => ({ data: { linked: false, base_url: '' } }),
@@ -433,7 +450,7 @@ export const EXAMPLES: Examples = {
     data: {
       roles: [
         {
-          role: 'front-desk',
+          role: EXAMPLE_SLUG,
           audience: 'outside',
           default_assistant: 'robin',
           allowed: ['robin', 'sky'],
@@ -449,7 +466,7 @@ export const EXAMPLES: Examples = {
       min_calls: 20,
       roles: [
         {
-          role: 'front-desk',
+          role: EXAMPLE_SLUG,
           verdict: 'Not enough calls yet to say which answers better.',
           assistants: [
             {

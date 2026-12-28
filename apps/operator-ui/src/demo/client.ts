@@ -19,7 +19,8 @@ import type {
   WizardAnswers,
   WizardNext,
 } from '../api/operations';
-import type { PersonClient } from '../api/person';
+import type { PersonClient, PhoneLine } from '../api/person';
+import { ANSWERING } from '../app/connections';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
 import recorded from './wizard-script.json';
 
@@ -320,6 +321,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
             revision: 1,
             adapters: [{ capability: 'booking', adapter: 'calcom', settings: '', adapter_label: 'Cal.com' }],
             settings: [
+              { setting: ANSWERING, value: true },
               {
                 setting: 'calls.opening_line',
                 value: `Hello, ${brands.get(input.slug) ?? EXAMPLE_BRAND}, how can I help?`,
@@ -411,6 +413,19 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   return client;
 }
 
+const EXAMPLE_LINE: PhoneLine = {
+  inside: false,
+  company: 'Example phone company',
+  connected: true,
+  unfinished: false,
+  number: '+15550142',
+  ready: true,
+  restart_needed: false,
+  can_restart: false,
+  problem: null,
+  companies: [],
+};
+
 /** The demo approves nothing and takes no key: a visitor's key must never be typed here. */
 export function createDemoPerson(): PersonClient {
   const refuse = async (): Promise<never> => {
@@ -446,7 +461,8 @@ export function createDemoPerson(): PersonClient {
     bookingTimes: refuse,
     connectBooking: refuse,
     operatorPhone: refuse,
-    phoneLine: refuse,
+    // The example line, read only: Phone numbers shows it; changing it needs Cardea installed.
+    phoneLine: async () => EXAMPLE_LINE,
     connectPhone: refuse,
     phoneNumbers: refuse,
     answerPhoneNumber: refuse,
