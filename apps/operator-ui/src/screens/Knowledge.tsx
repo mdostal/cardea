@@ -4,6 +4,7 @@
 // kept facts sayable by the chosen receptionists. The list is kept by Cardea, so it is the same on every device.
 //
 // Everything a page, a file or a person said is drawn as marked text, never as markup and never as a link.
+
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
@@ -17,11 +18,11 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { NoReceptionist, useChosen } from '../app/chosen';
 import { useNameOf } from '../app/receptionists';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { useFromSetup } from '../setup/BackToSetup';
@@ -101,7 +102,8 @@ function factsOf({ data, untrusted }: Loaded): Fact[] {
 }
 
 export function Knowledge() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   const fromSetup = useFromSetup();
   return (
     <section className="stack knowledge" aria-labelledby="screen-title">
@@ -111,11 +113,7 @@ export function Knowledge() {
         </p>
       ) : null}
       <h1 id="screen-title">Knowledge</h1>
-      {slug ? (
-        <List key={slug} slug={slug} />
-      ) : (
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
-      )}
+      {slug ? <List key={slug} slug={slug} /> : <NoReceptionist chosen={chosen} />}
     </section>
   );
 }

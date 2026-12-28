@@ -31,9 +31,10 @@ export function NoReceptionist({
   chosen,
   children = 'Choose a receptionist in the top bar.',
 }: {
-  chosen: Exclude<Chosen, { state: 'chosen' }>;
+  chosen: Chosen;
   children?: ReactNode;
 }) {
+  if (chosen.state === 'chosen') return null;
   if (chosen.state === 'loading') return <Loading what="receptionists" lines={2} />;
   if (chosen.state === 'failed') {
     return <Failed retry={chosen.retry}>Could not read your receptionists.</Failed>;

@@ -4,11 +4,13 @@
 //
 // Approving takes the operation's own confirmation and lets one meeting in, no other of its series. It is
 // not an approval of D41: those are given at a terminal only.
+
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallOptions, OperationError } from '../api/client';
 import type { MeetingRow } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { NoReceptionist, useChosen } from '../app/chosen';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine, type Tone } from '../components/StatusLine';
@@ -221,15 +223,12 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 }
 
 export function Meetings() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   return (
     <section aria-labelledby="screen-title" className="meetings-screen">
       <h1 id="screen-title">Meetings</h1>
-      {slug ? (
-        <ReceptionistMeetings key={slug} slug={slug} />
-      ) : (
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
-      )}
+      {slug ? <ReceptionistMeetings key={slug} slug={slug} /> : <NoReceptionist chosen={chosen} />}
     </section>
   );
 }

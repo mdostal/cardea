@@ -1,10 +1,10 @@
 // Calendar (PANT-3419): today's meetings and the bookings the assistant took, in one place. A booking request
 // that waits for a yes shows here with its count, and on Home; cancelling a booking asks once and says the guest is
 // told. The full meeting list, with joining by hand and chat import, stays under Conversations, Meetings.
+
 import { Link } from 'wouter';
+import { NoReceptionist, useChosen } from '../app/chosen';
 import { useConnections } from '../app/connections';
-import { useSelection } from '../app/services';
-import { EmptyState } from '../components/EmptyState';
 import { BookingsSection } from '../meetings/BookingsSection';
 import { TodayMeetings } from '../meetings/TodayMeetings';
 import { MEETINGS_PATH } from './Meetings';
@@ -39,7 +39,8 @@ function ConnectCalendar({ slug }: { slug: string }) {
 }
 
 export function Calendar() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   return (
     <section aria-labelledby="screen-title" className="calendar-screen">
       <h1 id="screen-title">Calendar</h1>
@@ -56,7 +57,7 @@ export function Calendar() {
           <BookingsSection slug={slug} />
         </>
       ) : (
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        <NoReceptionist chosen={chosen} />
       )}
     </section>
   );

@@ -17,19 +17,20 @@
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist,
 // `/settings/setup/<receptionist>` another one for the same business (PANT-3519), and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
+
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
 import { ApproveHere } from '../app/ApproveHere';
+import { NoReceptionist, useChosen } from '../app/chosen';
 import { NameSetting } from '../app/RenameReceptionist';
 import { useReceptionists } from '../app/receptionists';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { customizeRolePath } from '../customize/paths';
@@ -500,7 +501,8 @@ function AddAnother({ of }: { of: string }) {
 }
 
 export function Settings() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   const own = useReceptionists().list?.find((one) => one.slug === slug);
   const params = useParams<{ page?: string; capability?: string }>();
 
@@ -523,11 +525,7 @@ export function Settings() {
           <Link href={SETTINGS_PATH}>Back to Settings</Link>
         </p>
         <h1 id="screen-title">{AREAS[params.page]}</h1>
-        {slug ? (
-          <ReceptionistSettings key={slug} slug={slug} area={params.page} />
-        ) : (
-          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
-        )}
+        {slug ? <ReceptionistSettings key={slug} slug={slug} area={params.page} /> : <NoReceptionist chosen={chosen} />}
         {params.page === 'all' ? (
           <p className="small muted">
             <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
@@ -540,11 +538,7 @@ export function Settings() {
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">Settings</h1>
-      {slug ? (
-        <ReceptionistSettings key={slug} slug={slug} />
-      ) : (
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
-      )}
+      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <NoReceptionist chosen={chosen} />}
       <Areas slug={slug} addAnother={addAnotherPath(own?.organisation ? own.slug : undefined)} />
     </section>
   );
