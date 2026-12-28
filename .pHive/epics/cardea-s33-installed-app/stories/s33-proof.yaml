@@ -13,12 +13,12 @@ acceptance_criteria:
 - "Given the caller asking for the operator, then they are put through to the number set on the page, which presses 1."
 - "Given the call's page, then both sides play up to the put-through and the page says the recording ended there."
 - "Given a typed test talk afterwards, then no alert goes and it is not listed until the switch is on."
-- "Given the result, then docs/live-checks.md has date, build, and each step with what was seen; no real number or name."
+- "Given the result, then docs/live-checks.yaml has date, build, and each step with what was seen; no real number or name."
 test_plan:
 - "The live call, once; any failure is a bug ticket on the story it belongs to."
 cross_cutting:
 - concern: documentation
-  action: "docs/live-checks.md."
+  action: "docs/live-checks.yaml."
 - concern: generic-core
   action: "Numbers masked, no names."
 - concern: trust-boundary

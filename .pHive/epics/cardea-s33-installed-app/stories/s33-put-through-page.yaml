@@ -16,9 +16,12 @@ acceptance_criteria:
 - "Given a new number typed with a label, when a signed-in person saves it, then it is stored, and the card says the number confirms the first call by pressing 1."
 - "Given a fourth target, a label with digits, a number that is not valid, or a number Cardea itself answers on, then it is refused with the reason."
 - "Given settings.forward.set over the API or MCP, then a pending approval is made with old and new numbers masked, and nothing changes until it is approved."
-- "Given the terminal, when cardea settings screening --forward is used, then the same approval is asked."
+- "Given the terminal, when cardea settings forward is used, then the same approval is asked."
 - "Given settings.forward.list without read_sensitive, then numbers are masked."
 - "Given two or three targets during a live call, then the Put through button offers each by label."
+- "Given no command sets forward targets today, then this story adds a protected key, settings.forward operations, the pending approval, person-route and BROWSER_ASKS_AS entries (browser-operations.ts:354) and a new cardea settings forward command (G7)."
+- "Given Use my phone pressed, then the target stores a reference to the D141 number, looked up at dial time; given that number forgotten, then the target is skipped and the card says so (G8)."
+- "Given a number any receptionist of this install answers on, a premium-rate or short number, then it is refused; a number in another country needs the box ticked (G8)."
 test_plan:
 - "Unit: settings.forward.set is in the approval-required list; validation cases; own-number refusal."
 - "API and MCP: the set call returns a pending approval; parity test."
@@ -51,11 +54,15 @@ files_to_modify:
 - file: apps/receptionist/src/screening/config.ts
   change: "Refuse Cardea's own numbers"
 - file: apps/receptionist/src/cli/commands/settings.ts
-  change: "--forward with the approval prompt"
+  change: "New cardea settings forward with the approval prompt (G7)"
 - file: apps/operator-ui/src/live/TakeoverBar.tsx
   change: "Menu for two or three targets"
 - file: docs/browser-approvals.md
   change: "Forward targets"
+- file: apps/receptionist/src/http/person-route.ts
+  change: "Forward set from a signed-in person (G7)"
+- file: apps/receptionist/src/http/browser-operations.ts
+  change: "BROWSER_ASKS_AS entry for settings.forward.set (G7)"
 files_to_create:
 - "apps/receptionist/src/operations/ops/forward.ts"
 - "apps/operator-ui/src/settings/PutThroughCard.tsx"

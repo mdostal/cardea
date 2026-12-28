@@ -21,6 +21,12 @@ acceptance_criteria:
 - "Given recording.audio_default off, then no file is written and no announcement made."
 - "Given the retention days passed or the call erased, then the file is gone; given a data export, then the file is in it as data-handling already does."
 - "Given a token without read_sensitive, then the recording route refuses."
+- "Given Cardea's replies sent faster than real time, then Cardea's track is laid by wall clock from send time at 8 bytes per ms, confirmed by the checkpoint and cut at clearAudio; the caller's track is placed by payload timestamps (grill G1)."
+- "Given a Plivo receptionist on Gemini Live or LiveKit, which take the socket raw, then no file is written, the call keeps its transcript and the page says why; only the carrier-speech path records (G2)."
+- "Given one install with a Twilio and a Plivo receptionist, then recorder, playback and erase are chosen by each call's channelId at all three sites (G3)."
+- "Given a greeting spoken by the carrier's <Speak> and one spoken by Cardea, then the announcement is heard before each; busy-missed.test.ts:54 is rewritten to the new behaviour (G4)."
+- "Given the caller speaking before the first handled turn, then their first words are in the file: recording starts when the announcement ends, not at turns===1 (G5)."
+- "Given the caller asking to stop recording, then the file closes at once; given a failed put-through that returns to message-only, then the second stream continues the same file after a marked gap; the Plivo wording is recorded by Cardea on this computer (G6)."
 test_plan:
 - "Unit: the stereo writer, .part rename, recovery on start."
 - "Unit: two-leg timing with the played mark and a fake clock, barge-in, gaps."
@@ -28,6 +34,7 @@ test_plan:
 - "Adapter: the fake Plivo stream with recording on is answered and announced (the guard at adapter.ts:627 replaced)."
 - "Playback route over a local file with Range headers."
 - "Erase and retention on a local file."
+- "Built in three commits: timing, recorder choice per call, announcement and guard (G13)."
 - "scripts/verify"
 context:
   key_files:
@@ -60,6 +67,16 @@ files_to_modify:
   change: "What is stored and where (D153)"
 - file: docs/phone.md
   change: "Line 86: the Plivo path records"
+- file: apps/receptionist/src/adapters/phone/stored.ts
+  change: "Choose recorder and runtimeAudioRecording per call channel and runtime, not per receptionist (G2, G3)"
+- file: apps/receptionist/src/core/main.ts
+  change: "Wire playback by call channelId (G3)"
+- file: apps/receptionist/src/core/data-handling.ts
+  change: "Erasers by channel include the local file (G3)"
+- file: apps/receptionist/src/recording/host.ts
+  change: "Start audio when the announcement ends, not at turns===1 (G5)"
+- file: apps/receptionist/test/adapters/phone/busy-missed.test.ts
+  change: "Line 54 rewritten: an announced Plivo call goes on (G4)"
 files_to_create:
 - "apps/receptionist/src/recording/stream-recorder.ts"
 cross_cutting:

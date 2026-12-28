@@ -21,6 +21,9 @@ acceptance_criteria:
 - "Given the call kind switched off in Settings, Alerts, then no call push is sent and the others still are."
 - "Given the page open when a real call ends or a message is taken, then a notice with a link shows and the tab title carries a count until the item is opened."
 - "Given any push, then it carries the kind and the id only, never caller text."
+- "Given a call push, then its title is the fixed text A call ended; given a handover, then no call push follows; given deliversNow false, then it waits as other pushes do (G9)."
+- "Given ui.push.reach on CLI, API and MCP, then it reports whether any device or channel will alert, and the banner reads it (G10)."
+- "Given ui.push.test over API or MCP, then it is refused: it runs only from a signed-in browser for its own subscription, with a written exclusion in control/exclusions.ts (G13)."
 test_plan:
 - "Unit: push/notify.ts sends exactly one push per real call for each outcome."
 - "Unit: ui.push.test sends to the asking device only; parity on CLI, API and MCP."
@@ -63,6 +66,8 @@ files_to_modify:
   change: "Send a test alert"
 - file: apps/operator-ui/public/notify-sw.js
   change: "Titles for call and test"
+- file: apps/receptionist/src/control/exclusions.ts
+  change: "ui.push.test is browser-only (G13)"
 files_to_create:
 - "apps/operator-ui/src/notify/NoAlertBanner.tsx"
 cross_cutting:

@@ -21,11 +21,13 @@ acceptance_criteria:
 - "Given the same computer, then the page opens signed in (D133)."
 - "Given a remote target set, then the launcher opens that https address and stores no token."
 - "Given any test or gate, then no window is opened: the open step is handed in and checked as a command."
+- "Given the launcher waiting, then it asks /health (http/routes/health.ts:6) on this install's own port (D140), reusing cardea setup browser --open (scripts/install:525-544) (G12)."
+- "Given Windows, then the code screen shows until the PANT-3717 follow-up; this is said on the page and in docs (G12)."
 test_plan:
 - "Unit: the launcher's start, wait and open command for each system, with a fake open."
 - "Unit: the .desktop file and the app bundle's Info.plist are valid (desktop-file-validate if present, plutil on the Mac checker)."
 - "this-computer sign-in holds for a loopback app window (unit on control/ui/this-computer.ts)."
-- "The operator double-clicks the icon once; the result goes in docs/live-checks.md."
+- "The operator double-clicks the icon once; the result goes in docs/live-checks.yaml."
 - "scripts/verify"
 context:
   key_files:

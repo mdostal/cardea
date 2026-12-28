@@ -16,7 +16,9 @@ acceptance_criteria:
 - "Given a message taken in a typed Talk, when Messages is opened, then it is not listed unless the switch is on, and then it is marked as a test."
 - "Given a test talk that ends with a message taken or missed, then no push, no channel notice and no in-page alert is sent."
 - "Given calls.list and messages.list on the CLI, API or MCP with no filter, then every record is returned as before, each with test true or false; given tests hide, only or include, then the filter applies."
-- "Given an old call stored before this change, then it is sorted by its stored channel id with no migration."
+- "Given an old call stored before this change, then it is sorted by its stored channel id; the only migration adds the nullable test column."
+- "Given a session started by a test surface, then it carries an explicit test flag stored in a new nullable calls.test column; old rows fall back to the channel id (G11)."
+- "Given the D141 operator call on channel.phone-plivo, then it is checked and kept off Calls and alerts (G11)."
 test_plan:
 - "Unit: isTestChannel for every channel id the code knows (grep channel ids in adapters/channel)."
 - "Store: calls.list and messages.list with each filter value on a seeded store."
