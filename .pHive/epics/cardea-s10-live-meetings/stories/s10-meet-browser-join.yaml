@@ -8,8 +8,11 @@ depends_on: []
 wave: S10-W1
 action_id: S10-01
 ticket: PANT-2683
+tickets:
+- PANT-3236
 proof:
 - apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts
+- apps/receptionist/test/adapters/meet-browser/extension-join.test.ts
 - apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
 - apps/receptionist/test/adapters/meet-browser-profile.test.ts
 description: |
@@ -43,10 +46,11 @@ context:
   - docs/meetings.md
 design_decisions:
 - One google-chrome-stable process, kept profile directory, and audio path per receptionist so Meet's bot detection sees a normal browser and receptionists stay isolated.
+- D96 (PANT-3236) routes live joins through the Cardea Meet extension in the receptionist's signed-in Chrome (`google_meet_chrome: extension`, opt-in until live verification), with no automation, test or debugging switch; the extension reaches meet.google.com only and runs page calls from its own table by name. Attach mode with its debugging port and D102 password sign-in stays as an alternative.
 - Captions are the initial hearing path so end-to-end join and speech land first; per-speaker WebRTC capture follows in s10-meet-ears.
 risks:
 - Google Meet DOM selectors for Join now, Ask to join, and captions can shift; isolate selectors in one module with clear failure diagnostics.
 - Profile sign-in session expiry; surface a clear doctor check and visible re-sign-in command.
 references:
-- docs/deep-dive/02-decisions-and-open-questions.md (D10, D17, D46, D52, D60)
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D17, D46, D52, D60, D96, D102)
 - docs/meetings.md

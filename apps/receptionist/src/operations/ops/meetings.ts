@@ -453,7 +453,9 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   },
   terminalSecrets: ({ adapter, settings }, services) =>
     (services.meetings?.secretFields(adapter) ?? []).filter(
-      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
+      // Hidden password sign-in is attach mode's only (D102); the extension uses the profile's own sign-in (D96).
+      (field) =>
+        field.name !== 'GOOGLE_PASSWORD' || (!!settings?.google_account && settings?.google_meet_chrome === 'attach'),
     ),
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),

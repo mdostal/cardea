@@ -95,7 +95,7 @@ export async function meetingDoctor(home: HomePath, slug: Slug, core: Pick<Adapt
     const settings = MeetBrowserSettingsSchema.parse(joiner?.settings ?? {});
     const findings = await seatChecks(stableChrome(home), settings.display, async () => {
       const adapter = core.registry.get(MEET_BROWSER_ID);
-      if (!adapter || !joiner || settings.google_meet_chrome !== 'attach') return;
+      if (!adapter || !joiner || settings.google_meet_chrome === 'launch') return;
       return withJoinerCheck(
         runtime,
         { slug, adapter, settings: { ...settings, display_existing_ok: false } },

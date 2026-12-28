@@ -11,7 +11,7 @@ Use one DOM reader for the admitted browser joiner and an operator-started bridg
 
 ## With the joiner
 
-Use the normal signed-in Chrome attach mode described in [meetings](meetings.md). After admission the joiner opens the English chat panel when available and samples it once a second. It sends nothing to the chat, except the operator's own intro in a [networking meeting](networking-mode.md) when invited. Only rendered messages with a sender and timestamp are captured. For clock-only labels it uses the browser's local day and time, treating a future clock as yesterday. Missing, disabled, virtualized or changed panels can leave gaps. Check the saved messages and import a saved copy if necessary.
+Use the normal signed-in Chrome, through the Cardea extension or attach mode (the default), described in [meetings](meetings.md). In extension mode the chat panel is read and written by the extension's own page calls. After admission the joiner opens the English chat panel when available and samples it once a second. It sends nothing to the chat, except the operator's own intro in a [networking meeting](networking-mode.md) when invited. Only rendered messages with a sender and timestamp are captured. For clock-only labels it uses the browser's local day and time, treating a future clock as yesterday. Missing, disabled, virtualized or changed panels can leave gaps. Check the saved messages and import a saved copy if necessary.
 
 ## From your own tab
 

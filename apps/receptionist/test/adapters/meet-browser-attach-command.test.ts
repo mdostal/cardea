@@ -86,8 +86,9 @@ it('refuses a debugging address that is not loopback, before anything starts', a
   expect(existsSync(trace)).toBe(false);
 });
 
-it('attaches by default and keeps the test-control launch as a choice', () => {
+it('keeps attach as the default pending the live extension check', () => {
   expect(MeetBrowserSettingsSchema.parse({}).google_meet_chrome).toBe('attach');
+  expect(MeetBrowserSettingsSchema.parse({ google_meet_chrome: 'extension' }).google_meet_chrome).toBe('extension');
   expect(MeetBrowserSettingsSchema.parse({ google_meet_chrome: 'launch' }).google_meet_chrome).toBe('launch');
   expect(MeetBrowserSettingsSchema.safeParse({ google_meet_chrome: 'headless' }).success).toBe(false);
   expect(meetChromeText('attach').join(' ')).toContain('127.0.0.1');
