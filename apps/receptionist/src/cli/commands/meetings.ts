@@ -33,6 +33,7 @@ import {
   meetingsCaptureStartOperation,
   meetingsCaptureStatusOperation,
   meetingsCaptureStopOperation,
+  meetingsStartOperation,
 } from '../../operations/ops/meetings-capture.js';
 import {
   CHAT_FILE_MAX_BYTES,
@@ -360,6 +361,11 @@ export function registerCommands(program: Command): void {
       { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
       { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
     ],
+  });
+  registerOperationCommand(meetings, meetingsStartOperation, {
+    name: 'start',
+    arguments: [slug],
+    options: [{ flags: '--title <title>', field: 'title', description: 'what to call it, for yourself' }],
   });
   const capture = meetings
     .command('capture')

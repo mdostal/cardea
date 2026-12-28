@@ -1080,6 +1080,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', posted: false },
   },
+  'meetings.start': {
+    input: { slug: 'studio', title: 'Standup' },
+    output: { id: 'meeting-1', starts_at: '2026-01-01T00:00:00.000Z' },
+  },
   'meetings.capture.start': {
     input: { slug: 'studio', id: 'meeting-1', notice: 'chat' },
     output: {

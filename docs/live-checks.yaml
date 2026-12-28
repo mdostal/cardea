@@ -1035,3 +1035,19 @@ checks:
     evidence: null
     claims:
       - private on Windows
+  - id: windows-helper-binaries
+    tickets: [PANT-3725]
+    where: docs/deploy.md (On Windows); apps/receptionist/test/tunnel/binary-windows.test.ts (injected platform only)
+    title: Cardea's own cloudflared and LiveKit server, and an installed Tailscale, on a real Windows computer
+    criterion: >-
+      On a real Windows 11 x64 computer, as a standard user, Cardea fetches cloudflared-windows-amd64.exe and
+      livekit_1.14.0_windows_amd64.zip, checks their checksums, saves cloudflared.exe and livekit-server.exe in the
+      Cardea home, opens a quick tunnel that a carrier reaches, and runs a browser voice session through the LiveKit
+      server. With Tailscale installed from its own installer, `cardea operator-address set --provider tailscale`
+      finds it in Program Files and the operator UI is reached over it; without one it says Tailscale is not
+      installed.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - helper programs on Windows

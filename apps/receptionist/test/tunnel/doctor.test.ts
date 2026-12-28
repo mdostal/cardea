@@ -35,7 +35,7 @@ describe('tunnel doctor findings', () => {
       }),
     ).toEqual({ 'tunnel.provider': 'ok', 'tunnel.binary': 'warn', 'tunnel.public_base_url': 'ok' });
     expect(
-      levels({ home: home(), platform: 'win32', arch: 'x64', settings: { tunnel: { provider: 'cloudflared' } } }),
+      levels({ home: home(), platform: 'win32', arch: 'arm64', settings: { tunnel: { provider: 'cloudflared' } } }),
     ).toMatchObject({ 'tunnel.binary': 'fail' });
     const own = tunnelFindings({
       home: home(),

@@ -66,6 +66,7 @@ const PLAN = [
   ['meetings.companion.reply.say', 'plain', 'write', false, { ...ONE, line: 'One moment, please.' }],
   // The yes to a room line (s18-speak-up): the operator's word, never an AI client's.
   ['meetings.companion.room_line.approve', 'plain', 'write', false, { ...ONE, line_id: 'r1' }],
+  ['meetings.start', 'plain', 'write', true, { slug: 'studio', title: 'Standup' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],

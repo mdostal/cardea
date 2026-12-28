@@ -1348,6 +1348,52 @@ textarea.field {
   gap: var(--space-2);
 }
 
+/* Start a meeting (PANT-3740): one choice to a line, the line to say as a quote, and what is heard as it comes. */
+.start-choice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.start-line {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-raised);
+}
+
+.start-meeting {
+  margin-bottom: var(--space-4);
+}
+
+.meeting-capture .actions {
+  justify-content: flex-start;
+}
+
+.capture-heard {
+  margin-top: var(--space-4);
+}
+
+.capture-heard li {
+  display: grid;
+  gap: var(--space-1);
+  animation: capture-in 240ms ease-out;
+}
+
+@keyframes capture-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-heard li {
+    animation: none;
+  }
+}
+
 .meeting-top {
   display: flex;
   flex-wrap: wrap;
