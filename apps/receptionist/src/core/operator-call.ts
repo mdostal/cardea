@@ -1,8 +1,8 @@
 // Opens what a call to the operator runs on (PANT-3665, D141): the line it goes out on, the role that holds it, and
-// the talk after the code. The talk always goes through a listener, a model and a voice in turn, whatever the line's
+// the talk. The talk always goes through a listener, a model and a voice in turn, whatever the line's
 // receptionist uses for callers, because code has to stand between the voice and the model. It runs in the
 // receptionist runtime's trial mode, which reads and writes nothing of any caller and has no live side.
-import type { AdapterDescriptor, Registry, SecretBackend, SttAdapter, TtsAdapter } from '@cardea/conversation';
+import type { AdapterDescriptor, Registry, SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { hearsPhone } from '../adapters/channel/phone-plivo/listening.js';
 import { speaksOnPhone } from '../adapters/channel/phone-plivo/voice.js';
@@ -12,7 +12,6 @@ import {
   createCarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import { roleAudienceOf } from '../assistants/audience.js';
-import { assistantForCall } from '../assistants/store.js';
 import { deriveContactId } from '../contracts/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
@@ -26,6 +25,7 @@ import { createOperatorCalls, type OperatorCallDeps, type OperatorCalls } from '
 import { lines, type PhoneEntry } from '../phone/lines.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf } from '../phone/stored.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { characterPartLines } from '../screening/character-part.js';
 import { bookingOf } from '../settings/schema.js';
 import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
@@ -40,7 +40,6 @@ export interface OperatorCallSideDeps {
   /** The service's open home, opened on first use. */
   runtime(): HomeRuntime;
   mechanism: { registry: Registry; stored?: StoredSettingsAccess };
-  secrets: SecretBackend;
   logger: Logger;
 }
 
@@ -132,11 +131,9 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
     const { stored } = mechanism;
     if (stored === undefined) return { missing: 'No receptionist is ready to call you.' };
     const document = await readReceptionistFile(home, holder as Slug, (store) => stored.document(store));
-    const assistant = (await assistantForCall(home, holder))?.assistant.name;
     return {
       role: holder,
       zone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
-      ...(assistant === undefined ? {} : { assistant }),
       line: {
         number: line.number,
         answerUrl: base + publicRoutePath('http', line.route, 'operator'),
@@ -147,7 +144,6 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
 
   return createOperatorCalls({
     home,
-    secrets: deps.secrets,
     clock,
     warn,
     plan,
@@ -190,8 +186,17 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
         },
       });
       try {
-        await receptionist.screening();
-        made = createOperatorTalk({ ...talk, withholds: (text) => receptionist.withholds(text) });
+        const worn = await receptionist.screening();
+        const manner = worn.characterPersona?.manner;
+        made = createOperatorTalk({
+          ...talk,
+          name: worn.assistantName ?? worn.receptionistName,
+          manner: [
+            ...(worn.characterPersona?.bio === undefined ? [] : [`Who you are: ${worn.characterPersona.bio}`]),
+            ...(worn.persona?.tone === undefined ? [] : [`Your tone: ${worn.persona.tone}`]),
+            ...characterPartLines(manner, worn.persona?.tone !== undefined),
+          ],
+        });
         greeting = made.opening;
       } catch (error) {
         await receptionist.close();

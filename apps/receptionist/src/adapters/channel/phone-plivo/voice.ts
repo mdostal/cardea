@@ -3,7 +3,7 @@
 // line as 8 kHz mu-law. Listening stays with the channel's speech recogniser. A failed adapter does
 // not leave the caller in silence: the rest of the call is spoken by the channel's own voice.
 import { type TtsAdapter, TtsError } from '@cardea/conversation';
-import { wavToLine } from '../../../speech/telephone-audio.js';
+import { lineFromStream, wavToLine } from '../../../speech/telephone-audio.js';
 import type { Speech } from './media.js';
 
 /** How long one part may take to synthesise, retries included; as long as the channel's own voice gets. */
@@ -64,7 +64,16 @@ export const speaksOnPhone = (tts: TtsAdapter): boolean => tts.formats.includes(
  */
 export function adapterSpeech(tts: TtsAdapter, channel: Speech, log?: VoiceLog): Speech {
   let fallen = false;
-  return {
+  const failed = (error: unknown) => {
+    fallen = true;
+    log?.warn(
+      { adapterId: tts.id, kind: error instanceof TtsError ? error.kind : 'invalid_output' },
+      'Plivo call speech adapter failed; the channel voice speaks the rest of the call',
+    );
+  };
+  const cancelled = (error: unknown, signal: AbortSignal) =>
+    signal.aborted || (error instanceof TtsError && error.kind === 'cancelled');
+  const speech: Speech = {
     greets: true,
     listen: (receive, fail) => channel.listen(receive, fail),
     parts: (text) => spokenParts(text, Math.max(SHORT_PART, tts.maxChars)),
@@ -74,15 +83,37 @@ export function adapterSpeech(tts: TtsAdapter, channel: Speech, log?: VoiceLog):
           const { audio } = await tts.speak({ text, format: 'wav', timeoutMs: PART_TIMEOUT_MS, signal });
           return wavToLine(audio);
         } catch (error) {
-          if (signal.aborted || (error instanceof TtsError && error.kind === 'cancelled')) throw error;
-          fallen = true;
-          log?.warn(
-            { adapterId: tts.id, kind: error instanceof TtsError ? error.kind : 'invalid_output' },
-            'Plivo call speech adapter failed; the channel voice speaks the rest of the call',
-          );
+          if (cancelled(error, signal)) throw error;
+          failed(error);
         }
       }
       return channel.speak(text, signal);
+    },
+  };
+  if (tts.stream === undefined) return speech;
+  const made = tts.stream.bind(tts);
+  return {
+    ...speech,
+    async *stream(text, signal) {
+      if (fallen) return yield await channel.speak(text, signal);
+      const line = lineFromStream();
+      let heard = false;
+      try {
+        for await (const bytes of made({ text, timeoutMs: PART_TIMEOUT_MS, signal })) {
+          const ready = line.push(bytes);
+          if (ready.length === 0) continue;
+          heard = true;
+          yield ready;
+        }
+        const rest = line.end();
+        if (rest.length > 0) yield rest;
+      } catch (error) {
+        if (cancelled(error, signal)) throw error;
+        // Nothing heard yet: the voice gets its usual second chance with the whole part. Words already heard are
+        // not said twice.
+        if (!heard) return yield await speech.speak(text, signal);
+        failed(error);
+      }
     },
   };
 }

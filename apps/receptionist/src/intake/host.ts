@@ -25,6 +25,8 @@ export interface IntakeRun {
     Partial<Pick<IntakeSession, 'waitingUntil' | 'names'>>;
   /** The rules, fixed lines and limits of another kind of interview (the setup chat, PANT-3394); the interview's own when left out. */
   rules?: TrustedRules;
+  /** The part of those rules that is never said; all of them when left out. A manner and a name may be said. */
+  protects?: string;
   lines?: ScriptedLines;
   limits?: ConversationLimits;
   /** In a meeting: what it is and what is kept, said before the opening. */
@@ -77,6 +79,7 @@ export async function beginIntake(
   const sessionId = deps.newId();
   const run = await deps.intake({ name, sessionId, contact });
   const { session, announced, limits = INTAKE_LIMITS, lines = INTAKE_LINES, rules = intakeRules() } = run;
+  const protects = run.protects ?? rules.text;
   const recording = await deps.recording?.begin({
     sessionId,
     channelSessionRef,
@@ -87,7 +90,7 @@ export async function beginIntake(
     sessionId,
     contact,
     mode,
-    rulesText: rules.text,
+    rulesText: protects,
     config,
     neverSay: [],
     limits,
@@ -106,7 +109,7 @@ export async function beginIntake(
       gate: (action) => (action.type === 'end' ? action : null),
       monitor: allowingAgreement(deps.monitorFactory(info)),
       scriptedLines: lines,
-      protectedTexts: [rules.text],
+      protectedTexts: [protects],
     },
     finish: {
       summary: { llm: noSummary },

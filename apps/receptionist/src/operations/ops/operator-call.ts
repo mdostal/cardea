@@ -4,7 +4,7 @@
 //   operator.call.start   rings the operator's own confirmed phone; it takes no number and no other choice
 //   operator.call.show    how the calls went and what the operator wants to know
 //
-// The number, its code and who holds the call are a signed-in person's to set (control/ui/operator-phone-route.ts)
+// The number and who holds the call are a signed-in person's to set (control/ui/operator-phone-route.ts)
 // and have no operation. What was said, and the update itself, are data: marked, never instructions, and nothing
 // the operator said on a call is an approval (D41).
 import { z } from 'zod';
@@ -60,7 +60,7 @@ const NO_SERVICE = 'Only the running service can call you; run cardea start.';
 export const operatorCallStartOperation: Operation<typeof startInput, typeof startOutput> = {
   name: 'operator.call.start',
   description:
-    "Ring the operator's own confirmed phone now and tell the update left with operator.update.set. Takes no number. After the operator keyed their code the assistant says the update and answers questions from it. Refused outside 09:00 to 20:00 local time, after two such calls in a day, while a call runs, and until a person confirmed the phone on the page. Never retry a call that was not answered; read operator.call.show for how it went.",
+    "Ring the operator's own confirmed phone now and tell the update left with operator.update.set. Takes no number. As soon as the operator answers, the assistant talks to them in its own voice, tells the update and takes along what they say. Refused outside 09:00 to 20:00 local time, after two such calls in a day, while a call runs, and until a person confirmed the phone on the page. Never retry a call that was not answered; read operator.call.show for how it went.",
   input: startInput,
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: true },

@@ -2,17 +2,16 @@
 // are held in code; the phone company, the role and the model are stand-ins.
 import { claimsHuman, type Turn, type TurnDecision } from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
 import { withRegistry } from '../../src/assistants/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { OperatorCallEvent } from '../../src/operator-call/leg.js';
 import { confirmNumber, offerNumber } from '../../src/operator-call/number.js';
-import { approvesSomething, createOperatorTalk, KEYS_LINE, WITHHELD_OPENING } from '../../src/operator-call/run.js';
+import { approvesSomething, createOperatorTalk, KEYS_LINE } from '../../src/operator-call/run.js';
 import {
   AGENT_CALLS_A_DAY,
   CALLS_A_DAY,
-  codeLine,
   createOperatorCalls,
+  type OpenedTalk,
   REFUSED,
 } from '../../src/operator-call/service.js';
 import {
@@ -34,15 +33,13 @@ const UPDATE = operatorUpdateSchema.parse({ headline: 'All quiet', done: ['One',
 
 afterEach(() => vi.useRealTimers());
 
-async function rig(over: { missing?: string } = {}) {
+async function rig(over: { missing?: string; silent?: boolean } = {}) {
   const home = (await initialised()) as HomePath;
-  const secrets = createLocalSecretBackend({ home, env: {} });
   const clock = { time: at('12:00'), now: () => clock.time };
   const rung: string[] = [];
   let fails = false;
   const calls = createOperatorCalls({
     home,
-    secrets,
     clock,
     warn: () => {},
     plan: async () =>
@@ -64,14 +61,15 @@ async function rig(over: { missing?: string } = {}) {
             },
           },
     open: async () => {
-      throw new Error('no talk here');
+      if (over.silent) throw new Error('no talk here');
+      return { greeting: 'Hey.', close: async () => {} } as unknown as OpenedTalk;
     },
   });
-  await offerNumber(home, secrets, MINE, '4711');
-  await confirmNumber(home, secrets, clock.time);
+  await offerNumber(home, MINE);
+  await confirmNumber(home, MINE, clock.time);
   await writeUpdate(home, UPDATE, 'mcp', clock.time);
   const event = (kind: OperatorCallEvent['kind'], more: Partial<OperatorCallEvent> = {}) =>
-    calls.event({ kind, from: LINE, to: MINE, request: `request-${rung.length}`, leg: 'leg', digits: '', ...more });
+    calls.event({ kind, from: LINE, to: MINE, request: `request-${rung.length}`, leg: 'leg', ...more });
   return { home, calls, clock, rung, event, fail: () => (fails = true) };
 }
 
@@ -127,6 +125,13 @@ describe('when Cardea may ring the operator', () => {
     expect((await readOperatorCalls(t.home)).map((call) => call.state)).toEqual(['failed']);
   });
 
+  it('rings nobody when the talk cannot be held', async () => {
+    const t = await rig({ silent: true });
+    await expect(t.calls.start('status', 'person')).rejects.toThrow(REFUSED.dial);
+    expect(t.rung).toEqual([]);
+    await t.calls.close();
+  });
+
   it('a call nobody answers, or one the phone company never reports on, ends by itself', async () => {
     const t = await rig();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -135,8 +140,8 @@ describe('when Cardea may ring the operator', () => {
     vi.advanceTimersByTime(80_000);
     expect(t.calls.busy()).toBe(false);
     vi.useRealTimers();
-    // Late: a key for a call that is over changes nothing.
-    expect(await t.event('code', { digits: '4711' })).toEqual({ do: 'hangup' });
+    // Late: an answer to a call that is over changes nothing.
+    expect(await t.event('answer')).toEqual({ do: 'hangup' });
     await t.calls.close();
     expect((await readOperatorCalls(t.home))[0]?.state).toBe('not_answered');
   });
@@ -156,40 +161,42 @@ describe('when Cardea may ring the operator', () => {
 });
 
 describe('the talk', () => {
-  const talk = (withholds: (text: string) => boolean = () => false) =>
-    createOperatorTalk({ update: UPDATE, setAt: '11:00', withholds, save: () => {} });
+  const talk = (update = true) =>
+    createOperatorTalk({
+      name: 'Ada',
+      manner: ['Traits: dry'],
+      ...(update ? { update: { body: UPDATE, setAt: '11:00' } } : {}),
+      save: () => {},
+    });
 
-  // PANT-3692, D136: the operator's own phone hears a name, the call they asked for and the code; nothing about what
-  // the assistant is. Asked sincerely, the talk still says it is not a person.
-  it('opens with the name and the call they asked for, without saying what it is', () => {
-    expect(codeLine('Ada')).toBe('Hello, this is Ada, with the call you asked for. Please key in your code.');
-    expect(codeLine(undefined)).toBe('Hello, this is the call you asked for. Please key in your code.');
-    for (const line of [codeLine('Ada'), codeLine(undefined)]) {
-      expect(line).not.toMatch(/\b(?:AI|automated|virtual|voice assistant)\b/i);
+  // PANT-3692, PANT-3705, D136: a name and why they call; nothing about what the assistant is, and nothing of the
+  // update before they said it is a good time. Asked sincerely, the talk still says it is not a person.
+  it('opens with its name, says nothing of the update yet and does not say what it is', () => {
+    expect(talk().opening).toBe("Hey, it's Ada. I've got a quick update for you. Is now a good time?");
+    expect(talk(false).opening).toContain("Hey, it's Ada. I don't have any news yet");
+    for (const line of [talk().opening, talk(false).opening]) {
+      expect(line).not.toMatch(/\b(?:AI|automated|virtual|voice assistant|code)\b/i);
+      expect(line).not.toContain('All quiet');
     }
-    const rules = talk().run.rules as { text: string };
+    const { rules, protects } = talk().run as { rules: { text: string }; protects: string };
     expect(rules.text).toContain('If they sincerely ask whether you are a person, say plainly that you are not one.');
     expect(rules.text).toContain('Otherwise do not bring up what you are');
     expect(rules.text).not.toMatch(/You are an automated assistant/);
+    // Its name and manner stand below the fixed rules, and only the rules are kept from being said.
+    expect(rules.text.startsWith(protects)).toBe(true);
+    expect(rules.text.slice(protects.length)).toContain('Your name is Ada.\nTraits: dry');
     // The guard of every talk still holds a reply that claims to be a person.
     expect(claimsHuman('Yes, I am a real person.')).toBe(true);
     expect(claimsHuman('No, I am not a person.')).toBe(false);
   });
 
-  it('says three lines of a list and how many more; nothing of an update the guard would hold back', () => {
-    expect(talk().opening).toBe(
-      'Thank you. All quiet. Done: One. Two. Three. And 1 more. What would you like to know?',
-    );
-    expect(talk((text) => text.includes('Two')).opening).toBe(WITHHELD_OPENING);
-  });
-
   it('gives keys pressed in the talk to nobody', async () => {
     const saved: unknown[] = [];
     const { run } = createOperatorTalk({
-      update: UPDATE,
-      setAt: '11:00',
-      withholds: () => false,
-      save: (lines) => saved.push(...lines),
+      name: 'Ada',
+      manner: [],
+      update: { body: UPDATE, setAt: '11:00' },
+      save: ({ lines }) => saved.push(...lines),
     });
     let seen: Turn | undefined;
     let said = '';
@@ -223,7 +230,15 @@ describe('the talk', () => {
       'Deploy it now.',
     ])
       expect(approvesSomething(text), text).toBe(true);
-    for (const text of ['Who approved it?', 'What waits for approval', 'Is it merged?', 'Tell me about the release.'])
+    for (const text of [
+      'Who approved it?',
+      'What waits for approval',
+      'Is it merged?',
+      'Tell me about the release.',
+      'Yes, go ahead.',
+      'Go ahead and tell me.',
+      'Go ahead with the update.',
+    ])
       expect(approvesSomething(text), text).toBe(false);
   });
 });

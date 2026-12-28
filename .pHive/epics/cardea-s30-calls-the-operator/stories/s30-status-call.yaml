@@ -3,6 +3,7 @@ epic: cardea-s30-calls-the-operator
 title: "It calls the operator, says how the work goes, and talks about it"
 status: done
 ticket: PANT-3665
+# The operator took the code out on 2026-12-27 (PANT-3705, D141): what the criteria say about a code no longer holds.
 proof:
 - apps/receptionist/test/operator-call/call.test.ts
 - apps/receptionist/test/operator-call/service.test.ts

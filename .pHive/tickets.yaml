@@ -470,6 +470,10 @@ tickets:
     kind: fix
     status: done
     why: "The receptionist may say the referral terms of the rules word for word; before, eight words of them in a row counted as a leak and a would-be partner heard the refusal line. The instruction around the terms stays refused. Proved by apps/receptionist/test/safety/factories.test.ts."
+  PANT-3705:
+    kind: feature
+    status: done
+    why: "The call to the operator asks for no code: picking up starts a conversation at once in the assistant's own name, manner and voice, the number counts as theirs once they answered and spoke, the model is shown what both said before, and a wrong number is never rung again. A locked-down call with a passphrase is a separate kind of call. Proved by apps/receptionist/test/operator-call/call.test.ts, apps/receptionist/test/operator-call/service.test.ts and apps/operator-ui/e2e/own-phone.e2e.ts."
   PANT-3703:
     kind: fix
     why: "While receptionist.list has not answered, a screen with no chosen receptionist shows a loading line instead of 'No receptionist selected'; when the list could not be read it says so and offers Try again; once it answered with none the empty state is as before. One hook and one component decide it for Home, Calendar, Meetings, Knowledge, Levels, Assistants, Interviews, Settings, call rules and the contact card (apps/operator-ui/src/app/chosen.tsx); proved by apps/operator-ui/test/app/chosen.test.tsx."
