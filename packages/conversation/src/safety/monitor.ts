@@ -136,7 +136,9 @@ export function createDeterministicMonitor(opts: DeterministicMonitorOptions): C
         if (state.turns > max.maxTurns) decide('end', 'limit_turns', 'turns');
         const text = textOf(event.turn.parts);
         if (wordsOf(text).length >= LOOP_MIN_UTTERANCE_WORDS) {
-          const count = countOf(state.utterances, normaliseText(text));
+          const key = normaliseText(text);
+          // Said again because the engine asked for it again: counted once, not as a repeat (PANT-3706).
+          const count = event.repeatAsked && state.utterances.has(key) ? 1 : countOf(state.utterances, key);
           if (count > 1) state.callerRepeats += 1;
           const step = ladder(count);
           if (step) decide(step, 'loop_detected', 'caller_repeat');
