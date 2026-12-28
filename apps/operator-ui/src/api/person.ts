@@ -15,6 +15,26 @@ export const PHONE_ROUTE = '/api/v1/ui/phone';
 export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
+export const INSTALLS_ROUTE = '/api/v1/ui/installs';
+
+/** One Cardea on this computer (PANT-3663, D140): a name and a local address, nothing else. */
+export interface InstallEntry {
+  name: string;
+  address: string;
+}
+
+/**
+ * The other Cardeas of this computer. `shown: false` for a browser elsewhere, or a session that reaches only some
+ * receptionists: it is told nothing about them.
+ */
+export type Installs =
+  | { shown: false }
+  | { shown: true; here: { name: string | null; address: string }; others: InstallEntry[]; can_add: boolean };
+
+/** A new organisation: its setup page to open, or, where it was not started by itself, the command that starts it. */
+export type NewOrganisation =
+  | { state: 'ready' | 'slow'; name: string; address: string; page: string }
+  | { state: 'terminal'; name: string; address: string; page: string; command: string };
 
 /** The install's one Google client and sign-in (PANT-3661), as far as this session reaches. */
 export interface GoogleState {
@@ -335,6 +355,10 @@ export interface PersonClient {
   ): Promise<string[]>;
   /** A one-time code for another device, with the page it opens. */
   addDevice(): Promise<NewDevice>;
+  /** The other Cardeas of this computer, for the company menu. */
+  installs(): Promise<Installs>;
+  /** Makes a new, empty Cardea for another organisation on this computer. */
+  addOrganisation(name: string): Promise<NewOrganisation>;
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
@@ -446,6 +470,15 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
 
   return {
     addDevice: () => post<NewDevice>(DEVICE_ROUTE, {}),
+    installs: () => post<Installs>(INSTALLS_ROUTE, {}),
+    addOrganisation: async (name) => {
+      const answer = await post<{ shown: false } | { shown: true; added: NewOrganisation }>(INSTALLS_ROUTE, {
+        add: name,
+      });
+      if (!answer.shown)
+        throw new OperationError('elsewhere', 'Add an organisation on the computer Cardea runs on.', 200);
+      return answer.added;
+    },
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
     approve: (id, keys, options) =>
       post<Approved>(APPROVAL_ROUTE, {

@@ -11,6 +11,7 @@ cardea meetings show studio <id>                # one meeting, with every state 
 cardea meetings approve studio <id>             # join a held meeting at its start
 cardea meetings decline studio <id>             # keep out of it; its link is deleted
 cardea meetings join studio                     # join one now; the link or number is asked for
+cardea meetings join studio --notes             # join one now only to take notes
 cardea meetings leave studio <id>               # leave, or stop joining
 cardea meetings leave studio <id> --handed-over # leave because you are in it yourself now
 cardea meetings open studio <id>                # the link, or the number and digits, to join it yourself
@@ -207,6 +208,7 @@ cardea meetings capture status studio <id>
 - **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
 - **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
 - **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it `meetings.keep_days` after the meeting ended, or when the meeting is erased.
+- **Notes when it ends** (PANT-3660). A capture that ends becomes the meeting's call: your microphone is labelled *Operator microphone*, the room is everyone else. Everything it heard, your microphone included, is kept as words from outside: the notes model reads it as what was said, never as an instruction, because a microphone also hears whoever is near it. The notes are written from it as for a meeting the receptionist sat in, so `cardea meetings show`, the meeting's page, `calls notes` and `calls items` have its summary, decisions and action items. Voice notes only (`--tracks mic`) get notes too. A capture stopped by an objection keeps what was said before the stop, as "stop recording" does.
 
 ### When the notetaker is out
 
@@ -435,6 +437,7 @@ What the receptionist does once it is in a meeting is the same whichever way it 
 - **`host`**: it runs the conversation. It answers first, from what it knows, and then adds one useful question or one thing it can offer (`persona.offers`). It says once that it does not know something, notes the question for your team and goes on. It asks none of the screening questions. It may end its own part when somebody asks for that or everybody is done, take a message, and with `booking.hold_in_meetings` request an offered time for approval. It puts nobody through.
 - **`meeting`**: it takes part as a guest. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
 - **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
+- **`notes`**: it just takes notes (PANT-3660). As it joins it says who it is and that it takes notes, and nothing else: no purpose, no question. Then it only listens, and answers only when somebody says its name. It never says that it cannot hear, puts nobody through, takes no message and does not cover for you. "Stop recording" stops the notes as in any other stance. When the meeting is over its page has the same summary, decisions and action items as any other. To send it to one meeting only to take notes, whatever the stance, join it with `cardea meetings join <slug> --notes` (`notes` on `meetings.join`); a setup interview asks questions, so `--notes` cannot go with `--intake`.
 
 A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
 
@@ -462,6 +465,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 |---|---|
 | First, before it listens to anybody | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop. How can I help?" With a short title: "How can I help with *Example planning*?" |
 | The same, screening the meeting (`meetings.stance` `screen`) | "... I am here to find out what this meeting is about and to pass it on to *Example Studio*. Who is here, and what would you like to talk about?" |
+| The same, just taking notes (`meetings.stance` `notes`, or `meetings join --notes`) | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop." and nothing more |
 | The same, when it only answers when spoken to | "... Say *Robin Desk* when you need me." (screening: "... I will stay out of the way; say *Robin Desk* when you want to talk to me.") |
 | Somebody comes later | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop." |
 | The same, when audio is recorded | "The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop." |
@@ -905,7 +909,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio without name hints after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
 | `meetings.tools` | `default` | comma-separated permissions | yes | See Host controls. |
-| `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen` | yes | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), or screens it as a call (`screen`). `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
+| `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen`, `notes` | yes | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), screens it as a call (`screen`), or just takes notes (`notes`): it says who it is and that it takes notes, and answers only its name. `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |

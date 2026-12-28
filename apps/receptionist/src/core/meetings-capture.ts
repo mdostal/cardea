@@ -13,10 +13,18 @@
 // - Local capture keeps a transcript and no audio: `meetings.record_audio` cannot be met by this way in,
 //   as for a joiner that cannot record. Segments go with the meeting after `meetings.keep_days`.
 //
+// - A capture that ends becomes the meeting's call (PANT-3660): its transcript is kept as the call's turns, and the
+//   notes job writes the same summary, decisions and action items as for a meeting the receptionist sat in. A capture
+//   stopped by an objection keeps what was said before it, as a recording stopped by "stop recording" does.
+//
 // Transcribed text and names are outside text (D42): stored and shown, never followed, never logged.
+
+import type { StoredTurn } from '../calls/records.js';
+import { recordCall } from '../calls/sqlite-store.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
+import { newOpaqueId } from '../log/audit.js';
 import { type CaptureSession, openCaptureSession } from '../meetings/capture/session.js';
 import { noDiarizer } from '../meetings/capture/speakers.js';
 import { createMeetingCaptureStore, type StoredCapture, type StoredSegment } from '../meetings/capture/store.js';
@@ -34,9 +42,12 @@ import {
 } from '../meetings/capture/types.js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
 import type { InsideStep } from '../meetings/companion/notice.js';
+import { meetingContact } from '../meetings/contact.js';
 import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
@@ -139,6 +150,81 @@ const noSuchMeeting = (slug: Slug) =>
 
 const keyOf = (slug: Slug, id: string) => `${slug}\u0000${id}`;
 
+/** The channel a captured meeting's call is recorded on: this computer, with no bot in the room. */
+export const CAPTURE_CHANNEL = 'channel.capture';
+
+/** The speaker of what the microphone heard: the operator's side of the room, kept as outside text. */
+export const OPERATOR_MICROPHONE = 'Operator microphone';
+
+/**
+ * The turns of a capture, every one a party turn (D42): what a microphone hears is transcribed outside speech,
+ * whoever is near the laptop and the remote people out of its speakers, so it never reaches a model as trusted
+ * text. The microphone is labelled as the operator's side; a remote speaker is named only when the capture named them.
+ */
+export function capturedTurns(segments: readonly StoredSegment[], startedAt: string): StoredTurn[] {
+  const start = Date.parse(startedAt);
+  return segments
+    .filter((segment) => segment.text.trim() !== '')
+    .map((segment, idx) => {
+      const at = Date.parse(segment.at) - start;
+      const speaker =
+        segment.speaker === 'operator'
+          ? OPERATOR_MICROPHONE
+          : segment.speaker === 'named'
+            ? segment.name?.trim()
+            : undefined;
+      return {
+        idx,
+        role: 'party' as const,
+        text: segment.text,
+        ...(speaker ? { speaker } : {}),
+        ...(Number.isFinite(at) && at >= 0 ? { atMs: at } : {}),
+      };
+    });
+}
+
+/**
+ * Records a capture that ended as the meeting's call, once (PANT-3660). A capture nothing was heard in records
+ * nothing. The contact is the meeting's own, from its event uid: one meeting, one contact (D58).
+ */
+async function recordCaptured(store: ReceptionistStore, captureId: string, now: () => number): Promise<void> {
+  const captures = createMeetingCaptureStore(store, now);
+  const capture = await store.get<{
+    meeting_id: string;
+    started_at: string;
+    stopped_at: string | null;
+    stop_reason: string | null;
+  }>('select meeting_id, started_at, stopped_at, stop_reason from meeting_captures where id = ?', [captureId]);
+  if (capture === undefined) return;
+  const meeting = await createMeetingStore(store, now).get(capture.meeting_id);
+  if (meeting === undefined) return;
+  const turns = capturedTurns(await captures.captureSegments(captureId), capture.started_at);
+  if (turns.length === 0) return;
+  const endedAt = capture.stopped_at ?? new Date(now()).toISOString();
+  const objected = capture.stop_reason === 'objection' || capture.stop_reason === 'removed';
+  const salt = await ensureContactSalt(store);
+  await recordCall(store, {
+    callId: newOpaqueId(),
+    contactId: meetingContact(salt, { eventUid: meeting.eventUid }).contactId,
+    outcome: { kind: 'ended', why: 'completed' },
+    endedAt,
+    facts: {
+      startedAt: capture.started_at,
+      channelId: CAPTURE_CHANNEL,
+      runtimeId: 'capture',
+      modelId: 'none',
+      rulesHash: 'none',
+      counters: {},
+      // An objection stopped it: what was said before is kept, as after "stop recording".
+      recordingState: objected ? 'stopped' : 'on',
+      ...(objected ? { transcriptStoppedAtTurn: turns.length } : {}),
+      recordingMode: 'transcript_only',
+      meeting: { id: meeting.id, leaveReason: objected ? 'asked_to_leave' : 'outcome' },
+      turns,
+    },
+  });
+}
+
 const refusal = (error: unknown): { ok: false; reason: string } => {
   if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
   throw error;
@@ -177,9 +263,11 @@ export function createMeetingCaptureServices(
   /** Writes what a session hears, one after another, on the receptionist's own file. */
   const writer = (home: HomePath, slug: Slug) => {
     let queue: Promise<unknown> = Promise.resolve();
-    return (run: (captures: ReturnType<typeof createMeetingCaptureStore>) => Promise<unknown>) => {
+    return (
+      run: (captures: ReturnType<typeof createMeetingCaptureStore>, store: ReceptionistStore) => Promise<unknown>,
+    ) => {
       queue = queue
-        .then(() => withReceptionistFile(home, slug, (store) => run(createMeetingCaptureStore(store, now))))
+        .then(() => withReceptionistFile(home, slug, (store) => run(createMeetingCaptureStore(store, now), store)))
         // A write that fails loses that segment; the capture goes on. Nothing of it is logged.
         .catch(() => undefined);
       return queue;
@@ -298,6 +386,8 @@ export function createMeetingCaptureServices(
             live.listening?.(slug, request.id, false, reason);
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
             void write((captures) => captures.end(capture.id, reason));
+            // After every segment it heard is written: the meeting's call, and its notes after it (PANT-3660).
+            void write((_, store) => recordCaptured(store, capture.id, now));
           },
         });
       } catch {

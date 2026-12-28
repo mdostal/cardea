@@ -541,7 +541,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               case 'send_chat':
                 return media.kind === 'text' && !!media.sendChat;
               case 'take_message':
-                return behaviour.stance() !== 'meeting';
+                return behaviour.stance() === 'host' || behaviour.stance() === 'screen';
               case 'forward':
                 return (
                   behaviour.stance() === 'screen' && !!deps.offers?.(name) && (media.kind === 'text' || !!media.forward)
@@ -818,7 +818,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 case 'forward':
                   return allowed('forward') && behaviour.stance() === 'screen' && !!deps.offers?.('forward');
                 case 'take_message':
-                  return allowed('take_message') && behaviour.stance() !== 'meeting';
+                  return allowed('take_message') && (behaviour.stance() === 'host' || behaviour.stance() === 'screen');
                 case 'note_answer':
                   return allowed('take_note');
                 case 'select':

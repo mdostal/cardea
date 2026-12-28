@@ -1,8 +1,12 @@
 id: s29-just-take-notes
 epic: cardea-s29-screeners-live
 title: "Just take notes: an assistant that listens and writes the minutes"
-status: pending
+status: done   # built 2026-12-28 (PANT-3660) with stand-ins; notes stance, meetings.join notes, captured-meeting notes; not proven live
 ticket: PANT-3660
+proof:
+- apps/receptionist/test/meetings/behaviour.notes.test.ts
+- apps/receptionist/test/meetings/join-notes.test.ts
+- apps/receptionist/test/meetings/capture/captured-notes.test.ts
 complexity: medium
 methodology: bdd
 depends_on: ["s29-meetings-page"]

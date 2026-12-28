@@ -2,12 +2,19 @@
 // decides it: it hosts a meeting its own account organises and one with a single other person in it, and takes
 // part as a guest in any other. The facts are the invitation and how many people the way in counts, never
 // anything that is said. It is decided again whenever the count changes.
+//
+// `notes` (s29-just-take-notes, PANT-3660) is Just take notes: it says who it is and that it takes notes, and
+// nothing else unless it is spoken to by name. Code never decides it; the operator chooses it for a meeting or as
+// the receptionist's default.
 
-/** How it is in the meeting now: running the conversation, taking part as a guest, or screening it as a call. */
-export type Stance = 'host' | 'meeting' | 'screen';
+/**
+ * How it is in the meeting now: running the conversation, taking part as a guest, screening it as a call, or only
+ * taking notes.
+ */
+export type Stance = 'host' | 'meeting' | 'screen' | 'notes';
 
 /** `meetings.stance`: one of them always, or decided for each meeting. The settings schema takes the list from here. */
-export const STANCE_SETTINGS = ['auto', 'host', 'meeting', 'screen'] as const;
+export const STANCE_SETTINGS = ['auto', 'host', 'meeting', 'screen', 'notes'] as const;
 export type StanceSetting = (typeof STANCE_SETTINGS)[number];
 
 export interface StanceFacts {

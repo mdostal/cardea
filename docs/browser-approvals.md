@@ -46,7 +46,7 @@ The routes are `POST /api/v1/ui/approval`, `POST /api/v1/ui/model`, `POST /api/v
 
 ## What stays at a terminal
 
-- Pairing another device from anywhere but the computer Cardea runs on. There, **Add a device** on the Devices page gives the same one-time code as `cardea ui pair` (`POST /api/v1/ui/device`, `device-route.ts`, PANT-3603); a session on another device never can. A page opened on that computer also brings its own session up to date when a receptionist was made after it signed in (`POST /api/v1/ui/here`, PANT-3650).
+- Pairing another device from anywhere but the computer Cardea runs on. There, **Add a device** on the Devices page gives the same one-time code as `cardea ui pair` (`POST /api/v1/ui/device`, `device-route.ts`, PANT-3603); a session on another device never can. A page opened on that computer also brings its own session up to date when a receptionist was made after it signed in (`POST /api/v1/ui/here`, PANT-3650). The same browser, with a session that reaches every receptionist, is shown the other Cardeas of that computer and may add an organisation, a new empty install (`POST /api/v1/ui/installs`, PANT-3663, D140); the API and MCP have no form of it, and at a terminal it is `cardea setup prepare` with a new `CARDEA_HOME`.
 - A change that asks for a code there (the desk's rules) or is confirmed part by part (`cardea setup apply`).
 - A change that needs a key of its own typed with it and is not an adapter key above: a rented server, remote backup and a meeting joiner added with `meetings.joiners.add`.
 - The setup helper alone can be removed on the finished setup page (PANT-3463). A same-origin browser session reaching every receptionist must confirm this separately. No API token or MCP tool can use this shortcut.

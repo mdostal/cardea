@@ -96,6 +96,7 @@ import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
+import { installName, localAddress, openInstallsList } from '../home/installs-list.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { characterModelMount } from '../http/character-model.js';
@@ -118,6 +119,7 @@ import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
+import { ownRunningService } from '../operations/interactive/setup-browser.js';
 import type {
   AdapterServices,
   OperationServices,
@@ -179,6 +181,7 @@ import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
 import { localShell } from '../where/host.js';
+import { addOrganisation } from '../where/new-home.js';
 import { selfRestart } from '../where/self-restart.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
@@ -218,6 +221,7 @@ import {
   createCallRecordsService,
   isInitialised,
   notInitialised,
+  prepareInstance,
   publicKnowledge,
   publicKnowledgeFindings,
 } from './init.js';
@@ -343,6 +347,9 @@ export interface StartedService {
   channels(): { slug: string; channels: ConnectedChannelView[] }[];
   close(): Promise<void>;
 }
+
+/** Operator listener addresses that 127.0.0.1 reaches, so the list of Cardeas on this computer may name it. */
+const LISTED_HOSTS = new Set(['127.0.0.1', 'localhost', '0.0.0.0', '::']);
 
 function urlOf(server: FastifyInstance): string {
   const { address, port, family } = server.server.address() as AddressInfo;
@@ -1274,6 +1281,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
       });
     }
+    // The account's list of the Cardeas on this computer, kept in no install (s29-org-menu, D140).
+    const installs = openInstallsList(env, home);
     try {
       // The stored operator address and a check in progress pass the host guard (D92).
       const operatorHosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
@@ -1341,6 +1350,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               ? ((await opts.talkVoice?.listening?.(slug)) ??
                 mechanism.voiceSpeech(home, openedHome(), slug as Slug).catch(() => undefined))
               : talkGoogle?.listening(slug as Slug).catch(() => undefined),
+          // The other Cardeas of this computer and "Add an organisation" (s29-org-menu, D140).
+          installs: {
+            list: installs,
+            add: (name, ownPort) =>
+              addOrganisation(name, {
+                home,
+                ownPort,
+                list: installs,
+                ...(services.where === undefined ? {} : { where: services.where }),
+                prepare: prepareInstance,
+                answers: ownRunningService,
+              }),
+          },
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
@@ -1355,6 +1377,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       });
     } catch (error) {
       throw bindError(error);
+    }
+    // This install's entry in the account's list of Cardeas (s29-org-menu), so the menu of another one links here.
+    // Best effort, and only where 127.0.0.1 reaches the operator listener.
+    if (LISTED_HOSTS.has(config.operator.host)) {
+      try {
+        const name = (await services.listReceptionists(home))
+          .map((one) => installName(one.brand))
+          .find((one) => one !== undefined);
+        const { port } = listeners.operator.server.address() as AddressInfo;
+        if (name !== undefined) installs.remember({ name, address: localAddress(port) });
+      } catch (error) {
+        logger.warn({ err: error }, 'the list of Cardeas on this computer could not be written');
+      }
     }
     /** The calls live now, of every receptionist of the home, also one the browser made after the start. */
     const callsNow = async (): Promise<number> => {

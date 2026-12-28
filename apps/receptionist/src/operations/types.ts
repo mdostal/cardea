@@ -1137,6 +1137,8 @@ export type MeetingSyncResult =
 export interface HandJoin {
   /** Holds the setup interview of this name there, in place of a call (S16-09). */
   intake?: string;
+  /** Just take notes there, whatever the receptionist's own stance (s29-just-take-notes). */
+  notes?: boolean;
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;

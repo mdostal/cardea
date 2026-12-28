@@ -120,6 +120,11 @@ export function registerCommands(program: Command): void {
         field: 'intake',
         description: 'hold a setup interview there: ask what receptionists they want and draft them',
       },
+      {
+        flags: '--notes',
+        field: 'notes',
+        description: 'just take notes: say who it is and that it takes notes, and answer only when spoken to by name',
+      },
     ],
     ask: {
       field: 'way_in',

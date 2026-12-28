@@ -278,13 +278,15 @@ const joinInput = z.strictObject({
   way_in: wayInField,
   /** Holds the setup interview of this name there, in place of a call (S16-09). */
   intake: intakeNameField.optional(),
+  /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
+  notes: z.boolean().optional(),
 });
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
   name: 'meetings.join',
   description:
-    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation.',
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name.',
   input: joinInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -297,13 +299,18 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in, intake }) {
+  async handler(ctx, { slug, way_in, intake, notes }) {
+    // Refused here, not in the schema, so an API or MCP caller is told why (a schema refusal reads "invalid input").
+    if (notes === true && intake !== undefined) {
+      throw new RefusedOperationError('A setup interview asks questions, so it cannot also just take notes.');
+    }
     await assertMcpMayJoin(ctx, slug);
     // The field's own check found one.
     const wanted = {
       text: way_in,
       way: readHandJoin(way_in) as HandWay,
       ...(intake === undefined ? {} : { intake }),
+      ...(notes === true ? { notes } : {}),
     };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },
