@@ -20,6 +20,7 @@
     "ui:e2e:phone": "node e2e/run-phone-path.mjs",
     "ui:e2e:face": "vitest run --config e2e/vitest.config.ts e2e/live-face.e2e.ts e2e/live-face-interrupt.e2e.ts",
     "ui:e2e:demo": "node e2e/demo.spec.ts",
+    "ui:e2e:site": "node e2e/site.spec.ts",
     "videos": "node e2e/record-videos.ts"
   },
   "dependencies": {

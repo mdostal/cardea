@@ -122,6 +122,7 @@ else
 fi
 # The phone path (S12.13, S12.14) skips itself, with the reason, without a browser, python3 or openssl.
 check ui:e2e:phone required npm run ui:e2e:phone -w @cardea/operator-ui
+check ui:e2e:site required npm run ui:e2e:site -w @cardea/operator-ui
 
 container=optional
 if [[ ${CARDEA_REQUIRE_CONTAINER:-0} == 1 ]]; then container=required; fi
