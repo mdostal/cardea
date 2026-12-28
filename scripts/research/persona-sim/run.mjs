@@ -143,6 +143,22 @@ const MATCH_RULES = [
   'Say which notes report one of the known findings: the same problem, not merely the same screen. A note that reports none of them is left out.',
 ].join('\n');
 
+/** Where a person says the voice talk is (PANT-3715): a setup page, or not found. Kept in setup-pages.mjs's order. */
+export const VOICE_ANSWERS = [
+  'start',
+  'company',
+  'receptionist',
+  'talk',
+  'talk.approve',
+  'talk.made',
+  'talk.calling',
+  'connect',
+  'phone.company',
+  'phone.numbers',
+  'phone.confirm',
+  'not_found',
+];
+
 /** The schemas of every call, made with the caller's zod. */
 export function schemas(z) {
   const note = z.strictObject({ kind: z.enum(KINDS), severity: z.enum(SEVERITIES), text: z.string().max(400) });
@@ -150,6 +166,13 @@ export function schemas(z) {
   return {
     install: z.strictObject({ would_go_on: z.boolean(), notes }),
     computer: z.strictObject({ computer: z.enum(['mac', 'windows', 'linux', 'tablet']), notes }),
+    pages: z.strictObject({
+      monthly: z.string().max(80),
+      per_minute: z.string().max(160),
+      voice_page: z.enum(VOICE_ANSWERS),
+      voice_button: z.string().max(80),
+      notes,
+    }),
     step: z.strictObject({
       answers: z
         .array(z.strictObject({ question: z.number().int().min(1).max(30), value: z.string().max(300) }))
@@ -1123,7 +1146,7 @@ async function main(argv) {
   const [provider, model, keyFile, out] = ['provider', 'model', 'key-file', 'out'].map((name) => argument(argv, name));
   if (!provider || !model || !keyFile || !out) {
     throw new Error(
-      'usage: npm run build, then run.mjs --provider <id> --model <id> --key-file <file> --out <dir> [--rerun <dir> --findings f01,f02 | --journey site [--finding f04] [--allowed 1]] [--only p01,p02]',
+      'usage: npm run build, then run.mjs --provider <id> --model <id> --key-file <file> --out <dir> [--rerun <dir> --findings f01,f02 | --journey site [--finding f04] [--allowed 1] | --journey setup-pages --pages <dir>] [--only p01,p02]',
     );
   }
   const load = (path) => import(pathToFileURL(path).href);
@@ -1159,7 +1182,20 @@ async function main(argv) {
       date: new Date().toISOString().slice(0, 10),
     };
     const before = argument(argv, 'rerun');
-    if (argument(argv, 'journey') === 'site') {
+    if (argument(argv, 'journey') === 'setup-pages') {
+      // PANT-3715: the people of f14 and f114 read the setup pages a browser run saved (--pages <dir>).
+      const { pagesCheck } = await import('./setup-pages.mjs');
+      const pages = argument(argv, 'pages');
+      if (pages === undefined) throw new Error('--journey setup-pages needs --pages <dir of NN-name.txt>');
+      const first = JSON.parse(readFileSync(join(root, 'docs/research/persona-sim/first/findings.json'), 'utf8'));
+      const ids = new Set(
+        first.findings.filter((f) => f.id === 'f14' || f.id === 'f114').flatMap((f) => f.personas ?? []),
+      );
+      const { summary } = await pagesCheck({ ...common, cards: cards.filter((card) => ids.has(card.id)), pages });
+      console.log(
+        `${summary.personas} personas, ${summary.stopped} stopped, ${summary.cost_unclear} could not say the price, ${summary.voice_not_found} did not find the voice talk; ${summary.calls} calls, ${summary.tokens} tokens, ${summary.model}`,
+      );
+    } else if (argument(argv, 'journey') === 'site') {
       // PANT-3698: the personas of a finding (default f04) go from the website to the setup page.
       const { newcomerCheck, loadTexts, siteJourney } = await import('./newcomer.mjs');
       const finding = argument(argv, 'finding') ?? 'f04';

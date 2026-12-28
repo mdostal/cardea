@@ -174,7 +174,11 @@ it('walks the setup pages from the start to the last page before a number is bou
   await page.getByRole('heading', { name: '1. Your phone company' }).waitFor();
   await picture(page, 'phone-company');
   await page.getByRole('radio', { name: /Plivo/ }).check();
-  const boxes = page.locator('form.model-key input:not([type="hidden"])');
+  // Only the phone company's own form: "Your own phone" below it has a number box of its own.
+  const carrier = page.locator('form.model-key', {
+    has: page.getByRole('button', { name: 'Connect', exact: true }),
+  });
+  const boxes = carrier.locator('input:not([type="hidden"])');
   await boxes.first().waitFor();
   const count = await boxes.count();
   for (let i = 0; i < count; i += 1) await boxes.nth(i).fill(PLIVO_KEYS[i] ?? PLIVO_KEYS[0] ?? '');
