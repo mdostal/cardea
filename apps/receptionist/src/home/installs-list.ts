@@ -56,10 +56,15 @@ export interface InstallsList {
   read(): InstallEntry[];
   /** Adds `entry`, or renames the one at its address. */
   remember(entry: InstallEntry): void;
+  /**
+   * Takes the entry at `address` off the list (PANT-3702) and says whether there was one. Only the entry goes: no
+   * home, file or service of that Cardea is touched, and it adds itself again when it starts.
+   */
+  forget(address: string): boolean;
 }
 
 /** A list that holds nothing and keeps nothing: where the account has no config folder, and in tests. */
-export const NO_INSTALLS: InstallsList = { read: () => [], remember: () => {} };
+export const NO_INSTALLS: InstallsList = { read: () => [], remember: () => {}, forget: () => false };
 
 /** The folder the list lives in, or undefined when the account has none (or a test gave none). */
 export function installsFolder(env: Readonly<Record<string, string | undefined>>): string | undefined {
@@ -101,6 +106,8 @@ export function openInstallsList(env: Readonly<Record<string, string | undefined
       return [];
     }
   };
+  const write = (kept: InstallEntry[]): void =>
+    writePrivateFile(dir, INSTALLS_FILE, `${JSON.stringify({ installs: kept.slice(-MAX_INSTALLS) }, null, 2)}\n`);
   return {
     read,
     remember(next) {
@@ -112,8 +119,19 @@ export function openInstallsList(env: Readonly<Record<string, string | undefined
         if (at !== -1 && kept[at]?.name === checked.name) return;
         if (at === -1) kept.push(checked);
         else kept[at] = checked;
-        writePrivateFile(dir, INSTALLS_FILE, `${JSON.stringify({ installs: kept.slice(-MAX_INSTALLS) }, null, 2)}\n`);
+        write(kept);
       });
+    },
+    forget(address) {
+      if (!LOCAL_ADDRESS.test(address)) return false;
+      let gone = false;
+      withHomeLock(dir, INSTALLS_FILE, () => {
+        const kept = read();
+        const left = kept.filter((one) => one.address !== address);
+        gone = left.length !== kept.length;
+        if (gone) write(left);
+      });
+      return gone;
     },
   };
 }
