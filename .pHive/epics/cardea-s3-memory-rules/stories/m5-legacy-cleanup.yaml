@@ -1,0 +1,14 @@
+id: m5-legacy-cleanup
+epic: cardea-s3-memory-rules
+title: Remove copied built-in memory rows after the first release
+ticket: PANT-2517
+status: done
+depends_on:
+- m5-graph-sqlite-builtin
+proof:
+- apps/receptionist/test/adapters/memory/move-kv.test.ts
+acceptance_criteria:
+- Opening a copied home removes duplicate entries and preserves recall and search.
+- Opening an older home copies before deletion and requires the copy marker.
+- Text unique to an obsolete envelope disappears from the database and side files.
+- Other adapter records and current writes survive.
