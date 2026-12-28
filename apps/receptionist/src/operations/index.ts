@@ -62,6 +62,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
+import { CONVERSATIONS_OPERATIONS } from './ops/conversations.js';
 import { CUSTOMIZE_OPERATIONS } from './ops/customize.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { DESK_OPERATIONS } from './ops/desk.js';
@@ -280,6 +281,7 @@ export const ALL_OPERATIONS = [
   ...KNOWLEDGE_SCAN_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
+  ...CONVERSATIONS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
   ...CONTACTS_OUTBOX_OPERATIONS,
