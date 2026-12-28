@@ -25,6 +25,8 @@ Private assistant events stay in memory until call end. A crash loses the unsave
 
 A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
 
+When you open built-in memory after upgrading, Cardea removes the old copies of calls and public entries that it moved into the knowledge graph. SQLite overwrites the freed space and Cardea clears the write-ahead log. If a reader holds the log open, Cardea retries on the next open. The graph still holds the remembered information. Other adapters’ records, including the MCP write queue, stay in place. Older backups can still contain the original rows.
+
 ## Erase one person
 
 ```bash

@@ -186,7 +186,7 @@ mem0 is not shipped: it needs a native module that does not install without runn
 
 ## Existing key-value records
 
-On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Old `adapter_kv` rows are left in place for one release; the release after it deletes them.
+On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Version 0.1.0 kept the original rows. On the next open with this version, built-in memory checks the copy marker, removes the matching old rows and the old public index, and keeps links to the graph nodes for exact lookups. If you skipped 0.1.0, the copy and marker come first. Later writes take precedence over these links.
 
 ## Memory across channels
 
