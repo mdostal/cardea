@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { ContactRef, SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
+import { callerNumberOf, type PhoneEnds } from '../../../contracts/caller-number.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -99,6 +100,8 @@ export interface Call {
   numberCheck?: NumberCheck;
   /** The name the number is listed under, from the signed callback of a number with the lookup on (PANT-3641). */
   listedName?: string;
+  /** Both numbers of the call, for the operator's record only (PANT-3747); absent on a call Cardea placed. */
+  ends?: PhoneEnds;
   desk: Desk;
   owner: Desk;
   /** Who speaks this call: the receptionist's speech adapter or the channel's own voice. */
@@ -179,11 +182,11 @@ export async function callerOf(
  * Keeps a new call on `desk` that was answered busy as a missed call (PANT-3654), by its caller's contact id and
  * never the number. Not awaited by the answer; a failure is logged without anything about the call.
  */
-export function busyMissed(desk: Desk, from: string, callId: string): void {
+export function busyMissed(desk: Desk, from: string, ends: PhoneEnds, callId: string): void {
   const { wiring } = desk;
   if (wiring.missed === undefined) return;
   void callerOf(desk, from, callId)
-    .then(({ contactId }) => wiring.missed?.({ callId, contactId }))
+    .then(({ contactId }) => wiring.missed?.({ callId, contactId, ends }))
     .catch(() => wiring.log?.warn({}, 'a busy call was not kept as missed'));
 }
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
@@ -270,6 +273,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     contact,
     mode,
     numberCheck: call.numberCheck ?? 'unchecked',
+    ...(call.ends === undefined ? {} : { ends: call.ends }),
     ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
   });
   if (!socket.isOpen() || call.phase !== 'talking') return abandon(call, live);
@@ -576,9 +580,10 @@ export function plivoChannel(
     if (current) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
+    const ends: PhoneEnds = { from: callerNumberOf(from), to: settings.numberE164 };
     // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
     const missed = (on: Desk = self) => {
-      busyMissed(on, from, id);
+      busyMissed(on, from, ends, id);
       return busy;
     };
     if (full(self)) return missed();
@@ -640,6 +645,7 @@ export function plivoChannel(
       contact,
       numberCheck,
       ...(listedName === undefined ? {} : { listedName }),
+      ends,
       desk,
       speech: voice,
       greeting,
@@ -648,7 +654,10 @@ export function plivoChannel(
   };
   /** Takes one new call: from here its stream may open, with the ticket only this answer carries. */
   function hold(
-    made: Pick<Call, 'id' | 'from' | 'contact' | 'numberCheck' | 'listedName' | 'desk' | 'speech' | 'greeting'>,
+    made: Pick<
+      Call,
+      'id' | 'from' | 'contact' | 'numberCheck' | 'listedName' | 'ends' | 'desk' | 'speech' | 'greeting'
+    >,
     over: () => void = () => {},
   ): Call {
     const { id, desk } = made;

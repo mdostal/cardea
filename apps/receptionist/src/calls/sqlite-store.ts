@@ -6,6 +6,7 @@
 // never interprets them.
 
 import type { PublicClaim } from '../booking/brief.js';
+import { callerNumberOf, type StoredEnds } from '../contracts/caller-number.js';
 import {
   type CallMemoryNote,
   type CallOutcome,
@@ -28,6 +29,8 @@ import type { ReceptionistStore, ReceptionistStores } from '../store/receptionis
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { listAllItems, listItems, tickItem } from './action-items.js';
+import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
+import { callerDetails, conversationPage, countConversations, findRecord, listCallers } from './conversations.js';
 import type { CallScore } from './judge.js';
 import type { MissedKind } from './missed.js';
 import { listPeople } from './people.js';
@@ -101,6 +104,8 @@ export interface CallWrite {
   numberCheck?: NumberCheck;
   /** The name the calling number is listed under (PANT-3641): outside text; absent when none was sent. */
   listedName?: string;
+  /** The caller's number and the dialled line (PANT-3747, D157); absent off the phone. */
+  ends?: StoredEnds;
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -154,6 +159,17 @@ async function insertMessage(tx: Store, message: MessageRecord, callId: string |
   );
 }
 
+/** Columns of migration 0076: the number checked again here, so nothing but a number is ever stored in it. */
+async function writeEnds(tx: Store, callId: string, ends: StoredEnds): Promise<void> {
+  const from = callerNumberOf(ends.from);
+  await tx.run('update calls set caller_number = ?, number_withheld = ?, line_id = ? where id = ?', [
+    from,
+    Number(from === null),
+    ends.line ?? null,
+    callId,
+  ]);
+}
+
 /**
  * Writes one call in a single transaction: call, kept turns, message (linked to the call),
  * whatever `inTransaction` adds (the call's events) and a `call_recorded` audit row carrying ids
@@ -203,6 +219,7 @@ export async function recordCall(
     if (listedName !== undefined) {
       await tx.run('update calls set listed_name = ? where id = ?', [listedName, call.callId]);
     }
+    if (call.ends !== undefined) await writeEnds(tx, call.callId, call.ends);
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
       facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;
@@ -334,6 +351,7 @@ export interface MissedCallWrite {
   channelId: string;
   /** The phone company's id of an unseen call: a second write of the same one stores nothing. */
   carrierCallId?: string;
+  ends?: StoredEnds;
 }
 
 /**
@@ -364,6 +382,7 @@ export async function recordMissedCall(store: ReceptionistStore, call: MissedCal
         call.carrierCallId ?? null,
       ],
     );
+    if (call.ends !== undefined) await writeEnds(tx, call.callId, call.ends);
     await writeAudit(tx, {
       kind: 'call_recorded',
       actor: 'system',
@@ -390,7 +409,12 @@ export async function markMissed(tx: Store, callId: string, kind: MissedKind): P
  */
 export function createSqliteOutcomeSink(
   store: ReceptionistStore,
-  deps: { facts(sessionId: string): CallFacts; now(): string; inTransaction?: InCallTransaction },
+  deps: {
+    facts(sessionId: string): CallFacts;
+    now(): string;
+    inTransaction?: InCallTransaction;
+    ends?: StoredEnds;
+  },
 ): OutcomeSink {
   return {
     async record(entry) {
@@ -400,6 +424,7 @@ export function createSqliteOutcomeSink(
           callId: entry.sessionId,
           contactId: entry.contactId,
           callerAssurance: entry.callerAssurance,
+          ...(deps.ends === undefined ? {} : { ends: deps.ends }),
           outcome: entry.outcome,
           endedAt: deps.now(),
           facts: deps.facts(entry.sessionId),
@@ -427,36 +452,6 @@ interface MessageRow {
   read_at: string | null;
 }
 
-interface CallRow {
-  id: string;
-  contact_id: string;
-  started_at: string;
-  ended_at: string;
-  channel_id: string;
-  runtime_id: string;
-  model_id: string;
-  rules_hash: string;
-  outcome_json: string;
-  counters_json: string;
-  recording_state: 'on' | 'off' | 'stopped';
-  transcript_stopped_at_turn: number | null;
-  summary: string | null;
-  memory_note: string | null;
-  recording_mode: 'audio' | 'transcript_only' | null;
-  audio_recording_id: string | null;
-  more_audio_recording_ids: string | null;
-  audio_lead_ms: number | null;
-  meeting_id: string | null;
-  leave_reason: LeaveReason | null;
-  caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
-  number_check: NumberCheck | null;
-  listed_name: string | null;
-  missed: MissedKind | null;
-  message_id: string | null;
-  message_summary: string | null;
-  caller_name: string | null;
-}
-
 interface ReviewRow {
   call_id: string;
   rating: CallReviewRating;
@@ -479,19 +474,6 @@ const toStoredReview = (row: ReviewRow): StoredCallReview => ({
 
 const MESSAGE_COLUMNS =
   'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
-const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
-  c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
-  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
-  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name, c.missed,
-  (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
-  (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
-  coalesce(
-    (select m.caller_name from messages m where m.call_id = c.id and m.caller_name is not null limit 1),
-    (select b.attendee_name from booking_requests b
-      where b.contact_id = c.contact_id and b.origin = 'caller' and b.created_at between c.started_at and c.ended_at
-      order by b.created_at desc limit 1)
-  ) as caller_name from calls c`;
-
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
   id: row.id,
   callId: row.call_id,
@@ -503,37 +485,6 @@ const toStoredMessage = (row: MessageRow): StoredMessage => ({
   summary: row.summary,
   createdAt: row.created_at,
   readAt: row.read_at,
-});
-
-const toStoredCall = (row: CallRow): StoredCall => ({
-  id: row.id,
-  contactId: row.contact_id,
-  startedAt: row.started_at,
-  endedAt: row.ended_at,
-  channelId: row.channel_id,
-  runtimeId: row.runtime_id,
-  modelId: row.model_id,
-  rulesHash: row.rules_hash,
-  outcome: JSON.parse(row.outcome_json) as CallOutcome,
-  counters: JSON.parse(row.counters_json) as Record<string, number>,
-  recordingState: row.recording_state,
-  transcriptStoppedAtTurn: row.transcript_stopped_at_turn,
-  recordingMode: row.recording_mode,
-  audioRecordingId: row.audio_recording_id,
-  moreAudioRecordingIds:
-    row.more_audio_recording_ids === null ? [] : (JSON.parse(row.more_audio_recording_ids) as string[]),
-  audioLeadMs: row.audio_lead_ms ?? null,
-  summary: row.summary,
-  memory: row.memory_note,
-  messageId: row.message_id,
-  meetingId: row.meeting_id,
-  leaveReason: row.leave_reason,
-  callerAssurance: row.caller_assurance,
-  numberCheck: row.number_check ?? null,
-  listedName: row.listed_name ?? null,
-  missed: row.missed ?? null,
-  callerName: row.caller_name,
-  messageSummary: row.message_summary,
 });
 
 const toMessageRecord = (m: StoredMessage): MessageRecord => ({
@@ -596,6 +547,13 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       return rows.map(toStoredCall);
     },
     listPeople: (opts) => listPeople(store, opts),
+    conversations: {
+      page: (query) => conversationPage(store, query),
+      counts: (filter) => countConversations(store, filter),
+      callers: (filter) => listCallers(store, filter),
+      details: (contactIds) => callerDetails(store, contactIds),
+      find: (id) => findRecord(store, id),
+    },
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },

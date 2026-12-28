@@ -50,6 +50,7 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
+import type { StoredEnds } from '../contracts/caller-number.js';
 import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type {
@@ -326,6 +327,8 @@ export interface HostedCallFacts {
   turns: readonly StoredTurn[];
   /** No forward target: the agent can only take a message. */
   messageOnly?: boolean;
+  /** The caller's number as the provider says, and the line (PANT-3747): for the operator's record only. */
+  ends?: StoredEnds;
 }
 
 export interface ReceptionistRuntime {
@@ -1459,7 +1462,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           recordingMode: 'transcript_only',
           turns: call.turns,
         };
-        const stored = createSqliteOutcomeSink(store, { facts: () => kept, now: () => call.endedAt });
+        const stored = createSqliteOutcomeSink(store, {
+          facts: () => kept,
+          now: () => call.endedAt,
+          ...(call.ends === undefined ? {} : { ends: call.ends }),
+        });
         const sink: OutcomeSink = {
           async record(entry) {
             await stored.record(entry);

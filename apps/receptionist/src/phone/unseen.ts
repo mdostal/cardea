@@ -7,9 +7,10 @@
 //
 // Only a phone company whose numbers adapter has `incomingSince` is read; for the others nothing changes. A failed
 // read leaves the last check where it was, so the next start reads the same stretch again. No number is logged: the
-// caller's number becomes a contact id here, as it would on a call Cardea answered.
+// caller's number becomes a contact id here and is kept for the operator (D157), as on a call Cardea answered.
 import { phoneContact } from '../adapters/channel/phone-twilio/handlers.js';
 import { recordMissedCall } from '../calls/sqlite-store.js';
+import { callerNumberOf } from '../contracts/caller-number.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { HomePath } from '../home/resolve.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -28,7 +29,10 @@ export interface UnseenDeps {
 /** Reads the phone company's list for `line` and keeps every call Cardea never saw; returns how many were new. */
 export async function checkUnseen(
   deps: UnseenDeps,
-  line: Pick<PhoneEntry, 'number' | 'provider_id' | 'target' | 'channel' | 'connected_at' | 'missed_checked_at'>,
+  line: Pick<
+    PhoneEntry,
+    'line_id' | 'number' | 'provider_id' | 'target' | 'channel' | 'connected_at' | 'missed_checked_at'
+  >,
 ): Promise<number> {
   const now = (deps.now ?? Date.now)();
   const { incomingSince } = deps.numbers;
@@ -62,6 +66,7 @@ export async function checkUnseen(
         startedAt: call.startedAt,
         endedAt: call.endedAt,
         channelId: line.channel,
+        ends: { from: callerNumberOf(call.from), line: line.line_id },
       });
       if (added) kept.push(call.carrierCallId);
     }

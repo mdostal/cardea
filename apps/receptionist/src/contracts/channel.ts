@@ -12,6 +12,7 @@ import type {
   Turn,
   TurnHandler,
 } from '@cardea/conversation';
+import type { PhoneEnds } from './caller-number.js';
 import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
@@ -64,6 +65,11 @@ export interface ConversationHost {
      * never given to the conversation and never said to the caller.
      */
     listedName?: string;
+    /**
+     * The number that called and the one it dialled (PANT-3747, D157), from a phone channel. For the operator's
+     * record only: never given to the conversation, never in an event or a log and never said.
+     */
+    ends?: PhoneEnds;
     /**
      * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
      * the conversation, never from what anybody says.
