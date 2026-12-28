@@ -102,10 +102,16 @@ describe('newcomer check: the screens are the shipped text', () => {
     const lines = terminalLines();
     const installLines = lines.filter((line) => line.startsWith('cardea install: '));
     expect(installLines.length).toBeGreaterThan(8);
-    for (const line of installLines) expect(templates.some((template) => template.test(line)), line).toBe(true);
+    for (const line of installLines)
+      expect(
+        templates.some((template) => template.test(line)),
+        line,
+      ).toBe(true);
     const setup = read('apps/receptionist/src/operations/interactive/setup-browser.ts');
     expect(setup).toContain('Opening Cardea in your browser. If nothing opens, go to:');
-    expect(setup).toContain('Cardea runs in the background and starts again when you log in. You can close this window.');
+    expect(setup).toContain(
+      'Cardea runs in the background and starts again when you log in. You can close this window.',
+    );
     expect(setup).toContain('To stop it for good: cardea where service remove');
     expect(lines).toContain(`    ${SETUP_ADDRESS}`);
     expect(read('apps/receptionist/src/core/listen-config.ts')).toMatch(/8752/);
@@ -133,7 +139,13 @@ describe('newcomer check: the journey', () => {
       computer: 'mac',
       reached_setup: true,
       stopped_at: null,
-      screens: ['install.site', 'install.mac-blocked', 'install.mac-open-anyway', 'install.mac-app', 'install.mac-progress'],
+      screens: [
+        'install.site',
+        'install.mac-blocked',
+        'install.mac-open-anyway',
+        'install.mac-app',
+        'install.mac-progress',
+      ],
     });
     expect(shown.map((one) => one.shape)).toEqual(['computer', 'install', 'install', 'install', 'install', 'install']);
     expect(run.steps.map((step) => step.step)[0]).toBe('install.computer');

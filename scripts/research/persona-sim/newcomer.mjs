@@ -151,7 +151,7 @@ export function screensFor(computer, texts, version = CHECK_VERSION) {
           'You press Open Anyway. macOS asks again:',
           '',
           'Open "Install Cardea"?',
-          'Apple is not able to verify that it is free from malware that could harm your Mac or compromise your privacy. Don\'t open this unless you are certain it is from a trustworthy source.',
+          "Apple is not able to verify that it is free from malware that could harm your Mac or compromise your privacy. Don't open this unless you are certain it is from a trustworthy source.",
           '[Open Anyway] [Done]',
           '',
           'You press Open Anyway. Then:',
@@ -242,7 +242,10 @@ export function screensFor(computer, texts, version = CHECK_VERSION) {
   if (computer === 'linux') {
     return [
       site,
-      terminal('a terminal window (you opened Terminal from the applications menu)', 'Your browser opens a new tab: the Cardea setup page.'),
+      terminal(
+        'a terminal window (you opened Terminal from the applications menu)',
+        'Your browser opens a new tab: the Cardea setup page.',
+      ),
     ];
   }
   return [site];

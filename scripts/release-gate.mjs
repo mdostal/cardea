@@ -57,7 +57,8 @@ export function runEvidence(root, entry) {
   const where = `${BLOCKERS_FILE}: ${entry.id}`;
   if (typeof entry.run !== 'string' || !entry.run.trim()) return { problem: `${where}: run must be a file path` };
   const path = join(root, entry.run);
-  if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return { problem: `${where}: run ${entry.run} does not exist` };
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile())
+    return { problem: `${where}: run ${entry.run} does not exist` };
   let run;
   try {
     run = JSON.parse(readFileSync(path, 'utf8'));
