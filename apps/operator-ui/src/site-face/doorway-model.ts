@@ -292,7 +292,7 @@ export function doorwayModel(dark = false): ArrayBuffer {
     at += chunk.length;
   }
   const gltf = {
-    asset: { version: '2.0', generator: 'Cardea website: Doorway, the default character' },
+    asset: { version: '2.0', generator: 'Cardea website: Doorway, the default face' },
     scene: 0,
     scenes: [{ nodes: parts.map((_, i) => i) }],
     nodes: parts.map((p, i) => ({ name: p.name, mesh: i })),
