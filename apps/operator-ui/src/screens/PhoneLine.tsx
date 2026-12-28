@@ -16,6 +16,7 @@ import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { BackLink, useFromSetup } from '../setup/BackToSetup';
+import { TALK_PATH } from '../setup/first/state';
 import { BACK_TO_SETUP, SETUP_RETURN_PATH } from '../setup/paths';
 import { Numbers } from './ChooseNumber';
 import { SHARED_BEFORE } from './Knowledge';
@@ -29,6 +30,10 @@ export const CONNECT_PHONE = 'Connect';
 export const FINISH_PHONE = 'Finish connecting';
 export const FREE_LINK = 'Use a free link for now';
 export const RESTART_NOW = 'Restart Cardea now';
+/** PANT-3715: the account and its keys cost nothing here; only Buy, later, does. */
+export const SIGN_UP_BUYS_NOTHING =
+  'Making the account and typing its keys here buys nothing. You choose a number and see its price next, and only Buy spends money.';
+export const TALK_BY_VOICE = 'talk to it by voice';
 /** How often, and how long, the page asks whether Cardea is back after a restart. */
 const BACK_EVERY_MS = 2_000;
 const BACK_WITHIN_MS = 90_000;
@@ -144,6 +149,11 @@ function ChooseCompany({ slug, line, onLine }: { slug: string; line: State; onLi
     <section className="card" aria-labelledby="phone-company">
       <h2 id="phone-company">1. Your phone company</h2>
       <p>You need an account there. It bills you for the number and the calls. Cardea adds nothing.</p>
+      <p>{SIGN_UP_BUYS_NOTHING}</p>
+      <p className="small muted">
+        No account yet? Your receptionist works without a number: <Link href={TALK_PATH}>{TALK_BY_VOICE}</Link> now, and
+        come back for the number later.
+      </p>
       <fieldset disabled={busy}>
         <legend className="sr-only">Phone company</legend>
         {line.companies.map((one) => (

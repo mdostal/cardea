@@ -1,0 +1,186 @@
+{
+ "id": "p18",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8251,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a place to type my business name, Example Story Talks, but it only asks for a web address right now."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused seeing bike repair information here when I plan to use this for my speaking engagements."
+    },
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to type my company name Example Story Talks right away instead of seeing demo facts pre-filled."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I was confused by all the references to 'Cogwheel Cycle Repair' and 'Ada' since I typed in 'Example Story Talks' on the last page."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up my book character's personality and voice right here, but it says there is nothing to choose today."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why it says 'Talk to Ada' and 'Make Ada and talk' when I named my receptionist after a character from my books on the last page."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I was confused seeing bike repair shop details listed under the facts section. I realized it must be placeholder text, but it made me pause."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I looked for where to customize Ada's personality to match my book character, but I only see 'Warm and brief' listed here."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should test talking to Ada right now or just click Next to connect my Calendly."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to press anything before talking or if I should just click 'Next: connect it' once I was done chatting with her."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I had to pay right now when I saw the note about buying a phone number."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what a Plivo Auth ID, Plivo Auth Token, or Deepgram key are. I just wanted to pick a phone number."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by having to pick between Plivo and Twilio, and having to sign up for another service called Deepgram."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

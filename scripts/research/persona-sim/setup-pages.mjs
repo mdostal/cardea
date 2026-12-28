@@ -89,12 +89,26 @@ export function loadPages(dir) {
   return texts;
 }
 
+/**
+ * Said on every page after the company page: the walk-through used the demo company, and a person who
+ * typed their own would see their own (run 1 of PANT-3715 had five people refuse a bicycle shop's facts).
+ */
+export const DEMO_NOTE =
+  '(This walk-through used the demo company "Cogwheel Cycle Repair", a bicycle shop, so names and facts on this page are about it. In your own setup they are about your business, from what you typed.)';
+
 /** Each page as the person is shown it. */
 export function screensOf(texts) {
   return PAGES.map((page) => ({
     id: page.id,
     file: page.file,
-    text: [page.before, '', texts[page.id], '', page.id === 'phone.confirm' ? ASK_BUY : ASK_PAGE].join('\n'),
+    text: [
+      page.before,
+      ...(['start', 'company'].includes(page.id) ? [] : [DEMO_NOTE]),
+      '',
+      texts[page.id],
+      '',
+      page.id === 'phone.confirm' ? ASK_BUY : ASK_PAGE,
+    ].join('\n'),
   }));
 }
 

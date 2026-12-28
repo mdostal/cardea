@@ -4,7 +4,14 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
-import { CONNECT_PHONE, FINISH_PHONE, PhoneLine, RESTART_NOW } from '../../src/screens/PhoneLine';
+import {
+  CONNECT_PHONE,
+  FINISH_PHONE,
+  PhoneLine,
+  RESTART_NOW,
+  SIGN_UP_BUYS_NOTHING,
+  TALK_BY_VOICE,
+} from '../../src/screens/PhoneLine';
 import { answering } from '../support/answering';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakePhoneLine, fakeServices, renderApp, renderWithServices } from '../support/render';
@@ -41,6 +48,9 @@ it('goes from the company to a number to the restart, and buys only on Buy', asy
   });
   renderWithServices(<PhoneLine slug="studio" />, services);
   const box = await screen.findByLabelText('Auth Token');
+  // PANT-3715: the account step says it buys nothing, and a person without an account can talk by voice instead.
+  expect(screen.getByText(SIGN_UP_BUYS_NOTHING)).toBeTruthy();
+  expect(screen.getByRole('link', { name: TALK_BY_VOICE }).getAttribute('href')).toBe('/start/talk');
   await user.type(box, 'invented-wrong');
   await user.click(screen.getByRole('button', { name: CONNECT_PHONE }));
   expect(await screen.findByText('Example Phone did not accept that. Copy it again.')).toBeTruthy();
