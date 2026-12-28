@@ -114,7 +114,7 @@ export function cleanText(value, max = 400) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function cleanNotes(notes, step) {
+export function cleanNotes(notes, step) {
   return (notes ?? []).slice(0, 3).flatMap((note) => {
     const text = cleanText(note.text, 300);
     return text === '' ? [] : [{ step, kind: note.kind, severity: note.severity, text }];
@@ -149,6 +149,7 @@ export function schemas(z) {
   const notes = z.array(note).max(3);
   return {
     install: z.strictObject({ would_go_on: z.boolean(), notes }),
+    computer: z.strictObject({ computer: z.enum(['mac', 'windows', 'linux', 'tablet']), notes }),
     step: z.strictObject({
       answers: z
         .array(z.strictObject({ question: z.number().int().min(1).max(30), value: z.string().max(300) }))
@@ -386,7 +387,8 @@ export function terminalScreen(header, field, said, refused) {
 
 // --- One persona ------------------------------------------------------------------------------------
 
-class Stuck extends Error {}
+/** Thrown when a persona cannot or will not go on; the run keeps what it reached (`ended`). */
+export class Stuck extends Error {}
 
 function counter(ask, card, run) {
   return async (shape, screen) => {
@@ -736,15 +738,22 @@ export async function runPersona({ card, ask, deps }) {
   };
   const persona = counter(ask, card, run);
   try {
-    const install = await persona('install', installScreen(deps.readme));
-    run.steps.push({
-      step: 'install',
-      title: 'Install in five minutes',
-      given: [install.would_go_on ? 'went on' : 'would stop'],
-      notes: cleanNotes(install.notes, 'install'),
-    });
-    run.trail.push(`Install block: ${install.would_go_on ? 'went on' : 'would have stopped'}`);
-    const front = { browser: browserRun, terminal: terminalRun, 'answers-file': answersFileRun }[card.front_end];
+    if (deps.journey !== undefined) {
+      // PANT-3698: the way in from the website instead of the README block. A persona who stops there throws
+      // Stuck; one who reaches the setup page goes on in the browser, where the install opens it.
+      await deps.journey({ persona, run });
+    } else {
+      const install = await persona('install', installScreen(deps.readme));
+      run.steps.push({
+        step: 'install',
+        title: 'Install in five minutes',
+        given: [install.would_go_on ? 'went on' : 'would stop'],
+        notes: cleanNotes(install.notes, 'install'),
+      });
+      run.trail.push(`Install block: ${install.would_go_on ? 'went on' : 'would have stopped'}`);
+    }
+    const way = deps.journey !== undefined ? 'browser' : card.front_end;
+    const front = { browser: browserRun, terminal: terminalRun, 'answers-file': answersFileRun }[way];
     const review = await front({ persona, deps, run });
     const final = await persona('final', FINAL_SCREEN((review ?? []).slice(0, 60)));
     run.final = {
@@ -794,7 +803,7 @@ export function notesOf(runs) {
 }
 
 const AREAS = [
-  ['install', /^install$/],
+  ['install', /^install(\.|$)/],
   ['answers file', /^answers-file/],
   ['name and type', /^(identity|type)$/],
   [
