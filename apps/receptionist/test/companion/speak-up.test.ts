@@ -23,7 +23,15 @@ const LINE = 'Earlier you said you would come back to pricing; is now a good tim
 const OTHER = 'The workshop on the ninth still has two seats.';
 const SECOND = 6 * 1000;
 
-function rig(opts: { mode?: RoomLineMode; via?: RoomLineVia; lines?: number; runs?: OutsideRun[] } = {}) {
+function rig(
+  opts: {
+    mode?: RoomLineMode;
+    via?: RoomLineVia;
+    lines?: number;
+    runs?: (OutsideRun | Promise<OutsideRun>)[];
+    timers?: (clock: ReturnType<typeof meetingClock>) => ReturnType<typeof meetingClock>;
+  } = {},
+) {
   const clock = meetingClock();
   const runs = [...(opts.runs ?? [])];
   const delivered: { text: string; via: RoomLineVia }[] = [];
@@ -34,7 +42,7 @@ function rig(opts: { mode?: RoomLineMode; via?: RoomLineVia; lines?: number; run
     mode: opts.mode ?? 'ask',
     via: opts.via ?? 'voice',
     limits: { linesPerCall: opts.lines ?? 2, gapMs: 5 * 60_000, pauseMs: 2000 },
-    timers: clock,
+    timers: opts.timers?.(clock) ?? clock,
     name: 'Example Desk',
     outside: {
       async run() {
@@ -186,6 +194,49 @@ describe('S18.55 once the limit is reached, further candidates are dropped and r
     expect(
       h.events.filter((event) => event.state === 'dropped').map((event) => event.state === 'dropped' && event.reason),
     ).toEqual(['repeat', 'repeat']);
+  });
+});
+
+describe('a pause is never lost (PANT-3731)', () => {
+  it('a pause that comes while the outside step is still at work is taken up when that ends', async () => {
+    let finish: (run: OutsideRun) => void = () => {};
+    const slow = new Promise<OutsideRun>((resolve) => {
+      finish = resolve;
+    });
+    const h = rig({ mode: 'auto', runs: [slow, said(LINE, 'operator')] });
+    h.speakUp.heard({ text: 'That settles the workshop dates.' });
+    await h.elapse(2000);
+    expect(h.asked()).toBe(1);
+    h.speakUp.heard({ text: 'We can move to the next item.' });
+    await h.elapse(2000);
+    expect(h.asked()).toBe(1);
+    finish({ status: 'nothing' });
+    await h.elapse(0);
+    await h.elapse(0);
+    // Nobody spoke again, and the second pause still had its turn.
+    expect(h.asked()).toBe(2);
+    expect(h.delivered).toEqual([{ text: LINE, via: 'voice' }]);
+    await h.elapse(60 * SECOND);
+    expect(h.asked()).toBe(2);
+  });
+
+  it('a timer that fires a moment early waits for the rest of the pause', async () => {
+    let early = true;
+    const h = rig({
+      timers: (clock) => ({
+        ...clock,
+        setTimeout: (run: () => void, ms: number) => {
+          const at = early ? ms - 1 : ms;
+          early = false;
+          return clock.setTimeout(run, at);
+        },
+      }),
+    });
+    h.speakUp.heard({ text: 'We can move to the next item.' });
+    await h.elapse(1999);
+    expect(h.asked()).toBe(0);
+    await h.elapse(1);
+    expect(h.asked()).toBe(1);
   });
 });
 
