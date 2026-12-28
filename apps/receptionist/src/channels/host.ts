@@ -309,6 +309,41 @@ function reachable(values: readonly string[]): boolean {
   );
 }
 
+const EMAIL_IN = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[^\s@<>(),;:"'.!?]+/;
+/** A phone number as said: digits with the usual separators, at least seven digits in it. */
+const PHONE_IN = /\+?\d[\d\s().-]{5,}\d/g;
+/** The last line asked for their message: what to pass on. */
+const MESSAGE_QUESTION = /\b(?:message|pass (?:it|that|this) on|let (?:him|her|them) know|tell (?:him|her|them))\b/i;
+
+/**
+ * What a turn the model did not answer gave (PANT-3706), read from the caller's own words: an email address or
+ * a phone number, kept under the question that asks for it (by id, then by its wording) or as `email` / `phone`,
+ * and whether there was something to take down, a contact detail or the message they were asked for.
+ */
+export function failedTurnOf(
+  party: string,
+  history: readonly { role: string; text: string }[],
+  questions: readonly { id: string; ask?: string }[],
+): { facts: Record<string, string>; noted: boolean } {
+  const facts: Record<string, string> = {};
+  const keyFor = (kind: 'email' | 'phone'): string => {
+    const words = kind === 'email' ? /\be-?mail\b/i : /\b(?:phone|number|mobile|cell)\b/i;
+    const question =
+      questions.find(({ id }) => words.test(id.replace(/_/g, ' '))) ??
+      questions.find(({ ask }) => ask !== undefined && words.test(ask));
+    return question?.id ?? kind;
+  };
+  const email = EMAIL_IN.exec(party)?.[0];
+  if (email !== undefined) facts[keyFor('email')] = email;
+  const phone = [...party.matchAll(PHONE_IN)]
+    .map((match) => match[0].trim())
+    .find((said) => (said.match(/\d/g)?.length ?? 0) >= 7);
+  if (phone !== undefined) facts[keyFor('phone')] = phone;
+  const last = history.findLast((line) => line.role === 'assistant');
+  const message = last !== undefined && MESSAGE_QUESTION.test(last.text) && party.trim().split(/\s+/).length >= 3;
+  return { facts, noted: Object.keys(facts).length > 0 || message };
+}
+
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
 /** How long a reply waits for free times still being looked up before it goes on without them. */
@@ -320,10 +355,17 @@ const BOOKING_LOOKUP_WAIT_MS = 1_000;
  */
 export const HOST_APOLOGY = 'Sorry, that took me too long. Could you say it once more?';
 
+/**
+ * Said when the model gave no usable answer in time on a turn that gave a contact detail or a message
+ * (PANT-3706): it was kept, so the caller is not asked for it again.
+ */
+export const HOST_NOTED = 'Thank you, I have noted that. Is there anything else?';
+
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
   return Object.freeze({
     apology: HOST_APOLOGY,
+    noted: HOST_NOTED,
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
@@ -699,6 +741,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
             acceptFact: (key, value, said) =>
               isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
+            // A turn the model did not answer still keeps the contact detail the caller gave in it (PANT-3706).
+            failedTurn: (party, state) => failedTurnOf(party, state.history, effective.questions),
             // Counted when it is said: the engine passes the line through `shapeReply`.
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
             // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
