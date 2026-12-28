@@ -486,8 +486,8 @@ export async function createConversation(
   let turns = 0;
   let consecutiveFailures = 0;
   /**
-   * The last line asked the party to say it once more (the apology after a failed model call): their next
-   * turn repeating what they said is the answer to that, not a loop (PANT-3706).
+   * The model did not answer the party's last turn (the apology asked them to say it once more, or the noted
+   * line took it down): their next turn repeating it is natural, not a loop (PANT-3706).
    */
   let askedAgain = false;
   let heldQuestions = 0;
@@ -795,9 +795,8 @@ export async function createConversation(
         if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
       }
       if (consecutiveFailures >= 2) return yield* close(lines.handoff, TAKE_MESSAGE, 'model_failure');
-      if (failed?.noted && lines.noted) return yield* say(lines.noted);
       askedAgain = true;
-      return yield* say(lines.apology);
+      return yield* say(failed?.noted && lines.noted ? lines.noted : lines.apology);
     }
     consecutiveFailures = 0;
 

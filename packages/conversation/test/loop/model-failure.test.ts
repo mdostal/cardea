@@ -25,7 +25,10 @@ describe('model failure (S1.13)', () => {
   );
 
   it('a success between failures resets the count', async () => {
-    const conversation = await start({ llm: scriptedLlm([error('timeout'), say('Here I am.'), error('timeout')]) });
+    // A timeout is asked once more (PANT-3706), so each failed turn takes two calls.
+    const conversation = await start({
+      llm: scriptedLlm([error('timeout'), error('timeout'), say('Here I am.'), error('timeout')]),
+    });
     expect(replies(await turn(conversation, 'one'))).toEqual([LINES.apology]);
     expect(replies(await turn(conversation, 'two'))).toEqual(['Here I am.']);
     expect(replies(await turn(conversation, 'three'))).toEqual([LINES.apology]);
