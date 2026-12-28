@@ -1,12 +1,20 @@
 id: s34-caller-number
 epic: cardea-s34-all-conversations
 title: 'Keep the caller''s number and the dialled line with a call'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/adapters/phone/caller-number.test.ts
+- apps/receptionist/test/adapters/phone/busy-missed.test.ts
+- apps/receptionist/test/channels/shared-memory/caller-number.test.ts
+- apps/receptionist/test/data-handling/caller-number.test.ts
+- apps/receptionist/test/phone/unseen.test.ts
+- apps/receptionist/test/control/call-untrusted.test.ts
+- apps/receptionist/test/calls-store/conversations.test.ts
 complexity: high
 methodology: bdd
 depends_on: []
 description: >-
-  Nobody can ask who rang a number: a call keeps a hash of the caller and nothing of the line. D157 says what is kept and where it may be seen.
+  Nobody can ask who rang a number: a call keeps a hash of the caller and nothing of the line. D157 says what is kept and where it may be seen. Built under PANT-3747, whose ticket is on s34-conversations-list: a ticket belongs to one story file.
 acceptance_criteria:
 - 'Given a phone call, then the caller''s number, or that it was withheld, and the id of the dialled line are stored with the call, also for a busy answer and for a call Cardea never saw.'
 - 'Given a line that is moved to another receptionist, then a call made to it before is still found by that line.'

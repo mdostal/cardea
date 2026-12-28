@@ -33,7 +33,7 @@ One row per conversation, newest first. A call is one row whatever came of it. T
 | `conversations.people` | each caller once per company, and the count of withheld calls |
 | `conversations.find` | which receptionist holds an id |
 
-`conversations.list` starts with what the call record holds: calls, meetings, text conversations and tests. Mail and bookings join in s34-types.
+`conversations.list` starts with what the call record holds: calls, meetings, typed conversations (`typed`) and tests. Mail and bookings join in s34-types.
 
 Each file is read by itself through the store of its own receptionist and merged in memory: by the time a conversation ended, then receptionist, then id. The cursor is that key. No database is joined to another.
 
