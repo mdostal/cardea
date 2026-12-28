@@ -1,9 +1,11 @@
 // The website (s31-site, PANT-3697): builds one folder from site/ and the browser demo, ready to copy to the
 // gh-pages branch. The page gets the costs from the adapters' own price facts (with their dates and sources)
 // and the list of what is not proven yet from docs/live-checks.yaml; the demo goes under demo/ with its
-// content policy as a meta tag, because GitHub Pages sends no headers.
+// content policy as a meta tag, because GitHub Pages sends no headers. The face script (PANT-3713) goes under
+// face/.
 //
-//   node scripts/site-build.mjs [--out dist-site] [--demo apps/operator-ui/dist-demo] [--version 0.1.0]
+//   node scripts/site-build.mjs [--out dist-site] [--demo apps/operator-ui/dist-demo]
+//     [--face apps/operator-ui/dist-site-face] [--version 0.1.0]
 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -45,10 +47,21 @@ const decode = (text) =>
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&rarr;/g, '→')
+    .replace(/&rsquo;/g, '’')
     .replace(/&amp;/g, '&');
 
+/**
+ * The page's small "not proven live" mark (PANT-3713): a link to the list whose words are its label. It counts
+ * as those words, so an item that carries the mark says "not proven live" as plainly as one that spells it out.
+ */
+export const UNPROVEN_MARK =
+  '<a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>';
+const markRe = /<a\b[^>]*\bclass="(?:[^"]*\s)?unproven(?:\s[^"]*)?"[^>]*>[\s\S]*?<\/a>/gi;
+const withMarksRead = (html) =>
+  html.replace(markRe, (mark) => ` ${/\baria-label="([^"]*)"/i.exec(mark)?.[1] ?? ''} `);
+
 const plainText = (html) =>
-  decode(html.replace(/<[^>]+>/g, ' '))
+  decode(withMarksRead(html).replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -99,11 +112,11 @@ const sourceOf = (source) => source.replace(/,?\s*read \d{4}-\d{2}-\d{2}$/, '').
 export function costRows() {
   const rows = [];
   for (const [id, carrier] of Object.entries(CARRIER_PRICES)) {
-    // A carrier whose calls have their own live check that has not passed says so in its own cell.
-    const unproven = id !== 'twilio';
+    // A carrier whose calls have their own live check that has not passed carries the page's mark in its own cell.
     rows.push({
       provider: carrier.name,
-      what: unproven ? `Phone line (calls with ${carrier.name} are not proven live yet)` : 'Phone line',
+      what: 'Phone line',
+      unproven: id !== 'twilio',
       price: `${usd(carrier.numberMonthly)} a month for a US number, ${usd(carrier.callMinute)} a minute of call${
         carrier.speechIncluded ? ', speech included' : ''
       }`,
@@ -144,7 +157,8 @@ export function renderCosts(rows = costRows()) {
   const body = rows
     .map(
       (row) =>
-        `<tr><td>${escapeHtml(row.provider)}</td><td>${escapeHtml(row.what)}</td><td>${escapeHtml(row.price)}</td>` +
+        `<tr><td>${escapeHtml(row.provider)}</td><td>${escapeHtml(row.what)}${row.unproven ? ` ${UNPROVEN_MARK}` : ''}</td>` +
+        `<td>${escapeHtml(row.price)}</td>` +
         `<td>${escapeHtml(row.source)}, <time datetime="${row.date}">${row.date}</time></td></tr>`,
     )
     .join('\n          ');
@@ -190,10 +204,20 @@ export function withDemoPolicy(html) {
   return html.replace(/<head>/i, (head) => `${head}\n    ${meta}`);
 }
 
-/** Builds the folder: the page, its files, the logo and the demo under demo/. */
-export function buildSite({ root = defaultRoot, out, demo, version, ledger = loadLedger(root) }) {
+/** Builds the folder: the page, its files, the logo, the face script under face/ and the demo under demo/. */
+export function buildSite({
+  root = defaultRoot,
+  out,
+  demo,
+  face = join(root, 'apps/operator-ui/dist-site-face'),
+  version,
+  ledger = loadLedger(root),
+}) {
   if (!existsSync(join(demo, 'index.html'))) {
     throw new Error(`no demo build at ${demo}: run npm run build first (it builds apps/operator-ui/dist-demo)`);
+  }
+  if (!existsSync(join(face, 'face.js'))) {
+    throw new Error(`no face build at ${face}: run npm run build first (it builds apps/operator-ui/dist-site-face)`);
   }
   const site = join(root, 'site');
   rmSync(out, { recursive: true, force: true });
@@ -213,6 +237,7 @@ export function buildSite({ root = defaultRoot, out, demo, version, ledger = loa
   copyFileSync(join(root, '.pHive/brand/logo/doorway-voice.svg'), join(out, 'logo.svg'));
   copyFileSync(join(root, '.pHive/brand/logo/doorway-voice-on-dark.svg'), join(out, 'logo-on-dark.svg'));
   copyFileSync(join(root, 'apps/operator-ui/public/favicon.svg'), join(out, 'favicon.svg'));
+  cpSync(face, join(out, 'face'), { recursive: true });
   cpSync(demo, join(out, 'demo'), { recursive: true });
   const demoIndex = join(out, 'demo', 'index.html');
   writeFileSync(demoIndex, withDemoPolicy(readFileSync(demoIndex, 'utf8')));
@@ -226,8 +251,10 @@ function parseArgs(argv) {
   for (let at = 0; at < argv.length; at += 1) {
     const name = argv[at];
     const value = argv[at + 1];
-    if (!['--out', '--demo', '--version'].includes(name ?? '') || value === undefined) {
-      throw new Error(`usage: scripts/site-build [--out <folder>] [--demo <demo build>] [--version <x.y.z>]`);
+    if (!['--out', '--demo', '--face', '--version'].includes(name ?? '') || value === undefined) {
+      throw new Error(
+        `usage: scripts/site-build [--out <folder>] [--demo <demo build>] [--face <face build>] [--version <x.y.z>]`,
+      );
     }
     options[name.slice(2)] = value;
     at += 1;
@@ -240,7 +267,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const options = parseArgs(process.argv.slice(2));
     const out = resolve(options.out ?? join(defaultRoot, 'dist-site'));
     const demo = resolve(options.demo ?? join(defaultRoot, 'apps/operator-ui/dist-demo'));
-    buildSite({ root: defaultRoot, out, demo, version: options.version });
+    const face = resolve(options.face ?? join(defaultRoot, 'apps/operator-ui/dist-site-face'));
+    buildSite({ root: defaultRoot, out, demo, face, version: options.version });
     process.stdout.write(`${out}\n`);
   } catch (error) {
     process.stderr.write(`site-build: ${error instanceof Error ? error.message : String(error)}\n`);
