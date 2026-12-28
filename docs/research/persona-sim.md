@@ -342,3 +342,55 @@ Six people were puzzled by a box for a key they could not use yet. The real page
 p05, p06 and p14, the three who chose a model on their own computer, went through the setup again with PANT-3460 (72 calls, 66887 tokens). None of the eight findings was reported and no note was a blocker. All three pressed Create.
 
 p05, whose office lets no client audio leave the building, had pressed Back twelve times at the speech provider and refused to press Create. Now local speech is suggested, p05 went straight on and created the receptionist (confidence 3 before, 8 now). p05 still had trouble in one place: a model server on another computer in the office must use https, and a common local server offers only http. That rule is kept.
+
+## From the website to the setup page (PANT-3698, 28 December 2026)
+
+This is a simulation. Simulated people are kinder than real ones: they read every word, they do not get called away, and they do not give up because of a slow download. If they stop, real people will stop sooner.
+
+The 15 people behind f04 went from the website to the setup page, on gemini-3.5-flash. Each one first says which computer they use, then reads what the real site shows for it (the cards and steps from `site/index.html`), and then, if they go on, what that computer shows next: for a Mac, the six steps of an unsigned app; for Windows and Linux, the Ubuntu window, the one pasted line and the lines the real `scripts/install` prints. Nobody types anything into a real computer. `scripts/research/persona-sim/newcomer.mjs` builds the screens from the shipped files, and `apps/receptionist/test/research/newcomer-check.test.ts` fails when the screens and the files drift apart. Run it with `node scripts/research/persona-sim/run.mjs --journey site --finding f04 --allowed 1 --provider google --model gemini-3.5-flash`.
+
+The simulation shows the stricter case wherever it had to guess:
+
+- the Mac warning reads "Apple could not verify ... is free of malware" with only Done and Move to Trash, as macOS 15 shows it, and the Mac asks for the login password at Open Anyway;
+- Windows asks permission (the blue administrator prompt) to add Ubuntu and may ask for a restart; Ubuntu asks for a new user name and password the first time;
+- no browser opens by itself from the Ubuntu window, so the person copies the setup address.
+
+macOS and Windows dialogs could not be photographed on the Linux machine that ran this, so the pictures are of the website and the setup page: `newcomer-check/pictures/site-top.png`, `site-install-mac.png`, `site-install-windows-linux.png` (Windows and Linux see the same card first) and `demo-setup-page.png` (the setup page, from the demo).
+
+**Result: nobody reached the setup page. f04 stays open.** The rule was at most 1 of 15 stopped. The run is `docs/research/persona-sim/newcomer-check/journey.json`, with each person's run in `runs/` and every note in `notes.json`; the register's f04 names it, and `npm run release:gate` prints what it found.
+
+| Run | Stopped | Windows | Mac | Linux | Tablet | Calls | Tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Site as it was (`newcomer-check/before-wording/`) | 15 of 15 | 7 | 6 | 1 | 1 | 36 | 29782 |
+| Site after the wording fix (`newcomer-check/`) | 15 of 15 | 9 | 4 | 1 | 1 | 33 | 30409 |
+
+The model chooses each person's computer from the persona card, so two people (p12, p28) picked a Mac in one run and Windows in the other.
+
+Where they stopped in the second run:
+
+| Person | Computer | Stopped at | Why, in their words (shortened) |
+|---|---|---|---|
+| p01 | Windows | the website | Ubuntu from the store and commands in a terminal; also, the laptop is closed at night. |
+| p02 | Windows | the website | Does not know how to install Ubuntu or use a terminal. |
+| p04 | Windows | the website | Does not know Ubuntu, terminal or curl; expected a download button like the Mac's. |
+| p05 | Linux | the installer's lines | Node downloaded from nodejs.org without asking first; the office allows no outgoing request it did not approve. |
+| p07 | tablet | the website | A tablet is not enough. |
+| p08 | Mac | the Mac warning | Only Done or Move to Trash. |
+| p11 | Mac | the website | Being told to go past a malware warning in System Settings sounds unsafe. |
+| p12 | Windows | the website | Ubuntu and a terminal feel too technical and risky. |
+| p13 | Windows | the website | Expected a setup file. |
+| p18 | Mac | the Mac warning | Only Done or Move to Trash; does not know how to go past it. |
+| p19 | Mac | the website | Not comfortable ignoring a security warning. |
+| p20 | Windows | the website | Expected a regular download button. |
+| p23 | Windows | the website | Not sure installing Ubuntu is allowed on the work computer. |
+| p26 | Windows | the website | Expected a normal Windows download; no time to learn Ubuntu. |
+| p28 | Windows | the website | Expected an installer, not a Linux environment. |
+
+What the wording fix changed. In the first run five Mac users stopped at the warning, because the site had not said what it would look like and the dialog has no open button. The site now says what the warning reads, that you press Done and then Open Anyway in System Settings, and that the Mac asks for your login password (it had said no administrator password is asked). Two Mac users still stop at the warning and two stop earlier, at the site's description of it: knowing beforehand does not make going past a malware warning feel safe. The site also now says what Ubuntu asks, that the line is the only thing you type, that Node comes from nodejs.org and Cardea from its GitHub releases, and to copy the address if no browser opens. That did not move anyone on Windows.
+
+What would fix f04, neither of which wording can do:
+
+- **A signed and notarized Mac app.** It needs an Apple Developer Program membership, which is paid. This is the operator's decision.
+- **A Windows installer that needs no Ubuntu and no terminal.** That is its own story.
+
+p05 (Node from nodejs.org) is separate: an office that approves every outgoing request needs the download named before it happens, or a package that brings Node with it. p07 has only a tablet, which no installer fixes.
