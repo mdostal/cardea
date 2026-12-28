@@ -13,7 +13,6 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { pairedPresence } from '../assistants/presence.js';
 import type { InstalledCharacter } from '../character/library.js';
 import { isCharacterId, readLibraryCharacter } from '../character/library.js';
 import { modelForBrowser } from '../character/model-file.js';
@@ -27,6 +26,11 @@ export const CHARACTER_MODEL_ROUTE = '/api/v1/characters/:ref/model';
 
 export interface CharacterModelRouteDeps {
   home: HomePath;
+  /**
+   * The character of the assistant that answers for a receptionist, or undefined when it answers as itself. Handed
+   * in, because the listener may not reach the install's store (R0.7).
+   */
+  answering(slug: string): Promise<{ character: InstalledCharacter | null } | undefined>;
 }
 
 /** True when the caller may read the character of receptionist `slug`, or with `slug` null a library id. */
@@ -69,7 +73,7 @@ export function characterModelMount(deps: CharacterModelRouteDeps): OperatorRout
           if (!mayRead(request, slug?.ok ? slug.slug : null)) return reply.code(403).send({ error: 'forbidden' });
           let character: InstalledCharacter | null;
           try {
-            const paired = !byId && request.query.answering === '1' ? await pairedPresence(deps.home, ref) : undefined;
+            const paired = !byId && request.query.answering === '1' ? await deps.answering(ref) : undefined;
             if (paired) character = paired.character;
             else character = byId ? readLibraryCharacter(deps.home, ref) : readInstalledCharacter(deps.home, ref);
           } catch {
