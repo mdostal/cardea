@@ -6,12 +6,22 @@ and videos of the real set-up. Both are made from the current build, so they sho
 
 ## The browser demo
 
-The demo is the operator UI's real screens on a client that answers in the page: example calls and
-messages, and the setup wizard replaying replies recorded from the real wizard. It needs
-no home, no token and no key, sends nothing anywhere, and says on every screen that it is a demo
-("Demo: example data and scripted replies"). A new visitor lands on the step-by-step
-wizard and can try the receptionist they set up. The script follows one set of choices; when a
-visitor makes another, the banner says that the steps after it are the usual ones.
+The demo is the operator UI's real screens on a client that answers in the page. It needs no home,
+no token and no key, sends nothing anywhere, sets no cookie, and says on every screen that it is a
+demo ("Demo: example data and scripted replies").
+
+A visitor lands on Home for Example Studio, an invented business that is already set up, with its
+receptionist answering. Every page of the menu shows example data: calls and messages, meetings (one
+with written notes and action items), bookings (one waiting for approval), contacts, knowledge, the
+assistants Robin and Sky and their comparison, the phone number, the finished setup interview and an
+approval. Everything in it is invented: names, `example.com` addresses and `+1 555 01xx` numbers.
+Anything that would change something answers with one line, "Not in the demo: this needs Cardea
+installed.", never an error.
+
+The banner's "Try the setup" link opens the step-by-step setup wizard, which replays replies
+recorded from the real wizard, and the receptionist set up there can be tried. The script follows one
+set of choices; when a visitor makes another, the banner says that the steps after it are the usual
+ones.
 
 ```sh
 cardea demo               # serves the demo on 127.0.0.1 and prints its address
@@ -43,15 +53,20 @@ On GitHub Pages, which sends no headers, `scripts/site-build` puts the demo unde
 ### Keeping it on the real screens
 
 - The demo client (`apps/operator-ui/src/demo/`) implements the same client interface as the real
-  one, so the screens are the app's own and change with it.
+  one, so the screens are the app's own and change with it. The example data in
+  `apps/operator-ui/src/demo/examples.ts` is typed with each operation's real output, so a changed
+  operation fails the typecheck, and `apps/operator-ui/test/demo/demo-full.test.tsx` renders every
+  menu screen on it and fails on an error, a retry or "No receptionist selected".
 - The wizard replies are recorded from the real wizard operation into
   `apps/operator-ui/src/demo/wizard-script.json` by
   `apps/receptionist/test/demo/demo-script.test.ts`; the test fails when the recording is out of
   date. Record it again with `CARDEA_DEMO_WRITE=1 npx vitest run apps/receptionist/test/demo`.
 - `npm run ui:e2e:demo -w @cardea/operator-ui` builds the demo, runs `cardea demo` and, in headless
-  Chromium, sets up a receptionist through every step, tries it, and opens the example calls and
-  messages. It fails when the demo leaves its script, is not marked as a demo, requests another
-  address or breaks the content security policy. Without a browser it prints
+  Chromium, opens it on Home and walks every menu entry and tab at 390 and 1440 wide, light and
+  dark. Then it follows "Try the setup" through every step, tries the receptionist, and opens the
+  example calls and messages. It fails when a page shows an error or is empty, scrolls sideways, is
+  covered by the banner, logs a console error, sets a cookie, leaves the script, is not marked as a
+  demo, requests another address or breaks the content security policy. Without a browser it prints
   `skipped: no browser installed`, like `npm run ui:e2e`.
 
 ## Set-up videos

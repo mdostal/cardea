@@ -8,7 +8,6 @@ import type { CallOptions, CallResult, OperationsClient } from '../api/client';
 import { OperationError } from '../api/client';
 import type { StreamEvent } from '../api/events';
 import type {
-  CallSummary,
   MessageRecord,
   OperationInput,
   OperationName,
@@ -20,7 +19,9 @@ import type {
   WizardAnswers,
   WizardNext,
 } from '../api/operations';
-import type { PersonClient } from '../api/person';
+import type { PersonClient, PhoneLine } from '../api/person';
+import { ANSWERING } from '../app/connections';
+import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
 import recorded from './wizard-script.json';
 
 interface RecordedTurn {
@@ -143,44 +144,6 @@ function tryReplies(brand: string, line: string): string[] {
 
 const minutesAgo = (now: () => number, minutes: number) => new Date(now() - minutes * 60_000).toISOString();
 
-function exampleCalls(now: () => number): { calls: CallSummary[]; untrusted: Untrusted } {
-  const call = (id: string, startedMinutesAgo: number, outcome: CallSummary['outcome'], message: string | null) => ({
-    id,
-    started_at: minutesAgo(now, startedMinutesAgo),
-    ended_at: minutesAgo(now, startedMinutesAgo - 3),
-    channel_id: 'demo',
-    runtime_id: 'demo',
-    model_id: 'demo',
-    outcome,
-    message_id: message,
-    recording_state: 'off' as const,
-    recording_mode: 'transcript_only' as const,
-    path: 'phone' as const,
-    meeting_id: null,
-    leave_reason: null,
-    vouched_by: null,
-    number_check: 'verified' as const,
-    missed: null,
-  });
-  return {
-    calls: [
-      call(
-        'demo-call-1',
-        42,
-        { kind: 'message_taken', messageId: 'demo-message-1', why: 'new enquiry' },
-        'demo-message-1',
-      ),
-      call('demo-call-2', 190, { kind: 'forwarded', targetId: 'owner', mode: 'cold', reached: 'yes' }, null),
-      call('demo-call-3', 1500, { kind: 'ended', why: 'sales call declined' }, null),
-    ],
-    untrusted: {
-      'calls[0].caller_name': untrusted('Sam Example', 'party'),
-      'calls[0].about': untrusted('Wants a quote for a new website and logo; free after 3 pm on weekdays.', 'summary'),
-      'calls[2].about': untrusted('Offered advertising; it said no, politely.', 'summary'),
-    },
-  };
-}
-
 function exampleMessages(
   now: () => number,
   read: ReadonlySet<string>,
@@ -239,8 +202,9 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   const script = options.script ?? SCRIPT;
   const now = options.now ?? Date.now;
   const delayMs = options.delayMs ?? 0;
-  const receptionists: ReceptionistSummary[] = [];
-  const brands = new Map<string, string>();
+  // The demo opens on an example business already set up (PANT-3734); the setup adds the visitor's own.
+  const receptionists: ReceptionistSummary[] = [{ slug: EXAMPLE_SLUG, level: 'screening' }];
+  const brands = new Map<string, string>([[EXAMPLE_SLUG, EXAMPLE_BRAND]]);
   /** What the visitor called one here (PANT-3519). */
   const names = new Map<string, string>();
   const readMessages = new Set<string>();
@@ -290,9 +254,9 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         return { data: replayWizard(script, answers) };
       }
       case 'receptionist.add': {
-        const slug = String(input.slug || 'example-studio');
+        const slug = String(input.slug || EXAMPLE_SLUG);
         if (!receptionists.some((row) => row.slug === slug)) receptionists.push({ slug, level: 'screening' });
-        brands.set(slug, String(input.brand || 'Example Studio'));
+        brands.set(slug, String(input.brand || EXAMPLE_BRAND));
         return { data: { slug, recovered: false, next: 'cardea receptionist list' } };
       }
       case 'settings.wizard':
@@ -302,7 +266,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
           data: { receptionists: receptionists.map((one) => ({ ...one, named: names.has(one.slug) })) },
           untrusted: Object.fromEntries(
             receptionists.flatMap(({ slug }, index) => [
-              [`receptionists[${index}].brand`, untrusted(brands.get(slug) ?? 'Example Studio', 'operator')],
+              [`receptionists[${index}].brand`, untrusted(brands.get(slug) ?? EXAMPLE_BRAND, 'operator')],
               [`receptionists[${index}].name`, untrusted(names.get(slug) ?? 'Front desk', 'operator')],
             ]),
           ),
@@ -311,19 +275,12 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         if (input.name) names.set(input.slug, String(input.name));
         else names.delete(input.slug);
         return { data: { slug: input.slug, named: names.has(input.slug) } };
-      case 'approvals.list':
-      case 'approvals.ran_out':
-        return { data: { approvals: [] } };
       case 'calls.list':
         if (receptionists.length === 0) return { data: { calls: [] } };
         {
           const { calls, untrusted: words } = exampleCalls(now);
           return { data: { calls }, untrusted: words };
         }
-      case 'calls.live.list':
-        return { data: { sessions: [] } };
-      case 'meetings.list':
-        return { data: { meetings: [] } };
       case 'messages.list': {
         if (receptionists.length === 0) return { data: { messages: [] } };
         const all = exampleMessages(now, readMessages);
@@ -333,7 +290,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'try.start': {
         tries += 1;
         const sessionId = `demo-try-${tries}`;
-        const brand = brands.get(input.slug) ?? 'Example Studio';
+        const brand = brands.get(input.slug) ?? EXAMPLE_BRAND;
         tryBrand.set(sessionId, brand);
         return {
           data: {
@@ -346,7 +303,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         };
       }
       case 'try.say': {
-        const brand = tryBrand.get(input.session_id) ?? 'Example Studio';
+        const brand = tryBrand.get(input.session_id) ?? EXAMPLE_BRAND;
         const replies = tryReplies(brand, String(input.text ?? ''));
         const ended = replies.at(-1)?.endsWith('Goodbye!') ?? false;
         return {
@@ -362,25 +319,24 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
           data: {
             receptionist: input.slug,
             revision: 1,
-            adapters: [],
+            adapters: [{ capability: 'booking', adapter: 'calcom', settings: '', adapter_label: 'Cal.com' }],
             settings: [
+              { setting: ANSWERING, value: true },
               {
                 setting: 'calls.opening_line',
-                value: `Hello, ${brands.get(input.slug) ?? 'Example Studio'}, how can I help?`,
+                value: `Hello, ${brands.get(input.slug) ?? EXAMPLE_BRAND}, how can I help?`,
               },
             ],
           },
         };
       case 'talk.voice':
         return { data: { configured: false } };
-      case 'knowledge.list':
-        return { data: { count: 1 } };
       case 'knowledge.add':
         return { data: { entry: { id: 'demo-knowledge', public: true }, answering: true } };
       case 'talk.start': {
         tries += 1;
         const sessionId = `demo-talk-${tries}`;
-        const brand = brands.get(input.slug) ?? 'Example Studio';
+        const brand = brands.get(input.slug) ?? EXAMPLE_BRAND;
         tryBrand.set(sessionId, brand);
         talks.set(sessionId, { events: [], listeners: new Set() });
         emit(sessionId, 'session.started', { controls: [] });
@@ -391,7 +347,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         const sessionId = String(input.session_id);
         const text = String(input.text ?? '');
         emit(sessionId, 'turn.heard', {}, untrusted(text, 'party'));
-        const replies = tryReplies(tryBrand.get(sessionId) ?? 'Example Studio', text);
+        const replies = tryReplies(tryBrand.get(sessionId) ?? EXAMPLE_BRAND, text);
         for (const reply of replies) emit(sessionId, 'reply.spoken', {}, untrusted(reply));
         const ended = replies.at(-1)?.endsWith('Goodbye!') ?? false;
         if (ended) emit(sessionId, 'session.ended', { outcome: 'ended' });
@@ -400,8 +356,11 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'talk.end':
         emit(String(input.session_id), 'session.ended', { outcome: 'ended' });
         return { data: { session_id: input.session_id, outcome: { kind: 'ended', why: 'ended_by_operator' } } };
-      default:
-        throw new OperationError('unsupported_surface', 'Not in the demo: this needs Cardea installed.', 400);
+      default: {
+        const example = exampleAnswer(name, input, { now, brand: (slug) => brands.get(slug) ?? EXAMPLE_BRAND });
+        if (example) return example;
+        throw new OperationError('unsupported_surface', NEEDS_INSTALL, 400);
+      }
     }
   };
 
@@ -454,10 +413,23 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   return client;
 }
 
-/** The demo has no approvals and takes no key: a visitor's key must never be typed here. */
+const EXAMPLE_LINE: PhoneLine = {
+  inside: false,
+  company: 'Example phone company',
+  connected: true,
+  unfinished: false,
+  number: '+15550142',
+  ready: true,
+  restart_needed: false,
+  can_restart: false,
+  problem: null,
+  companies: [],
+};
+
+/** The demo approves nothing and takes no key: a visitor's key must never be typed here. */
 export function createDemoPerson(): PersonClient {
   const refuse = async (): Promise<never> => {
-    throw new OperationError('unsupported_surface', 'The demo takes no approvals and no keys.', 0);
+    throw new OperationError('unsupported_surface', NEEDS_INSTALL, 0);
   };
   return {
     addDevice: refuse,
@@ -489,7 +461,8 @@ export function createDemoPerson(): PersonClient {
     bookingTimes: refuse,
     connectBooking: refuse,
     operatorPhone: refuse,
-    phoneLine: refuse,
+    // The example line, read only: Phone numbers shows it; changing it needs Cardea installed.
+    phoneLine: async () => EXAMPLE_LINE,
     connectPhone: refuse,
     phoneNumbers: refuse,
     answerPhoneNumber: refuse,

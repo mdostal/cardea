@@ -41,6 +41,11 @@ stories:
   complexity: high
   depends_on:
   - s31-readme
+- id: s31-demo-starts-full
+  title: The public demo opens on a business that is already set up, not on empty pages
+  complexity: medium
+  depends_on:
+  - s31-site
 - id: s31-site-face
   title: The website, second step - a face to try, what sets it apart, the maker's other tools
   complexity: medium
