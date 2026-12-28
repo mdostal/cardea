@@ -6,13 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { PersonClient, PhoneAsk, PhoneNumbers } from '../../src/api/person';
-import {
-  LOOK_FOR_NUMBERS,
-  NOTHING_BOUGHT,
-  Numbers,
-  PICK_ANOTHER,
-  SHOW_MORE,
-} from '../../src/screens/ChooseNumber';
+import { LOOK_FOR_NUMBERS, NOTHING_BOUGHT, Numbers, PICK_ANOTHER, SHOW_MORE } from '../../src/screens/ChooseNumber';
 import { fakeOffer, fakePhoneLine, fakePhoneNumbers, fakeServices, renderWithServices } from '../support/render';
 
 const ASKED: PhoneNumbers['asked'] = {
@@ -131,7 +125,9 @@ it('says the price a month and a minute beside each number, and that nothing is 
   );
   const [first] = within(await list()).getAllByRole('listitem');
   expect(first?.textContent).toContain('0.50 USD a month');
-  expect(first?.textContent).toContain('Calls about $0.0055 a minute to Plivo, plus about $0.0156 a minute to Deepgram');
+  expect(first?.textContent).toContain(
+    'Calls about $0.0055 a minute to Plivo, plus about $0.0156 a minute to Deepgram',
+  );
   expect(document.body.textContent).toContain(NOTHING_BOUGHT);
   await user.click(screen.getByRole('button', { name: `Choose ${FIRST.written}` }));
   const confirm = await screen.findByRole('region', { name: 'Confirm the purchase' });

@@ -277,7 +277,10 @@ export function Numbers({
   return (
     <section className="card" aria-labelledby="phone-number">
       <h2 id="phone-number">2. Your number</h2>
-      <p>{line.company ? `${line.company} is connected. ` : ''}Looking is free. Each number shows its price. {NOTHING_BOUGHT}</p>
+      <p>
+        {line.company ? `${line.company} is connected. ` : ''}Looking is free. Each number shows its price.{' '}
+        {NOTHING_BOUGHT}
+      </p>
       {bought && bought.numbers.length > 0 ? (
         <StatusLine tone="ok">{`Yours now: ${bought.numbers.map((one) => one.written).join(', ')}.`}</StatusLine>
       ) : null}
