@@ -1,0 +1,64 @@
+id: s32-sign-in-task
+epic: cardea-s32-windows
+title: Cardea starts at sign-in on Windows and restarts after an update
+status: done
+ticket: PANT-3728
+complexity: medium
+methodology: bdd
+depends_on: [s32-windows-home, s32-clean-stop]
+description: >-
+  Ticket 6 of docs/research/windows-install.md, section 3 (Option A), from section 1.4. Windows has no systemd, so
+  this machine's service there is a per-user scheduled task with a logon trigger (`schtasks /Create /XML`, no
+  administrator) that runs a hidden launcher holding the home and ports, with the Startup folder as fallback when no
+  task can be made. `cardea start` restarts on a new program through the task (`schtasks /Run`, queued behind the
+  running instance) or the launcher, never `/bin/sh`. Updates on Windows come from the newer installer, so the
+  hourly systemd timer and a local `update apply` refuse there with a plain message. `where/move.ts` keeps its
+  `/bin/sh` wrapper: it runs on the Linux server.
+acceptance_criteria:
+- Given Windows (platform injected), when the service is installed, then a task for the current user is created from UTF-16 XML with a logon trigger and least privilege, its launcher holds no secret, and Cardea is started unless it already runs.
+- Given Windows and a refused `schtasks /Create`, then the launcher goes to the Startup folder and the message gives the reason; given a later task, the Startup launcher is removed.
+- Given Windows, then every program runs from the Windows system folder, never from PATH, and no path with a quote or control character reaches a launcher or the task XML.
+- Given Windows and a new program, when Cardea restarts under the task, then it runs `schtasks /Run` and exits 0; from the Startup folder it starts its launcher again; with no trusted launcher it says so and exits 75; started by hand, it runs again as before.
+- Given Windows, then `update.mode notify|auto` and a local `update apply` refuse with a message naming Cardea-Setup.exe, and nothing is written; `update.mode off` works.
+- Given Linux or macOS, then the service, restart and update behave exactly as before, and the Windows kinds refuse with a plain message.
+- Given what only a real Windows computer can prove, then it is `not_run` in docs/live-checks.yaml.
+test_plan:
+- apps/receptionist/test/settings/where-windows-sign-in.test.ts with a fake Windows host.
+- apps/receptionist/test/cli/restart.test.ts, Windows describe.
+- apps/receptionist/test/update/approval.test.ts, updates on Windows.
+- scripts/verify.
+files_to_create:
+- apps/receptionist/src/where/sign-in-task.ts
+- apps/receptionist/src/where/sign-in-paths.ts
+- apps/receptionist/test/settings/where-windows-sign-in.test.ts
+files_to_modify:
+- file: apps/receptionist/src/where/services.ts
+  change: the sign-in kinds on Windows
+- file: apps/receptionist/src/cli/restart.ts
+  change: restart through the task or the launcher on Windows
+- file: apps/receptionist/src/update/services.ts
+  change: refuse the timer and local apply on Windows
+- file: apps/receptionist/src/home/resolve.ts
+  change: find the home from the sign-in launcher on Windows
+- file: apps/receptionist/src/operations/ops/where.ts
+  change: the new kinds in the schema; the default kind per platform
+- file: docs/where-it-runs.md
+  change: starting at sign-in on Windows
+- file: docs/live-checks.yaml
+  change: the not_run Windows checks
+cross_cutting:
+- concern: documentation
+  action: The page a person reads about where Cardea runs changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company.
+risks:
+- severity: medium
+  description: Windows is retiring VBScript, which the hidden launcher uses.
+  mitigation: The launcher is one small file the installer ticket can replace; the live check proves it on a current Windows.
+- severity: low
+  description: A queued second instance starts before the first has given up its port.
+  mitigation: The task queues instances; the new one waits for the port.
+proof:
+- apps/receptionist/test/settings/where-windows-sign-in.test.ts
+- apps/receptionist/test/cli/restart.test.ts
+- apps/receptionist/test/update/approval.test.ts

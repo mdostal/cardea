@@ -62,6 +62,25 @@ When Cardea stops a program it started (the voice runtime, the tunnel, the phone
 
 On Linux and macOS `cardea stop` does nothing and says how Cardea stops there: Ctrl+C, `systemctl --user stop cardea.service`, or `launchctl bootout` as above. Neither of these has been run on a real Windows computer yet; `docs/live-checks.yaml` lists them as not run.
 
+### Windows: starts when you sign in (PANT-3728)
+
+Windows has no systemd. There `cardea where service install` (the installer runs it for you) adds a scheduled task for your own account, `Cardea`, that starts Cardea when you sign in to Windows, with no window and without administrator rights. A home other than the default one gets a task of its own, `Cardea-<folder>-<code>`. The task runs a small launcher, `%LOCALAPPDATA%\Cardea Launcher\<task>.vbs`, that holds the home, the ports and the paths to Node and Cardea, and no key or token.
+
+When Windows does not let your account create the task, Cardea says why and puts the same launcher in your Startup folder instead (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`), which also starts it at sign-in. Either way Cardea starts at once, unless it already runs.
+
+```sh
+cardea where show              # which one starts Cardea, and whether it runs
+cardea where service remove    # removes the task or the Startup launcher (stop Cardea first with cardea stop)
+```
+
+Some things differ from Linux:
+
+- Cardea starts when you sign in, not when the computer starts: `starts_at_boot` is always false on Windows.
+- The task is the only kind: `--kind systemd` and `--kind podman` are refused, and so is a service for a second organisation's home made here, for now.
+- An update on Windows is the newer `Cardea-Setup.exe`, run over the old one. Once it has replaced the program, Cardea restarts itself: it asks the task for a new start, which Windows runs as soon as the old one has ended (from the Startup folder it starts its launcher again). `cardea update apply` on this computer and `update.mode notify` or `auto`, which need the hourly systemd timer, refuse with a message that says so; `update.mode off` works. A server of `cardea where move` is Linux, so moving to it from Windows still writes the server's own `/bin/sh` wrapper there.
+
+None of this has run on a real Windows computer yet: the task, the Startup fallback and the restart after an update are `not_run` in `docs/live-checks.yaml`.
+
 ## Your own server
 
 Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:
