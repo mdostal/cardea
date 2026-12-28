@@ -36,6 +36,14 @@ interface Run {
   err: string;
 }
 
+/**
+ * An environment that inherits nothing, with an account config folder of its own: without one the binary finds the
+ * person's, and would add this test's Cardea to their company menu (PANT-3701).
+ */
+function bareEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { XDG_CONFIG_HOME: scratchDir('cardea-account-config-'), ...env };
+}
+
 /** Runs the built binary to completion; never blocks this process, which serves the fakes it calls. */
 function runCli(args: string[], env: NodeJS.ProcessEnv, inherit = true): Promise<Run> {
   return new Promise((done) => {
@@ -44,7 +52,7 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, inherit = true): Promise
       [cliEntry, ...args],
       {
         cwd: repoRoot,
-        env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : env,
+        env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : bareEnv(env),
         encoding: 'utf8',
         timeout: 60_000,
       },
@@ -61,7 +69,7 @@ function spawnStart(
 ): { child: ChildProcess; output: () => string } {
   const child = spawn(process.execPath, [cliEntry, ...args], {
     cwd: repoRoot,
-    env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : env,
+    env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : bareEnv(env),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const chunks: string[] = [];
