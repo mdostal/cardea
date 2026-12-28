@@ -326,6 +326,10 @@ Cardea can ring one phone by itself, yours, tell you how the work of your agents
 
 What the update does not hold is not guessed: the assistant says so and keeps your question for the agents. What you want passed on is kept too. **Nothing you say on a call approves anything**; approvals stay on the page. `cardea operator-call show` (`operator.call.show`) gives agents the state, the length and those questions, with everything said marked as outside text. The words are deleted after 90 days.
 
+**It is all of the character.** With callers a character is toned to the business; with you it keeps its whole manner, its own lines and its catchphrases (PANT-3707), and turns plain when you sound tired or upset. An answer is at most about 45 words.
+
+**How long a reply takes** is written to the service log for every phone reply, without words: `Plivo reply timing`, with `answerMs` (from your finished words to the start of the answer) and `soundMs` (to its first sound). Most of both is the model and the voice, not the computer: an idle machine and a busy one measured the same within a tenth of a second. A voice that made no sound after 1.5 seconds is asked a second time.
+
 **Limits, held in code.** Agents get two calls a day, between 09:00 and 20:00 in the role's time zone, and you can switch that off; there are ten calls a day in all, one at a time. The phone rings for 30 seconds, a talk lasts 20 minutes at most, and a call that was not answered or that broke is never tried again by itself.
 
 **Who speaks.** The role you choose under **Who calls you**; otherwise the first team assistant, otherwise who has the line. The call always goes through a listener, a model and a voice in turn, also when callers of that role hear a speech-to-speech voice. If one is missing the card names it. The model provider gets the update and what you say; the listener and the voice get the talk.

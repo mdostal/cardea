@@ -58,6 +58,53 @@ export interface VoiceLog {
 /** True when `tts` can speak a phone line: it gives WAV, the one format Cardea converts without a decoder. */
 export const speaksOnPhone = (tts: TtsAdapter): boolean => tts.formats.includes('wav');
 
+/** A voice that made no sound by now is asked a second time: most start in well under a second (PANT-3707). */
+export const SECOND_ASK_MS = 1500;
+
+/**
+ * The pieces of `make`, asked again once when the first has not come after `SECOND_ASK_MS`. Whichever starts first is
+ * heard and the other is stopped. It fails when every request made has failed.
+ */
+async function* soonest(
+  make: (signal: AbortSignal) => AsyncIterable<Uint8Array>,
+  signal: AbortSignal,
+): AsyncGenerator<Uint8Array> {
+  const asked: { stop: AbortController; pieces: AsyncIterator<Uint8Array> }[] = [];
+  const ask = async () => {
+    const stop = new AbortController();
+    const pieces = make(AbortSignal.any([signal, stop.signal]))[Symbol.asyncIterator]();
+    const one = { stop, pieces };
+    asked.push(one);
+    return { one, first: await pieces.next() };
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = ask();
+  try {
+    const second = new Promise<Awaited<ReturnType<typeof ask>>>((resolve, reject) => {
+      timer = setTimeout(() => ask().then(resolve, reject), SECOND_ASK_MS);
+      // A request that failed at once is for the caller's own second chance, not for this one.
+      first.catch((error) => {
+        if (asked.length === 1) reject(error);
+      });
+    });
+    const { one, first: begun } = await Promise.any([first, second]).catch((error: AggregateError) => {
+      throw error.errors[0];
+    });
+    clearTimeout(timer);
+    for (const other of asked) if (other !== one) other.stop.abort();
+    if (begun.done) return;
+    yield begun.value;
+    for (;;) {
+      const next = await one.pieces.next();
+      if (next.done) return;
+      yield next.value;
+    }
+  } finally {
+    clearTimeout(timer);
+    for (const { stop } of asked) stop.abort();
+  }
+}
+
 /**
  * Speech for one call: listens with `channel` and speaks with `tts`. The first failure that is not a
  * cancel switches the rest of the call to `channel`'s own voice and is logged by kind only.
@@ -99,7 +146,7 @@ export function adapterSpeech(tts: TtsAdapter, channel: Speech, log?: VoiceLog):
       const line = lineFromStream();
       let heard = false;
       try {
-        for await (const bytes of made({ text, timeoutMs: PART_TIMEOUT_MS, signal })) {
+        for await (const bytes of soonest((stop) => made({ text, timeoutMs: PART_TIMEOUT_MS, signal: stop }), signal)) {
           const ready = line.push(bytes);
           if (ready.length === 0) continue;
           heard = true;

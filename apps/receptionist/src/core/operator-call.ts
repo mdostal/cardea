@@ -17,6 +17,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import {
   createOperatorTalk,
+  mannerWithOperator,
   OPERATOR_CALL_LIMITS,
   OPERATOR_CALL_RUN,
   type OperatorTalk,
@@ -25,7 +26,6 @@ import { createOperatorCalls, type OperatorCallDeps, type OperatorCalls } from '
 import { lines, type PhoneEntry } from '../phone/lines.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf } from '../phone/stored.js';
 import { publicRoutePath } from '../public/route-grammar.js';
-import { characterPartLines } from '../screening/character-part.js';
 import { bookingOf } from '../settings/schema.js';
 import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
@@ -187,15 +187,15 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
       });
       try {
         const worn = await receptionist.screening();
-        const manner = worn.characterPersona?.manner;
         made = createOperatorTalk({
           ...talk,
           name: worn.assistantName ?? worn.receptionistName,
-          manner: [
-            ...(worn.characterPersona?.bio === undefined ? [] : [`Who you are: ${worn.characterPersona.bio}`]),
-            ...(worn.persona?.tone === undefined ? [] : [`Your tone: ${worn.persona.tone}`]),
-            ...characterPartLines(manner, worn.persona?.tone !== undefined),
-          ],
+          manner: mannerWithOperator({
+            bio: worn.characterPersona?.bio,
+            tone: worn.persona?.tone ?? worn.characterPersona?.tone,
+            manner: worn.characterPersona?.manner,
+            sampleLines: worn.characterPersona?.sample_lines,
+          }),
         });
         greeting = made.opening;
       } catch (error) {

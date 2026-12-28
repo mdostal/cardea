@@ -480,3 +480,7 @@ tickets:
   PANT-3703:
     kind: fix
     why: "While receptionist.list has not answered, a screen with no chosen receptionist shows a loading line instead of 'No receptionist selected'; when the list could not be read it says so and offers Try again; once it answered with none the empty state is as before. One hook and one component decide it for Home, Calendar, Meetings, Knowledge, Levels, Assistants, Interviews, Settings, call rules and the contact card (apps/operator-ui/src/app/chosen.tsx); proved by apps/operator-ui/test/app/chosen.test.tsx."
+  PANT-3707:
+    kind: fix
+    status: done
+    why: "An assistant with a voice picked by name keeps the way of speaking of the character it wears, when the same provider speaks; the call to the operator gets all of the character (its own lines, its catchphrases, a reminder beside each turn) and answers in at most 45 words; a voice that made no sound after 1.5 s is asked a second time; each phone reply logs how long its answer and its first sound took, without words. Proved by apps/receptionist/test/assistants/presence.test.ts, apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/adapters/phone-plivo/voice.test.ts and apps/receptionist/test/e2e/call-latency.test.ts."
