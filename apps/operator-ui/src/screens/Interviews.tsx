@@ -1,10 +1,12 @@
 // The setup interviews a receptionist held (S16-10): choose one, and read, change and create what it drafted
 // (InterviewReview.tsx). The talk held on the start page has its own page (PANT-3461).
+
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import type { IntakeHead } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { NoReceptionist, useChosen } from '../app/chosen';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
@@ -17,7 +19,8 @@ const messageOf = (error: unknown, fallback: string) =>
 
 export function Interviews() {
   const { client } = useServices();
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   const [interviews, setInterviews] = useState<IntakeHead[] | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function Interviews() {
     return (
       <section className="stack">
         <h1>Interviews</h1>
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        <NoReceptionist chosen={chosen} />
       </section>
     );
   }

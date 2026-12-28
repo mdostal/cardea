@@ -5,13 +5,15 @@
 // stays the list's last step. With nothing waiting, "Waiting for you" is one line, and "Get it ready" comes right after
 // it in place of "No phone number yet" (PANT-3648), so its first open step is on the first screen. What it does for you (PANT-3534) and adding the app come last, closed.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
+
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useApprovals } from '../app/approvals';
+import { NoReceptionist, useChosen } from '../app/chosen';
 import { useConnections } from '../app/connections';
 import { useNameOf } from '../app/receptionists';
 import { rowProps } from '../app/rows';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { useUnread } from '../app/unread';
 import { useWaiting } from '../app/waiting';
 import { EmptyState } from '../components/EmptyState';
@@ -347,7 +349,8 @@ function HomeOf({ slug }: { slug: string }) {
 }
 
 export function HomeScreen() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   return (
     <section aria-labelledby="screen-title" className="home-screen">
       {slug ? (
@@ -355,7 +358,7 @@ export function HomeScreen() {
       ) : (
         <>
           <h1 id="screen-title">Home</h1>
-          <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+          <NoReceptionist chosen={chosen} />
         </>
       )}
     </section>

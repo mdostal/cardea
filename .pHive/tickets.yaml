@@ -466,3 +466,6 @@ tickets:
     kind: fix
     status: done
     why: "The smoke check keeps the list of Cardeas in its own scratch folder; before, each run added a throwaway Cardea to the company menu of the person's own install. The tests that start the built binary with no inherited environment do the same (apps/receptionist/test/e2e/binary-rig.ts). Proved by scripts/smoke.mjs, which fails when its Cardea is not in that folder's list, and by apps/receptionist/test/e2e/local-voice.test.ts."
+  PANT-3703:
+    kind: fix
+    why: "While receptionist.list has not answered, a screen with no chosen receptionist shows a loading line instead of 'No receptionist selected'; when the list could not be read it says so and offers Try again; once it answered with none the empty state is as before. One hook and one component decide it for Home, Calendar, Meetings, Knowledge, Levels, Assistants, Interviews, Settings, call rules and the contact card (apps/operator-ui/src/app/chosen.tsx); proved by apps/operator-ui/test/app/chosen.test.tsx."

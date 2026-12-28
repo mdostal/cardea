@@ -1,9 +1,11 @@
 // Contact levels screen (D55, D58, D68): basic lists of people waiting at each knowledge level,
 // showing their level and why. No pipeline views, reports or funnels.
 // All outside text (person name, reason) is rendered through `UntrustedText` as text, never HTML.
+
 import { useCallback, useEffect, useState } from 'react';
 import { type ContactLevelsListOutput, type Untrusted, untrustedAt } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { NoReceptionist, useChosen } from '../app/chosen';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
@@ -16,7 +18,8 @@ interface LoadedLevels {
 
 export function Levels() {
   const { client } = useServices();
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
   const [loaded, setLoaded] = useState<LoadedLevels | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +54,7 @@ export function Levels() {
     return (
       <section className="stack">
         <h1>Levels</h1>
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        <NoReceptionist chosen={chosen} />
       </section>
     );
   }
