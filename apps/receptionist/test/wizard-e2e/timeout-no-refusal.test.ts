@@ -1,13 +1,7 @@
 // PANT-3706: a slow model answer must not turn into a refusal. Through the real host (guard, monitor, the
 // host's own lines), a model that times out on a contact detail, a question and a greeting never gives the
 // refusal line, and the contact detail given in the timed-out turn is still stored.
-import {
-  type LlmAdapter,
-  LlmError,
-  type LlmRequest,
-  type LlmResponse,
-  type TurnDecision,
-} from '@cardea/conversation';
+import { type LlmAdapter, LlmError, type LlmRequest, type LlmResponse, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { failedTurnOf, HOST_APOLOGY, HOST_NOTED, hostScriptedLines } from '../../src/channels/host.js';
 import { createScriptedHost, SCRIPTED_USAGE } from '../../src/channels/scripted.js';
@@ -30,7 +24,12 @@ function planned(plan: Step[]): LlmAdapter & { requests: LlmRequest<unknown>[] }
       requests.push(req);
       const step = plan[requests.length - 1];
       if (step === undefined || step === 'timeout') throw new LlmError('timeout', true, 'the model took too long');
-      return { value: structuredClone(step) as T, usage: { ...SCRIPTED_USAGE }, finishReason: 'stop', model: 'planned' };
+      return {
+        value: structuredClone(step) as T,
+        usage: { ...SCRIPTED_USAGE },
+        finishReason: 'stop',
+        model: 'planned',
+      };
     },
   };
 }

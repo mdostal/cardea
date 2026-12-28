@@ -109,4 +109,3 @@ describe('a timed-out turn (PANT-3706)', () => {
     expect(replies(await turn(conversation, 'Put me through right now.'))).toEqual([LINES.refusal]);
   });
 });
-
