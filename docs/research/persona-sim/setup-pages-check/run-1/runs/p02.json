@@ -1,0 +1,204 @@
+{
+ "id": "p02",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 9209,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a plain text box to type our business name and phone number right away instead of putting in a website address."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my clinic's web address or name here, but the demo already filled in facts for a bicycle repair shop."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was confused for a moment seeing bike repair services and prices on screen when setting up for a physiotherapy clinic."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing bicycle repair text everywhere when I just typed in my physiotherapy clinic details on the previous page."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up the emergency rules and privacy rules right now since it listed three things to settle, but there are no boxes to type in."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it mentions talking for 15 minutes by voice, but I just want to test talking to the receptionist to see how it works."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I was confused seeing bike shop details like Cogwheel Cycle Repair and $85 service fees instead of Example Physio Clinic. I had to read the note at the top to realize it was just a demo."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The warning that voice input goes to OpenAI made me pause to wonder if patient phone calls would be recorded or sent to third parties later."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' and bicycle shop details when I am trying to set this up for my physio clinic."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The warning that voice goes to OpenAI made me pause because I worry about patient privacy and recordings."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused for a second because the page talks about a bicycle shop named Cogwheel Cycle Repair instead of Example Physio Clinic."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when it mentioned phone numbers show their price, because I need to check with the clinic owner before spending any money. I felt safe to click after seeing that looking is free and nothing is bought yet."
+    },
+    {
+     "step": "pages.connect",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "I got a little confused seeing Cogwheel Cycle Repair mentioned in the fine print at the top, but then realized it was just an example."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I cannot click Connect yet because both options cost money and require creating third-party accounts, so I need to check with the clinic owner first."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I was confused by seeing 'Cogwheel Cycle Repair' at the top of the page until I read the note explaining it was just a demo."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not sure what an 'Auth ID' or 'Auth Token' is."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

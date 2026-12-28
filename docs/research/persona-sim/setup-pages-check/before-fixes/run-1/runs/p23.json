@@ -1,0 +1,116 @@
+{
+ "id": "p23",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 4846,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was afraid to click 'Read my website' without putting our clinic's site address in first, but there was no clear blank box to type it."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got worried seeing bike repair facts because this is for a vet clinic, but I realized it is just showing a demo company."
+    },
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a box to type Example Paws Vet and our clinic website URL right away instead of seeing bike shop demo results."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The page says Cogwheel Cycle Repair and Ada everywhere. I was worried I had messed up my clinic name from the last step."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I skipped filling out the three rules about emergencies, privacy, and what never to say. I am afraid to type the wrong policy without asking my boss first."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I am not sure if calling to talk counts as breaking something or setting up a public line. The screen says it answers nobody outside yet, which helped me feel safe to keep going."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The page displays details and facts about a bicycle repair shop instead of our veterinary clinic. I cannot approve these facts, and I am afraid to proceed because it will give callers completely wrong information."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I looked for a place to type or fix the company facts to match our vet clinic, but I only see buttons to approve, turn down, or change it without a clear text box."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

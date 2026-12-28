@@ -1,0 +1,122 @@
+{
+ "id": "p05",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 5,
+ "tokens": 5078,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused at the web address step to make sure entering my URL wouldn't send data to a remote cloud service. I decided to type our site address since it says nothing is made until I say so."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type 'Example Counsel' into a text box, but the screen automatically loaded a bicycle repair demo company instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to carefully read the note stating that nothing is made or public until I approve it, checking where the extracted data came from."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page displays sample data for 'Cogwheel Cycle Repair' instead of the legal practice details I previously entered, which made me pause to ensure my real data wasn't lost."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see strict options regarding client confidentiality under the privacy prompt section, rather than general bicycle shop example text."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when it said the page used a demo company called Cogwheel Cycle Repair. I wanted to make sure my own data wasn't overwritten."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated before clicking to talk to Ada because I wanted to confirm this test conversation stays strictly local and confidential."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I saw that voice processing goes to OpenAI. Client confidentiality is paramount, so sending audio data to an external third-party API is completely unacceptable for our practice."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I noticed the voice is set to 'Alloy, from OpenAI' by default. I am uncomfortable with any external cloud defaults when I expected everything to run locally."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.approve",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.approve"
+}

@@ -1,0 +1,198 @@
+{
+ "id": "p14",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8759,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I looked closely at all the choices to make sure none of them cost anything before deciding where to click."
+    },
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I expected to type my organization's name directly into a box on this page since the step is named Your company."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for where to type my own charity's name Example Helping Hands, but the demo bike shop information filled the page."
+    },
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to enter my own website or details first rather than seeing demo facts pre-selected."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused for a second seeing Cogwheel Cycle Repair and Ada instead of Example Helping Hands, until I re-read the notice at the top."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the page mentions Ada and Cogwheel Cycle Repair, which made me double check if my business name was saved."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to read carefully to see if starting a voice test with the bot would cost anything or place live calls."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop when I saw Alloy voice comes from OpenAI, because I need to make sure this stays free and I do not know if OpenAI costs money here."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see Example Helping Hands facts here, but the note explained it is just showing a bicycle shop demo first."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the page mentions sending voice data to OpenAI, which makes me wonder if there will be a hidden cost for voice."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see Example Helping Hands on the screen, but it shows a demo bicycle shop named Cogwheel Cycle Repair instead."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped because the text mentions Cogwheel Cycle Repair instead of Example Helping Hands. I wanted to make sure I wasn't testing the wrong business."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure getting a number wouldn't charge me right away. The text reassured me that looking is free and nothing is bought until I press Buy."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I was looking for a completely free phone option to take volunteer calls, but both Plivo and Twilio cost money every month and per minute."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I am not sure where to sign up for Plivo or Deepgram from this screen, as there are no direct links to create those accounts."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

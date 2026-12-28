@@ -1,0 +1,198 @@
+{
+ "id": "p19",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8270,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I expected a box to type my business name, Example Talent Search, right away on the company step."
+    },
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should type a website or click one of the buttons, so I just looked for where my domain goes."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own company name 'Example Talent Search' here, but the box is filled with a bike repair demo company instead."
+    },
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused seeing bike repair services and prices. I skimmed past the facts since this is just demo text for now."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I noticed the page still says Cogwheel Cycle Repair everywhere. I thought my company name from the previous step would carry over here."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I was looking for a box to type my own receptionist name, but there is only a list of default greeting options."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the difference between 'Ada' and 'Cardea' here. I just want to click the button to get the receptionist built."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I noticed the company facts list bicycle repair details for 'Cogwheel Cycle Repair' instead of my company, Example Talent Search."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected the facts to already reflect my recruitment business instead of sample bike shop data."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I skimmed the page and got confused by all the different buttons like 'Call Ada', 'Talk by typing', and 'talk it all through'. I just want to finish setup, so I am clicking the Next button."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to click 'Next: connect it' right away or keep talking to Ada to test her out."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused by seeing a list of four numbered items alongside a step 1 of 4 at the bottom. It took me a second to realize I needed to click 'Get a phone number'."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I expected to just log into my existing phone provider or type in my business tools, not sign up for separate API services like Plivo and Deepgram."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I skimmed the prices and options for Plivo versus Twilio, but getting credentials from multiple outside websites feels complicated and frustrating."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

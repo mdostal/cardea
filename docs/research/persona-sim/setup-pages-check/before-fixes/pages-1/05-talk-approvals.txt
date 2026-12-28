@@ -1,0 +1,43 @@
+Set up your receptionist
+Your company
+Your receptionist
+3
+Talk
+4
+Connect
+Talk to Ada
+
+Ada: how it sounds. Voice: Alloy, from OpenAI. Manner: "Warm and brief".
+
+Name: Ada
+Face: none
+Name in meetings: "Ada (AI assistant)"
+Manner: "Warm and brief"
+Voice: Alloy, from OpenAI
+Approve
+Turn it down
+
+What Ada may tell callers about the company:
+
+Let callers hear 5 facts from Ada
+
+"What the company does": "Cogwheel Cycle Repair is a small workshop that fixes, services and fits bicycles of every kind, from city bikes to cargo bikes and e-bikes."
+"How work starts": "Book a slot by phone or drop in before noon; work starts with a free five-minute check at the counter."
+"What the company offers": "Full service: brakes, gears, wheels and chain checked and adjusted. Puncture repair while you wait, usually within twenty minutes. E-bike battery checks and motor diagnostics."
+"Price: A full service costs": "A full service costs $85. A puncture repair costs $15 plus parts. E-bike diagnostics cost $40."
+"Opening hours": "Open weekdays 8:00 to 18:00 and Saturdays 9:00 to 14:00. Closed on Sundays"
+Approve
+Turn it down
+Call Ada
+Talk by typing
+
+By voice, what you say goes to OpenAI to be written down.
+
+Another voice
+Another assistant
+Not like that: what should Ada do instead?
+Change it
+Next: connect it
+Or talk it all through with Cardea
+About 15 minutes by voice. Cardea asks, and writes your receptionist.
+Other ways

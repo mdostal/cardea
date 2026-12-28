@@ -1,0 +1,192 @@
+{
+ "id": "p14",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8766,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I looked around the page to make sure none of these choices or reading my website would cost anything."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused for a moment because it loaded demo facts about a cycle repair shop instead of asking for my charity's website first, but I see I can edit the name."
+    },
+    {
+     "step": "pages.company",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a place to type in my charity's actual website URL right away instead of reviewing the bike shop demo details."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused seeing Cogwheel Cycle Repair and Ada everywhere instead of Example Helping Hands. I had to read the top note twice to realize it was just a demo."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the page mentions Ada and Cogwheel Cycle Repair, which made me double check if my business name Example Helping Hands was saved properly."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated on whether calling by voice would use any paid services or phone minutes, so I looked carefully for cost details before clicking."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused for a moment seeing bicycle repair details instead of my charity's information, until I re-read the notice explaining it was demo data."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I noticed OpenAI is mentioned for the voice and speech writing, so I want to make sure this trial call won't suddenly charge my account."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the page suddenly mentions a bicycle shop named Cogwheel Cycle Repair instead of Example Helping Hands. I had to read the note at the top carefully to understand it was just a demo."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when I saw that voice goes to OpenAI, because I am trying to keep everything completely free and wanted to be sure this step would not cost anything."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a moment because it suddenly mentions Cogwheel Cycle Repair instead of Example Helping Hands. I had to read the note at the top to understand it was just a demo example."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the text mentions a bicycle shop demo, which made me double-check if my actual charity details were still saved. I had to read carefully to ensure looking for a phone number wouldn't charge us unexpectedly."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I had to stop because both options cost money for a phone number and minutes. I need a completely free option to run this for our charity."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to find a free phone number service or a completely free way to connect our phone line."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

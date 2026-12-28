@@ -1,0 +1,21 @@
+Set up your receptionist
+Your company
+Your receptionist
+3
+Talk
+4
+Connect
+Talk to Ada
+Call Ada
+Talk by typing
+
+By voice, what you say goes to OpenAI to be written down.
+
+Another voice
+Another assistant
+Not like that: what should Ada do instead?
+Change it
+Next: connect it
+Or talk it all through with Cardea
+About 15 minutes by voice. Cardea asks, and writes your receptionist.
+Other ways

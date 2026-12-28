@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupChat as Answer } from '../../src/api/operations';
 import { addressOf, NO_WEBSITE, READ_ALOUD, READ_SITE, READ_WORDS, TRY_DEMO } from '../../src/setup/first/CompanyPlace';
+import { NUMBER_FIRST, TALK_AGAIN } from '../../src/setup/first/ConnectPlace';
 import { DEMO_FILE, DEMO_NAME } from '../../src/setup/first/demo';
 import { FirstFive } from '../../src/setup/first/FirstFive';
 import { EMPTY, FIRST_KEY, type FirstFact, likeliestCall, rulesLine, topicsSaid } from '../../src/setup/first/state';
@@ -435,5 +436,22 @@ describe('connect', () => {
     expect(screen.getByRole('heading', { name: 'Another role' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.getByRole('heading', { name: 'More knowledge' })).toBeTruthy();
+  });
+
+  // PANT-3715, persona finding f114: the voice talk is one press away from Connect and from its last page.
+  it('leads back to the voice talk after a talk, and from the finished page', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(FIRST_KEY, JSON.stringify({ ...EMPTY, slug: 'front-desk', opened: true, talked: true }));
+    const { location } = open('/start/connect', {});
+    expect(await screen.findByRole('heading', { name: 'A phone number' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: TALK_AGAIN }).getAttribute('href')).toBe('/start/talk');
+    expect(screen.getByText(NUMBER_FIRST)).toBeTruthy();
+    for (const _ of [1, 2, 3]) await user.click(screen.getByRole('button', { name: 'Not now' }));
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(await screen.findByText('Your receptionist is ready.')).toBeTruthy();
+    const back = screen.getAllByRole('link', { name: TALK_AGAIN });
+    expect(back.length).toBe(2);
+    await user.click(back.at(-1) as HTMLElement);
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start/talk'));
   });
 });

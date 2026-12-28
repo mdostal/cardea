@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { PersonClient, PhoneAsk, PhoneNumbers } from '../../src/api/person';
-import { LOOK_FOR_NUMBERS, Numbers, PICK_ANOTHER, SHOW_MORE } from '../../src/screens/ChooseNumber';
+import { LOOK_FOR_NUMBERS, NOTHING_BOUGHT, Numbers, PICK_ANOTHER, SHOW_MORE } from '../../src/screens/ChooseNumber';
 import { fakeOffer, fakePhoneLine, fakePhoneNumbers, fakeServices, renderWithServices } from '../support/render';
 
 const ASKED: PhoneNumbers['asked'] = {
@@ -99,6 +99,55 @@ it('says what each number costs, does and demands', async () => {
   expect(first?.textContent).toContain('Needs an address in its town');
   expect(second?.textContent).toContain('price shown by the phone company');
   expect(second?.textContent).toContain('does not say if texts do');
+});
+
+// PANT-3715, persona finding f14: the price a month and a minute stand beside every number, and the page says that
+// nothing is bought until Buy is pressed, above the list and again above Buy.
+it('says the price a month and a minute beside each number, and that nothing is bought until Buy', async () => {
+  const bought: string[] = [];
+  const { user } = shown(
+    () => ({
+      offers: [fakeOffer({ ...FIRST, price: { amount: '0.50000', currency: 'USD' } })],
+      minute: {
+        calls: '0.0055',
+        company: 'Plivo',
+        speech_included: false,
+        speech: { amount: '0.0156', by: 'Deepgram' },
+        as_of: 'December 2026',
+      },
+    }),
+    {
+      buyPhoneNumber: async (_slug, number) => {
+        bought.push(number);
+        throw new Error('nothing may be bought here');
+      },
+    },
+  );
+  const [first] = within(await list()).getAllByRole('listitem');
+  expect(first?.textContent).toContain('0.50 USD a month');
+  expect(first?.textContent).toContain(
+    'Calls about $0.0055 a minute to Plivo, plus about $0.0156 a minute to Deepgram',
+  );
+  expect(document.body.textContent).toContain(NOTHING_BOUGHT);
+  await user.click(screen.getByRole('button', { name: `Choose ${FIRST.written}` }));
+  const confirm = await screen.findByRole('region', { name: 'Confirm the purchase' });
+  expect(confirm.textContent).toContain('0.50 USD a month');
+  expect(confirm.textContent).toContain('Calls about $0.0055 a minute to Plivo');
+  expect(confirm.textContent).toContain(NOTHING_BOUGHT);
+  expect(bought).toEqual([]);
+});
+
+it('says a company with its own speech includes it, and a company Cardea has no price for costs by the minute', async () => {
+  const { user } = shown(() => ({
+    offers: [FIRST],
+    minute: { calls: '0.0785', company: 'Twilio', speech_included: true, speech: null, as_of: 'December 2026' },
+  }));
+  const [first] = within(await list()).getAllByRole('listitem');
+  expect(first?.textContent).toContain('Calls about $0.0785 a minute to Twilio, speech included.');
+  await user.click(screen.getByRole('button', { name: `Choose ${FIRST.written}` }));
+  expect((await screen.findByRole('region', { name: 'Confirm the purchase' })).textContent).toContain(
+    'speech included',
+  );
 });
 
 it('adds the next page, and offers the places nearby when there is none', async () => {

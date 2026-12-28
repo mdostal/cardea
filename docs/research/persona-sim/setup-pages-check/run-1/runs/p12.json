@@ -1,0 +1,204 @@
+{
+ "id": "p12",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 8964,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the options for voice setup and demo companies because I just want to enter my details directly."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused to see bicycle repair information listed here when I need this for my therapy practice. I had to read carefully to realize it was showing demo data from a bike shop."
+    },
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to enter my own practice name 'Example Calm Practice' right away, but the page loaded demo facts for a cycle repair shop instead."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused for a second seeing 'Cogwheel Cycle Repair' everywhere instead of my practice name, until I re-read the small note at the top."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up privacy and recording rules right away here, but it says those three important things are just listed for later."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page mentions a bicycle shop named Cogwheel Cycle Repair, which confused me because I expected to see my own practice name."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing bicycle shop details like Cogwheel Cycle Repair instead of Example Calm Practice."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when it said voice input goes to OpenAI, as I need to be sure caller privacy and non-recording settings are safe."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when I saw that my voice would go to OpenAI to be written down. I want to make sure real client calls won't be sent or recorded anywhere."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "I was confused for a second seeing 'Cogwheel Cycle Repair' until I read the note explaining it was just a demo company name."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused seeing bike shop details on the page when I expected my own therapy practice info."
+    },
+    {
+     "step": "pages.talk.calling",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "I skimmed the note explaining the demo shop and had to re-read it to understand why Cogwheel Cycle Repair was showing."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I got confused for a second when I saw 'Cogwheel Cycle Repair' at the top because I thought my earlier entries were deleted, but the note explained it was just a demo."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are. Having to get multiple technical keys from external websites feels overwhelming."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The page says Deepgram turns what callers say into text, but it is not clear if those transcripts or voice data are saved anywhere, which worries me for patient privacy."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected the page to show information about Example Calm Practice, but it mentions a bicycle shop walk-through instead."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}

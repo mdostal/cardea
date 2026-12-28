@@ -1,0 +1,54 @@
+{
+ "finding": "f14",
+ "date": "2026-12-28",
+ "simulated": true,
+ "model": "gemini-3.5-flash",
+ "runs": 2,
+ "personas": 20,
+ "stopped": 20,
+ "allowed": 0,
+ "cost_unclear": 20,
+ "verdict": "open",
+ "by_run": [
+  {
+   "date": "2026-12-28",
+   "personas": 10,
+   "stopped": 10,
+   "missing": 10,
+   "stopped_at": {
+    "p02": "phone.company",
+    "p04": "talk.approve",
+    "p05": "talk.approve",
+    "p12": "phone.company",
+    "p14": "phone.company",
+    "p18": "phone.company",
+    "p19": "phone.company",
+    "p20": "phone.company",
+    "p23": "company",
+    "p26": "phone.company"
+   },
+   "calls": 81,
+   "tokens": 80052
+  },
+  {
+   "date": "2026-12-28",
+   "personas": 10,
+   "stopped": 10,
+   "missing": 10,
+   "stopped_at": {
+    "p02": "phone.company",
+    "p04": "talk.approve",
+    "p05": "talk.approve",
+    "p12": "talk.made",
+    "p14": "phone.company",
+    "p18": "phone.company",
+    "p19": "phone.company",
+    "p20": "phone.company",
+    "p23": "phone.company",
+    "p26": "phone.company"
+   },
+   "calls": 85,
+   "tokens": 84463
+  }
+ ]
+}

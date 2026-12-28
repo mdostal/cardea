@@ -135,6 +135,15 @@ export interface PhoneOffer {
   needs: 'address' | 'address_in_country' | 'address_in_town' | 'address_abroad' | 'papers' | 'terms' | null;
 }
 
+/** A typical minute of call, in US dollars (PANT-3715). */
+export interface PhoneMinute {
+  calls: string;
+  company: string;
+  speech_included: boolean;
+  speech: { amount: string; by: string } | null;
+  as_of: string;
+}
+
 /** How to look for numbers. With nothing set, the look starts near the company. */
 export interface PhoneAsk {
   country?: string;
@@ -162,6 +171,8 @@ export interface PhoneNumbers {
   owned: string[];
   offers: PhoneOffer[];
   prices_on_request: boolean;
+  /** What a minute of call typically costs on this company, from Cardea's dated list prices; null when unknown. */
+  minute?: PhoneMinute | null;
   /** Set when the company may have more. */
   more: string | null;
   /** What was searched, in one spelling. */

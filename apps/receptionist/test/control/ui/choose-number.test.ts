@@ -2,7 +2,7 @@
 // the same search on the command line, the API and MCP, which can look and cannot buy.
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMcpServer } from '../../../src/control/mcp/server.js';
-import { PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
+import { minutePriceOf, PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
 import { operations } from '../../../src/operations/index.js';
 import { plivoShop, type ShopNumber, shelf } from '../../support/fake-plivo-shop.js';
 import { type FakeInstall, fakeInstall } from '../../support/fake-providers.js';
@@ -143,3 +143,26 @@ it('looks the same way from the command line and the API, where nothing can be b
   }
   expect(shop.bought).toEqual([]);
 }, 60_000);
+
+// PANT-3715, persona finding f14: the look answer carries what a minute of calls costs, so the page can say it
+// beside every number before anything is bought.
+it('says what a minute costs with the phone company and the speech service, and buys nothing to say it', async () => {
+  const { shop, post } = await connected(shelf('217', 'SPRINGFIELD', 2));
+  const look = await post({ look: {} });
+  expect(look.status).toBe(200);
+  expect(look.json.minute).toEqual({
+    calls: '0.0055',
+    company: 'Plivo',
+    speech_included: false,
+    speech: { amount: '0.0156', by: 'Deepgram' },
+    as_of: 'December 2026',
+  });
+  expect(shop.bought).toEqual([]);
+});
+
+it('prices a minute for each phone company it knows, and nothing for one it does not', () => {
+  expect(minutePriceOf('numbers.twilio', null)).toMatchObject({ calls: '0.0785', speech_included: true, speech: null });
+  expect(minutePriceOf('numbers.plivo', 'stt.other')).toMatchObject({ calls: '0.0055', speech: null });
+  expect(minutePriceOf('numbers.unknown', null)).toBeNull();
+  expect(minutePriceOf(null, null)).toBeNull();
+});

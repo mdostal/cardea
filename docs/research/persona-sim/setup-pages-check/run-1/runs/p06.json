@@ -1,0 +1,125 @@
+{
+ "id": "p06",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 6,
+ "tokens": 5710,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped entering a web address because I do not have a website for this local project."
+    },
+    {
+     "step": "pages.start",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I looked for a simple manual input box to type my business name directly instead of scraping a website or doing a voice call."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to type my own website URL or company name right away, but the demo data for a bike shop loaded by default."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for options to select my local Ollama models or inspect the underlying AI engine components here, but it only shows generic voice settings and prompts."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": []
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I noticed the voice says 'Alloy, from OpenAI' and audio transcription goes to OpenAI. I prefer running local models, so sending voice data out gives me pause."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see my business name 'Example Homelab Desk' instead of the demo bike shop data shown on the screen."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "It says voice input goes to OpenAI to be written down. I specifically run everything locally and do not want my audio sent to cloud services."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to test the receptionist using my local Whisper or local STT setup via Ollama instead of a third-party cloud API."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "talk.made",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at talk.made"
+}

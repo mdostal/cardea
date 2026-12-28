@@ -1,0 +1,48 @@
+Set up your receptionist
+Your company
+2
+Your receptionist
+3
+Talk
+4
+Connect
+Your receptionist
+
+One receptionist to begin with. It answers the people who call Cogwheel Cycle Repair, and helps them or takes a message.
+
+Name
+How it sounds
+What it says first
+Hello, this is Ada with Cogwheel Cycle Repair. Who am I speaking with?
+Thanks for calling Cogwheel Cycle Repair, this is Ada. How can I help?
+Hi, Ada here at Cogwheel Cycle Repair. What can I do for you?
+My own words
+How Ada would answer
+
+Caller
+Hi, how much does it cost?
+
+Ada
+
+Hello, this is Ada with Cogwheel Cycle Repair. Who am I speaking with?
+
+From your site
+From your site:
+A full service costs $85. A puncture repair costs $15 plus parts. E-bike diagnostics cost $40.
+
+Shall I take your name and number so someone gets back to you?
+
+Hear it
+Three things to settle now
+What counts as an emergency, and what should it do then?
+What is private, and how should it handle a caller who asks?
+What must it never say?
+
+These guide how it handles a call. It never reads them out.
+
+Later you can give Ada a face, a voice and a manner. Nothing to choose today.
+
+Next: talk to Ada
+Or talk it all through with Cardea
+About 15 minutes by voice. Cardea asks, and writes your receptionist.
+Other ways

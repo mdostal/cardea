@@ -1,0 +1,210 @@
+{
+ "id": "p23",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 9,
+ "tokens": 9062,
+ "steps": [
+  {
+   "step": "pages.start",
+   "title": "01-start",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.start",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was nervous about clicking anything because I do not want to break our current clinic system."
+    }
+   ]
+  },
+  {
+   "step": "pages.company",
+   "title": "02-company",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by seeing bike repair information here when I am trying to set this up for a vet clinic."
+    },
+    {
+     "step": "pages.company",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a box to type our own web address or clinic name first instead of showing demo data right away."
+    }
+   ]
+  },
+  {
+   "step": "pages.receptionist",
+   "title": "03-receptionist",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.receptionist",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing bicycle repair prices on the screen instead of our veterinary clinic details, but I read the note explaining it was just demo text."
+    },
+    {
+     "step": "pages.receptionist",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I skipped filling out the emergency rules and private information sections because I am not sure what my boss wants to allow, so I left them for later."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk",
+   "title": "04-talk-before",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the page mentions Ada and a bicycle shop called Cogwheel Cycle Repair. I was worried I did something wrong, but the note at the top explained it is just a demo example."
+    },
+    {
+     "step": "pages.talk",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated on whether to click 'Make Ada and talk' or talk to Cardea by voice. I decided to press the button to make Ada so I don't break anything or take too long."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.approve",
+   "title": "05-talk-approvals",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.approve",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I panicked for a second because I saw a bicycle shop name and bicycle repair facts instead of our vet clinic information."
+    },
+    {
+     "step": "pages.talk.approve",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I am not sure if I am allowed to decide or approve the AI model or voice settings for the boss, so I hesitated on pressing Approve."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.made",
+   "title": "06-talk-made",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.made",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing 'Cogwheel Cycle Repair' since I am setting this up for Example Paws Vet. I had to read the note closely to make sure I did not mess up earlier steps."
+    },
+    {
+     "step": "pages.talk.made",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the options to change the voice or assistant name because my boss didn't give me instructions to change those."
+    }
+   ]
+  },
+  {
+   "step": "pages.talk.calling",
+   "title": "07-talk-calling",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.talk.calling",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was confused for a second seeing the bike shop name again, but the small note at the top reminded me why it was showing that."
+    }
+   ]
+  },
+  {
+   "step": "pages.connect",
+   "title": "08-connect",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when I saw the demo company name Cogwheel Cycle Repair mentioned at the top. I got worried for a moment that I was configuring the wrong business account instead of our clinic."
+    },
+    {
+     "step": "pages.connect",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I read carefully to make sure looking for a phone number was free. I am relieved it says nothing is bought until I press Buy, so I won't accidentally charge the clinic."
+    }
+   ]
+  },
+  {
+   "step": "pages.phone.company",
+   "title": "09-phone-company",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "pages.phone.company",
+     "kind": "skipped",
+     "severity": "blocker",
+     "text": "I am not sure if I am allowed to sign up for phone accounts or pick between Plivo and Twilio on my own. I need to ask my boss before entering any billing credentials."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an Auth ID, Auth Token, or Deepgram key are or where to find them."
+    },
+    {
+     "step": "pages.phone.company",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page mentions Cogwheel Cycle Repair, which made me confused about whether I was editing our clinic's setup or a demo."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "pages": {
+  "stopped_at": "phone.company",
+  "seen": [
+   "start",
+   "company",
+   "receptionist",
+   "talk",
+   "talk.approve",
+   "talk.made",
+   "talk.calling",
+   "connect",
+   "phone.company"
+  ],
+  "answer": null
+ },
+ "ended": "stopped at phone.company"
+}
