@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { resolveHome } from '../../src/home/resolve.js';
+import { defaultHome, resolveHome } from '../../src/home/resolve.js';
 import { systemdUnit } from '../../src/where/service.js';
 import { testHomeRoot } from '../support/test-home.js';
 
@@ -36,6 +36,57 @@ describe('resolveHome', () => {
     expect(resolveHome({ env: { HOME: home, XDG_DATA_HOME: 'relative/data' } })).toBe(
       join(home, '.local', 'share', 'cardea'),
     );
+  });
+
+  describe('on Windows (platform injected)', () => {
+    const platform = 'win32' as const;
+
+    it('is Cardea under %LOCALAPPDATA%', () => {
+      const env = { LOCALAPPDATA: 'C:\\Users\\pat\\AppData\\Local', USERPROFILE: 'C:\\Users\\other' };
+      expect(defaultHome({ env, platform, path: win32 })).toBe('C:\\Users\\pat\\AppData\\Local\\Cardea');
+    });
+
+    it('falls back to AppData\\Local under %USERPROFILE% when %LOCALAPPDATA% is missing or relative', () => {
+      const profile = 'C:\\Users\\pat';
+      const want = 'C:\\Users\\pat\\AppData\\Local\\Cardea';
+      expect(defaultHome({ env: { USERPROFILE: profile }, platform, path: win32 })).toBe(want);
+      expect(defaultHome({ env: { LOCALAPPDATA: 'AppData', USERPROFILE: profile }, platform, path: win32 })).toBe(want);
+    });
+
+    it('ignores the XDG directories and HOME', () => {
+      const env = { LOCALAPPDATA: 'D:\\Local', XDG_DATA_HOME: '/data', HOME: '/u/pat' };
+      expect(defaultHome({ env, platform, path: win32 })).toBe('D:\\Local\\Cardea');
+    });
+
+    it('resolves to it, and never reads a systemd unit', () => {
+      const local = scratch();
+      const user = scratch();
+      const dir = join(user, '.config', 'systemd', 'user');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, 'cardea.service'),
+        systemdUnit({ home: scratch(), node: '/opt/node', cli: '/opt/main.js' }),
+      );
+      expect(resolveHome({ env: { LOCALAPPDATA: local, HOME: user }, platform })).toBe(join(local, 'Cardea'));
+    });
+
+    it('still lets --home and CARDEA_HOME win, and refuses the default under CARDEA_TEST', () => {
+      const local = scratch();
+      const other = scratch();
+      expect(resolveHome({ flag: other, env: { LOCALAPPDATA: local }, platform })).toBe(other);
+      expect(resolveHome({ env: { LOCALAPPDATA: local, CARDEA_HOME: other }, platform })).toBe(other);
+      expect(() => resolveHome({ env: { LOCALAPPDATA: local, CARDEA_TEST: '1' }, platform })).toThrow(/CARDEA_TEST=1/);
+    });
+  });
+
+  it('is unchanged on Linux and macOS: %LOCALAPPDATA% is ignored', () => {
+    const xdg = scratch();
+    for (const platform of ['linux', 'darwin'] as const) {
+      expect(resolveHome({ env: { XDG_DATA_HOME: xdg, LOCALAPPDATA: scratch() }, platform })).toBe(join(xdg, 'cardea'));
+      expect(defaultHome({ env: { HOME: '/u/pat', LOCALAPPDATA: 'C:\\L' }, platform })).toBe(
+        join('/u/pat', '.local', 'share', 'cardea'),
+      );
+    }
   });
 
   describe('with the user service of `cardea where service install`', () => {

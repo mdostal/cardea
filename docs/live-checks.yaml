@@ -1004,6 +1004,19 @@ checks:
     evidence: null
     claims:
       - runs on Windows
+  - id: windows-home
+    tickets: [PANT-3723]
+    where: README.md (Instance home); docs/first-receptionist.md; apps/receptionist/test/home/resolve.test.ts (injected platform only)
+    title: The default Cardea home on a real Windows computer
+    criterion: >-
+      On a real Windows 11 x64 computer, as a standard user with no CARDEA_HOME and no --home, Cardea creates and
+      uses its home at %LOCALAPPDATA%\Cardea (%USERPROFILE%\AppData\Local\Cardea), a second command typed later
+      finds the same home, and another standard user on the same computer cannot open that folder.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Windows home folder
   - id: windows-helper-binaries
     tickets: [PANT-3725]
     where: docs/deploy.md (On Windows); apps/receptionist/test/tunnel/binary-windows.test.ts (injected platform only)
