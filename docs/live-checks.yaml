@@ -990,6 +990,20 @@ checks:
     evidence: null
     claims:
       - cardea stop
+  - id: windows-bundle-runs
+    tickets: [PANT-3726]
+    where: docs/updates.md (The Windows bundle); test/scripts/windows-bundle.test.ts (Linux, stand-in npm and Node only)
+    title: The Windows bundle runs on a real Windows 11 x64 computer
+    criterion: >-
+      On a Windows 11 x64 computer with no Node and no administrator rights, `cardea-<version>-win-x64.zip` unpacked
+      into the person's own folder runs: `Cardea\cardea.cmd --version` prints the version with the Node inside the
+      bundle, and that `node.exe`, started in `Cardea\app`, loads `onnxruntime-node`, `@livekit/rtc-node` and `sharp`
+      without an error. The bundle is built and checked on Linux; nothing there starts node.exe or loads a module.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - runs on Windows
   - id: windows-home
     tickets: [PANT-3723]
     where: README.md (Instance home); docs/first-receptionist.md; apps/receptionist/test/home/resolve.test.ts (injected platform only)
