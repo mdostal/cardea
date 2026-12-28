@@ -321,7 +321,9 @@ export function checkReleaseNotes(root, ledger = loadLedger(root), patterns = RE
   const problems = [];
   for (const file of releaseNotesFiles(root, patterns)) {
     problems.push(
-      ...checkClaims(file, readFileSync(join(root, file), 'utf8'), ledger).map((problem) => `release notes: ${problem}`),
+      ...checkClaims(file, readFileSync(join(root, file), 'utf8'), ledger).map(
+        (problem) => `release notes: ${problem}`,
+      ),
     );
   }
   return problems;
@@ -342,7 +344,9 @@ export function checkClaims(file, text, ledger) {
     for (const check of open) {
       const claim = check.claims.find((phrase) => isText(phrase) && mentions(words, phrase));
       if (claim !== undefined) {
-        problems.push(`${file}:${item.line}: "${claim}" relies on live check ${check.id} (${check.status}); mark it "${NOT_PROVEN}"`);
+        problems.push(
+          `${file}:${item.line}: "${claim}" relies on live check ${check.id} (${check.status}); mark it "${NOT_PROVEN}"`,
+        );
       }
     }
   }

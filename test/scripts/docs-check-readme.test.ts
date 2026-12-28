@@ -126,7 +126,9 @@ describe('docs-check on the README', () => {
   it('fails on an unmarked claim in the first screen and passes once it is marked', () => {
     const dir = copyRepo();
     const claim = 'Cardea answers phone calls and forwards them.';
-    edit(dir, 'README.md', (text) => text.replace('\n## Try it in your browser\n', `\n${claim}\n\n## Try it in your browser\n`));
+    edit(dir, 'README.md', (text) =>
+      text.replace('\n## Try it in your browser\n', `\n${claim}\n\n## Try it in your browser\n`),
+    );
     const problems = checkReadmeClaims(dir);
     expect(problems.join('\n')).toContain('first-receptionist-acceptance');
     expect(problems.join('\n')).toContain('README.md:');
@@ -137,7 +139,11 @@ describe('docs-check on the README', () => {
 
   it('fails on a link to a missing file or a missing heading', () => {
     const dir = copyRepo();
-    edit(dir, 'README.md', (text) => `${text}\nSee [gone](docs/gone.md) and [nowhere](docs/demo.md#no-such-heading).\n`);
+    edit(
+      dir,
+      'README.md',
+      (text) => `${text}\nSee [gone](docs/gone.md) and [nowhere](docs/demo.md#no-such-heading).\n`,
+    );
     const problems = checkLinks(dir);
     expect(problems.join('\n')).toContain('README.md: broken link "docs/gone.md"');
     expect(problems.join('\n')).toContain('README.md: broken link "docs/demo.md#no-such-heading"');
