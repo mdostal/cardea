@@ -8,8 +8,13 @@
 //   organisation. Any other caller gets `{ shown: false }`, the same answer as an empty list would give a stranger: a
 //   device elsewhere, or a person given some receptionists only, never learns another install exists;
 // - a new organisation starts empty: nothing of this install is copied (where/new-home.ts). One is made at a time.
+// - `{ check: true }` asks, after the list is shown, which separate Cardeas answer (PANT-3702); the probe goes only to
+//   the listed loopback addresses, follows no redirect and carries no token or cookie (home/install-probe.ts);
+// - `{ forget: <address> }` takes one listed Cardea that does not answer off the list, and nothing else: no home, file
+//   or service of it is touched, and it adds itself again when it starts. One that answers, or this one, is refused.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { answers } from '../../home/install-probe.js';
 import { type InstallEntry, type InstallsList, installName, localAddress } from '../../home/installs-list.js';
 import type { NewHome } from '../../where/new-home.js';
 import { apiError } from '../api/errors.js';
@@ -18,7 +23,12 @@ import { signedInPerson } from './person-route.js';
 
 export const INSTALLS_ROUTE = '/api/v1/ui/installs';
 
-const body = z.union([z.strictObject({}), z.strictObject({ add: z.string().max(200) })]);
+const body = z.union([
+  z.strictObject({}),
+  z.strictObject({ add: z.string().max(200) }),
+  z.strictObject({ check: z.literal(true) }),
+  z.strictObject({ forget: z.string().max(200) }),
+]);
 
 export interface InstallsRouteDeps {
   policy: OriginPolicy;
@@ -29,6 +39,8 @@ export interface InstallsRouteDeps {
   list: InstallsList;
   /** Makes a new organisation on the port this listener answers on; left out where this process cannot. */
   add?(name: string, ownPort: number): Promise<NewHome>;
+  /** Whether a listed local address answers within a second; a test seam, `answers` by default. */
+  probe?(address: string): Promise<boolean>;
 }
 
 /** This install as the list keeps it: its first business name, else the name it was listed under. */
@@ -56,6 +68,30 @@ export function registerInstallsRoute(app: FastifyInstance, deps: InstallsRouteD
     const port = request.socket.localPort;
     if (port === undefined) return reply.send({ shown: false });
     const address = localAddress(port);
+    const probe = deps.probe ?? answers;
+    if ('check' in parsed.data) {
+      const others = deps.list.read().filter((one) => one.address !== address);
+      const running = await Promise.all(others.map((one) => probe(one.address).catch(() => false)));
+      return reply.send({
+        shown: true,
+        running: Object.fromEntries(others.map((one, at) => [one.address, running[at] === true])),
+      });
+    }
+    if ('forget' in parsed.data) {
+      const gone = parsed.data.forget;
+      const listed = deps.list.read().find((one) => one.address === gone);
+      if (listed === undefined || gone === address)
+        return apiError(reply, 'gone', 'That Cardea is no longer on the list.');
+      if (await probe(gone).catch(() => false))
+        return apiError(reply, 'invalid_input', `${listed.name} is running now, so it stays on the list.`);
+      try {
+        deps.list.forget(gone);
+      } catch (error) {
+        request.log.warn({ err: error }, 'the list of Cardeas on this computer could not be written');
+        return apiError(reply, 'internal_error', 'The list could not be changed. Try again.');
+      }
+      return reply.send({ shown: true, others: deps.list.read().filter((one) => one.address !== address) });
+    }
     if ('add' in parsed.data) {
       const name = installName(parsed.data.add);
       if (name === undefined) return apiError(reply, 'invalid_input', 'Give the organisation a name.');

@@ -20,7 +20,7 @@ export const MAX_INSTALLS = 50;
 export const INSTALL_NAME_MAX = 60;
 
 /** A local address: loopback only, a port, and nothing after the slash. */
-const LOCAL_ADDRESS = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/$/;
+export const LOCAL_ADDRESS = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/$/;
 
 const entry = z.strictObject({
   name: z
