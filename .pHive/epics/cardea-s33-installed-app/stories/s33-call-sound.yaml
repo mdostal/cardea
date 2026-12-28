@@ -1,7 +1,8 @@
 id: s33-call-sound
 epic: cardea-s33-installed-app
-title: "A Plivo call's sound is kept on this computer and plays on its page"
+title: "A Plivo call is recorded with both sides apart and plays on its page"
 status: pending
+ticket: PANT-3736
 complexity: high
 methodology: tdd
 depends_on: ["s33-put-through-page"]
@@ -27,6 +28,11 @@ acceptance_criteria:
 - "Given a greeting spoken by the carrier's <Speak> and one spoken by Cardea, then the announcement is heard before each; busy-missed.test.ts:54 is rewritten to the new behaviour (G4)."
 - "Given the caller speaking before the first handled turn, then their first words are in the file: recording starts when the announcement ends, not at turns===1 (G5)."
 - "Given the caller asking to stop recording, then the file closes at once; given a failed put-through that returns to message-only, then the second stream continues the same file after a marked gap; the Plivo wording is recorded by Cardea on this computer (G6)."
+- "Given step one, then Plivo's documentation and one fake call settle whether a recording started over the API keeps the two sides on two channels, and what it costs; the answer is written in the story before any code (design 11.1)."
+- "Given Plivo keeps the sides apart, then Plivo records from the end of the announcement, stops on the caller's stop request, and the file is fetched after the call into the recordings directory; the carrier copy is deleted or kept by the D130 setting (PANT-3736)."
+- "Given Plivo keeps only a mixed file, then Cardea's stream recorder records the carrier-speech path, unless the operator answered Q7 otherwise (design 11.1)."
+- "Given the settings page, then it says what callers hear first and what the phone company charges as the carrier states it, or links to its price page (PANT-3736)."
+- "Given the real line, then one live call checks announcement, both sides apart, a caller's stop, playback and deletion, written in docs/live-checks.yaml (PANT-3736)."
 test_plan:
 - "Unit: the stereo writer, .part rename, recovery on start."
 - "Unit: two-leg timing with the played mark and a fake clock, barge-in, gaps."

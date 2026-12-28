@@ -100,7 +100,7 @@ The result is written to `docs/live-checks.yaml`, as other live checks are.
 
 ## 4. Decisions to record (proposed; D142–D151 are taken or proposed elsewhere, so these may need renumbering)
 - **D152 — Where callers are put through to is approval-required.** (1) Changing forward targets is a D41 operation. A signed-in person's press on the page counts (D110). API, MCP and the setup chat create a pending approval. (2) The operator's D141 number is offered as a target by reference, without a new call. Targets in another country need a tick; premium-rate numbers are refused. Other numbers are proved by the press-1 whisper at first use, and Cardea never rings them to test. (3) Cardea does not record a call after it was put through.
-- **D153 — Cardea may keep the sound of a call it carries as a file on the operator's computer.** Only when `recording.audio_default` is on, announced at the start (D51), kept for the retention days, erased with the call, never sent out. This replaces the "no audio is stored by Cardea" line in `docs/recording.md`.
+- **D153 — A recorded Plivo call is kept as a file on the operator's computer: fetched from the carrier after the call, or written by Cardea when the carrier cannot keep the sides apart (section 11.1).** Only when `recording.audio_default` is on, announced at the start (D51), kept for the retention days, erased with the call, never sent out. This replaces the "no audio is stored by Cardea" line in `docs/recording.md`.
 - **D154 — The installed app is a launcher around the operator's own browser.** No embedded browser, no new runtime, no visible address. One local or one remote target.
 - **D155 — Tests are not calls.** Talk, terminal and try-page conversations are kept and marked as tests by an explicit flag on the session. They are hidden from lists by default and never alert.
 - **D156 — Every finished real call makes one alert.** It is a new `call` kind, on by default. When no alert can reach anyone, every screen says so.
@@ -137,3 +137,55 @@ One install, a few calls a day. A 2 MB-a-minute recording is about 1 GB for 500 
 
 ## 10. Answers to the grill
 The grill is in `grill-record.md`. All thirteen findings were taken. Sections 3.1–3.5 were changed for G1–G12 above, and the call-sound story is built in three commits (timing, recorder choice, announcement and guard) for G13. D151 is the last decision in the decisions doc, so D152–D156 look free (checked with grep and the open pull requests' titles).
+
+## 11. The operator's tickets (PANT-3736 to PANT-3739)
+
+The operator wrote four tickets for this epic on 28 December. They were found after the grill, and they are the operator's own words, so they win over this plan wherever the two differ. Each story now carries its ticket, so no new tickets are made for them.
+
+| Story | Ticket | What the ticket adds or changes |
+|---|---|---|
+| `s33-real-calls-only` | PANT-3739 | The ticket also covers **Contacts**: a made-up caller from a typed test must not stand among real contacts. Tests are left out of Home, the counts, alerts and contacts by default. There is a **Clear tests** press that deletes only records flagged as tests, and the contacts that only tests made. It is a signed-in press with a confirmation; over the API or MCP it makes a pending approval, because it deletes data. |
+| `s33-tell-me` | PANT-3737 | There is **one Alerts place** on the page, listing this computer (one press), my phone, text message, Slack and mail. Each has a **Test** button and says what it is told about. The operator is told **who called and why**. **Home says so after the first call** when nobody is signed up, not on every screen from the start. For the phone, three ways are weighed (below). |
+| `s33-put-through-page` | PANT-3738 | Besides the targets, the page sets **who gets through** (the always list, urgent callers, those who fit, nobody), **the hours**, **how long it rings** and **what happens when nobody answers**. It also has a **Try it** button that rings only the confirmed own phone (D141). |
+| `s33-call-sound` | PANT-3736 | The ticket says to record **at the carrier**: both sides apart, after the announcement, stopped when the caller asks, played like a Twilio recording and deleted with the record. The settings page says plainly what callers hear first and **what the phone company charges**. A live check on the real line is part of the story. |
+
+### 11.1 Recording at the carrier (changes 3.4 and D153)
+- **First choice: Plivo records.**
+  - Cardea starts Plivo's call recording when the announcement has finished (G5), asks for the two sides on two channels, and stops it on the caller's stop request (G6).
+  - After the call, Cardea fetches the file into the receptionist's recordings directory, the same place as proposed D130 (1).
+  - The carrier's copy is then deleted or kept by the D130 setting.
+  - Playback, erase and export then use the local-file path chosen per call's `channelId` (G3).
+  - This also records Gemini Live and LiveKit calls, which the stream recorder could not hear (G2).
+- **Not verified yet:** Plivo's own documentation, for two things:
+  - whether a recording started over the API can keep the two sides on separate channels;
+  - its price per minute and for storage.
+
+  Three pages of Plivo's documentation answered 404 on 28 December. **The story's first step checks both** against the documentation and one fake call, before any code.
+- **Fallback:** if Plivo keeps only a mixed file, Cardea's stream recorder (3.4, with G1's timing) records the carrier-speech path and the page says the call was recorded by Cardea on this computer. Either way, the operator chooses between the two (question Q7).
+- **The price:** shown only as the carrier states it. A carrier that does not state it gets a link to its price page and no guessed number, as on the numbers list (`docs/phone.md:51`).
+- **D153 changes to:** "A recorded Plivo call is kept as a file on the operator's computer, fetched from the carrier after the call, or written by Cardea when the carrier cannot keep the sides apart."
+
+### 11.2 Being told who and why (changes 3.2 and G9)
+- **What the push carries:** still only `{kind, id}`, so no caller text passes through the browser's push service (D77).
+- **What the device shows:** the service worker asks the operator listener for the item's short summary, with the device's own session, and shows who and why. When that fetch fails it shows the fixed title, "A call ended".
+- **Other channels:** Slack, mail and text message are the operator's own channels; there the summary is sent as the channel's notice (the existing `notify`). Caller text in it is plain text, never markup.
+- **The phone, three ways:**
+  1. **The installed app over a private address.** This needs https: through the receptionist's tunnel or a private network.
+  2. **A text message from the Cardea number to the operator's confirmed number.** This costs money and is off until the operator turns it on, with the carrier's price shown as in 11.1. US numbers need a sender registration first; the page says how long it takes and what it costs, as the carrier states them.
+  3. **A call from the assistant for urgent callers.** This already exists (D141).
+
+  The default is (1), with (2) offered.
+- **What is new:** the text-message notice, as a `notify` adapter on the numbers capability, which already reports `sms` (`contracts/numbers.ts:28`). Mail needs an outgoing mail adapter; the story's first step checks whether one exists.
+
+### 11.3 Who gets through, hours, ring time, nobody answers (adds to 3.3)
+- **Already there:** the house rules (PANT-3530, `settings/house-rules.ts:38-64`) already store `always_through`, `never_through`, `urgent_signs` and `urgent_hours`. The page edits those; it does not build a second set.
+- **New:**
+  - a choice of who gets through: always list, urgent, those who fit, nobody;
+  - the ring time, which is fixed today at `<Dial timeout="25">` (`phone-plivo/adapter.ts:514`), settable from 10 to 60 seconds;
+  - what happens when nobody answers: take a message (as today), or try the next target first.
+- **Approval:** each of these is approval-required, as the targets are (D152), because each one changes who reaches the operator.
+- **Try it** rings only the confirmed own number, also when the operator has just edited a target, and never rings a typed number (D141).
+
+### 11.4 New questions
+- **Q7.** If Plivo cannot keep the two sides apart: record a mixed file at the carrier, or record both sides apart through Cardea on the carrier-speech path only? Default: Cardea's recorder, since the ticket asks for both sides apart.
+- **Q8.** The device's notice fetches who and why from the operator listener, so it needs that listener reachable from the device. Is a "call ended" notice, with no who or why, acceptable when it is not reachable? Default: yes.

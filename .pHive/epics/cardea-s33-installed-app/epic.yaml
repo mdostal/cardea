@@ -35,22 +35,27 @@ stories:
   depends_on: []
   status: done
 - id: s33-real-calls-only
+  ticket: PANT-3739
   title: "The page shows real calls and messages; test talks stay behind a switch and never alert"
   complexity: medium
   depends_on: []
 - id: s33-tell-me
+  ticket: PANT-3737
   title: "Cardea tells the operator a call happened, or says on every screen why it cannot"
-  complexity: medium
+  complexity: high
   depends_on: ["s33-real-calls-only"]
 - id: s33-put-through-page
-  title: "Set on the page who callers are put through to"
-  complexity: medium
+  ticket: PANT-3738
+  title: "Choose on the page which calls are put through, to which number, when, and for how long"
+  complexity: high
   depends_on: []
 - id: s33-call-sound
-  title: "A Plivo call's sound is kept on this computer and plays on its page"
+  ticket: PANT-3736
+  title: "A Plivo call is recorded with both sides apart and plays on its page"
   complexity: high
   depends_on: ["s33-put-through-page"]
 - id: s33-desktop-app
+  ticket: PANT-3570
   title: "An icon opens Cardea in its own window, with no address or port to see"
   complexity: high
   depends_on: []

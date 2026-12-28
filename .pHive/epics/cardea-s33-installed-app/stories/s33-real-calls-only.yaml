@@ -2,6 +2,7 @@ id: s33-real-calls-only
 epic: cardea-s33-installed-app
 title: "The page shows real calls and messages; test talks stay behind a switch and never alert"
 status: pending
+ticket: PANT-3739
 complexity: medium
 methodology: bdd
 depends_on: []
@@ -19,6 +20,9 @@ acceptance_criteria:
 - "Given an old call stored before this change, then it is sorted by its stored channel id; the only migration adds the nullable test column."
 - "Given a session started by a test surface, then it carries an explicit test flag stored in a new nullable calls.test column; old rows fall back to the channel id (G11)."
 - "Given the D141 operator call on channel.phone-plivo, then it is checked and kept off Calls and alerts (G11)."
+- "Given a typed test that gave a made-up caller name, when Contacts is opened, then that caller is not listed unless the switch is on; a contact made only by tests is marked as a test (PANT-3739)."
+- "Given Home, then its list and counts leave tests out by default (PANT-3739)."
+- "Given Clear tests pressed by a signed-in person and confirmed, then only records flagged as tests and contacts made only by tests are deleted, and real calls, messages and contacts are untouched; over the API or MCP it makes a pending approval (PANT-3739, design 11)."
 test_plan:
 - "Unit: isTestChannel for every channel id the code knows (grep channel ids in adapters/channel)."
 - "Store: calls.list and messages.list with each filter value on a seeded store."

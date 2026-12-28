@@ -1,8 +1,9 @@
 id: s33-put-through-page
 epic: cardea-s33-installed-app
-title: "Set on the page who callers are put through to"
+title: "Choose on the page which calls are put through, to which number, when, and for how long"
 status: pending
-complexity: medium
+ticket: PANT-3738
+complexity: high
 methodology: bdd
 depends_on: []
 description: |
@@ -22,6 +23,11 @@ acceptance_criteria:
 - "Given no command sets forward targets today, then this story adds a protected key, settings.forward operations, the pending approval, person-route and BROWSER_ASKS_AS entries (browser-operations.ts:354) and a new cardea settings forward command (G7)."
 - "Given Use my phone pressed, then the target stores a reference to the D141 number, looked up at dial time; given that number forgotten, then the target is skipped and the card says so (G8)."
 - "Given a number any receptionist of this install answers on, a premium-rate or short number, then it is refused; a number in another country needs the box ticked (G8)."
+- "Given the page, then it sets who gets through (always list, urgent, those who fit, nobody) by editing the existing house rules (always_through, never_through, urgent_signs, urgent_hours), not a second set (design 11.3)."
+- "Given the ring time set from 10 to 60 seconds, then the Plivo <Dial timeout> uses it instead of the fixed 25 (design 11.3)."
+- "Given nobody answering, then the chosen fallback runs: take a message, or try the next target first (design 11.3)."
+- "Given Try it pressed, also just after a target was edited, then only the confirmed own number (D141) is rung; a typed number is never rung (PANT-3738)."
+- "Given any of these set over the API or MCP, then a pending approval is made (D152)."
 test_plan:
 - "Unit: settings.forward.set is in the approval-required list; validation cases; own-number refusal."
 - "API and MCP: the set call returns a pending approval; parity test."
