@@ -152,3 +152,98 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
   });
 });
+
+describe('PANT-3702 a separate Cardea that does not answer', () => {
+  it('draws the list before the check answers, then shows one that does not answer as not running', async () => {
+    const user = userEvent.setup();
+    let answer: (running: Record<string, boolean>) => void = () => {};
+    const checked = new Promise<Record<string, boolean>>((resolve) => {
+      answer = resolve;
+    });
+    const person = { installs: async () => SHOWN, checkInstalls: () => checked };
+    renderApp({ path: '/devices', width: 1200, services: services(person) });
+    const panel = await open(user);
+    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    // The menu is not held up: both are links while the check is still out.
+    expect(within(apart).getAllByRole('link')).toHaveLength(2);
+    answer({ 'http://127.0.0.1:8762/': false, 'http://127.0.0.1:8772/': true });
+    expect(await within(apart).findByText('not running')).toBeTruthy();
+    const links = within(apart).getAllByRole('link');
+    expect(links.map((one) => one.textContent)).toEqual(['Example Bakery']);
+    expect(within(apart).queryByRole('link', { name: 'Example Garden' })).toBeNull();
+    expect(within(apart).getByText('Example Garden').closest('a')).toBeNull();
+    expect(within(apart).getAllByRole('button', { name: /^Remove/ })).toHaveLength(1);
+    expect(within(apart).queryByRole('button', { name: 'Remove Example Bakery from this list' })).toBeNull();
+  });
+
+  it('keeps every link when the check cannot be asked', async () => {
+    const user = userEvent.setup();
+    const person = {
+      installs: async () => SHOWN,
+      checkInstalls: async (): Promise<Record<string, boolean>> => {
+        throw new OperationError('network', 'Cardea could not be reached. Try again.', 0);
+      },
+    };
+    renderApp({ path: '/devices', width: 1200, services: services(person) });
+    const panel = await open(user);
+    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(within(apart).getAllByRole('link')).toHaveLength(2);
+    expect(within(apart).queryByText('not running')).toBeNull();
+  });
+
+  it('removes one after one question, and Keep or Escape leaves it listed', async () => {
+    const user = userEvent.setup();
+    const forgotten: string[] = [];
+    let fail = true;
+    const person = {
+      installs: async () => SHOWN,
+      checkInstalls: async () => ({ 'http://127.0.0.1:8762/': false, 'http://127.0.0.1:8772/': true }),
+      forgetInstall: async (address: string) => {
+        forgotten.push(address);
+        if (fail)
+          throw new OperationError('invalid_input', 'Example Garden is running now, so it stays on the list.', 400);
+        return [{ name: 'Example Bakery', address: 'http://127.0.0.1:8772/' }];
+      },
+    };
+    renderApp({ path: '/devices', width: 390, services: services(person) });
+    const panel = await open(user);
+    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    const remove = await within(apart).findByRole('button', { name: 'Remove Example Garden from this list' });
+
+    // Keep: nothing is asked of the server.
+    await user.click(remove);
+    const question = within(apart).getByRole('group', { name: 'Remove Example Garden?' });
+    expect(question.textContent).toContain('Only the entry goes: its folder, files and service stay as they are');
+    expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Keep' }));
+    await user.click(within(question).getByRole('button', { name: 'Keep' }));
+    expect(within(apart).queryByRole('group')).toBeNull();
+    expect(document.activeElement).toBe(
+      within(apart).getByRole('button', { name: 'Remove Example Garden from this list' }),
+    );
+    // Escape leaves the question, not the menu.
+    await user.keyboard('{Enter}');
+    expect(within(apart).getByRole('group', { name: 'Remove Example Garden?' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(within(apart).queryByRole('group')).toBeNull();
+    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(true);
+    expect(forgotten).toEqual([]);
+
+    // A refusal is said, and the entry stays.
+    await user.click(within(apart).getByRole('button', { name: 'Remove Example Garden from this list' }));
+    await user.click(within(apart).getByRole('button', { name: 'Remove' }));
+    expect(await within(apart).findByText('Example Garden is running now, so it stays on the list.')).toBeTruthy();
+    expect(within(apart).getByText('Example Garden')).toBeTruthy();
+
+    fail = false;
+    await user.click(within(apart).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(apart).queryByText('Example Garden')).toBeNull());
+    expect(forgotten).toEqual(['http://127.0.0.1:8762/', 'http://127.0.0.1:8762/']);
+    expect(
+      within(apart)
+        .getAllByRole('link')
+        .map((one) => one.textContent),
+    ).toEqual(['Example Bakery']);
+    expect(document.activeElement).toBe(within(apart).getByRole('heading', { name: 'Separate Cardeas' }));
+  });
+});

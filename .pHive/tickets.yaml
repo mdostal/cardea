@@ -458,6 +458,9 @@ tickets:
   PANT-3700:
     kind: fix
     why: "A Cardea added for another organisation passes over ports another program of the computer already listens on, also in the command shown where there is no service; before, its service got such a port and never answered. Proved by apps/receptionist/test/settings/where-new-org.test.ts."
+  PANT-3702:
+    kind: fix
+    why: "Follow-up to s29-org-menu (PANT-3663): a Cardea that is gone no longer stays listed until a person edits a file (D133). The company menu shows a separate Cardea whose local address does not answer within a second as 'not running' instead of a link, without holding the menu up, and a person can take such an entry off the list after one question; only the entry goes, it adds itself again when it starts. Same visibility as the menu (D140), no API or MCP form; the probe goes only to the listed loopback address, follows no redirect and sends no token or cookie. Proved by apps/receptionist/test/home/install-probe.test.ts, apps/receptionist/test/home/installs-list.test.ts, apps/receptionist/test/control/ui/installs-route.test.ts and apps/operator-ui/test/app/org-menu.test.tsx."
   PANT-3693:
     kind: fix
     status: done
