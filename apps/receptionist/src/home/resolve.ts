@@ -13,11 +13,7 @@ export type HomePath = string & { __brand: 'HomePath' };
  * the last two are refused, so a test can never touch the real data directory. Throws when the home is
  * unsafe. `platform` is injectable so the Windows branch is tested on Linux.
  */
-export function resolveHome(opts: {
-  flag?: string;
-  env: NodeJS.ProcessEnv;
-  platform?: NodeJS.Platform;
-}): HomePath {
+export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv; platform?: NodeJS.Platform }): HomePath {
   const { flag, env, platform = process.platform } = opts;
   let home: string;
   if (flag !== undefined && flag !== '') {

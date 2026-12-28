@@ -63,7 +63,10 @@ describe('resolveHome', () => {
       const user = scratch();
       const dir = join(user, '.config', 'systemd', 'user');
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'cardea.service'), systemdUnit({ home: scratch(), node: '/opt/node', cli: '/opt/main.js' }));
+      writeFileSync(
+        join(dir, 'cardea.service'),
+        systemdUnit({ home: scratch(), node: '/opt/node', cli: '/opt/main.js' }),
+      );
       expect(resolveHome({ env: { LOCALAPPDATA: local, HOME: user }, platform })).toBe(join(local, 'Cardea'));
     });
 
