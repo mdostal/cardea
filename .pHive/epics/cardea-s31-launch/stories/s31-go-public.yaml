@@ -1,7 +1,13 @@
 id: s31-go-public
 epic: cardea-s31-launch
 title: Release 0.1.0 and make it public, in an order that never breaks
-status: pending
+status: done
+ticket: PANT-3699
+proof:
+- docs/launch.md
+- test/scripts/release-files.test.ts
+- test/scripts/install.test.ts
+- test/scripts/mac-app.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -12,6 +12,8 @@
 #   install-server                scripts/install-server of that release
 #   Install-Cardea-<version>.zip  Install Cardea.app around that install (scripts/mac-app, PANT-3695); signed and
 #                                 checked by Apple when this runs on a Mac with a Developer ID certificate
+#   cardea-<version>-win-x64.zip  the Windows bundle and its .sig (scripts/windows-bundle.mjs, PANT-3726), when
+#   (and .sig)                    --from holds them; checked first as `windows-bundle.mjs --check` does
 #   SHA256SUMS                    the SHA-256 of each file above, as `sha256sum -c` reads it
 #
 # The signature is checked first against release-keys/*.pem of this checkout (or the .pem files of --keys), with Node; a release no key here
@@ -47,6 +49,11 @@ if [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
   fail "$out is not empty; give a new or empty folder"
 fi
 command -v node >/dev/null 2>&1 || fail 'needs Node to check the signature'
+windows="cardea-$version-win-x64.zip"
+if [ -f "$from/$windows" ] || [ -f "$from/$windows.sig" ]; then
+  [ -f "$from/$windows" ] && [ -f "$from/$windows.sig" ] ||
+    fail "$from holds only one of $windows and $windows.sig; a bundle comes with its signature"
+fi
 
 # The same check as `cardea update` (apps/receptionist/src/update/verify.ts).
 node -e '
@@ -69,6 +76,14 @@ node -e '
 ' "$from/$name" "$version" "$keys" ||
   fail "$name is not signed by a trusted key in $keys; nothing was written"
 
+if [ -f "$from/$windows" ]; then
+  node "$root/scripts/windows-bundle.mjs" --check "$from/$windows" --keys "$keys" >/dev/null ||
+    fail "$windows did not pass its check; nothing was written"
+  files=("$name" "$name.sig" install install-server "Install-Cardea-$version.zip" "$windows" "$windows.sig")
+else
+  files=("$name" "$name.sig" install install-server "Install-Cardea-$version.zip")
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tar -xzf "$from/$name" -C "$work" scripts/install scripts/install-server 2>/dev/null ||
@@ -77,6 +92,7 @@ tar -xzf "$from/$name" -C "$work" scripts/install scripts/install-server 2>/dev/
 
 mkdir -p "$out"
 cp "$from/$name" "$from/$name.sig" "$out/"
+if [ -f "$from/$windows" ]; then cp "$from/$windows" "$from/$windows.sig" "$out/"; fi
 install -m 0755 "$work/scripts/install" "$out/install"
 install -m 0755 "$work/scripts/install-server" "$out/install-server"
 app="Install-Cardea-$version.zip"
@@ -84,10 +100,13 @@ bash "$root/scripts/mac-app" "$version" --from "$out" --out "$out" ||
   fail "Install Cardea.app could not be built; the files in $out are not complete"
 (
   cd "$out"
-  for file in "$name" "$name.sig" install install-server "$app"; do
+  for file in "${files[@]}"; do
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$file"; else shasum -a 256 "$file"; fi
   done >SHA256SUMS
 )
 printf 'Wrote the files of release %s to %s:\n' "$version" "$out"
 sed 's/^/  /' "$out/SHA256SUMS"
-printf 'Nothing was uploaded. Attach these six files to the release v%s.\n' "$version"
+if [ ! -f "$from/$windows" ]; then
+  printf 'No Windows bundle: %s is not in %s (node scripts/windows-bundle.mjs makes it).\n' "$windows" "$from"
+fi
+printf 'Nothing was uploaded. Attach these %s files to the release v%s.\n' "$(($(wc -l <"$out/SHA256SUMS") + 1))" "$version"

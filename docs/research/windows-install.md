@@ -173,5 +173,5 @@ Later and not in this list: meetings on Windows (installed Chrome or Edge on the
 
 - No Windows computer was used. Everything under "real Windows" above is unproved.
 - Microsoft's own pages for the SmartScreen wording, the `wsl --install` requirements and Artifact Signing eligibility were not read; secondary sources are cited instead.
-- The Windows bundle size was not built or measured.
+- The Windows bundle size was not built or measured here. PANT-3726 built it on Linux: 272 MB zipped, 625 MB unpacked, 45,579 files ([updates.md](../updates.md#the-windows-bundle)).
 - Whether Defender or SmartScreen treats an unsigned bundled `node.exe` differently from the installer was not checked. The official `node.exe` inside is expected to carry the Node.js project's own signature; not checked here.
