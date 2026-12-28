@@ -1,0 +1,6 @@
+#!/bin/bash
+# Install Cardea.app (PANT-3695): the program macOS starts on a double-click. It opens the window, which is
+# window.js run by the JavaScript of macOS itself (osascript), so no Terminal window is shown and nothing has to be
+# compiled. The window runs run-install, beside it in Resources.
+res="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+exec /usr/bin/osascript -l JavaScript "$res/window.js" "$res"

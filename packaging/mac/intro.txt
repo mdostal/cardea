@@ -1,0 +1,10 @@
+This puts Cardea @VERSION@ on this Mac, for you only. Cardea is a receptionist that answers your phone calls and joins your meetings.
+
+What happens when you press Install:
+1. It downloads Cardea and Node, the engine it runs on (about 300 MB), and checks that the download is a signed Cardea release.
+2. It builds Cardea on this Mac and starts it in the background.
+3. It opens the setup in your browser, already signed in.
+
+It takes about 5 to 10 minutes and needs about 2 GB of free disk space. It asks for no password, and it buys nothing: Cardea is free, and nothing here pays for or signs you up to anything.
+
+If Cardea is already on this Mac, this updates it and keeps your receptionists, keys and messages.

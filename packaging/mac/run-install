@@ -1,0 +1,124 @@
+#!/bin/bash
+# The work behind the window of Install Cardea.app (PANT-3695). The window (window.js) runs this and shows what it
+# writes to the status file; everything that can be tested without a Mac is here.
+#
+#   run-install <Resources folder of the app> <status file>
+#
+# It copies the install script the app carries, the one of its own release, to a new temporary folder and runs it
+# from there with --release <the app's version> --window, so the program installed is the app's version and nothing
+# is run from the read-only copy macOS opens a downloaded app from. Before that it checks free disk space. Each
+# line of the install goes to the log ($HOME/Library/Logs/Cardea/install.log) and moves the step on. When the
+# install fails, the message says what to do; the install itself replaces nothing before its build has passed.
+#
+# The status file is rewritten whole on every change, as lines of key=value:
+#   state=running|done|failed   step=<the step, in plain words>   detail=<the last line of the install>
+#   message=<what to do, on failed or done>   log=<the log file>
+set -uo pipefail
+
+res=${1:?usage: run-install <Resources folder> <status file>}
+status=${2:?usage: run-install <Resources folder> <status file>}
+version=$(tr -d '[:space:]' <"$res/version")
+logs="$HOME/Library/Logs/Cardea"
+log="$logs/install.log"
+# About what Node, the source and its build take, with room to spare.
+min_free_kb=${CARDEA_APP_MIN_FREE_KB:-2000000}
+
+state=running step='Getting ready' detail='' message=''
+
+one_line() { printf '%s' "$1" | tr '\n\r=' '   ' | cut -c1-300; }
+
+write_status() {
+  {
+    printf 'state=%s\n' "$state"
+    printf 'step=%s\n' "$(one_line "$step")"
+    printf 'detail=%s\n' "$(one_line "$detail")"
+    printf 'message=%s\n' "$(one_line "$message")"
+    printf 'log=%s\n' "$log"
+  } >"$status.tmp" && mv "$status.tmp" "$status"
+}
+
+finish() {
+  state=$1 message=$2
+  write_status
+  [ "$state" = done ]
+  exit $?
+}
+
+# The step a line of scripts/install moves the window to; nothing for a line that starts no new step.
+step_of() {
+  case "$1" in
+  *'downloading Node'*) printf 'Downloading Node, the engine Cardea runs on' ;;
+  *"downloading Cardea"*) printf 'Downloading Cardea %s' "$version" ;;
+  *'is signed by a trusted release key'*) printf 'Checked: this is a signed Cardea release' ;;
+  *'building Cardea'*) printf 'Building Cardea on this Mac (this is the longest step, a few minutes)' ;;
+  *'installed:'*) printf 'Installed; putting Cardea in place' ;;
+  *'restarts on the new version'*) printf 'Updating: Cardea restarts on the new version once no call is live' ;;
+  *'starting Cardea and opening'* | *'opening Cardea in your browser'*) printf 'Starting Cardea and opening the setup in your browser' ;;
+  esac
+}
+
+# What to do after a failed install, from what the install wrote ($1 holds the lines of this run).
+failure_message() {
+  local lines=$1 end
+  end=$(grep '^cardea install: ' "$lines" | tail -n 1 | sed 's/^cardea install: //')
+  if grep -qiE 'no space left on device|ENOSPC|disk quota' "$lines"; then
+    printf 'This Mac ran out of disk space. Free at least 2 GB (empty the Bin, move large files away), then press Try again. Nothing was changed.'
+  elif grep -qE 'does not match its signature|does not match its checksum|older than [0-9]' "$lines"; then
+    printf 'A download did not pass the safety check, so it was not installed and nothing was changed. This happens on a broken or filtered connection. Press Try again; if it fails again, try another network.'
+  elif grep -qE 'could not reach|could not download|check the internet' "$lines"; then
+    printf 'Cardea could not reach the internet. Check that this Mac is online, then press Try again. Nothing was changed.'
+  elif grep -qF 'no Cardea release is published' "$lines" || grep -qE '^curl: \(22\)' "$lines"; then
+    printf 'Cardea %s could not be found on the internet. Press Try again later, or download the newest Install Cardea. Nothing was changed.' "$version"
+  elif grep -qE 'installed but did not start|setup stopped' "$lines"; then
+    printf 'Cardea is installed, but it did not start or the setup page did not open. Press Try again. The log says more.'
+  elif grep -qF 'was not written by this installer' "$lines"; then
+    printf '%s. Nothing was changed.' "${end%.}"
+  else
+    printf 'The install stopped%s. Nothing was changed; a Cardea already on this Mac keeps running. Press Try again; the log says more.' \
+      "${end:+: ${end%.}}"
+  fi
+}
+
+mkdir -p "$logs"
+write_status
+[ -n "$version" ] && [ -f "$res/install" ] || finish failed 'This copy of Install Cardea is damaged. Download it again.'
+
+step='Checking free disk space'
+write_status
+free_kb=$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print $4 }')
+if [ -n "$free_kb" ] && [ "$free_kb" -lt "$min_free_kb" ]; then
+  finish failed "This Mac has $((free_kb / 1024)) MB of free disk space and Cardea needs about $((min_free_kb / 1024)) MB. Free some space (empty the Bin, move large files away), then press Try again. Nothing was changed."
+fi
+
+# macOS opens a downloaded app from a read-only copy: work from a folder of our own.
+work=$(mktemp -d "${TMPDIR:-/tmp}/cardea-app.XXXXXX") || finish failed 'No temporary folder could be made. Restart the Mac, then press Try again.'
+trap 'rm -rf "$work"' EXIT
+cp "$res/install" "$work/install"
+cd "$work" || finish failed 'No temporary folder could be made. Restart the Mac, then press Try again.'
+
+printf '\n== Install Cardea %s, %s ==\n' "$version" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$log"
+step='Starting the install'
+write_status
+: >"$work/lines"
+# Each line goes to the log and to the window as it comes; the exit code of the install is kept in a file.
+{
+  bash "$work/install" --release "$version" --window 2>&1
+  printf '%s\n' "$?" >"$work/exit"
+} | while IFS= read -r line; do
+  printf '%s\n' "$line" >>"$log"
+  printf '%s\n' "$line" >>"$work/lines"
+  next=$(step_of "$line")
+  [ -z "$next" ] || step=$next
+  detail=${line#cardea install: }
+  write_status
+done
+code=$(cat "$work/exit" 2>/dev/null || echo 1)
+
+if [ "$code" = 0 ]; then
+  step='Done'
+  detail=''
+  finish done 'Cardea is installed and runs in the background, also after you close this window. The setup is open in your browser. You can close this window.'
+fi
+step='Stopped'
+detail=$(grep -v '^[[:space:]]*$' "$work/lines" | tail -n 1 | sed 's/^cardea install: //')
+finish failed "$(failure_message "$work/lines")"
