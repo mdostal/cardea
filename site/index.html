@@ -145,7 +145,8 @@
         <h2 id="install-title">Install</h2>
         <p>
           You need a Mac or a Linux or Windows computer and an internet connection. <strong>Cardea answers only while that
-          computer is on and online</strong>, so pick one that stays on. A tablet is not enough to install it, but can use it afterwards. Installing asks for no administrator password and buys nothing.
+          computer is on and online</strong>, so pick one that stays on. The steps for the
+          computer you are using now are shown first. A tablet is not enough to install it, but can use it afterwards. Installing asks for no administrator password and buys nothing.
         </p>
         <div class="installs">
           <section class="install-card" data-os="mac" aria-labelledby="mac-title">
@@ -197,9 +198,8 @@
       <section id="costs" aria-labelledby="costs-title">
         <h2 id="costs-title">What it costs to run</h2>
         <p>
-          Cardea is free. You pay only for the services you choose during setup, billed by them, never by Cardea. These
-          are their typical list prices in US dollars, each with the page and the day it was read. Setup shows the
-          price again before anything is bought.
+          Cardea is free. You pay only the services you choose, at their own list prices in US dollars, shown here with
+          the page and the day they were read. Setup shows the price again before anything is bought.
         </p>
         <!-- costs -->
       </section>
@@ -218,59 +218,45 @@
         <h2 id="questions-title">Questions people ask</h2>
         <div class="faq">
           <h3>Does it cost anything?</h3>
-          <p>
-            Cardea itself is free and open source. The services you connect, for calls and for the model that talks,
-            bill you directly, at the prices shown above.
-          </p>
+          <p>Cardea is free and open source. The services you connect bill you directly, at the prices above.</p>
           <h3>Does the computer have to stay on?</h3>
           <p>
-            Yes. Cardea answers only while the computer it runs on is switched on, awake and online, so pick one that
-            stays on. On a Mac it keeps running after you close its window. There is a
-            <a href="{{REPO}}/blob/main/docs/install-server.md">guide for a rented server</a>; running it on your own
-            server is not proven live yet.
+            Yes: it answers only while that computer is on, awake and online. On a Mac it keeps running after you close
+            its window. There is a <a href="{{REPO}}/blob/main/docs/install-server.md">guide for a rented server</a>;
+            running it on your own server is not proven live yet.
           </p>
           <h3>What leaves my computer?</h3>
           <p>
-            Nothing goes to us: there is no account with us and nothing is sent home. What a caller says goes to the
-            phone company and the model service you choose, under your own accounts. You can instead point it at a
-            model server on your own computer. Transcripts and what it remembers stay on your computer.
+            Nothing goes to us. What a caller says goes to the phone company and the model service you choose, under
+            your own accounts, or to a model server on your own computer. Transcripts and memory stay with you.
           </p>
           <h3>Does it record calls?</h3>
           <p>
-            Setup asks you, and callers are always told. Phone audio is recorded only if you turn it on, and then by your
-            phone company in your account, not by Cardea. Talking in the browser or typing keeps a written transcript
-            only.
+            Setup asks you, and callers are always told. Phone audio is recorded only if you turn it on, by your phone
+            company in your account. Otherwise it keeps a written transcript only.
           </p>
           <h3>What happens to an urgent call?</h3>
           <p>
-            You say what counts as urgent and at what hours. Inside those hours an urgent caller is put through to you
-            at once; outside them, or when nobody can be put through, it takes a message marked urgent. Putting a caller
-            through and taking a message on a real number are not proven live yet.
+            You say what counts as urgent and when. Then an urgent caller is put through at once, or it takes a message
+            marked urgent. Putting a caller through and taking a message on a real number are not proven live yet.
           </p>
           <h3>Which calendars does it work with?</h3>
-          <p>
-            Cal.com and Calendly first, and also iCal feeds, CalDAV and Google Calendar. None has been read from a real
-            calendar yet, so this is not proven live.
-          </p>
-          <h3>Does the person calling know it is not a person?</h3>
-          <p>You write the name and opening line it uses. It answers truthfully when sincerely asked.</p>
+          <p>Cal.com, Calendly, iCal feeds, CalDAV and Google Calendar. None is proven live with a real calendar yet.</p>
+          <h3>Does the caller know it is not a person?</h3>
+          <p>You write its name and opening line. It answers truthfully when sincerely asked.</p>
           <h3>Which languages does it speak?</h3>
           <p>
-            Translation is a setting, off until you turn it on. Then it shows each line of a call in your language, and
-            answers a caller in their own language when the voice can speak it, with the model you already use.
+            Turn on translation and it shows each line in your language and answers callers in theirs, when the voice
+            can speak it.
           </p>
           <h3>Can I set it up from a file, or with no browser?</h3>
           <p>
-            Yes. <code>cardea setup apply</code> makes an assistant from a YAML file, and keys are typed at the terminal,
-            never kept in the file (<a href="{{REPO}}/blob/main/docs/setup-apply.md">the file format</a>). The
-            installer's <code>--terminal</code> option runs setup in the terminal. Cardea's own pages listen on this
-            computer only, never on the internet.
+            Yes. <code>cardea setup apply</code> reads a YAML file (<a href="{{REPO}}/blob/main/docs/setup-apply.md">the
+            format</a>); keys are typed at the terminal. The installer's <code>--terminal</code> option runs setup there.
+            Its pages listen on this computer only.
           </p>
           <h3>Can I use it from my phone?</h3>
-          <p>
-            You install it on a computer. Its pages open in any browser afterwards; using it as an app on a phone is
-            not proven live yet.
-          </p>
+          <p>Install it on a computer, then open its pages in any browser. As a phone app it is not proven live yet.</p>
           <h3>Where do I report a problem?</h3>
           <p>Open an issue on the <a href="{{REPO}}/issues">project page</a>.</p>
         </div>
