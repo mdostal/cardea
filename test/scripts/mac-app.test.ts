@@ -125,6 +125,7 @@ describe('scripts/mac-app', () => {
     expect(zip.get(`${app}/Resources/version`)?.data.toString()).toBe(`${repoVersion}\n`);
     const plist = zip.get(`${app}/Info.plist`)?.data.toString() ?? '';
     expect(plist).toContain(`<key>CardeaVersion</key><string>${repoVersion}</string>`);
+    expect(plist).toContain('<key>CFBundleIdentifier</key><string>io.github.mdostal.cardea.install</string>');
     expect(plist).toContain(`<key>CFBundleShortVersionString</key><string>${repoVersion.split('-')[0]}</string>`);
     expect(plist).toContain('<key>CFBundleExecutable</key><string>Install Cardea</string>');
     expect(plist).not.toContain('@');

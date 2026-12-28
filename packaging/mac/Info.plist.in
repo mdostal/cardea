@@ -4,7 +4,7 @@
 <dict>
   <key>CFBundleName</key><string>Install Cardea</string>
   <key>CFBundleDisplayName</key><string>Install Cardea</string>
-  <key>CFBundleIdentifier</key><string>local.cardea.install</string>
+  <key>CFBundleIdentifier</key><string>io.github.mdostal.cardea.install</string>
   <key>CFBundleExecutable</key><string>Install Cardea</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
