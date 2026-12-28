@@ -219,6 +219,11 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(wrapped).toEqual({
       'meetings list': 'meetings.list',
       'meetings sync': 'meetings.sync',
+      'meetings yours calendars': 'meetings.yours.calendars',
+      'meetings yours choose': 'meetings.yours.choose',
+      'meetings yours list': 'meetings.yours.list',
+      'meetings yours send': 'meetings.yours.send',
+      'meetings yours unsend': 'meetings.yours.unsend',
       'meetings show': 'meetings.show',
       'meetings approve': 'meetings.approve',
       'meetings assistant': 'meetings.assistant',

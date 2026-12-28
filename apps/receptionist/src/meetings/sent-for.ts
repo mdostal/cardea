@@ -42,14 +42,18 @@ export async function isSent(db: Store, meetingId: string): Promise<boolean> {
   return row !== undefined;
 }
 
+/** How long a meeting that was cancelled or missed is looked for again: it can come back on a later day. */
+const BACK_MS = 30 * 24 * 60 * 60_000;
+
 /** The meetings sent for that may still change: those not over, and not in a state nothing brings back. */
 export async function sentFor(db: Store, from: string): Promise<SentFor[]> {
   const rows = await db.all<{ meeting_id: string; event_uid: string; original_start: string; calendar: string }>(
     `select s.meeting_id, m.event_uid, m.original_start, s.calendar
        from meeting_sent_for s join meetings m on m.id = s.meeting_id
-      where s.withdrawn = 0 and s.calendar is not null and m.ends_at > ?
-        and m.state in ('held', 'scheduled', 'skipped', 'missed', 'cancelled')`,
-    [new Date(from).toISOString()],
+      where s.withdrawn = 0 and s.calendar is not null
+        and ((m.state in ('held', 'scheduled', 'skipped') and m.ends_at > ?)
+          or (m.state in ('missed', 'cancelled') and m.ends_at > ?))`,
+    [new Date(from).toISOString(), new Date(Date.parse(from) - BACK_MS).toISOString()],
   );
   return rows.map((row) => ({
     meetingId: row.meeting_id,

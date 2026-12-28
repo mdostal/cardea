@@ -6068,5 +6068,480 @@
       ],
       "additionalProperties": false
     }
+  },
+  {
+    "name": "meetings.yours.calendars",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read_sensitive"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "not_connected",
+                    "not_allowed",
+                    "not_read"
+                  ]
+                },
+                "says": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "says",
+                "fix"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calendars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shown": {
+                "type": "boolean"
+              },
+              "busy": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "shown",
+              "busy"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "receptionist",
+        "problem",
+        "calendars"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.yours.choose",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "show": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s/?#]{1,254}$"
+          }
+        },
+        "busy": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s/?#]{1,254}$"
+          }
+        }
+      },
+      "required": [
+        "slug",
+        "show"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "shown": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "receptionist",
+        "changed",
+        "shown"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.yours.list",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read_sensitive"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "chosen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unread": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "not_connected",
+                    "not_allowed",
+                    "not_read"
+                  ]
+                },
+                "says": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "says",
+                "fix"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "meetings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "ends_at": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "zoom",
+                  "google_meet",
+                  "teams",
+                  "webex",
+                  "unknown"
+                ]
+              },
+              "planned": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "held",
+                          "scheduled",
+                          "declined",
+                          "joining",
+                          "in_meeting",
+                          "ended",
+                          "missed",
+                          "cancelled",
+                          "skipped",
+                          "failed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organiser": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "calendar": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "starts_at",
+              "ends_at",
+              "platform",
+              "planned",
+              "title",
+              "organiser",
+              "calendar"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "receptionist",
+        "chosen",
+        "unread",
+        "problem",
+        "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.yours.send",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.yours.unsend",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
   }
 ]

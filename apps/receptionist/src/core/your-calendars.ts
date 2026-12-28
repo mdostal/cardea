@@ -45,7 +45,8 @@ export interface CalendarsProblem {
   fix: string;
 }
 
-const RECONNECT = 'Open Calendar in Cardea and choose Connect Google; one sign-in is enough.';
+const RECONNECT =
+  'Open Calendar in Cardea, go to the page that connects a calendar, choose Google Calendar and press Connect Google. This receptionist then also books on Google Calendar.';
 const NOT_CONNECTED: CalendarsProblem = {
   code: 'not_connected',
   says: 'No Google account is connected for reading calendars.',
