@@ -40,6 +40,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose:
       'For people who run cold outreach campaigns. It checks whether someone is already in one before a reply is drafted.',
   },
+  approvals: {
+    name: 'Approvals',
+    purpose:
+      'Human Review shows you what Cardea wants to send in your name, word for word, and it goes out only after you approve it there. Skip it to approve replies in Cardea as today.',
+  },
   contacts_sink: {
     name: 'Contact book',
     purpose:

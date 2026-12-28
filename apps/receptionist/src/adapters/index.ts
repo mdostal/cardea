@@ -59,6 +59,7 @@ import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { humanReview } from './approvals-human-review.js';
 import { plivoAgentDescriptor } from './phone-agent/plivo/descriptor.js';
 import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
@@ -179,6 +180,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   instantly,
   heyreach,
   bothOutreach,
+  humanReview,
   // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
   // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
