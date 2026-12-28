@@ -1,13 +1,14 @@
 // scripts/mac-app and the work behind the window of Install Cardea.app (PANT-3695), on any system: the Mac's own
 // commands (security, codesign, xcrun, spctl) are stand-ins, and the install the app runs is replaced by one that
 // stops at a chosen step. The window itself (window.js) and a real signed walk need a Mac.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const macApp = join(repo, 'scripts', 'mac-app');
@@ -384,6 +385,32 @@ describe('Install Cardea.app run-install', () => {
     expect(result.status).toBe(1);
     expect(status.message).toContain('damaged');
     expect(existsSync(a.got)).toBe(false);
+  });
+
+  it('stops the installer and its child before allowing another attempt', async () => {
+    const a = app([], 0);
+    writeFileSync(join(a.res, 'install'), `
+      echo 'cardea install: building Cardea'
+      sleep 8 &
+      child=$!
+      trap 'wait "$child"; exit 143' TERM
+      echo "$$ $child" > "$HOME/pids"
+      wait "$child"
+    `);
+    const runner = spawn('bash', [runInstall, a.res, a.status], {
+      env: { PATH: '/usr/bin:/bin', HOME: a.home, TMPDIR: a.root, CARDEA_APP_MIN_FREE_KB: '1' },
+      stdio: 'ignore',
+    });
+    const exited = once(runner, 'exit', { signal: AbortSignal.timeout(5000) });
+    const file = join(a.home, 'pids');
+    await vi.waitFor(() => expect(readFileSync(file, 'utf8')).toMatch(/^\d+ \d+/), { timeout: 3000 });
+    runner.kill('SIGTERM');
+    await exited;
+    for (const pid of readFileSync(file, 'utf8').trim().split(' ')) {
+      expect(() => process.kill(Number(pid), 0)).toThrow(/ESRCH/);
+    }
+    expect(readFileSync(a.status, 'utf8')).toContain('state=stopped');
+    expect(readdirSync(a.root).some((name) => name.startsWith('cardea-app.'))).toBe(false);
   });
 
   it('moves the step on with the lines of the install', () => {
