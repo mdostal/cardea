@@ -11,7 +11,7 @@
 # install fails, the message says what to do; the install itself replaces nothing before its build has passed.
 #
 # The status file is rewritten whole on every change, as lines of key=value:
-#   state=running|done|failed   step=<the step, in plain words>   detail=<the last line of the install>
+#   state=running|done|failed|stopped   step=<the step, in plain words>   detail=<the last line of the install>
 #   message=<what to do, on failed or done>   log=<the log file>
 set -uo pipefail
 
@@ -100,19 +100,60 @@ printf '\n== Install Cardea %s, %s ==\n' "$version" "$(date -u +%Y-%m-%dT%H:%M:%
 step='Starting the install'
 write_status
 : >"$work/lines"
-# Each line goes to the log and to the window as it comes; the exit code of the install is kept in a file.
-{
-  bash "$work/install" --release "$version" --window 2>&1
-  printf '%s\n' "$?" >"$work/exit"
-} | while IFS= read -r line; do
+# Keep the reader outside the install process group so it can drain the last lines on Stop.
+mkfifo "$work/output" || finish failed 'Could not start the install. Press Try again.'
+while IFS= read -r line; do
   printf '%s\n' "$line" >>"$log"
   printf '%s\n' "$line" >>"$work/lines"
   next=$(step_of "$line")
   [ -z "$next" ] || step=$next
   detail=${line#cardea install: }
   write_status
-done
-code=$(cat "$work/exit" 2>/dev/null || echo 1)
+done <"$work/output" &
+reader=$!
+# Open the writer before launching so even an immediate Stop releases the reader.
+exec 3>"$work/output"
+
+# Monitor mode gives the background install its own process group, including npm and curl.
+# Defer a signal during launch until we have its PID. A single mkdir decides whether
+# cancellation or the final swap in scripts/install wins, even if both happen at once.
+stop_requested=0
+trap 'stop_requested=1' TERM INT
+set -m
+CARDEA_WINDOW_DECISION="$work/decision" bash "$work/install" --release "$version" --window >&3 3>&- 2>&1 &
+installer=$!
+exec 3>&-
+set +m
+stop_install() {
+  trap '' TERM INT
+  if ! mkdir "$work/decision" 2>/dev/null; then
+    # Already putting the new version in place. Let it finish safely.
+    return
+  fi
+  kill -TERM -- "-$installer" 2>/dev/null || true
+  # Allow normal cleanup, then stop any descendants that ignored TERM.
+  for ((i=0; i<20; i++)); do
+    kill -0 -- "-$installer" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -KILL -- "-$installer" 2>/dev/null || true
+  wait "$installer" 2>/dev/null || true
+  wait "$reader" 2>/dev/null || true
+  step='Stopped'
+  detail=''
+  finish stopped 'The install was stopped. Press Try again to start over.'
+}
+trap 'stop_install' TERM INT
+if [ "$stop_requested" = 1 ]; then stop_install; fi
+wait "$installer"
+code=$?
+# A trapped signal interrupts wait even when the swap won.
+if [ "$code" -gt 128 ] && [ -d "$work/decision" ]; then
+  wait "$installer"
+  code=$?
+fi
+trap '' TERM INT
+wait "$reader"
 
 if [ "$code" = 0 ]; then
   step='Done'

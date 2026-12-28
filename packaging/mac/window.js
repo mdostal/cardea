@@ -76,6 +76,16 @@ function run(argv) {
   let started = 0;
   let timer = null;
   let ended = false;
+  let stopping = false;
+  let closing = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    show();
+    body.stringValue = 'Stopping. If Cardea is already being put in place, the install will finish safely.';
+    detail.stringValue = '';
+    if (task?.isRunning) task.terminate;
+  };
 
   const status = () => {
     const out = {};
@@ -106,6 +116,7 @@ function run(argv) {
     task.launch;
     started = Date.now();
     ended = false;
+    stopping = false;
     title.stringValue = 'Installing Cardea';
     body.stringValue = 'Getting ready';
     detail.stringValue = '';
@@ -127,25 +138,34 @@ function run(argv) {
   const tick = () => {
     if (ended) return;
     const s = status();
-    const running = task?.isRunning;
+    if (task?.isRunning) {
+      if (stopping) return;
+      body.stringValue = `${s.step || 'Getting ready'}\n\nWorking for ${elapsed()}. You can use your Mac meanwhile.`;
+      detail.stringValue = s.detail || '';
+      return;
+    }
+    if (closing) {
+      app.terminate(null);
+      return;
+    }
+    if (s.state === 'stopped') {
+      end('Stopped', s.message, againButton, quitButton);
+      detail.stringValue = '';
+      return;
+    }
     if (s.state === 'done') {
       end('Cardea is installed', s.message || '', closeButton);
       detail.stringValue = '';
       return;
     }
-    if (s.state === 'failed' || (!running && s.state !== 'done')) {
-      end(
-        'The install did not finish',
-        s.message || 'The install stopped. Nothing was changed. Press Try again.',
-        againButton,
-        logButton,
-        quitButton,
-      );
-      detail.stringValue = s.log ? `The log: ${s.log}` : '';
-      return;
-    }
-    body.stringValue = `${s.step || 'Getting ready'}\n\nWorking for ${elapsed()}. You can use your Mac meanwhile.`;
-    detail.stringValue = s.detail || '';
+    end(
+      'The install did not finish',
+      s.message || 'The install stopped. Press Try again.',
+      againButton,
+      logButton,
+      quitButton,
+    );
+    detail.stringValue = s.log ? `The log: ${s.log}` : '';
   };
 
   ObjC.registerSubclass({
@@ -155,18 +175,7 @@ function run(argv) {
     methods: {
       'install:': { types: ['void', ['id']], implementation: () => begin() },
       'again:': { types: ['void', ['id']], implementation: () => begin() },
-      'stop:': {
-        types: ['void', ['id']],
-        implementation: () => {
-          if (task?.isRunning) task.terminate;
-          end(
-            'Stopped',
-            'The install was stopped. Nothing was changed. Press Try again to start over.',
-            againButton,
-            quitButton,
-          );
-        },
-      },
+      'stop:': { types: ['void', ['id']], implementation: stop },
       'log:': {
         types: ['void', ['id']],
         implementation: () => {
@@ -179,7 +188,11 @@ function run(argv) {
       'windowWillClose:': {
         types: ['void', ['id']],
         implementation: () => {
-          if (task?.isRunning) task.terminate;
+          if (task?.isRunning) {
+            closing = true;
+            stop();
+            return;
+          }
           app.terminate(null);
         },
       },

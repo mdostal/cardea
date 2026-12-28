@@ -6,7 +6,7 @@
 
 1. Download `Install-Cardea-<version>.zip` from the release page and double-click it. `Install Cardea` appears next to it, in Downloads.
 2. Open **Install Cardea**. The window says what it will do, that it takes about 5 to 10 minutes and about 2 GB of disk, that it asks for no password and that it buys nothing. Nothing happens until you press **Install**; **Quit** leaves the Mac as it was.
-3. While it runs, the window shows the step it is at (downloading Node, downloading Cardea, checking the signature, building, starting), the time so far and the last line of the install. **Stop** ends it.
+3. While it runs, the window shows the step it is at (downloading Node, downloading Cardea, checking the signature, building, starting), the time so far and the last line of the install. **Stop** or closing the window cancels the download or build. Wait for **Try again** before restarting. If Cardea has already started replacing the old version, it finishes the update safely.
 4. At the end Cardea runs in the background and the setup opens in your browser, already signed in. You can close the window; Cardea keeps running.
 
 If Cardea is already on the Mac, the app updates it: your receptionists, keys and messages are kept, and Cardea restarts on the new version once no call is live.
