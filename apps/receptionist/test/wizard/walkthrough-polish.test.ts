@@ -46,8 +46,9 @@ describe('PANT-3321 walkthrough polish', () => {
     expect(hasPinnedServer('linux', 'x64')).toBe(true);
     expect(hasPinnedServer('linux', 'arm64')).toBe(true);
     expect(hasPinnedServer('darwin', 'arm64')).toBe(false);
-    expect(hasPinnedServer('win32', 'x64')).toBe(false);
-    expect(Object.keys(LIVEKIT_SERVER_PINS.assets).every((key) => key.startsWith('linux-'))).toBe(true);
+    expect(hasPinnedServer('win32', 'x64')).toBe(true);
+    expect(hasPinnedServer('win32', 'arm64')).toBe(false);
+    expect(Object.keys(LIVEKIT_SERVER_PINS.assets).every((key) => !key.startsWith('darwin-'))).toBe(true);
     expect(ADAPTER_FIELD_DEFAULTS['voice_runtime.livekit']?.fetch_server).toBe(hasPinnedServer());
 
     const registry = createAdapterMechanism({ env: {} }).registry;

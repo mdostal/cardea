@@ -120,7 +120,8 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
     const found = findTailscale(deps.env, undefined, platform);
     if (found === undefined && platform === 'win32') throw notInstalled();
     const binary =
-      found ?? (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
+      found ??
+      (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
     return { binary, ...(deps.env.HOME === undefined ? {} : { home: deps.env.HOME }) };
   };
   const providerFor = async (
