@@ -19,14 +19,24 @@ findings:
     summary: Installing needs a terminal, Node and git; non-technical operators stop at the install section.
     status: open
     run: docs/research/persona-sim/newcomer-check/journey.json
-    accepted: null
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
   - id: f14
     personas: 10
     blocked: 1
     summary: Fear of unexpected charges on the number and carrier screens.
     status: open
     run: docs/research/persona-sim/setup-pages-check/f14.json
-    accepted: null
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
   - id: f29
     personas: 7
     blocked: 3
@@ -96,7 +106,12 @@ findings:
     summary: Browser voice testing is missing from the review.
     status: open
     run: docs/research/persona-sim/setup-pages-check/f114.json
-    accepted: null
+    accepted:
+      by: operator
+      date: 2026-12-28
+      where: >-
+        Said in the Cardea build chat on 28 December 2026, asked about these three findings: the first version is for
+        the maker's own use and for technical people; the full release must install with a double click
   - id: f115
     personas: 1
     blocked: 1
