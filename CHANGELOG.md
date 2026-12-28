@@ -2,7 +2,7 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-28)
 
 The first version. Cardea is a receptionist you run on your own computer: it talks with people, finds out what they want, and then puts them through, books a time or takes a message (on the phone: not proven live).
 
