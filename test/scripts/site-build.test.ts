@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { INTERNAL_WORDS } from '../../scripts/docs-check.mjs';
-import { type Ledger, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from '../../scripts/live-checks.mjs';
+import { type Ledger, type LiveCheck, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from '../../scripts/live-checks.mjs';
 import {
   buildSite,
   checkSiteClaims,
@@ -117,14 +117,15 @@ describe('the built page', () => {
       expect(cost.source.length).toBeGreaterThan(3);
     }
     expect(plain(costs)).toMatch(/billed by/i);
-    expect(plain(page)).not.toMatch(/\b(sign up|subscribe|pricing plans?|hosted version|our cloud|free trial|per seat)\b/i);
+    expect(plain(page)).not.toMatch(
+      /\b(sign up|subscribe|pricing plans?|hosted version|our cloud|free trial|per seat)\b/i,
+    );
   });
 
   it('names no internal product and no ticket', () => {
     const text = plain(page);
     for (const word of INTERNAL_WORDS) {
-      const pattern =
-        word === 'PANT-<n>' ? /PANT-\d+/ : new RegExp(`(^|[^A-Za-z0-9])${word}(?![A-Za-z0-9])`, 'i');
+      const pattern = word === 'PANT-<n>' ? /PANT-\d+/ : new RegExp(`(^|[^A-Za-z0-9])${word}(?![A-Za-z0-9])`, 'i');
       expect(text, word).not.toMatch(pattern);
     }
   });
@@ -142,10 +143,13 @@ describe('the built page', () => {
 });
 
 describe('claims on the page follow docs/live-checks.yaml', () => {
-  const open: Ledger = {
-    version: 1,
-    checks: [{ id: 'meeting-live-check', title: 'Joins a real meeting', status: 'not_run', claims: ['joins meetings'] }],
+  const meeting: LiveCheck = {
+    id: 'meeting-live-check',
+    title: 'Joins a real meeting',
+    status: 'not_run',
+    claims: ['joins meetings'],
   };
+  const open: Ledger = { version: 1, checks: [meeting] };
 
   it('finds an unmarked claim in a paragraph or a list item', () => {
     expect(checkSiteClaims('x.html', '<p>It joins meetings for you.</p>', open)).toHaveLength(1);
@@ -154,7 +158,10 @@ describe('claims on the page follow docs/live-checks.yaml', () => {
   });
 
   it('lets a passed check make its claim', () => {
-    const passed: Ledger = { version: 1, checks: [{ ...open.checks[0], status: 'passed', date: '2026-12-27', evidence: 'x' }] };
+    const passed: Ledger = {
+      version: 1,
+      checks: [{ ...meeting, status: 'passed', date: '2026-12-27', evidence: 'x' }],
+    };
     expect(checkSiteClaims('x.html', '<p>It joins meetings for you.</p>', passed)).toEqual([]);
   });
 
