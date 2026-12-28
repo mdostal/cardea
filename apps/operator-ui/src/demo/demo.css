@@ -1,8 +1,5 @@
-/* The demo's banner: on every screen, above the app, and in view as the page scrolls. */
+/* The demo's banner: on every screen, above the app. It scrolls away with the page, so it covers nothing. */
 .demo-banner {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   padding: var(--space-2) var(--space-4);
   background: var(--color-accent);
   color: var(--color-on-accent);
