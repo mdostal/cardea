@@ -104,3 +104,73 @@ describe('restart on a new install', () => {
     expect(t.output()).toContain('starts again here');
   });
 });
+
+// PANT-3728: on Windows, under the sign-in task or the Startup launcher; the platform is injected, so this runs here.
+describe('restart on a new install on Windows', () => {
+  const base = {
+    SystemRoot: 'C:\\Windows',
+    CARDEA_SIGN_IN_NAME: 'Cardea',
+    CARDEA_LAUNCHER: 'C:\\Users\\someone\\AppData\\Local\\Cardea Launcher\\Cardea.vbs',
+  };
+
+  function windows(env: NodeJS.ProcessEnv, runCode = 0) {
+    const ran: string[] = [];
+    const t = setup({
+      platform: 'win32',
+      env,
+      runHidden: async (file, args) => {
+        ran.push([file, ...args].join(' '));
+        t.events.push('schtasks');
+        return runCode;
+      },
+      launch: (file, args) => {
+        ran.push(`launch ${[file, ...args].join(' ')}`);
+        t.events.push('launch');
+      },
+    });
+    return { ...t, hidden: ran };
+  }
+
+  it('under the scheduled task, closes, asks the task for a new instance and exits 0, with no shell', async () => {
+    const t = windows({ ...base, CARDEA_SUPERVISOR: 'taskscheduler' });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'schtasks', 'exit 0']);
+    expect(t.hidden).toEqual(['C:\\Windows\\System32\\schtasks.exe /Run /TN Cardea']);
+    expect(t.ran).toEqual([]);
+    expect(t.output()).toContain('the task Cardea starts it again');
+  });
+
+  it('when the task does not run, starts its launcher again with no window', async () => {
+    const t = windows({ ...base, CARDEA_SUPERVISOR: 'taskscheduler' }, 1);
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'schtasks', 'launch', 'exit 0']);
+    expect(t.hidden[1]).toBe(`launch C:\\Windows\\System32\\wscript.exe //B //NoLogo ${base.CARDEA_LAUNCHER}`);
+  });
+
+  it('never runs a task name that is not one Cardea writes', async () => {
+    const t = windows({ ...base, CARDEA_SUPERVISOR: 'taskscheduler', CARDEA_SIGN_IN_NAME: 'Other & calc' });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'launch', 'exit 0']);
+  });
+
+  it('under the Startup launcher, starts the launcher again and exits 0', async () => {
+    const t = windows({ ...base, CARDEA_SUPERVISOR: 'startup' });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'launch', 'exit 0']);
+    expect(t.ran).toEqual([]);
+  });
+
+  it('with no launcher it can trust, says so plainly and exits for a restart, never pretending', async () => {
+    const t = windows({ SystemRoot: 'C:\\Windows', CARDEA_SUPERVISOR: 'startup', CARDEA_LAUNCHER: 'relative.vbs' });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', `exit ${EXIT_RESTART}`]);
+    expect(t.output()).toContain('nothing here could start it again');
+  });
+
+  it('started by hand in a window on Windows, runs the command again there as before', async () => {
+    const t = windows({ SystemRoot: 'C:\\Windows' });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'again', 'exit 3']);
+    expect(t.hidden).toEqual([]);
+  });
+});

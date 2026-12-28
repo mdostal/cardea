@@ -19,6 +19,7 @@ import { sshHostProblem } from '../../where/host.js';
 import { MoveError, moveSummary, REMOTE_PORT, TUNNEL_PORT } from '../../where/move.js';
 import { receiveReceptionist } from '../../where/receive.js';
 import { SERVICE_KINDS, ServiceError, ServiceLayoutError } from '../../where/service.js';
+import { SIGN_IN_KINDS } from '../../where/sign-in-task.js';
 import type { WhereServices } from '../../where/services.js';
 import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
@@ -47,11 +48,12 @@ async function plainly<T>(run: () => Promise<T>): Promise<T> {
 }
 
 export const serviceView = z.strictObject({
-  kind: z.enum(SERVICE_KINDS),
+  /** A systemd or Podman user service; on Windows a scheduled task or the Startup folder (PANT-3728). */
+  kind: z.enum([...SERVICE_KINDS, ...SIGN_IN_KINDS]),
   installed: z.boolean(),
   enabled: z.boolean(),
   active: z.boolean(),
-  /** False while the user's services wait for a login; null when that could not be read. */
+  /** False while the user's services wait for a login, and always on Windows (it starts at sign-in); null when that could not be read. */
   starts_at_boot: z.boolean().nullable(),
 });
 
@@ -91,7 +93,7 @@ export const whereShowOperation: Operation<typeof showInput, typeof showOutput> 
       ...standing,
       server: server === undefined ? null : tunnelTo(server),
       ...(service === null
-        ? { next: 'cardea where service install --kind systemd' }
+        ? { next: `cardea where service install --kind ${where(ctx).defaultKind ?? 'systemd'}` }
         : standing.moved !== null || standing.held.length > 0
           ? { next: 'cardea where answer' }
           : {}),
@@ -108,13 +110,14 @@ export function tunnelTo(server: ServerFacts): { tunnel: string; open: string } 
   };
 }
 
-const installInput = z.strictObject({ kind: z.enum(SERVICE_KINDS).default('systemd') });
+/** No kind means this computer's own: systemd, or a sign-in task on Windows (which falls back to the Startup folder). */
+const installInput = z.strictObject({ kind: z.enum([...SERVICE_KINDS, 'taskscheduler']).optional() });
 const installOutput = z.strictObject({ service: serviceView, lines: z.array(z.string()), next: z.string() });
 
 export const whereServiceInstallOperation: Operation<typeof installInput, typeof installOutput> = {
   name: 'where.service.install',
   description:
-    'Install a user service on this machine that starts Cardea at boot: a systemd user unit running Node, or a Podman container started by systemd.',
+    'Install a user service on this machine that starts Cardea at boot: a systemd user unit running Node, or a Podman container started by systemd. On Windows: a scheduled task that starts Cardea when you sign in, or the Startup folder where Windows does not allow the task.',
   input: installInput,
   output: installOutput,
   surfaces: { cli: true, api: true, mcp: true },

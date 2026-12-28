@@ -20,8 +20,7 @@ import type { SetupBy } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
 import { moveSummary } from '../where/move.js';
 import { rentSummary } from '../where/rental.js';
-import type { ServiceKind } from '../where/service.js';
-import type { WhereServices } from '../where/services.js';
+import type { HomeServiceKind, WhereServices } from '../where/services.js';
 import {
   LOCAL_MODEL_ADAPTER,
   WHERE_ADDRESS_KEY,
@@ -102,7 +101,8 @@ export async function settleWhere(
       'Until then it runs on this machine; nothing was installed on the server.',
     );
   } else if (wantsServiceAtBoot(answers)) {
-    const kind = (answers[WHERE_SERVICE_KEY] === 'podman' ? 'podman' : 'systemd') as ServiceKind;
+    // On Windows the first choice is the sign-in task (PANT-3728): there is no systemd there.
+    const kind: HomeServiceKind = answers[WHERE_SERVICE_KEY] === 'podman' ? 'podman' : (where?.defaultKind ?? 'systemd');
     const retry = `cardea where service install --kind ${kind}`;
     if (where === undefined) {
       lines.push(

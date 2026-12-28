@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import * as hostPath from 'node:path';
 import { isAbsolute, join, resolve } from 'node:path';
+import { signInHome } from '../where/sign-in-paths.js';
 import { assertHomeSafe } from './guards.js';
 
 /** An absolute instance home that passed `assertHomeSafe`. */
@@ -9,7 +10,7 @@ export type HomePath = string & { __brand: 'HomePath' };
 
 /**
  * The instance home, in order: the `--home` flag, `CARDEA_HOME`, the home the installed user service
- * runs on (`cardea where service install`), then the default of `defaultHome`. Under `CARDEA_TEST=1`
+ * runs on (`cardea where service install`; on Windows the sign-in task's launcher), then the default of `defaultHome`. Under `CARDEA_TEST=1`
  * the last two are refused, so a test can never touch the real data directory. Throws when the home is
  * unsafe. `platform` is injectable so the Windows branch is tested on Linux.
  */
@@ -27,8 +28,8 @@ export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv; platf
           'Set CARDEA_HOME or pass --home to a scratch directory.',
       );
     }
-    // Windows has no systemd unit to read; its sign-in task is a later ticket (PANT-3728).
-    home = (platform === 'win32' ? undefined : serviceHome(env)) ?? defaultHome({ env, platform });
+    // Windows has no systemd unit to read: there, the home the sign-in task's launcher runs (PANT-3728).
+    home = (platform === 'win32' ? signInHome(env) : serviceHome(env)) ?? defaultHome({ env, platform });
   }
   assertHomeSafe(home);
   return home as HomePath;

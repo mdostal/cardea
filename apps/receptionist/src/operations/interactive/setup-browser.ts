@@ -115,7 +115,8 @@ async function runInBackground(home: HomePath, io: SetupBrowserIo): Promise<stri
     return undefined;
   }
   try {
-    await where.installService(home, 'systemd');
+    // This computer's own kind: systemd, or on Windows the sign-in task (PANT-3728).
+    await where.installService(home);
     const until = Date.now() + (io.backgroundMs ?? BACKGROUND_MS);
     do {
       const url = await (io.ownService ?? ownRunningService)(home);

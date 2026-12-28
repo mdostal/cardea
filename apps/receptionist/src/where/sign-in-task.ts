@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { win32 } from 'node:path';
 import { defaultHome } from '../home/resolve.js';
 import type { HostResult } from './host.js';
-import { listenEnv } from './service.js';
+import { listenEnv, ServiceError } from './service.js';
 import {
   FIRST_SIGN_IN_NAME,
   launcherValue,
@@ -33,7 +33,8 @@ export type SignInKind = (typeof SIGN_IN_KINDS)[number];
 /** What `CARDEA_SUPERVISOR` says in a Cardea started by each kind's launcher. */
 export const SUPERVISOR: Readonly<Record<SignInKind, string>> = { taskscheduler: 'taskscheduler', startup: 'startup' };
 
-export class SignInError extends Error {
+/** A plain refusal; a ServiceError, so every surface shows its message as it is. */
+export class SignInError extends ServiceError {
   override name = 'SignInError';
 }
 
@@ -86,6 +87,19 @@ export function defaultSignInHost(platform: NodeJS.Platform = process.platform, 
     launch: (file, args) => {
       spawn(file, [...args], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();
     },
+  };
+}
+
+/** Reaches nothing: what the sign-in task sees under CARDEA_TEST when a test gives no host of its own. */
+export function inertSignInHost(platform: NodeJS.Platform): SignInHost {
+  return {
+    platform,
+    env: {},
+    run: async (file) => ({ code: 127, stdout: '', stderr: `${file}: not run under CARDEA_TEST` }),
+    writeFile: () => undefined,
+    readFile: () => undefined,
+    remove: () => undefined,
+    launch: () => undefined,
   };
 }
 
