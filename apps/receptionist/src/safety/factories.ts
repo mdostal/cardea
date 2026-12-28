@@ -30,6 +30,7 @@ import {
   createScreeningPolicy,
   deskSectionOf,
   mannerSayables,
+  referralTermsText,
   speechRulesText,
   standingOfferLine,
 } from '../screening/index.js';
@@ -133,6 +134,9 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
         // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
         ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
+        // A would-be partner is told the terms of their direction, and the rules give them as full sentences (PANT-3315):
+        // "a referral fee of 10 to 20 percent of that work" was refused as a leak (PANT-3704).
+        ...(config.desk?.referral === undefined ? [] : referralTermsText(config.desk.referral).slice(1, 3)),
       ],
       forbiddenSubstrings: [
         ...(deps.secrets?.() ?? []),

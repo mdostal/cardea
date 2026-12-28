@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // The live check `operator-call-status` (PANT-3665, docs/live-checks.yaml): one real call from Cardea to the
 // operator's own confirmed phone, through the operator's own running service. It takes no number, because Cardea
-// itself takes none: the operator confirms their phone on the page first (Phone line, Your own phone).
+// itself takes none: the operator gives their phone on the page first (Phone line, Your own phone).
 //
 // Without --place-the-call it only says whether a call could be placed now. With it, it leaves an example update
 // when there is none, asks for one call, waits for its end and prints a record without any number or word said:
 //
-//   answered       the operator answers, keys the code, hears the update, asks two things and hangs up
+//   answered       the operator answers, hears the update, asks two things and hangs up
 //   not-answered   the operator lets it ring
-//   voicemail      the call goes to voicemail, which never keys a code
+//   voicemail      the call goes to voicemail, and the phone company says a machine answered
 //
 // It ends `live operator call: PASS <case>` or FAIL. That output in a pull request is what moves the ledger entry,
 // never this script. It costs a call of up to 22 minutes at the phone company, and the model, listener and voice.
@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 const MAIN = fileURLToPath(new URL('../apps/receptionist/dist/cli/main.js', import.meta.url));
 const POST_LOG = 'Plivo post about a call to the operator';
 const REFUSED_LOG = 'Plivo stream refused';
-const RUNNING = ['ringing', 'code', 'talking'];
+const RUNNING = ['ringing', 'talking'];
 const LONGEST_MS = 25 * 60_000;
 const LOOK_AGAIN_MS = 3_000;
 const EXAMPLE = {
@@ -36,7 +36,7 @@ const EXAMPLE = {
   detail: 'The test was set up today. It takes about two minutes.',
 };
 /** What each case must end as. */
-const WANTED = { answered: ['done'], 'not-answered': ['not_answered'], voicemail: ['no_code', 'not_answered'] };
+const WANTED = { answered: ['done'], 'not-answered': ['not_answered'], voicemail: ['done', 'not_answered'] };
 
 const say = (line) => process.stdout.write(`live operator call: ${line}\n`);
 const fail = (line) => {
@@ -85,7 +85,7 @@ function posts(from) {
 
 const before = operatorCall(['show']);
 if (!before.phone_confirmed) {
-  fail('no phone is confirmed. On the page open Phone line, then Your own phone, and press Call me to confirm.');
+  fail('no phone is confirmed. On the page open Phone line, then Your own phone, and press Call me now.');
 }
 if (values['place-the-call'] && (values.update || before.update_set_at === null)) {
   if (values.update) operatorCall(['update', values.update]);
@@ -127,7 +127,7 @@ const record = {
 process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
 if (!wanted.includes(one.state)) fail(`the call ended as ${one.state}, not ${wanted.join(' or ')}`);
 if (values.case === 'answered' && (record.said_by_operator < 2 || record.said_by_assistant < 3)) {
-  fail('the code was taken, but there was no talk both ways');
+  fail('the call was answered, but there was no talk both ways');
 }
-if (values.case !== 'answered' && mine.length > 0) fail('something of the update was said without a code');
+if (values.case === 'voicemail' && one.state === 'done' && !one.machine) fail('nothing says a machine answered');
 say(`PASS ${values.case}`);

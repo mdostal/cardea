@@ -1,11 +1,11 @@
-// PANT-3665: the operator's own phone on the Phone line page. The code goes out once and leaves its box; the page
-// shows the server's masked number, why no call is possible, how the last call went and what was said, as text.
+// PANT-3665: the operator's own phone on the Phone line page. The page asks for
+// no code, and shows the server's masked number, why no call is possible, how the last call went and what was said, as text.
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { OperatorPhone, OperatorPhoneAsk } from '../../src/api/person';
-import { CALL_NOW, CONFIRM_CALL, OWN_PHONE_TITLE, YourOwnPhone } from '../../src/screens/YourOwnPhone';
+import { CALL_NOW, OWN_PHONE_TITLE, YourOwnPhone } from '../../src/screens/YourOwnPhone';
 import { fakeOperatorPhone, fakeServices, renderWithServices } from '../support/render';
 
 function shown(first: Partial<OperatorPhone>, after: (ask: OperatorPhoneAsk) => Partial<OperatorPhone> = () => first) {
@@ -33,16 +33,14 @@ const last = (over: Partial<NonNullable<OperatorPhone['last']>>): OperatorPhone[
   ...over,
 });
 
-it('sends the number and the code once, empties the code box and shows that the phone rings', async () => {
+it('takes the number and nothing else, and shows that the phone rings', async () => {
   const user = userEvent.setup();
   const asked = shown({}, () => ({ waiting: '•••• 88', last: last({ purpose: 'confirm', state: 'ringing' }) }));
   await user.type(await screen.findByLabelText(/Your number/), '+1 (415) 555-0188');
-  const code = screen.getByLabelText(/four digits/) as HTMLInputElement;
-  await user.type(code, '4711');
-  await user.click(screen.getByRole('button', { name: CONFIRM_CALL }));
+  await user.click(screen.getByRole('button', { name: CALL_NOW }));
   expect(await screen.findByText('Your phone is ringing now.')).toBeTruthy();
-  expect(asked).toEqual([{ number: '+14155550188', code: '4711' }]);
-  expect(code.value).toBe('');
+  expect(asked).toEqual([{ number: '+14155550188' }]);
+  expect(document.body.textContent).not.toMatch(/code of/);
   expect(document.body.textContent).toContain('Not confirmed yet: •••• 88');
 });
 
@@ -53,12 +51,9 @@ it('calls now, and says what is missing before any call', async () => {
   expect(asked).toEqual([{ call: 'now' }]);
 });
 
-it('offers no call while something is missing, and calls again only after the person allows it', async () => {
-  const user = userEvent.setup();
-  const asked = shown({ number: '•••• 88', problem: 'studio still needs a voice.', locked: true });
+it('offers no call while something is missing', async () => {
+  shown({ number: '•••• 88', problem: 'studio still needs a voice.' });
   expect((await screen.findByRole('button', { name: CALL_NOW })).hasAttribute('disabled')).toBe(true);
-  await user.click(screen.getByRole('button', { name: 'Allow calls again' }));
-  expect(asked).toEqual([{ allow: true }]);
 });
 
 it('shows what was said as text and what is kept for the agents', async () => {

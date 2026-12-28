@@ -16,6 +16,8 @@ export interface Speech {
   ): { audio(bytes: Buffer): void; close(): void };
   /** One part of a line as 8 kHz mono mu-law. */
   speak(text: string, signal: AbortSignal): Promise<Buffer>;
+  /** The same in pieces, as they are made, so the first is heard before the last exists (PANT-3705). */
+  stream?(text: string, signal: AbortSignal): AsyncIterable<Buffer>;
   /** The parts a line is spoken in, in order; without it a line is spoken whole. */
   parts?(text: string): string[];
   /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice (PANT-2785). */
@@ -40,6 +42,49 @@ export function deepgram(key: string): Speech {
       return Buffer.from(await response.arrayBuffer());
     },
   });
+}
+
+/** Speech is held until this much of a part is there, so that a slow second piece leaves no gap. */
+const HELD_BYTES = 1600;
+
+/** A part of a line in pieces: as they are made, or whole from a voice that does not stream. */
+async function* spokenBy(speech: Speech, part: string, signal: AbortSignal): AsyncGenerator<Buffer> {
+  if (speech.stream) yield* speech.stream(part, signal);
+  else yield await speech.speak(part, signal);
+}
+
+/** Runs `source` at once and hands its pieces out in order; `done` settles when it has made its last. */
+function eager(source: AsyncIterable<Buffer>): { pieces: AsyncIterable<Buffer>; done: Promise<void> } {
+  const made: Buffer[] = [];
+  let over = false;
+  let error: unknown;
+  let wake: () => void = () => {};
+  const done = (async () => {
+    try {
+      for await (const piece of source) {
+        made.push(piece);
+        wake();
+      }
+    } catch (cause) {
+      error = cause;
+    }
+    over = true;
+    wake();
+  })();
+  async function* pieces() {
+    for (let i = 0; ; i++) {
+      while (i >= made.length && !over) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+      const piece = made[i];
+      if (piece === undefined) break;
+      yield piece;
+    }
+    if (error !== undefined) throw error;
+  }
+  return { pieces: pieces(), done };
 }
 
 /** Room sound between utterances goes out in pieces this long, and at most `BED_LEAD_MS` ahead of the clock. */
@@ -125,23 +170,38 @@ export function mediaBridge(
     const turn = generation;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
-    const audio = synthesis.then(() => (live() ? speech.speak(part, signal) : undefined));
-    synthesis = audio.catch(() => {});
+    const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
+    synthesis = audio.then((one) => one?.done);
     playback = playback
       .then(async () => {
         if (!live()) return;
-        // A part a barge-in dropped, or a call that ended, is not a speech failure.
-        const spoken = await audio.catch((error: unknown) => {
+        let sent = 0;
+        let held: Buffer[] = [];
+        const send = () => {
+          const spoken = Buffer.concat(held);
+          held = [];
+          if (spoken.length === 0) return;
+          speaking = true;
+          sent += spoken.length;
+          const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+          for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
+        };
+        try {
+          for await (const piece of (await audio)?.pieces ?? []) {
+            if (!live()) return;
+            held.push(piece);
+            if (held.reduce((sum, one) => sum + one.length, 0) >= HELD_BYTES) send();
+          }
+        } catch (error) {
+          // A part a barge-in dropped, or a call that ended, is not a speech failure.
           if (live()) throw error;
-          return undefined;
-        });
-        if (!spoken || !live()) return;
-        speaking = true;
-        const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
-        for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
+        }
+        if (!live()) return;
+        send();
+        if (sent === 0) return;
         // Delay the stream close (and subsequent Redirect) until the closing line has played.
         await new Promise<void>((resolve) => {
-          const timer = setTimeout(() => completed?.(), Math.ceil(bytes.length / 8) + 2000);
+          const timer = setTimeout(() => completed?.(), Math.ceil(sent / 8) + 2000);
           completed = () => {
             clearTimeout(timer);
             completed = undefined;

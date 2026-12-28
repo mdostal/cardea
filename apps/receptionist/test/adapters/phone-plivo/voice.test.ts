@@ -95,6 +95,69 @@ describe('phone speech over a speech adapter', () => {
     expect(body).toContain(JSON.stringify(instructions).slice(1, -1));
   });
 
+  it('a voice that streams is heard on the line before its last word is made (PANT-3705)', async () => {
+    const pcm = Buffer.from(toneWav(GOOGLE_SHAPE, 0.5)).subarray(44);
+    let finish: () => void = () => {};
+    const rest = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let breaks: 'never' | 'before' | 'after' = 'never';
+    const spoken: string[] = [];
+    const tts: TtsAdapter = {
+      id: 'tts.streams',
+      formats: ['wav'],
+      maxChars: 400,
+      async speak({ text }) {
+        spoken.push(text);
+        return { audio: toneWav(GOOGLE_SHAPE, 0.1), format: 'wav' };
+      },
+      async *stream() {
+        if (breaks === 'before') throw new TtsError('rate_limit', 'tts.streams: rate_limit');
+        yield pcm.subarray(0, 12_000);
+        if (breaks === 'after') throw new TtsError('rate_limit', 'tts.streams: rate_limit');
+        await rest;
+        yield pcm.subarray(12_000);
+      },
+    };
+    const sent: { event: string; name?: string; media?: { payload: string } }[] = [];
+    const socket: PublicSocket = {
+      isOpen: () => true,
+      send: (frame: string) => void sent.push(JSON.parse(frame)),
+      close() {},
+      onClose() {},
+      onMessage() {},
+    } as unknown as PublicSocket;
+    const channel = channelVoice();
+    const bridge = mediaBridge(socket, 's', 'c', adapterSpeech(tts, channel));
+    const heard = () => sent.filter((one) => one.event === 'playAudio');
+    bridge.relay.send(JSON.stringify({ type: 'text', token: 'Hey, it is Ada.' }));
+    await waitFor(() => heard().length > 0);
+    expect(sent.some((one) => one.event === 'checkpoint')).toBe(false);
+    finish();
+    await waitFor(() => sent.some((one) => one.event === 'checkpoint'));
+    const line = Buffer.concat(heard().map((one) => Buffer.from(one.media?.payload ?? '', 'base64')));
+    expect(line.length).toBe(4000);
+    expect(Math.abs(linePitch(line) - GOOGLE_SHAPE.toneHz)).toBeLessThan(30);
+    bridge.frame(JSON.stringify({ streamId: 's', event: 'playedStream', name: '1' }));
+
+    // Nothing heard yet: the same part is asked for whole. Broken after some words: they are not said twice, and
+    // the channel's own voice takes the rest of the call.
+    const pieces = async (speech: Speech, text: string) => {
+      const out: Buffer[] = [];
+      for await (const piece of speech.stream?.(text, new AbortController().signal) ?? []) out.push(piece);
+      return Buffer.concat(out).length;
+    };
+    breaks = 'before';
+    const phone = adapterSpeech(tts, channel);
+    expect(await pieces(phone, 'One.')).toBe(800);
+    expect(spoken).toEqual(['One.']);
+    breaks = 'after';
+    expect(await pieces(phone, 'Two.')).toBeGreaterThan(0);
+    expect(channel.said).toEqual([]);
+    await pieces(phone, 'Three.');
+    expect(channel.said).toEqual(['Three.']);
+  });
+
   it('a cancelled part is not a failure; a failed adapter hands the rest of the call to the channel voice', async () => {
     const warn = vi.fn();
     const channel = channelVoice();

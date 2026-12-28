@@ -7,11 +7,12 @@ import {
   encodeMulaw,
   LINE_RATE,
   linearToMulaw,
+  lineFromStream,
   mulawToLinear,
   resample,
   wavToLine,
 } from '../../src/speech/telephone-audio.js';
-import { linePitch, toneWav } from '../support/fake-tts.js';
+import { GOOGLE_SHAPE, linePitch, toneWav } from '../support/fake-tts.js';
 
 const rms = (samples: ArrayLike<number>) => {
   let sum = 0;
@@ -130,4 +131,31 @@ describe('telephone audio', () => {
       expect(Math.abs(back - value)).toBeLessThanOrEqual(Math.max(8, Math.abs(value) * 0.035));
     }
   });
+});
+
+it('speech in pieces of any size reaches the line as the same sound as the whole of it (PANT-3705)', () => {
+  const wav = Buffer.from(toneWav(GOOGLE_SHAPE, 0.5));
+  const whole = wavToLine(wav);
+  const pcm = wav.subarray(44);
+  for (const size of [2, 50, 962, 4800, pcm.length]) {
+    const line = lineFromStream();
+    const out: Buffer[] = [];
+    let first = 0;
+    for (let at = 0; at < pcm.length; at += size) {
+      const piece = line.push(pcm.subarray(at, at + size));
+      if (piece.length > 0) first ||= at + size;
+      out.push(piece);
+    }
+    out.push(line.end());
+    const joined = Buffer.concat(out);
+    expect(joined.length, `${size}`).toBe(whole.length);
+    let apart = 0;
+    for (let i = 0; i < whole.length; i++) {
+      apart = Math.max(apart, Math.abs(mulawToLinear(joined[i] as number) - mulawToLinear(whole[i] as number)));
+    }
+    // One step of the line's own coding at this level.
+    expect(apart, `${size}`).toBeLessThanOrEqual(1100);
+    // The first sound is there after a few milliseconds of speech, not at its end.
+    if (size < 1000) expect(first).toBeLessThan(2000);
+  }
 });

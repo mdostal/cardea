@@ -47,7 +47,6 @@ export function fakeOperatorPhone(over: Partial<OperatorPhone> = {}): OperatorPh
     role: null,
     roles: ['studio'],
     agents: true,
-    locked: false,
     update_at: null,
     problem: null,
     last: null,

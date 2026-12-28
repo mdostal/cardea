@@ -11,16 +11,17 @@
 //
 // "Learn from my calls" (`rules.learn`) reads notes, a text file or recent calls on this install and suggests rules,
 // each with the sentence it came from (both drawn from `untrusted`). "Use this" is the same change as above.
+
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { OperationOutput, RuleScenario, SettingsView, Untrusted } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
-import { useSelection, useServices } from '../app/services';
+import { NoReceptionist, useChosen } from '../app/chosen';
+import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
@@ -891,7 +892,8 @@ function RulesOf({ slug }: { slug: string }) {
 }
 
 export function YourRules() {
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
   return (
     <section aria-labelledby="screen-title" className="settings-screen your-rules">
       <h1 id="screen-title">Your rules</h1>
@@ -902,11 +904,7 @@ export function YourRules() {
       <p className="small">
         <Link href="/settings">Back to Settings</Link>
       </p>
-      {slug ? (
-        <RulesOf key={slug} slug={slug} />
-      ) : (
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
-      )}
+      {slug ? <RulesOf key={slug} slug={slug} /> : <NoReceptionist chosen={chosen} />}
     </section>
   );
 }

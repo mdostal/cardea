@@ -101,6 +101,31 @@ describe('safety factories', () => {
     expect(matcher.find(`${sellerSection}${STANDING_OFFER}`)?.check).toBe('protected_run');
   });
 
+  it('lets a reply say the referral terms word for word, and still refuses the instruction around them (PANT-3704)', () => {
+    const config = {
+      ...SELLER_CONFIG,
+      desk: {
+        offers: [],
+        examples: [],
+        fillers: false,
+        referral: { wePay: { min: 10, max: 20 }, theyPay: { min: 5, max: 5 } },
+      },
+    };
+    const safety = createSafetyFactories({ limits: firstNumberLimits, clock });
+    const withheld = safety.withholds(config);
+    expect(withheld('When you bring work to us, we pay you a referral fee of 10 to 20 percent of that work.')).toBe(
+      false,
+    );
+    expect(
+      withheld(
+        'When we send work to the other party, the other party pays us a referral fee of 5 percent of that work.',
+      ),
+    ).toBe(false);
+    expect(
+      withheld('If the other party states a direction the other way round, correct it with the sentence above.'),
+    ).toBe(true);
+  });
+
   it('takes the confidential text from the fit criteria only; the segments are sayable', () => {
     expect(confidentialTexts(CONFIG)).toEqual(['Has a project starting within three months']);
     expect(confidentialTexts({ ...CONFIG, fitCriteria: [] })).toEqual([]);

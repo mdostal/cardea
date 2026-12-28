@@ -9,6 +9,7 @@
 // sides of the wall shows the warning first. The screen can only see the roles this session may reach, so
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearch } from 'wouter';
 import type { PendingApproval } from '../api/client';
@@ -20,8 +21,9 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { NoReceptionist, useChosen } from '../app/chosen';
 import { useNameOf } from '../app/receptionists';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
@@ -127,9 +129,9 @@ export function Roles() {
 
 function WhoAnswers() {
   const { client } = useServices();
-  const selection = useSelection();
+  const chosen = useChosen();
   const asked = new URLSearchParams(useSearch()).get('role');
-  const slug = asked || selection.slug;
+  const slug = asked || chosen.slug;
   const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -181,7 +183,7 @@ function WhoAnswers() {
       <section className="stack">
         <h1>Assistants</h1>
         <ThreeWords />
-        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
+        <NoReceptionist chosen={chosen} />
       </section>
     );
   }

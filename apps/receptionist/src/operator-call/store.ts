@@ -1,6 +1,5 @@
 // What Cardea keeps of its calls to the operator (PANT-3665, D141), in the install's registry and nowhere else: no
-// receptionist's file holds a row of them, so nothing that reads finished calls can find one. The code is not here;
-// it is in the secret store (number.ts).
+// receptionist's file holds a row of them, so nothing that reads finished calls can find one.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { withRegistry } from '../assistants/store.js';
@@ -23,9 +22,9 @@ export const operatorUpdateSchema = z.strictObject({
 });
 export type OperatorUpdate = z.output<typeof operatorUpdateSchema>;
 
+/** `no_code` and `wrong_code` are of calls placed before PANT-3705, when a code was asked for. */
 export const CALL_STATES = [
   'ringing',
-  'code',
   'talking',
   'done',
   'not_answered',
@@ -48,14 +47,20 @@ export interface FollowUp {
   text: string;
 }
 
+/** What a talk came to so far. */
+export interface SaidSoFar {
+  lines: readonly SaidLine[];
+  followUps: readonly FollowUp[];
+  /** Somebody else picked up: this number is not the operator's. */
+  wrongPerson: boolean;
+}
+
 export interface OperatorPhone {
   number: string | null;
   confirmed_at: number | null;
   pending: string | null;
   role: string | null;
   agents: boolean;
-  bad_calls: number;
-  locked: boolean;
 }
 
 export interface OperatorCall {
@@ -71,7 +76,7 @@ export interface OperatorCall {
   follow_ups: FollowUp[];
 }
 
-type PhoneRow = Omit<OperatorPhone, 'agents' | 'locked'> & { agents: number; locked: number };
+type PhoneRow = Omit<OperatorPhone, 'agents'> & { agents: number };
 type CallRow = Omit<OperatorCall, 'machine' | 'lines' | 'follow_ups'> & {
   machine: number;
   lines: string;
@@ -84,15 +89,13 @@ const NONE: OperatorPhone = {
   pending: null,
   role: null,
   agents: true,
-  bad_calls: 0,
-  locked: false,
 };
 
 async function phoneIn(store: Store): Promise<OperatorPhone> {
   const row = await store.get<PhoneRow>('select * from operator_phone where one = 1');
   if (row === undefined) return NONE;
-  const { number, confirmed_at, pending, role, bad_calls } = row;
-  return { number, confirmed_at, pending, role, bad_calls, agents: row.agents === 1, locked: row.locked === 1 };
+  const { number, confirmed_at, pending, role } = row;
+  return { number, confirmed_at, pending, role, agents: row.agents === 1 };
 }
 
 export const readOperatorPhone = (home: HomePath): Promise<OperatorPhone> => withRegistry(home, phoneIn);
@@ -102,17 +105,9 @@ export function changeOperatorPhone(home: HomePath, change: Partial<OperatorPhon
     db.transaction(async (tx) => {
       const next = { ...(await phoneIn(tx)), ...change };
       await tx.run(
-        `insert or replace into operator_phone (one, number, confirmed_at, pending, role, agents, bad_calls, locked)
-         values (1, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          next.number,
-          next.confirmed_at,
-          next.pending,
-          next.role,
-          Number(next.agents),
-          next.bad_calls,
-          Number(next.locked),
-        ],
+        `insert or replace into operator_phone (one, number, confirmed_at, pending, role, agents)
+         values (1, ?, ?, ?, ?, ?)`,
+        [next.number, next.confirmed_at, next.pending, next.role, Number(next.agents)],
       );
     }),
   );

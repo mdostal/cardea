@@ -73,8 +73,8 @@ it('passes a talk both ways and prints a record without the words', () => {
   for (const [, text] of TALK) expect(run.stdout).not.toContain(text);
 });
 
-it('fails a voicemail that was told the update', () => {
-  const run = probe({ state: 'no_code', lines: TALK.slice(0, 1) }, ['--place-the-call', '--case', 'voicemail']);
+it('fails a voicemail that nobody noticed to be one', () => {
+  const run = probe({ state: 'done', lines: TALK.slice(0, 1) }, ['--place-the-call', '--case', 'voicemail']);
   expect(run.status).toBe(1);
-  expect(run.stdout).toContain('without a code');
+  expect(run.stdout).toContain('nothing says a machine answered');
 });

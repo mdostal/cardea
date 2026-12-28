@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -62,13 +62,23 @@ voice_runtime.livekit.serverBinary: "${binary}"
     );
     const pack = join(dir, 'pack.json');
     writeFileSync(pack, JSON.stringify({ v: 1, voicePort: await freePorts() }));
-    const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, CARDEA_PORT: String(await freePort()) };
+    const config = scratchDir('cardea-voice-config-');
+    const env = {
+      CARDEA_HOME: home,
+      CARDEA_TEST_PACK: pack,
+      CARDEA_PORT: String(await freePort()),
+      XDG_CONFIG_HOME: config,
+    };
     const setup = await runCli(['setup', '--answers', answers], env, false);
     expect(setup.code, setup.err + setup.out).toBe(0);
     const service = spawnStart(env, false, command === 'start' ? ['start'] : ['talk', SLUG, '--voice']);
     const pattern = /http:\/\/127\.0\.0\.1:\d+\/talk\/studio\?t=[\w-]+/;
     await expect.poll(() => service.output(), { timeout: 30000 }).toMatch(pattern);
     const link = pattern.exec(service.output())?.[0] ?? '';
+    // The Cardea this test runs is listed in its own account folder, never in the person's (PANT-3701).
+    if (command === 'start') {
+      expect(readFileSync(join(config, 'cardea', 'installs.json'), 'utf8')).toContain(`127.0.0.1:${env.CARDEA_PORT}/`);
+    }
     const subscribe = async () => {
       const browser = await signInBrowser({ operatorUrl: `http://127.0.0.1:${env.CARDEA_PORT}`, h: { home } });
       expect((await browser.call('talk.voice', { slug: SLUG })).body.data).toEqual({
