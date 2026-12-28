@@ -2901,6 +2901,24 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
+/* A separate Cardea that does not answer (PANT-3702): its name as text, not a link, with Remove beside it. */
+.who-off {
+  flex-wrap: wrap;
+}
+
+.who-off > span:first-child {
+  flex: 1;
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + 1.5rem);
+}
+
+.who-off > .who-made {
+  flex-basis: 100%;
+}
+
 .who-note,
 .who-made {
   margin: 0;

@@ -2,7 +2,8 @@
 // Opened, it lists the receptionists, by business when there are several, renames each and adds another one for the
 // same business. A business that must stay apart belongs in an install of its own (D10, D58), and the menu says so.
 // On the computer Cardea runs on, to a session that reaches the whole install, it also lists the other Cardeas of this
-// computer as plain links to their own pages, and adds another organisation (s29-org-menu, PANT-3663, D140).
+// computer as plain links to their own pages, and adds another organisation (s29-org-menu, PANT-3663, D140); one that
+// does not answer is shown as not running and can be taken off the list (PANT-3702, SeparateCardeas.tsx).
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Installs } from '../api/person';
@@ -10,10 +11,10 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { addAnotherPath } from '../screens/setup-paths';
 import { START_PATH } from '../setup/Start';
-import { AddOrganisation } from './AddOrganisation';
 import { RenameReceptionist } from './RenameReceptionist';
 import { byOrganisation, type Receptionist, useReceptionists } from './receptionists';
 import { HOME } from './routes';
+import { SeparateCardeas } from './SeparateCardeas';
 import { useSelection, useServices } from './services';
 import { useMenu } from './useMenu';
 
@@ -154,25 +155,7 @@ export function Switcher() {
             );
           })}
           <p className="small muted">{APART_NOTE}</p>
-          {installs.shown ? (
-            <section aria-label="Separate Cardeas">
-              <h2 className="who-place">Separate Cardeas</h2>
-              {installs.others.length > 0 ? (
-                <ul>
-                  {installs.others.map((one) => (
-                    <li key={one.address}>
-                      <a className="who-add who-away" href={one.address}>
-                        {one.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="small muted who-note">None yet. Each one shares nothing with this one.</p>
-              )}
-              {installs.can_add ? <AddOrganisation /> : null}
-            </section>
-          ) : null}
+          {installs.shown ? <SeparateCardeas others={installs.others} canAdd={installs.can_add} /> : null}
         </section>
       ) : null}
     </details>

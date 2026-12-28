@@ -150,6 +150,10 @@ export function fakePerson(): PersonClient {
     addOrganisation: async () => {
       throw new Error('not in this test');
     },
+    checkInstalls: async () => ({}),
+    forgetInstall: async () => {
+      throw new Error('not in this test');
+    },
     startFlayrLink: async () => ({
       id: 'example-link-id-0000',
       user_code: 'ABCD-EFGH',
