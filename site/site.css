@@ -212,6 +212,170 @@ main section.hero {
   text-decoration: underline;
 }
 
+/* The face: Doorway drawn from the logo. Only its features move; the arch stays still. */
+
+/* The script shows these; hidden, they stay hidden whatever display they have below. */
+.face-controls[hidden],
+.face-stage[hidden],
+.chip[hidden] {
+  display: none;
+}
+
+.face {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.face-frame {
+  position: relative;
+  width: min(100%, 18rem);
+  aspect-ratio: 1;
+}
+
+@media (max-width: 640px) {
+  .face-frame {
+    width: min(100%, 13rem);
+  }
+}
+
+.face-picture,
+.face-stage,
+.face-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.face-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.face-plate {
+  fill: #1e242b;
+}
+
+.face-arch {
+  fill: none;
+  stroke: #2b3a4a;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
+.face-mark {
+  fill: #f2f5f7;
+}
+
+.face-line {
+  fill: none;
+  stroke: #f2f5f7;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.face-bar {
+  fill: #6cc0be;
+}
+
+.face-bar-middle {
+  fill: #f0b84a;
+}
+
+.face-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.face-states {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Read out as the buttons' name; not shown. */
+.face-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--primary);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.chip:disabled {
+  cursor: progress;
+}
+
+.face-status:empty {
+  display: none;
+}
+
+.face figcaption {
+  max-width: 26rem;
+  color: var(--muted);
+}
+
+/* The mark for what is not proven live: a link to the list. */
+
+.unproven {
+  padding: 0.3rem 0.45rem;
+  color: var(--primary);
+  font-size: 0.875em;
+  text-decoration: none;
+}
+
+.unproven:hover {
+  text-decoration: underline;
+}
+
+.cards .proof {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+/* The proof links and the maker's links stand alone, so they are full touch targets. */
+
+.cards .proof a,
+#maker a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* The picture of a call. */
 
 .call {
@@ -457,4 +621,25 @@ footer {
   *::after {
     transition: none;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  .face-arch {
+    stroke: #ecefef;
+  }
+}
+
+/* The maker's other tools, and the call picture where it sits under the steps. */
+
+.maker {
+  padding-left: 1.25rem;
+}
+
+.maker li + li {
+  margin-top: 0.5rem;
+}
+
+#how .call {
+  max-width: 36rem;
+  margin-top: 1.5rem;
 }

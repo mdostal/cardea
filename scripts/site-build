@@ -2,10 +2,11 @@
 # Builds the website (s31-site): the page from site/ and the browser demo under demo/, in one folder that a
 # person copies to the gh-pages branch at launch (docs/launch.md). Prints the folder it wrote.
 #
-#   scripts/site-build [--out dist-site] [--demo apps/operator-ui/dist-demo] [--version 0.1.0]
+#   scripts/site-build [--out dist-site] [--demo apps/operator-ui/dist-demo]
+#     [--face apps/operator-ui/dist-site-face] [--version 0.1.0]
 #
 # Without --version the Mac button opens the newest release's page; with it, the named release's app.
-# The demo must be built first: npm run build.
+# The demo and the face must be built first: npm run build.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
