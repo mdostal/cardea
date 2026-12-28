@@ -36,6 +36,10 @@ X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 ```
 
+On GitHub Pages, which sends no headers, `scripts/site-build` puts the demo under the website's
+`demo/` folder and writes the same policy into its page as a `<meta>` tag (without
+`frame-ancestors`, which a tag cannot carry). See [launch.md](launch.md#building-the-website).
+
 ### Keeping it on the real screens
 
 - The demo client (`apps/operator-ui/src/demo/`) implements the same client interface as the real

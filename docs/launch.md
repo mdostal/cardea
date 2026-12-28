@@ -12,9 +12,22 @@ This records what is ready for Cardea to go public and what is left for the foun
 - **Pages shell**: the `gh-pages` branch (no shared history) holds a placeholder `index.html` (`noindex`) and `.nojekyll`. Its own README says how to drop the pages in. `/docs` is not used because GitHub Pages is public even for a private repository, so serving `/docs` would publish these developer docs early.
 - **Homepage**: the repository homepage is set to `https://mdostal.github.io/cardea/`, the URL the other god repos use.
 
+- **Website** (PANT-3697): one static page in `site/` with the browser demo under `demo/`, built into one folder by `scripts/site-build` (below). The page says what Cardea does, offers Install (the app on a Mac, the terminal line with a copy button on Linux and Windows) and Try it in your browser, lists the costs from the adapters' price facts with the day each was read, says what is not proven live yet, and has a FAQ and the licence. It loads nothing from another host, sets no cookie and carries its content policy in a `<meta>` tag, because GitHub Pages sends no headers. `npm run ui:e2e:site -w @cardea/operator-ui` checks the built folder in a browser and `scripts/docs-check` checks its claims against `docs/live-checks.yaml`; both run in `scripts/verify`.
+
+## Building the website
+
+```sh
+npm run build                               # builds the demo into apps/operator-ui/dist-demo
+scripts/site-build --version 0.1.0          # writes dist-site/: index.html, its CSS, script, logos and demo/
+```
+
+`--version` points the Mac button at that release's `Install-Cardea-<version>.zip`; without it the button goes to the latest release page. `--out <folder>` writes somewhere else. The build refuses to run without the demo, and fails when the page names a claim whose live check has not passed without saying it is not proven, or loads anything from another host. When a live check passes, build again: the "not proven yet" list and the page's markers follow `docs/live-checks.yaml`.
+
+To publish, copy the contents of `dist-site/` to the root of the `gh-pages` branch (keep `.nojekyll`), commit and push. The site is then at `https://mdostal.github.io/cardea/` and the demo at `https://mdostal.github.io/cardea/demo/`.
+
 ## Left for the founder
 
-1. Drop the launch pages into the `gh-pages` branch (replace `index.html`, add assets).
+1. Build the website with `scripts/site-build --version 0.1.0` and copy `dist-site/` into the `gh-pages` branch (see above).
 2. Make the repository public.
 3. Turn on GitHub Pages (branch `gh-pages`, folder `/`). The current GitHub plan refuses Pages on a private repository, so this has to come after step 2; a command for it is in the PANT-2695 comment.
 4. Release `dev` to `main` so the default branch shows the licence and the current README.

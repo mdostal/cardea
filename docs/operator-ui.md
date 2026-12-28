@@ -19,6 +19,7 @@ From the repository root (Node 24.15 or newer):
 | `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
 | `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
 | `npm run ui:e2e:demo -w @cardea/operator-ui` | The browser demo walked through set-up (see [demo.md](demo.md)) |
+| `npm run ui:e2e:site -w @cardea/operator-ui` | The built website under `/cardea/`: first screen, install cards, contrast, links and the demo at 390 and 1440 wide, light and dark (see [launch.md](launch.md#building-the-website)) |
 | `npm run videos -w @cardea/operator-ui` | Records the browser and terminal set-up videos (see [demo.md](demo.md)) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
 | `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
