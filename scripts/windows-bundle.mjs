@@ -60,7 +60,7 @@ export const TOP = 'Cardea';
 
 /**
  * The longest entry name (with `Cardea/`) the bundle may hold. MAX_PATH is 260 with the closing NUL; the folder
- * above `Cardea` is %LOCALAPPDATA%, `C:\Users\<name>\AppData\Local`, 43 characters for a 20-character user name,
+ * above `Cardea` is %LOCALAPPDATA% (the drive, `Users\<name>\AppData\Local`), 43 characters for a 20-character user name,
  * the longest a local account can have, plus one separator: 259 - 43 - 1 = 215.
  */
 export const PATH_BUDGET = 215;

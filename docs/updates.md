@@ -106,11 +106,11 @@ It checks the release's signature, downloads the pinned Node from nodejs.org (or
 - a native file is not Windows x64, or a file is a Linux or macOS binary;
 - it holds a link;
 - a name Windows refuses or reserves (`aux`, `con`, a colon), or two names that differ only in case;
-- a path would pass 215 characters with the `Cardea` folder in it. That limit is MAX_PATH under `C:\Users\<20 characters>\AppData\Local`;
+- a path would pass 215 characters with the `Cardea` folder in it. That limit is MAX_PATH under `%LOCALAPPDATA%` for a user name of 20 characters, the longest Windows allows;
 - a required file is missing;
 - it is larger than 400 MB.
 
-It signs the zip over `cardea windows bundle <version> win32-x64 sha256:<hex>`, a message of its own, so the bundle and the release archive can't pass for each other. It writes the zip and its `.sig` next to the release and never replaces them. `node scripts/windows-bundle.mjs --check <zip>` runs the same check on a bundle you already have.
+It signs the zip over its own message, "cardea windows bundle" with the version and the SHA-256 of the zip (the exact text is in `scripts/windows-bundle.mjs`), so the bundle and the release archive can't pass for each other. It writes the zip and its `.sig` next to the release and never replaces them. `node scripts/windows-bundle.mjs --check <zip>` runs the same check on a bundle you already have.
 
 It refuses to run on Windows itself. Nothing on Linux starts `node.exe`, loads the native modules or runs `cardea.cmd`, and the command says so after each build. Until it is run on a real Windows computer, the bundle is not proven to work there: `windows-bundle-runs` in [live-checks.yaml](live-checks.yaml) is `not_run`. The first build, of 0.1.0-dev.0 on Linux, was 272 MB zipped (625 MB unpacked), 45,579 files, and its longest name was 182 characters.
 
