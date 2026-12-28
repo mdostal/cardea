@@ -499,3 +499,7 @@ tickets:
     kind: fix
     status: done
     why: "An owner check that cannot run refuses instead of passing. Without process.getuid (Windows) an existing home is not adopted and the message says its owner could not be checked (apps/receptionist/src/core/init.ts), an existing header file does not count as Cardea's own (apps/receptionist/src/home/token.ts), and the browser on this computer is not trusted and gets the code screen (apps/receptionist/src/control/ui/this-computer.ts). Linux and macOS behave as before. Proved by apps/receptionist/test/core/init-failure.test.ts, apps/receptionist/test/cli/token.test.ts and apps/receptionist/test/control/ui/this-computer.test.ts."
+  PANT-3731:
+    kind: fix
+    status: done
+    why: "A pause in a meeting is never lost. When somebody spoke while the outside step was still at work, or the pause's timer fired a moment early, the ask waited until the next spoken line; now it is taken up when the step ends or the pause is really over. Nothing private was said in that state: the refusal was only recorded late. Found by a full check on a busy machine. Proved by apps/receptionist/test/companion/speak-up.test.ts."

@@ -95,6 +95,8 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
   let count = 0;
   let lastLine: number | undefined;
   let running = false;
+  /** A pause came while the outside step was still at work on an earlier one: it is taken up when that ends. */
+  let missed = false;
   let delivering = false;
   let line: Line | undefined;
   let pauseTimer: unknown;
@@ -182,14 +184,25 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
   };
 
   const atPause = async () => {
+    // A timer may fire a moment early: the pause is asked about again when it is really over, not at the next line.
+    const left = limits.pauseMs - (timers.now() - lastHeard);
+    if (left > 0 && !stopped && !othersSpeaking && !cutOff) return schedule(left);
     if (!paused()) return;
     if (line?.state === 'ready') return deliver(line);
     // Something waits for the operator, the limit is reached or the gap is not over: the outside step is not asked.
-    if (line !== undefined || running || count >= limits.linesPerCall) return;
+    if (line !== undefined || count >= limits.linesPerCall) return;
+    if (running) {
+      missed = true;
+      return;
+    }
     if (lastLine !== undefined && timers.now() - lastLine < limits.gapMs) return;
     running = true;
     const run = await deps.outside.run().catch(() => ({ status: 'nothing' as const }));
     running = false;
+    if (missed) {
+      missed = false;
+      if (!stopped) schedule(limits.pauseMs - (timers.now() - lastHeard));
+    }
     if (stopped || run.status !== 'candidates') return;
     const taken = take(run.candidates);
     // The model took a moment: the line goes only if the pause still holds, otherwise at the next one.
