@@ -150,7 +150,9 @@ function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.s
   const words: Untrusted = {};
   for (const [path, value] of Object.entries(untrusted))
     if (path.startsWith(`calls[${index}].`)) words[path.replace(`calls[${index}].`, 'call.')] = value;
-  const summary = found ? untrusted[`calls[${index}].about`] : text('Planning call for the spring shop pages.', 'summary');
+  const summary = found
+    ? untrusted[`calls[${index}].about`]
+    : text('Planning call for the spring shop pages.', 'summary');
   if (summary) words['call.summary'] = summary;
   turns.forEach((turn, idx) => {
     words[`call.transcript[${idx}].text`] = text(turn.text, turn.role === 'party' ? 'party' : 'assistant');
