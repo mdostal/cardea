@@ -1,6 +1,6 @@
 name: cardea-s31-launch
 title: 'Launch: installed by double-click, a website, and the first public release'
-status: in_planning
+status: in_progress
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s29-screeners-live

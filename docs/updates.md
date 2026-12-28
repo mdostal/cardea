@@ -34,6 +34,19 @@ What an update needs to finish or undo is kept in the install folder, not in the
 
 The database copy and the databases set aside hold callers' data. They are deleted 7 days after the update ended (at the next update or hourly timer run), and at once when a caller is erased with `cardea contacts forget`, except a copy an update that did not end still needs; `forget` says so.
 
+## What the install line installs
+
+The `scripts/install` line installs the newest published release, not a branch. It finds the newest release on the repository's releases page, downloads `cardea-<version>.tar.gz` and its `.sig`, and installs it only when one of Cardea's release keys signed that exact version and archive (the same check as `scripts/install-server` and `cardea update`, described under [Verified releases](#verified-releases)). The check uses the Node that the installer has already brought, not `openssl`, so it works with the LibreSSL that ships with macOS. When it is done the window says `installed: <folder> (signed release <version>)`.
+
+- If the archive or the signature does not match, nothing is installed and the message says so. A Cardea that is already installed stays as it was and keeps running.
+- If no release is published yet, the installer says so in one sentence and changes nothing. If the releases page cannot be reached, it says that and changes nothing.
+- `--release <x.y.z>` installs that release instead of the newest one, with the same check. The Mac app uses it to install its own version.
+- `--ref <branch or tag>` installs the source of a branch or tag. This is not a checked release: the window says so, and no signature is checked. `--release` and `--ref` cannot be used together.
+- `--release-key <file.pem>` adds one more public key to trust, for example for a test release signed with your own key.
+- `CARDEA_INSTALL_RELEASES` points the installer at another releases page with the same layout (`<base>/latest`, `<base>/download/v<version>/…`).
+
+Installing again keeps your assistants, keys and data: they live in the Cardea home, and the installer replaces only the program.
+
 ## Installing again over a running Cardea
 
 Pasting the `scripts/install` line again replaces the program under a Cardea that is already running. The running Cardea notices the new program within a few seconds and restarts on it once no call is live and no meeting is being joined or held. Until then it keeps the old version: the installer says what it waits for, the operator page shows "Cardea version X is installed … right now 1 call is live", and `cardea update pending` answers the same. A Cardea started from a git checkout you develop in is never restarted by itself.
@@ -70,6 +83,8 @@ To publish a release, tag it, then sign it and upload both files as assets of th
 ```sh
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
+
+`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. It uploads nothing; attach the five files to the GitHub release yourself.
 
 Attach the set-up videos made from that tag as well (`npm run videos -w @cardea/operator-ui`, see [demo.md](demo.md#set-up-videos)), so they show the release they come with.
 

@@ -5,7 +5,9 @@
 #
 # It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
 # against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
-# Cardea source as an archive, builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
+# newest published Cardea release and checks its signature (PANT-3694: Ed25519 over
+# "cardea release <version> sha256:<hex>", the key install-server and `cardea update` trust; a release that
+# does not match is never installed), builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
 # opens the setup in your browser (PANT-3603; with --terminal: runs the setup wizard in the terminal). Run it
 # again to update; your receptionists and keys are kept, because they live in the instance home, never in the
 # program folder. A Cardea that runs restarts on the new version once no call is live and no meeting is in
@@ -13,10 +15,13 @@
 # closes: as a user service on Linux, as a launchd agent on macOS. Nothing is installed system-wide and no
 # administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
 #
-# Options: --ref <branch or tag> (default main), --dir <program folder>, --terminal, --no-setup, --no-path,
-# --no-service (on macOS: no launchd agent), --help. --browser still works and changes nothing.
-# Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where the `cardea` command
-# goes), CARDEA_INSTALL_SOURCE (a local folder or archive URL instead of the GitHub archive).
+# Options: --release <x.y.z> (that signed release instead of the newest), --ref <branch or tag> (the source
+# of a branch, for developers: not a checked release), --release-key <file.pem> (trust this key too, for
+# your own releases), --dir <program folder>, --terminal, --no-setup, --no-path, --no-service (on macOS:
+# no launchd agent), --help. --browser still works and changes nothing.
+# Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_RELEASE, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where
+# the `cardea` command goes), CARDEA_INSTALL_RELEASES (where releases are published, default the GitHub
+# releases), CARDEA_INSTALL_SOURCE (a local folder or archive URL, used as it is).
 #
 # Everything runs inside main, called on the last line, so a download cut short runs nothing.
 set -euo pipefail
@@ -24,6 +29,11 @@ set -euo pipefail
 NODE_MIN_MAJOR=24
 NODE_MIN_MINOR=15
 REPO_ARCHIVE=https://github.com/mdostal/cardea/archive
+REPO_RELEASES=https://github.com/mdostal/cardea/releases
+# The key Cardea's releases are signed with (release-keys/cardea-1.pem; a test keeps the two equal).
+RELEASE_KEY='-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAUR+hHU5qTR8mP4sIHL/Hkl1oVW/Q9gQWxFJcQM1uVME=
+-----END PUBLIC KEY-----'
 NODE_DIST=https://nodejs.org/dist/latest-v24.x
 LAUNCHER_MARK='# cardea launcher written by scripts/install'
 AGENT_LABEL=local.cardea
@@ -37,9 +47,9 @@ fail() {
 }
 
 usage() {
-  sed -n '2,21p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
+  sed -n '2,/^# Everything runs/p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed '$d; s/^# \{0,1\}//' ||
     true
-  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--terminal] [--no-setup] [--no-path] [--no-service]\n'
+  printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal] [--no-setup] [--no-path] [--no-service]\n'
 }
 
 node_is_new_enough() {
@@ -105,7 +115,8 @@ ensure_node() {
   printf '%s\n' "$dir/node/bin"
 }
 
-# Unpacks the Cardea source into "$1": a local folder, an archive URL, or the GitHub archive of the ref.
+# Unpacks a source that was named on purpose into "$1": a local folder, an archive URL, or the GitHub
+# archive of a branch or tag. None of these is a checked release.
 fetch_source() {
   local into=$1 ref=$2 work=$3 source=${CARDEA_INSTALL_SOURCE:-}
   mkdir -p "$into"
@@ -123,6 +134,69 @@ fetch_source() {
   curl -fsSL "$source" -o "$work/cardea.tar.gz" ||
     fail "could not download Cardea from $source; check the internet connection and run the command again"
   tar -xzf "$work/cardea.tar.gz" -C "$into" --strip-components=1
+}
+
+# The version of the newest published release, from where the "latest" page sends the browser.
+latest_release() {
+  local base=$1 effective code=0
+  effective=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$base/latest" 2>/dev/null) || code=$?
+  if [ "$code" = 22 ]; then
+    fail "no Cardea release is published yet, so nothing was installed or changed."
+  elif [ "$code" != 0 ]; then
+    fail "could not reach $base; check the internet connection and run the command again. Nothing was changed."
+  fi
+  effective=${effective%/}
+  effective=${effective##*/}
+  case "$effective" in v*) effective=${effective#v} ;; *) effective= ;; esac
+  is_version "$effective" || fail "no Cardea release is published yet, so nothing was installed or changed."
+  printf '%s\n' "$effective"
+}
+
+is_version() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
+
+# Checks the release signature with Node, as `cardea update` and install-server do: Ed25519 over
+# "cardea release <version> sha256:<hex of the archive>\n", signed by the built-in key or --release-key.
+# Node, not openssl: the LibreSSL of macOS may not verify Ed25519 over raw input.
+release_is_signed() {
+  local archive=$1 version=$2 extra_key=$3
+  node -e '
+    const { createHash, createPublicKey, verify } = require("node:crypto");
+    const fs = require("node:fs");
+    const [archive, version, builtIn, extra] = process.argv.slice(1);
+    try {
+      const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+      const message = Buffer.from(`cardea release ${version} sha256:${digest}\n`, "utf8");
+      const text = fs.readFileSync(`${archive}.sig`, "utf8").replace(/\s+/g, "");
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text)) process.exit(1);
+      const signature = Buffer.from(text, "base64");
+      const keys = [builtIn];
+      if (extra) keys.push(fs.readFileSync(extra, "utf8"));
+      for (const pem of keys) {
+        const key = createPublicKey(pem);
+        if (key.asymmetricKeyType === "ed25519" && verify(null, message, key, signature)) process.exit(0);
+      }
+    } catch {}
+    process.exit(1);
+  ' "$archive" "$version" "$RELEASE_KEY" "$extra_key" >/dev/null 2>&1
+}
+
+# Downloads release $2, checks its signature and unpacks it into "$1". Fails, with nothing installed, on
+# any mismatch.
+fetch_release() {
+  local into=$1 version=$2 work=$3 extra_key=$4 base=${CARDEA_INSTALL_RELEASES:-$REPO_RELEASES} archive
+  is_version "$version" || fail "$version is not a release version (x.y.z)"
+  archive="$work/cardea-$version.tar.gz"
+  say "downloading Cardea $version"
+  if ! curl -fsSL "$base/download/v$version/cardea-$version.tar.gz" -o "$archive" ||
+    ! curl -fsSL "$base/download/v$version/cardea-$version.tar.gz.sig" -o "$archive.sig"; then
+    fail "could not download Cardea $version from $base; check the internet connection and run the command again. Nothing was changed."
+  fi
+  release_is_signed "$archive" "$version" "$extra_key" ||
+    fail "Cardea $version does not match its signature, so it was not installed; the Cardea already here, if any, is unchanged and keeps running."
+  say "Cardea $version is signed by a trusted release key"
+  mkdir -p "$into"
+  # A release archive has its files at the root, as release-sign.mjs makes it.
+  tar -xzf "$archive" -C "$into"
 }
 
 write_launcher() {
@@ -326,13 +400,15 @@ restart_old_service() {
 }
 
 main() {
-  local ref=${CARDEA_INSTALL_REF:-main}
+  local ref=${CARDEA_INSTALL_REF:-} release=${CARDEA_INSTALL_RELEASE:-} release_key='' label
   local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
   local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
   local setup=browser path=1 service=1 os home running
   while [ $# -gt 0 ]; do
     case "$1" in
     --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
+    --release) [ $# -ge 2 ] || fail '--release needs a version (x.y.z)'; release=${2#v}; shift 2 ;;
+    --release-key) [ $# -ge 2 ] || fail '--release-key needs a file'; release_key=$2; shift 2 ;;
     --dir) [ $# -ge 2 ] || fail '--dir needs a folder'; dir=$2; shift 2 ;;
     --browser) setup=browser; shift ;;
     --terminal) setup=terminal; shift ;;
@@ -347,7 +423,20 @@ main() {
   [ "$(id -u)" != 0 ] || fail 'run this as yourself, not as root or with sudo'
   command -v curl >/dev/null 2>&1 || fail 'needs curl, which is missing on this computer'
   command -v tar >/dev/null 2>&1 || fail 'needs tar, which is missing on this computer'
+  [ -z "$ref" ] || [ -z "$release" ] || fail 'give --release or --ref, not both'
+  [ -z "$release" ] || is_version "$release" || fail "$release is not a release version (x.y.z)"
+  if [ -n "$release_key" ]; then
+    [ -f "$release_key" ] || fail "$release_key is not a file"
+    release_key=$(cd "$(dirname "$release_key")" && pwd -P)/$(basename "$release_key")
+  fi
   platform >/dev/null
+  if [ -n "$ref" ]; then
+    say "installing $ref: this is not a checked release, its signature is not checked"
+  elif [ -z "${CARDEA_INSTALL_SOURCE:-}" ] && [ -z "$release" ]; then
+    # Before anything is written: with no release published, nothing changes.
+    say 'looking for the newest Cardea release'
+    release=$(latest_release "${CARDEA_INSTALL_RELEASES:-$REPO_RELEASES}")
+  fi
   os=${CARDEA_INSTALL_UNAME_S:-$(uname -s)}
   [ "$os" = Darwin ] || service=0
   if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
@@ -367,12 +456,18 @@ main() {
   say "using Node $(node --version)"
 
   # Build into a new folder; the working install is replaced only once the build has passed.
-  fetch_source "$work/app" "$ref" "$work"
+  if [ -n "${CARDEA_INSTALL_SOURCE:-}" ] || [ -n "$ref" ]; then
+    label=${ref:-source}
+    fetch_source "$work/app" "$label" "$work"
+  else
+    fetch_release "$work/app" "$release" "$work" "$release_key"
+    label="v$release"
+  fi
   say 'building Cardea (a few minutes the first time)'
   (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
     fail 'the build failed; the previous install, if any, is unchanged'
   # A running Cardea sees this stamp change and restarts on the new program (update/new-install.ts).
-  printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ref" "$$" "$RANDOM" >"$work/app/.cardea-install"
+  printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label" "$$" "$RANDOM" >"$work/app/.cardea-install"
   home=$(instance_home)
   running=$(running_service "$home")
   rm -rf "$dir/app.old"
@@ -382,7 +477,14 @@ main() {
 
   write_launcher "$bin" "$node_bin" "$dir/app"
   if [ "$path" = 1 ]; then add_to_path "$bin"; fi
-  say "installed: $("$bin/cardea" --version)"
+  if [ -n "$release" ]; then
+    say "installed: $("$bin/cardea" --version) (signed release $release)"
+  elif [ -n "${CARDEA_INSTALL_SOURCE:-}" ] && [ -d "${CARDEA_INSTALL_SOURCE:-}" ] && [ -z "$ref" ]; then
+    # A folder: what install-server passes after it checked the release itself.
+    say "installed: $("$bin/cardea" --version)"
+  else
+    say "installed: $("$bin/cardea" --version) (from $label, not a checked release)"
+  fi
   say "the cardea command is $bin/cardea"
   if [ "$service" = 1 ]; then write_agent "$bin" "$node_bin"; fi
 

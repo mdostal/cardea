@@ -1,7 +1,12 @@
 id: s31-signed-install
 epic: cardea-s31-launch
 title: The install line takes the newest signed release and refuses anything else
-status: pending
+status: done
+ticket: PANT-3694
+proof:
+- test/scripts/install-release.test.ts
+- test/scripts/release-files.test.ts
+- test/scripts/install.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []
