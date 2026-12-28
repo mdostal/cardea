@@ -222,6 +222,16 @@ describe('registerOperationCommand', () => {
     await accepted.run('reset');
     expect(accepted.out.join('')).toBe('done: true\n');
     expect(handler).toHaveBeenCalledTimes(2);
+
+    // A person at the terminal is asked for a scriptable change too ().
+    const ask = vi.fn(async () => 'yes');
+    const reset = confirmed(true);
+    const there = cli({ registry: createOperationRegistry([reset]), isTerminal: true, ask });
+    registerOperationCommand(there.program, reset, { name: 'reset' });
+    await there.run('reset');
+    expect(there.err).toEqual([]);
+    expect(ask).toHaveBeenCalledWith('This resets the example. Type yes to confirm.');
+    expect(handler).toHaveBeenCalledTimes(3);
   });
 
   it('refuses an operation that is not in the bound registry', async () => {

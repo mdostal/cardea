@@ -590,7 +590,8 @@ async function confirmation(
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';
   if (yes || runtime.confirm === undefined) {
-    if (!yes && !scriptable && runtime.isTerminal === true && runtime.ask) {
+    // A change a script may confirm is still asked of the person who is there ().
+    if (!yes && runtime.isTerminal === true && runtime.ask) {
       const answer = await runtime.ask(`${description} Type yes to confirm.`);
       if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');
       return 'prompt';

@@ -15,6 +15,7 @@ interface Field {
   getAttribute(name: string): string | null;
   click(): void;
   dispatchEvent(event: Event): void;
+  childElementCount: number;
   getClientRects(): { length: number };
 }
 declare const document: {
@@ -45,8 +46,13 @@ export function inspectAccount(expected: string) {
   if (/verify it.s you|2-step verification|passkey/i.test(text) || /\/challenge\/(?!pwd)/.test(location.pathname))
     return 'verify';
   if (visible('input[name=Passwd][type=password]').length) {
-    const address = visible('#displayIdentifier,[data-email]')[0];
-    return (address?.dataset.email ?? address?.textContent)?.trim().toLowerCase() === expected ? 'password' : 'wrong';
+    // Google no longer marks the address it asks a password for (): then every address shown must be ours.
+    const marked = visible('#displayIdentifier,[data-email]')[0];
+    const shown = marked
+      ? [marked.dataset.email ?? marked.textContent]
+      : visible('body *').flatMap((el) => (el.childElementCount === 0 ? [el.textContent] : []));
+    const addresses = shown.map((one) => one.trim().toLowerCase()).filter((one) => /^[^@\s]+@[^@\s]+$/.test(one));
+    return addresses.length > 0 && addresses.every((one) => one === expected) ? 'password' : 'wrong';
   }
   if (visible('#identifierId').length) return 'identifier';
   if (/choose an account/i.test(text)) return 'chooser';
@@ -108,9 +114,17 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
         await page.evaluate(
           ({ expected, value }) => {
             if (location.origin !== 'https://accounts.google.com') return;
-            const account = document.querySelector('#displayIdentifier,[data-email]');
+            const visible = (selector: string) =>
+              Array.from(document.querySelectorAll(selector)).filter((el) => el.getClientRects().length);
+            const marked = visible('#displayIdentifier,[data-email]')[0];
+            const shown = marked
+              ? [marked.dataset.email ?? marked.textContent]
+              : visible('body *').flatMap((el) => (el.childElementCount === 0 ? [el.textContent] : []));
+            const addresses = shown
+              .map((one) => one.trim().toLowerCase())
+              .filter((one) => /^[^@\s]+@[^@\s]+$/.test(one));
             const field = document.querySelector('input[name=Passwd][type=password]');
-            if (!field || (account?.dataset.email ?? account?.textContent)?.trim().toLowerCase() !== expected) return;
+            if (!field || addresses.length === 0 || addresses.some((one) => one !== expected)) return;
             field.value = value;
             field.dispatchEvent(new Event('input', { bubbles: true }));
             document.querySelector('#passwordNext')?.click();

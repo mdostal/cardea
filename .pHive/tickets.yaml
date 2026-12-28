@@ -503,3 +503,6 @@ tickets:
     kind: fix
     status: done
     why: "A pause in a meeting is never lost. When somebody spoke while the outside step was still at work, or the pause's timer fired a moment early, the ask waited until the next spoken line; now it is taken up when the step ends or the pause is really over. Nothing private was said in that state: the refusal was only recorded late. Found by a full check on a busy machine. Proved by apps/receptionist/test/companion/speak-up.test.ts."
+  :
+    kind: fix
+    why: "Meet sign-in reads the address Google shows now that the page no longer marks it, and a person at the terminal is asked for changes --yes may confirm."
