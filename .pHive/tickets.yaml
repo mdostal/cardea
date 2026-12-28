@@ -458,3 +458,7 @@ tickets:
   PANT-3700:
     kind: fix
     why: "A Cardea added for another organisation passes over ports another program of the computer already listens on, also in the command shown where there is no service; before, its service got such a port and never answered. Proved by apps/receptionist/test/settings/where-new-org.test.ts."
+  PANT-3693:
+    kind: fix
+    status: done
+    why: "The keyboard walk of who answers the phone picks a voice and a number by typing the start of the option's label, which works on macOS and Linux, instead of ArrowDown on a closed select, which Chromium on macOS answers by opening the list; the shared helper is apps/operator-ui/e2e/select-by-keys.ts and no other browser walk presses ArrowDown on a select; proved by apps/operator-ui/e2e/who-answers.e2e.ts (4 of 4 pass on Linux)."
