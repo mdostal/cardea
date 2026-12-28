@@ -1,0 +1,41 @@
+id: s29-line-back-after-restart
+epic: cardea-s29-screeners-live
+title: "The phone line comes back quickly after a restart, and an update says so"
+status: done
+ticket: PANT-3755
+proof:
+- apps/receptionist/test/phone/line-keeper.test.ts
+- apps/receptionist/test/update/phone-line.test.ts
+- apps/receptionist/test/update/apply.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s29-line-stays-up
+description: |
+  Seen on 28 Dec 2026: after an update restarted Cardea, the phone line was down for ten minutes. The free
+  temporary tunnel gets a new address on every start; that one never appeared in DNS, and Cardea waited ten
+  minutes before it replaced an address that never answered. A new address that has never answered is now
+  replaced after two minutes, an update says right before the stop that the line goes down and after the start
+  whether it is back, and an automatic update waits a few minutes after a call ended.
+acceptance_criteria:
+- Given a quick-tunnel address that has never answered, when it misses twice over at least ninety seconds and no call is live, then Cardea opens a new tunnel; after three such replacements in a row it goes back to the ten-minute pace.
+- Given an address that answered before, when it stops answering, then the ten misses and ten minutes still apply.
+- Given an address that never resolves in DNS, checked with the real reachability check, then it is replaced after two minutes.
+- Given an update that will stop the service, then right before the stop it says the phone line goes down, and how long it usually is.
+- Given the new version answers its health check, then the update reports whether the line is back (a new address answers and every number took it) or what keeps it down, waiting at most three minutes, and never prints an address or a number.
+- Given a call ended less than five minutes ago, then an automatic update does not restart, and update.quiet shows when the last call ended; a person's apply does not wait for it.
+test_plan:
+- npx vitest run apps/receptionist/test/phone/line-keeper.test.ts apps/receptionist/test/update
+context:
+  key_files:
+  - path: apps/receptionist/src/phone/line-keeper.ts
+    purpose: The faster replacement of an address that never answered
+  - path: apps/receptionist/src/update/phone-line.ts
+    purpose: What an update says about the phone line before the stop and after the start
+  - path: apps/receptionist/src/update/quiet.ts
+    purpose: The wait after a call's end for automatic updates
+files_to_modify:
+- file: docs/phone.md
+  change: The never-answered address and the update's phone line report
+- file: docs/updates.md
+  change: Automatic updates wait after a call; the phone line around a restart
