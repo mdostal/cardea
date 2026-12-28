@@ -4,6 +4,9 @@
 // - no way in yet: open one again, with growing pauses up to five minutes;
 // - the public address does not answer Cardea's own ping three times running: say so on the numbers. Ten times: open
 //   a new way in, at most once in ten minutes and never while a call is live;
+// - an address that has not answered once since its way in opened is replaced after two misses (PANT-3755): a quick
+//   tunnel's new address that never made it into DNS does not come back by waiting. After three such replacements in a
+//   row the ten-minute pace applies again, so a machine that is offline does not open a way in every two minutes;
 // - it answers again, or a number did not take its address: give the numbers their address again.
 //
 // One step runs at a time, so two repairs never cross. Nothing here logs an address or a number.
@@ -22,6 +25,12 @@ const TELL_AFTER = 3;
 /** Missed pings before a new way in is opened: one that only lost the network comes back with the same address. */
 const REPLACE_AFTER = 10;
 const REPLACE_EVERY_MS = 10 * 60_000;
+/** Missed pings before an address that never answered is replaced (PANT-3755). */
+export const FRESH_REPLACE_AFTER = 2;
+/** The least time a way in whose address never answered is kept: just under two checks. */
+const FRESH_REPLACE_EVERY_MS = 90_000;
+/** Replacements of never-answered addresses in a row before the ten-minute pace applies again. */
+const FRESH_REPLACEMENTS = 3;
 /** Pauses between tries, in checks: 1, 2, 4, then 5 minutes. */
 const PAUSES = [1, 2, 4, 5] as const;
 
@@ -91,6 +100,12 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
   let handle: TunnelHandle | undefined;
   let openedAt = 0;
   let missed = 0;
+  /** Misses since the address last answered, across replacements: what the operator is told by. */
+  let silent = 0;
+  /** Whether the address of the way in opened last has answered once. */
+  let answered = false;
+  /** Replacements in a row of addresses that never answered. */
+  let freshReplaced = 0;
   let told = false;
   /** Whether every number has the address calls come in at now. */
   let bound = false;
@@ -150,6 +165,7 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
     if (stopping.signal.aborted) return;
     handle = opened;
     openedAt = now();
+    answered = false;
     opening.reset();
     opened.onUrlChange((address) => {
       if (handle === opened) void inTurn(() => adopt(address));
@@ -169,16 +185,29 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
     if (address === undefined) return;
     if (await deps.answers(address)) {
       missed = 0;
+      silent = 0;
+      answered = true;
+      freshReplaced = 0;
       if (told || (!bound && binding.due())) await bind(address);
       return;
     }
     missed += 1;
-    if (missed === TELL_AFTER) {
-      deps.warn(undefined, 'the public address does not answer, so calls may not arrive');
+    silent += 1;
+    if (silent >= TELL_AFTER && !told) {
+      if (silent === TELL_AFTER) deps.warn(undefined, 'the public address does not answer, so calls may not arrive');
       await tell(WAY_IN_SILENT);
     }
-    if (!ours || missed < REPLACE_AFTER || now() - openedAt < REPLACE_EVERY_MS) return;
+    if (!ours) return;
+    // An address that never answered is not one that lost the network: waiting does not bring it back.
+    const fresh = !answered && freshReplaced < FRESH_REPLACEMENTS;
+    const after = fresh ? FRESH_REPLACE_AFTER : REPLACE_AFTER;
+    const every = fresh ? FRESH_REPLACE_EVERY_MS : REPLACE_EVERY_MS;
+    if (missed < after || now() - openedAt < every) return;
     if ((await deps.liveCalls()) > 0) return;
+    if (!answered) {
+      freshReplaced += 1;
+      deps.warn(undefined, 'the new public address never answered, so a new way in is opened');
+    }
     const old = handle;
     handle = undefined;
     await old?.stop();
