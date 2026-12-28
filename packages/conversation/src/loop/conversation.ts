@@ -70,6 +70,12 @@ export const REMEMBERED_MAX_CHARS = 8000;
 /** How long one model call may take unless the config says otherwise; the adapter enforces it. */
 export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
 
+/**
+ * How long the one retry after a timed-out model call may take unless the config says otherwise (PANT-3706):
+ * short, so the first wait and the retry together stay inside the time a caller will wait on a line.
+ */
+export const DEFAULT_MODEL_RETRY_TIMEOUT_MS = 4000;
+
 const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 
 const REPHRASE_NOTICE =
@@ -81,8 +87,14 @@ const REPAIR_NOTICE = 'The previous answer did not match the required format. An
 
 /** The operator's fixed lines. The engine speaks them as written, without the model and without the guard. */
 export interface ScriptedLines {
-  /** After the first model failure in a row. */
+  /** After the first model failure in a row, asking the other party to say it once more. */
   apology: string;
+  /**
+   * After the first model failure in a row on a turn that gave something to take down (a contact detail,
+   * a message), as the `failedTurn` hook decides: confirms it was noted instead of asking for it again
+   * (PANT-3706). The apology when absent.
+   */
+  noted?: string;
   /** When a limit is breached; the conversation then ends. */
   limit: string;
   /** In place of a reply the guard or the monitor refused. */
@@ -166,6 +178,16 @@ export interface ConversationConfig {
    */
   acceptFact?: (key: string, value: string, said: readonly string[]) => boolean;
   /**
+   * A turn the model did not answer (a timeout or another failure), after its retry (PANT-3706): the facts
+   * the application reads from the other party's own words in it (an email address, a phone number), kept
+   * as a model's would be (through `acceptFact`), and whether the turn gave something to take down, so the
+   * `noted` line is said instead of the apology. Read from what the party said, never from the model.
+   */
+  failedTurn?: (
+    party: string,
+    state: Readonly<ConversationState>,
+  ) => { facts?: Readonly<Record<string, string>>; noted?: boolean } | undefined;
+  /**
    * What to say instead of forwarding when a forward to a configured target was turned down, for
    * example the question the gate still needs answered. The conversation then goes on. With no
    * line, or without this hook, the turned-down forward becomes a message as before.
@@ -225,6 +247,8 @@ export interface ConversationConfig {
   protectedTexts?: readonly string[];
   /** Per model call; defaults to `DEFAULT_MODEL_TIMEOUT_MS`. */
   modelTimeoutMs?: number;
+  /** The one retry after a timed-out model call; defaults to `DEFAULT_MODEL_RETRY_TIMEOUT_MS`, never above `modelTimeoutMs`. */
+  modelRetryTimeoutMs?: number;
   /**
    * A second, slower model that thinks in the background while the conversation goes on (PANT-2904):
    * the front model may hand it a question, and its answer is folded into a later turn as
@@ -423,6 +447,7 @@ export async function createConversation(
   const allowed = new Set(cfg.allowedTargets.map((target) => target.id));
   const guardContext: GuardContext = Object.freeze({ sessionId, contact, limits });
   const timeoutMs = cfg.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
+  const retryTimeoutMs = Math.min(timeoutMs, cfg.modelRetryTimeoutMs ?? DEFAULT_MODEL_RETRY_TIMEOUT_MS);
   const session = new AbortController();
   const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
   const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
@@ -460,6 +485,11 @@ export async function createConversation(
   let held = false;
   let turns = 0;
   let consecutiveFailures = 0;
+  /**
+   * The last line asked the party to say it once more (the apology after a failed model call): their next
+   * turn repeating what they said is the answer to that, not a loop (PANT-3706).
+   */
+  let askedAgain = false;
   let heldQuestions = 0;
   /** Closing decisions asked again because something was still open (PANT-3537). */
   let notYet = 0;
@@ -589,7 +619,11 @@ export async function createConversation(
       held ? undefined : counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = held ? [] : [observe({ type: 'turn', sessionId, turn })];
+    const repeatAsked = askedAgain;
+    askedAgain = false;
+    const monitorVerdicts: (GuardVerdict | undefined)[] = held
+      ? []
+      : [observe({ type: 'turn', sessionId, turn, ...(repeatAsked ? { repeatAsked: true } : {}) })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
       monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
@@ -604,12 +638,17 @@ export async function createConversation(
   };
 
   /** What the model is asked with for a turn: the frozen history as it stands now. */
-  const request = (parts: ContentPart[], maxOutputTokens: number, signal: AbortSignal): LlmRequest<ModelDecision> => ({
+  const request = (
+    parts: ContentPart[],
+    maxOutputTokens: number,
+    signal: AbortSignal,
+    callTimeoutMs = timeoutMs,
+  ): LlmRequest<ModelDecision> => ({
     input: buildModelInput(rulesNow(), parts),
     history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
     schema,
     maxOutputTokens,
-    timeoutMs,
+    timeoutMs: callTimeoutMs,
     signal,
     noTools: NO_TOOLS,
   });
@@ -711,14 +750,16 @@ export async function createConversation(
     if (gathered === undefined) return;
     const { context, thinking } = gathered;
     const offeredParts = gathered.seen;
-    const ask = (parts: ContentPart[], maxOutputTokens: number) =>
-      abortable(cfg.llm.generate(request(parts, maxOutputTokens, signal)), signal);
+    const ask = (parts: ContentPart[], maxOutputTokens: number, callTimeoutMs?: number) =>
+      abortable(cfg.llm.generate(request(parts, maxOutputTokens, signal, callTimeoutMs)), signal);
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const parts = attempt === 0 ? context : [...context, systemNotice(REPAIR_NOTICE)];
+      // The second attempt repairs a malformed answer, or asks once more, briefly, after a timeout (PANT-3706).
+      const timedOut = failure?.kind === 'timeout';
+      const parts = attempt === 0 || timedOut ? context : [...context, systemNotice(REPAIR_NOTICE)];
       try {
-        const result = await ask(parts, limits.maxTokensPerTurn);
+        const result = await ask(parts, limits.maxTokensPerTurn, timedOut ? retryTimeoutMs : undefined);
         if (result === ABORTED || signal.aborted) return;
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
         const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
@@ -732,13 +773,30 @@ export async function createConversation(
       } catch (error) {
         if (signal.aborted) return;
         failure = error instanceof LlmError ? error : new LlmError('unavailable', false, 'the model adapter failed');
-        if (failure.kind !== 'invalid_output') break; // Only a malformed answer earns the one repair retry.
+        // Only a malformed answer earns the repair retry, and a timeout one more, shorter ask (PANT-3706).
+        if (failure.kind !== 'invalid_output' && failure.kind !== 'timeout') break;
       }
     }
     if (!response) {
       counters.modelFailures += 1;
       consecutiveFailures += 1;
+      // What the party gave in the turn nobody answered is still kept, and a line that fits is said: never
+      // the refusal, which is for what the receptionist will not do, not for a model that was slow (PANT-3706).
+      let failed: ReturnType<NonNullable<ConversationConfig['failedTurn']>>;
+      try {
+        failed = cfg.failedTurn?.(party, state());
+      } catch {
+        failed = undefined;
+      }
+      const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
+      for (const [key, value] of Object.entries(failed?.facts ?? {})) {
+        if (typeof value !== 'string' || value.trim() === '') continue;
+        if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
+        if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+      }
       if (consecutiveFailures >= 2) return yield* close(lines.handoff, TAKE_MESSAGE, 'model_failure');
+      if (failed?.noted && lines.noted) return yield* say(lines.noted);
+      askedAgain = true;
       return yield* say(lines.apology);
     }
     consecutiveFailures = 0;

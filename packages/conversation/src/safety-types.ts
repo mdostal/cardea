@@ -60,7 +60,8 @@ export interface GuardVerdict {
  * counters and tool-call attempts; never the rules text or a secret.
  */
 export type MonitorEvent =
-  | { type: 'turn'; sessionId: string; turn: Turn }
+  /** `repeatAsked`: the engine asked the party to say it once more, so this turn repeating their last is no loop (PANT-3706). */
+  | { type: 'turn'; sessionId: string; turn: Turn; repeatAsked?: boolean }
   | { type: 'reply'; sessionId: string; event: ReplyEvent }
   /** The last reply was reworded before it was spoken: the other party never heard that text again. */
   | { type: 'reply_replaced'; sessionId: string; event: ReplyEvent }
