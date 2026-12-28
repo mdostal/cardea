@@ -64,22 +64,39 @@ function assertPrivateMode(path: string, mode: number): void {
   }
 }
 
-/** Files whose access list was found private, by path, with the change time and size it had then. */
-const privateSeen = new Map<string, string>();
+/** How long a private verdict is kept before the access list is read again. */
+const PRIVATE_VERDICT_MS = 60_000;
+
+/**
+ * Files whose access list was found private, per access host and path, with the change time, size and inode the
+ * file had then and when the verdict was reached.
+ */
+const privateSeen = new WeakMap<AccessHost, Map<string, { stamp: string; at: number }>>();
+
+/** The machine's own access host, made once so its verdicts are kept between reads. */
+let systemAccess: AccessHost | undefined;
 
 /**
  * Throws, naming the file and the icacls fix, when the access list of `path` lets anyone in but the current
  * user, SYSTEM and Administrators (Windows, where the mode says nothing; PANT-3727). A list that cannot be read
- * throws too. A private verdict is kept while the file's change time and size stay the same, which a change of
- * its access list moves, so a secret read does not start PowerShell every time.
+ * throws too. A private verdict is kept for at most a minute, and only while the file's change time, size and
+ * inode stay the same, so a secret read does not start PowerShell every time and a changed list is seen soon.
  */
 function assertPrivateAccess(
   path: string,
   stat: { ctimeMs: number; size: number; ino: number },
   access: AccessHost,
+  now: number = Date.now(),
 ): void {
   const stamp = `${stat.ctimeMs}:${stat.size}:${stat.ino}`;
-  if (privateSeen.get(path) === stamp) return;
+  let seen = privateSeen.get(access);
+  if (seen === undefined) {
+    seen = new Map();
+    privateSeen.set(access, seen);
+  }
+  const kept = seen.get(path);
+  if (kept !== undefined && kept.stamp === stamp && now - kept.at < PRIVATE_VERDICT_MS) return;
+  seen.delete(path);
   let verdict: ReturnType<typeof checkAccess>[number] | undefined;
   try {
     [verdict] = checkAccess([path], access);
@@ -87,13 +104,12 @@ function assertPrivateAccess(
     throw new Error(`Refusing to read secrets from ${path}: ${(error as Error).message}.`);
   }
   if (verdict === undefined || !verdict.ok) {
-    privateSeen.delete(path);
     throw new Error(
       `Refusing to read secrets from ${path}: ${verdict?.why ?? 'Windows did not report who may open it'}. ` +
         `Run \`${icaclsFix(path, access.currentUserSid(), 'file')}\` and try again.`,
     );
   }
-  privateSeen.set(path, stamp);
+  seen.set(path, { stamp, at: now });
 }
 
 /**
@@ -104,7 +120,7 @@ function readPrivateFile(
   path: string,
   opts: { noFollow?: boolean; access?: AccessHost; noFollowFlag?: number | undefined } = {},
 ): string | undefined {
-  const access = opts.access ?? defaultAccessHost();
+  const access = opts.access ?? (systemAccess ??= defaultAccessHost());
   let fd: number;
   try {
     fd = opts.noFollow
