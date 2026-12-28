@@ -45,6 +45,8 @@ launchctl bootout gui/$(id -u)/local.cardea   # stop it until the next login or 
 rm $HOME/Library/LaunchAgents/local.cardea.plist  # and remove it for good
 ```
 
+On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
+
 ## Your own server
 
 Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:

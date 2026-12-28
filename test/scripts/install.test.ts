@@ -222,6 +222,7 @@ describe('scripts/install', () => {
       expect(plist).toContain('<key>CARDEA_SUPERVISOR</key><string>launchd</string>');
       // Restarted on a failed exit, which is how it restarts on a new install; a clean stop stays stopped.
       expect(plist).toContain('<key>SuccessfulExit</key><false/>');
+      expect(plist).not.toContain('LimitLoadToSessionType');
     });
 
     it('starts the agent once the home is set up and no Cardea runs', () => {
@@ -290,6 +291,32 @@ describe('scripts/install', () => {
         expect(readFileSync(l.calls, 'utf8')).toMatch(/^bootstrap gui\/\d+ .*local\.cardea\.plist$/m);
         // The stand-in cardea prints what it ran: the page is opened, with no terminal behind it.
         expect(result.stdout).toContain('ran setup browser --open');
+      });
+
+      it('PANT-3711: runs in the background session on a Mac with nobody signed in at the screen', () => {
+        const t = setup();
+        const l = standInLaunchctl(t);
+        const strict = join(t.root, 'launchctl-no-screen');
+        // macOS over SSH: there is no gui session to print or to start an agent in.
+        writeFileSync(strict, `#!/bin/sh\ncase "$2" in gui/*) exit 125 ;; esac\nexec '${l.launchctl}' "$@"\n`, {
+          mode: 0o755,
+        });
+        const result = install(
+          {
+            HOME: t.home,
+            CARDEA_INSTALL_DIR: t.dir,
+            CARDEA_INSTALL_BIN: t.bin,
+            CARDEA_INSTALL_UNAME_S: 'Darwin',
+            CARDEA_INSTALL_LAUNCHCTL: strict,
+            CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+          },
+          '--window',
+          '--no-path',
+        );
+        expect(result.status, result.stderr).toBe(0);
+        expect(readFileSync(l.calls, 'utf8')).toMatch(/^bootstrap user\/\d+ .*local\.cardea\.plist$/m);
+        const plist = readFileSync(join(t.home, 'Library', 'LaunchAgents', 'local.cardea.plist'), 'utf8');
+        expect(plist).toContain('<key>LimitLoadToSessionType</key><string>Background</string>');
       });
 
       it('fails when the agent does not start, so nothing half-installed answers in the window', () => {

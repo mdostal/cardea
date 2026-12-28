@@ -80,6 +80,14 @@ describe('restart on a new install', () => {
     expect(t.events).toEqual(['close', 'exit 0']);
   });
 
+  it('PANT-3711: hands over in the background session when the agent is marked for it', async () => {
+    const agent = agentFile();
+    writeFileSync(agent, '<key>LimitLoadToSessionType</key><string>Background</string>');
+    const t = setup({ launchAgent: agent, answers: { 'launchctl bootstrap': 0 } });
+    await restartOnNewProgram(t.io);
+    expect(t.ran).toEqual([`launchctl bootstrap user/501 ${agent}`]);
+  });
+
   it('starts again in the window when the agent does not start', async () => {
     const t = setup({ launchAgent: agentFile() });
     await restartOnNewProgram(t.io);
