@@ -15,15 +15,20 @@ export const CalendlyCustomQuestionSchema = z.object({
 export const CalendlyRawEventTypeSchema = z.object({
   uri: z.string().min(1),
   name: z.string(),
-  slug: z.string().min(1),
+  /** Null for an event type made as a one-off or shared link (`calendly.com/d/...`). */
+  slug: z.string().min(1).nullish(),
   duration: z.number().int().positive(),
   active: z.boolean().optional(),
-  scheduling_url: z.string().optional(),
+  scheduling_url: z.string().nullish(),
   custom_questions: z.array(CalendlyCustomQuestionSchema).optional(),
   payment: z.unknown().optional(),
   requires_payment: z.boolean().optional(),
 });
 export type CalendlyRawEventType = z.infer<typeof CalendlyRawEventTypeSchema>;
+
+/** A short name for the event type: its slug, or without one the last part of its own address. */
+export const slugOf = (raw: CalendlyRawEventType): string =>
+  raw.slug ?? (raw.uri.split('/').filter(Boolean).pop() as string);
 
 export type EventTypeSetupCheck = { ok: true; eventType: BookingEventType } | { ok: false; reason: string };
 
@@ -54,7 +59,7 @@ export function validateCalendlyEventType(raw: CalendlyRawEventType): EventTypeS
     ok: true,
     eventType: {
       id: raw.uri,
-      slug: raw.slug,
+      slug: slugOf(raw),
       title: raw.name,
       lengthMinutes: raw.duration,
       requiresEmail: true,
