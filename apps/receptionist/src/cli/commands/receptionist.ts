@@ -2,7 +2,6 @@
 // logic here. The flags of `add` map to answers of the setup wizard; without --yes the terminal asks
 // for the rest.
 import type { Command } from 'commander';
-import type { z } from 'zod';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { tryAfterSetup } from '../../operations/interactive/try-it.js';
 import {
@@ -41,7 +40,7 @@ export function registerCommands(program: Command): void {
     name: 'list',
     // One short line each; job, side, assistant and lines (PANT-3747) are for pages and agents, with --json.
     print: (output) => {
-      const { receptionists } = output as z.infer<typeof receptionistListOperation.output>;
+      const { receptionists } = output as { receptionists: Record<string, unknown>[] };
       const rows = receptionists.map(({ slug, brand, name, named, state }) => ({ slug, brand, name, named, state }));
       return formatOutput({ receptionists: rows }, { json: false });
     },

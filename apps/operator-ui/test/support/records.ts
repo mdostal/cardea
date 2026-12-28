@@ -26,6 +26,8 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     leave_reason: null,
     vouched_by: null,
     number_check: null,
+    number_withheld: null,
+    line_id: null,
     missed: null,
   };
 }
