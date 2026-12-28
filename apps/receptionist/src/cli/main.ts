@@ -28,7 +28,7 @@ const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
 const { restartOnNewProgram, runThisCommandAgain } = await import('./restart.js');
 const { localShell } = await import('../where/host.js');
-const { stopOnRequest } = await import('../home/stop-request.js');
+const { requestStop, stopOnRequest } = await import('../home/stop-request.js');
 type StartedService = Awaited<ReturnType<typeof start>>;
 
 // Before anything is created: every file and directory Cardea makes is private.
@@ -84,6 +84,7 @@ const program = createProgram({
     stopWatch = stopOnRequest(home, { platform: process.platform, pid: process.pid, onStop: stop });
     return service;
   },
+  stopService: (home) => requestStop(home, { platform: process.platform }),
   startMcp: async (home, scope) => {
     const mcp = cliMcpServices(home, process.env, seams, (line) => void process.stderr.write(`${line}\n`));
     const result = await startMcpStdio({

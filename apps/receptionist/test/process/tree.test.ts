@@ -1,7 +1,7 @@
 // PANT-3724: a child's whole tree is stopped through its process group on Linux and macOS, and with taskkill /T
 // on Windows. The platform and taskkill are injected, so this runs on Linux with no network.
 import { describe, expect, it, vi } from 'vitest';
-import { signalTree, TREE_SPAWN, type TaskkillResult, type TreeHost, taskkillPath } from '../../src/process/tree.js';
+import { signalTree, type TaskkillResult, TREE_SPAWN, type TreeHost, taskkillPath } from '../../src/process/tree.js';
 import { fakeCloudflared, isAlive, LOCAL } from '../support/fake-tunnel.js';
 
 function windows(answers: TaskkillResult[]): { host: TreeHost; calls: string[][]; groups: unknown[] } {
