@@ -128,6 +128,10 @@
             </p>
           </li>
           <li class="card">
+            <h3>Several assistants, one install</h3>
+            <p>One install runs several assistants, each with its own rules, knowledge and memory, for example one per team.</p>
+          </li>
+          <li class="card">
             <h3>Works with your AI</h3>
             <p>
               Claude or another assistant can work with it over MCP, read-only unless you allow more. A change it asks
@@ -140,8 +144,8 @@
       <section id="install" aria-labelledby="install-title" tabindex="-1">
         <h2 id="install-title">Install</h2>
         <p>
-          You need a Mac or a Linux or Windows computer and an internet connection. Cardea answers while that computer
-          is on and online. A tablet is not enough to install it, but can use it afterwards. Installing asks for no administrator password and buys nothing.
+          You need a Mac or a Linux or Windows computer and an internet connection. <strong>Cardea answers only while that
+          computer is on and online</strong>, so pick one that stays on. A tablet is not enough to install it, but can use it afterwards. Installing asks for no administrator password and buys nothing.
         </p>
         <div class="installs">
           <section class="install-card" data-os="mac" aria-labelledby="mac-title">
@@ -221,8 +225,9 @@
           <h3>Does the computer have to stay on?</h3>
           <p>
             Yes. Cardea answers only while the computer it runs on is switched on, awake and online, so pick one that
-            stays on. On a Mac it keeps running after you close its window. A guide for a rented server is on the
-            project page; running it on your own server is not proven live yet.
+            stays on. On a Mac it keeps running after you close its window. There is a
+            <a href="{{REPO}}/blob/main/docs/install-server.md">guide for a rented server</a>; running it on your own
+            server is not proven live yet.
           </p>
           <h3>What leaves my computer?</h3>
           <p>
@@ -235,6 +240,17 @@
             Setup asks you, and callers are always told. Phone audio is recorded only if you turn it on, and then by your
             phone company in your account, not by Cardea. Talking in the browser or typing keeps a written transcript
             only.
+          </p>
+          <h3>What happens to an urgent call?</h3>
+          <p>
+            You say what counts as urgent and at what hours. Inside those hours an urgent caller is put through to you
+            at once; outside them, or when nobody can be put through, it takes a message marked urgent. Putting a caller
+            through and taking a message on a real number are not proven live yet.
+          </p>
+          <h3>Which calendars does it work with?</h3>
+          <p>
+            Cal.com and Calendly first, and also iCal feeds, CalDAV and Google Calendar. None has been read from a real
+            calendar yet, so this is not proven live.
           </p>
           <h3>Does the person calling know it is not a person?</h3>
           <p>You write the name and opening line it uses. It answers truthfully when sincerely asked.</p>
