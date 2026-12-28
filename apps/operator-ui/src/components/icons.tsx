@@ -74,6 +74,12 @@ const MENU_ICONS = {
       <path d="M3 8.5h14M7 2.5v3.5M13 2.5v3.5" />
     </>
   ),
+  meetings: (
+    <>
+      <rect x="3" y="3.5" width="14" height="13.5" rx="1.5" />
+      <path d="M6.5 8h7M6.5 11h7M6.5 14h4" />
+    </>
+  ),
   contacts: (
     <>
       <circle cx="10" cy="6.5" r="3.25" />

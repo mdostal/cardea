@@ -61,7 +61,7 @@ describe('S7.24 call notes on the call page', () => {
     );
     const notes = await screen.findByRole('region', { name: 'Call notes' });
     const topics = within(notes)
-      .getAllByRole('heading', { level: 3 })
+      .getAllByRole('heading', { level: 4 })
       .map((h) => h.textContent);
     expect(topics.some((t) => t?.includes('Kitchen project'))).toBe(true);
     expect(topics.some((t) => t?.includes('Timing'))).toBe(true);
