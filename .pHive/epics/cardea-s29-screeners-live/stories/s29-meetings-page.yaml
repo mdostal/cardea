@@ -1,8 +1,12 @@
 id: s29-meetings-page
 epic: cardea-s29-screeners-live
 title: "Meetings: what was decided and who does what, on one page"
-status: in_review
+status: done
 ticket: PANT-3659
+proof:
+- apps/operator-ui/test/meeting-page.test.tsx
+- apps/operator-ui/test/screens/Meetings.test.tsx
+- apps/operator-ui/test/app/phone-nav.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: ["s29-meeting-notes"]
