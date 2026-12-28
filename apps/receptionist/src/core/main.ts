@@ -1020,7 +1020,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         const id = pickCaptureSource(wanted);
         return id === undefined ? undefined : createProcessCaptureSource(id);
       },
-      speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
+      // The voice pair's own speech first; without one, the Google key the receptionist already has (PANT-3740).
+      speech: async (slug) => (await mechanism.captureSpeech(openedHome(), slug)) ?? talkGoogle?.listening(slug),
       // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
       // The call screen's steps may run on a capture with its notice (s24-listening-gate).

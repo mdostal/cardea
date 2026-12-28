@@ -1,11 +1,15 @@
 // The pinned cloudflared release. Verified at build time (2026-12-12) against the release
 // https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0: every asset was downloaded and hashed
 // locally, and the hash matched the digest GitHub publishes for the asset. For the macOS archives the
-// binary inside was hashed too. To move the pin, repeat that check for every entry; never copy a hash
+// binary inside was hashed too. The Windows asset was added on 2026-12-28 (PANT-3725) the same way: downloaded,
+// hashed, and compared with the digest GitHub publishes for it. To move the pin, repeat that check for every entry; never copy a hash
 // without downloading the asset.
 
-/** `raw`: the asset is the executable. `tgz`: a gzipped tar holding one `cloudflared` executable. */
-export type AssetFormat = 'raw' | 'tgz';
+/**
+ * `raw`: the asset is the executable. `tgz`: a gzipped tar holding the executable. `zip`: a zip archive
+ * holding the executable (`<name>.exe`, the Windows assets).
+ */
+export type AssetFormat = 'raw' | 'tgz' | 'zip';
 
 export interface CloudflaredAssetPin {
   asset: string;
@@ -62,6 +66,13 @@ export const CLOUDFLARED_PINS: CloudflaredPins = {
       format: 'raw',
       assetSha256: '113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373',
       binarySha256: '113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373',
+    },
+    // Installed as cloudflared.exe. Cloudflare publishes no Windows arm64 build.
+    'win32-x64': {
+      asset: 'cloudflared-windows-amd64.exe',
+      format: 'raw',
+      assetSha256: 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba',
+      binarySha256: 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba',
     },
   },
 };

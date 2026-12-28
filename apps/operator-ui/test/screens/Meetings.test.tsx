@@ -28,6 +28,7 @@ describe('J3.111 the Meetings screen', () => {
 
     // Coming (held, now, upcoming) and past, each a group of its own (PANT-3659).
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Start a meeting',
       'Coming',
       'Past 7',
       'Join a meeting',

@@ -105,7 +105,10 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
     expect(region.textContent).toContain(HOSTILE.title);
     expect(region.textContent).toContain(HOSTILE.organiser);
     expect(region.querySelector('img, script, a')).toBeNull();
-    for (const shown of region.querySelectorAll('.untrusted')) expect(shown.querySelector('.tag')).not.toBeNull();
+    // One mark for all of it, and every line still says to a screen reader what it is.
+    expect(region.querySelectorAll('.untrusted-mark')).toHaveLength(1);
+    for (const shown of region.querySelectorAll('.untrusted'))
+      expect(shown.textContent).toMatch(/^(What was said|Speaker)/);
   });
 });
 

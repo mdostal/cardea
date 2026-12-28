@@ -217,6 +217,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.open" },
   { "method": "POST", "url": "/api/v1/operations/meetings.research" },
   { "method": "POST", "url": "/api/v1/operations/meetings.show" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.start" },
   { "method": "POST", "url": "/api/v1/operations/meetings.sync" },
   { "method": "POST", "url": "/api/v1/operations/meetings.test_call" },
   { "method": "POST", "url": "/api/v1/operations/meetings.test_call.correct" },

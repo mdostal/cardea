@@ -41,7 +41,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
 - **Import a meeting chat** takes a chat pasted from Google Meet, Zoom or Microsoft Teams, or the file one of them saved. "Read it" shows what would be stored and the first messages; "Import" asks first. The chat of a meeting is under its **Details**, every author and message shown as marked text ([A meeting's chat](#a-meetings-chat)).
-- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop capture", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)). "My notetaker was removed" and "My notetaker was not invited" are the one tap of [the notetaker fallback](#when-the-notetaker-is-out); its offer shows there with "No local capture".
+- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop and write the notes", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)). "My notetaker was removed" and "My notetaker was not invited" are the one tap of [the notetaker fallback](#when-the-notetaker-is-out); its offer shows there with "No local capture".
 - **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
 
 ## How an invitation becomes a join
@@ -190,9 +190,22 @@ The answer counts what it found, stored, left out as a duplicate, left out as th
 - **The chat goes with its meeting.** It is deleted with it, `meetings.keep_days` after the meeting ended, and when a person is erased together with the meetings they organised. Finding the people in a chat, and erasing what a chat says about one, come with the contacts found in it.
 - **`cardea meetings chat list <slug> <id>`** reads a meeting's chat in order, 500 messages at a time (`--limit`, up to 1,000; `--after <seq>` for the next page).
 
+## Start a meeting with no calendar
+
+**Start a meeting** is the first card on the Meetings page (PANT-3740). It needs no calendar, no link and no bot: say how you told everyone, press **Start**, and what is said is written down on the page as it is heard. **Stop and write the notes** ends it, and the page turns into the meeting's notes, decisions and action items. While one runs, the card on the Meetings page leads back to it.
+
+At a terminal the same is two commands:
+
+```bash
+cardea meetings start studio --title "Standup"              # prints the meeting's id
+cardea meetings capture start studio <id> --notice aloud    # then local capture, as below
+```
+
+It is [local capture](#local-capture-on-your-own-machine), so all of its rules hold: Linux with PipeWire or PulseAudio, everyone told first, a transcript and no sound kept.
+
 ## Local capture on your own machine
 
-When you are in a meeting yourself, Cardea can hear it from your computer instead of joining it: no bot is in the room. It reads two tracks, what the meeting app plays (the room) and your microphone, and transcribes them with the receptionist's speech adapter (the same one a Meet browser bot uses). It runs in the service (`cardea start`), which holds the audio; the command, the API and the app ask it.
+When you are in a meeting yourself, Cardea can hear it from your computer instead of joining it: no bot is in the room. It reads two tracks, what the meeting app plays (the room) and your microphone, and transcribes them with the receptionist's speech adapter (the same one a Meet browser bot uses), or, without one, the Google key the receptionist already has: then Google receives the sound to write it down. A speech connection that ends during a long meeting is opened again, with the last ten seconds of what was said in between. It runs in the service (`cardea start`), which holds the audio; the command, the API and the app ask it.
 
 ```bash
 cardea meetings capture start studio <id> --notice chat     # you posted the line in the meeting chat

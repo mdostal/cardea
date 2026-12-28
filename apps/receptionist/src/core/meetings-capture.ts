@@ -100,6 +100,8 @@ export interface CaptureStatus {
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 export interface MeetingCaptureServices {
+  /** Makes a meeting that starts now, with no calendar and no way in, for a capture to be started on (PANT-3740). */
+  begin(home: HomePath, slug: Slug, title: string, by: ChangeBy): Promise<{ id: string; startsAt: string }>;
   start(home: HomePath, slug: Slug, request: CaptureStartRequest, by: ChangeBy): Promise<Result<CaptureStarted>>;
   stop(
     home: HomePath,
@@ -133,6 +135,9 @@ export interface CaptureLive {
    */
   listening?(slug: Slug, meetingId: string, running: boolean, reason?: CaptureStopReason): void;
 }
+
+/** How long a meeting started here is taken to last; what it was is the capture's own start and stop. */
+const STARTED_HERE_MS = 60 * 60_000;
 
 /** The confirmation of a start: what is opened, in which meeting, and that the operator told everyone. */
 export const NOTICE_FIRST = `Tell everyone in the meeting first, then start again with --notice chat (you posted it in the meeting chat from your own account) or --notice aloud (you said it). The line: "${CAPTURE_NOTICE_LINE}"`;
@@ -275,6 +280,18 @@ export function createMeetingCaptureServices(
   };
 
   return {
+    begin: (home, slug, title, by) =>
+      withReceptionistFile(home, slug, async (store) => {
+        const startsAt = new Date(now()).toISOString();
+        const endsAt = new Date(now() + STARTED_HERE_MS).toISOString();
+        const made = await createMeetingStore(store, now).putImported(
+          { title, startsAt, endsAt, platform: 'unknown' },
+          (tx, id) => auditMeeting(tx, store.receptionistId, 'start_here', id, by),
+          'started_here',
+        );
+        return { id: made.id, startsAt: made.startsAt };
+      }),
+
     async start(home, slug, request, by) {
       const live = deps.live;
       if (live === undefined) {
