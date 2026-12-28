@@ -28,6 +28,7 @@ const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
 const { restartOnNewProgram, runThisCommandAgain } = await import('./restart.js');
 const { localShell } = await import('../where/host.js');
+const { requestStop, stopOnRequest } = await import('../home/stop-request.js');
 type StartedService = Awaited<ReturnType<typeof start>>;
 
 // Before anything is created: every file and directory Cardea makes is private.
@@ -56,7 +57,9 @@ const program = createProgram({
   // A program scripts/install puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
   startService: async (home, opts) => {
     let service: StartedService | undefined;
+    let stopWatch: (() => void) | undefined;
     const stop = () => {
+      stopWatch?.();
       void (service?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     };
     const restartForUpdate = () =>
@@ -67,6 +70,7 @@ const program = createProgram({
         close: async () => {
           process.off('SIGINT', stop);
           process.off('SIGTERM', stop);
+          stopWatch?.();
           await service?.close();
         },
         write: (text) => void process.stdout.write(text),
@@ -76,8 +80,11 @@ const program = createProgram({
     service = await start(home, { ...opts, ...(pack.on ? {} : { restartForUpdate }) });
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
+    // Windows has no SIGTERM: there `cardea stop` leaves a request in the home instead (PANT-3724).
+    stopWatch = stopOnRequest(home, { platform: process.platform, pid: process.pid, onStop: stop });
     return service;
   },
+  stopService: (home) => requestStop(home, { platform: process.platform }),
   startMcp: async (home, scope) => {
     const mcp = cliMcpServices(home, process.env, seams, (line) => void process.stderr.write(`${line}\n`));
     const result = await startMcpStdio({

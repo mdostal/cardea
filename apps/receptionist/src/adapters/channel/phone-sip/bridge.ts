@@ -5,6 +5,7 @@
 // livekit-sip README documents, so no key is on its command line.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { signalTree, TREE_SPAWN, type TreeHost, type TreeSignal } from '../../../process/tree.js';
 import type { SipBridgeSettings } from './descriptor.js';
 
 const STOP_GRACE_MS = 5_000;
@@ -36,13 +37,19 @@ export interface SipBridgeProcess {
   stop(): Promise<void>;
 }
 
-export function startSipBridge(binary: string, configBody: string, log?: (line: string) => void): SipBridgeProcess {
+/** `tree` is how the bridge's tree is stopped; tests inject the platform. */
+export function startSipBridge(
+  binary: string,
+  configBody: string,
+  log?: (line: string) => void,
+  tree?: TreeHost,
+): SipBridgeProcess {
   const child: ChildProcess = spawn(binary, [], {
     env: {
       ...(process.env.PATH === undefined ? {} : { PATH: process.env.PATH }),
       SIP_CONFIG_BODY: configBody,
     },
-    detached: true,
+    ...TREE_SPAWN,
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -55,13 +62,10 @@ export function startSipBridge(binary: string, configBody: string, log?: (line: 
   for (const stream of [child.stdout, child.stderr]) {
     if (stream !== null && log) createInterface({ input: stream }).on('line', log);
   }
-  const signalGroup = (signal: NodeJS.Signals): void => {
+  // The whole tree the detached bridge leads: its process group, or taskkill /T on Windows.
+  const signalGroup = (signal: TreeSignal): void => {
     if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
-    try {
-      process.kill(-child.pid, signal);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-    }
+    signalTree(child.pid, signal, tree);
   };
   return {
     ended,

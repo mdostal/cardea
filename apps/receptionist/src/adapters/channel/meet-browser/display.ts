@@ -25,6 +25,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { signalTree, TREE_SPAWN, type TreeSignal } from '../../../process/tree.js';
 
 export const DISPLAY_ADAPTER_IDS = ['gamescope-headless', 'xvfb', 'existing', 'desktop'] as const;
 export type DisplayAdapterId = (typeof DISPLAY_ADAPTER_IDS)[number];
@@ -274,11 +275,11 @@ const XVFB_TRIES = 5;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const alive = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
 
-/** Signals the child's whole process group (it was started detached); a group already gone is fine. */
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+/** Signals the child's whole tree (it was started detached); a tree already gone is fine. */
+function signalGroup(child: ChildProcess, signal: TreeSignal): void {
   if (child.pid === undefined) return;
   try {
-    process.kill(-child.pid, signal);
+    signalTree(child.pid, signal);
   } catch {
     // Gone.
   }
@@ -305,7 +306,7 @@ interface Running {
 
 /** Starts `program` in a process group of its own, with exactly `env` and no terminal. */
 function startProgram(program: string, args: string[], env: Env): ChildProcess {
-  const child = spawn(program, args, { env, stdio: 'ignore', detached: true });
+  const child = spawn(program, args, { env, stdio: 'ignore', ...TREE_SPAWN });
   child.on('error', () => {});
   return child;
 }

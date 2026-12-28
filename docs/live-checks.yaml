@@ -964,3 +964,29 @@ checks:
     evidence: null
     claims:
       - calls you and tells you how the work goes
+  - id: windows-stop-tree
+    tickets: [PANT-3724]
+    where: docs/where-it-runs.md (Windows, stopping Cardea); apps/receptionist/test/process/tree.test.ts (injected platform only)
+    title: Stopping a program and every program it started, on a real Windows computer
+    criterion: >-
+      On a real Windows computer, the tunnel, the voice runtime and the phone bridge each start a program that starts
+      another; when Cardea stops them, `taskkill /PID <pid> /T` (then `/F` if refused) leaves none of either running,
+      a program already gone counts as stopped, and no console window opens.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - stops the programs it started on Windows
+  - id: windows-stop-request
+    tickets: [PANT-3724]
+    where: docs/where-it-runs.md (Windows, stopping Cardea); apps/receptionist/test/home/stop-request.test.ts (injected platform only)
+    title: cardea stop closes a running Cardea on a real Windows computer
+    criterion: >-
+      On a real Windows computer with `cardea start` running, `cardea stop` from another window prints "Cardea
+      stopped." within 30 seconds; the service closed its listeners and the programs it started, and its run file
+      is gone.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - cardea stop
