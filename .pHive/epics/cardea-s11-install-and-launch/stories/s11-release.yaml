@@ -1,7 +1,11 @@
 id: s11-release
 epic: cardea-s11-install-and-launch
 title: "First release: promote dev to main with notes"
-status: pending
+status: done
+proof:
+- CHANGELOG.md
+- test/scripts/release-gate.test.ts
+- docs/research/persona-sim/blockers.yaml
 complexity: small
 methodology: bdd
 depends_on:

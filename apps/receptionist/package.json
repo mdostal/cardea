@@ -1,6 +1,6 @@
 {
   "name": "@cardea/receptionist",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
   "description": "Cardea, the AI receptionist: the standalone service and the cardea CLI.",
   "license": "MIT",
   "private": true,
@@ -28,7 +28,7 @@
     "@ai-sdk/google": "4.0.139",
     "@ai-sdk/openai": "4.0.134",
     "@ai-sdk/openai-compatible": "3.0.105",
-    "@cardea/conversation": "0.1.0-dev.0",
+    "@cardea/conversation": "0.1.0",
     "@chat-adapter/discord": "4.48.0",
     "@chat-adapter/slack": "4.48.0",
     "@chat-adapter/state-memory": "4.48.0",
