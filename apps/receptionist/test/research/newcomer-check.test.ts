@@ -58,6 +58,7 @@ describe('newcomer check: the screens are the shipped text', () => {
   it('shows the visitor their own way first, with the real install line and Mac file', () => {
     const [mac] = screensFor('mac', texts);
     const [windows] = screensFor('windows', texts);
+    if (!mac || !windows) throw new Error('no website screen');
     expect(mac.text.indexOf('On a Mac')).toBeLessThan(mac.text.indexOf('On Linux or Windows'));
     expect(windows.text.indexOf('On Linux or Windows')).toBeLessThan(windows.text.indexOf('On a Mac'));
     for (const screen of [mac, windows]) {
@@ -93,7 +94,7 @@ describe('newcomer check: the screens are the shipped text', () => {
     const templates = [...texts.install.matchAll(/say (["'])(.*)\1/g)].map(
       (match) =>
         new RegExp(
-          `^cardea install: ${match[2]
+          `^cardea install: ${(match[2] ?? '')
             .split(/\$\([^)]*\)\)?|\$\{[^}]*\}|\$[A-Za-z_]+/)
             .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
             .join('.+')}$`,
@@ -123,9 +124,9 @@ describe('newcomer check: the screens are the shipped text', () => {
       'install.windows-ubuntu',
       'install.terminal',
     ]);
-    expect(screensFor('windows', texts)[2].text).toContain('No browser window opens by itself');
+    expect(screensFor('windows', texts)[2]?.text).toContain('No browser window opens by itself');
     expect(screensFor('linux', texts).map((screen) => screen.id)).toEqual(['install.site', 'install.terminal']);
-    expect(screensFor('linux', texts)[1].text).toContain('Your browser opens a new tab');
+    expect(screensFor('linux', texts)[1]?.text).toContain('Your browser opens a new tab');
     expect(screensFor('tablet', texts).map((screen) => screen.id)).toEqual(['install.site']);
   });
 });
