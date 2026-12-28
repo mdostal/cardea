@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-demo/
+dist-site-face/
 dist-site/
 dist-videos/
 build/
