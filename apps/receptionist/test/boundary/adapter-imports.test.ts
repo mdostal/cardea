@@ -36,7 +36,8 @@ const EXCEPTIONS: readonly { file: string; target: string; reason: string }[] = 
   {
     file: join('adapters', 'secrets-local.ts'),
     target: join('home', 'access'),
-    reason: 'on Windows checks secrets.env by its access list and refuses links where O_NOFOLLOW is missing (PANT-3727)',
+    reason:
+      'on Windows checks secrets.env by its access list and refuses links where O_NOFOLLOW is missing (PANT-3727)',
   },
 ];
 
