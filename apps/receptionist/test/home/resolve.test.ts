@@ -54,7 +54,7 @@ describe('resolveHome', () => {
     });
 
     it('ignores the XDG directories and HOME', () => {
-      const env = { LOCALAPPDATA: 'D:\\Local', XDG_DATA_HOME: '/data', HOME: '/home/pat' };
+      const env = { LOCALAPPDATA: 'D:\\Local', XDG_DATA_HOME: '/data', HOME: '/u/pat' };
       expect(defaultHome({ env, platform, path: win32 })).toBe('D:\\Local\\Cardea');
     });
 
@@ -83,8 +83,8 @@ describe('resolveHome', () => {
     const xdg = scratch();
     for (const platform of ['linux', 'darwin'] as const) {
       expect(resolveHome({ env: { XDG_DATA_HOME: xdg, LOCALAPPDATA: scratch() }, platform })).toBe(join(xdg, 'cardea'));
-      expect(defaultHome({ env: { HOME: '/home/pat', LOCALAPPDATA: 'C:\\L' }, platform })).toBe(
-        join('/home/pat', '.local', 'share', 'cardea'),
+      expect(defaultHome({ env: { HOME: '/u/pat', LOCALAPPDATA: 'C:\\L' }, platform })).toBe(
+        join('/u/pat', '.local', 'share', 'cardea'),
       );
     }
   });

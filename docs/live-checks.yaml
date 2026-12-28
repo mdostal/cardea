@@ -970,7 +970,7 @@ checks:
     title: The default Cardea home on a real Windows computer
     criterion: >-
       On a real Windows 11 x64 computer, as a standard user with no CARDEA_HOME and no --home, Cardea creates and
-      uses its home at %LOCALAPPDATA%\Cardea (C:\Users\<user>\AppData\Local\Cardea), a second command typed later
+      uses its home at %LOCALAPPDATA%\Cardea (%USERPROFILE%\AppData\Local\Cardea), a second command typed later
       finds the same home, and another standard user on the same computer cannot open that folder.
     status: not_run
     date: null
