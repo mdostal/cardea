@@ -228,9 +228,11 @@ function Overview() {
         <div className="character-grid">
           {assistants?.map((a) => {
             const worn = a.character && characters?.find((c) => c.show.id === a.character);
+            const other = a.character && !worn ? others?.find((one) => one.id === a.character) : undefined;
             return (
               <article className="character-card stack" key={a.slug} aria-label={`Assistant ${a.slug}`}>
                 {worn && <Still slug={worn.slug} image={idleImage(worn.gallery)} />}
+                {other && <Still slug={other.name} id={other.id} image={other.image} />}
                 <h3>{a.name ? <UntrustedText inline {...a.name} label="Name" /> : a.slug}</h3>
                 {a.meetingName && <UntrustedText inline {...a.meetingName} label="Meeting name" />}
                 <p className="muted">
@@ -241,10 +243,11 @@ function Overview() {
                 {worn ? (
                   <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Face: {worn.slug}</Link>
                 ) : a.character ? (
-                  <p>Face: {others?.find((one) => one.id === a.character)?.name ?? a.character}</p>
+                  <p>Face: {other?.name ?? a.character}</p>
                 ) : (
                   <p className="muted">Wears no face</p>
                 )}
+                {a.faces?.some((one) => one.face !== 'picture' && one.available) && <FacePicker wearers={[a]} bare />}
                 <Link href={customizePath(a.slug)} className="btn btn-secondary">
                   Customize
                 </Link>
@@ -613,7 +616,13 @@ const FACE_LABELS: Readonly<Record<Face, string>> = { picture: 'Still picture', 
  * One choice per wearer: how its face is drawn on the Talk page and the meeting camera. It takes effect on the
  * next drawing, with no approval; a face the character has no files for cannot be picked, and says why.
  */
-function FacePicker({ wearers }: { wearers: AssistantRow[] }) {
+function FacePicker({
+  wearers,
+  bare = false,
+}: {
+  wearers: AssistantRow[] /** On a card: no heading. */;
+  bare?: boolean;
+}) {
   const { client } = useServices();
   const [chosen, setChosen] = useState<Record<string, { face: Face; faces: FaceOptions }>>({});
   const [busy, setBusy] = useState<string>();
@@ -633,8 +642,14 @@ function FacePicker({ wearers }: { wearers: AssistantRow[] }) {
   }
   return (
     <section className="stack" aria-label="Face">
-      <h2>Face</h2>
-      <p className="muted">How each assistant wearing this face is drawn on the Talk page and the meeting camera.</p>
+      {!bare && (
+        <>
+          <h2>Face</h2>
+          <p className="muted">
+            How each assistant wearing this face is drawn on the Talk page and the meeting camera.
+          </p>
+        </>
+      )}
       {wearers.map((a) => {
         const { face, faces = [] } = chosen[a.slug] ?? a;
         const name = a.name?.text ?? a.slug;

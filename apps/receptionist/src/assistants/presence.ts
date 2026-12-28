@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CharacterVoice } from '../character/format.js';
 import { type InstalledCharacter, readLibraryCharacter } from '../character/library.js';
+import { ttsAdapterIdForProvider } from '../character/voice.js';
 import type { HomePath } from '../home/resolve.js';
 import { INSTANCE_DB } from '../store/system-store.js';
 import type { Assistant } from './model.js';
@@ -24,8 +25,22 @@ export interface AssistantPresence {
   /** The id of the library character it wears: its look on a meeting camera. Null wears none. */
   characterId: string | null;
   character: InstalledCharacter | null;
-  /** Its own voice, else the worn character's; undefined leaves the role's speech settings as they are. */
+  /**
+   * Its own voice, else the worn character's; undefined leaves the role's speech settings as they are. A voice of
+   * its own that says nothing on how to speak keeps the character's way of speaking (PANT-3707).
+   */
   voice: CharacterVoice | undefined;
+}
+
+/**
+ * Choosing a voice by name must not drop how the character speaks: its instructions stay unless the assistant has
+ * its own, and only with the same speech provider, since another one may not take them.
+ */
+function voiceWorn(own: CharacterVoice | undefined, worn: CharacterVoice | undefined): CharacterVoice | undefined {
+  if (own === undefined) return worn;
+  if (own.instructions !== undefined || worn?.instructions === undefined) return own;
+  const same = ttsAdapterIdForProvider(own.provider) === ttsAdapterIdForProvider(worn.provider);
+  return same ? { ...own, instructions: worn.instructions } : own;
 }
 
 /** The presence of one assistant, with `readCharacter` reading the library character it wears. */
@@ -40,7 +55,7 @@ export function presenceOf(
     meetingName: assistant.meetingName,
     characterId: assistant.character,
     character,
-    voice: assistant.voice ?? character?.manifest.voice,
+    voice: voiceWorn(assistant.voice, character?.manifest.voice),
   };
 }
 

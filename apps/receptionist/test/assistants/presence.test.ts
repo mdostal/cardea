@@ -4,7 +4,7 @@
 import type { ResolverChoice } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { TTS_GOOGLE_ID } from '../../src/adapters/tts/google.js';
-import { meetingNamesOf, pairedPresence } from '../../src/assistants/presence.js';
+import { meetingNamesOf, pairedPresence, presenceOf } from '../../src/assistants/presence.js';
 import { readAssistants } from '../../src/assistants/store.js';
 import { defaultCharacterDir } from '../../src/character/default.js';
 import { importCharacterFromFolder } from '../../src/character/store.js';
@@ -118,5 +118,23 @@ describe('an assistant on two roles', () => {
     expect(await withCharacterVoice(h.home, storedChoose)('team', 'tts')).toEqual(STORED_TTS.team);
     // Bo has no voice of its own and the studio character none either: the studio's settings stand.
     expect(await withCharacterVoice(h.home, storedChoose)('studio', 'tts')).toEqual(STORED_TTS.studio);
+  });
+});
+
+// PANT-3707: choosing a voice by name dropped how the character speaks.
+describe('a voice of its own on a character that says how to speak', () => {
+  const worn = { manifest: { voice: { provider: 'google', voice: 'Kore', instructions: 'Bouncy.' } } };
+  const spoken = (voice?: object) =>
+    presenceOf({ slug: 'ada', name: 'Ada', character: 'chr', voice } as never, () => worn as never).voice;
+
+  it('keeps the way of speaking, unless it has its own or another provider speaks', () => {
+    expect(spoken()).toEqual(worn.manifest.voice);
+    expect(spoken({ provider: 'tts.google', voice: 'Puck' })).toEqual({
+      provider: 'tts.google',
+      voice: 'Puck',
+      instructions: 'Bouncy.',
+    });
+    expect(spoken({ provider: 'google', voice: 'Puck', instructions: 'Calm.' })?.instructions).toBe('Calm.');
+    expect(spoken({ provider: 'xai', voice: 'ara' })?.instructions).toBeUndefined();
   });
 });

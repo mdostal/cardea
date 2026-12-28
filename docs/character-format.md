@@ -226,7 +226,7 @@ The CLI equivalents are `cardea character gallery <slug>` and `cardea character 
 
 Live and Talk show the selected conversation's character beside its transcript. Missing states use idle. Frame changes animate only when the browser reports no reduced-motion preference.
 
-On Character, choose an image or a plain colour under Background, select **Request background**, then run the displayed approval command in a terminal. Reload images to see the approved choice. Start a new conversation to load it. Each panel loads the gallery when opened.
+On Character, choose an image or a plain colour under Background, select **Request background**, then run the displayed approval command in a terminal. Reload images to see the approved choice. Start a new conversation to load it. Each panel loads the gallery when opened, with `answering`: the face is the one worn by the assistant that answers for the receptionist, and the receptionist's own when no other assistant does. The CLI form is `cardea character gallery --slug <receptionist> --answering`.
 
 Use `cardea character gallery <slug>` to list `backgrounds` and the selected `background`. Use `cardea character place <slug> background --image '<value>'` with an offered image ID or quoted hex colour. The API and MCP use `character.place` with state `background` and the same value in `image`. The terminal must approve the change. Meeting camera consumers should read `readInstalledCharacter(home, slug).defaultBackground` when starting a meeting. It resolves the approved ID to a checked relative image path or a palette colour, falling back to the manifest default if the selection is stale.
 

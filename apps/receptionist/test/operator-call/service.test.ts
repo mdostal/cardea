@@ -6,7 +6,13 @@ import { withRegistry } from '../../src/assistants/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { OperatorCallEvent } from '../../src/operator-call/leg.js';
 import { confirmNumber, offerNumber } from '../../src/operator-call/number.js';
-import { approvesSomething, createOperatorTalk, KEYS_LINE } from '../../src/operator-call/run.js';
+import {
+  approvesSomething,
+  createOperatorTalk,
+  FULL_SELF_LINE,
+  KEYS_LINE,
+  mannerWithOperator,
+} from '../../src/operator-call/run.js';
 import {
   AGENT_CALLS_A_DAY,
   CALLS_A_DAY,
@@ -24,6 +30,12 @@ import {
   WORDS_KEPT_MS,
   writeUpdate,
 } from '../../src/operator-call/store.js';
+import {
+  CATCHPHRASE_ONCE_LINE,
+  CATCHPHRASES_OWN_LINE,
+  characterPartLines,
+  NOT_NOW_LINE,
+} from '../../src/screening/character-part.js';
 import { initialised } from '../control/ui/support.js';
 
 const MINE = '+14155550188';
@@ -188,6 +200,25 @@ describe('the talk', () => {
     // The guard of every talk still holds a reply that claims to be a person.
     expect(claimsHuman('Yes, I am a real person.')).toBe(true);
     expect(claimsHuman('No, I am not a person.')).toBe(false);
+  });
+
+  // PANT-3707: the operator gets the whole character, not the one toned to business for callers.
+  it('gives the operator all of the character, its lines included, and a caller the business form', () => {
+    const manner = { traits: ['excitable'], catchphrases: ['Mostly dry.'] };
+    const text = mannerWithOperator({
+      bio: 'A small duck.',
+      tone: 'sunny',
+      manner,
+      sampleLines: ['Quack! It "works".', ' >>><<< ', 'x'.repeat(1200)],
+    }).join('\n');
+    expect(text).toContain('Who you are: A small duck.\nYour tone: sunny');
+    expect(text).toContain(`"Quack! It 'works'."`);
+    expect(text).not.toMatch(/<<<|>>>|xxx/);
+    expect(text).toContain(CATCHPHRASES_OWN_LINE);
+    expect(text).toContain(NOT_NOW_LINE);
+    expect(text).toContain(FULL_SELF_LINE);
+    expect(characterPartLines(manner, true)).toContain(CATCHPHRASE_ONCE_LINE);
+    expect(mannerWithOperator({ tone: 'plain' })).toEqual(['Your tone: plain']);
   });
 
   it('gives keys pressed in the talk to nobody', async () => {

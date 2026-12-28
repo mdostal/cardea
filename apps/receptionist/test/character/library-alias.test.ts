@@ -62,4 +62,23 @@ describe('the slug alias (PANT-3378)', () => {
     const both = await h.run(['character', 'show', id, '--slug', 'studio'], person);
     expect(both.code).toBe(1);
   });
+
+  it('PANT-3708: --answering shows the face of the assistant that answers for the receptionist', async () => {
+    const { h, id, json } = await wearing();
+    await h.run(['assistants', 'set', 'ada', '--name', 'Ada', '--character', id], person);
+    await h.run(['roles', 'assign', 'desk', '--audience', 'outside', '--default', 'ada'], person);
+    // The desk wears nothing itself; a talk with it is with Ada, so it shows Ada's face and Ada's choice of it.
+    expect(await json('character', 'gallery', '--slug', 'desk')).toMatchObject({ images: [] });
+    const { face, ...gallery } = await json('character', 'gallery', '--slug', 'desk', '--answering');
+    expect(face).toMatchObject({ assistant: 'ada' });
+    expect(gallery).toEqual(await json('character', 'gallery', id));
+    // A receptionist nobody else answers for keeps its own.
+    expect(await json('character', 'gallery', '--slug', 'studio', '--answering')).toEqual(
+      await json('character', 'gallery', '--slug', 'studio'),
+    );
+    // An assistant with no face shows none, not the receptionist's old one.
+    await h.run(['assistants', 'set', 'bo', '--name', 'Bo'], person);
+    await h.run(['roles', 'assign', 'studio', '--audience', 'outside', '--default', 'bo'], person);
+    expect(await json('character', 'gallery', '--slug', 'studio', '--answering')).toMatchObject({ images: [] });
+  });
 });

@@ -260,6 +260,45 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
   expect(picture.checked).toBe(false);
 });
 
+// A library face that only an assistant wears has no page of its own, so the switch is on the assistant's card.
+it('PANT-3708 switches the look of a library face from the Faces page', async () => {
+  const faces = [
+    { face: 'picture' as const, available: true, reason: null },
+    { face: '2d' as const, available: true, reason: null },
+    { face: '3d' as const, available: true, reason: null },
+  ];
+  const base = handlers();
+  type Listed = { kind: 'done'; data: OperationOutput<'assistants.list'>; untrusted: Untrusted };
+  const listed = base['assistants.list'] as unknown as () => Listed;
+  const { client, calls } = createFakeClient({
+    ...base,
+    'receptionist.list': () => ({ receptionists: [] }),
+    'character.list': () => ({
+      kind: 'done',
+      data: { characters: [{ id: 'lib-studio', adapter: 'character.local', worn_by: ['bo'] }] },
+      untrusted: { 'characters[0].name': operator('Sparky') },
+    }),
+    'assistants.list': (() => {
+      const result = listed();
+      result.data.assistants = result.data.assistants.map((a) =>
+        a.slug === 'bo' ? ({ ...a, face: 'picture', faces } as never) : a,
+      ) as never;
+      return result;
+    }) as Handlers['assistants.list'],
+    'assistants.face': ({ assistant, face }) => ({ slug: assistant, face, face_drawn: face, faces }),
+  });
+  renderApp({ path: '/characters', services: fakeServices({ client }) });
+
+  const card = await screen.findByRole('article', { name: 'Assistant bo' });
+  const group = await within(card).findByRole('group', { name: "Bo's face" });
+  expect(await within(card).findByAltText('Idle still of Sparky')).toBeTruthy();
+  const deep = within(group).getByRole('radio', { name: '3D' }) as HTMLInputElement;
+  fireEvent.click(deep);
+  await waitFor(() => expect(deep.checked).toBe(true));
+  expect(calls).toContainEqual({ name: 'assistants.face', input: { assistant: 'bo', face: '3d' } });
+  expect(within(screen.getByRole('article', { name: 'Assistant ada' })).queryByRole('radio')).toBeNull();
+});
+
 it("PANT-3656: a face's page shows the manner that came with it, as text to read", async () => {
   const base = handlers();
   const { client } = createFakeClient({

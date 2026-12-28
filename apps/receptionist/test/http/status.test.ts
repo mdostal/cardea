@@ -57,7 +57,7 @@ describe('R0.7 listeners and trust boundary', () => {
         control,
         events: { streams },
         recordings: recordingPlaybackMount({ home, play: async () => ({ kind: 'no_call' }) }),
-        characterModels: characterModelMount({ home }),
+        characterModels: characterModelMount({ home, answering: async () => undefined }),
         liveMedia: liveMediaMount({
           media: { camera: () => undefined, room: () => undefined, voice: () => undefined },
         }),

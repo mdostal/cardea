@@ -114,6 +114,8 @@ export function CharacterPanel({
   // A 3D face is drawn moving; the still stands in until it is drawn, or when it cannot be (WebGL lost, or
   // below the frame limit), and the call never waits for it.
   const [face, setFace] = useState<'opening' | 'drawn' | 'failed'>('opening');
+  // A conversation is with whoever answers for the receptionist; the character page previews its own (PANT-3708).
+  const answering = only === undefined;
   const live = useLiveCamera(sessionId, camera === true, pollMs);
   const [calm, setCalm] = useState(false);
   useEffect(() => {
@@ -126,7 +128,7 @@ export function CharacterPanel({
     const controller = new AbortController();
     const { signal } = controller;
     async function load() {
-      const result = await client.call('character.gallery', { slug }, { signal });
+      const result = await client.call('character.gallery', answering ? { slug, answering } : { slug }, { signal });
       if (signal.aborted || result.kind !== 'done') return;
       const data = result.data;
       setGallery(data);
@@ -142,14 +144,14 @@ export function CharacterPanel({
       }
       for (const id of ids) {
         if (signal.aborted) return;
-        const src = await client.characterImage(slug, id, signal).catch(() => null);
+        const src = await client.characterImage(answering ? { slug, answering } : slug, id, signal).catch(() => null);
         if (src && !signal.aborted) setImages((previous) => new Map(previous).set(id, src));
       }
     }
     // A missing gallery or a disconnected listener must leave the transcript usable.
     load().catch(() => {});
     return () => controller.abort();
-  }, [slug, client, only]);
+  }, [slug, client, only, answering]);
   if (live) {
     return (
       <div className="character-panel" data-state={state} data-source="camera">
@@ -191,6 +193,7 @@ export function CharacterPanel({
         <LiveFace
           key="face"
           slug={slug}
+          answering={answering}
           version={`${model.format}:${model.bytes}`}
           state={state}
           sound={sound}

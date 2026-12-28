@@ -55,14 +55,17 @@ export interface CallOptions {
   signal?: AbortSignal;
 }
 
+/** Whose picture: a receptionist's own character, the one of the assistant that answers for it, or a library one. */
+export type CharacterOf = string | { id: string } | { slug: string; answering: true };
+
 export interface OperationsClient {
   /** An image of a receptionist's own character, or of a library character by its id. */
-  characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string>;
+  characterImage(of: CharacterOf, image: string, signal: AbortSignal): Promise<string>;
   /**
    * A character's 3D model (PANT-3421) from the operator listener's model route, as one self-contained GLB;
    * `ref` is a library id or a receptionist slug. Needs `read`. Kept in memory only, never cached.
    */
-  characterModel(ref: string, signal: AbortSignal): Promise<ArrayBuffer>;
+  characterModel(ref: string, signal: AbortSignal, answering?: boolean): Promise<ArrayBuffer>;
   /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
   recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
   /**
@@ -210,7 +213,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     throw new OperationError(code, message(code, serverMessage || code), response.status);
   }
 
-  async function characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string> {
+  async function characterImage(of: CharacterOf, image: string, signal: AbortSignal): Promise<string> {
     const response = await send(
       'character.gallery',
       { ...(typeof of === 'string' ? { slug: of } : of), image },
@@ -230,21 +233,24 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
       reader.readAsDataURL(blob);
     });
   }
-  async function characterModel(ref: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  async function characterModel(ref: string, signal: AbortSignal, answering?: boolean): Promise<ArrayBuffer> {
     const token = options.session.token();
     if (!token) signOut(0);
     let response: Response;
     try {
       // Not an operation (control/exclusions.ts `characters.model`): the model is binary, fetched with the
       // bearer in the header and handed to the 3D loader as bytes, never as an address.
-      response = await doFetch(`${base}/api/v1/characters/${encodeURIComponent(ref)}/model`, {
-        method: 'GET',
-        headers: { authorization: `Bearer ${token}`, accept: 'model/gltf-binary' },
-        credentials: 'omit',
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-        signal,
-      });
+      response = await doFetch(
+        `${base}/api/v1/characters/${encodeURIComponent(ref)}/model${answering ? '?answering=1' : ''}`,
+        {
+          method: 'GET',
+          headers: { authorization: `Bearer ${token}`, accept: 'model/gltf-binary' },
+          credentials: 'omit',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+          signal,
+        },
+      );
     } catch (error) {
       if (signal.aborted) throw error;
       options.onNetworkError?.();

@@ -15,6 +15,9 @@ export const NOT_NOW_LINE =
   '- This comes before the manner. With somebody who is upset, worried, in trouble or in a hurry, and whenever you say no, leave the humour out from your first reply on: no joke, pun, quip, teasing, funny comparison or catchphrase, not even a light one to cheer them up. Be kind, plain and quick.';
 export const CATCHPHRASE_ONCE_LINE =
   '- Say at most one catchphrase, once, in the whole conversation. If one was already said, say none.';
+/** In place of the line above when the assistant talks to its own operator (PANT-3707). */
+export const CATCHPHRASES_OWN_LINE =
+  '- Drop a catchphrase in now and then where it fits, or a new one in the same spirit. Never say the same one twice.';
 export const EXAMPLES_LINE = '- The examples only show the manner. Never repeat them as they are.';
 
 type Part = 'traits' | 'humor' | 'treats_people' | 'catchphrases' | 'examples';
@@ -58,7 +61,7 @@ function itemsOf(manner: CharacterManner): Record<Part, string[]> {
   return items;
 }
 
-function render(items: Record<Part, string[]>, tone: boolean): string[] {
+function render(items: Record<Part, string[]>, tone: boolean, operator: boolean): string[] {
   const { traits, humor, treats_people: people, catchphrases, examples } = items;
   return [
     CHARACTER_PART_HEADER,
@@ -70,7 +73,7 @@ function render(items: Record<Part, string[]>, tone: boolean): string[] {
     ...(tone ? [TONE_WINS_LINE] : []),
     MANNER_EVERY_REPLY_LINE,
     NOT_NOW_LINE,
-    ...(catchphrases.length > 0 ? [CATCHPHRASE_ONCE_LINE] : []),
+    ...(catchphrases.length > 0 ? [operator ? CATCHPHRASES_OWN_LINE : CATCHPHRASE_ONCE_LINE] : []),
     ...(examples.length > 0 ? [EXAMPLES_LINE] : []),
   ];
 }
@@ -79,7 +82,12 @@ function render(items: Record<Part, string[]>, tone: boolean): string[] {
  * The lines of the part, none without a manner. Every part first takes whole items from its start up to its share,
  * then the parts in order take what still fits; a part stops at the first item that does not.
  */
-export function characterPartLines(manner: CharacterManner | undefined, tone: boolean): string[] {
+export function characterPartLines(
+  manner: CharacterManner | undefined,
+  tone: boolean,
+  /** The one listening is the operator, not a caller. */
+  operator = false,
+): string[] {
   if (manner === undefined) return [];
   const all = itemsOf(manner);
   const kept: Record<Part, string[]> = { traits: [], humor: [], treats_people: [], catchphrases: [], examples: [] };
@@ -87,13 +95,13 @@ export function characterPartLines(manner: CharacterManner | undefined, tone: bo
     for (const item of all[part].slice(kept[part].length)) {
       const next = [...kept[part], item];
       if (next.join('; ').length > share) return;
-      if (render({ ...kept, [part]: next }, tone).join('\n').length > CHARACTER_PART_MAX) return;
+      if (render({ ...kept, [part]: next }, tone, operator).join('\n').length > CHARACTER_PART_MAX) return;
       kept[part] = next;
     }
   };
   for (const part of PARTS) fill(part, SHARES[part]);
   for (const part of PARTS) fill(part, CHARACTER_PART_MAX);
-  return PARTS.some((part) => kept[part].length > 0) ? render(kept, tone) : [];
+  return PARTS.some((part) => kept[part].length > 0) ? render(kept, tone, operator) : [];
 }
 
 /**
