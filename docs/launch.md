@@ -25,11 +25,17 @@ scripts/site-build --version 0.1.0          # writes dist-site/: index.html, its
 
 To publish, copy the contents of `dist-site/` to the root of the `gh-pages` branch (keep `.nojekyll`), commit and push. The site is then at `https://mdostal.github.io/cardea/` and the demo at `https://mdostal.github.io/cardea/demo/`.
 
-## The order of going public (0.1.0)
+## How 0.1.0 went public (2026-12-28)
 
-1. Merge the version bump to `dev`, then `dev` to `main`, and tag `v0.1.0`.
-2. Make the repository public.
-3. Publish the signed release files (`scripts/release-files`).
-4. Copy the built website to `gh-pages` and turn on GitHub Pages (branch `gh-pages`, folder `/`). The current GitHub plan refuses Pages on a private repository, so this comes after step 2.
-5. From a computer signed in to nothing: open the site and the demo, and install with the line and with the Mac app.
-6. Then the maker's tools page. Announcements are the founder's to post.
+All steps were done in this order on 2026-12-28; use the same order for the next release (steps 2 and the Pages switch happen only once).
+
+1. [x] Version bump merged to `dev`, `dev` merged to `main`, `v0.1.0` tagged on `main`.
+2. [x] History, open issues and pull requests scanned again, then the repository made public.
+3. [x] Signed release files published (`scripts/release-files`), checked against `SHA256SUMS`.
+4. [x] Built website copied to `gh-pages`, GitHub Pages turned on (branch `gh-pages`, folder `/`).
+5. [x] From computers signed in to nothing: the site and the demo opened without an error; the install line worked on an empty Ubuntu 24.04 (73 s) and the Mac app on a Mac (80 s); an older install saw the new release on GitHub.
+6. [ ] The maker's tools page. Announcements are the founder's to post.
+
+Not covered by these runs: the warning macOS shows when a downloaded, unsigned app is first opened, because the test Mac had nobody signed in at its screen, and Windows, which gets its own double-click installer in the next release (epic s32).
+
+If a published file turns out to be wrong, delete the GitHub release first (installs then stay on what they have), fix, and publish the next version. Never replace the files of a published version.

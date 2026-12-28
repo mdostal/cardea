@@ -1,7 +1,14 @@
 id: s31-go-public
 epic: cardea-s31-launch
 title: Release 0.1.0 and make it public, in an order that never breaks
-status: pending
+status: done
+ticket: PANT-2704
+proof: >-
+  2026-12-28, checked signed out: v0.1.0 tagged on main at a2b5ab67 (same tree as the fully checked commit), repository public,
+  six release files published; site and demo open in a clean browser with no failed request; the install line put 0.1.0 on an empty
+  Ubuntu 24.04 container in 73 s; the published Mac app installed it on a Mac in 80 s and opened the setup page; an install of
+  0.1.0-dev.42 reading github:mdostal/cardea saw 0.1.0 as newer. The step that replaces the program was proven on a real install
+  reading the same signed files from a folder, not from GitHub.
 complexity: medium
 methodology: bdd
 depends_on:
