@@ -15,6 +15,7 @@ import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
+import { runningService } from '../home/run-file.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import type { Slug } from '../store/slug.js';
 import { type Run, terminal } from './bootstrap.js';
@@ -58,7 +59,6 @@ import {
   signInState,
 } from './sign-in-task.js';
 import { createWholeInstall, type Standing, type WholeInstallDeps } from './whole-install.js';
-import { runningService } from '../home/run-file.js';
 
 /** Every way a home can start by itself: a systemd or Podman user service, or on Windows a sign-in task. */
 export type HomeServiceKind = ServiceKind | SignInKind;

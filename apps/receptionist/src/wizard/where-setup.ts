@@ -102,7 +102,8 @@ export async function settleWhere(
     );
   } else if (wantsServiceAtBoot(answers)) {
     // On Windows the first choice is the sign-in task (PANT-3728): there is no systemd there.
-    const kind: HomeServiceKind = answers[WHERE_SERVICE_KEY] === 'podman' ? 'podman' : (where?.defaultKind ?? 'systemd');
+    const kind: HomeServiceKind =
+      answers[WHERE_SERVICE_KEY] === 'podman' ? 'podman' : (where?.defaultKind ?? 'systemd');
     const retry = `cardea where service install --kind ${kind}`;
     if (where === undefined) {
       lines.push(

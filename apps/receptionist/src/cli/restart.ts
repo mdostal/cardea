@@ -90,7 +90,9 @@ async function restartOnWindows(io: RestartIo): Promise<boolean> {
     io.exit(0);
     return true;
   }
-  io.write('A new version of Cardea is installed, but nothing here could start it again; it starts at your next sign-in.\n');
+  io.write(
+    'A new version of Cardea is installed, but nothing here could start it again; it starts at your next sign-in.\n',
+  );
   io.exit(EXIT_RESTART);
   return true;
 }

@@ -11,20 +11,15 @@
 // Everything that touches Windows is in `SignInHost`, which the tests inject: nothing here runs on Linux or macOS,
 // and every function refuses there with a plain message. That this starts Cardea on a real Windows computer is
 // `windows-sign-in-task` in docs/live-checks.yaml, not run.
-import { createHash } from 'node:crypto';
+
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { win32 } from 'node:path';
 import { defaultHome } from '../home/resolve.js';
 import type { HostResult } from './host.js';
 import { listenEnv, ServiceError } from './service.js';
-import {
-  FIRST_SIGN_IN_NAME,
-  launcherValue,
-  startupLauncherPath,
-  system32,
-  taskLauncherPath,
-} from './sign-in-paths.js';
+import { FIRST_SIGN_IN_NAME, launcherValue, startupLauncherPath, system32, taskLauncherPath } from './sign-in-paths.js';
 
 /** How Cardea starts at sign-in on Windows: a scheduled task, else the Startup folder. */
 export const SIGN_IN_KINDS = ['taskscheduler', 'startup'] as const;
@@ -133,7 +128,9 @@ export function signInName(home: string, env: NodeJS.ProcessEnv): string {
 /** A path or value a launcher or task file can hold: absolute where a path, no quote, no control character. */
 function plain(value: string, what: string, path = true): string {
   if (/["\p{Cc}]/u.test(value) || (path && !/^[A-Za-z]:\\/.test(value))) {
-    throw new SignInError(`${what} (${JSON.stringify(value)}) cannot go in the sign-in task; it must be a plain absolute Windows path.`);
+    throw new SignInError(
+      `${what} (${JSON.stringify(value)}) cannot go in the sign-in task; it must be a plain absolute Windows path.`,
+    );
   }
   return value;
 }
@@ -227,7 +224,11 @@ export function taskXml(opts: { user: string; wscript: string; launcher: string;
     '    <Priority>7</Priority>',
     '  </Settings>',
     '  <Actions Context="Author">',
-    `    <Exec><Command>${xml(opts.wscript)}</Command><Arguments>${xml(wscriptArgs(opts.launcher).map((a, i) => (i === 2 ? `"${a}"` : a)).join(' '))}</Arguments></Exec>`,
+    `    <Exec><Command>${xml(opts.wscript)}</Command><Arguments>${xml(
+      wscriptArgs(opts.launcher)
+        .map((a, i) => (i === 2 ? `"${a}"` : a))
+        .join(' '),
+    )}</Arguments></Exec>`,
     '  </Actions>',
     '</Task>',
     '',
@@ -275,7 +276,9 @@ function paths(home: string, env: NodeJS.ProcessEnv): Paths {
   const task = taskLauncherPath(env, name);
   const startup = startupLauncherPath(env, name);
   if (task === undefined || startup === undefined) {
-    throw new SignInError('Windows did not say where this user\'s folders are (LOCALAPPDATA, APPDATA, USERPROFILE), so nothing was written.');
+    throw new SignInError(
+      "Windows did not say where this user's folders are (LOCALAPPDATA, APPDATA, USERPROFILE), so nothing was written.",
+    );
   }
   return { name, task, startup };
 }
@@ -323,7 +326,13 @@ export async function installSignIn(
   const where = paths(home, host.env);
   const { schtasks, wscript } = windowsPrograms(host.env);
   const user = windowsUser(host.env);
-  const base = { home, node: layout.node, cli: layout.cli, name: where.name, ...(layout.env ? { env: layout.env } : {}) };
+  const base = {
+    home,
+    node: layout.node,
+    cli: layout.cli,
+    name: where.name,
+    ...(layout.env ? { env: layout.env } : {}),
+  };
   const lines: string[] = [];
 
   host.writeFile(where.task, launcherScript({ ...base, kind: 'taskscheduler', launcher: where.task }));
@@ -346,7 +355,9 @@ export async function installSignIn(
     if (!running) {
       const started = await host.run(schtasks, ['/Run', '/TN', where.name]);
       if (started.code !== 0) {
-        throw new SignInError(`The task ${where.name} was made but did not start (schtasks exit ${started.code}): ${detail(started)}`);
+        throw new SignInError(
+          `The task ${where.name} was made but did not start (schtasks exit ${started.code}): ${detail(started)}`,
+        );
       }
       lines.push('Started Cardea in the background.');
     }
@@ -364,7 +375,8 @@ export async function installSignIn(
       lines.push('Started Cardea in the background.');
     }
   }
-  if (running) lines.push('Cardea already runs on this home, so it was left running; from the next sign-in Windows starts it.');
+  if (running)
+    lines.push('Cardea already runs on this home, so it was left running; from the next sign-in Windows starts it.');
   lines.push('Cardea starts when you sign in, not when the computer starts.');
   return { service: { kind, installed: true, enabled: true, active: true, starts_at_boot: false }, lines };
 }
@@ -380,7 +392,9 @@ export async function removeSignIn(home: string, deps: SignInDeps): Promise<{ re
     const { schtasks } = windowsPrograms(host.env);
     const deleted = await host.run(schtasks, ['/Delete', '/TN', where.name, '/F']);
     if (deleted.code !== 0) {
-      throw new SignInError(`Removing the task ${where.name} failed (schtasks exit ${deleted.code}): ${detail(deleted)}`);
+      throw new SignInError(
+        `Removing the task ${where.name} failed (schtasks exit ${deleted.code}): ${detail(deleted)}`,
+      );
     }
   }
   host.remove(where.task);

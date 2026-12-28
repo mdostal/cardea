@@ -626,7 +626,9 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         );
       }
       if (windows && mode !== 'off') {
-        throw new UpdateError(`update.mode ${mode} needs the hourly systemd timer, which Windows does not have. ${WINDOWS_UPDATES}`);
+        throw new UpdateError(
+          `update.mode ${mode} needs the hourly systemd timer, which Windows does not have. ${WINDOWS_UPDATES}`,
+        );
       }
       const lines = windows ? [] : mode === 'off' ? await removeTimer(home) : await installTimer(home);
       await store(home, UPDATE_KEYS.mode, mode, by);

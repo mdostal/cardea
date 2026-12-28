@@ -32,8 +32,11 @@ export function localAppData(env: NodeJS.ProcessEnv): string | undefined {
 /** The user's own Startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`), or undefined. */
 export function startupFolder(env: NodeJS.ProcessEnv): string | undefined {
   const profile = absolute(env.USERPROFILE);
-  const roaming = absolute(env.APPDATA) ?? (profile === undefined ? undefined : win32.join(profile, 'AppData', 'Roaming'));
-  return roaming === undefined ? undefined : win32.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+  const roaming =
+    absolute(env.APPDATA) ?? (profile === undefined ? undefined : win32.join(profile, 'AppData', 'Roaming'));
+  return roaming === undefined
+    ? undefined
+    : win32.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
 }
 
 /** The launcher the sign-in task named `name` runs, or undefined when `%LOCALAPPDATA%` is unknown. */
@@ -67,7 +70,10 @@ function readText(path: string | undefined): string | undefined {
  * The home the first home's launcher runs (the task's first, then the Startup folder's), or undefined. A command
  * typed in a new window then works on the same home as the Cardea that starts at sign-in.
  */
-export function signInHome(env: NodeJS.ProcessEnv, read: (path: string | undefined) => string | undefined = readText): string | undefined {
+export function signInHome(
+  env: NodeJS.ProcessEnv,
+  read: (path: string | undefined) => string | undefined = readText,
+): string | undefined {
   for (const path of [taskLauncherPath(env, FIRST_SIGN_IN_NAME), startupLauncherPath(env, FIRST_SIGN_IN_NAME)]) {
     const text = read(path);
     const home = text === undefined ? undefined : launcherValue(text, 'CARDEA_HOME');

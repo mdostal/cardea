@@ -12,8 +12,8 @@ import {
   launcherScript,
   NOT_WINDOWS,
   removeSignIn,
-  type SignInHost,
   SignInError,
+  type SignInHost,
   signInName,
   signInPort,
   signInState,
@@ -35,7 +35,10 @@ const WSCRIPT = 'C:\\Windows\\System32\\wscript.exe';
 const TASK_LAUNCHER = 'C:\\Users\\someone\\AppData\\Local\\Cardea Launcher\\Cardea.vbs';
 const STARTUP_LAUNCHER =
   'C:\\Users\\someone\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Cardea.vbs';
-const LAYOUT = { node: 'C:\\Program Files\\Cardea\\node.exe', cli: 'C:\\Program Files\\Cardea\\app\\dist\\cli\\main.js' };
+const LAYOUT = {
+  node: 'C:\\Program Files\\Cardea\\node.exe',
+  cli: 'C:\\Program Files\\Cardea\\app\\dist\\cli\\main.js',
+};
 
 interface Fake extends SignInHost {
   files: Map<string, string | Uint8Array>;
@@ -97,10 +100,7 @@ describe('the sign-in task on Windows', () => {
       starts_at_boot: false,
     });
     const definition = 'C:\\Users\\someone\\AppData\\Local\\Cardea Launcher\\Cardea.xml';
-    expect(host.ran).toEqual([
-      `${SCHTASKS} /Create /TN Cardea /XML ${definition} /F`,
-      `${SCHTASKS} /Run /TN Cardea`,
-    ]);
+    expect(host.ran).toEqual([`${SCHTASKS} /Create /TN Cardea /XML ${definition} /F`, `${SCHTASKS} /Run /TN Cardea`]);
     // The task file was there for schtasks only; the launcher stays.
     expect(host.files.has(definition)).toBe(false);
     expect([...host.files.keys()]).toEqual([TASK_LAUNCHER]);
@@ -156,7 +156,9 @@ describe('the sign-in task on Windows', () => {
     expect(launcherValue(host.readFile(STARTUP_LAUNCHER) ?? '', 'CARDEA_LAUNCHER')).toBe(STARTUP_LAUNCHER);
     expect(host.launched).toEqual([`${WSCRIPT} //B //NoLogo ${STARTUP_LAUNCHER}`]);
     expect(host.ran.some((line) => line.includes('/Run'))).toBe(false);
-    expect(result.lines[0]).toBe('Windows did not let this user make a scheduled task (schtasks exit 1: ERROR: Access is denied.).');
+    expect(result.lines[0]).toBe(
+      'Windows did not let this user make a scheduled task (schtasks exit 1: ERROR: Access is denied.).',
+    );
     expect(result.lines[1]).toContain('Startup folder');
   });
 
@@ -176,7 +178,10 @@ describe('the sign-in task on Windows', () => {
   });
 
   it('says plainly when the task was made but did not start', async () => {
-    const host = fakeWindows({ [`${SCHTASKS} /Create`]: { code: 0 }, [`${SCHTASKS} /Run`]: { code: 5, stderr: 'ERROR: x' } });
+    const host = fakeWindows({
+      [`${SCHTASKS} /Create`]: { code: 0 },
+      [`${SCHTASKS} /Run`]: { code: 5, stderr: 'ERROR: x' },
+    });
     await expect(installSignIn(HOME, LAYOUT, deps(host))).rejects.toThrow(
       'The task Cardea was made but did not start (schtasks exit 5): ERROR: x',
     );
@@ -195,8 +200,17 @@ describe('the sign-in task on Windows', () => {
       starts_at_boot: false,
     });
 
-    const enabled = fakeWindows({ [`${SCHTASKS} /Query /TN Cardea /XML`]: { code: 0, stdout: taskXml({ user: 'u', wscript: WSCRIPT, launcher: TASK_LAUNCHER, name: 'Cardea' }) } });
-    expect(await signInState(HOME, deps(enabled))).toMatchObject({ kind: 'taskscheduler', enabled: true, active: false });
+    const enabled = fakeWindows({
+      [`${SCHTASKS} /Query /TN Cardea /XML`]: {
+        code: 0,
+        stdout: taskXml({ user: 'u', wscript: WSCRIPT, launcher: TASK_LAUNCHER, name: 'Cardea' }),
+      },
+    });
+    expect(await signInState(HOME, deps(enabled))).toMatchObject({
+      kind: 'taskscheduler',
+      enabled: true,
+      active: false,
+    });
 
     const off = taskXml({ user: 'u', wscript: WSCRIPT, launcher: TASK_LAUNCHER, name: 'Cardea' }).replace(
       '    <Enabled>true</Enabled>',
@@ -207,7 +221,10 @@ describe('the sign-in task on Windows', () => {
   });
 
   it('removes the task and both launchers; a running Cardea keeps running', async () => {
-    const host = fakeWindows({ [`${SCHTASKS} /Query`]: { code: 0, stdout: '<Task/>' }, [`${SCHTASKS} /Delete`]: { code: 0 } });
+    const host = fakeWindows({
+      [`${SCHTASKS} /Query`]: { code: 0, stdout: '<Task/>' },
+      [`${SCHTASKS} /Delete`]: { code: 0 },
+    });
     host.files.set(TASK_LAUNCHER, 'launcher');
     expect(await removeSignIn(HOME, deps(host))).toEqual({ removed: true, kind: 'taskscheduler' });
     expect(host.ran).toContain(`${SCHTASKS} /Delete /TN Cardea /F`);
@@ -265,7 +282,14 @@ describe('the home a new window finds on Windows', () => {
     const read = (path: string | undefined) => files.get(path);
     expect(signInHome(ENV, read)).toBeUndefined();
     const launcher = (home: string) =>
-      launcherScript({ home, node: LAYOUT.node, cli: LAYOUT.cli, name: 'Cardea', kind: 'startup', launcher: STARTUP_LAUNCHER });
+      launcherScript({
+        home,
+        node: LAYOUT.node,
+        cli: LAYOUT.cli,
+        name: 'Cardea',
+        kind: 'startup',
+        launcher: STARTUP_LAUNCHER,
+      });
     files.set(startupLauncherPath(ENV, 'Cardea'), launcher('E:\\Data\\Cardea'));
     expect(signInHome(ENV, read)).toBe('E:\\Data\\Cardea');
     files.set(taskLauncherPath(ENV, 'Cardea'), launcher('D:\\Cardea Home'));
@@ -310,7 +334,11 @@ describe('the where services on Windows', () => {
   });
 
   it('state, port and remove go through the task', async () => {
-    const host = fakeWindows({ ...created, [`${SCHTASKS} /Query`]: { code: 0, stdout: '<Task/>' }, [`${SCHTASKS} /Delete`]: { code: 0 } });
+    const host = fakeWindows({
+      ...created,
+      [`${SCHTASKS} /Query`]: { code: 0, stdout: '<Task/>' },
+      [`${SCHTASKS} /Delete`]: { code: 0 },
+    });
     const services = where(host);
     await services.installService(HOME);
     expect(await services.serviceState(HOME)).toMatchObject({ kind: 'taskscheduler', starts_at_boot: false });
