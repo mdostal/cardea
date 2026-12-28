@@ -1,6 +1,6 @@
 # Launch prep (PANT-2695)
 
-This records what is ready for Cardea to go public and what is left for the founder. The repository stays private until the founder makes it public.
+This records what is ready for Cardea to go public and what is left for the founder. The founder said on 2026-12-28 that the code, the release and the website go public with 0.1.0 (D151).
 
 ## Ready
 
@@ -25,10 +25,11 @@ scripts/site-build --version 0.1.0          # writes dist-site/: index.html, its
 
 To publish, copy the contents of `dist-site/` to the root of the `gh-pages` branch (keep `.nojekyll`), commit and push. The site is then at `https://mdostal.github.io/cardea/` and the demo at `https://mdostal.github.io/cardea/demo/`.
 
-## Left for the founder
+## The order of going public (0.1.0)
 
-1. Build the website with `scripts/site-build --version 0.1.0` and copy `dist-site/` into the `gh-pages` branch (see above).
+1. Merge the version bump to `dev`, then `dev` to `main`, and tag `v0.1.0`.
 2. Make the repository public.
-3. Turn on GitHub Pages (branch `gh-pages`, folder `/`). The current GitHub plan refuses Pages on a private repository, so this has to come after step 2; a command for it is in the PANT-2695 comment.
-4. Release `dev` to `main` so the default branch shows the licence and the current README.
-5. Turn on the Cardea entries in the product lineup (tools.mdostal.com and mdostal.com) once the pages are up.
+3. Publish the signed release files (`scripts/release-files`).
+4. Copy the built website to `gh-pages` and turn on GitHub Pages (branch `gh-pages`, folder `/`). The current GitHub plan refuses Pages on a private repository, so this comes after step 2.
+5. From a computer signed in to nothing: open the site and the demo, and install with the line and with the Mac app.
+6. Then the maker's tools page. Announcements are the founder's to post.
