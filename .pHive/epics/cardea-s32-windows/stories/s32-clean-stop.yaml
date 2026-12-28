@@ -1,0 +1,66 @@
+id: s32-clean-stop
+epic: cardea-s32-windows
+title: Stop child processes and Cardea itself cleanly on Windows
+status: done
+ticket: PANT-3724
+complexity: medium
+methodology: bdd
+depends_on: []
+description: >-
+  Ticket 4 of docs/research/windows-install.md, section 3 (Option A), from section 1.3. Windows has no process
+  groups Node can signal, so `process.kill(-pid)` stops nothing there and the grandchildren of the four supervisors
+  (LiveKit voice pair, meeting display, SIP bridge, tunnel) would be left running. One helper stops a child's whole
+  tree: the process group on Linux and macOS, exactly as before, and `taskkill /T` on Windows. A scheduled task has
+  no console and Windows has no SIGTERM that can be sent, so the main process also stops on a local stop request:
+  `cardea stop` writes a request file in the home, naming the running service's process id, and the service on
+  Windows watches for it and closes as it does on SIGTERM.
+acceptance_criteria:
+- Given Windows (platform injected), when a supervisor stops a child, then `taskkill /PID <pid> /T` runs, and `/F` is added when the polite request is refused or the grace time ends; a process already gone is not an error.
+- Given Windows, when taskkill cannot stop the tree for another reason, then the stop fails with a message naming the process; it never passes silently.
+- Given Windows, then taskkill is run from the Windows system folder, never looked up on PATH, and children start with no console window.
+- Given Linux or macOS, then children are stopped through their process group with the same signals as before, and `cardea start` watches no file.
+- Given Windows and a running service, when `cardea stop` runs, then the service closes as on SIGTERM, removes its run file, and the command says it stopped; given no service, it says so and exits 1.
+- Given a stop request naming another process id (left by an earlier service), then the running service ignores it.
+- Given Linux or macOS, when `cardea stop` runs, then it refuses with a plain message saying how to stop Cardea there, and changes nothing.
+- Given what only a real Windows computer can prove (taskkill ending a real tree, the scheduled-task service stopping on request), then it is `not_run` in docs/live-checks.yaml.
+test_plan:
+- apps/receptionist/test/process/tree.test.ts with an injected platform and taskkill runner.
+- apps/receptionist/test/home/stop-request.test.ts with a real temporary home and injected platform.
+- The four supervisors' existing tests still pass on Linux.
+- scripts/verify.
+files_to_create:
+- apps/receptionist/src/process/tree.ts
+- apps/receptionist/src/home/stop-request.ts
+- apps/receptionist/src/cli/commands/stop.ts
+files_to_modify:
+- file: apps/receptionist/src/adapters/voice-runtime/livekit/supervisor.ts
+  change: use the tree helper
+- file: apps/receptionist/src/adapters/channel/meet-browser/display.ts
+  change: use the tree helper
+- file: apps/receptionist/src/adapters/channel/phone-sip/bridge.ts
+  change: use the tree helper
+- file: apps/receptionist/src/tunnel/cloudflared.ts
+  change: use the tree helper
+- file: apps/receptionist/src/cli/main.ts
+  change: watch the stop request on Windows
+- file: docs/live-checks.yaml
+  change: the not_run Windows checks
+- file: docs/where-it-runs.md
+  change: stopping Cardea on Windows
+- file: apps/receptionist/src/operations/exclusions.ts
+  change: cardea stop wraps no operation
+cross_cutting:
+- concern: documentation
+  action: The page a person reads about stopping Cardea changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company.
+risks:
+- severity: medium
+  description: A console program on Windows refuses a polite taskkill, so children get no chance to clean up.
+  mitigation: Force at once when refused; the live check records that a real tree ends.
+- severity: low
+  description: A stale request file stops a later service.
+  mitigation: The request names the process id of the service it was meant for.
+proof:
+- apps/receptionist/test/process/tree.test.ts
+- apps/receptionist/test/home/stop-request.test.ts

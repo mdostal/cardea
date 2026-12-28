@@ -47,7 +47,7 @@ export async function cardea(env: NodeJS.ProcessEnv, ...argv: string[]): Promise
 
 /** `cardea` with runtime fields of the test's own, such as `isTerminal` and `ask`. */
 export async function cardeaWith(
-  overrides: Pick<CliRuntime, 'isTerminal' | 'ask'>,
+  overrides: Pick<CliRuntime, 'isTerminal' | 'ask' | 'stopService'>,
   env: NodeJS.ProcessEnv,
   ...argv: string[]
 ): Promise<CliRun> {
