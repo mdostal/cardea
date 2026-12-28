@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import * as hostPath from 'node:path';
 import { isAbsolute, join, resolve } from 'node:path';
 import { assertHomeSafe } from './guards.js';
 
@@ -8,12 +9,16 @@ export type HomePath = string & { __brand: 'HomePath' };
 
 /**
  * The instance home, in order: the `--home` flag, `CARDEA_HOME`, the home the installed user service
- * runs on (`cardea where service install`), then `cardea` under the XDG data directory
- * (`XDG_DATA_HOME`, else `$HOME/.local/share`). Under `CARDEA_TEST=1` the last two are refused, so a
- * test can never touch the real data directory. Throws when the home is unsafe.
+ * runs on (`cardea where service install`), then the default of `defaultHome`. Under `CARDEA_TEST=1`
+ * the last two are refused, so a test can never touch the real data directory. Throws when the home is
+ * unsafe. `platform` is injectable so the Windows branch is tested on Linux.
  */
-export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv }): HomePath {
-  const { flag, env } = opts;
+export function resolveHome(opts: {
+  flag?: string;
+  env: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+}): HomePath {
+  const { flag, env, platform = process.platform } = opts;
   let home: string;
   if (flag !== undefined && flag !== '') {
     home = resolve(flag);
@@ -22,14 +27,40 @@ export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv }): Ho
   } else {
     if (env.CARDEA_TEST === '1') {
       throw new Error(
-        'Refusing the default Cardea home under CARDEA_TEST=1: tests must never use the XDG data directory. ' +
+        'Refusing the default Cardea home under CARDEA_TEST=1: tests must never use the real data directory. ' +
           'Set CARDEA_HOME or pass --home to a scratch directory.',
       );
     }
-    home = serviceHome(env) ?? join(xdgDataHome(env), 'cardea');
+    // Windows has no systemd unit to read; its sign-in task is a later ticket (PANT-3728).
+    home = (platform === 'win32' ? undefined : serviceHome(env)) ?? defaultHome({ env, platform });
   }
   assertHomeSafe(home);
   return home as HomePath;
+}
+
+/**
+ * The home when nothing names one. On Windows it is `Cardea` under `%LOCALAPPDATA%` (else
+ * `%USERPROFILE%\AppData\Local`), the per-user folder Windows apps keep their data in, which only that
+ * user, SYSTEM and Administrators can read by default. Elsewhere it is `cardea` under the XDG data
+ * directory (`XDG_DATA_HOME`, else `$HOME/.local/share`). `path` defaults to the host's, so the result is
+ * a real path on the machine; a test passes `path.win32` to see the literal Windows path.
+ */
+export function defaultHome(opts: {
+  env: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  path?: hostPath.PlatformPath;
+}): string {
+  const { env, platform = process.platform, path = hostPath } = opts;
+  if (platform === 'win32') return path.join(localAppData(env, path), 'Cardea');
+  return join(xdgDataHome(env), 'cardea');
+}
+
+function localAppData(env: NodeJS.ProcessEnv, path: hostPath.PlatformPath): string {
+  // A relative value would put the home under whatever folder Cardea was started in.
+  const local = env.LOCALAPPDATA;
+  if (local !== undefined && path.isAbsolute(local)) return local;
+  const profile = env.USERPROFILE;
+  return path.join(profile !== undefined && path.isAbsolute(profile) ? profile : homedir(), 'AppData', 'Local');
 }
 
 function xdgDataHome(env: NodeJS.ProcessEnv): string {
