@@ -84,7 +84,7 @@ To publish a release, tag it, then sign it and upload both files as assets of th
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
 
-`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. It uploads nothing; attach the five files to the GitHub release yourself.
+`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. It uploads nothing; attach the six files to the GitHub release yourself.
 
 Attach the set-up videos made from that tag as well (`npm run videos -w @cardea/operator-ui`, see [demo.md](demo.md#set-up-videos)), so they show the release they come with.
 

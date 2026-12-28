@@ -68,7 +68,7 @@ describe('scripts/install', () => {
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('usage: install');
     // PANT-3603: the setup opens in the browser unless the terminal is asked for.
-    expect(help.stdout).toContain('[--terminal]');
+    expect(help.stdout).toContain('[--terminal | --window]');
     // PANT-3605: on macOS a launchd agent, unless --no-service.
     expect(help.stdout).toContain('[--no-service]');
     expect(help.stdout).toContain('CARDEA_INSTALL_SOURCE');
@@ -253,6 +253,120 @@ describe('scripts/install', () => {
       expect(result.status, result.stderr).toBe(0);
       expect(readFileSync(calls, 'utf8')).toMatch(/^bootstrap gui\/\d+ .*local\.cardea\.plist$/m);
       expect(result.stdout).toContain('keeps running after this window closes');
+    });
+    // PANT-3695: Install Cardea.app runs the install with --window: no terminal, so the setup opens in the
+    // browser on the Cardea the launchd agent started.
+    describe('with --window, from Install Cardea.app', () => {
+      function standInLaunchctl(t: ReturnType<typeof setup>) {
+        const home = instanceHome(t.home);
+        mkdirSync(home, { recursive: true });
+        const calls = join(t.root, 'launchctl.calls');
+        const launchctl = join(t.root, 'launchctl');
+        writeFileSync(
+          launchctl,
+          `#!/bin/sh\necho "$*" >>'${calls}'\nif [ "$1" = bootstrap ]; then printf '{"pid":%s,"operator_url":"http://127.0.0.1:1"}' "$PPID" >'${join(home, 'service.json')}'; fi\n`,
+          { mode: 0o755 },
+        );
+        return { home, calls, launchctl };
+      }
+
+      it('prepares the home, starts the agent and opens the setup without a terminal', () => {
+        const t = setup();
+        const l = standInLaunchctl(t);
+        const result = install(
+          {
+            HOME: t.home,
+            CARDEA_INSTALL_DIR: t.dir,
+            CARDEA_INSTALL_BIN: t.bin,
+            CARDEA_INSTALL_UNAME_S: 'Darwin',
+            CARDEA_INSTALL_LAUNCHCTL: l.launchctl,
+            CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+          },
+          '--window',
+          '--no-path',
+        );
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain('starting Cardea and opening it in your browser');
+        expect(readFileSync(l.calls, 'utf8')).toMatch(/^bootstrap gui\/\d+ .*local\.cardea\.plist$/m);
+        // The stand-in cardea prints what it ran: the page is opened, with no terminal behind it.
+        expect(result.stdout).toContain('ran setup browser --open');
+      });
+
+      it('fails when the agent does not start, so nothing half-installed answers in the window', () => {
+        const t = setup();
+        const result = install(
+          {
+            HOME: t.home,
+            CARDEA_INSTALL_DIR: t.dir,
+            CARDEA_INSTALL_BIN: t.bin,
+            CARDEA_INSTALL_UNAME_S: 'Darwin',
+            CARDEA_INSTALL_LAUNCHCTL: 'false',
+            CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+          },
+          '--window',
+          '--no-path',
+        );
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('Cardea is installed but did not start in the background');
+        expect(result.stdout).not.toContain('ran setup browser');
+      });
+
+      it('updates a running Cardea, keeps its home and opens its page', () => {
+        const t = setup();
+        const home = instanceHome(t.home);
+        mkdirSync(home, { recursive: true });
+        writeFileSync(join(home, 'instance.db'), 'kept');
+        writeFileSync(
+          join(home, 'service.json'),
+          JSON.stringify({ pid: process.pid, operator_url: 'http://127.0.0.1:1' }),
+        );
+        writeFileSync(
+          join(home, 'service-extra.json'),
+          JSON.stringify({ pid: process.pid, restarts_on_install: true }),
+        );
+        writeFileSync(
+          join(home, 'restart-pending.json'),
+          JSON.stringify({
+            pid: process.pid,
+            running: '1.0.0',
+            installed: '1.1.0',
+            since: 'now',
+            reason: '1 call is live',
+          }),
+        );
+        const result = install(
+          {
+            HOME: t.home,
+            CARDEA_INSTALL_DIR: t.dir,
+            CARDEA_INSTALL_BIN: t.bin,
+            CARDEA_INSTALL_UNAME_S: 'Darwin',
+            CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0'),
+          },
+          '--window',
+          '--no-path',
+        );
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain('installed: 1.1.0');
+        expect(result.stdout).toContain('ran setup browser --open');
+        expect(result.stdout).not.toContain('ran setup prepare');
+        expect(readFileSync(join(home, 'instance.db'), 'utf8')).toBe('kept');
+      });
+
+      it('is refused off macOS and with --no-service', () => {
+        const t = setup();
+        const env = {
+          HOME: t.home,
+          CARDEA_INSTALL_DIR: t.dir,
+          CARDEA_INSTALL_BIN: t.bin,
+          CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+        };
+        const linux = install({ ...env, CARDEA_INSTALL_UNAME_S: 'Linux' }, '--window');
+        expect(linux.status).toBe(1);
+        expect(linux.stderr).toContain('--window is for Install Cardea.app on macOS');
+        const noService = install({ ...env, CARDEA_INSTALL_UNAME_S: 'Darwin' }, '--window', '--no-service');
+        expect(noService.status).toBe(1);
+        expect(existsSync(join(t.dir, 'app'))).toBe(false);
+      });
     });
   });
 });

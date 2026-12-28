@@ -1,7 +1,14 @@
 id: s31-mac-app
 epic: cardea-s31-launch
 title: Install Cardea on a Mac by double-click
-status: pending
+status: done
+ticket: PANT-3695
+proof:
+- test/scripts/mac-app.test.ts
+- test/scripts/install.test.ts
+- test/scripts/release-files.test.ts
+- apps/receptionist/test/cli/setup-browser.test.ts
+- docs/install-mac.md
 complexity: high
 methodology: bdd
 depends_on:
