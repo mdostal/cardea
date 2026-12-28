@@ -34,7 +34,7 @@ import {
 } from '../where/service.js';
 import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
-import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
+import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts, RECENT_CALL_MINUTES } from './quiet.js';
 import { type SendResult, sendRelease } from './send.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
 import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget } from './target.js';
@@ -498,7 +498,12 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     if ('failed' in facts) {
       return { quiet: false, reason: facts.failed, facts: { liveCalls: 0, meetingsInProgress: 0 }, windowMinutes };
     }
-    return { ...judgeQuiet(facts, { now: at, windowMinutes }), facts, windowMinutes };
+    // What auto waits for: a call that just ended may be followed by the caller calling back (PANT-3755).
+    return {
+      ...judgeQuiet(facts, { now: at, windowMinutes, recentCallMinutes: RECENT_CALL_MINUTES }),
+      facts,
+      windowMinutes,
+    };
   }
 
   /** What is live on a server of `cardea where move`, asked of its own service there. */
