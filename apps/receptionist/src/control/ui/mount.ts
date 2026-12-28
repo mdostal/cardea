@@ -79,7 +79,12 @@ export interface OperatorUiOptions {
   /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
   dictation?: (slug: string) => Promise<StreamingStt | undefined>;
   /** The other Cardeas of this computer and adding one (s29-org-menu); without it the menu shows this install only. */
-  installs?: { list: InstallsList; add?(name: string, ownPort: number): Promise<NewHome> };
+  installs?: {
+    list: InstallsList;
+    add?(name: string, ownPort: number): Promise<NewHome>;
+    /** Whether a separate Cardea answers (PANT-3702); `answers` from home/install-probe.ts when left out. */
+    probe?(address: string): Promise<boolean>;
+  };
   /** Test seams. */
   dist?: string;
   clock?: () => number;
@@ -128,6 +133,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
           })),
         list: opts.installs?.list ?? NO_INSTALLS,
         ...(opts.installs?.add === undefined ? {} : { add: opts.installs.add }),
+        ...(opts.installs?.probe === undefined ? {} : { probe: opts.installs.probe }),
       });
       registerBookingRoute(app, {
         home: opts.home,

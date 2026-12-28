@@ -356,6 +356,13 @@ export interface PersonClient {
   installs(): Promise<Installs>;
   /** Makes a new, empty Cardea for another organisation on this computer. */
   addOrganisation(name: string): Promise<NewOrganisation>;
+  /**
+   * Which separate Cardeas answer at their local address within a second, by address (PANT-3702); asked after the
+   * list is shown, so the menu never waits for it. Empty where this browser is not shown the list.
+   */
+  checkInstalls(): Promise<Record<string, boolean>>;
+  /** Takes one separate Cardea that does not answer off the list, and only its entry; gives the list that is left. */
+  forgetInstall(address: string): Promise<InstallEntry[]>;
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
@@ -475,6 +482,19 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       if (!answer.shown)
         throw new OperationError('elsewhere', 'Add an organisation on the computer Cardea runs on.', 200);
       return answer.added;
+    },
+    checkInstalls: async () => {
+      const answer = await post<{ shown: false } | { shown: true; running: Record<string, boolean> }>(INSTALLS_ROUTE, {
+        check: true,
+      });
+      return answer.shown ? answer.running : {};
+    },
+    forgetInstall: async (address) => {
+      const answer = await post<{ shown: false } | { shown: true; others: InstallEntry[] }>(INSTALLS_ROUTE, {
+        forget: address,
+      });
+      if (!answer.shown) throw new OperationError('elsewhere', 'Change this list on the computer Cardea runs on.', 200);
+      return answer.others;
     },
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
     approve: (id, keys, options) =>

@@ -78,3 +78,19 @@ it('keeps the newest entries when there are too many', () => {
   expect(kept).toHaveLength(MAX_INSTALLS);
   expect(kept[0]?.name).toBe('Org 3');
 });
+
+it('PANT-3702 forgets one entry by its address and nothing else', () => {
+  const { home, env } = scratch();
+  const list = openInstallsList(env, home);
+  list.remember({ name: 'Example Studio', address: localAddress(8752) });
+  list.remember({ name: 'Example Garden', address: localAddress(8762) });
+  expect(list.forget(localAddress(8762))).toBe(true);
+  expect(list.read()).toEqual([{ name: 'Example Studio', address: localAddress(8752) }]);
+  expect(list.forget(localAddress(8762))).toBe(false);
+  expect(list.forget('http://example.com/')).toBe(false);
+  expect(list.read()).toHaveLength(1);
+  // It adds itself again when it starts.
+  list.remember({ name: 'Example Garden', address: localAddress(8762) });
+  expect(list.read()).toHaveLength(2);
+  expect(NO_INSTALLS.forget(localAddress(8762))).toBe(false);
+});
