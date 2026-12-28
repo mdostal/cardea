@@ -35,6 +35,7 @@ import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { cardea } from '../cli/helpers.js';
 import { testHomeRoot } from '../support/test-home.js';
+import { withoutGetuid } from '../support/without-getuid.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WORK_DIR = /^\.tmp-[a-z0-9-]+-[0-9a-f]{16}$/;
@@ -529,6 +530,25 @@ describe('adoption (B2.16)', () => {
       });
       expect(snapshot(home)).toEqual(before);
       expect((await registry.listReceptionists()).map((row) => row.slug)).toEqual(['studio']);
+    } finally {
+      await registry.close();
+    }
+  });
+
+  it('a directory whose owner cannot be checked is refused (no process.getuid, PANT-3717)', async () => {
+    const { home } = await homeWithOrphan();
+    const dir = containedReceptionistDir(home, PERSONAL.slug, { mustExist: true });
+    if (!dir.ok) throw new Error(dir.reason);
+    const registry = await openSystemStore(home);
+    try {
+      const before = snapshot(home);
+      expect(await withoutGetuid(() => inspectOrphan(registry, dir.dir))).toEqual({
+        ok: false,
+        why: 'its owner could not be checked (this system does not report the current user id)',
+      });
+      expect(snapshot(home)).toEqual(before);
+      // With the owner check back, the same directory is adoptable as before.
+      expect((await inspectOrphan(registry, dir.dir)).ok).toBe(true);
     } finally {
       await registry.close();
     }

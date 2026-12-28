@@ -162,10 +162,13 @@ function lstatOrUndefined(path: string): Stats | undefined {
   }
 }
 
-/** A regular file, mode 0600, owned by this user, holding exactly one Authorization header line. */
+/**
+ * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line.
+ * Where the owner cannot be checked (no `process.getuid`, as on Windows) the file is not Cardea's own.
+ */
 function isOwnHeaderFile(path: string, info: Stats): boolean {
   if (!info.isFile() || (info.mode & 0o777) !== 0o600) return false;
-  if (typeof process.getuid === 'function' && info.uid !== process.getuid()) return false;
+  if (typeof process.getuid !== 'function' || info.uid !== process.getuid()) return false;
   if (info.size > 4096) return false;
   return HEADER_LINE.test(readFileSync(path, 'utf8'));
 }

@@ -37,15 +37,20 @@ export function ownerIn(table: string, clientPort: number, serverPort: number): 
   return undefined;
 }
 
-/** Whether the browser's end of this connection belongs to the account Cardea runs as. Linux only. */
+/**
+ * Whether the browser's end of this connection belongs to the account Cardea runs as. Linux only.
+ * Without `process.getuid` (Windows) Cardea cannot tell which account it runs as, so the answer is `other`
+ * and the browser gets the code screen: an owner check that cannot run never passes (PANT-3717).
+ */
 export async function peerOwner(request: FastifyRequest): Promise<PeerOwner> {
+  if (typeof process.getuid !== 'function') return 'other';
   if (process.platform !== 'linux') return 'unknown';
   const { remotePort, localPort } = request.socket;
   if (remotePort === undefined || localPort === undefined) return 'other';
   for (const path of ['/proc/net/tcp', '/proc/net/tcp6']) {
     const table = await readFile(path, 'utf8').catch(() => '');
     const uid = ownerIn(table, remotePort, localPort);
-    if (uid !== undefined) return uid === process.getuid?.() ? 'same' : 'other';
+    if (uid !== undefined) return uid === process.getuid() ? 'same' : 'other';
   }
   return 'other';
 }

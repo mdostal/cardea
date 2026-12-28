@@ -204,12 +204,15 @@ function inspectTree(
   dir: ReceptionistDir,
   seams: AdoptionSeams,
 ): { ok: true; identity: string } | { ok: false; why: string } {
+  // An owner that cannot be checked (no `process.getuid`, as on Windows) refuses; it never counts as the current user.
   const uid = process.getuid?.();
+  if (uid === undefined)
+    return { ok: false, why: 'its owner could not be checked (this system does not report the current user id)' };
   const seen = new Map<string, Stats>();
   for (const { path, stat } of receptionistTree(dir, seams.lstat)) {
     if (stat.isSymbolicLink()) return { ok: false, why: `${path} is a symlink` };
     if (!stat.isDirectory() && !stat.isFile()) return { ok: false, why: `${path} is neither a file nor a directory` };
-    if (uid !== undefined && stat.uid !== uid) {
+    if (stat.uid !== uid) {
       return { ok: false, why: `${path} is owned by uid ${stat.uid}, not by the current user (uid ${uid})` };
     }
     const expected = stat.isDirectory() ? PRIVATE_DIR : PRIVATE_FILE;

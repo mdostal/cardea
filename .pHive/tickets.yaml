@@ -495,3 +495,7 @@ tickets:
   PANT-3716:
     kind: study
     why: "What Cardea needs to run on Windows from an installer a person double-clicks, with no Ubuntu or terminal (docs/research/windows-install.md): what breaks natively with file and line, a simulated win32 unit-test run, three ways with size, warning and signing cost, and ten ordered tickets."
+  PANT-3717:
+    kind: fix
+    status: done
+    why: "An owner check that cannot run refuses instead of passing. Without process.getuid (Windows) an existing home is not adopted and the message says its owner could not be checked (apps/receptionist/src/core/init.ts), an existing header file does not count as Cardea's own (apps/receptionist/src/home/token.ts), and the browser on this computer is not trusted and gets the code screen (apps/receptionist/src/control/ui/this-computer.ts). Linux and macOS behave as before. Proved by apps/receptionist/test/core/init-failure.test.ts, apps/receptionist/test/cli/token.test.ts and apps/receptionist/test/control/ui/this-computer.test.ts."
