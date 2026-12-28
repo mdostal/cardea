@@ -1,15 +1,8 @@
-# Cardea, the pre-booking receptionist god
+# Cardea
 
-Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
+**An AI receptionist you run yourself.** Cardea answers your phone and joins your video meetings. It talks with whoever is there, finds out who they are and what they want, and then puts them through to you, books a time or takes a message. It runs on your own computer, keeps what it learns there, and is free and open source (MIT). Every part is tested against stand-ins; calls on a real number and real meetings are not proven live yet ([what is proven so far](#what-is-proven-so-far)).
 
-## What sets it apart
-
-- **Remembers callers.** It knows who called before and what about, and that memory stays in your install.
-- **Answers from what you checked.** It learns from a page or a file you give it (`cardea knowledge draft`), and you check the list before it uses any of it.
-- **Sits in your meetings.** It joins the meetings it is invited to, with its own face and voice, and takes notes.
-- **Follows your rules.** You decide who gets through, whether it books on its own or asks you first, and what sellers hear.
-- **Run by you.** It runs on your own computer or server. Switching answering on, keys and other important changes wait for your yes.
-- **Works with your AI.** Claude or another assistant can work with it over MCP (`cardea mcp`, read-only by default) or the operator API; an important change it asks for waits for a person. In the app: Settings, Works with your AI. Details in [`docs/control-surfaces.md`](docs/control-surfaces.md#mcp-server).
+It is for people and small teams whose phone and calendar fill up with people a short conversation could have sorted out first: freelancers, consultants, small offices and founders. It needs no account with us, and nothing is sent home.
 
 ## Install in five minutes
 
@@ -26,9 +19,24 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 2. Wait a few minutes. It installs the newest Cardea release after checking its signature, brings everything Cardea needs, asks for no administrator password and buys nothing. If the release does not match its signature, nothing is installed. If no release is published yet, it says so and changes nothing.
 3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.
 
-You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept. More in [`docs/updates.md`](docs/updates.md#what-the-install-line-installs).
+You can finish setup and talk to your assistant without a number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept. More in [`docs/updates.md`](docs/updates.md#what-the-install-line-installs).
 
-Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
+## Try it in your browser
+
+The demo is Cardea's real screens with example calls, messages and a setup you can click and type through. It needs no install, no key and no account, sends nothing anywhere, and all people and businesses in it are invented. It will be online at <https://mdostal.github.io/cardea/demo/> once the first release is published. Until then, and on any computer with Cardea installed, `cardea demo` serves it on your own computer: [`docs/demo.md`](docs/demo.md). Each release also carries a video of the real set-up.
+
+## What sets it apart
+
+- **Remembers callers.** It knows who called before and what about, and that memory stays in your install.
+- **Answers from what you checked.** It learns from a page or a file you give it (`cardea knowledge draft`), and you check the list before it uses any of it.
+- **Sits in your meetings.** It joins the meetings it is invited to, with its own face and voice, and takes notes (not proven live yet).
+- **Follows your rules.** You decide who gets through, whether it books on its own or asks you first, and what sellers hear.
+- **Run by you.** It runs on your own computer or server. Switching answering on, keys and other important changes wait for your yes.
+- **Works with your AI.** Claude or another assistant can work with it over MCP (`cardea mcp`, read-only by default) or the operator API; an important change it asks for waits for a person. In the app: Settings, Works with your AI. Details in [`docs/control-surfaces.md`](docs/control-surfaces.md#mcp-server).
+
+## What is proven so far
+
+Every part of Cardea is tested on every change against stand-ins for the carriers, models, calendars and meeting services. The checks against the real services are listed in [`docs/live-checks.yaml`](docs/live-checks.yaml), and until one has passed its feature is not proven live: answering a real phone number, putting a caller through to you, joining a real meeting, moving to your own server and the app on a phone. [`CHANGELOG.md`](CHANGELOG.md) says what works and the known limits.
 
 ## Install from a clone
 
@@ -47,84 +55,17 @@ cardea talk example-studio --script apps/receptionist/test/fixtures/conversation
 
 To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
 
-## The original vision
+## Status
 
-The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
+Cardea is preparing its first release (0.1.0). The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
 
-In Pantheon, **Cardea** is the front desk that takes the first call 100% of the time. She conducts the initial conversation with inbound visitors, vets who they are and what they actually want, files pure networking/partner/vendor contacts cleanly into **Rolodex** with zero calendar time burned, and only graduates verified VIPs, active pipeline contacts, or genuinely qualified buyers onto your calendar — complete with instant **Call Openers**, a **1-screen Cheatsheet**, and an internal-only **Pre-Call Dossier** copied straight into your linked calendar description or inbox.
+## Contributing and security reports
 
-## Why Cardea (Mythology & History)
+How a change gets in is in [`docs/contributing.md`](docs/contributing.md). To report a security fault, follow [`SECURITY.md`](SECURITY.md); please do not open a public issue for it.
 
-In Ovid's *Fasti* (Book VI, lines 101–130), **Cardea** is the Roman goddess of the **hinge and threshold** (*cardo*). **Janus**, god of doorways, entrusted her with sovereign power over the hinge — *"to open what is shut, and to shut what is open"* — specifically so she could stand guard at the threshold, admit welcome guests, and keep out night-vampires (*striges*) that drained the household while people were occupied.
+## Where the name comes from
 
-That gives Pantheon an exact architectural triad:
-- **Janus** (`:8726`) owns the **doors and portal** (the UI shell and navigation).
-- **Portunus** (`:7802`) owns the **keys and vault** (secrets and credential brokering).
-- **Cardea** (`:8752`, proposed) owns the **hinge and front desk** — taking first contact, deciding who crosses onto your calendar, filing casual contacts into Rolodex, and keeping time-vampires outside the door.
-
-> **Name status:** Confirmed (`cardea`, 2026-12-07).
-
-## The problem she solves
-
-Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an asymmetric cost problem:
-
-1. **Zero-cost calendar hijacking.** Cold BDRs, ghostwriting agencies, and white-label partner recruiters grab 30-minute blocks with a 3-word note like `"Partnerships discovery call"` and zero prior relationship.
-2. **Unnecessary "let's connect" calls.** Many legitimate networking contacts, agencies, and fractional peers really just want to be on your radar as a Rolodex connection — they do not need 30 minutes of live calendar time when an AI receptionist can capture their profile, capabilities, and referral fit cleanly in 2 minutes.
-3. **Walking in blind.** Even legitimate meetings arrive on the calendar stripped of provenance, openers, and pre-work — forcing last-minute detective work across email, LinkedIn, CRM, and WHOIS.
-4. **Inbox & identity leakage.** Public booking embeds often expose private organizer email addresses or bleed unvetted invites straight into protected client-only calendars.
-
-## What Cardea does
-
-1. **Takes the first call 100% (phone calls, meetings and text channels, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
-2. **Resolves provenance & trust in seconds.** Cross-checks **Rolodex** (contacts/clients/VIPs), **Suada** (sales/lead pipeline), **GigRadar** (job/recruiter pipeline), **Mnemosyne** (prior memory), and allow/blocklists. Known clients, warm referrals, and active pipeline contacts fast-track immediately.
-3. **Runs automated OSINT & fit vetting on strangers.** Inspects domain registration age (RDAP), DNS/MX alignment, live company site footprint, claimed vs. actual business model, and cold-pitch / reseller / mismatch red flags.
-4. **Enforces a 5-way routing policy.**
-   - **`FAST_TRACK` / `APPROVE`**: verified VIP, active pipeline match, or high-signal qualified buyer with concrete scope → mints a single-use, expiring, pre-filled booking link in the right tier (`intro`, `client`, `vip`).
-   - **`ROLODEX_ONLY`** *(first-class outcome)*: networking intro, potential future partner, agency peer, or "let's stay in touch" contact with no live project → Cardea completes the first call herself, logs their vetted profile + referral fit straight into **Rolodex** + **Mnemosyne**, and wraps up warmly with **zero calendar time spent**.
-   - **`CLARIFY`**: plausible but underspecified ask (e.g. `"Partnerships"` with no details) → Cardea asks 1–2 concise clarifying questions in chat before deciding between `ROLODEX_ONLY`, `HOLD_FOR_REVIEW`, or `APPROVE`.
-   - **`HOLD_FOR_REVIEW`**: gray-area or notable-but-unverified requester → parks booking and sends a 30-second dossier card to **Consus** / **Janus** with 1-click `Approve 15m/30m`, `File to Rolodex Only`, `Ask Async`, `Decline`, or `Block Domain`.
-   - **`DECLINE_OR_REDIRECT`**: cold vendor pitch, reseller spam, or contradictory shell domain → polite async dropbox redirect; never touches the calendar.
-5. **Delivers Call Openers, Cheatsheet & Pre-Call Dossier straight into your calendar or inbox.** For every meeting that earns a calendar slot (plus any external booking caught via Retrofit Shield), Cardea generates:
-   - **Call Openers** (tailored opening line, 30-second bridge, and 5-minute polite exit script)
-   - **1-Screen Cheatsheet** (provenance, company reality check, red flags, 3 sharp questions)
-   - **Direct link to full notes & pre-work**
-   - Automatically copies that compact block + notes link into your **linked private/companion calendar event description** (never guest-visible) and/or **emails it to your linked inbox** before the call.
-6. **Feeds outcomes back.** In Pantheon mode, one-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
-
-## Where she sits in Pantheon
-
-Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D9); standalone Cardea needs none of these services. The table is the planned mapping for that mode.
-
-| Sibling god | Relationship |
-|---|---|
-| **Janus** (`:8726`) | Operator UI portal — renders Cardea's pending-request queue, vetted calendar dossiers/cheatsheets, and policy/blocklist controls. |
-| **Portunus** (`:7802`) | Secrets & credential vault — holds Cal.com API keys, Google Calendar/Gmail OAuth tokens, and enrichment keys; never exposed to LLM context. |
-| **Heimdall** (`:4870`) | Health-aware LLM lane router — routes first-call chat, OSINT synthesis, and classification across available model lanes. |
-| **Rolodex** | Contacts & relationship SSOT — lookup for VIP/client/referrer fast-tracking and primary destination for `ROLODEX_ONLY` contacts and post-call touchpoints. |
-| **Mnemosyne** (`:8477`) | Long-term memory — recall prior interactions/notes on a person or company; remember approved dossiers, Rolodex intakes, and debriefs. |
-| **Consus** (`:8722`) / **Votum** | Human sign-off & approval quorum — surfaces gray-area booking decisions for 1-click operator approval. |
-| **Echo** (`:8750`) | Voice god — future voice transport so Cardea can take first calls by voice as well as text chat. |
-| **Suada** | Outbound/inbound lead funnel — identifies whether an inbound visitor matches an active prospect, referral partner, or offer campaign. |
-| **GigRadar** (`:3015`) | Job & gig pipeline — identifies recruiters, hiring managers, and companies tied to active applications, and shares the Call Openers + Cheatsheet + Calendar/Email delivery format. |
-| **Argus** (`:4327/4328`) | Observability — OTEL traces for intake latency, vetting accuracy, Rolodex conversions, and calendar hours saved. |
-| **Vesta** / **Vulcan** | Config registry & repo/service provisioning when Cardea is tacked into `pantheon-v2`. |
-
-## Service contract
-
-- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`); in Pantheon mode it registers as an L2 service under the same id.
-- **Port**: `CARDEA_PORT` (default `8752`) on `CARDEA_HOST` (default `127.0.0.1`, loopback only). Public routes, when a later epic adds them, live on a separate public listener; the operator API and MCP never do.
-- **Health endpoint**: `GET /health` → `{"status":"ok","service":"cardea","version":"..."}`
-- **Several receptionists per install**: every record, setting, secret, adapter choice and memory entry is scoped by receptionist (`receptionists/<slug>/`). A brand is a label on a receptionist; two receptionists may share a brand and stay separate.
-
-## State
-
-**Preparing the first release (0.1.0).** [`CHANGELOG.md`](CHANGELOG.md) says what works, what has only been tested against stand-ins, and the known limits. `.pHive/epics/` holds the stories.
-
-- [`KICKOFF.md`](KICKOFF.md) — scope, epic order, vertical slices (S0–S6), hard lines, and the deferred Pantheon tack-on checklist
-- [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) — problem anatomy, first-call chat + Rolodex-only model, 6-stage pipeline, openers/cheatsheet/dossier contract
-- [`docs/deep-dive/01-architecture-and-contracts.md`](docs/deep-dive/01-architecture-and-contracts.md) — system boundaries, threat model, API/MCP/webhook contracts, Cal.com/Google Calendar/Email adapters, data schema, and Pantheon manifest
-- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions
-- [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
+In Roman myth, Cardea is the goddess of the door hinge (*cardo*); in Ovid's *Fasti* (Book VI) she has the power "to open what is shut, and to shut what is open", letting welcome guests in and keeping out what would drain the house, which is what a receptionist does at your door.
 
 ## Quickstart
 
@@ -290,7 +231,7 @@ If a port must be published, publish it only to the host's loopback, as `-p 127.
 
 ### Container check
 
-`npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `.env*`, `.git` and `.pHive` are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
+`npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `.env*`, `.git` and the planning folder are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
 
 `scripts/verify` runs it after the smoke steps. It uses `CARDEA_CONTAINER_ENGINE` when set, otherwise `docker`, otherwise `podman`. When no engine answers, verify and the gate summary report `container-check` as SKIP. The step is optional by default. Set `CARDEA_REQUIRE_CONTAINER=1` when container proof is required, in which case a skip prevents a gate pass. `CARDEA_CONTAINER_ENGINE=none` forces the skip.
 
@@ -334,7 +275,7 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ### Try how it sounds
 
-`cardea try <slug>` is a typed try with no memory (PANT-3007): the stored rules, model, offers and knowledge, no caller's memory read or written, and nothing recorded or stored. A line such as "fewer fillers" or "shorter answers" changes the try, and at the end you choose whether to keep it in the settings. `--voice` speaks it in the browser. The setup wizard offers it right after review. It is also three operations, `try.start`, `try.say` and `try.end` (`write`), on the CLI as `cardea try-session start <slug>`, `say <session> <text>` and `end <session>`. Their sessions live in the running operator service, and the replies come back only as marked untrusted data. See [docs/first-receptionist.md](docs/first-receptionist.md#try-it-now).
+`cardea try <slug>` is a typed try with no memory: the stored rules, model, offers and knowledge, no caller's memory read or written, and nothing recorded or stored. A line such as "fewer fillers" or "shorter answers" changes the try, and at the end you choose whether to keep it in the settings. `--voice` speaks it in the browser. The setup wizard offers it right after review. It is also three operations, `try.start`, `try.say` and `try.end` (`write`), on the CLI as `cardea try-session start <slug>`, `say <session> <text>` and `end <session>`. Their sessions live in the running operator service, and the replies come back only as marked untrusted data. See [docs/first-receptionist.md](docs/first-receptionist.md#try-it-now).
 
 ### Talk to it by voice
 
@@ -448,11 +389,11 @@ The code lives in three npm workspaces: the engine `packages/conversation` (`@ca
 
 The [operator browser checks](docs/browser-gate.md) require Chromium. After installing dependencies, run `npx playwright-core install chromium-headless-shell` or set `CARDEA_UI_E2E_CHROMIUM` to the executable. A missing browser marks both UI steps SKIP and prevents VERIFY OK and GATE-PASS.
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces (`npm run test:verify`, see below), then the [call latency budgets](docs/call-latency.md) alone with one worker (`npm run test:latency`), then the real-Chrome Meet test on Cardea's hidden display (`npm run test:hidden-chrome`, `scripts/test-hidden-chrome.mjs`: the desktop boundary test first, then that test with one worker; skipped with the reason where there is no browser or no gamescope or Xvfb), then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). Then `npm run acceptance:callers` checks repeat calls, sharing, attestation and install isolation through the [test provider pack](docs/testing/test-pack.md). `npm run acceptance:agent` has a scripted MCP client take an empty home to a finished test talk, with a person simulated at a real terminal for the approval and the key. `npm run acceptance:inbound` runs the five inbound mail fixtures (a quarantined impersonation, a role bait-and-switch, a founder in another time zone, a verified client booking and a dispatch follow-up) on fakes, once with a pipeline and once with none and no Rolodex. `npm run acceptance:live` runs the [scripted acceptance run](docs/testing/live-acceptance.md) against fakes. It finishes with the browser smoke and real-service checks, container check, audit and release dry run. On success its last line is `VERIFY OK <commit> <date>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces (`npm run test:verify`, see below), then the [call latency budgets](docs/call-latency.md) alone with one worker (`npm run test:latency`), then the real-Chrome Meet test on Cardea's hidden display (`npm run test:hidden-chrome`, `scripts/test-hidden-chrome.mjs`: the desktop boundary test first, then that test with one worker; skipped with the reason where there is no browser or no gamescope or Xvfb), then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). Then `npm run acceptance:callers` checks repeat calls, sharing, attestation and install isolation through the [test provider pack](docs/testing/test-pack.md). `npm run acceptance:agent` has a scripted MCP client take an empty home to a finished test talk, with a person simulated at a real terminal for the approval and the key. `npm run acceptance:inbound` runs the five inbound mail fixtures (a quarantined impersonation, a role bait-and-switch, a founder in another time zone, a verified client booking and a dispatch follow-up) on fakes, once with a pipeline and once with none and no contact book. `npm run acceptance:live` runs the [scripted acceptance run](docs/testing/live-acceptance.md) against fakes. It finishes with the browser smoke and real-service checks, container check, audit and release dry run. On success its last line is `VERIFY OK <commit> <date>`.
 
 The test step (`npm run test:verify`, `scripts/test-rerun-crashed.mjs`) runs `vitest run` once with a small reporter, `scripts/vitest-run-report.mjs`, that writes the state of every test file and the run's errors to a JSON report. When a test worker crashes (it exits on SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTRAP or SIGKILL, and vitest reports "Worker exited unexpectedly with signal ..."), the step reruns, once, only the test files whose worker crashed. A file that failed a test or an assertion is never rerun, and nothing is rerun when any other file failed or the run had any other error. Each line it adds starts with `verify test:` and names the files rerun and why. The step passes when the rerun passes; a rerun that crashes again or fails fails the step, with the first run's output kept above. `npm test` is plain `vitest run` and never reruns anything.
 
-`scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
+`scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
 `npm run scan` (`node scripts/scan.mjs`) is the personal-data scan. It reads every tracked file (`git ls-files`), prints `path:line rule` for each personal address, private URL host, calendar URL, credential prefix, host path or absolute path, and exits 1 on any hit. There is no allowlist; only the placeholders `example.com`, `example.org` and `.test` hosts (and the other reserved names such as `.invalid`) pass. `--staged` scans the staged content instead. Private names you never want committed go in a denylist file, one per line, named by `CARDEA_SCAN_DENYLIST` or `--denylist <file>`. The file must live outside the repository (the scan refuses one inside the work tree) and its entries are never printed: a hit shows only `path:line denylist`. The rules are in `scripts/scan-rules.mjs`. It also fails a `CARDEA_OPERATOR_TOKEN` line whose value is not an obvious placeholder (`operator-token`), and judges each tracked path on its own: a `secrets.env` (`secrets-file`), a database file such as `instance.db` (`db-file`) or any file under a Cardea home layout, `instance/` or `receptionists/<slug>/` (`instance-home`), fails as `path:0 rule` whatever it holds. The only exemption from these file rules is a test fixture whose exact path is listed in `scripts/scan-fixtures.txt`; every entry must sit under `test/fixtures/`, and the line rules still apply to it. `.gitignore` ignores `secrets.env` and instance homes created inside the checkout.
 
@@ -460,7 +401,7 @@ The test step (`npm run test:verify`, `scripts/test-rerun-crashed.mjs`) runs `vi
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
 
-`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, the `docs/adapters.md` cases, and the required section headings in `docs/handoff-epic-2.md`), when a command written as code in the README or in `docs/` is not a command of the built program (skipped with a notice before `npm run build`), or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, the `docs/adapters.md` cases, and the required section headings in `docs/handoff-epic-2.md`), when a command written as code in the README or in `docs/` is not a command of the built program (skipped with a notice before `npm run build`), when a stale string from an earlier plan is back in the docs a newcomer reads, when the README names an internal project or tool word (the list is `INTERNAL_WORDS`), when the README's first screen makes a claim whose check in `docs/live-checks.yaml` has not passed without marking it "not proven live", or when a link in the README, `SECURITY.md` or `docs/original-vision.md` points at a missing file or heading. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
@@ -573,5 +514,5 @@ Every command takes `--home` and `--json`. What a caller said (caller name, call
 Before opening a PR:
 
 1. Run `scripts/verify` (or `scripts/gate-summary`, which also merges `origin/dev`) and push.
-2. Open the PR against `dev` and name the ticket in its body (`Resolves PANT-1234`).
+2. Open the PR against `dev` and name the ticket in its body (`Resolves <ticket>`).
 3. Paste the gate block from `scripts/gate-summary` into the PR body.

@@ -1,11 +1,12 @@
-// The meetings of the selected receptionist (j3-meetings-ui): what waits for the operator, what it is in
-// now, what it will join, and what became of the rest. Everything here is an operation; what a row shows
-// afterwards is what `meetings.list` says, never a guess that a button worked.
+// The meetings of the selected receptionist (j3-meetings-ui), an entry of its own in the menu (PANT-3659):
+// coming (what waits for the operator, what it is in now, what it will join), then past, what became of the
+// rest. A past meeting opens its own page (`/meetings/<id>/notes`) with what was decided and who does what.
+// Everything here is an operation; what a row shows afterwards is what `meetings.list` says, never a guess that a button worked.
 //
 // Approving takes the operation's own confirmation and lets one meeting in, no other of its series. It is
 // not an approval of D41: those are given at a terminal only.
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useParams } from 'wouter';
 import { type CallOptions, OperationError } from '../api/client';
 import type { MeetingRow } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
@@ -15,6 +16,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { ChatImportForm } from '../meetings/ChatImportForm';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
+import { MeetingPage } from '../meetings/MeetingPage';
 import { OPENED, openMeeting } from '../meetings/open';
 import { refusal } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
@@ -28,18 +30,24 @@ const TICK_MS = 15_000;
 const soonest = (a: Placed, b: Placed) => Date.parse(a.meeting.starts_at) - Date.parse(b.meeting.starts_at);
 const latest = (a: Placed, b: Placed) => soonest(b, a);
 
-/** The sections, in the order they matter; a state that none names is in the last one. */
+/** The sections, in the order they matter, in two groups: coming and past. A state that none names is past. */
 const SECTIONS = [
   {
     id: 'held',
+    group: 'coming',
     title: 'Held',
     hint: 'Cardea joins these only when you approve them.',
     states: ['held'],
     order: soonest,
   },
-  { id: 'now', title: 'Now', states: ['joining', 'in_meeting'], order: soonest },
-  { id: 'upcoming', title: 'Upcoming', states: ['scheduled'], order: soonest },
-  { id: 'past', title: 'Past and not joined', states: null, order: latest },
+  { id: 'now', group: 'coming', title: 'Now', states: ['joining', 'in_meeting'], order: soonest },
+  { id: 'upcoming', group: 'coming', title: 'Upcoming', states: ['scheduled'], order: soonest },
+  { id: 'past', group: 'past', title: 'Past', states: null, order: latest },
+] as const;
+
+const GROUPS = [
+  { id: 'coming', title: 'Coming' },
+  { id: 'past', title: 'Past' },
 ] as const;
 
 const NAMED: readonly string[] = SECTIONS.flatMap(({ states }) => states ?? []);
@@ -186,32 +194,48 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
         Bookings the assistant took are in <Link href="/calendar">Calendar</Link>.
       </p>
       {list && list.meetings.length > 0
-        ? inSections(list.meetings).map((section) =>
-            section.rows.length === 0 && section.id !== 'held' ? null : (
-              <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
-                <h2 id={`meetings-${section.id}`}>
-                  {section.title}
-                  {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
-                </h2>
-                {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
-                {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
-                <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
-                  {section.rows.map(({ meeting, index }) => (
-                    <MeetingCard
-                      key={meeting.id}
-                      slug={slug}
-                      meeting={meeting}
-                      index={index}
-                      untrusted={list.untrusted}
-                      now={now}
-                      busy={busy}
-                      act={act}
-                    />
-                  ))}
-                </ul>
+        ? GROUPS.map((group) => {
+            const sections = inSections(list.meetings).filter(
+              (section) => section.group === group.id && (section.rows.length > 0 || section.id === 'held'),
+            );
+            if (sections.length === 0) return null;
+            const level = group.id === 'coming' ? 3 : 2;
+            const sectionList = sections.map((section) => {
+              const Heading = level === 3 ? 'h3' : 'h2';
+              return (
+                <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
+                  <Heading id={`meetings-${section.id}`}>
+                    {section.title}
+                    {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
+                  </Heading>
+                  {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
+                  {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
+                  <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
+                    {section.rows.map(({ meeting, index }) => (
+                      <MeetingCard
+                        key={meeting.id}
+                        slug={slug}
+                        meeting={meeting}
+                        index={index}
+                        untrusted={list.untrusted}
+                        now={now}
+                        busy={busy}
+                        act={act}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
+            });
+            return group.id === 'coming' ? (
+              <section key={group.id} className="meetings-group" aria-labelledby="meetings-coming">
+                <h2 id="meetings-coming">{group.title}</h2>
+                {sectionList}
               </section>
-            ),
-          )
+            ) : (
+              sectionList
+            );
+          })
         : null}
       <JoinForm ref={join} slug={slug} onJoined={() => void reload()} />
       <ChatImportForm slug={slug} meetings={list?.meetings ?? []} onImported={() => void reload()} />
@@ -222,10 +246,13 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 
 export function Meetings() {
   const { slug } = useSelection();
+  const { id, part } = useParams<{ id?: string; part?: string }>();
   return (
     <section aria-labelledby="screen-title" className="meetings-screen">
       <h1 id="screen-title">Meetings</h1>
-      {slug ? (
+      {slug && id && part === 'notes' ? (
+        <MeetingPage key={`${slug}:${id}`} slug={slug} id={id} />
+      ) : slug ? (
         <ReceptionistMeetings key={slug} slug={slug} />
       ) : (
         <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>

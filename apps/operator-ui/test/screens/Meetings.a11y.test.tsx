@@ -96,8 +96,8 @@ describe('J3.118 meetings with the keyboard', () => {
       expect(pressed('m-4', 'Details').getAttribute('aria-expanded')).toBe('true');
       await tabTo(user, () => screen.getByRole('textbox', { name: 'Meeting link, or number and digits' }));
 
-      // The meeting on the live panel.
-      await user.click(screen.getByRole('link', { name: 'Live' }));
+      // The meeting on the live panel (Meetings is its own entry now, PANT-3659, so through its own row).
+      await user.click(screen.getByRole('link', { name: 'Follow it live' }));
       act(() => services.stream.push(meetingState('m-3', 'in_meeting')));
       act(() => services.stream.push(sessionStarted('s-1')));
       await waitFor(() => expect(screen.getByRole('region', { name: 'Meeting' }).textContent).toContain('Zoom'));

@@ -1,7 +1,12 @@
 id: s31-readme
 epic: cardea-s31-launch
 title: A README a stranger understands
-status: pending
+status: done
+ticket: PANT-3696
+proof:
+- test/scripts/docs-check-readme.test.ts
+- test/scripts/docs-check.test.ts
+- apps/receptionist/test/wizard/persona-sim-fixes.test.ts
 complexity: low
 methodology: bdd
 depends_on:
