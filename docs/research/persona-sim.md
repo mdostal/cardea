@@ -394,3 +394,49 @@ What would fix f04, neither of which wording can do:
 - **A Windows installer that needs no Ubuntu and no terminal.** That is its own story.
 
 p05 (Node from nodejs.org) is separate: an office that approves every outgoing request needs the download named before it happens, or a package that brings Node with it. p07 has only a tablet, which no installer fixes.
+
+## The cost of a number and the voice test, on today's setup pages (PANT-3715, 28 December 2026)
+
+**These are simulated people.** Each person is a persona card (`scripts/research/persona-sim/personas.json`) played by a language model (Google gemini-3.5-flash), not a real user. The 11 people are those of f14 (fear of unexpected charges on the number and carrier screens: p02, p04, p05, p12, p14, p18, p19, p20, p23, p26) and of f114 (no browser voice test in the review: p06), as in `first/findings.json`. Both findings were last judged on setup screens that no longer exist.
+
+How it ran. A browser (headless Chromium, `apps/operator-ui/e2e/setup-pages.e2e.ts`) walked the real setup against a fake server: start, company (the demo company), receptionist, Talk (approvals, the made receptionist, a voice call in the browser), Connect, the phone company and its keys, the numbers with their prices, and the confirmation that comes before Buy. It pressed Choose but never Buy: nothing was bought. It saved each page as a picture and as its text, twice (`setup-pages-check/pages-1/` and `pages-2/`; the texts of the two walks are the same). Each person was shown the page texts in order (`scripts/research/persona-sim/setup-pages.mjs`), said on each page whether they would go on, and, if they reached the end, what one number costs a month and a minute and where they would talk to the receptionist by voice. Someone who stops is counted as stopped, as not able to say the price and as not having found the voice test.
+
+| Run | Pages | Stopped | Could not say the price | Did not find the voice test | Calls | Tokens |
+|---|---|---:|---:|---:|---:|---:|
+| Before the fixes (`setup-pages-check/before-fixes/run-1/`) | before-fixes/pages-1 | 11 of 11 | 11 | 11 | 82 | 76999 |
+| Run 1 after the fixes (`setup-pages-check/run-1/`) | pages-1 | 11 of 11 | 11 | 11 | 81 | 80052 |
+| Run 2 after the fixes (`setup-pages-check/run-2/`) | pages-2 | 11 of 11 | 11 | 11 | 85 | 84463 |
+
+What the first run found, and what was fixed (the pages, then the run again):
+
+- The number step already showed the monthly price beside each number and asked to confirm before Buy. It now also shows the price a minute beside each number and says "Nothing is bought until you press Buy." (`apps/operator-ui/src/screens/ChooseNumber.tsx`; test `apps/operator-ui/test/screens/choose-number.test.tsx`).
+- p02 stopped at Connect, thinking "Get a phone number" spends money. Connect now says looking is free, each number shows its price, and nothing is bought until Buy (`ConnectPlace.tsx`, `NUMBER_FIRST`).
+- Connect and the finished page now link back to the voice talk ("Talk to it again by voice"; test `apps/operator-ui/test/setup/first-five.test.tsx`).
+- Most people stopped at the phone company step over its accounts and keys. It now says that making the account and typing its keys buys nothing, that only Buy spends money, and, for someone with no account yet, that the receptionist works without a number and they can talk to it by voice now (`PhoneLine.tsx`; test `apps/operator-ui/test/screens/phone-line.test.tsx`).
+- Five people refused the demo bicycle shop's facts as if they were their own. This is how the simulation is shown, not how the page works, so the simulation now says on every page after the company page that the walk-through used the demo company. Two people still stopped over it (p04 in both runs, p23 in run 1).
+
+Where they stopped after the fixes, in their words (shortened):
+
+| Person | Finding | Run 1 | Run 2 | Why |
+|---|---|---|---|---|
+| p02 | f14 | phone company | phone company | Both companies charge for the number and minutes; must ask the clinic owner before opening accounts that cost money. |
+| p04 | f14 | Talk approvals | Talk approvals | Saw the demo bicycle shop instead of their own workshop. |
+| p05 | f14 | Talk approvals | Talk approvals | Voice goes to OpenAI; needs nothing to leave the office. |
+| p06 | f114 | the made receptionist | the made receptionist | Found the voice talk, but voice input goes to OpenAI; runs only local models. |
+| p12 | f14 | phone company | the made receptionist | Unclear whether Deepgram keeps callers' speech (run 1); voice goes to OpenAI (run 2). |
+| p14 | f14 | phone company | phone company | Wants a completely free option for a charity; both cost money a month and a minute. |
+| p18 | f14 | phone company | phone company | No Plivo or Deepgram account, does not know an Auth ID or key. |
+| p19 | f14 | phone company | phone company | Expected to type an existing number, not to open developer accounts. |
+| p20 | f14 | phone company | phone company | No Plivo or Deepgram account yet. |
+| p23 | f14 | company | phone company | The demo bicycle shop (run 1); not sure they may sign up for billing without the boss (run 2). |
+| p26 | f14 | phone company | phone company | Does not know what the Auth ID, token or Deepgram key are; wanted no new accounts. |
+
+**Result: f14 and f114 stay open.** The rule was nobody stopped in both runs and, for f114, everybody found the voice test. In both runs every person stopped, and nobody reached the numbers and their prices. The verdicts are `setup-pages-check/f14.json` (20 of 20 stopped over two runs) and `f114.json` (2 of 2); the register names them and `npm run release:gate` prints them. `accepted` was not touched.
+
+Why the fixes did not move anyone, and what would:
+
+- **f14 is no longer about unexpected charges.** People who stopped at the phone company read the price there (Plivo about $0.50 a month and $0.0055 a minute, plus Deepgram) and quoted it back. They stopped because the price exists at all (p14 wants it free, p02 and p23 must ask who pays) or because they need accounts and keys at two outside companies (p18, p19, p20, p26). Wording cannot remove either. What could: a carrier that needs one account rather than two (Twilio is the one-account choice today, and it costs more), a way to get the number later from someone who has the account, or a way to use a number the person already has.
+- **f114: p06 found the voice test.** Both runs reached the made receptionist with "Call Ada" on it. p06 stopped because talking by voice sends the audio to OpenAI and p06 runs only local models; p05 and p12 stopped for the same reason. A browser voice test that listens and speaks on the person's own computer (local speech, as PANT-3460 describes) would answer it. That is its own story.
+- The demo company note helped some people (fewer stopped over it), but p04 still stopped. A real person types their own company, so this stop is more about the simulation than the page.
+
+Cost: 248 model calls and 241514 tokens over the three runs.
