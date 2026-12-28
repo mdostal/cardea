@@ -6,11 +6,13 @@ import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileS
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
-import { secretsPath } from '../../src/home/token.js';
+import { Secret } from '@cardea/conversation';
+import { secretsPath, writeHeaderFile } from '../../src/home/token.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { testHomeRoot } from '../support/test-home.js';
+import { withoutGetuid } from '../support/without-getuid.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
 
 const ROTATE = 'rotate the operator token';
@@ -190,6 +192,19 @@ describe('cardea token show', () => {
     writeFileSync(foreign, 'keep me\n', { mode: 0o600 });
     await refused(foreign, /did not write/);
     expect(readFileSync(foreign, 'utf8')).toBe('keep me\n');
+  });
+
+  it('an existing header file whose owner cannot be checked is not counted as Cardea\'s own (PANT-3717)', async () => {
+    const file = join(scratch(), 'own.header');
+    writeHeaderFile(file, Secret.of('first-token'));
+    const written = readFileSync(file, 'utf8');
+    await withoutGetuid(() =>
+      expect(() => writeHeaderFile(file, Secret.of('second-token'))).toThrow(/did not write/),
+    );
+    expect(readFileSync(file, 'utf8')).toBe(written);
+    // With the owner check back, its own header file is replaced as before.
+    writeHeaderFile(file, Secret.of('second-token'));
+    expect(readFileSync(file, 'utf8')).toBe('Authorization: Bearer second-token\n');
   });
 
   it('show is excluded from the control surfaces', () => {

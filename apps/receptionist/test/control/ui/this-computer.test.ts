@@ -1,7 +1,8 @@
 // PANT-3561: no code on the computer Cardea runs on; anywhere else, and whenever it is unclear, the code.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { isThisComputer, ownerIn, type PeerOwner } from '../../../src/control/ui/this-computer.js';
+import { isThisComputer, ownerIn, type PeerOwner, peerOwner } from '../../../src/control/ui/this-computer.js';
+import { withoutGetuid } from '../../support/without-getuid.js';
 import { initialised, SESSION, uiServer } from './support.js';
 
 const BODY = JSON.stringify({ this_computer: true });
@@ -51,6 +52,13 @@ describe('opening the operator UI on this computer', () => {
     const url = await listening(uiServer(await initialised()));
     expect((await ask(url, { origin: 'https://elsewhere.example.com' })).status).toBe(403);
     expect((await ask(url, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+  });
+
+  it('is not trusted when the account cannot be checked (no process.getuid, PANT-3717)', async () => {
+    const r = { ...request(), socket: { remoteAddress: '127.0.0.1', remotePort: 40000, localPort: 8752 } };
+    const trusted = (q: FastifyRequest) => withoutGetuid(() => isThisComputer(q, {}, peerOwner));
+    expect(await withoutGetuid(() => peerOwner(r as unknown as FastifyRequest))).toBe('other');
+    expect(await trusted(r as unknown as FastifyRequest)).toBe(false);
   });
 
   it('only a loopback address, name and account count', async () => {
