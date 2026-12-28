@@ -18,6 +18,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
+import { type AccessHost, checkAccess, defaultAccessHost, makePrivate, openNoFollow } from './access.js';
 import { gitWorkTreeOf, openPrivate } from './guards.js';
 import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
@@ -106,7 +107,7 @@ const HEADER_LINE = /^Authorization: Bearer [A-Za-z0-9_-]+\n$/;
  * header owned by this user). A new file is created with O_EXCL and O_NOFOLLOW; an earlier header
  * file is replaced by a private temp file renamed over it. Messages name the path, never the token.
  */
-export function writeHeaderFile(path: string, token: Secret): void {
+export function writeHeaderFile(path: string, token: Secret, access: AccessHost = defaultAccessHost()): void {
   const target = resolve(path);
   const info = lstatOrUndefined(target);
   if (info?.isSymbolicLink()) {
@@ -119,7 +120,7 @@ export function writeHeaderFile(path: string, token: Secret): void {
         'Name a file outside any git repository, for example under your home directory.',
     );
   }
-  if (info !== undefined && !isOwnHeaderFile(target, info)) {
+  if (info !== undefined && !isOwnHeaderFile(target, info, access)) {
     throw new Error(
       `Refusing ${path}: a file Cardea did not write is already there; it was left unchanged. ` +
         'Name a new file, or remove this one first.',
@@ -128,12 +129,19 @@ export function writeHeaderFile(path: string, token: Secret): void {
 
   const line = `Authorization: Bearer ${token.reveal()}\n`;
   if (info === undefined) {
-    const fd = openPrivate(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW);
+    const fd = openNoFollow(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
     try {
-      writeSync(fd, line);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      try {
+        // On Windows the new file has its folder's access list; it is made private before the token is in it.
+        makePrivate(target, 'file', access);
+        writeSync(fd, line);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      rmSync(target, { force: true });
+      throw error;
     }
     return;
   }
@@ -141,6 +149,7 @@ export function writeHeaderFile(path: string, token: Secret): void {
   const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
   try {
     try {
+      makePrivate(temp, 'file', access);
       writeSync(fd, line);
       fsyncSync(fd);
     } finally {
@@ -163,12 +172,23 @@ function lstatOrUndefined(path: string): Stats | undefined {
 }
 
 /**
- * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line.
- * Where the owner cannot be checked (no `process.getuid`, as on Windows) the file is not Cardea's own.
+ * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line. On
+ * Windows, owned by this user and open to no one but this user, SYSTEM and Administrators by its access
+ * list (PANT-3727); a list that cannot be read means it is not Cardea's own. Elsewhere, where the owner
+ * cannot be checked (no `process.getuid`), the file is not Cardea's own either.
  */
-function isOwnHeaderFile(path: string, info: Stats): boolean {
-  if (!info.isFile() || (info.mode & 0o777) !== 0o600) return false;
-  if (typeof process.getuid !== 'function' || info.uid !== process.getuid()) return false;
+function isOwnHeaderFile(path: string, info: Stats, access: AccessHost): boolean {
+  if (!info.isFile()) return false;
+  if (access.platform === 'win32') {
+    try {
+      if (checkAccess([path], access, { requireOwner: true })[0]?.ok !== true) return false;
+    } catch {
+      return false;
+    }
+  } else {
+    if ((info.mode & 0o777) !== 0o600) return false;
+    if (typeof process.getuid !== 'function' || info.uid !== process.getuid()) return false;
+  }
   if (info.size > 4096) return false;
   return HEADER_LINE.test(readFileSync(path, 'utf8'));
 }
