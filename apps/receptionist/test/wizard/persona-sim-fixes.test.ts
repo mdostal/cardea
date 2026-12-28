@@ -32,7 +32,9 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(install).not.toContain('--browser');
     expect(install).toContain('in your browser');
     expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');
-    expect(section('The original vision')).toContain('Rolodex');
+    // The vision moved out of the README to docs/original-vision.md (PANT-3696).
+    expect(readme).not.toContain('## The original vision');
+    expect(readFileSync(new URL('../../../../docs/original-vision.md', import.meta.url), 'utf8')).toContain('Rolodex');
   });
 
   it('f03: the name callers hear comes first, then a short name for commands with an example', () => {

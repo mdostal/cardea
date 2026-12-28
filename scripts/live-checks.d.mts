@@ -26,6 +26,7 @@ export declare function releaseNotesFiles(root: string, patterns?: string[]): st
 export declare function noteItems(text: string): Array<{ line: number; text: string }>;
 export declare function mentions(text: string, phrase: string): boolean;
 export declare function checkReleaseNotes(root: string, ledger?: Ledger, patterns?: string[]): string[];
+export declare function checkClaims(file: string, text: string, ledger: Ledger | undefined): string[];
 export declare function isDate(value: unknown): boolean;
 export declare const MEETING_CHECK_ID: string;
 export declare const MEETING_L2_CHECK_ID: string;
