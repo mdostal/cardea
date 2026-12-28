@@ -26,7 +26,8 @@ Without a public address of your own, Cardea uses a quick tunnel that starts wit
 Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
 
 - When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
-- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
+- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call. A new quick address that has never answered (one that never appeared in DNS, say) is replaced after two minutes instead (PANT-3755); after three such replacements in a row Cardea goes back to the ten-minute pace.
+- An update restarts Cardea, and the quick tunnel with it, so the address is new afterwards. `cardea update apply` says right before the stop that the phone line goes down, and after the start whether the line is back (the number rings at an address that answers) or what still keeps it down. It never prints the address or the numbers.
 - When the phone company did not take the address, Cardea gives it again.
 
 The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.

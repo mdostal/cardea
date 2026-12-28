@@ -59,6 +59,9 @@ How it restarts depends on what runs it: systemd restarts the home's own service
 
 - while a call is live, or a meeting is being joined or held;
 - within the meeting window (`update.meeting_window_minutes`, default 60) before a scheduled meeting.
+- within five minutes of the end of the last call, since a caller who was cut off often calls straight back (PANT-3755). `cardea update quiet` shows when the last call ended.
+
+A restart takes the phone line down until the new version answers and, with a free temporary (quick tunnel) address, until its new address answers and every number has taken it. `cardea update apply` says so right before the stop, and after the restart reports whether the line is back or what keeps it down, waiting up to three minutes; Cardea keeps repairing the line by itself afterwards ([phone.md](phone.md)).
 
 When it is not quiet, it tries again at the next hourly run. A release it fails to install (refused, did not build, rolled back) is recorded as `update.failed` and not tried again by the timer, so a broken release never restarts Cardea every hour; `cardea update apply` tries it, and a successful install clears the mark. If an update's rollback failed, the timer leaves the install alone until a person runs `cardea update apply`. `update.auto`, what the timer runs, is approval-required over the API and MCP: the service serving them is the one an update stops. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
 

@@ -110,7 +110,7 @@ export const updateApplyOperation: Operation<typeof applyInput, typeof applyOutp
   confirm: {
     required: () => true,
     describe: ({ host: on }) =>
-      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, once no call is live and no meeting is held.`,
+      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, once no call is live and no meeting is held. Calls are not answered while it restarts; with a free temporary address the phone line stays down until the new address answers, usually a minute or two.`,
     scriptable: true,
   },
   async handler(ctx, input) {
