@@ -1,0 +1,38 @@
+id: s31-demo-starts-full
+epic: cardea-s31-launch
+title: The public demo opens on a business that is already set up, not on empty pages
+status: done
+ticket: PANT-3734
+proof:
+- apps/operator-ui/test/demo/demo-full.test.tsx
+- apps/operator-ui/test/demo/demo-talk.test.tsx
+- apps/operator-ui/e2e/demo.spec.ts
+- apps/operator-ui/e2e/site.spec.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s31-site
+description: 'The demo used to open on the setup wizard, and every other page said no receptionist was selected. It now opens on Home for Example Studio, an invented business already set up, and every menu page shows typed example data. Anything that would change something answers "Not in the demo: this needs Cardea installed." The banner''s "Try the setup" opens the step-by-step setup, which still works from step 1 to the end.'
+acceptance_criteria:
+- Given a visitor opens the demo, then it lands on Home with Example Studio's receptionist answering and its recent conversations, and no page says "No receptionist selected".
+- Given every menu entry and tab, then each shows example data (Meetings with one meeting's notes and action items, Calendar with one booking waiting for approval, Contacts, Knowledge, Assistants, Compare assistants, Phone numbers, Interviews, Approvals) or the one needs-installed line, and no error text, console error, request to another host or cookie.
+- Given 390 and 1440 wide in light and dark, then no page scrolls sideways and the banner covers nothing.
+- Given the banner's "Try the setup", then the setup runs from step 1 to the end with typed names and the receptionist can be tried.
+- Given an operation's output changes, then the example data fails the typecheck, because it is typed with the real output types.
+test_plan:
+- npx vitest run apps/operator-ui/test/demo
+- npm run ui:e2e:demo -w @cardea/operator-ui
+- npm run ui:e2e:site -w @cardea/operator-ui
+context:
+  key_files:
+  - path: apps/operator-ui/src/demo/examples.ts
+    purpose: The typed example data of Example Studio
+  - path: apps/operator-ui/src/demo/client.ts
+    purpose: The demo client, seeded with the receptionist
+  - path: apps/operator-ui/src/demo/DemoBanner.tsx
+    purpose: The banner and its Try the setup link
+files_to_modify:
+- file: docs/demo.md
+  change: The demo opens on Example Studio; Try the setup
+- file: site/index.html
+  change: The Try it section describes the example business
