@@ -128,7 +128,7 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
           <MeetingText untrusted={shown.untrusted} at="meeting" own={meeting.reason === 'started_here'} />
           {callId ? (
             <>
-              <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} />
+              <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} meeting />
               <MeetingTranscript key={`turns:${slug}:${callId}`} slug={slug} callId={callId} />
             </>
           ) : meeting.reason === 'started_here' ? (

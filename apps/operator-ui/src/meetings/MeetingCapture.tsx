@@ -270,7 +270,7 @@ export function MeetingCapture({
                         SPEAKERS[segment.speaker]
                       )}
                     </span>
-                    {text ? <UntrustedText bare {...text} label={CAPTURE_TEXT_LABEL} /> : null}
+                    {text ? <UntrustedText bare {...text} label={CAPTURE_TEXT_LABEL} said="" /> : null}
                   </li>
                 );
               })}
