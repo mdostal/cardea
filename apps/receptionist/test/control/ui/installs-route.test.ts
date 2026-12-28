@@ -170,7 +170,9 @@ it('PANT-3702 removes a listed Cardea that does not answer, and only its entry',
 
   const running = await ask(url, token, { forget: localAddress(awake.port) });
   expect(running.status).toBe(400);
-  expect((await running.json()).error.message).toBe('Example Awake Org is running now, so it stays on the list.');
+  expect(((await running.json()) as { error: { message: string } }).error.message).toBe(
+    'Example Awake Org is running now, so it stays on the list.',
+  );
   expect((await ask(url, token, { forget: localAddress(port) })).status).toBe(410);
   expect((await ask(url, token, { forget: 'http://127.0.0.1:2/' })).status).toBe(410);
 
