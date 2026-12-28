@@ -73,7 +73,7 @@ function CopyLines({ label, text }: { label: string; text: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   return (
     <div className="ai-lines">
-      <pre>
+      <pre className="command">
         <code>{text}</code>
       </pre>
       <Button
