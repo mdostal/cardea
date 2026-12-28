@@ -45,9 +45,14 @@ function freePort() {
   });
 }
 
+/** The account's config folder of this run, beside its home: never the person's own (PANT-3701). */
+const configOf = (home) => join(resolve(home, '..'), 'config');
+
 /** The environment of every command: this home, this port, no public listener. */
 function environment(home, port) {
   const env = { ...process.env, CARDEA_HOME: home, CARDEA_HOST: HOST, CARDEA_PORT: String(port) };
+  // A Cardea that starts adds itself to the account's list of Cardeas, which the company menu shows.
+  env.XDG_CONFIG_HOME = configOf(home);
   for (const name of ['CARDEA_PUBLIC_PORT', 'CARDEA_PUBLIC_HOST', 'CARDEA_PUBLIC_BASE_URL', 'CARDEA_TEST']) {
     delete env[name];
   }
@@ -145,6 +150,9 @@ async function main() {
     check(open.status === 200, `status with the token answered ${open.status}, expected 200`);
     const slugs = JSON.parse(open.body).receptionists.map((r) => `${r.slug}:${r.state}`);
     check(slugs.join(',') === 'studio:ready,personal:ready', `status listed ${slugs.join(',') || 'nothing'}`);
+
+    const listed = readFileSync(join(configOf(home), 'cardea', 'installs.json'), 'utf8');
+    check(listed.includes(`${base}/`), "the running Cardea is not in this run's own list of Cardeas");
 
     const second = run(env, 'start');
     check(second.status === 1, `a second start on port ${port} exited ${second.status}, expected 1`);
