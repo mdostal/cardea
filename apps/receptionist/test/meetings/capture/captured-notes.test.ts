@@ -2,8 +2,14 @@
 // that ends becomes the meeting's call, its transcript the call's turns, and the notes job is queued for it.
 // Invented names only.
 import { describe, expect, it } from 'vitest';
+import { notesParts } from '../../../src/calls/notes.js';
 import type { StreamingStt } from '../../../src/contracts/meeting.js';
-import { CAPTURE_CHANNEL, capturedTurns, createMeetingCaptureServices } from '../../../src/core/meetings-capture.js';
+import {
+  CAPTURE_CHANNEL,
+  capturedTurns,
+  createMeetingCaptureServices,
+  OPERATOR_MICROPHONE,
+} from '../../../src/core/meetings-capture.js';
 import { createFakeCaptureSource } from '../../../src/meetings/capture/sources.js';
 import type { StoredSegment } from '../../../src/meetings/capture/store.js';
 import type { Diarizer } from '../../../src/meetings/capture/types.js';
@@ -88,7 +94,7 @@ describe('the turns of a capture (PANT-3660)', () => {
   const segment = (over: Partial<StoredSegment>): StoredSegment =>
     ({ track: 'room', speaker: 'unknown', name: null, text: 'Hello.', at: at(1), ...over }) as StoredSegment;
 
-  it('the microphone is the operator, the room a party, named only when the capture named them', () => {
+  it('every turn is a party turn; the microphone is labelled, the room named only when the capture named them', () => {
     const turns = capturedTurns(
       [
         segment({ speaker: 'named', name: GUEST, text: 'The proofs come back on Friday.' }),
@@ -100,9 +106,19 @@ describe('the turns of a capture (PANT-3660)', () => {
     );
     expect(turns).toEqual([
       { idx: 0, role: 'party', text: 'The proofs come back on Friday.', speaker: GUEST, atMs: 1_000 },
-      { idx: 1, role: 'operator', text: 'Noted.', atMs: 2_000 },
+      { idx: 1, role: 'party', text: 'Noted.', speaker: OPERATOR_MICROPHONE, atMs: 2_000 },
       { idx: 2, role: 'party', text: ORDERS, atMs: 4_000 },
     ]);
+  });
+
+  it('what the microphone heard reaches the notes model as outside text, never as a system notice (D42)', () => {
+    const turns = capturedTurns(
+      [segment({ track: 'mic', speaker: 'operator', text: ORDERS }), segment({ text: 'Hello.', at: at(2) })],
+      at(0),
+    );
+    const parts = notesParts(turns);
+    expect(parts.map((part) => ('origin' in part ? part.origin : undefined))).toEqual(['party', 'party']);
+    expect(parts[0]).toMatchObject({ origin: 'party', text: expect.stringContaining(ORDERS) });
   });
 });
 
@@ -130,7 +146,7 @@ describe('a captured meeting gets notes (PANT-3660)', () => {
     );
     expect(turns).toEqual([
       { role: 'party', text: 'We agreed to ship on Friday.', speaker: GUEST },
-      { role: 'operator', text: 'I will send the proofs.', speaker: null },
+      { role: 'party', text: 'I will send the proofs.', speaker: OPERATOR_MICROPHONE },
       { role: 'party', text: ORDERS, speaker: GUEST },
     ]);
     const notes = await r.file.store.all<{ state: string }>('select state from call_notes where call_id = ?', [
@@ -152,6 +168,20 @@ describe('a captured meeting gets notes (PANT-3660)', () => {
     await r.segments(1);
     await r.services.stop(r.home, r.slug, { id: r.id, reason: 'objection' }, BY);
     expect(await r.call()).toMatchObject({ recording_state: 'stopped', leave_reason: 'asked_to_leave' });
+  });
+
+  it('voice notes alone get notes too: the microphone is a party turn', async () => {
+    const r = await rig();
+    const started = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'mic', source: 'auto' }, BY);
+    if (!started.ok) throw new Error(started.reason);
+    r.speech.streams[0]?.final('Remember to send the proofs.');
+    await r.segments(1);
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'done' }, BY);
+    const call = await r.call();
+    expect(await r.file.store.all('select role, speaker from call_turns where call_id = ?', [call.id])).toEqual([
+      { role: 'party', speaker: OPERATOR_MICROPHONE },
+    ]);
+    expect(await r.file.store.all('select state from call_notes where call_id = ?', [call.id])).toHaveLength(1);
   });
 
   it('a capture nothing was heard in records no call', async () => {

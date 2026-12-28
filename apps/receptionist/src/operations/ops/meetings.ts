@@ -273,19 +273,14 @@ const wayInField = z
     (text) => readHandJoin(text) !== undefined,
     'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +14155550100,,0000000000#',
   );
-const joinInput = z
-  .strictObject({
-    slug: slugField,
-    way_in: wayInField,
-    /** Holds the setup interview of this name there, in place of a call (S16-09). */
-    intake: intakeNameField.optional(),
-    /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
-    notes: z.boolean().optional(),
-  })
-  .refine((input) => !(input.notes === true && input.intake !== undefined), {
-    message: 'a setup interview asks questions; it cannot also just take notes',
-    path: ['notes'],
-  });
+const joinInput = z.strictObject({
+  slug: slugField,
+  way_in: wayInField,
+  /** Holds the setup interview of this name there, in place of a call (S16-09). */
+  intake: intakeNameField.optional(),
+  /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
+  notes: z.boolean().optional(),
+});
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
@@ -305,6 +300,10 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     scriptable: true,
   },
   async handler(ctx, { slug, way_in, intake, notes }) {
+    // Refused here, not in the schema, so an API or MCP caller is told why (a schema refusal reads "invalid input").
+    if (notes === true && intake !== undefined) {
+      throw new RefusedOperationError('A setup interview asks questions, so it cannot also just take notes.');
+    }
     await assertMcpMayJoin(ctx, slug);
     // The field's own check found one.
     const wanted = {

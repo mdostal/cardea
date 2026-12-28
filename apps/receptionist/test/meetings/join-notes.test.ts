@@ -19,8 +19,14 @@ describe('joining a meeting only to take notes (PANT-3660)', () => {
     h.script([talk('Yes, I am taking notes.')]);
     const service = await h.start();
     await h.addJoiner();
-    const both = await service.call('meetings.join', { slug: SLUG, way_in: LINK, intake: 'garden-team', notes: true });
+    const both = await service.confirmed('meetings.join', {
+      slug: SLUG,
+      way_in: LINK,
+      intake: 'garden-team',
+      notes: true,
+    });
     expect(both.status).toBe(400);
+    expect(JSON.stringify(both.body)).toContain('cannot also just take notes');
 
     const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK, notes: true });
     expect(joined.status).toBe(200);
