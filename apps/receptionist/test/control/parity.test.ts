@@ -276,7 +276,10 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
         services: {} as never,
       }),
       liveMedia: liveMediaMount({ media: { camera: () => undefined, room: () => undefined, voice: () => undefined } }),
-      characterModels: characterModelMount({ home: join(tmpdir(), 'cardea-parity-stub') as HomePath }),
+      characterModels: characterModelMount({
+        home: join(tmpdir(), 'cardea-parity-stub') as HomePath,
+        answering: async () => undefined,
+      }),
     });
     try {
       await server.ready();

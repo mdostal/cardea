@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defaultCharacterDir } from '../../src/character/default.js';
 import { CHARACTER_MODEL_MAX_BYTES } from '../../src/character/format.js';
 import { modelForBrowser } from '../../src/character/model-file.js';
-import { importCharacterFromFolder } from '../../src/character/store.js';
+import { importCharacterFromFolder, readInstalledCharacter } from '../../src/character/store.js';
 import { resolveHome } from '../../src/home/resolve.js';
 import type { TokenRecord } from '../../src/home/token.js';
 import { characterModelMount } from '../../src/http/character-model.js';
@@ -58,7 +58,12 @@ function install(model?: { bytes: Uint8Array; format: 'glb' | 'gltf' | 'vrm'; fi
             ? { id: 'tok_operator', scopes: ['read', 'read_sensitive', 'write', 'admin'], receptionists: 'all' }
             : TOKENS[presented],
       },
-      characterModels: characterModelMount({ home }),
+      characterModels: characterModelMount({
+        home,
+        // `annex` is answered by an assistant wearing the studio's character; nobody else answers for `studio`.
+        answering: async (slug) =>
+          slug === 'annex' ? { character: readInstalledCharacter(home, 'studio' as never) } : undefined,
+      }),
     }),
   );
   const get = (ref: string, headers: Record<string, string> = bearer(TOKEN)) =>
@@ -92,6 +97,18 @@ describe('the character model route (PANT-3421)', () => {
     const { get } = install();
     expect((await get('studio')).json()).toEqual({ error: 'no_model' });
     expect((await get('nobody')).statusCode).toBe(404);
+  });
+
+  it('PANT-3708: ?answering=1 sends the model of the assistant that answers, behind the same receptionist check', async () => {
+    const bytes = faceModelBytes({ vrm: 1 });
+    const { app, get } = install({ bytes, format: 'vrm', file: 'face.vrm' });
+    const answering = (ref: string, token = TOKEN) =>
+      app.inject({ method: 'GET', url: `/api/v1/characters/${ref}/model?answering=1`, headers: bearer(token) });
+    expect((await get('annex')).statusCode).toBe(404);
+    expect(Buffer.compare((await answering('annex')).rawPayload, Buffer.from(bytes))).toBe(0);
+    expect((await answering('annex', 'token-read-annex-000000001')).statusCode).toBe(200);
+    expect((await answering('annex', 'token-read-studio-00000001')).statusCode).toBe(403);
+    expect((await answering('studio')).statusCode).toBe(200);
   });
 
   it('packs glTF JSON with data-URI buffers into one GLB', async () => {

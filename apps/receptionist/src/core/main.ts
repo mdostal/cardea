@@ -1368,7 +1368,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         addressCheck: addressCheckMount(home),
         certificateGate: certificateGate(home, publicAddressStore.read),
         liveMedia: liveMediaMount({ media }),
-        characterModels: characterModelMount({ home }),
+        characterModels: characterModelMount({ home, answering: (slug) => pairedPresence(home, slug) }),
         ...(services.recordingPlayback === undefined
           ? {}
           : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),
