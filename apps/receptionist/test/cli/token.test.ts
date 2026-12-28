@@ -4,9 +4,9 @@
 
 import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
 import { describe, expect, it, vi } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
-import { Secret } from '@cardea/conversation';
 import { secretsPath, writeHeaderFile } from '../../src/home/token.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
@@ -194,13 +194,11 @@ describe('cardea token show', () => {
     expect(readFileSync(foreign, 'utf8')).toBe('keep me\n');
   });
 
-  it('an existing header file whose owner cannot be checked is not counted as Cardea\'s own (PANT-3717)', async () => {
+  it("an existing header file whose owner cannot be checked is not counted as Cardea's own (PANT-3717)", async () => {
     const file = join(scratch(), 'own.header');
     writeHeaderFile(file, Secret.of('first-token'));
     const written = readFileSync(file, 'utf8');
-    await withoutGetuid(() =>
-      expect(() => writeHeaderFile(file, Secret.of('second-token'))).toThrow(/did not write/),
-    );
+    await withoutGetuid(() => expect(() => writeHeaderFile(file, Secret.of('second-token'))).toThrow(/did not write/));
     expect(readFileSync(file, 'utf8')).toBe(written);
     // With the owner check back, its own header file is replaced as before.
     writeHeaderFile(file, Secret.of('second-token'));

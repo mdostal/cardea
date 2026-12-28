@@ -206,7 +206,8 @@ function inspectTree(
 ): { ok: true; identity: string } | { ok: false; why: string } {
   // An owner that cannot be checked (no `process.getuid`, as on Windows) refuses; it never counts as the current user.
   const uid = process.getuid?.();
-  if (uid === undefined) return { ok: false, why: 'its owner could not be checked (this system does not report the current user id)' };
+  if (uid === undefined)
+    return { ok: false, why: 'its owner could not be checked (this system does not report the current user id)' };
   const seen = new Map<string, Stats>();
   for (const { path, stat } of receptionistTree(dir, seams.lstat)) {
     if (stat.isSymbolicLink()) return { ok: false, why: `${path} is a symlink` };
