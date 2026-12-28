@@ -244,7 +244,11 @@ export function createRelaySession(
     // An interrupted turn says nothing more; the caller has moved on.
     if (ended || abort.signal.aborted) return;
     if (engineEnded || conversation.signal.aborted) {
-      endFromEngine(lines.length > 0 ? lines : [conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell]);
+      endFromEngine(
+        lines.length > 0
+          ? lines
+          : [conversation.outcome()?.finalLine ?? conversation.farewell ?? NEVER_SILENT_LINES.farewell],
+      );
       return;
     }
     // A reply with no words in it still answers (PANT-2780). A turn with no reply at all stays quiet: the

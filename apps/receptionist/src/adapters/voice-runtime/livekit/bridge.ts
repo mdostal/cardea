@@ -96,7 +96,10 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
     // A call never ends, and a blank reply never passes, without words (PANT-2780). A forward speaks its own
     // line below; a turn with no reply at all stays quiet (the operator holds the call, or a filter took it).
     if (!spoke && ending && conversation.outcome()?.action.type !== 'forward')
-      yield { type: 'text', text: conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell };
+      yield {
+        type: 'text',
+        text: conversation.outcome()?.finalLine ?? conversation.farewell ?? NEVER_SILENT_LINES.farewell,
+      };
     else if (!spoke && !ending && blank) yield { type: 'text', text: NEVER_SILENT_LINES.empty };
     if (ending) yield* closing();
   };

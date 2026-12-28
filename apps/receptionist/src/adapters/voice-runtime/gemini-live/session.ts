@@ -917,7 +917,13 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (!ended && closingWords !== undefined && now >= closingWords) {
       closingWords = undefined;
       if (open) dropResponse(open.key);
-      closeCall(NEVER_SILENT_LINES.farewell, outcomeHandoff(), 'engine', decidedReason(), true);
+      closeCall(
+        conversation.farewell ?? NEVER_SILENT_LINES.farewell,
+        outcomeHandoff(),
+        'engine',
+        decidedReason(),
+        true,
+      );
     }
     if (!ended && waitLineAt !== undefined && now >= waitLineAt) {
       waitLineAt = undefined;

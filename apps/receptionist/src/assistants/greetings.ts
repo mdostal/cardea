@@ -148,8 +148,7 @@ function sayable(list: Greetings, kind: GreetingKind, place: GreetingPlace): str
   if (list.off.includes(kind)) return [];
   return list.lines
     .filter(
-      (line) =>
-        line.kind === kind && line.on && usedIn(line.use, place) && greetingProblem(kind, line.text) === null,
+      (line) => line.kind === kind && line.on && usedIn(line.use, place) && greetingProblem(kind, line.text) === null,
     )
     .map((line) => line.text);
 }
