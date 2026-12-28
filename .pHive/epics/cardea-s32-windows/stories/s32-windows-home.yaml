@@ -1,0 +1,35 @@
+id: s32-windows-home
+epic: cardea-s32-windows
+title: "A Windows home for Cardea: %LOCALAPPDATA%\\Cardea"
+status: done
+ticket: PANT-3723
+proof:
+- apps/receptionist/test/home/resolve.test.ts
+- docs/live-checks.yaml
+complexity: small
+methodology: bdd
+depends_on: []
+description: >-
+  Ticket 2 of docs/research/windows-install.md, section 3 (Option A), from section 1.4 (`home/resolve.ts`, D151).
+  When neither --home, CARDEA_HOME nor a service names a home, Windows uses `Cardea` under %LOCALAPPDATA%
+  (else %USERPROFILE%\AppData\Local), the per-user folder Windows apps keep data in, instead of
+  `.local\share\cardea` in the profile. The systemd unit lookup is skipped on Windows; the sign-in task that
+  replaces it is PANT-3728. The private ACL on that folder is PANT-3727. The platform and the path module are
+  injectable, so the Windows branch is tested on Linux without network.
+acceptance_criteria:
+- 'H.1: Given win32 (platform injected) and %LOCALAPPDATA%, when no home is named, then the home is <LOCALAPPDATA>\Cardea. Test: `resolve.test.ts`'
+- 'H.2: Given win32 and a missing or relative %LOCALAPPDATA%, then the home is AppData\Local\Cardea under %USERPROFILE%; XDG_DATA_HOME and HOME are ignored. Test: `resolve.test.ts`'
+- 'H.3: Given win32, then a systemd unit is never read, --home and CARDEA_HOME still win, and the default is refused under CARDEA_TEST=1. Test: `resolve.test.ts`'
+- 'H.4: Given Linux or macOS, then the home is resolved exactly as before and %LOCALAPPDATA% is ignored. Test: `resolve.test.ts`'
+- 'H.5: Given what only a real Windows computer proves, then it is windows-home, not_run, in docs/live-checks.yaml, and README.md and docs/first-receptionist.md say so.'
+test_plan:
+- npx vitest run apps/receptionist/test/home/resolve.test.ts
+context:
+  key_files:
+  - path: apps/receptionist/src/home/resolve.ts
+    purpose: resolveHome and the new defaultHome
+files_to_modify:
+- file: apps/receptionist/src/home/resolve.ts
+  change: defaultHome with a Windows branch; platform injectable in resolveHome
+- file: README.md
+  change: Instance home names the Windows default
