@@ -90,6 +90,9 @@ describe('migration 0005 (UI.8)', () => {
         listed_name: null,
         missed: null,
         carrier_call_id: null,
+        caller_number: null,
+        number_withheld: null,
+        line_id: null,
       })),
     );
     expect(await store.all('select * from call_events')).toEqual([]);
