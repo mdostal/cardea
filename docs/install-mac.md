@@ -24,7 +24,7 @@ A signed release opens with one question from macOS ("downloaded from the intern
 
 ## When something goes wrong
 
-The window says in plain words what to do and offers **Try again**, **Open the log** and **Quit**. The log is `~/Library/Logs/Cardea/install.log`.
+The window says in plain words what to do and offers **Try again**, **Open the log** and **Quit**. The log is `$HOME/Library/Logs/Cardea/install.log` (in Finder: your home folder, Library, Logs, Cardea).
 
 | What happened | What the window says |
 | --- | --- |

@@ -348,7 +348,7 @@ describe('Install Cardea.app run-install', () => {
     ],
     [
       'a command it did not write',
-      'cardea install: /home/x/.local/bin/cardea exists and was not written by this installer; move it aside and run the command again',
+      'cardea install: /opt/x/bin/cardea exists and was not written by this installer; move it aside and run the command again',
       'was not written by this installer',
     ],
     [
