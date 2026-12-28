@@ -35,10 +35,11 @@ const weight = (value: string, previous: unknown): Record<string, number> => {
 
 /** `--line "hello=Hi, {name} here."`, repeatable; `extra:off=…` keeps a line and never says it. The operation checks both. */
 const greeting = (value: string, previous: unknown): unknown[] => {
-  const match = /^\s*(\w+)(:off)?\s*=([\s\S]*)$/.exec(value);
+  const match = /^\s*(\w+)(?:@(\w+))?(:off)?\s*=([\s\S]*)$/.exec(value);
   if (match === null)
     throw new OperationError(`--line takes kind=text, e.g. "hello=Hi, {name} here."; got "${value}".`);
-  const line = { kind: match[1], text: match[3], on: match[2] === undefined };
+  // Where it is said (PANT-3754): kind@meeting or kind@both; without one, the phone.
+  const line = { kind: match[1], text: match[4], on: match[3] === undefined, use: match[2] ?? 'phone' };
   return [...(Array.isArray(previous) ? previous : []), line];
 };
 
@@ -118,7 +119,7 @@ export function registerCommands(program: Command): void {
         flags: '--line <kind=text>',
         field: 'lines',
         description:
-          'a line of kind hello, extra, asks_who or offers_help; kind:off=text keeps it and never says it (repeat; together they are the whole list)',
+          'a line of kind hello, extra, asks_who or offers_help, said on the phone; kind@meeting=text or kind@both=text says it in meetings or in both, kind:off=text keeps it and never says it (repeat; together they are the whole list)',
         parse: greeting,
       },
       {
