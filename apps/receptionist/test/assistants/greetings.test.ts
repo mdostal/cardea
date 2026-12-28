@@ -278,6 +278,8 @@ describe('a meeting and a phone call with the same assistant', () => {
     const stored = storedGreetings(JSON.stringify({ lines: [{ kind: 'hello', text: 'Hi, {name} here.', on: true }] }));
     expect(stored?.lines).toEqual([line('hello', 'Hi, {name} here.')]);
     expect(possibleGreetings(stored as Greetings, { ...TO, place: 'meeting' })).toEqual([]);
-    expect(greetingsSchema.parse({ lines: [{ kind: 'extra', text: 'Fine day.' }] }).lines[0]?.use).toBe('phone');
+    expect(greetingsSchema.parse({ lines: [{ kind: 'extra', text: 'Fine day.' }], off: [] }).lines[0]?.use).toBe(
+      'phone',
+    );
   });
 });

@@ -30,7 +30,7 @@ describe('a meeting goodbye', () => {
 
   it('is the empty close of a meeting conversation, never of a call', () => {
     const config = { receptionistName: 'Example Studio', closingLines: DEFAULT_CLOSING_LINES } as never;
-    expect(hostScriptedLines(config).emptyClose.end).toBe(NEVER_SILENT_LINES.farewell);
-    expect(hostScriptedLines(config, MEETING_FAREWELL_LINE).emptyClose.end).toBe(MEETING_FAREWELL_LINE);
+    expect(hostScriptedLines(config).emptyClose?.end).toBe(NEVER_SILENT_LINES.farewell);
+    expect(hostScriptedLines(config, MEETING_FAREWELL_LINE).emptyClose?.end).toBe(MEETING_FAREWELL_LINE);
   });
 });
