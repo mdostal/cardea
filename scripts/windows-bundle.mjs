@@ -65,7 +65,10 @@ export const TOP = 'Cardea';
  */
 export const PATH_BUDGET = 215;
 
-/** The largest bundle accepted, in bytes. The first real build (PANT-3726) measured about 260 MB. */
+/**
+ * The largest bundle accepted, in bytes. The first real build (PANT-3726, 0.1.0-dev.0) was 272 MB zipped, 625 MB
+ * unpacked, 45,579 files in 50,903 entries; the zip format here holds at most 65,535 entries and 4 GiB.
+ */
 export const MAX_BUNDLE_BYTES = 400 * 1024 * 1024;
 
 /** Folders of Windows x64 native modules the app loads; each must hold a Windows x64 `.node`. */
@@ -134,8 +137,11 @@ export function windowsPathProblems(names, budget = PATH_BUDGET) {
   return problems;
 }
 
-/** The entries of a zip file: name, size, and the first bytes and whole content on demand. No zip64. */
-export function readZip(file) {
+/**
+ * Calls `use` with the entries of a zip file (name, size, mode, and the first bytes or the whole content on
+ * demand) while the file is open, and returns what it returns. No zip64.
+ */
+export function readZip(file, use) {
   const fd = openSync(file, 'r');
   const size = fstatSync(fd).size;
   const read = (position, length) => {
@@ -205,7 +211,7 @@ export function readZip(file) {
         },
       });
     }
-    return entries;
+    return use(entries);
   } finally {
     closeSync(fd);
   }
@@ -309,22 +315,19 @@ export function checkBundle(zip, keysDir) {
   }
   const bytes = statSync(zip).size;
   if (bytes > MAX_BUNDLE_BYTES) refuse(`${basename(zip)} is ${mb(bytes)}, more than ${mb(MAX_BUNDLE_BYTES)}`);
-  let entries;
+  let found;
   try {
-    entries = readZip(zip);
+    found = readZip(zip, (entries) => ({
+      problems: bundleProblems(entries, version),
+      files: entries.filter((e) => !e.name.endsWith('/')),
+      longest: Math.max(...entries.map((e) => e.name.replace(/\/$/, '').length)),
+    }));
   } catch (error) {
     refuse(error.message);
   }
-  const problems = bundleProblems(entries, version);
+  const { problems, files, longest } = found;
   if (problems.length > 0) refuse(`${basename(zip)} is not a Windows x64 bundle of ${version}:\n  ${problems.join('\n  ')}`);
-  const files = entries.filter((e) => !e.name.endsWith('/'));
-  return {
-    version,
-    bytes,
-    files: files.length,
-    unpacked: files.reduce((n, e) => n + e.size, 0),
-    longest: Math.max(...entries.map((e) => e.name.replace(/\/$/, '').length)),
-  };
+  return { version, bytes, files: files.length, unpacked: files.reduce((n, e) => n + e.size, 0), longest };
 }
 
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -411,7 +414,10 @@ export function prepareForWindows(app) {
 
 /** Unpacks the Node zip into `dest`, without its top folder. */
 function unpackNode(zip, dest) {
-  const entries = readZip(zip);
+  readZip(zip, (entries) => unpackEntries(zip, entries, dest));
+}
+
+function unpackEntries(zip, entries, dest) {
   const first = entries[0]?.name.split('/')[0];
   if (!first || !entries.every((e) => e.name.startsWith(`${first}/`))) refuse(`${zip} has no single top folder`);
   for (const e of entries) {
@@ -562,7 +568,7 @@ function report(zip, facts) {
   for (const line of NOT_CHECKED) say(`NOT CHECKED HERE: ${line} (docs/live-checks.yaml: windows-bundle-runs).`);
 }
 
-export async function main(argv, platform = process.env.CARDEA_BUNDLE_PLATFORM || process.platform) {
+export async function main(argv, platform = process.platform) {
   try {
     if (argv[0] === '--check') {
       const zip = argv[1] ?? refuse('usage: windows-bundle.mjs --check <zip> [--keys <folder>]');
