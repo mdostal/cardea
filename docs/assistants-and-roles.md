@@ -62,17 +62,19 @@ An assistant can have a list of its own to open with (PANT-3657), so somebody wh
 cardea assistants greetings set ada \
   --line "hello=Hi, {name} here." --line "hello=Hey, it is {name} at {answers_for}." \
   --line "extra:off=Lovely to hear a voice." \
-  --line "asks_who=Who am I speaking with?" --line "offers_help=What do you need?"
+  --line "asks_who=Who am I speaking with?" --line "offers_help=What do you need?" \
+  --line "hello@meeting=Hello everyone, {name} here." --line "offers_help@both=How can I help?"
 cardea assistants greetings show ada
 cardea assistants greetings suggest ada
 ```
 
+- **Phone, meeting or both (PANT-3754).** Each line says where it is said: `kind=text` is a phone line, `kind@meeting=text` a meeting line and `kind@both=text` both (`use` on the API and MCP). A line stored before there was a choice is a phone one. A meeting says only its meeting lines; with no meeting hello on, it says `meetings.opening_line`, and without that the usual one. On the page each line has a choice of **On the phone**, **In meetings** or **Both**, and new lines start as phone ones.
 - **Switches.** `kind:off=text` keeps a line and never says it; `--kind-off <kind>` does that to a whole kind. With no hello on, the usual first words are said (`calls.opening_line`, `meetings.opening_line`).
 - **What a line may not say.** That it is an assistant, an AI, a bot, a machine or a person, or anything that promises something. A line has at most 220 characters and so has the whole greeting; a kind has at most 12 lines. If you want it said first that it is automated, use the opening line under **First words** and leave this list empty: while a greeting is said, the opening line is not. Asked sincerely, it always answers that it is not a person.
 - **One pick for a call.** It is made as the phone answers and kept for that caller until the call is recorded, or for six hours if it never is. What is spoken, the transcript and what the voice model is given are that one line. The next call gets another one as long as the list can give one. Two calls at once from one number share the pick. A withheld number has one for that call only. `contacts forget` erases it and `retention.contacts_days` lets it expire, together with which assistant the caller met.
-- **In a meeting** the pick is made on joining. What is being kept is said right after the hello, and whoever comes later hears only those two.
+- **In a meeting** the pick is made on joining. What is being kept is said right after the hello, and whoever comes later hears only those two. Nobody in a meeting called, so no goodbye there thanks anyone for calling: a closing line that speaks of calling is said as the usual one, and the goodbye it falls back on is "Thank you for your time. Goodbye." instead.
 - **Suggest some** asks the model of a receptionist that uses the assistant for lines in its manner: the tone you typed, or the character it wears. Lines that break a rule are left out by code, and nothing is kept until you add it and save.
-- **Saving** takes one approval for the whole list. No other change to the assistant touches it, so a new voice, a new face or an older client cannot drop it. Removing the assistant removes it.
+- **Saving** takes one approval for the whole list, and nothing changes until you save. No other change to the assistant touches it, so a new voice, a new face or an older client cannot drop it. Removing the assistant removes it.
 - **Not yet:** typed channels, a hosted phone agent and the talk on the Customize page keep the usual first words.
 
 A character's own note on how it greets (`greeting` in `character.yaml`) is left out of what the model is told on a call that opened with one of these.
