@@ -45,7 +45,12 @@ function copy(): string {
   edit(dir, BLOCKERS, (text) => {
     const register = parse(text);
     for (const entry of register.findings) {
-      if (entry.id !== 'f115') Object.assign(entry, { status: 'open', accepted: null });
+      if (entry.id !== 'f115') {
+        Object.assign(entry, { status: 'open', accepted: null });
+        delete entry.fixed_by;
+        // A persona run is a file the copy does not have; the tests that need one write their own.
+        delete entry.run;
+      }
     }
     return stringify(register);
   });
@@ -158,6 +163,71 @@ describe('release gate', () => {
     const fixedNoTest = copy();
     rmSync(join(fixedNoTest, 'apps/receptionist/test/wizard-e2e/key-later.test.ts'));
     expect(gate(fixedNoTest).stderr).toContain('does not exist');
+  });
+
+  it('shows a finding as the persona run it names found it, and refuses a run that does not back it (PANT-3698)', () => {
+    const RUN = 'docs/research/persona-sim/newcomer-check/journey.json';
+    const withRun = (dir: string, status: string, stopped: number, accepted: unknown = null) => {
+      mkdirSync(join(dir, dirname(RUN)), { recursive: true });
+      writeFileSync(
+        join(dir, RUN),
+        JSON.stringify({ finding: 'f04', date: '2026-12-28', personas: 15, stopped, allowed: 1, simulated: true }),
+      );
+      edit(dir, BLOCKERS, (text) => {
+        const register = parse(text);
+        const f04 = register.findings.find((entry: { id: string }) => entry.id === 'f04');
+        Object.assign(f04, { status, run: RUN, accepted });
+        if (status === 'fixed') {
+          f04.fixed_by = { ticket: 'PANT-3698', test: 'apps/receptionist/test/wizard-e2e/key-later.test.ts' };
+        }
+        return stringify(register);
+      });
+    };
+
+    const fixed = copy();
+    withRun(fixed, 'fixed', 1);
+    const passed = gate(fixed);
+    expect(passed.stderr).toBe('');
+    expect(passed.status).toBe(0);
+    expect(passed.stdout).toContain(
+      `release-gate: persona finding f04 fixed: 1 of 15 personas stopped before the setup page in ${RUN} (2026-12-28, within the allowed stops; at most 1 allowed)`,
+    );
+    expect(passed.stdout).not.toContain('not accepted by the operator: f04');
+
+    // Still open: the run is shown and the finding still blocks a release.
+    const open = copy();
+    withRun(open, 'open', 5);
+    const shown = gate(open);
+    expect(shown.status).toBe(0);
+    expect(shown.stdout).toContain('f04 open: 5 of 15 personas stopped before the setup page');
+    expect(shown.stdout).toContain('still stops people');
+    expect(shown.stdout).toContain('would block a release: persona finding open and not accepted by the operator: f04');
+
+    // Fixed with more stops than allowed is refused, on a -dev version too.
+    const tooMany = copy();
+    withRun(tooMany, 'fixed', 2);
+    const refused = gate(tooMany);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('fixed, but 2 of 15 personas stopped');
+
+    // A run that is not there, or is about another finding, is refused.
+    const missing = copy();
+    withRun(missing, 'fixed', 0);
+    rmSync(join(missing, RUN));
+    expect(gate(missing).stderr).toContain(`run ${RUN} does not exist`);
+    const other = copy();
+    withRun(other, 'fixed', 0);
+    edit(other, RUN, (text) => JSON.stringify({ ...JSON.parse(text), finding: 'f05' }));
+    expect(gate(other).stderr).toContain('is not a run of f04');
+  });
+
+  it('the register names the persona run f04 was judged on, and the gate reads it (PANT-3698)', () => {
+    const register = parse(readFileSync(join(repoRoot, BLOCKERS), 'utf8'));
+    const f04 = register.findings.find((entry: { id: string }) => entry.id === 'f04');
+    expect(f04.run).toBe('docs/research/persona-sim/newcomer-check/journey.json');
+    const run = gate(repoRoot);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(`release-gate: persona finding f04 ${f04.status}:`);
   });
 
   it('only a version without a pre-release part is a release', () => {
