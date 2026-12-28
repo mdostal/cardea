@@ -21,6 +21,9 @@
 // the address and the code as before. Nothing else opens a browser. There it also runs Cardea in the background, as
 // the user service of `cardea where service install`, so closing the window does not stop it. It only ever adds that
 // service: when this machine already has one, of whatever home, or it does not come up, Cardea runs in the window.
+//
+// PANT-3695: without a terminal (Install Cardea.app) it only opens the page of this home's running service, with
+// --open on a desktop, where no code is printed; it prepares and starts nothing.
 
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -158,7 +161,10 @@ async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowse
 }
 
 export async function runSetupBrowser(opts: { home?: string; open?: boolean }, io: SetupBrowserIo): Promise<void> {
-  if (!io.isTerminal) {
+  // PANT-3695: Install Cardea.app has no terminal. With --open on a desktop no code is ever printed, so the page of a
+  // Cardea that already runs in the background may be opened from there; starting one is still for a terminal.
+  const opensOnly = opts.open === true && io.openPage !== undefined && hasDesktop(io.env);
+  if (!io.isTerminal && !opensOnly) {
     throw new Error(
       'Refusing to print a pairing code: standard output is not a terminal, so the code could end up in a file or a log. ' +
         'Run `cardea setup browser` in an interactive terminal.',
@@ -174,6 +180,12 @@ export async function runSetupBrowser(opts: { home?: string; open?: boolean }, i
     return;
   }
 
+  if (!io.isTerminal) {
+    throw new Error(
+      'Cardea is not running in the background, so there is no page to open and nothing was started. ' +
+        'Run `cardea setup browser` in a terminal.',
+    );
+  }
   if (io.startService === undefined) throw new Error('This program cannot start the service.');
   const prepared = await (io.prepare ?? prepareInstance)(home);
   if (!prepared.ok) throw new Error(prepared.reason);

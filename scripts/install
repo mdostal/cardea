@@ -18,7 +18,9 @@
 # Options: --release <x.y.z> (that signed release instead of the newest), --ref <branch or tag> (the source
 # of a branch, for developers: not a checked release), --release-key <file.pem> (trust this key too, for
 # your own releases), --dir <program folder>, --terminal, --no-setup, --no-path, --no-service (on macOS:
-# no launchd agent), --help. --browser still works and changes nothing.
+# no launchd agent), --window (macOS, used by Install Cardea.app: there is no terminal, so the setup opens in the
+# browser of the Cardea running in the background, also after an update; PANT-3695), --help. --browser still works
+# and changes nothing.
 # Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_RELEASE, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where
 # the `cardea` command goes), CARDEA_INSTALL_RELEASES (where releases are published, default the GitHub
 # releases), CARDEA_INSTALL_SOURCE (a local folder or archive URL, used as it is).
@@ -49,7 +51,7 @@ fail() {
 usage() {
   sed -n '2,/^# Everything runs/p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed '$d; s/^# \{0,1\}//' ||
     true
-  printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal] [--no-setup] [--no-path] [--no-service]\n'
+  printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal | --window] [--no-setup] [--no-path] [--no-service]\n'
 }
 
 node_is_new_enough() {
@@ -403,7 +405,7 @@ main() {
   local ref=${CARDEA_INSTALL_REF:-} release=${CARDEA_INSTALL_RELEASE:-} release_key='' label
   local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
   local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
-  local setup=browser path=1 service=1 os home running
+  local setup=browser path=1 service=1 window=0 os home running
   while [ $# -gt 0 ]; do
     case "$1" in
     --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
@@ -415,6 +417,7 @@ main() {
     --no-setup) setup=0; shift ;;
     --no-path) path=0; shift ;;
     --no-service) service=0; shift ;;
+    --window) window=1; setup=browser; shift ;;
     -h | --help) usage; return 0 ;;
     *) usage >&2; exit 2 ;;
     esac
@@ -439,6 +442,9 @@ main() {
   fi
   os=${CARDEA_INSTALL_UNAME_S:-$(uname -s)}
   [ "$os" = Darwin ] || service=0
+  if [ "$window" = 1 ] && [ "$service" = 0 ]; then
+    fail '--window is for Install Cardea.app on macOS, with the launchd agent; in a terminal, leave it out'
+  fi
   if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
     fail "$bin/cardea exists and was not written by this installer; move it aside and run the command again"
   fi
@@ -470,6 +476,10 @@ main() {
   printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label" "$$" "$RANDOM" >"$work/app/.cardea-install"
   home=$(instance_home)
   running=$(running_service "$home")
+  # Once the window grants the swap, Stop must let us finish replacing the app.
+  if [ "$window" = 1 ] && [ -n "${CARDEA_WINDOW_DECISION:-}" ]; then
+    mkdir "$CARDEA_WINDOW_DECISION" || fail 'install cancelled before replacing Cardea'
+  fi
   rm -rf "$dir/app.old"
   if [ -d "$dir/app" ]; then mv "$dir/app" "$dir/app.old"; fi
   mv "$work/app" "$dir/app"
@@ -494,10 +504,22 @@ main() {
     else
       restart_old_service "$home" "${running%% *}" "$bin" "$os" "$service"
     fi
+    if [ "$window" = 1 ]; then
+      # The Mac app ends on the page of the Cardea that runs, old or new.
+      say 'opening Cardea in your browser'
+      "$bin/cardea" setup browser --open </dev/null ||
+        say "the page did not open; run \"$bin/cardea setup browser\" in Terminal to open it"
+    fi
     return 0
   fi
 
-  if [ "$setup" = browser ] && (: </dev/tty) 2>/dev/null; then
+  if [ "$setup" = browser ] && [ "$window" = 1 ]; then
+    # No terminal: the page can only be opened on a Cardea that already runs in the background.
+    say 'starting Cardea and opening it in your browser'
+    "$bin/cardea" setup prepare >/dev/null || fail 'setup stopped: the Cardea home could not be prepared'
+    start_agent "$home" || fail 'Cardea is installed but did not start in the background'
+    "$bin/cardea" setup browser --open </dev/null || fail "setup stopped; run \"$bin/cardea setup browser\" to go on"
+  elif [ "$setup" = browser ] && (: </dev/tty) 2>/dev/null; then
     say 'starting Cardea and opening it in your browser'
     if [ "$service" = 1 ] && "$bin/cardea" setup prepare >/dev/null; then
       # macOS: runs in the background from the start; setup browser then only opens the page.
