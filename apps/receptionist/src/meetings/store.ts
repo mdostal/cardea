@@ -48,7 +48,8 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
  * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
  * `not_ready` waits because the readiness check found something missing (PANT-3284).
  */
-export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'not_ready';
+export type MeetingReason =
+  PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
@@ -209,11 +210,13 @@ export interface MeetingStore extends MeetingStorePort {
   /**
    * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
    * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
-   * is over (`meetings.keep_days`). `within` runs in the same transaction, before it commits.
+   * is over (`meetings.keep_days`). `within` runs in the same transaction, before it commits. With `why`
+   * `started_here` it is a meeting the operator started on this computer, to be captured (PANT-3740).
    */
   putImported(
     meeting: { title: string; startsAt: string; endsAt: string; platform: MeetingPlatform },
     within?: (tx: Store, id: string) => Promise<void>,
+    why?: 'imported' | 'started_here',
   ): Promise<StoredMeeting>;
 }
 
@@ -472,7 +475,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         return moveIn(tx, id, move.to, move.reason === undefined ? {} : { reason: move.reason });
       }),
 
-    putImported: (meeting, within) =>
+    putImported: (meeting, within, why = 'imported') =>
       db.transaction(async (tx) => {
         const id = newOpaqueId();
         const at = stamp();
@@ -481,10 +484,21 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         await tx.run(
           `insert into meetings (id, origin, event_uid, original_start, state, reason, created_at, sequence,
              starts_at, ends_at, platform, way_in, title, operator_attends, updated_at)
-             values (?, 'operator', ?, ?, 'ended', 'imported', ?, 0, ?, ?, ?, 'none', ?, 1, ?)`,
-          [id, `chat-import:${id}`, startsAt, at, startsAt, endsAt, meeting.platform, meeting.title, at],
+             values (?, 'operator', ?, ?, 'ended', ?, ?, 0, ?, ?, ?, 'none', ?, 1, ?)`,
+          [
+            id,
+            `${why === 'imported' ? 'chat-import' : 'started-here'}:${id}`,
+            startsAt,
+            why,
+            at,
+            startsAt,
+            endsAt,
+            meeting.platform,
+            meeting.title,
+            at,
+          ],
         );
-        await appendState(tx, id, 'ended', 'imported', at);
+        await appendState(tx, id, 'ended', why, at);
         await within?.(tx, id);
         const row = await readRow(tx, id);
         if (row === undefined) throw new Error('the imported meeting was not stored');

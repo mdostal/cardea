@@ -1,0 +1,40 @@
+id: s33-start-meeting
+epic: cardea-s33-installed-app
+title: Start a meeting on this computer with no calendar, and get its notes
+status: done
+ticket: PANT-3740
+complexity: medium
+methodology: tdd
+depends_on: []
+description: >-
+  Local capture (PANT-2762) could only be started on a meeting the calendar already knew, under its details; it wrote
+  nothing down for a receptionist whose voice is Google, because only the OpenAI voice pair or a speech server of
+  one's own was asked to listen; it stopped writing for good when a speech connection ended, which a provider does
+  after some minutes; and on newer PipeWire it read the recorder's AU stream as plain samples, which is noise. The
+  Meetings page now starts with "Start a meeting": how everyone was told, Start, the words as they are heard, Stop,
+  and the notes. Every rule of D97 holds.
+acceptance_criteria:
+- Given a receptionist with no calendar, when the operator says how everyone was told and presses Start, then a meeting is made, room and microphone are captured, and what is said shows on the meeting's page as it is heard.
+- Given no word on how everyone was told, then room audio cannot be started; the operator's own voice notes can.
+- Given a receptionist with a Google key and no voice pair, then the capture is written down with that key.
+- Given a speech connection that ends during a meeting, then it is opened again, the last ten seconds said in between are heard, and words already begun are kept.
+- Given a recorder that writes plain samples or an AU stream, then both are read as the same sound.
+- Given a capture that stops, then the page turns into the meeting's notes; given an objection, words not yet written down are dropped.
+- Given a page reloaded while a meeting runs, then the Meetings page leads back to it.
+test_plan:
+- apps/receptionist/test/meetings/capture/reopen.test.ts and capture.test.ts.
+- apps/operator-ui/test/screens/Meetings.start.test.tsx and Meetings.capture.test.tsx.
+- An invented meeting played into a scratch install, longer than one Google connection.
+- scripts/verify.
+cross_cutting:
+- concern: documentation
+  action: docs/meetings.md and docs/control-surfaces.md say how to start one.
+- concern: generic-core
+  action: No real name, number, address or company.
+risks:
+- severity: medium
+  description: Without headphones the microphone hears the others again, so their words are written twice.
+  mitigation: The form says to wear headphones.
+proof:
+- apps/receptionist/test/meetings/capture/reopen.test.ts
+- apps/operator-ui/test/screens/Meetings.start.test.tsx

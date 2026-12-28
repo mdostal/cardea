@@ -9,11 +9,27 @@ const FIELDS = [
 ] as const;
 
 /** `at` is the meeting's place in the answer: `meetings[3]` in a list, `meeting` on its own. */
-export function MeetingText({ untrusted, at }: { untrusted: Untrusted; at: string }) {
+export function MeetingText({
+  untrusted,
+  at,
+  own = false,
+}: {
+  untrusted: Untrusted;
+  at: string;
+  /** The operator named it themselves: it came from no invitation. */
+  own?: boolean;
+}) {
   return FIELDS.map(([field, label]) => {
     const value = untrustedAt(untrusted, `${at}.${field}`);
-    return value ? (
-      <UntrustedText key={field} inline text={value.text} source="party" truncated={value.truncated} label={label} />
+    return value?.text ? (
+      <UntrustedText
+        key={field}
+        inline
+        text={value.text}
+        source={own ? 'operator' : 'party'}
+        truncated={value.truncated}
+        label={own ? 'Name' : label}
+      />
     ) : null;
   });
 }
