@@ -91,6 +91,8 @@ export interface CliRuntime {
   openTryVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
+  /** The operating system the command runs on; absent means this process's own (tests set it). */
+  platform?: NodeJS.Platform;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
   ask?(question: string): Promise<string>;
   /** Asks for one protected value at the terminal, masked; undefined when nothing was typed. */

@@ -42,6 +42,7 @@ import { registerCommands as registerScreen } from './commands/screen.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerShare } from './commands/share.js';
 import { registerCommands as registerStart } from './commands/start.js';
+import { registerCommands as registerStop } from './commands/stop.js';
 import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerStorage } from './commands/storage.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
@@ -86,6 +87,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerShare(program);
   registerDispatch(program);
   registerStart(program);
+  registerStop(program);
   registerMcp(program);
   registerMemoryServer(program);
   registerStatus(program);
