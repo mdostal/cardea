@@ -499,3 +499,7 @@ tickets:
     kind: fix
     status: done
     why: "An owner check that cannot run refuses instead of passing. Without process.getuid (Windows) an existing home is not adopted and the message says its owner could not be checked (apps/receptionist/src/core/init.ts), an existing header file does not count as Cardea's own (apps/receptionist/src/home/token.ts), and the browser on this computer is not trusted and gets the code screen (apps/receptionist/src/control/ui/this-computer.ts). Linux and macOS behave as before. Proved by apps/receptionist/test/core/init-failure.test.ts, apps/receptionist/test/cli/token.test.ts and apps/receptionist/test/control/ui/this-computer.test.ts."
+  PANT-3724:
+    kind: feature
+    status: done
+    why: "Cardea stops cleanly on Windows. One helper (apps/receptionist/src/process/tree.ts) stops a child and every process it started for the four supervisors (voice runtime, meeting display, SIP bridge, tunnel): taskkill /T, then /F, on Windows, the process group elsewhere as before. Windows has no SIGTERM, so `cardea stop` leaves a request in the home that the service watches for on Windows only (apps/receptionist/src/home/stop-request.ts); on Linux and macOS it refuses and says how Cardea stops there. Proved by apps/receptionist/test/process/tree.test.ts and apps/receptionist/test/home/stop-request.test.ts; the real Windows runs are not_run in docs/live-checks.yaml."
