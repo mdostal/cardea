@@ -189,7 +189,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'approvals.human_review': {
     label: 'Human Review',
-    about: 'Shows you what it would send in your name, word for word, and sends it only once you approve that exact text.',
+    about:
+      'Shows you what it would send in your name, word for word, and sends it only once you approve that exact text.',
   },
   'contacts_sink.none': {
     label: 'Keep contacts in Cardea only',

@@ -3,7 +3,7 @@
 // Conversation lines from outside parties come back only under `untrusted`.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { HELD_REPLY_STATES, type StoredHeldReply } from '../../replies/store.js';
+import { HELD_REPLY_STATES, REVIEW_OUTCOMES, REVIEW_STATES, type StoredHeldReply } from '../../replies/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext, RepliesServices } from '../types.js';
 import { maySeeSensitive } from '../types.js';
@@ -33,6 +33,12 @@ const replyFields = {
   sent_at: z.string().nullable(),
   dropped_at: z.string().nullable(),
   drop_reason: z.string().nullable(),
+  // PANT-3807: its approval in Human Review and what happened when it was sent.
+  review_state: z.enum(REVIEW_STATES).nullable(),
+  review_request_id: z.string().nullable(),
+  review_outcome: z.enum(REVIEW_OUTCOMES).nullable(),
+  review_note: z.string().nullable(),
+  review_at: z.string().nullable(),
 };
 
 export const toRow = (r: StoredHeldReply) => ({
@@ -51,6 +57,11 @@ export const toRow = (r: StoredHeldReply) => ({
   sent_at: r.sentAt,
   dropped_at: r.droppedAt,
   drop_reason: r.dropReason,
+  review_state: r.reviewState,
+  review_request_id: r.reviewRequestId,
+  review_outcome: r.reviewOutcome,
+  review_note: r.reviewNote,
+  review_at: r.reviewAt,
 });
 
 const conversationLineSchema = z.strictObject({

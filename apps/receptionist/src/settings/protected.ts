@@ -197,6 +197,24 @@ export const isRepliesHoldOff = (key: string, value: string): boolean => {
   return v === 'off' || v === 'false';
 };
 
+/** The kinds of message that can wait for an approval in Human Review (PANT-3807). */
+export const HUMAN_REVIEW_KINDS = ['reply', 'new_message'] as const;
+export type HumanReviewKind = (typeof HUMAN_REVIEW_KINDS)[number];
+
+/** True for a `human_review.<kind>` key. */
+export const isHumanReviewKey = (key: string): boolean =>
+  (HUMAN_REVIEW_KINDS as readonly string[]).some((kind) => key === `human_review.${kind}`);
+
+/**
+ * Turning `human_review.<kind>` off lets that kind go out without an approval in Human Review, so it needs a
+ * person in the terminal (D41), like turning `replies.hold` off.
+ */
+export const isHumanReviewOff = (key: string, value: string): boolean => {
+  if (!isHumanReviewKey(key)) return false;
+  const v = value.trim().toLowerCase();
+  return v === 'off' || v === 'false';
+};
+
 /**
  * Turning cover for me on (s19) lets the receptionist speak for the operator in a meeting they are late
  * to, so it needs a person in the terminal (D41). Going back to notes never does.

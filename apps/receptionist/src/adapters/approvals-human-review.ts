@@ -6,8 +6,8 @@ import { z } from 'zod';
 import {
   type ApprovalAsk,
   ApprovalError,
-  type ApprovalsClient,
   type ApprovalStatus,
+  type ApprovalsClient,
   type ApprovedContent,
 } from '../contracts/approvals.js';
 
@@ -77,7 +77,10 @@ export function humanReviewClient(
     if (!response.ok) {
       const parsed = errorShape.safeParse(data);
       // Only the code is kept: the service's message may quote the text that was filed.
-      throw new ApprovalError(parsed.success ? parsed.data.error.code : `http-${response.status}`, 'Human Review refused.');
+      throw new ApprovalError(
+        parsed.success ? parsed.data.error.code : `http-${response.status}`,
+        'Human Review refused.',
+      );
     }
     return data;
   }

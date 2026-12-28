@@ -2,6 +2,7 @@
 // builds the registry from (R0.14, B4.14). An adapter is added by importing it here and naming it in
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { humanReview } from './approvals-human-review.js';
 import { bookingCalcomDescriptor } from './booking/calcom/descriptor.js';
 import { bookingCalendlyDescriptor } from './booking/calendly/descriptor.js';
 import { bookingGoogleDescriptor } from './booking/google/descriptor.js';
@@ -59,7 +60,6 @@ import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
-import { humanReview } from './approvals-human-review.js';
 import { plivoAgentDescriptor } from './phone-agent/plivo/descriptor.js';
 import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
