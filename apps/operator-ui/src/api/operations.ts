@@ -15,6 +15,8 @@ export interface UntrustedText {
 
 /** The kinds of line a greeting is made of (PANT-3657). */
 export type GreetingKind = 'hello' | 'extra' | 'asks_who' | 'offers_help';
+/** Where a greeting is said (PANT-3754); a line stored before there was a choice is a phone one. */
+export type GreetingUse = 'phone' | 'meeting' | 'both';
 
 /** How an assistant's face is drawn (PANT-3429). */
 export type FaceChoice = 'picture' | '2d' | '3d';
@@ -1689,7 +1691,7 @@ export interface Operations {
     input: { assistant: string };
     output: {
       assistant: string;
-      lines: { kind: GreetingKind; text?: string; on: boolean; problem: string | null }[];
+      lines: { kind: GreetingKind; text?: string; on: boolean; use: GreetingUse; problem: string | null }[];
       off: GreetingKind[];
     };
   };
@@ -1703,7 +1705,11 @@ export interface Operations {
     };
   };
   'assistants.greetings.set': {
-    input: { assistant: string; lines: { kind: GreetingKind; text: string; on: boolean }[]; off: GreetingKind[] };
+    input: {
+      assistant: string;
+      lines: { kind: GreetingKind; text: string; on: boolean; use: GreetingUse }[];
+      off: GreetingKind[];
+    };
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };

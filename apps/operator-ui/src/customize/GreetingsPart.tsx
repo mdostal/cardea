@@ -1,11 +1,12 @@
 // Greetings (PANT-3657): the lines an assistant varies between when it answers. Each line and each kind has a switch;
 // ideas in its own manner come from the model and are kept only when somebody adds them and saves. The whole list is one
-// approval of its own, so saving anything else on the page never touches it.
+// approval of its own, so saving anything else on the page never touches it. Each line says where it is said: on the
+// phone, in meetings or both (PANT-3754); one written for the phone is never said in a meeting.
 //
 // The lines and the ideas are other people's text: drawn as text only.
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
-import { type GreetingKind, untrustedAt } from '../api/operations';
+import { type GreetingKind, type GreetingUse, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -20,6 +21,7 @@ interface Line {
   kind: GreetingKind;
   text: string;
   on: boolean;
+  use: GreetingUse;
 }
 interface List {
   lines: Line[];
@@ -44,6 +46,12 @@ const KINDS: readonly { kind: GreetingKind; title: string; about: string; own: s
   },
 ];
 
+const USES: readonly { use: GreetingUse; title: string }[] = [
+  { use: 'phone', title: 'On the phone' },
+  { use: 'meeting', title: 'In meetings' },
+  { use: 'both', title: 'Both' },
+];
+
 const same = (a: List, b: List) => JSON.stringify(a) === JSON.stringify(b);
 const inOrder = (off: readonly GreetingKind[]) => KINDS.map(({ kind }) => kind).filter((kind) => off.includes(kind));
 
@@ -55,9 +63,10 @@ export function typedLine(kind: GreetingKind, text: string, name: string): strin
   return at < 0 ? line : `${line.slice(0, at)}{name}${line.slice(at + name.length)}`;
 }
 
-/** One whole greeting from the first lines that are on, for the example; '' when no hello is on. */
+/** One whole phone greeting from the first lines that are on, for the example; '' when no hello is on. */
 export function exampleOf({ lines, off }: List, inside: boolean): string {
-  const first = (kind: GreetingKind) => lines.find((one) => one.kind === kind && one.on && !off.includes(kind))?.text;
+  const first = (kind: GreetingKind) =>
+    lines.find((one) => one.kind === kind && one.on && one.use !== 'meeting' && !off.includes(kind))?.text;
   const hello = first('hello');
   if (hello === undefined) return '';
   return [hello, first('extra'), first(inside ? 'offers_help' : 'asks_who')].filter(Boolean).join(' ');
@@ -102,10 +111,11 @@ export function GreetingsPart({
       ]);
       if (shown.kind !== 'done') return;
       const now: List = {
-        lines: shown.data.lines.map(({ kind, on }, i) => ({
+        lines: shown.data.lines.map(({ kind, on, use }, i) => ({
           kind,
           text: untrustedAt(shown.untrusted, `lines[${i}].text`)?.text ?? '',
           on,
+          use: use ?? 'phone',
         })),
         off: inOrder(shown.data.off),
       };
@@ -132,7 +142,7 @@ export function GreetingsPart({
     change((now) =>
       now.lines.some((one) => one.kind === kind && one.text.toLowerCase() === text.toLowerCase())
         ? now
-        : { ...now, lines: [...now.lines, { kind, text, on: true }] },
+        : { ...now, lines: [...now.lines, { kind, text, on: true, use: 'phone' }] },
     );
 
   const suggest = async () => {
@@ -195,7 +205,8 @@ export function GreetingsPart({
           <h2 id="greetings-title">Greetings</h2>
           <p className="muted">
             It mixes these, so somebody who calls twice does not hear the same greeting twice. With none, it says its
-            first words.
+            first words. Each line says where it is said: a meeting hears only lines for meetings, and with none it says
+            the meeting's opening line. Nothing changes until you press Save the greetings.
           </p>
         </header>
         {stored === undefined ? (
@@ -262,6 +273,14 @@ export function GreetingsPart({
                     ),
                   }))
                 }
+                onUse={(text, use) =>
+                  change((now) => ({
+                    ...now,
+                    lines: now.lines.map((line) =>
+                      line.kind === one.kind && line.text === text ? { ...line, use } : line,
+                    ),
+                  }))
+                }
                 onRemove={(text) =>
                   change((now) => ({
                     ...now,
@@ -282,6 +301,7 @@ export function GreetingsPart({
           <ApproveHere id={approval} label="greetings" onApproved={done} onRefused={() => setApproval(null)} />
         ) : dirty ? (
           <div className="row">
+            <span className="small muted">Not saved yet: nothing changes until you save.</span>
             <Button disabled={busy} onClick={() => void save()}>
               {busy ? 'Saving...' : 'Save the greetings'}
             </Button>
@@ -290,7 +310,7 @@ export function GreetingsPart({
             </Button>
           </div>
         ) : saved ? (
-          <StatusLine tone="ok">Saved. The next caller hears one of these.</StatusLine>
+          <StatusLine tone="ok">Saved. The next call or meeting hears one of these.</StatusLine>
         ) : null}
       </section>
     </Fold>
@@ -312,6 +332,7 @@ function Kind({
   listen,
   onKind,
   onLine,
+  onUse,
   onRemove,
   onAdd,
 }: (typeof KINDS)[number] & {
@@ -325,6 +346,7 @@ function Kind({
   listen(key: string, text: string): ReactNode;
   onKind(on: boolean): void;
   onLine(text: string, on: boolean): void;
+  onUse(text: string, use: GreetingUse): void;
   onRemove(text: string): void;
   onAdd(text: string): void;
 }) {
@@ -346,12 +368,24 @@ function Kind({
         </label>
       ) : null}
       <ul className="greeting-lines" data-off={on ? undefined : 'yes'}>
-        {lines.map(({ text, on: used }) => (
+        {lines.map(({ text, on: used, use }) => (
           <li className="first-words-row" key={text}>
             <label className="choice">
               <input type="checkbox" checked={used} onChange={(event) => onLine(text, event.target.checked)} />
               <span>{words(text)}</span>
             </label>
+            <select
+              className="field greeting-use"
+              aria-label={`Where it is said: ${words(text)}`}
+              value={use}
+              onChange={(event) => onUse(text, event.target.value as GreetingUse)}
+            >
+              {USES.map((one) => (
+                <option key={one.use} value={one.use}>
+                  {one.title}
+                </option>
+              ))}
+            </select>
             {listen(`greeting:${kind}:${text}`, words(text))}
             <Button variant="quiet" aria-label={`Remove: ${words(text)}`} onClick={() => onRemove(text)}>
               Remove
