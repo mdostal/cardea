@@ -484,3 +484,7 @@ tickets:
     kind: fix
     status: done
     why: "An assistant with a voice picked by name keeps the way of speaking of the character it wears, when the same provider speaks; the call to the operator gets all of the character (its own lines, its catchphrases, a reminder beside each turn) and answers in at most 45 words; a voice that made no sound after 1.5 s is asked a second time; each phone reply logs how long its answer and its first sound took, without words. Proved by apps/receptionist/test/assistants/presence.test.ts, apps/receptionist/test/operator-call/service.test.ts, apps/receptionist/test/adapters/phone-plivo/voice.test.ts and apps/receptionist/test/e2e/call-latency.test.ts."
+  PANT-3708:
+    kind: fix
+    status: done
+    why: "The choice between a still picture, 2D and 3D is on the assistant's own card on the Faces page, with the picture of the face, so a library face that only an assistant wears can be switched too; before, the choice was only on a page such a face does not have. The Talk page and the live view show the face of the assistant that answers for the receptionist, not only the one of its own (character.gallery answering), so a paired assistant is seen there in 2D and 3D. Proved by apps/receptionist/test/character/library-alias.test.ts and apps/operator-ui/test/screens/characters.test.tsx."

@@ -61,7 +61,15 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(character, characterGalleryOperation, {
     name: 'gallery',
     arguments: [{ ...characterArg, optional: true }],
-    options: [slugOption, image],
+    options: [
+      slugOption,
+      {
+        flags: '--answering',
+        field: 'answering',
+        description: 'with --slug: the character of the assistant that answers for it',
+      },
+      image,
+    ],
   });
   registerOperationCommand(character, characterPlaceOperation, {
     name: 'place',
