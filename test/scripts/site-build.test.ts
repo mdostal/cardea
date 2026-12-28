@@ -8,12 +8,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { UI_HEADERS } from '../../apps/receptionist/src/control/ui/static.js';
 import { checkInternalWords, checkSitePageClaims, INTERNAL_WORDS } from '../../scripts/docs-check.mjs';
 import { type Ledger, type LiveCheck, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from '../../scripts/live-checks.mjs';
 import {
   buildSite,
   checkSiteClaims,
   costRows,
+  DEMO_CSP,
   externalLoads,
   PAGE_CSP,
   pageItems,
@@ -234,5 +236,15 @@ describe('docs-check on the website', () => {
     );
     expect(checkSitePageClaims(root).join('\n')).toMatch(/website: site\/index.html: item 1:/);
     expect(checkInternalWords(root).join('\n')).toMatch(/site\/index.html:1: "Pantheon"/);
+  });
+});
+
+describe('the demo policy on the website', () => {
+  it('is the policy cardea demo sends, without frame-ancestors, which a meta tag cannot carry', () => {
+    const sent = (UI_HEADERS['content-security-policy'] ?? '')
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part !== '' && !part.startsWith('frame-ancestors'));
+    expect(DEMO_CSP.split(';').map((part) => part.trim())).toEqual(sent);
   });
 });
