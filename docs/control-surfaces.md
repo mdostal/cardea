@@ -440,10 +440,10 @@ One morning brief a day for the whole install ([daily-brief.md](daily-brief.md))
 
 ## Calls to the operator
 
-Cardea rings the operator's own confirmed phone and tells an update ([phone.md](phone.md#cardea-calls-you-pant-3665-proposed-d141)). The three operations are on the CLI, the operator API and MCP, install-wide only, and none takes a phone number or a code.
+Cardea rings the operator's own confirmed phone and talks an update over with them ([phone.md](phone.md#cardea-calls-you-pant-3665-d141)). The three operations are on the CLI, the operator API and MCP, install-wide only, and none takes a phone number.
 
 - `operator.update.set` (`cardea operator-call update <file.yaml|->`; `write`) leaves the update the next call tells. It calls nobody.
-- `operator.call.start` (`cardea operator-call start`; `write`) rings the confirmed phone. It has no input and is refused in fixed words without a confirmed phone or an update, outside 09:00 to 20:00, after two such calls in a day, while a call runs, or when the operator switched it off. It is not approval-required: a person confirmed that phone for this, and can switch it off.
+- `operator.call.start` (`cardea operator-call start`; `write`) rings the confirmed phone. It has no input and is refused in fixed words without a confirmed phone, outside 09:00 to 20:00, after two such calls in a day, while a call runs, or when the operator switched it off. It is not approval-required: a person confirmed that phone for this, and can switch it off.
 - `operator.call.show` (`cardea operator-call show`; `read`) gives the last five calls, `refused_now`, and the newest call's words. Questions, remarks and words come in `untrusted` and are never an approval.
 
 ## Improve for others

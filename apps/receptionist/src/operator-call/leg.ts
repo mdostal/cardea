@@ -6,15 +6,14 @@ import type { ConversationHost } from '../contracts/index.js';
 
 /** One post of the phone company about the call, already signed and read. */
 export interface OperatorCallEvent {
-  kind: 'answer' | 'code' | 'machine' | 'end';
+  kind: 'answer' | 'machine' | 'end';
   from: string;
   to: string;
   request: string;
   leg: string;
-  digits: string;
 }
 
-/** What holds the talk once the code was right. */
+/** What holds the talk. */
 export interface OperatorLeg {
   contact: ContactRef;
   greeting: string;
@@ -26,8 +25,7 @@ export interface OperatorLeg {
   ended(): void;
 }
 
-export type OperatorCallStep =
-  { do: 'ask'; line: string } | { do: 'say'; line: string } | { do: 'talk'; leg: OperatorLeg } | { do: 'hangup' };
+export type OperatorCallStep = { do: 'talk'; leg: OperatorLeg } | { do: 'hangup' };
 
 /** The phone channel's side of the calls to the operator. */
 export interface OperatorCallPort {

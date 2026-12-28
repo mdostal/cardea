@@ -1,41 +1,36 @@
-// The calls Cardea places to the operator (PANT-3665, D141), held by the running service. One call at a time, a few a
-// day, and only to the operator's own number: nothing here takes one. Until the right code is keyed the phone company
-// is told one fixed line and nothing else.
+// The calls Cardea places to the operator (PANT-3665, PANT-3705, D141), held by the running service. One call at a
+// time, a few a day, and only to the operator's own number: nothing here takes one. Whoever picks up that phone is
+// the operator: the assistant talks at once, in its own voice, and asks for no code. A call that must prove who is on
+// it is another kind of call, not this one.
 //
 // A call is written down before it is placed, so a crash never rings twice. What the phone company posts is checked
 // against the one open call: its numbers, its request and the first leg that answered. A post that does not fit
 // changes nothing, and one that comes twice gives the same answer.
 
-import type { SecretBackend } from '@cardea/conversation';
 import { dayBounds, localDay, localTime } from '../brief/clock.js';
 import type { HomePath } from '../home/resolve.js';
 import { type OutgoingLine, RING_SECONDS, ringOperator } from './dial.js';
 import type { OperatorCallEvent, OperatorCallPort, OperatorCallStep, OperatorLeg } from './leg.js';
-import { codeMatches, confirmNumber } from './number.js';
+import { confirmNumber, forgetNumber } from './number.js';
 import {
   type AskedBy,
   type CallPurpose,
   type CallState,
   changeCall,
-  changeOperatorPhone,
   countCalls,
-  type FollowUp,
   type OperatorPhone,
   type OperatorUpdate,
   placeCall,
   readOperatorPhone,
   readUpdate,
   type SaidLine,
+  type SaidSoFar,
 } from './store.js';
 
 export const AGENT_CALLS_A_DAY = 2;
 export const CALLS_A_DAY = 10;
 export const AGENTS_FROM = '09:00';
 export const AGENTS_UNTIL = '20:00';
-/** How often the fixed line is said, and how many codes are taken. */
-export const TRIES = 3;
-/** The fixed line and its wait, three times, fit in this. */
-const CODE_MS = 60_000;
 const RING_MS = (RING_SECONDS + 45) * 1000;
 const TALK_MS = 23 * 60_000;
 
@@ -49,27 +44,14 @@ const refuse = (line: string): never => {
 
 export const REFUSED = Object.freeze({
   noNumber: 'No phone of the operator is confirmed. A signed-in person confirms it on the page, under Phone line.',
-  noPending: 'Type your number and a code first.',
-  noUpdate: 'There is no update to tell yet. An agent leaves one first (operator.update.set).',
+  noPending: 'Type your number first.',
   running: 'A call to the operator is running already.',
-  locked:
-    'Two calls in a row ended on wrong codes. A signed-in person allows calls again on the page, under Phone line.',
   agentsOff: 'The operator does not let agents ask for a call.',
   hours: `Agents may ask for a call between ${AGENTS_FROM} and ${AGENTS_UNTIL} only.`,
   agentDay: `Agents already asked for ${AGENT_CALLS_A_DAY} calls today.`,
   day: `${CALLS_A_DAY} calls were already placed today.`,
   dial: 'The phone company did not take the call. It is not tried again by itself.',
 });
-
-/**
- * The one line said before the code: no person, company or subject. It goes only to the operator's own phone, on a
- * call they asked for, so it does not bring up what the assistant is (D136, PANT-3692); asked sincerely, the talk
- * still says it is not a person. Calls to anybody else (dispatch) keep their own disclosure.
- */
-export const codeLine = (assistant: string | undefined): string =>
-  `Hello, this is ${assistant === undefined ? 'the call you asked for' : `${assistant}, with the call you asked for`}. Please key in your code.`;
-export const CONFIRMED_LINE = 'Thank you. This phone is confirmed. Goodbye.';
-export const WRONG_LINE = 'That is not the code. Goodbye.';
 
 /** The chosen role, opened for one talk; closed when the call is over. */
 export interface OpenedTalk extends Omit<OperatorLeg, 'ended'> {
@@ -78,18 +60,15 @@ export interface OpenedTalk extends Omit<OperatorLeg, 'ended'> {
 
 export interface OperatorCallDeps {
   home: HomePath;
-  secrets: SecretBackend;
   clock: { now(): number };
   /** The role that holds the call and the line it goes out on, or what is missing for one. */
-  plan(
-    phone: OperatorPhone,
-  ): Promise<{ role: string; line: OutgoingLine; assistant?: string; zone: string } | { missing: string }>;
+  plan(phone: OperatorPhone): Promise<{ role: string; line: OutgoingLine; zone: string } | { missing: string }>;
   open(
     role: string,
     talk: {
-      update: OperatorUpdate;
-      setAt: string;
-      save(lines: readonly SaidLine[], followUps: readonly FollowUp[]): void;
+      /** What an agent left for the call; absent, the assistant only takes along what the operator says. */
+      update?: { body: OperatorUpdate; setAt: string };
+      save(said: SaidSoFar): void;
     },
   ): Promise<OpenedTalk>;
   warn(error: unknown, message: string): void;
@@ -101,18 +80,15 @@ interface Attempt {
   role: string;
   from: string;
   to: string;
-  assistant: string | undefined;
   zone: string;
   request?: string;
   leg?: string;
-  phase: 'ringing' | 'code' | 'talking';
-  said: number;
-  wrong: number;
+  phase: 'ringing' | 'talking';
+  machine: boolean;
+  /** Opened before the phone rings, so that a talk that cannot be held rings nobody and nobody waits in silence. */
   timer?: ReturnType<typeof setTimeout>;
-  talk?: Promise<OperatorLeg>;
+  talk?: OperatorLeg;
   close?: () => Promise<void>;
-  /** The line a confirmed call ended on, for a post that comes twice. */
-  answer?: OperatorCallStep;
 }
 
 export interface OperatorCalls extends OperatorCallPort {
@@ -131,8 +107,6 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
   /** Held from the first check to the call being written down: two asks at once ring once. */
   let starting = false;
   let closed = false;
-  /** The last call, so that a late second post of its last key gets the same answer. */
-  let last: Attempt | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   const closing = new Set<Promise<void>>();
   /** What is written down of the calls, in order. */
@@ -150,7 +124,6 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
     if (open !== attempt) return;
     clearTimeout(attempt.timer);
     open = undefined;
-    last = attempt;
     const ended_at = clock.now();
     write(() => changeCall(home, attempt.id, { state, ended_at }));
     if (attempt.close) {
@@ -164,11 +137,9 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
     if (closed) return refuse(REFUSED.dial);
     if (open !== undefined || starting) return refuse(REFUSED.running);
     const phone = await readOperatorPhone(home);
-    if (phone.locked) return refuse(REFUSED.locked);
     const to = purpose === 'confirm' ? phone.pending : phone.number;
     if (to === null && purpose === 'status') return refuse(REFUSED.noNumber);
     if (by === 'agent' && !phone.agents) return refuse(REFUSED.agentsOff);
-    if (purpose === 'status' && (await readUpdate(home)) === undefined) return refuse(REFUSED.noUpdate);
     const plan = await deps.plan(phone);
     if ('missing' in plan) return refuse(plan.missing);
     if (to === null) return refuse(REFUSED.noPending);
@@ -182,111 +153,63 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
     return { ...plan, to };
   }
 
-  /** The talk of a call whose code was right, opened once. */
-  async function talkOf(attempt: Attempt): Promise<OperatorLeg> {
+  /** What was said is written down after every turn. The first words of the operator confirm a number just typed. */
+  function kept(attempt: Attempt, { lines, followUps, wrongPerson }: SaidSoFar): void {
+    write(() => changeCall(home, attempt.id, { lines: [...lines], follow_ups: [...followUps] }));
+    if (wrongPerson) write(() => forgetNumber(home, attempt.to));
+    else if (attempt.purpose === 'confirm' && !attempt.machine && lines.some((line) => line.who === 'operator')) {
+      write(() => confirmNumber(home, attempt.to, clock.now()));
+    }
+  }
+
+  async function openTalk(attempt: Attempt): Promise<void> {
     const stored = await readUpdate(home);
-    if (stored === undefined) throw new Error('The update is gone');
-    const opened = await deps.open(attempt.role, {
-      update: stored.update,
-      setAt: localTime(stored.set_at, attempt.zone),
-      save: (lines, follow_ups) =>
-        write(() => changeCall(home, attempt.id, { lines: [...lines], follow_ups: [...follow_ups] })),
+    const { close, ...leg } = await deps.open(attempt.role, {
+      ...(stored === undefined
+        ? {}
+        : { update: { body: stored.update, setAt: localTime(stored.set_at, attempt.zone) } }),
+      save: (said) => kept(attempt, said),
     });
-    const { close, ...leg } = opened;
     attempt.close = close;
-    if (open !== attempt) {
-      await close();
-      throw new Error('The call ended');
-    }
-    attempt.phase = 'talking';
-    until(attempt, TALK_MS, 'done');
-    const lines: SaidLine[] = [{ who: 'assistant', text: leg.greeting }];
-    write(() => changeCall(home, attempt.id, { state: 'talking', lines }));
-    return { ...leg, ended: () => over(attempt, 'done') };
-  }
-
-  async function right(attempt: Attempt): Promise<OperatorCallStep> {
-    await changeOperatorPhone(home, { bad_calls: 0 });
-    if (attempt.purpose === 'confirm') {
-      await confirmNumber(home, deps.secrets, clock.now());
-      attempt.answer = { do: 'say', line: CONFIRMED_LINE };
-      over(attempt, 'done');
-      return attempt.answer;
-    }
-    attempt.talk = talkOf(attempt);
-    try {
-      return { do: 'talk', leg: await attempt.talk };
-    } catch (error) {
-      deps.warn(error, 'the talk with the operator could not start');
-      over(attempt, 'failed');
-      return { do: 'hangup' };
-    }
-  }
-
-  async function wrong(attempt: Attempt): Promise<OperatorCallStep> {
-    attempt.wrong += 1;
-    if (attempt.wrong < TRIES) return ask(attempt, false);
-    const { bad_calls } = await readOperatorPhone(home);
-    await changeOperatorPhone(home, { bad_calls: bad_calls + 1, locked: bad_calls + 1 >= 2 });
-    over(attempt, 'wrong_code');
-    return { do: 'say', line: WRONG_LINE };
-  }
-
-  function ask(attempt: Attempt, counts = true): OperatorCallStep {
-    if (counts) attempt.said += 1;
-    if (attempt.said > TRIES) {
-      over(attempt, 'no_code');
-      return { do: 'hangup' };
-    }
-    return { do: 'ask', line: codeLine(attempt.assistant) };
+    if (open !== attempt) return close();
+    attempt.talk = { ...leg, ended: () => over(attempt, 'done') };
   }
 
   async function handle(event: OperatorCallEvent): Promise<OperatorCallStep> {
     const attempt = open;
-    const fits = (one: Attempt) =>
-      one.from === event.from &&
-      one.to === event.to &&
-      (one.request === undefined || event.request === '' || one.request === event.request) &&
-      (one.leg === undefined || event.leg === '' || one.leg === event.leg);
-    if (attempt === undefined) {
-      const again = last?.answer;
-      if (event.kind === 'code' && again && last?.leg === event.leg && last && fits(last)) return again;
+    if (
+      attempt?.talk === undefined ||
+      attempt.from !== event.from ||
+      attempt.to !== event.to ||
+      (attempt.request !== undefined && event.request !== '' && attempt.request !== event.request) ||
+      (attempt.leg !== undefined && event.leg !== '' && attempt.leg !== event.leg)
+    ) {
       return { do: 'hangup' };
     }
-    if (!fits(attempt)) return { do: 'hangup' };
     if (event.kind === 'machine') {
-      // Only written down: it can be wrong about a call screener, and the code protects what matters.
+      // Only written down: it can be wrong about a call screener, and the operator may pick up after one.
+      attempt.machine = true;
       write(() => changeCall(home, attempt.id, { machine: true }));
       return { do: 'hangup' };
     }
     if (event.kind === 'end') {
-      over(attempt, attempt.phase === 'ringing' ? 'not_answered' : attempt.phase === 'code' ? 'no_code' : 'done');
+      over(attempt, attempt.phase === 'ringing' ? 'not_answered' : 'done');
       return { do: 'hangup' };
     }
     if (event.leg === '') return { do: 'hangup' };
     if (attempt.phase === 'ringing') {
-      if (event.kind !== 'answer') return { do: 'hangup' };
       attempt.leg = event.leg;
-      attempt.phase = 'code';
-      until(attempt, CODE_MS, 'no_code');
+      attempt.phase = 'talking';
+      until(attempt, TALK_MS, 'done');
+      const lines: SaidLine[] = [{ who: 'assistant', text: attempt.talk.greeting }];
       const answered_at = clock.now();
-      write(() => changeCall(home, attempt.id, { state: 'code', answered_at }));
-      return ask(attempt);
+      write(() => changeCall(home, attempt.id, { state: 'talking', answered_at, lines }));
     }
-    if (event.kind === 'answer') {
-      return attempt.phase === 'code' ? { do: 'ask', line: codeLine(attempt.assistant) } : { do: 'hangup' };
-    }
-    if (attempt.phase === 'talking') {
-      return attempt.talk ? { do: 'talk', leg: await attempt.talk } : { do: 'hangup' };
-    }
-    if (event.digits === '') return ask(attempt);
-    const good = await codeMatches(deps.secrets, attempt.purpose === 'confirm', event.digits);
-    if (open !== attempt) return { do: 'hangup' };
-    return good ? right(attempt) : wrong(attempt);
+    return { do: 'talk', leg: attempt.talk };
   }
 
   return {
-    // One post at a time: a key sent twice is one try or one talk.
+    // One post at a time: an answer sent twice is one talk.
     event(event) {
       const step = queue.then(() => handle(event));
       queue = step.catch(() => undefined);
@@ -304,11 +227,9 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
           role: plan.role,
           from: plan.line.number,
           to: plan.to,
-          assistant: plan.assistant,
           zone: plan.zone,
           phase: 'ringing',
-          said: 0,
-          wrong: 0,
+          machine: false,
         };
         open = attempt;
       } finally {
@@ -316,8 +237,11 @@ export function createOperatorCalls(deps: OperatorCallDeps): OperatorCalls {
       }
       until(attempt, RING_MS, 'not_answered');
       try {
+        await openTalk(attempt);
+        if (open !== attempt) return refuse(REFUSED.dial);
         attempt.request = await ringOperator(home, plan.line, purpose);
       } catch (error) {
+        if (error instanceof OperatorCallRefusal) throw error;
         deps.warn(error, 'the call to the operator was not placed');
         over(attempt, 'failed');
         return refuse(REFUSED.dial);

@@ -1,6 +1,5 @@
-// "Your own phone" (PANT-3665, D141): the signed-in person gives the one number Cardea may ring by itself and a
-// four-digit code, and confirms both on a call. After that this card calls them now, says who calls, and shows how
-// the last call went. What was said on a call is outside text and is rendered as text.
+// "Your own phone" (PANT-3665, D141): the signed-in person gives the one number Cardea may ring by itself, and
+// answering a call to it confirms it. This card calls them now, says who calls, and shows how the last call went. What was said on a call is outside text and is rendered as text.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { OperatorPhone, OperatorPhoneAsk } from '../api/person';
 import { useNameOf } from '../app/receptionists';
@@ -10,13 +9,11 @@ import { StatusLine } from '../components/StatusLine';
 import { useStep } from './step';
 
 export const OWN_PHONE_TITLE = 'Your own phone';
-export const CONFIRM_CALL = 'Call me to confirm';
 export const CALL_NOW = 'Call me now';
 const LOOK_AGAIN_MS = 3_000;
 
 const STATE: Record<string, string> = {
   ringing: 'Your phone is ringing now.',
-  code: 'You answered. Key in your code.',
   talking: 'You are talking now.',
   not_answered: 'You did not answer.',
   no_code: 'Somebody answered, but no code was keyed.',
@@ -24,14 +21,13 @@ const STATE: Record<string, string> = {
   failed: 'The call did not work. It is not tried again by itself.',
   lost: 'Cardea stopped during the call. It is not placed again by itself.',
 };
-const RUNNING = ['ringing', 'code', 'talking'];
+const RUNNING = ['ringing', 'talking'];
 
 function LastCall({ last }: { last: NonNullable<OperatorPhone['last']> }) {
-  const confirmed = last.purpose === 'confirm' ? 'Your phone is confirmed.' : 'The last call went through.';
   return (
     <div data-last-call={last.state}>
       <StatusLine tone={last.state === 'done' ? 'ok' : RUNNING.includes(last.state) ? 'info' : 'warn'}>
-        {STATE[last.state] ?? confirmed}
+        {STATE[last.state] ?? 'The last call went through.'}
       </StatusLine>
       {last.follow_ups.length > 0 ? (
         <>
@@ -83,10 +79,8 @@ export function YourOwnPhone() {
     event.preventDefault();
     const form = event.currentTarget;
     const typed = new FormData(form);
-    const code = String(typed.get('code'));
-    (form.elements.namedItem('code') as HTMLInputElement).value = '';
     void run(async () => {
-      setPhone(await person.operatorPhone({ number: String(typed.get('number')).replace(/[\s().-]/g, ''), code }));
+      setPhone(await person.operatorPhone({ number: String(typed.get('number')).replace(/[\s().-]/g, '') }));
       setChanging(false);
       form.reset();
     });
@@ -95,55 +89,35 @@ export function YourOwnPhone() {
     <section className="card" aria-labelledby="own-phone">
       <h2 id="own-phone">{OWN_PHONE_TITLE}</h2>
       <p>
-        Cardea can call you and tell you how the work goes. It rings only the number you confirm here, and tells you
-        nothing of it before you key in your code.
+        Your assistant can call you, tell you how the work goes and talk it over with you. It rings only the number you
+        give here.
       </p>
       {phone.number ? <p>Confirmed: {phone.number}</p> : null}
-      {phone.waiting ? <p>Not confirmed yet: {phone.waiting}</p> : null}
-      {phone.last ? <LastCall last={phone.last} /> : null}
-      {phone.locked ? (
-        <>
-          <StatusLine tone="bad">Two calls in a row ended on wrong codes, so Cardea stopped calling.</StatusLine>
-          <Button disabled={busy} onClick={() => ask({ allow: true })}>
-            Allow calls again
-          </Button>
-        </>
-      ) : phone.problem && !running ? (
-        <StatusLine tone="warn">{phone.problem}</StatusLine>
+      {phone.waiting ? (
+        <p>Not confirmed yet: {phone.waiting}. It is yours once you answer a call and say something.</p>
       ) : null}
+      {phone.last ? <LastCall last={phone.last} /> : null}
+      {phone.problem && !running ? <StatusLine tone="warn">{phone.problem}</StatusLine> : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       <div className="model-key">
-        {phone.number ? (
+        {phone.number || phone.waiting ? (
           <div>
             <Button disabled={busy || running || phone.problem !== null} onClick={() => ask({ call: 'now' })}>
               {CALL_NOW}
             </Button>{' '}
             <Button variant="quiet" onClick={() => setChanging(!changing)}>
-              Change the number or the code
+              Change the number
             </Button>
           </div>
         ) : null}
-        {phone.number === null || changing ? (
+        {(phone.number === null && phone.waiting === null) || changing ? (
           <form className="model-key" onSubmit={confirm} autoComplete="off">
             <label>
               <span className="small">Your number, with + and the country code</span>
               <input className="field" name="number" type="tel" required disabled={busy} />
             </label>
-            <label>
-              <span className="small">A code of four digits you will key in on each call</span>
-              <input
-                className="field"
-                name="code"
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]{4}"
-                maxLength={4}
-                required
-                disabled={busy}
-              />
-            </label>
             <Button type="submit" disabled={busy || running}>
-              {CONFIRM_CALL}
+              {CALL_NOW}
             </Button>
           </form>
         ) : null}

@@ -1,6 +1,7 @@
 // Contacts: the list of people (`ContactList`, PANT-3425), and one person's card (M6-07, D53), which shows a caller's card, the conversations each line comes from,
 // and their recent conversations. The operator can correct a line, add one or remove one.
 // Every text from the card or conversation summary is rendered through `UntrustedText` as text, never HTML.
+
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import {
@@ -11,7 +12,8 @@ import {
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { NoReceptionist, useChosen } from '../app/chosen';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Loading } from '../components/Loading';
@@ -68,7 +70,8 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
   const params = useParams<{ contactId?: string }>();
   const initialContact = props.contactId ?? (params.contactId ? decodeURIComponent(params.contactId) : '');
   const { client } = useServices();
-  const { slug } = useSelection();
+  const chosen = useChosen();
+  const { slug } = chosen;
 
   const [lookupBy, setLookupBy] = useState<LookupBy>('contact');
   const [query, setQuery] = useState(initialContact);
@@ -208,7 +211,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
   };
 
   if (!slug) {
-    return <EmptyState title="No receptionist selected">Pick a receptionist to inspect a caller's card.</EmptyState>;
+    return <NoReceptionist chosen={chosen}>Pick a receptionist to inspect a caller's card.</NoReceptionist>;
   }
 
   return (

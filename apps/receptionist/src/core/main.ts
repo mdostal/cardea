@@ -841,7 +841,6 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     home,
     runtime: openedHome,
     mechanism,
-    secrets: createLocalSecretBackend({ home, env }),
     logger,
   });
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.

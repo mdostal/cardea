@@ -1,6 +1,5 @@
-// Your own phone (PANT-3665), in a signed-in browser against the real service: a person gives their number and a
-// code on the Phone line page, a fake Plivo rings and keys the code, and the card shows the phone as confirmed and
-// then how a call went. No real call is placed.
+// Your own phone (PANT-3665), in a signed-in browser against the real service: a person gives their number on
+// the Phone line page, a fake Plivo rings, and the card shows how each call went. No real call is placed.
 //
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
 //   CARDEA_UI_E2E_SHOTS=<folder> also leaves screenshots at 1280 and 390 px.
@@ -12,7 +11,6 @@ import { carrier, PLIVO_NUMBER, plivoAnswers, plivoPost } from '../../receptioni
 import { type FakeInstall, fakeInstall, SLUG } from '../../receptionist/test/support/fake-providers.js';
 
 const MINE = '14155550188';
-const CODE = '4711';
 const shots = process.env.CARDEA_UI_E2E_SHOTS;
 
 let browser: Browser;
@@ -32,7 +30,7 @@ afterAll(async () => {
   vi.unstubAllGlobals();
 });
 
-it('confirms a phone with a keyed code and shows how a call went', async () => {
+it('rings the number a person gives and shows how a call went', async () => {
   const fake = carrier();
   const must = async (...argv: string[]) => {
     const run = await install.run(argv, { isTerminal: true });
@@ -75,24 +73,18 @@ it('confirms a phone with a keyed code and shows how a call went', async () => {
   await shoot('empty');
 
   await card.getByLabel(/^Your number/).fill('+1 (415) 555-0188');
-  await card.getByLabel(/^A code of four digits/).fill(CODE);
-  await card.getByRole('button', { name: 'Call me to confirm' }).click();
+  await card.getByRole('button', { name: 'Call me now' }).click();
   await card.getByText('Your phone is ringing now.').waitFor();
   expect(fake.dials).toHaveLength(1);
   expect(fake.dials[0]?.to).toBe(MINE);
   const first = randomUUID();
   await post(first, 'operator', {});
-  await post(first, 'operator-code', { Digits: CODE });
-  await card.getByText('Your phone is confirmed.').waitFor();
-  await card.getByText('Confirmed: •••• 88').waitFor();
-  // No update was left yet: the card says so instead of offering a call.
-  expect(await card.getByRole('button', { name: 'Call me now' }).isDisabled()).toBe(true);
-  await shoot('confirmed');
-
-  const { writeFileSync } = await import('node:fs');
-  const file = join(install.scratch, 'update.yaml');
-  writeFileSync(file, 'headline: The parser is nearly finished\ndone: []\nstuck: []\nnext: []\n');
-  await must('operator-call', 'update', file);
+  await card.getByText('You are talking now.').waitFor();
+  await post(first, 'operator', { HangupCause: 'NORMAL_CLEARING' });
+  await card.getByText('The last call went through.').waitFor();
+  // Answered, but nobody spoke: the number still waits, and one press calls again.
+  await card.getByText(/Not confirmed yet: •••• 88/).waitFor();
+  await shoot('waiting');
   await page.reload();
   await card.getByRole('button', { name: 'Call me now' }).click();
   await card.getByText('Your phone is ringing now.').waitFor();
@@ -102,6 +94,6 @@ it('confirms a phone with a keyed code and shows how a call went', async () => {
   await shoot('not-answered');
 
   const seen = await page.content();
-  for (const secret of [CODE, MINE]) expect(seen).not.toContain(secret);
+  expect(seen).not.toContain(MINE);
   expect(problems).toEqual([]);
 });

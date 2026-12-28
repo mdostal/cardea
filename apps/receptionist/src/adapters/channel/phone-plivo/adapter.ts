@@ -408,7 +408,7 @@ export function plivoChannel(
         `<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`,
       );
     }
-    if (route === 'operator' || route === 'operator-code') return operatorCall(req, params, base, hook);
+    if (route === 'operator') return operatorCall(req, params, base, hook);
     if (dialect && (route === 'confirm' || route === 'accept')) {
       // Found by the caller's leg; failing that (a carrier that does not send it), by the only dialling
       // call that rang this number.
@@ -685,8 +685,8 @@ export function plivoChannel(
     return call;
   }
   /**
-   * A call Cardea placed to the operator (PANT-3665). Until the code was keyed this answers with one fixed line; the
-   * talk after it runs on a desk of its own, with its own host, listener and voice and none of the receptionist's.
+   * A call Cardea placed to the operator (PANT-3665). The talk starts as soon as they answer, on a desk of its own,
+   * with its own host, listener and voice and none of the receptionist's.
    */
   async function operatorCall(
     req: Parameters<PublicHttpHandler>[0],
@@ -706,13 +706,11 @@ export function plivoChannel(
     if (id !== '' && !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
     const event = params.get('Event');
     const kind =
-      req.pathSuffix === 'operator-code'
-        ? 'code'
-        : event === 'MachineDetection' || (!event && params.has('Machine'))
-          ? 'machine'
-          : event === 'Hangup' || params.has('HangupCause')
-            ? 'end'
-            : 'answer';
+      event === 'MachineDetection' || (!event && params.has('Machine'))
+        ? 'machine'
+        : event === 'Hangup' || params.has('HangupCause')
+          ? 'end'
+          : 'answer';
     const current = calls.get(id);
     if (kind === 'end') await current?.finish({ by: 'caller_hung_up' });
     const step = await port.event({
@@ -721,18 +719,10 @@ export function plivoChannel(
       to: international(params.get('To')),
       request: params.get('RequestUUID') ?? '',
       leg: id,
-      digits: params.get('Digits') ?? '',
     });
-    if (step.do === 'ask') {
-      const next = hook('operator-code');
-      return xml(
-        `<GetDigits action="${next}" method="POST" numDigits="4" timeout="8" retries="1" log="false"><Speak>${escapeXml(step.line)}</Speak></GetDigits><Redirect method="POST">${next}</Redirect>`,
-      );
-    }
-    if (step.do === 'say') return xml(`<Speak>${escapeXml(step.line)}</Speak><Hangup/>`);
     if (kind === 'machine' || kind === 'end') return xml('');
     if (step.do === 'hangup') return hangup;
-    // The key posted twice: the same stream, unless it is open already.
+    // The answer posted twice: the same stream, unless it is open already.
     const again = calls.get(id);
     if (again) return again.phase === 'waiting' ? streamXml(again, base, req.routeId, hook, undefined) : hangup;
     if (self.draining) {
@@ -850,7 +840,6 @@ export function plivoChannel(
             outbound: http,
             screen: http,
             operator: http,
-            'operator-code': http,
           },
       ws: { media: signedMedia },
     },

@@ -156,3 +156,47 @@ export function encodeMulaw(samples: Float32Array): Buffer {
 export function wavToLine(wav: Uint8Array): Buffer {
   return encodeMulaw(resample(decodeWav(wav), LINE_RATE).samples);
 }
+
+/** The rate a speech adapter streams its samples at (`TtsAdapter.stream`), three times a phone line's. */
+const STREAM_RATE = 24000;
+/** Samples on each side of an output sample that its value is made of; the same kernel as `resample`. */
+const REACH = 54;
+
+/**
+ * Speech as it is made: raw mono 16-bit samples at 24 kHz go in, in pieces of whole samples, and what a phone line
+ * plays comes out as soon as enough of it is there. The same bytes as the whole line at once, but for the last few
+ * milliseconds before each piece's end, which wait for the next piece.
+ */
+export function lineFromStream(): { push(bytes: Uint8Array): Buffer; end(): Buffer } {
+  const step = STREAM_RATE / LINE_RATE;
+  /** Samples not used up yet; the first one is number `from` of the line. */
+  let kept = new Float32Array(0);
+  let from = 0;
+  let next = 0;
+  const take = (last: boolean): Buffer => {
+    const have = from + kept.length;
+    const ready = Math.max(0, Math.floor(((last ? have : have - REACH) - next) / step));
+    if (ready === 0) return Buffer.alloc(0);
+    // Whole steps before the first new sample, so the output of `resample` falls on the same instants.
+    const lead = Math.min(next, Math.ceil(REACH / step) * step);
+    const part = kept.subarray(next - lead - from, Math.min(kept.length, next + ready * step + REACH - from));
+    const made = resample({ rate: STREAM_RATE, samples: part }, LINE_RATE).samples;
+    const out = encodeMulaw(made.subarray(lead / step, lead / step + ready));
+    next += ready * step;
+    const drop = Math.max(0, next - Math.ceil(REACH / step) * step - from);
+    kept = kept.slice(drop);
+    from += drop;
+    return out;
+  };
+  return {
+    push(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const grown = new Float32Array(kept.length + (bytes.length >> 1));
+      grown.set(kept);
+      for (let i = 0; i < bytes.length >> 1; i++) grown[kept.length + i] = view.getInt16(i * 2, true) / 32768;
+      kept = grown;
+      return take(false);
+    },
+    end: () => take(true),
+  };
+}

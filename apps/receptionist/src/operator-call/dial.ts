@@ -20,7 +20,7 @@ export interface OutgoingLine {
 export async function ringOperator(home: HomePath, line: OutgoingLine, purpose: CallPurpose): Promise<string> {
   const phone = await readOperatorPhone(home);
   const to = purpose === 'confirm' ? phone.pending : phone.number;
-  if (to === null || phone.locked) throw new Error('No number of the operator may be rung');
+  if (to === null) throw new Error('No number of the operator may be rung');
   return line.numbers.dial(line.number.slice(1), to.slice(1), line.answerUrl, {
     ringSeconds: RING_SECONDS,
     cutSeconds: CUT_SECONDS,

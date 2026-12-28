@@ -70,17 +70,15 @@ export type NewDevice =
   | { state: 'elsewhere' | 'no_address' }
   | { state: 'ready'; code: string; minutes: number; address: string; qr: string[] };
 
-/** The one number Cardea may ring by itself (PANT-3665). Numbers come back masked, and the code never does. */
+/** The one number Cardea may ring by itself (PANT-3665). Numbers come back masked. */
 export interface OperatorPhone {
   number: string | null;
-  /** Typed, but its code was not keyed on a call yet. */
+  /** Typed, but no call to it was answered yet. */
   waiting: string | null;
   /** Who holds the call; null lets Cardea choose. */
   role: string | null;
   roles: string[];
   agents: boolean;
-  /** Two calls in a row ended on wrong codes: nothing is rung until this person allows it. */
-  locked: boolean;
   update_at: string | null;
   /** What keeps a call from being placed now, in the server's words. */
   problem: string | null;
@@ -93,8 +91,7 @@ export interface OperatorPhone {
     follow_ups: { kind: 'question' | 'note'; text: string }[];
   } | null;
 }
-export type OperatorPhoneAsk =
-  { number: string; code: string } | { call: 'now' } | { role: string | null } | { agents: boolean } | { allow: true };
+export type OperatorPhoneAsk = { number: string } | { call: 'now' } | { role: string | null } | { agents: boolean };
 
 /** A phone company this page can connect, with the keys it asks for. */
 export interface PhoneCompany {
