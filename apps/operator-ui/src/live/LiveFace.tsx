@@ -18,10 +18,10 @@ const MEASURE_MS = 2000;
 /** The last model read, so going from rest to a conversation does not read many megabytes again. */
 let kept: { client: OperationsClient; key: string; bytes: Promise<ArrayBuffer> } | undefined;
 
-function modelBytes(client: OperationsClient, slug: string, version: string): Promise<ArrayBuffer> {
-  const key = `${slug} ${version}`;
+function modelBytes(client: OperationsClient, slug: string, version: string, answering: boolean): Promise<ArrayBuffer> {
+  const key = `${slug} ${version} ${answering}`;
   if (kept?.client === client && kept.key === key) return kept.bytes;
-  const bytes = client.characterModel(slug, new AbortController().signal);
+  const bytes = client.characterModel(slug, new AbortController().signal, answering);
   kept = { client, key, bytes };
   bytes.catch(() => {
     if (kept?.bytes === bytes) kept = undefined;
@@ -31,6 +31,8 @@ function modelBytes(client: OperationsClient, slug: string, version: string): Pr
 
 export interface LiveFaceProps {
   slug: string;
+  /** The model of the assistant that answers for `slug`, not the receptionist's own (PANT-3708). */
+  answering?: boolean;
   /** Changes when the character's model does. */
   version: string;
   state: string;
@@ -46,7 +48,16 @@ export interface LiveFaceProps {
   onFail(): void;
 }
 
-export function LiveFace({ slug, version, state, sound, calm: still = false, onDrawn, onFail }: LiveFaceProps) {
+export function LiveFace({
+  slug,
+  answering = false,
+  version,
+  state,
+  sound,
+  calm: still = false,
+  onDrawn,
+  onFail,
+}: LiveFaceProps) {
   const { client } = useServices();
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useMediaQuery(REDUCED_MOTION) || still;
@@ -76,7 +87,10 @@ export function LiveFace({ slug, version, state, sound, calm: still = false, onD
     };
 
     void (async () => {
-      const [bytes, { openFaceScene }] = await Promise.all([modelBytes(client, slug, version), import('./face-scene')]);
+      const [bytes, { openFaceScene }] = await Promise.all([
+        modelBytes(client, slug, version, answering),
+        import('./face-scene'),
+      ]);
       if (gone) return;
       const opened = await openFaceScene(element, bytes);
       if (gone) return opened.dispose();
@@ -135,7 +149,7 @@ export function LiveFace({ slug, version, state, sound, calm: still = false, onD
       frame = requestAnimationFrame(tick);
     })().catch(fail);
     return stop;
-  }, [client, slug, version]);
+  }, [client, slug, version, answering]);
 
   return <canvas ref={canvas} className="live-face" data-drawn={drawn} role="img" aria-label={`Face ${state}`} />;
 }

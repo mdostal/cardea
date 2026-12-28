@@ -1459,7 +1459,7 @@ export interface Operations {
   'setup.chat.finish': { input: { chat_id?: string }; output: SetupChat };
   'character.gallery': {
     /** One receptionist's own character, or with `id` one of the library. */
-    input: { slug: string; image?: string } | { id: string; image?: string };
+    input: { slug: string; image?: string; answering?: boolean } | { id: string; image?: string };
     output: {
       backgrounds: string[];
       background: string | null;

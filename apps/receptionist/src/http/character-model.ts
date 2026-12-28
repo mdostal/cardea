@@ -4,7 +4,8 @@
 // Trust rules: it is mounted on the operator listener only, never on the public one, and like every route
 // there it is closed behind the bearer token taken from the Authorization header. `ref` is a library id or a
 // receptionist slug, as in the character operations: the slug form needs `read` and that receptionist, the id
-// form names no receptionist and needs a token for all of them. The file is read only from inside the
+// form names no receptionist and needs a token for all of them. `?answering=1` with a slug sends the model of the
+// assistant that answers for that receptionist (PANT-3708). The file is read only from inside the
 // character's own folder, within the size limit of `docs/character-format.md`, and only when it names no
 // file or address outside itself (character/model-file.ts). It is not an operation: a binary model has no
 // place in the API's JSON envelope or in MCP, and the exclusion is written in control/exclusions.ts
@@ -12,6 +13,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { pairedPresence } from '../assistants/presence.js';
 import type { InstalledCharacter } from '../character/library.js';
 import { isCharacterId, readLibraryCharacter } from '../character/library.js';
 import { modelForBrowser } from '../character/model-file.js';
@@ -57,35 +59,40 @@ export function characterModelMount(deps: CharacterModelRouteDeps): OperatorRout
   return {
     openRoutes: [],
     register(app: FastifyInstance) {
-      app.get<{ Params: { ref: string } }>(CHARACTER_MODEL_ROUTE, async (request, reply) => {
-        const ref = request.params.ref;
-        const byId = isCharacterId(ref);
-        const slug = byId ? undefined : parseSlug(ref);
-        if (slug !== undefined && !slug.ok) return reply.code(404).send({ error: 'not_found' });
-        if (!mayRead(request, slug?.ok ? slug.slug : null)) return reply.code(403).send({ error: 'forbidden' });
-        let character: InstalledCharacter | null;
-        try {
-          character = byId ? readLibraryCharacter(deps.home, ref) : readInstalledCharacter(deps.home, ref);
-        } catch {
-          character = null;
-        }
-        if (character === null || character.models.length === 0) return reply.code(404).send({ error: 'no_model' });
-        const bytes = modelBytes(character);
-        if (bytes === undefined) return reply.code(404).send({ error: 'no_model' });
-        const file = modelForBrowser(bytes);
-        if (!file.ok) {
-          request.log.warn({ route: CHARACTER_MODEL_ROUTE, reason: file.reason }, 'a character model was refused');
-          return reply.code(422).send({ error: 'model_refused', reason: file.reason });
-        }
-        return reply
-          .code(200)
-          .header('content-type', 'model/gltf-binary')
-          .header('content-length', String(file.glb.length))
-          .header('x-content-type-options', 'nosniff')
-          .header('cache-control', 'no-store')
-          .header('content-disposition', 'inline')
-          .send(file.glb);
-      });
+      app.get<{ Params: { ref: string }; Querystring: { answering?: string } }>(
+        CHARACTER_MODEL_ROUTE,
+        async (request, reply) => {
+          const ref = request.params.ref;
+          const byId = isCharacterId(ref);
+          const slug = byId ? undefined : parseSlug(ref);
+          if (slug !== undefined && !slug.ok) return reply.code(404).send({ error: 'not_found' });
+          if (!mayRead(request, slug?.ok ? slug.slug : null)) return reply.code(403).send({ error: 'forbidden' });
+          let character: InstalledCharacter | null;
+          try {
+            const paired = !byId && request.query.answering === '1' ? await pairedPresence(deps.home, ref) : undefined;
+            if (paired) character = paired.character;
+            else character = byId ? readLibraryCharacter(deps.home, ref) : readInstalledCharacter(deps.home, ref);
+          } catch {
+            character = null;
+          }
+          if (character === null || character.models.length === 0) return reply.code(404).send({ error: 'no_model' });
+          const bytes = modelBytes(character);
+          if (bytes === undefined) return reply.code(404).send({ error: 'no_model' });
+          const file = modelForBrowser(bytes);
+          if (!file.ok) {
+            request.log.warn({ route: CHARACTER_MODEL_ROUTE, reason: file.reason }, 'a character model was refused');
+            return reply.code(422).send({ error: 'model_refused', reason: file.reason });
+          }
+          return reply
+            .code(200)
+            .header('content-type', 'model/gltf-binary')
+            .header('content-length', String(file.glb.length))
+            .header('x-content-type-options', 'nosniff')
+            .header('cache-control', 'no-store')
+            .header('content-disposition', 'inline')
+            .send(file.glb);
+        },
+      );
     },
   };
 }

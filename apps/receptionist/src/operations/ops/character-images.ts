@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_FACE, drawnFace, FACES, faceOptions } from '../../assistants/face.js';
+import { pairedPresence } from '../../assistants/presence.js';
 import { readFaces } from '../../assistants/store.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, type MouthShape, resolveStateImage } from '../../character/format.js';
 import { backgroundId, backgroundOptions, placeImage } from '../../character/store.js';
@@ -44,7 +45,12 @@ const galleryLayers = z.strictObject({
     .optional(),
 });
 const faceName = z.enum(FACES);
-const gallery = z.strictObject({ ...characterRefFields, image: imageId.optional() });
+const gallery = z.strictObject({
+  ...characterRefFields,
+  /** With --slug: the character of the assistant that answers for the receptionist, else its own (PANT-3708). */
+  answering: z.boolean().optional(),
+  image: imageId.optional(),
+});
 const view = z.strictObject({
   backgrounds: z.array(asset),
   background: asset.nullable(),
@@ -74,22 +80,28 @@ const view = z.strictObject({
     })
     .optional(),
 });
+const NO_CHARACTER = { backgrounds: [], background: null, images: [], states: [], preview: null };
+
 export const characterGalleryOperation: Operation<typeof gallery, typeof view> = {
   name: 'character.gallery',
   description:
-    "List a character's image IDs and state placements, optionally preview one validated image. Name the character by its library id, or by --slug <receptionist> for the one that receptionist's own assistant wears.",
+    "List a character's image IDs and state placements, optionally preview one validated image. Name the character by its library id, or by --slug <receptionist> for the one that receptionist's own assistant wears; with --answering, the one worn by the assistant that answers for that receptionist.",
   input: gallery,
   output: view,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { id, slug, image }) {
+  async handler(ctx, { id, slug, answering, image }) {
     let preview: string | null = null;
-    const installed = characterRef(ctx.home, { id, slug }, (imageId, bytes) => {
+    // The assistant a talk with this receptionist is with: its look and its own choice of face.
+    const paired = answering && slug !== undefined ? await pairedPresence(ctx.home, slug) : undefined;
+    if (paired && paired.characterId === null) return NO_CHARACTER;
+    const ref = paired?.characterId ? { id: paired.characterId } : { id, slug };
+    const installed = characterRef(ctx.home, ref, (imageId, bytes) => {
       if (imageId === image) preview = bytes.toString('base64');
     }).character;
-    if (!installed) return { backgrounds: [], background: null, images: [], states: [], preview: null };
+    if (!installed) return NO_CHARACTER;
     const { images, manifest } = installed;
     const selected = images.find((i) => i.id === image);
     if (image && !selected) throw new OperationError('Image unavailable. Reload the character.');
@@ -145,10 +157,11 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
     }
     let face: z.infer<typeof view>['face'];
     if (slug !== undefined) {
-      const chosen = (await readFaces(ctx.home))[slug] ?? DEFAULT_FACE;
+      const assistant = paired?.assistant ?? slug;
+      const chosen = (await readFaces(ctx.home))[assistant] ?? DEFAULT_FACE;
       const options = faceOptions(installed);
       face = {
-        assistant: slug,
+        assistant,
         chosen,
         drawn: drawnFace(chosen, options),
         faces: options.map((o) => ({ face: o.face, available: o.available, reason: o.reason ?? null })),
