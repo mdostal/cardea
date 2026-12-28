@@ -78,6 +78,8 @@ export const REASONS: Record<string, string> = {
   way_in_cannot_sit_in: 'this way into the meeting cannot keep it in the meeting, so it left',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
+  // a meeting the operator started on this computer
+  started_here: 'you started it on this computer',
 };
 
 /** The reasons that read differently in one state. */

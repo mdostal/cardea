@@ -1938,6 +1938,8 @@ export interface Operations {
     output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
   };
   'meetings.followup.show': { input: MeetingRef; output: { built_at: string | null; people: FollowUpPerson[] } };
+  /** A meeting that starts now, with no calendar, to be heard from this computer (PANT-3740). */
+  'meetings.start': { input: { slug: string; title?: string }; output: { id: string; starts_at: string } };
   'meetings.capture.start': {
     input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
     output: CaptureStarted;

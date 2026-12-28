@@ -261,7 +261,7 @@ async function doctorFindings(
     );
   } else {
     const pin = opts.pins.assets[`${opts.platform}-${opts.arch}`];
-    const target = binaryPath(dirname(dirname(ctx.dir)), opts.pins);
+    const target = binaryPath(dirname(dirname(ctx.dir)), opts.pins, opts.platform);
     if (pin === undefined) {
       findings.push({
         level: 'fail',

@@ -10,7 +10,7 @@
 // `login`); test/support/fake-tailscale.mjs answers the same shapes.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, win32 } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   OperatorAddressError,
@@ -49,11 +49,26 @@ export interface RunResult {
   stderr: string;
 }
 
-/** The tailscale client found on this machine, or undefined. `exists` is a seam for tests. */
+/**
+ * The tailscale client found on this machine, or undefined. `exists` and `platform` are seams for tests.
+ * On Windows the client is the one the Tailscale installer puts in Program Files (or `tailscale.exe` on
+ * PATH): Cardea never downloads one there, because installing Tailscale on Windows needs an administrator.
+ */
 export function findTailscale(
   env: Record<string, string | undefined>,
   exists: (path: string) => boolean = existsSync,
+  platform: string = process.platform,
 ): string | undefined {
+  if (platform === 'win32') {
+    const onPath = (env.PATH ?? env.Path ?? '')
+      .split(win32.delimiter)
+      .filter((dir) => dir !== '')
+      .map((dir) => win32.join(dir, 'tailscale.exe'));
+    const installed = [env.ProgramFiles, env.ProgramW6432, 'C:\\Program Files']
+      .filter((dir): dir is string => dir !== undefined && dir !== '')
+      .map((dir) => win32.join(dir, 'Tailscale', 'tailscale.exe'));
+    return [...onPath, ...installed].find((path) => exists(path));
+  }
   const onPath = (env.PATH ?? '')
     .split(delimiter)
     .filter((dir) => dir !== '')

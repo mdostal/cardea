@@ -155,6 +155,7 @@ describe('S1.88 cloudflared binary fetch', () => {
       'darwin-x64',
       'linux-arm64',
       'linux-x64',
+      'win32-x64',
     ]);
     for (const pin of Object.values(CLOUDFLARED_PINS.assets)) {
       expect(pin.assetSha256).toMatch(/^[0-9a-f]{64}$/);

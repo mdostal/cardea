@@ -168,6 +168,21 @@ export function realDay(day: string | null | undefined): string | undefined {
     : undefined;
 }
 
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/**
+ * `day`, moved to the weekday `words` names when they name exactly one and the day is another (PANT-3740): a model
+ * counts a day or two wrong ("by Thursday" as a Friday), and the nearest such weekday is the one it meant.
+ */
+export function onNamedWeekday(day: string, words: string): string {
+  const named = WEEKDAYS.flatMap((name, i) => (new RegExp(`\\b${name}s?\\b`, 'iu').test(words) ? [i] : []));
+  const date = new Date(`${day}T00:00:00Z`);
+  if (named.length !== 1) return day;
+  const off = ((named[0] as number) - date.getUTCDay() + 7) % 7;
+  date.setUTCDate(date.getUTCDate() + (off > 3 ? off - 7 : off));
+  return date.toISOString().slice(0, 10);
+}
+
 /** The day an action is due and the words that named it, only when both hold; nulls otherwise. */
 function dueOf(
   turns: readonly StoredTurn[],
@@ -178,7 +193,7 @@ function dueOf(
   const words = cleanText(dueWords ?? '', WORDS_MAX_CHARS);
   if (!day || !words || !NAMES_A_DAY.test(words)) return { due: null, dueWords: null };
   const said = findWords(turns, words, true);
-  return said ? { due: day, dueWords: said.words } : { due: null, dueWords: null };
+  return said ? { due: onNamedWeekday(day, said.words), dueWords: said.words } : { due: null, dueWords: null };
 }
 
 /** The day of the call on this machine's clock, with its weekday, as the notes model is told it. */

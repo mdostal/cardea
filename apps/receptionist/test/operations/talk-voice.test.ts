@@ -148,7 +148,7 @@ describe('cardea talk --voice', () => {
       /no pinned release asset for darwin-arm64.*CARDEA_LIVEKIT_SERVER/,
     );
     expect(fetched).toEqual([]);
-    expect(Object.keys(LIVEKIT_SERVER_PINS.assets)).toEqual(['linux-x64', 'linux-arm64']);
+    expect(Object.keys(LIVEKIT_SERVER_PINS.assets)).toEqual(['linux-x64', 'linux-arm64', 'win32-x64']);
   });
 
   it('Ctrl-C ends a download', async () => {
