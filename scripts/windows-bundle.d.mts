@@ -25,5 +25,10 @@ export declare function windowsPathProblems(names: string[], budget?: number): s
 export declare function readZip<T>(file: string, use: (entries: ZipEntry[]) => T): T;
 export declare function bundleProblems(entries: ZipEntry[], version: string): string[];
 export declare function checkBundle(zip: string, keysDir: string): BundleFacts;
-export declare function prepareForWindows(app: string): { copied: number; dropped: number; maps: number; trimmed: number };
+export declare function prepareForWindows(app: string): {
+  copied: number;
+  dropped: number;
+  maps: number;
+  trimmed: number;
+};
 export declare function main(argv: string[], platform?: string): Promise<number>;

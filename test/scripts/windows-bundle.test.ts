@@ -108,7 +108,12 @@ function setup(version = '2.3.0') {
   const pin = join(root, 'pin.json');
   writeFileSync(
     pin,
-    JSON.stringify({ version: '24.99.0', file: 'node-v24.99.0-win-x64.zip', url: 'http://127.0.0.1:9/none', sha256: sha256(nodeZip) }),
+    JSON.stringify({
+      version: '24.99.0',
+      file: 'node-v24.99.0-win-x64.zip',
+      url: 'http://127.0.0.1:9/none',
+      sha256: sha256(nodeZip),
+    }),
   );
 
   const fakeBin = join(root, 'fake-bin');
@@ -116,7 +121,18 @@ function setup(version = '2.3.0') {
   writeFileSync(join(fakeBin, 'npm'), FAKE_NPM, { mode: 0o755 });
   for (const tool of ['curl', 'wget', 'gh', 'ssh', 'git'])
     writeFileSync(join(fakeBin, tool), `#!/bin/sh\necho ${tool} >>'${join(root, 'calls')}'\nexit 1\n`, { mode: 0o755 });
-  return { root, version, from, keyDir, privateKey, nodeZip, pin, fakeBin, npmLog: join(root, 'npm.log'), out: join(root, 'out') };
+  return {
+    root,
+    version,
+    from,
+    keyDir,
+    privateKey,
+    nodeZip,
+    pin,
+    fakeBin,
+    npmLog: join(root, 'npm.log'),
+    out: join(root, 'out'),
+  };
 }
 
 type T = ReturnType<typeof setup>;
@@ -141,7 +157,20 @@ function run(t: T, args: string[], extra: Record<string, string> = {}) {
 const build = (t: T, extra: Record<string, string> = {}, more: string[] = []) =>
   run(
     t,
-    [t.version, '--from', t.from, '--out', t.out, '--key', t.privateKey, '--keys', t.keyDir, '--node', t.nodeZip, ...more],
+    [
+      t.version,
+      '--from',
+      t.from,
+      '--out',
+      t.out,
+      '--key',
+      t.privateKey,
+      '--keys',
+      t.keyDir,
+      '--node',
+      t.nodeZip,
+      ...more,
+    ],
     extra,
   );
 
@@ -154,7 +183,10 @@ describe('scripts/windows-bundle.mjs', () => {
     const result = build(t);
     expect(result.status, result.stderr).toBe(0);
     const zip = join(t.out, `cardea-${t.version}-win-x64.zip`);
-    expect(readdirSync(t.out).sort()).toEqual([`cardea-${t.version}-win-x64.zip`, `cardea-${t.version}-win-x64.zip.sig`]);
+    expect(readdirSync(t.out).sort()).toEqual([
+      `cardea-${t.version}-win-x64.zip`,
+      `cardea-${t.version}-win-x64.zip.sig`,
+    ]);
     expect(readFileSync(t.npmLog, 'utf8').trim().split('\n')).toEqual([
       'ci --ignore-scripts --no-audit --no-fund --loglevel=error',
       'run -s build',
@@ -176,16 +208,30 @@ describe('scripts/windows-bundle.mjs', () => {
     ])
       expect(list).toContain(name);
     // onnxruntime keeps win32/x64 only; links, .bin, an unused workspace link and source maps are gone.
-    expect(list.filter((n) => n.includes('/napi-v6/') && !n.includes('/win32/x64/') && !n.endsWith('/napi-v6/') && !n.endsWith('/win32/'))).toEqual([]);
+    expect(
+      list.filter(
+        (n) =>
+          n.includes('/napi-v6/') && !n.includes('/win32/x64/') && !n.endsWith('/napi-v6/') && !n.endsWith('/win32/'),
+      ),
+    ).toEqual([]);
     expect(list.some((n) => n.includes('/.bin/'))).toBe(false);
     expect(list.some((n) => n.includes('@cardea/operator-ui'))).toBe(false);
     expect(list.some((n) => n.endsWith('.js.map'))).toBe(false);
     readZip(zip, (entries) => {
       expect(entries.some((e) => e.isLink)).toBe(false);
-      const meta = JSON.parse(entries.find((e) => e.name === 'Cardea/bundle.json')!.data().toString());
+      const meta = JSON.parse(
+        entries
+          .find((e) => e.name === 'Cardea/bundle.json')
+          ?.data()
+          .toString() ?? 'null',
+      );
       expect(meta).toMatchObject({ version: t.version, platform: 'win32', arch: 'x64', node: '24.99.0' });
       expect(meta.release_sha256).toBe(sha256(join(t.from, `cardea-${t.version}.tar.gz`)));
-      const cmd = entries.find((e) => e.name === 'Cardea/cardea.cmd')!.data().toString();
+      const cmd =
+        entries
+          .find((e) => e.name === 'Cardea/cardea.cmd')
+          ?.data()
+          .toString() ?? '';
       expect(cmd).toContain('"%~dp0node\\node.exe" "%~dp0app\\apps\\receptionist\\dist\\cli\\main.js" %*');
       expect(cmd.split('\r\n').length).toBeGreaterThan(3);
       expect(cmd.replace(/\r\n/g, '')).not.toContain('\n');
@@ -193,7 +239,9 @@ describe('scripts/windows-bundle.mjs', () => {
     // Signed over its own message, which a release archive's signature never matches.
     const sig = readFileSync(`${zip}.sig`, 'utf8');
     expect(sig.trim()).toMatch(/^[A-Za-z0-9+/=]+$/);
-    expect(bundleMessage(t.version, sha256(zip))).toBe(`cardea windows bundle ${t.version} win32-x64 sha256:${sha256(zip)}\n`);
+    expect(bundleMessage(t.version, sha256(zip))).toBe(
+      `cardea windows bundle ${t.version} win32-x64 sha256:${sha256(zip)}\n`,
+    );
     expect(result.stdout).toContain('using the Node pin of');
     expect(result.stdout).toContain('signed and checked');
     expect(result.stdout).toContain('NOT CHECKED HERE: node.exe was not started');
@@ -235,8 +283,23 @@ describe('scripts/windows-bundle.mjs', () => {
     const t = setup();
     const other = join(t.root, 'other-keys');
     mkdirSync(other);
-    writeFileSync(join(other, 'k.pem'), generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }));
-    const result = run(t, [t.version, '--from', t.from, '--out', t.out, '--key', t.privateKey, '--keys', other, '--node', t.nodeZip]);
+    writeFileSync(
+      join(other, 'k.pem'),
+      generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }),
+    );
+    const result = run(t, [
+      t.version,
+      '--from',
+      t.from,
+      '--out',
+      t.out,
+      '--key',
+      t.privateKey,
+      '--keys',
+      other,
+      '--node',
+      t.nodeZip,
+    ]);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('is not signed by a trusted key');
     expect(existsSync(t.npmLog)).toBe(false);
@@ -267,7 +330,19 @@ describe('scripts/windows-bundle.mjs', () => {
     const t = setup();
     const stranger = join(t.root, 'stranger.pem');
     writeFileSync(stranger, generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }));
-    const result = run(t, [t.version, '--from', t.from, '--out', t.out, '--key', stranger, '--keys', t.keyDir, '--node', t.nodeZip]);
+    const result = run(t, [
+      t.version,
+      '--from',
+      t.from,
+      '--out',
+      t.out,
+      '--key',
+      stranger,
+      '--keys',
+      t.keyDir,
+      '--node',
+      t.nodeZip,
+    ]);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('is not signed by a trusted key');
     expect(existsSync(t.out)).toBe(false);
@@ -283,7 +358,10 @@ describe('scripts/windows-bundle.mjs', () => {
     }) as typeof process.stderr.write;
     let code: number;
     try {
-      code = await main([t.version, '--from', t.from, '--out', t.out, '--key', t.privateKey, '--keys', t.keyDir], 'win32');
+      code = await main(
+        [t.version, '--from', t.from, '--out', t.out, '--key', t.privateKey, '--keys', t.keyDir],
+        'win32',
+      );
     } finally {
       process.stderr.write = write;
     }

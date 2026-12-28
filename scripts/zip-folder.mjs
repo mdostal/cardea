@@ -103,7 +103,8 @@ export function zipFolder(parent, name, target) {
       offset += local.length + nameBuf.length + packed.length;
     }
     const centralBuf = Buffer.concat(centrals);
-    if (offset + centralBuf.length + 22 > MAX_OFFSET) throw new Error(`${name} makes a zip over 4 GiB, which needs zip64`);
+    if (offset + centralBuf.length + 22 > MAX_OFFSET)
+      throw new Error(`${name} makes a zip over 4 GiB, which needs zip64`);
     const end = Buffer.alloc(22);
     end.writeUInt32LE(0x06054b50, 0);
     end.writeUInt16LE(entries.length, 8);

@@ -50,7 +50,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { constants as zlibConstants, inflateRawSync } from 'node:zlib';
+import { inflateRawSync, constants as zlibConstants } from 'node:zlib';
 import { zipFolder } from './zip-folder.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -272,8 +272,10 @@ export function bundleProblems(entries, version) {
     const kind = binaryKind(e.head(4096));
     if (kind === 'elf') problems.push(`${e.name} is a Linux binary`);
     else if (kind === 'mach-o') problems.push(`${e.name} is a macOS binary`);
-    else if (kind !== undefined && kind !== 'pe-x64') problems.push(`${e.name} is a Windows binary but not x64 (${kind})`);
-    else if (kind === undefined && /\.(node|dll|exe)$/i.test(e.name)) problems.push(`${e.name} is not a Windows program`);
+    else if (kind !== undefined && kind !== 'pe-x64')
+      problems.push(`${e.name} is a Windows binary but not x64 (${kind})`);
+    else if (kind === undefined && /\.(node|dll|exe)$/i.test(e.name))
+      problems.push(`${e.name} is not a Windows program`);
   }
   return problems;
 }
@@ -326,7 +328,8 @@ export function checkBundle(zip, keysDir) {
     refuse(error.message);
   }
   const { problems, files, longest } = found;
-  if (problems.length > 0) refuse(`${basename(zip)} is not a Windows x64 bundle of ${version}:\n  ${problems.join('\n  ')}`);
+  if (problems.length > 0)
+    refuse(`${basename(zip)} is not a Windows x64 bundle of ${version}:\n  ${problems.join('\n  ')}`);
   return { version, bytes, files: files.length, unpacked: files.reduce((n, e) => n + e.size, 0), longest };
 }
 
@@ -457,7 +460,8 @@ async function build(argv, platform) {
     else if (version === undefined) version = a.replace(/^v/, '');
     else refuse(`unknown argument: ${a}`);
   }
-  if (!version || !from || !keyPath) refuse('usage: windows-bundle.mjs <version> --from <folder> --key <private-key.pem>');
+  if (!version || !from || !keyPath)
+    refuse('usage: windows-bundle.mjs <version> --from <folder> --key <private-key.pem>');
   if (!VERSION.test(version)) refuse(`${version} is not a release version (x.y.z)`);
   out ??= from;
   if (platform === 'win32') {
@@ -513,7 +517,16 @@ async function build(argv, platform) {
     say('installing its production dependencies for Windows x64');
     run(
       npm,
-      ['ci', '--omit=dev', '--os=win32', '--cpu=x64', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'],
+      [
+        'ci',
+        '--omit=dev',
+        '--os=win32',
+        '--cpu=x64',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--loglevel=error',
+      ],
       app,
     );
     const done = prepareForWindows(app);
@@ -583,7 +596,12 @@ export async function main(argv, platform = process.platform) {
     if (argv[0] === '-h' || argv[0] === '--help') {
       const text = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');
       const end = text.findIndex((l) => !l.startsWith('//') && !l.startsWith('#!'));
-      process.stdout.write(`${text.slice(1, end).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')}\n`);
+      process.stdout.write(
+        `${text
+          .slice(1, end)
+          .map((l) => l.replace(/^\/\/ ?/, ''))
+          .join('\n')}\n`,
+      );
       return 0;
     }
     await build(argv, platform);
