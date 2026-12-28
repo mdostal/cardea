@@ -569,7 +569,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           if (cue) {
             ctx.fillStyle = cue.colour;
             ctx.fillRect(32, 32, 440, 104);
-            ctx.fillStyle = '#0f172a';
+            // Dark words on a light badge, light ones on a dark badge.
+            const [r = 255, g = 255, b = 255] = (cue.colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? [])
+              .slice(1)
+              .map((part) => Number.parseInt(part, 16));
+            ctx.fillStyle = r * 0.299 + g * 0.587 + b * 0.114 < 128 ? '#f8fafc' : '#0f172a';
             ctx.font = 'bold 60px sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(cue.label, 56, 106, 300);
