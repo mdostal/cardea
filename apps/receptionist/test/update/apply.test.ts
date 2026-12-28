@@ -176,6 +176,44 @@ describe('update apply', () => {
     expect(existsSync(join(state.base, 'update-backup', 'data.tar'))).toBe(true);
   });
 
+  it('says the phone line goes down right before the stop, and not when nothing stops (PANT-3755)', async () => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0');
+    const { state, target } = install();
+    let eventsWhenAsked: string[] | undefined;
+    const result = await applyUpdate({
+      current: '1.0.0',
+      source: folderSource(releases),
+      keys: [trusted.publicKey],
+      target,
+      quiet: quietNow,
+      beforeStop: async () => {
+        eventsWhenAsked = state.events();
+        return 'The phone line goes down now.';
+      },
+    });
+    expect(result.outcome).toBe('updated');
+    expect(eventsWhenAsked).toEqual([]);
+    const said = result.lines.indexOf('The phone line goes down now.');
+    expect(said).toBeGreaterThan(-1);
+    expect(result.lines[said + 1]).toBe('Stopped the service and copied every database aside.');
+
+    let asked = false;
+    const waiting = await applyUpdate({
+      current: '1.1.0',
+      source: folderSource(releases),
+      keys: [trusted.publicKey],
+      target,
+      quiet: quietNow,
+      beforeStop: async () => {
+        asked = true;
+        return 'never';
+      },
+    });
+    expect(waiting.outcome).toBe('current');
+    expect(asked).toBe(false);
+  });
+
   it('reports current when the running version is the newest', async () => {
     const releases = tmp('cardea-releases-');
     publish(releases, '1.0.0');
@@ -677,6 +715,18 @@ describe('the quiet judgement', () => {
   it('is not quiet during a call or a meeting', () => {
     expect(quiet({ liveCalls: 2, meetingsInProgress: 0 })).toEqual({ quiet: false, reason: '2 calls are live' });
     expect(quiet({ liveCalls: 0, meetingsInProgress: 1 }).quiet).toBe(false);
+  });
+
+  it('lets an automatic update wait a few minutes after a call ended (PANT-3755)', () => {
+    const facts = { liveCalls: 0, meetingsInProgress: 0, lastCallAt: '2026-12-22T09:57:00Z' };
+    const waits = judgeQuiet(facts, { now, windowMinutes: 0, recentCallMinutes: 5 });
+    expect(waits.quiet).toBe(false);
+    if (!waits.quiet) expect(waits.reason).toContain('less than 5 minutes ago');
+    expect(
+      judgeQuiet({ ...facts, lastCallAt: '2026-12-22T09:54:00Z' }, { now, windowMinutes: 0, recentCallMinutes: 5 }),
+    ).toEqual({ quiet: true });
+    // A person's apply does not wait for it.
+    expect(judgeQuiet(facts, { now, windowMinutes: 0 })).toEqual({ quiet: true });
   });
 
   it('keeps the configured window before a meeting', () => {

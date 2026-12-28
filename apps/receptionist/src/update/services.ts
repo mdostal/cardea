@@ -34,6 +34,7 @@ import {
 } from '../where/service.js';
 import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
+import { type PhoneLineWatch, phoneLineWatch } from './phone-line.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts, RECENT_CALL_MINUTES } from './quiet.js';
 import { type SendResult, sendRelease } from './send.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
@@ -148,6 +149,8 @@ export interface UpdateDeps {
   /** Overrides the target: the tests' fake install. */
   target?(home: HomePath, host: string | undefined): Promise<UpdateTarget>;
   now?: () => number;
+  /** What an update says about the phone line before the stop and after the start; default `phoneLineWatch`. */
+  phoneLine?(home: HomePath): PhoneLineWatch;
   /** True inside the Cardea container, where the code cannot replace itself. */
   inContainer?: boolean;
 }
@@ -561,6 +564,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   ): Promise<ApplyResult> {
     const target = await (deps.target ?? realTarget)(home, input.host);
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
+    // The phone line of this machine's install: a remote host's is said by its own update.
+    const line = input.host === undefined ? (deps.phoneLine ?? phoneLineWatch)(home) : undefined;
     const result = await applyUpdate({
       current,
       source: await source(home),
@@ -571,7 +576,13 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       ...(opts.skip === undefined ? {} : { skip: opts.skip }),
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
+      ...(line === undefined ? {} : { beforeStop: () => line.before() }),
     });
+    // The service restarted: whether calls come in again (PANT-3755).
+    if (line !== undefined && (result.outcome === 'updated' || result.outcome === 'rolled_back')) {
+      const said = await line.after().catch(() => undefined);
+      if (said !== undefined) result.lines.push(said);
+    }
     if (input.host === undefined && result.outcome === 'updated') await store(home, UPDATE_KEYS.failed, '', undefined);
     return result;
   }

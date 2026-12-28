@@ -72,6 +72,8 @@ export interface ApplyDeps {
    * meeting window does not apply: the service may be down). Default `quiet`.
    */
   live?: () => Promise<Quiet>;
+  /** Asked right before the stop; what it says (the phone line goes down, PANT-3755) is the next line. */
+  beforeStop?: () => Promise<string | undefined>;
   /** A version not to try again (the one an automatic update last failed to install). */
   skip?: string;
   /**
@@ -334,6 +336,8 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
     return { outcome: 'build_failed', from, to, reason: message(error), lines: [...lines, `${message(error)}.`] };
   }
   try {
+    const notice = await deps.beforeStop?.().catch(() => undefined);
+    if (notice !== undefined) lines.push(notice);
     await target.stop();
     await target.backupData();
     lines.push('Stopped the service and copied every database aside.');
