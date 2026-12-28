@@ -14,6 +14,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="site.css" />
     <script src="site.js" defer></script>
+    <script type="module" src="face/face.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to the page</a>
@@ -38,7 +39,8 @@
             <p class="lead">
               Cardea answers your phone and joins your video meetings. It finds out who is there and what they want, then
               puts them through to you, books a time or keeps a note for you. It runs on your own computer and is free and
-              open source. Calls on a real number and real meetings are not proven live yet.
+              open source. Calls on a real number and real meetings are not proven live yet:
+              <a href="#proven">see the list</a>. Anything else on it is marked ◇ below.
             </p>
             <div class="actions">
               <a class="button primary" href="#install">Install</a>
@@ -46,33 +48,62 @@
             </div>
             <p class="small">No account with us. Nothing is sent home. The demo needs no install and no key.</p>
           </div>
-          <figure class="call" aria-labelledby="call-caption">
-            <div class="call-head">
-              <span class="call-who">Jordan Vale, Juniper Lane Studio</span>
-              <span class="call-number">+1 555 0142</span>
+          <figure class="face" data-face aria-labelledby="face-caption">
+            <div class="face-frame">
+              <svg class="face-picture" data-face-picture viewBox="0 0 64 64" role="img" aria-label="Doorway, Cardea's own face: an arched doorway with two eyes, two brows and three voice bars for a mouth">
+                <path class="face-plate" d="M11 57V30a21 21 0 0 1 42 0V57Z" />
+                <path class="face-arch" d="M11 57V30a21 21 0 0 1 42 0V57" />
+                <g data-features>
+                  <g data-brows="neutral" class="face-mark">
+                    <rect x="21" y="17.5" width="6" height="2" rx="1" />
+                    <rect x="37" y="17.5" width="6" height="2" rx="1" />
+                  </g>
+                  <g data-brows="raised" class="face-mark" display="none">
+                    <rect x="21" y="15.5" width="6" height="2" rx="1" />
+                    <rect x="37" y="15.5" width="6" height="2" rx="1" />
+                  </g>
+                  <g data-brows="furrowed" class="face-line" display="none">
+                    <path d="M21.5 16.5L27 19" />
+                    <path d="M42.5 16.5L37 19" />
+                  </g>
+                  <g data-gaze>
+                    <g data-eyes="open" class="face-mark">
+                      <rect x="22" y="22" width="5" height="8" rx="2.5" />
+                      <rect x="37" y="22" width="5" height="8" rx="2.5" />
+                    </g>
+                    <g data-eyes="closed" class="face-mark" display="none">
+                      <rect x="21.5" y="25.2" width="6" height="1.6" rx="0.8" />
+                      <rect x="36.5" y="25.2" width="6" height="1.6" rx="0.8" />
+                    </g>
+                    <g data-eyes="wide" class="face-mark" display="none">
+                      <rect x="21.8" y="20.8" width="5.4" height="10.4" rx="2.7" />
+                      <rect x="36.8" y="20.8" width="5.4" height="10.4" rx="2.7" />
+                    </g>
+                    <g data-eyes="squint" class="face-line" display="none">
+                      <path d="M21.5 27.5Q24.5 22.5 27.5 27.5" />
+                      <path d="M36.5 27.5Q39.5 22.5 42.5 27.5" />
+                    </g>
+                  </g>
+                  <rect class="face-bar" data-bar="0" x="19" y="43" width="6" height="6" rx="3" />
+                  <rect class="face-bar face-bar-middle" data-bar="1" x="29" y="41" width="6" height="10" rx="3" />
+                  <rect class="face-bar" data-bar="2" x="39" y="43" width="6" height="6" rx="3" />
+                </g>
+              </svg>
+              <div class="face-stage" data-face-stage hidden></div>
             </div>
-            <ol class="call-lines">
-              <li class="said-cardea">
-                <span class="speaker">Cardea</span>Good afternoon, this is Cardea for Alex Rivera. Who is calling, please?
-              </li>
-              <li class="said-guest">
-                <span class="speaker">Jordan</span>Hi, it's Jordan from Juniper Lane Studio. We spoke last month about the
-                shop sign.
-              </li>
-              <li class="said-cardea">
-                <span class="speaker">Cardea</span>Welcome back, Jordan. Alex is busy just now. Shall I book you a time
-                this week?
-              </li>
-              <li class="said-guest"><span class="speaker">Jordan</span>Thursday morning would be great.</li>
-              <li class="said-cardea">
-                <span class="speaker">Cardea</span>Thursday at 10:30 is free. It is in Alex's calendar, and I have sent you
-                the details.
-              </li>
-            </ol>
-            <div class="call-outcome"><span class="tag">Booked</span> Thursday 10:30, Jordan Vale</div>
-            <figcaption id="call-caption">
-              An invented call, the way Cardea shows one to you. Every person, business and number on this page is made
-              up.
+            <div class="face-controls" data-face-controls hidden>
+              <div class="face-states" role="group" aria-label="Show the face">
+                <button type="button" class="chip" data-state="listening">Listening</button>
+                <button type="button" class="chip" data-state="thinking">Thinking</button>
+                <button type="button" class="chip" data-state="speaking">Speaking</button>
+                <button type="button" class="chip" data-state="pleased">Pleased</button>
+              </div>
+              <button type="button" class="chip chip-3d" data-face-3d hidden>Show in 3D</button>
+            </div>
+            <p class="small face-status" role="status" aria-live="polite" data-face-status></p>
+            <figcaption id="face-caption">
+              Doorway, the face Cardea comes with. In video meetings it is on the assistant's camera, with its own voice
+              <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>. You can bring your own face and voice.
             </figcaption>
           </figure>
         </div>
@@ -83,7 +114,7 @@
         <ol class="steps">
           <li>
             <strong>Someone calls.</strong> Cardea greets them with the name and opening line you wrote, and says it is
-            an assistant if they sincerely ask. On a real number this is not proven live yet.
+            an assistant if they sincerely ask. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
           </li>
           <li>
             <strong>It finds out who and why.</strong> It asks who they are and what they want, and remembers people who
@@ -91,52 +122,72 @@
           </li>
           <li>
             <strong>It follows your rules.</strong> It puts the caller through to you, books a time, or writes down
-            what they want for you, as you decided. Putting a caller through is not proven live yet.
+            what they want for you, as you decided. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
           </li>
           <li>
             <strong>You stay in charge.</strong> You see the conversation as it happens in your browser, can take over,
             and read a short summary afterwards.
           </li>
         </ol>
+        <figure class="call" aria-labelledby="call-caption">
+          <div class="call-head">
+            <span class="call-who">Jordan Vale, Juniper Lane Studio</span>
+            <span class="call-number">+1 555 0142</span>
+          </div>
+          <ol class="call-lines">
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Good afternoon, this is Cardea for Alex Rivera. Who is calling, please?
+            </li>
+            <li class="said-guest">
+              <span class="speaker">Jordan</span>Hi, it's Jordan from Juniper Lane Studio. We spoke last month about the
+              shop sign.
+            </li>
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Welcome back, Jordan. Alex is busy just now. Shall I book you a time
+              this week?
+            </li>
+            <li class="said-guest"><span class="speaker">Jordan</span>Thursday morning would be great.</li>
+            <li class="said-cardea">
+              <span class="speaker">Cardea</span>Thursday at 10:30 is free. It is in Alex's calendar, and I have sent you
+              the details.
+            </li>
+          </ol>
+          <div class="call-outcome"><span class="tag">Booked</span> Thursday 10:30, Jordan Vale</div>
+          <figcaption id="call-caption">
+            An invented call, the way Cardea shows one to you. Every person, business and number on this page is made
+            up.
+          </figcaption>
+        </figure>
       </section>
 
       <section id="apart" aria-labelledby="apart-title">
-        <h2 id="apart-title">What sets it apart</h2>
+        <h2 id="apart-title">What it does that others do not</h2>
+        <p>Each one links to the page of the documentation that shows how.</p>
         <ul class="cards">
           <li class="card">
-            <h3>Remembers callers</h3>
-            <p>It knows who called before and what about, and that memory stays in your install.</p>
+            <h3>Several assistants, each behind its own wall</h3>
+            <p>One install runs several assistants, for example one per team. Each has its own rules, voice, calendar and memory, kept apart from the others.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/multi-persona-roster.md">How several assistants work</a></p>
           </li>
           <li class="card">
-            <h3>Answers from what you checked</h3>
-            <p>It learns from a page or a file you give it, and you check the list before it uses any of it.</p>
+            <h3>Every part can be swapped</h3>
+            <p>The phone company, the model, the voice, the memory and the calendar each plug in, and you can change any of them in settings.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/adapters.md#the-swap-rule">How swapping works</a></p>
           </li>
           <li class="card">
-            <h3>Comes to your calls on video</h3>
-            <p>
-              It joins the meetings it is invited to, with its own face and voice, and takes notes. Not proven live yet.
-            </p>
+            <h3>Facts are checked before callers hear them</h3>
+            <p>A caller hears only what a person approved, word for word, at the computer.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/knowledge.md#making-an-entry-public-needs-a-person-at-the-terminal">How approval works</a></p>
           </li>
           <li class="card">
-            <h3>Follows your rules</h3>
-            <p>You decide who gets through, whether it books on its own or asks you first, and what sellers hear.</p>
+            <h3>You see what a call costs to run</h3>
+            <p>Setup shows each service&rsquo;s price per minute before anything is bought, and every call keeps what it used: minutes, characters spoken and model tokens.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/usage.md">What is counted</a></p>
           </li>
           <li class="card">
-            <h3>Run by you</h3>
-            <p>
-              It runs on your own computer. Switching answering on, keys and other important changes wait for your yes.
-            </p>
-          </li>
-          <li class="card">
-            <h3>Several assistants, one install</h3>
-            <p>One install runs several assistants, each with its own rules, knowledge and memory, for example one per team.</p>
-          </li>
-          <li class="card">
-            <h3>Works with your AI</h3>
-            <p>
-              Claude or another assistant can work with it over MCP, read-only unless you allow more. A change it asks
-              for waits for a person.
-            </p>
+            <h3>A caller cannot change its rules</h3>
+            <p>Its rules come only from you and from its code. Whatever a caller says is treated as words to answer, never as a rule.</p>
+            <p class="proof"><a href="{{REPO}}/blob/main/docs/adapters.md#conversation-safety">How its rules are kept</a></p>
           </li>
         </ul>
       </section>
@@ -223,7 +274,7 @@
           <p>
             Yes: it answers only while that computer is on, awake and online. On a Mac it keeps running after you close
             its window. There is a <a href="{{REPO}}/blob/main/docs/install-server.md">guide for a rented server</a>;
-            running it on your own server is not proven live yet.
+            running it on your own server <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.
           </p>
           <h3>What leaves my computer?</h3>
           <p>
@@ -238,10 +289,10 @@
           <h3>What happens to an urgent call?</h3>
           <p>
             You say what counts as urgent and when. Then an urgent caller is put through at once, or it takes a message
-            marked urgent. Putting a caller through and taking a message on a real number are not proven live yet.
+            marked urgent. <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>
           </p>
           <h3>Which calendars does it work with?</h3>
-          <p>Cal.com, Calendly, iCal feeds, CalDAV and Google Calendar. None is proven live with a real calendar yet.</p>
+          <p>Cal.com, Calendly, iCal feeds, CalDAV and Google Calendar <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.</p>
           <h3>Does the caller know it is not a person?</h3>
           <p>You write its name and opening line. It answers truthfully when sincerely asked.</p>
           <h3>Which languages does it speak?</h3>
@@ -256,17 +307,28 @@
             Its pages listen on this computer only.
           </p>
           <h3>Can I use it from my phone?</h3>
-          <p>Install it on a computer, then open its pages in any browser. As a phone app it is not proven live yet.</p>
+          <p>Install it on a computer, then open its pages in any browser. As a phone app <a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>.</p>
+          <h3>Can my own AI assistant use it?</h3>
+          <p>Claude or another assistant can work with it over MCP, read-only unless you allow more.</p>
           <h3>Where do I report a problem?</h3>
           <p>Open an issue on the <a href="{{REPO}}/issues">project page</a>.</p>
         </div>
+      </section>
+
+      <section id="maker" aria-labelledby="maker-title">
+        <h2 id="maker-title">Other tools by the same maker</h2>
+        <ul class="maker">
+          <li><a href="https://github.com/mdostal">The maker&rsquo;s other projects on GitHub</a></li>
+          <li><a href="https://flayr.social">Flayr</a>, to make a character with its own face and voice for Cardea.</li>
+        </ul>
       </section>
 
       <section id="licence" aria-labelledby="licence-title">
         <h2 id="licence-title">Licence</h2>
         <p>
           Cardea is open source under the <a href="{{REPO}}/blob/main/LICENSE">MIT licence</a>. The source is on
-          <a href="{{REPO}}">the project page</a>.
+          <a href="{{REPO}}">the project page</a>. Doorway, the face above, is drawn from Cardea&rsquo;s own logo and
+          shares that licence.
         </p>
       </section>
     </main>

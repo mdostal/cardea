@@ -132,8 +132,8 @@ function plate(into: Part) {
   into.indices.push(first, first + 1, first + line.length);
 }
 
-const EYE_Y: [number, number] = [19, 27];
-const BROW_Y: [number, number] = [13.5, 15.5];
+const EYE_Y: [number, number] = [22, 30];
+const BROW_Y: [number, number] = [17.5, 19.5];
 
 /** Every morph name this model has, as the face controls read them (ARKit). */
 export const DOORWAY_MORPHS = [
@@ -175,10 +175,10 @@ function doorwayParts(dark: boolean): Part[] {
 
   const brows = part('brows', '#F2F5F7');
   for (const [x0, x1, side, inner] of [
-    [20.5, 27.5, 'Left', 27.5],
-    [36.5, 43.5, 'Right', 36.5],
+    [21, 27, 'Left', 27],
+    [37, 43, 'Right', 37],
   ] as const) {
-    const nearInner = (x: number) => 1 - Math.abs(x - inner) / 7;
+    const nearInner = (x: number) => 1 - Math.abs(x - inner) / 6;
     box(brows, x0, BROW_Y[0], x1, BROW_Y[1], 1.5, {
       browInnerUp: ([x]) => [0, -1.5 - 1.5 * nearInner(x), 0],
       [`browDown${side}`]: ([x]) => [0, 2.6 * nearInner(x) - 0.4, 0],
@@ -187,7 +187,7 @@ function doorwayParts(dark: boolean): Part[] {
   }
 
   // The three voice bars are the mouth: teal, amber, teal, in the logo's on-dark colours (the plate is dark), resting at 6, 10 and 6 high.
-  const mouthMiddle = 44;
+  const mouthMiddle = 46;
   const bars = [
     { x: 19, rest: 6, open: 5, color: '#6CC0BE', name: 'mouth-left', side: -1 },
     { x: 29, rest: 10, open: 9, color: '#F0B84A', name: 'mouth-middle', side: 0 },

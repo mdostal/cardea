@@ -24,7 +24,7 @@ export const MOUTHS: Record<string, { heights: [number, number, number]; inward:
   F: { heights: [8, 12, 8], inward: 2.5 },
 };
 const BAR_X = [19, 29, 39] as const;
-const BAR_MIDDLE = 44;
+const BAR_MIDDLE = 46;
 /** How far a full smile lifts the outer bars, in the picture's units (64 high). */
 const SMILE_LIFT = 3;
 const SETTLE_MS = 1000;
