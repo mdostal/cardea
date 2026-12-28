@@ -1,0 +1,61 @@
+id: s33-proof
+epic: cardea-s33-installed-app
+title: "One real call: the phone is alerted, the caller is put through, the call plays back"
+status: pending
+complexity: low
+methodology: bdd
+depends_on: ["s33-real-calls-only", "s33-tell-me", "s33-put-through-page", "s33-call-sound"]
+description: |
+  The live check of the epic on the real line, from a phone that is not the operator's, with recording on and an
+  alert device signed up. Design section 3.6.
+acceptance_criteria:
+- "Given a device signed up, when the call ends, then the device shows the push within a minute."
+- "Given the caller asking for the operator, then they are put through to the number set on the page, which presses 1."
+- "Given the call's page, then both sides play up to the put-through and the page says the recording ended there."
+- "Given a typed test talk afterwards, then no alert goes and it is not listed until the switch is on."
+- "Given the result, then docs/live-checks.md has date, build, and each step with what was seen; no real number or name."
+test_plan:
+- "The live call, once; any failure is a bug ticket on the story it belongs to."
+cross_cutting:
+- concern: documentation
+  action: "docs/live-checks.md."
+- concern: generic-core
+  action: "Numbers masked, no names."
+- concern: trust-boundary
+  action: "No caller text in the record beyond what the page shows to the operator."
+- concern: operation-parity
+  action: "No new operation."
+metric:
+  applies: false
+  justification: "A single live check."
+risks:
+- severity: medium
+  description: "The line is down on the day."
+  mitigation: "Wait for s29's line checks; the other stories are already proved by tests."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.6"
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]

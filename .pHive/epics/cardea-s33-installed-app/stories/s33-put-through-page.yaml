@@ -1,0 +1,107 @@
+id: s33-put-through-page
+epic: cardea-s33-installed-app
+title: "Set on the page who callers are put through to"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+description: |
+  Putting a caller through works for up to three numbers, but only the setup wizard sets one, at the terminal. A card
+  in Settings, Calls sets one to three, offers the operator's confirmed number (D141) with one press, and says how any
+  other number proves itself on first use. Changing them becomes approval-required: a signed-in person's press, or an
+  approval at the terminal; API and MCP only ask. Design section 3.3, proposed D152.
+acceptance_criteria:
+- "Given Settings, Calls, then a card Put callers through to lists the targets in order, with label and masked number."
+- "Given a confirmed operator number, then the card offers Use my phone with the masked number, and one press adds it as a target without any call."
+- "Given a new number typed with a label, when a signed-in person saves it, then it is stored, and the card says the number confirms the first call by pressing 1."
+- "Given a fourth target, a label with digits, a number that is not valid, or a number Cardea itself answers on, then it is refused with the reason."
+- "Given settings.forward.set over the API or MCP, then a pending approval is made with old and new numbers masked, and nothing changes until it is approved."
+- "Given the terminal, when cardea settings screening --forward is used, then the same approval is asked."
+- "Given settings.forward.list without read_sensitive, then numbers are masked."
+- "Given two or three targets during a live call, then the Put through button offers each by label."
+test_plan:
+- "Unit: settings.forward.set is in the approval-required list; validation cases; own-number refusal."
+- "API and MCP: the set call returns a pending approval; parity test."
+- "operator-ui: the card, Use my phone, save, remove, reorder; TakeoverBar menu."
+- "Approval from the browser by a signed-in person (D110), and refused without one."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/screening/config.ts
+    purpose: "Lines 31, 39-43, 86-98, 201-212: targets and checks"
+  - path: apps/receptionist/src/settings/screening-source.ts
+    purpose: "Lines 37-45 and 69-75: stored and confirmed"
+  - path: apps/receptionist/src/settings/protected.ts
+    purpose: "Approval-required keys"
+  - path: apps/receptionist/src/wizard/steps/screening.ts
+    purpose: "The only place a target is set today"
+  - path: apps/receptionist/src/operator-call/number.ts
+    purpose: "D141 confirmed number"
+  - path: apps/operator-ui/src/live/TakeoverBar.tsx
+    purpose: "Lines 125-181: Put through"
+  - path: apps/operator-ui/src/screens/YourRules.tsx
+    purpose: "Lines 822-835: handover.ring only"
+  - path: docs/browser-approvals.md
+    purpose: "What a signed-in person may approve in the browser"
+files_to_modify:
+- file: apps/receptionist/src/settings/protected.ts
+  change: "Forward targets approval-required"
+- file: apps/receptionist/src/settings/screening-source.ts
+  change: "Write through the approval"
+- file: apps/receptionist/src/screening/config.ts
+  change: "Refuse Cardea's own numbers"
+- file: apps/receptionist/src/cli/commands/settings.ts
+  change: "--forward with the approval prompt"
+- file: apps/operator-ui/src/live/TakeoverBar.tsx
+  change: "Menu for two or three targets"
+- file: docs/browser-approvals.md
+  change: "Forward targets"
+files_to_create:
+- "apps/receptionist/src/operations/ops/forward.ts"
+- "apps/operator-ui/src/settings/PutThroughCard.tsx"
+cross_cutting:
+- concern: documentation
+  action: "docs/phone.md and docs/operator-ui.md say how to set them; docs/browser-approvals.md lists them."
+- concern: generic-core
+  action: "No real number in code, tests or fixtures; test numbers from the reserved ranges."
+- concern: trust-boundary
+  action: "An injected API or MCP client cannot change where callers go: it only makes a pending approval."
+- concern: operation-parity
+  action: "settings.forward.list and settings.forward.set on the CLI, the API and MCP."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the proof call of s33-proof."
+risks:
+- severity: high
+  description: "A caller sent to a stranger's number."
+  mitigation: "Approval-required; the press-1 whisper; masked numbers in the approval."
+- severity: medium
+  description: "A trial carrier account rings only verified numbers."
+  mitigation: "The card shows the docs/phone.md hint when the carrier says so."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.3; section 10 answers the grill."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]

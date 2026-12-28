@@ -1,0 +1,115 @@
+id: s33-call-sound
+epic: cardea-s33-installed-app
+title: "A Plivo call's sound is kept on this computer and plays on its page"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: ["s33-put-through-page"]
+description: |
+  The Plivo path keeps transcripts only, because only Twilio's carrier records. Every sound of a Plivo call passes
+  through Cardea's media stream, so Cardea writes it itself: one stereo file per call (caller left, Cardea right) under
+  the receptionist's recordings directory, behind the existing CallRecorder contract, played by the existing player.
+  Recording stays asked in the wizard and announced (D51); the adapter's guard that turns announced calls away is
+  replaced by speaking the announcement. Design section 3.4, proposed D153.
+acceptance_criteria:
+- "Given recording.audio_default on and a Plivo call, then the caller hears the announcement before the greeting and the call goes on; it is not counted as missed."
+- "Given the same on Sinch, which has no recorder, then the call is still turned away as before."
+- "Given a call with both sides speaking and a barge-in, then the file has the caller on the left and Cardea on the right, in step within 100 ms over 20 minutes on a fake clock, with only the played part of the cut-off reply."
+- "Given the call's page, when Play is pressed, then the file plays through the existing route with ranges, and a timed line jumps to its place."
+- "Given a caller put through, then the recording stops there and the page says so."
+- "Given the line dropping or Cardea stopping mid-call, then the file is closed or recovered as a short file and the call says recording cut short."
+- "Given recording.audio_default off, then no file is written and no announcement made."
+- "Given the retention days passed or the call erased, then the file is gone; given a data export, then the file is in it as data-handling already does."
+- "Given a token without read_sensitive, then the recording route refuses."
+test_plan:
+- "Unit: the stereo writer, .part rename, recovery on start."
+- "Unit: two-leg timing with the played mark and a fake clock, barge-in, gaps."
+- "Unit: decideRecording gives audio for channel.phone-plivo with a recorder; Sinch unchanged."
+- "Adapter: the fake Plivo stream with recording on is answered and announced (the guard at adapter.ts:627 replaced)."
+- "Playback route over a local file with Range headers."
+- "Erase and retention on a local file."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/recording/host.ts
+    purpose: "Lines 66-80 CallRecorder; lines 104-117 decideRecording"
+  - path: apps/receptionist/src/recording/paths.ts
+    purpose: "Line 31: AUDIO_CAPABLE_CHANNELS"
+  - path: apps/receptionist/src/recording/playback.ts
+    purpose: "Streams from recorder fetch"
+  - path: apps/receptionist/src/http/recording-playback.ts
+    purpose: "Line 21: the route"
+  - path: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+    purpose: "Line 352 stream; lines 419-560 dial; line 627 the guard"
+  - path: apps/receptionist/src/adapters/channel/phone-plivo/media.ts
+    purpose: "Lines 123, 282-294: playAudio, playedStream, inbound frames"
+  - path: apps/receptionist/src/room-sound/pcm.ts
+    purpose: "mulaw, resample, writeWav"
+  - path: apps/receptionist/src/data-handling/recordings.ts
+    purpose: "Lines 2-10: local recordings path"
+files_to_modify:
+- file: apps/receptionist/src/recording/paths.ts
+  change: "channel.phone-plivo is audio-capable when a stream recorder is wired"
+- file: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+  change: "Speak the announcement instead of turning the call away; feed both legs to the recorder; stop at the dial"
+- file: apps/receptionist/src/adapters/channel/phone-plivo/media.ts
+  change: "Tap inbound frames and played outbound frames"
+- file: apps/receptionist/src/room-sound/pcm.ts
+  change: "Stereo writer"
+- file: docs/recording.md
+  change: "What is stored and where (D153)"
+- file: docs/phone.md
+  change: "Line 86: the Plivo path records"
+files_to_create:
+- "apps/receptionist/src/recording/stream-recorder.ts"
+cross_cutting:
+- concern: documentation
+  action: "docs/recording.md and docs/phone.md change in the same pull request."
+- concern: generic-core
+  action: "Test audio is generated tones and invented speech; no real call."
+- concern: trust-boundary
+  action: "The file is on the operator listener only, behind read_sensitive; never sent out."
+- concern: operation-parity
+  action: "No new operation; playback is the existing route."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the proof call of s33-proof."
+risks:
+- severity: high
+  description: "The two tracks drift."
+  mitigation: "Write Cardea's side by the played mark and fill silence; 20-minute fake-clock test."
+- severity: medium
+  description: "Every Plivo call becomes missed if the guard is not changed."
+  mitigation: "The adapter test with recording on is in the behaviour spec before any wiring."
+- severity: medium
+  description: "Disk use."
+  mitigation: "Retention days, a space note, nothing written when recording is off."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.4; section 10 answers the grill."
+- path: .pHive/epics/cardea-s25-library/epic.yaml
+  relevant_excerpt: "D130 (proposed): carrier audio as local files; this story uses the same place"
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]

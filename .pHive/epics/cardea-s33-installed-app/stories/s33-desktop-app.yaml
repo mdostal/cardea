@@ -1,0 +1,99 @@
+id: s33-desktop-app
+epic: cardea-s33-installed-app
+title: "An icon opens Cardea in its own window, with no address or port to see"
+status: pending
+ticket: PANT-3570
+complexity: high
+methodology: bdd
+depends_on: []
+needs_first:
+- "The operator lifts PANT-3570's hold (backlog by the operator's word, 26 Dec)"
+description: |
+  Cardea runs as a user service and is opened by typing an address. A small launcher makes sure the service runs,
+  waits for it, and opens the page in an app window of the browser the operator already has; Linux gets a .desktop
+  file and icon, the Mac a Cardea.app the installer opens at its end, Windows comes in s32. It may point at one Cardea
+  elsewhere. No embedded browser, no new runtime, no signing. Design section 3.5, proposed D154.
+acceptance_criteria:
+- "Given Linux after scripts/install, then Cardea is in the applications menu with its icon."
+- "Given the Mac after Install Cardea.app, then Cardea.app is in Applications and the installer opens it at its end instead of a browser tab."
+- "Given the service stopped, when the icon is used, then the service is started, the launcher waits for it to answer, and the page opens."
+- "Given Chrome or Edge, then the page opens in an app window with no address bar; given neither, a normal tab."
+- "Given the same computer, then the page opens signed in (D133)."
+- "Given a remote target set, then the launcher opens that https address and stores no token."
+- "Given any test or gate, then no window is opened: the open step is handed in and checked as a command."
+test_plan:
+- "Unit: the launcher's start, wait and open command for each system, with a fake open."
+- "Unit: the .desktop file and the app bundle's Info.plist are valid (desktop-file-validate if present, plutil on the Mac checker)."
+- "this-computer sign-in holds for a loopback app window (unit on control/ui/this-computer.ts)."
+- "The operator double-clicks the icon once; the result goes in docs/live-checks.md."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/cli/commands/where.ts
+    purpose: "Lines 90-95: the user service"
+  - path: apps/receptionist/src/where/service.ts
+    purpose: "systemd and Podman units"
+  - path: scripts/install
+    purpose: "launchd agent on the Mac, the install"
+  - path: packaging/mac
+    purpose: "Install Cardea.app"
+  - path: apps/operator-ui/public/manifest.webmanifest
+    purpose: "standalone, scope /ui/"
+  - path: apps/receptionist/src/control/ui/this-computer.ts
+    purpose: "Same-computer sign-in conditions"
+  - path: apps/receptionist/src/core/listen-config.ts
+    purpose: "Operator listener port"
+files_to_modify:
+- file: scripts/install
+  change: "Install the launcher, icon and .desktop file; the Mac opens Cardea.app at the end"
+- file: packaging/mac
+  change: "Cardea.app beside the installer"
+files_to_create:
+- "packaging/linux/cardea.desktop"
+- "apps/receptionist/src/cli/commands/open.ts"
+cross_cutting:
+- concern: documentation
+  action: "docs/install.md says how Cardea opens; docs/research/windows-install.md points at it."
+- concern: generic-core
+  action: "No real name, address or company; the remote target is the operator's own."
+- concern: trust-boundary
+  action: "The launcher stores no token; sign-in is as on the page."
+- concern: operation-parity
+  action: "cardea open is a CLI convenience with a written exclusion (it opens a window on this computer)."
+metric:
+  applies: false
+  justification: "Proved by its own tests and the operator's double-click."
+risks:
+- severity: medium
+  description: "A test opens a window on the operator's desktop (level zero rule)."
+  mitigation: "The open step is injected; no test calls the real one."
+- severity: low
+  description: "The browser's --app flag changes."
+  mitigation: "Fallback to a normal tab."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.5; section 10 answers the grill."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
