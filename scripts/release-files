@@ -10,6 +10,8 @@
 #   cardea-<version>.tar.gz.sig   its signature
 #   install                       scripts/install of that release, the line a person pastes
 #   install-server                scripts/install-server of that release
+#   Install-Cardea-<version>.zip  Install Cardea.app around that install (scripts/mac-app, PANT-3695); signed and
+#                                 checked by Apple when this runs on a Mac with a Developer ID certificate
 #   SHA256SUMS                    the SHA-256 of each file above, as `sha256sum -c` reads it
 #
 # The signature is checked first against release-keys/*.pem of this checkout (or the .pem files of --keys), with Node; a release no key here
@@ -77,12 +79,15 @@ mkdir -p "$out"
 cp "$from/$name" "$from/$name.sig" "$out/"
 install -m 0755 "$work/scripts/install" "$out/install"
 install -m 0755 "$work/scripts/install-server" "$out/install-server"
+app="Install-Cardea-$version.zip"
+bash "$root/scripts/mac-app" "$version" --from "$out" --out "$out" ||
+  fail "Install Cardea.app could not be built; the files in $out are not complete"
 (
   cd "$out"
-  for file in "$name" "$name.sig" install install-server; do
+  for file in "$name" "$name.sig" install install-server "$app"; do
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$file"; else shasum -a 256 "$file"; fi
   done >SHA256SUMS
 )
 printf 'Wrote the files of release %s to %s:\n' "$version" "$out"
 sed 's/^/  /' "$out/SHA256SUMS"
-printf 'Nothing was uploaded. Attach these five files to the release v%s.\n' "$version"
+printf 'Nothing was uploaded. Attach these six files to the release v%s.\n' "$version"

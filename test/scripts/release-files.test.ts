@@ -48,17 +48,26 @@ function run(t: ReturnType<typeof setup>, ...args: string[]) {
 }
 
 describe('scripts/release-files', () => {
-  it('writes the archive, signature, both installers of that release and their checksums, and sends nothing', () => {
+  it('writes the archive, signature, both installers and the Mac app of that release and their checksums, and sends nothing', () => {
     const t = setup();
     const result = run(t, 'v1.4.0', '--from', t.signed, '--out', t.out, '--keys', t.keyDir);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Nothing was uploaded');
     expect(readdirSync(t.out).sort()).toEqual(
-      ['SHA256SUMS', 'cardea-1.4.0.tar.gz', 'cardea-1.4.0.tar.gz.sig', 'install', 'install-server'].sort(),
+      [
+        'Install-Cardea-1.4.0.zip',
+        'SHA256SUMS',
+        'cardea-1.4.0.tar.gz',
+        'cardea-1.4.0.tar.gz.sig',
+        'install',
+        'install-server',
+      ].sort(),
     );
+    // Off a Mac the app is built all the same and the run says it is not signed (PANT-3695).
+    expect(result.stdout).toContain('NOT SIGNED');
     expect(readFileSync(join(t.out, 'install'), 'utf8')).toContain('install of the release');
     const sums = readFileSync(join(t.out, 'SHA256SUMS'), 'utf8').trim().split('\n');
-    expect(sums).toHaveLength(4);
+    expect(sums).toHaveLength(5);
     for (const line of sums) {
       const [hex, file] = line.split(/\s+/);
       expect(hex).toBe(sha256(join(t.out, file as string)));
