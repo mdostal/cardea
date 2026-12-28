@@ -33,7 +33,7 @@ All steps were done in this order on 2026-12-28; use the same order for the next
 2. [x] History, open issues and pull requests scanned again, then the repository made public.
 3. [x] Signed release files published (`scripts/release-files`), checked against `SHA256SUMS`.
 4. [x] Built website copied to `gh-pages`, GitHub Pages turned on (branch `gh-pages`, folder `/`).
-5. [x] From computers signed in to nothing: the site and the demo opened without an error; the install line worked on an empty Ubuntu 24.04 (73 s) and the Mac app on a Mac (80 s); an older install saw the new release on GitHub.
+5. [x] From computers signed in to nothing: the site and the demo opened without an error; the install line worked on an empty Ubuntu 24.04 (73 s) and the Mac app on a Mac (80 s); an older install saw the new release on GitHub. Replacing the program was proven on a real install that reads the same signed files from a folder, not yet from GitHub.
 6. [ ] The maker's tools page. Announcements are the founder's to post.
 
 Not covered by these runs: the warning macOS shows when a downloaded, unsigned app is first opened, because the test Mac had nobody signed in at its screen, and Windows, which gets its own double-click installer in the next release (epic s32).
