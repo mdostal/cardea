@@ -22,6 +22,7 @@ import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkClaims, checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
+import { checkSiteClaims } from './site-build.mjs';
 import { checkStories } from './story-status.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -451,7 +452,7 @@ export const INTERNAL_WORDS = [
 ];
 
 /** The pages a stranger reads first, where no internal word may appear. */
-export const INTERNAL_WORD_FILES = ['README.md'];
+export const INTERNAL_WORD_FILES = ['README.md', 'site/index.html'];
 
 const wordPattern = (word) =>
   word === 'PANT-<n>' ? /(^|[^A-Za-z0-9])(PANT-\d+)/gi : new RegExp(`(^|[^A-Za-z0-9])(${word})(?![A-Za-z0-9])`, 'gi');
@@ -494,6 +495,13 @@ export function checkReadmeClaims(root = defaultRoot, ledger = loadLedger(root))
   return checkClaims('README.md', firstScreen(readFileSync(path, 'utf8')), ledger).map(
     (problem) => `README first screen: ${problem}`,
   );
+}
+
+/** The website (site/index.html) makes the same promises: each claim has a passed live check or says it is not proven. */
+export function checkSitePageClaims(root = defaultRoot, ledger = loadLedger(root)) {
+  const path = join(root, 'site', 'index.html');
+  if (!existsSync(path)) return [];
+  return checkSiteClaims('site/index.html', readFileSync(path, 'utf8'), ledger).map((problem) => `website: ${problem}`);
 }
 
 /** The pages whose relative links are followed: the README, the sections moved out of it and the policy. */
@@ -792,6 +800,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...checkInstallRehearsalSync(root),
     ...checkLiveChecks(root),
     ...checkReadmeClaims(root),
+    ...checkSitePageClaims(root),
     ...checkInternalWords(root),
     ...checkLinks(root),
     ...checkStories(root).map((problem) => `story-status: ${problem}`),

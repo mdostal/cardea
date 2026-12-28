@@ -1,0 +1,460 @@
+/* The website (s31-site). Colours, type and spacing from .pHive/brand/tokens.json; no web fonts, nothing
+   loaded from another host, and nothing moves by itself. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #faf8f4;
+  --surface: #ffffff;
+  --raised: #f1eee7;
+  --border: #d8d3c8;
+  --text: #1b2328;
+  --muted: #4b5860;
+  --primary: #14595c;
+  --on-primary: #ffffff;
+  --accent: #e0a030;
+  --focus: #14595c;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 10px;
+  --quick: 120ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101619;
+    --surface: #182125;
+    --raised: #212c31;
+    --border: #33424a;
+    --text: #ecefef;
+    --muted: #a3b0b5;
+    --primary: #6cc0be;
+    --on-primary: #0b1a1b;
+    --accent: #f0b84a;
+    --focus: #6cc0be;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+  margin: 0 0 1rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--primary);
+  text-underline-offset: 0.15em;
+}
+
+/* Links inside a sentence are tall enough to tap. */
+main p a:not(.button) {
+  padding-block: 0.3rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  z-index: 1;
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+.small {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* The first screen. */
+
+.site-head {
+  padding: 1rem 1.25rem 0;
+}
+
+main section.hero {
+  padding: 0 1.25rem 3rem;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 72rem;
+  margin: 0 auto 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.brand img {
+  display: block;
+}
+
+.top-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.hero-grid {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+
+.lead {
+  font-size: 1.1875rem;
+  margin: 0 0 1.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 44px;
+  padding: 0.6rem 1.25rem;
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.button:hover {
+  text-decoration: underline;
+}
+
+/* The picture of a call. */
+
+.call {
+  margin: 0;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.call-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.call-number {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.call-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.call-lines li {
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.call-lines .said-cardea {
+  border-left: 4px solid var(--primary);
+}
+
+.call-lines .said-guest {
+  border-left: 4px solid var(--accent);
+}
+
+.speaker {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.call-outcome {
+  margin-top: 0.9rem;
+  font-weight: 600;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.875rem;
+}
+
+.call figcaption {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* The sections below it. */
+
+main section {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+main section + section {
+  border-top: 1px solid var(--border);
+}
+
+main > section > p {
+  max-width: 46rem;
+}
+
+.steps {
+  max-width: 46rem;
+  padding-left: 1.5rem;
+}
+
+.steps li + li {
+  margin-top: 0.75rem;
+}
+
+.cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+.card,
+.install-card {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cards p {
+  margin: 0;
+}
+
+.installs {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  margin: 1.5rem 0;
+}
+
+main .install-card {
+  padding: 1.25rem;
+  margin: 0;
+  max-width: none;
+}
+
+/* The card for the visitor's own computer comes first (site.js sets data-os on the page). */
+html[data-os="mac"] .install-card[data-os~="mac"],
+html[data-os="linux"] .install-card[data-os~="linux"],
+html[data-os="windows"] .install-card[data-os~="windows"] {
+  order: -1;
+  border: 2px solid var(--primary);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.line pre {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  background: var(--raised);
+}
+
+@media (max-width: 640px) {
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tr:first-child {
+    display: none;
+  }
+
+  td {
+    border: 0;
+    padding: 0.15rem 0;
+  }
+
+  td:first-child {
+    font-weight: 700;
+  }
+}
+
+.proven {
+  padding-left: 1.25rem;
+}
+
+.check-state {
+  font-weight: 600;
+}
+
+.faq {
+  max-width: 46rem;
+}
+
+.faq h3 {
+  margin-top: 1.75rem;
+}
+
+footer {
+  padding: 2rem 1.25rem 3rem;
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing here animates; this keeps it so if a transition is ever added. */
+  *,
+  *::before,
+  *::after {
+    transition: none;
+  }
+}

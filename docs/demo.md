@@ -31,10 +31,14 @@ under any path on any static host. Serve it with the headers `cardea demo` sends
 nothing from another address:
 
 ```
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 ```
+
+On GitHub Pages, which sends no headers, `scripts/site-build` puts the demo under the website's
+`demo/` folder and writes the same policy into its page as a `<meta>` tag (without
+`frame-ancestors`, which a tag cannot carry). See [launch.md](launch.md#building-the-website).
 
 ### Keeping it on the real screens
 

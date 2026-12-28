@@ -31,6 +31,7 @@ const STEPS = [
   'run ui:e2e -w @cardea/operator-ui',
   'run ui:e2e:service -w @cardea/operator-ui',
   'run ui:e2e:phone -w @cardea/operator-ui',
+  'run ui:e2e:site -w @cardea/operator-ui',
   'run container:check',
   'run audit:check',
   'run release:dry-run',
