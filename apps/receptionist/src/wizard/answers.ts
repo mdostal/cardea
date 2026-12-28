@@ -200,7 +200,14 @@ export function loadAnswersFile(path: string, registry: Registry): LoadedAnswers
 /** `loadAnswersFile` over text already read. `source` names the file in messages. */
 export function parseAnswers(
   text: string,
-  opts: { source: string; baseDir: string; registry: Registry; mnemosyneSpaces?: boolean },
+  opts: {
+    source: string;
+    baseDir: string;
+    registry: Registry;
+    mnemosyneSpaces?: boolean;
+    /** Who may open a `*_FILE` target, on Windows; tests inject it (PANT-3727). */
+    access?: AccessHost;
+  },
 ): LoadedAnswers {
   const { source } = opts;
   const entries = readEntries(text, source);
@@ -260,7 +267,7 @@ export function parseAnswers(
       throw new AnswersFileError(source, `${key} must be the path of a file.`, { field: key, position });
     }
     const target = isAbsolute(value) ? value : resolve(opts.baseDir, value);
-    secrets.set(name, readSecretFile(source, key, target, position));
+    secrets.set(name, readSecretFile(source, key, target, position, opts.access));
   }
 
   checkRequired(source, opts.registry, answers, secrets, {
