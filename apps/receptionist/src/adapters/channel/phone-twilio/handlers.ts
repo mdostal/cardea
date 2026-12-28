@@ -214,7 +214,7 @@ export interface PhoneCallDeps {
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   /**
    * A new call was answered busy and never reached a conversation (PANT-3654): it is stored as a missed call and
-   * the operator is told. Ids only, never the number. Never awaited by the answer; absent, nothing is kept.
+   * the operator is told. The number goes with it only to be stored (PANT-3747). Never awaited by the answer; absent, nothing is kept.
    */
   missed?(call: { callId: string; contactId: string; ends?: PhoneEnds }): Promise<void>;
   /**

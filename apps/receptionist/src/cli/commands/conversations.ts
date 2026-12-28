@@ -15,7 +15,7 @@ const repeated = (value: string, previous: unknown): string[] => [
 const filters = [
   {
     flags: '--receptionist <slug>',
-    field: 'receptionists',
+    field: 'slugs',
     description: 'only this receptionist (repeatable; default all)',
     parse: repeated,
   },
@@ -42,7 +42,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--type <type>',
         field: 'types',
-        description: 'call, missed, message, meeting, text or test (repeatable; default all but test)',
+        description: 'call, missed, message, meeting, typed or test (repeatable; default all but test)',
         parse: repeated,
       },
     ],

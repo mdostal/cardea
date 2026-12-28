@@ -6,15 +6,15 @@ import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import type { StoredCall } from './records.js';
 
 /** What a stored conversation is: a phone call, one in a meeting, a typed one with a guest, or the operator's test. */
-export const CONVERSATION_TYPES = ['call', 'meeting', 'text', 'test'] as const;
+export const CONVERSATION_TYPES = ['call', 'meeting', 'typed', 'test'] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 
 /** What a list may be narrowed to: a type, or the phone calls that were missed or left a message. */
-export const CONVERSATION_KINDS = ['call', 'missed', 'message', 'meeting', 'text', 'test'] as const;
+export const CONVERSATION_KINDS = ['call', 'missed', 'message', 'meeting', 'typed', 'test'] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 
 /** What is listed when nothing is asked for: everything but the operator's own tests. */
-export const LISTED_KINDS: readonly ConversationKind[] = ['call', 'meeting', 'text'];
+export const LISTED_KINDS: readonly ConversationKind[] = ['call', 'meeting', 'typed'];
 
 /** The records `find` looks for. */
 export const RECORD_KINDS = ['conversation', 'message', 'meeting', 'booking', 'thread'] as const;
@@ -85,7 +85,7 @@ export interface FoundCallers {
 /** `callPathOf` in SQL: a meeting dialled into by phone is a meeting. */
 const TYPE = `case when c.meeting_id is not null then 'meeting'
   when c.channel_id glob 'channel.phone-*' or c.channel_id glob 'phone_agent.*' then 'call'
-  when c.channel_id in ('channel.console', 'channel.local') then 'test' else 'text' end`;
+  when c.channel_id in ('channel.console', 'channel.local') then 'test' else 'typed' end`;
 
 const HAS_MESSAGE = 'exists (select 1 from messages m where m.call_id = c.id)';
 
@@ -94,7 +94,7 @@ const KIND_TEST: Readonly<Record<ConversationKind, string>> = {
   missed: `((${TYPE}) = 'call' and c.missed is not null)`,
   message: `((${TYPE}) = 'call' and ${HAS_MESSAGE})`,
   meeting: `(${TYPE}) = 'meeting'`,
-  text: `(${TYPE}) = 'text'`,
+  typed: `(${TYPE}) = 'typed'`,
   test: `(${TYPE}) = 'test'`,
 };
 
@@ -190,7 +190,7 @@ export async function countConversations(
        from calls c where ${sql}`,
     values,
   );
-  return row ?? { call: 0, missed: 0, message: 0, meeting: 0, text: 0, test: 0 };
+  return row ?? { call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0 };
 }
 
 /**

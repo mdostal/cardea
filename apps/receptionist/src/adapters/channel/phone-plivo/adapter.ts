@@ -180,7 +180,7 @@ export async function callerOf(
 }
 /**
  * Keeps a new call on `desk` that was answered busy as a missed call (PANT-3654), by its caller's contact id and
- * never the number. Not awaited by the answer; a failure is logged without anything about the call.
+ * with its numbers only to be stored (PANT-3747). Not awaited by the answer; a failure is logged without anything about the call.
  */
 export function busyMissed(desk: Desk, from: string, ends: PhoneEnds, callId: string): void {
   const { wiring } = desk;

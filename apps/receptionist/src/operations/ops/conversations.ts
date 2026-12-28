@@ -86,7 +86,7 @@ const descending = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
 const filterInput = {
   /** Only these receptionists; left out, every one this caller may reach. */
-  receptionists: z.array(slugField).min(1).max(200).optional(),
+  slugs: z.array(slugField).min(1).max(200).optional(),
   /** Only calls to this phone line, by the `id` of `numbers.list`. */
   line: z
     .string()
@@ -136,7 +136,7 @@ const listOutput = z.strictObject({
     missed: count,
     message: count,
     meeting: count,
-    text: count,
+    typed: count,
     test: count,
   }),
   /** The cursor of the next, older page; null when this page holds the last one. */
@@ -171,7 +171,7 @@ export const conversationsListOperation: Operation<typeof listInput, typeof list
       throw new OperationError('Searching conversations needs the read_sensitive scope.');
     }
     const after = decodeCursor(input.cursor, 'conversations.list');
-    const from = await reached(ctx, input.receptionists);
+    const from = await reached(ctx, input.slugs);
     const filter = filterOf(input);
     const { found, notRead } = await readEach(ctx, from, async (reads, { slug }) => ({
       rows: await reads.page({
@@ -183,7 +183,7 @@ export const conversationsListOperation: Operation<typeof listInput, typeof list
       }),
       counts: await reads.counts(filter),
     }));
-    const counts = { all: 0, call: 0, missed: 0, message: 0, meeting: 0, text: 0, test: 0 };
+    const counts = { all: 0, call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0 };
     const rows: { slug: string; row: ConversationRow }[] = [];
     for (const { one, value } of found) {
       for (const kind of CONVERSATION_KINDS) counts[kind] += value.counts[kind];
@@ -268,7 +268,7 @@ export const conversationsPeopleOperation: Operation<typeof peopleInput, typeof 
   outputByteCap: 1024 * 1024,
   async handler(ctx, input) {
     const after = decodeCursor(input.cursor, 'conversations.people');
-    const from = await reached(ctx, input.receptionists);
+    const from = await reached(ctx, input.slugs);
     const filter = filterOf(input);
     const { found, notRead } = await readEach(ctx, from, (reads) => reads.callers(filter));
     const people = new Map<string, Person>();
