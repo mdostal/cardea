@@ -14,25 +14,18 @@ import { loadLedger } from '../../scripts/live-checks.mjs';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const script = join(repoRoot, 'scripts', 'docs-check.mjs');
 
-/** Every document docs-check reads (the files it requires statements in and the stale-string scope). */
+/** Every document docs-check reads (the files it requires statements in, the stale-string scope and the README's link targets). */
 const CHECKED = [
   'README.md',
+  'SECURITY.md',
+  'CHANGELOG.md',
   'KICKOFF.md',
   'CLAUDE.md',
-  'docs/deep-dive',
-  'docs/contributing.md',
-  'docs/adapters.md',
-  'docs/control-surfaces.md',
-  'docs/first-receptionist.md',
-  'docs/live-checks.yaml',
-  'docs/memory.md',
-  'docs/knowledge.md',
-  'docs/receptionist-lifecycle.md',
-  'docs/data-handling.md',
-  'docs/research/company-assistant.md',
-  'docs/handoff-epic-2.md',
-  'docs/response-rules.md',
-  'docs/receptionist-types.md',
+  'AGENTS.md',
+  'answers.example.yaml',
+  // All of docs/: the README links many of these, and docs-check follows every link (PANT-3696).
+  'docs',
+  'skills',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',
   '.pHive/project-profile.yaml',

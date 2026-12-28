@@ -19,9 +19,9 @@
 // strings; F4 and F5 stories add the docs/adapters.md cases.
 
 import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
+import { checkClaims, checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
 import { checkStories } from './story-status.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -61,6 +61,13 @@ export const CASES = [
     file: 'README.md',
     section: 'Security notes',
     required: ['not secure erase', 'unencrypted at rest', 'trusted in-process code', 'no dynamic loading'],
+  },
+  {
+    // s31-readme (PANT-3696): a stranger finds how to contribute and how to report a security fault.
+    name: 'README links the contributing guide and the security policy',
+    file: 'README.md',
+    section: 'Contributing and security reports',
+    required: ['docs/contributing.md', 'SECURITY.md'],
   },
   {
     // B1.7: the engine boundary test is a lint, and the engine README says so.
@@ -418,6 +425,134 @@ export const STALE_FILES = [
   '.pHive/project-profile.yaml',
 ];
 
+/**
+ * s31-readme (PANT-3696): names of the operator's private systems, which a stranger reading the README
+ * cannot know. Matched as whole words, case-insensitive; `PANT-<n>` is a ticket of the private tracker.
+ */
+export const INTERNAL_WORDS = [
+  'Pantheon',
+  'Rolodex',
+  'Mnemosyne',
+  'Portunus',
+  'Heimdall',
+  'Janus',
+  'Consus',
+  'Votum',
+  'Suada',
+  'GigRadar',
+  'Argus',
+  'Vesta',
+  'Vulcan',
+  'Multica',
+  'Auriga',
+  'pHive',
+  'god',
+  'PANT-<n>',
+];
+
+/** The pages a stranger reads first, where no internal word may appear. */
+export const INTERNAL_WORD_FILES = ['README.md'];
+
+const wordPattern = (word) =>
+  word === 'PANT-<n>' ? /(^|[^A-Za-z0-9])(PANT-\d+)/gi : new RegExp(`(^|[^A-Za-z0-9])(${word})(?![A-Za-z0-9])`, 'gi');
+
+/** Returns one problem per internal word in the files a stranger reads first, with its line. */
+export function checkInternalWords(root = defaultRoot, files = INTERNAL_WORD_FILES, words = INTERNAL_WORDS) {
+  const problems = [];
+  for (const file of files) {
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    readFileSync(path, 'utf8')
+      .split('\n')
+      .forEach((line, at) => {
+        for (const word of words) {
+          for (const match of line.matchAll(wordPattern(word))) {
+            problems.push(`internal word: ${file}:${at + 1}: "${match[2]}"`);
+          }
+        }
+      });
+  }
+  return problems;
+}
+
+/** The heading where the README's first screen ends: below it is the part for developers. */
+export const FIRST_SCREEN_END = 'Install from a clone';
+
+/** The README's first screen: everything above `## Install from a clone` (the whole text without it). */
+export function firstScreen(readme) {
+  const end = readme.search(new RegExp(`^## ${FIRST_SCREEN_END}$`, 'm'));
+  return end === -1 ? readme : readme.slice(0, end);
+}
+
+/**
+ * The README's first screen makes the same promises as release notes: a claim whose live check
+ * (docs/live-checks.yaml) has not passed is left out or marked "not proven live" in the same item.
+ */
+export function checkReadmeClaims(root = defaultRoot, ledger = loadLedger(root)) {
+  const path = join(root, 'README.md');
+  if (!existsSync(path)) return [];
+  return checkClaims('README.md', firstScreen(readFileSync(path, 'utf8')), ledger).map(
+    (problem) => `README first screen: ${problem}`,
+  );
+}
+
+/** The pages whose relative links are followed: the README, the sections moved out of it and the policy. */
+export const LINK_FILES = ['README.md', 'docs/original-vision.md', 'SECURITY.md'];
+
+/** GitHub's anchor for a heading: lower case, punctuation dropped, spaces to hyphens. */
+export function headingAnchor(heading) {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+/** Every anchor of a markdown text, with GitHub's `-1`, `-2` for repeated headings; code is skipped. */
+function anchorsOf(text) {
+  const seen = new Map();
+  const anchors = new Set();
+  for (const line of withoutFences(text).split('\n')) {
+    const match = /^#{1,6} (.+?)\s*#*\s*$/.exec(line);
+    if (!match) continue;
+    const base = headingAnchor(match[1].replace(/`/g, ''));
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return anchors;
+}
+
+const withoutFences = (text) => text.replace(/^[ \t]*(`{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm, '');
+const withoutCode = (text) => withoutFences(text).replace(/`[^`\n]*`/g, '');
+
+/** Returns one problem per relative link (file or heading) in `files` that leads nowhere. */
+export function checkLinks(root = defaultRoot, files = LINK_FILES) {
+  const problems = [];
+  for (const file of files) {
+    const path = join(root, file);
+    if (!existsSync(path)) {
+      problems.push(`${file}: file is missing`);
+      continue;
+    }
+    const text = readFileSync(path, 'utf8');
+    for (const [, target] of withoutCode(text).matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+      const [where, anchor] = target.split('#');
+      const linked = where === '' ? path : resolve(dirname(path), decodeURIComponent(where));
+      if (!existsSync(linked)) {
+        problems.push(`${file}: broken link "${target}"`);
+        continue;
+      }
+      if (anchor === undefined || anchor === '') continue;
+      if (!linked.endsWith('.md') || !anchorsOf(readFileSync(linked, 'utf8')).has(anchor.toLowerCase())) {
+        problems.push(`${file}: broken link "${target}"`);
+      }
+    }
+  }
+  return problems;
+}
+
 /** Expands STALE_FILES under `root`: a `dir/*.md` entry lists that directory; missing files are skipped. */
 export function staleFiles(root, patterns = STALE_FILES) {
   const files = [];
@@ -656,6 +791,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...commands,
     ...checkInstallRehearsalSync(root),
     ...checkLiveChecks(root),
+    ...checkReadmeClaims(root),
+    ...checkInternalWords(root),
+    ...checkLinks(root),
     ...checkStories(root).map((problem) => `story-status: ${problem}`),
   ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
