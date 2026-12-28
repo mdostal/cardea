@@ -57,7 +57,7 @@ To set up your own receptionist, run `cardea setup` (or `cardea init`) without `
 
 ## Status
 
-Cardea is preparing its first release (0.1.0). The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
+Cardea 0.1.0, the first release, came out on 2026-12-28; `dev` holds the work after it. The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
 
 ## Contributing and security reports
 
@@ -76,7 +76,7 @@ Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fa
 ```sh
 npm ci && npm run build
 cardea() { npm run -s cardea -- "$@"; }
-cardea version                                   # 0.1.0
+cardea version                                   # 0.1.1-dev.0
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- no-workflows gate-summary            # passes
 npm run verify          # VERIFY OK <commit> <date>
@@ -132,7 +132,7 @@ If `init` or `receptionist add` is interrupted, run the same command again; that
 
 ```sh
 cardea start &                                   # the URL and one line per receptionist
-curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0"}
+curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.1-dev.0"}
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status       # 401
 cardea status                                    # studio, personal: ready
 cardea start                                     # refuses: port 8752 is already in use
