@@ -55,13 +55,13 @@ describe('useChosen and NoReceptionist (PANT-3703)', () => {
   it('shows a loading line while receptionist.list has not answered', async () => {
     draw(<Probe />, never);
     expect(screen.getByTestId('state').textContent).toBe('loading');
-    expect(screen.getByText("Loading receptionists…")).toBeTruthy();
+    expect(screen.getByText('Loading receptionists…')).toBeTruthy();
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
   it('keeps loading while the top bar is about to choose from an answered list', async () => {
     draw(<Probe />, () => ({ receptionists: [{ slug: 'front-desk', level: 'screening' }] }));
-    await screen.findByText("Loading receptionists…");
+    await screen.findByText('Loading receptionists…');
     await new Promise((done) => setTimeout(done, 20));
     expect(screen.getByTestId('state').textContent).toBe('loading');
     expect(screen.queryByText(EMPTY)).toBeNull();
@@ -90,7 +90,7 @@ describe('useChosen and NoReceptionist (PANT-3703)', () => {
   it('is the chosen receptionist once there is one, and draws nothing in its place', () => {
     draw(<Probe />, never, 'studio');
     expect(screen.getByTestId('state').textContent).toBe('chosen');
-    expect(screen.queryByText("Loading receptionists…")).toBeNull();
+    expect(screen.queryByText('Loading receptionists…')).toBeNull();
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
