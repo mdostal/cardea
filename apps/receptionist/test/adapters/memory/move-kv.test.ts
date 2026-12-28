@@ -1,10 +1,15 @@
 // M5.11: One-time data move of `memory.builtin` records from `adapter_kv` into the SQLite graph.
-import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ContactRef, MemoryCapability } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
-import { KV_MOVE_MARKER_KEY, memoryBuiltin } from '../../../src/adapters/memory/builtin/index.js';
+import {
+  createSqliteGraphStorage,
+  KV_MOVE_MARKER_KEY,
+  memoryBuiltin,
+  moveKvToGraph,
+} from '../../../src/adapters/memory/builtin/index.js';
 import { migrate } from '../../../src/store/migrate.js';
 import { RECEPTIONIST_MIGRATIONS } from '../../../src/store/receptionist-store.js';
 import { openStore } from '../../../src/store/sqlite.js';
@@ -33,8 +38,12 @@ function previousMigrationsDir(): string {
 const ATTESTED: ContactRef = { contactId: 'ct_111122223333444455556666', assurance: 'carrier_attested' };
 
 describe('M5.11 key-value data move', () => {
-  it('key-value records move once and read the same', async () => {
-    const store = await openStore(':memory:');
+  it.each([true, false])('preserves recall and wipes old bytes, already copied = %s', async (copied) => {
+    const dir = mkdtempSync(join(tmpdir(), 'cardea-cleanup-'));
+    tempDirs.push(dir);
+    const store = await openStore(join(dir, 'cardea.db'));
+    const planted = 'obsolete-envelope-only-782341';
+    const containsText = () => readdirSync(dir).some((file) => readFileSync(join(dir, file)).includes(planted));
     try {
       // 1. Migrate to previous schema (0001..0007) and seed adapter_kv directly as previous builtin did.
       await migrate(store, previousMigrationsDir());
@@ -63,11 +72,11 @@ describe('M5.11 key-value data move', () => {
       const seedKv = createSqliteScopeStorage(store, memoryBuiltin.id);
       await seedKv.set(
         `e:${JSON.stringify([ATTESTED.contactId, 'call/call-99'])}`,
-        JSON.stringify({ v: 1, value: callRecord, visibility: 'private', provenance: 'summary' }),
+        JSON.stringify({ obsolete: planted, v: 1, value: callRecord, visibility: 'private', provenance: 'summary' }),
       );
       await seedKv.set(
         `e:${JSON.stringify([ATTESTED.contactId, 'last_call'])}`,
-        JSON.stringify({ v: 1, value: callRecord, visibility: 'private', provenance: 'summary' }),
+        JSON.stringify({ obsolete: planted, v: 1, value: callRecord, visibility: 'private', provenance: 'summary' }),
       );
       await seedKv.set(
         `e:${JSON.stringify([null, 'faq-hours'])}`,
@@ -106,7 +115,23 @@ describe('M5.11 key-value data move', () => {
         )) as MemoryCapability;
       };
 
+      const queue = createSqliteScopeStorage(store, 'memory.mcp');
+      await queue.set('queue', 'keep');
+      const card = `e:${JSON.stringify([ATTESTED.contactId, 'card'])}`;
+      await seedKv.set(card, 'keep');
+      if (copied) await moveKvToGraph(store, createSqliteGraphStorage(store));
+      await store.exec(`create trigger require_marker before delete on adapter_kv
+        when not exists(select 1 from adapter_kv where key='${KV_MOVE_MARKER_KEY}')
+        begin select raise(abort,'missing marker'); end`);
+      await store.get('pragma wal_checkpoint(truncate)');
+      expect(containsText()).toBe(true);
       const first = await openMemory();
+      expect(containsText()).toBe(false);
+      expect(await queue.get('queue')).toBe('keep');
+      expect(await seedKv.get(card)).toBe('keep');
+      expect(await seedKv.get('public-index')).toBeUndefined();
+      expect(await first.get('call/call-99', { contact: ATTESTED })).toEqual(callRecord);
+      expect(await first.get('faq-hours')).toEqual(pub1);
       const graph = first.graph!('operator');
 
       // Calls are interaction nodes for the right contact.
@@ -126,20 +151,22 @@ describe('M5.11 key-value data move', () => {
       expect(searched.map((e) => e.id)).toEqual(['offer-advisory']);
       expect((await graph.getNode('info-heard'))?.provenance).toBe('transcript');
 
-      // Marker row was written and old adapter_kv rows are left in place.
+      // Marker row was written and old adapter_kv rows have gone.
       const marker = await store.get<{ value: string }>('select value from adapter_kv where key = ?', [
         KV_MOVE_MARKER_KEY,
       ]);
       expect(marker).toBeDefined();
       const oldKvCount = await store.get<{ c: number }>(
-        "select count(*) as c from adapter_kv where key like 'memory.builtin/e:%'",
+        "select count(*) as c from adapter_kv where key like 'memory.builtin/e:%' and value != 'keep'",
       );
-      expect(oldKvCount?.c).toBe(5);
+      expect(oldKvCount?.c).toBe(0);
 
       // 3. Second open changes nothing.
       const snapshotBefore = await store.all('select id, kind, title, updated_at from kg_nodes order by id');
+      await first.put('call/new', 'new note', { contact: ATTESTED, visibility: 'private', provenance: 'summary' });
       const second = await openMemory();
       const snapshotAfter = await store.all('select id, kind, title, updated_at from kg_nodes order by id');
+      expect(await second.get('call/new', { contact: ATTESTED })).toBe('new note');
       expect(snapshotAfter).toEqual(snapshotBefore);
       expect(await second.get('last_call', { contact: ATTESTED })).toEqual(callRecord);
     } finally {
