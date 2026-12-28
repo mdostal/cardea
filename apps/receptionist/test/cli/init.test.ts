@@ -199,6 +199,10 @@ describe('cardea init', () => {
           name: 'Front desk',
           named: false,
           state: 'ready',
+          job: 'external-receptionist',
+          audience: 'outside',
+          assistant: { id: 'studio', name: 'Example Studio', picture: false },
+          line_ids: [],
         },
       ],
     });

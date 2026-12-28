@@ -159,7 +159,7 @@ async function insertMessage(tx: Store, message: MessageRecord, callId: string |
   );
 }
 
-/** Columns of migration 0076: the number checked again here, so nothing but a number is ever stored in it. */
+/** Columns of migration 0077: the number checked again here, so nothing but a number is ever stored in it. */
 async function writeEnds(tx: Store, callId: string, ends: StoredEnds): Promise<void> {
   const from = callerNumberOf(ends.from);
   await tx.run('update calls set caller_number = ?, number_withheld = ?, line_id = ? where id = ?', [
