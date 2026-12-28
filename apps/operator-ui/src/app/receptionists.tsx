@@ -28,6 +28,8 @@ export interface Receptionists {
   /** The screen the operator was on when the list was read. */
   readAt: string | null;
   failed: boolean;
+  /** True outside the provider, where no list is ever read (a screen drawn on its own). */
+  outside?: boolean;
   /** The name shown for a short name; the short name itself when it is not known here. */
   nameOf(slug: string): string;
   reload(): Promise<void>;
@@ -37,6 +39,7 @@ const NONE: Receptionists = {
   list: null,
   readAt: null,
   failed: false,
+  outside: true,
   nameOf: (slug) => slug,
   reload: async () => {},
 };
