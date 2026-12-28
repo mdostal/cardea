@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { INTERNAL_WORDS } from '../../scripts/docs-check.mjs';
+import { checkInternalWords, checkSitePageClaims, INTERNAL_WORDS } from '../../scripts/docs-check.mjs';
 import { type Ledger, type LiveCheck, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from '../../scripts/live-checks.mjs';
 import {
   buildSite,
@@ -214,5 +214,25 @@ describe('scripts/site-build', () => {
     expect(run.stdout).toContain(out);
     expect(readFileSync(join(out, 'demo', 'index.html'), 'utf8')).toContain('Content-Security-Policy');
     expect(readFileSync(join(out, '.nojekyll'), 'utf8')).toBe('');
+  });
+});
+
+describe('docs-check on the website', () => {
+  it('passes the page as it is and checks its claims and internal words', () => {
+    expect(checkSitePageClaims(repoRoot)).toEqual([]);
+    expect(checkInternalWords(repoRoot).filter((problem) => problem.includes('site/index.html'))).toEqual([]);
+  });
+
+  it('fails a page that makes an unproven claim or names an internal word', () => {
+    const root = temp('cardea-site-docs-');
+    mkdirSync(join(root, 'site'));
+    mkdirSync(join(root, 'docs'));
+    writeFileSync(join(root, 'docs', 'live-checks.yaml'), readFileSync(join(repoRoot, 'docs', 'live-checks.yaml')));
+    writeFileSync(
+      join(root, 'site', 'index.html'),
+      '<main><p>Cardea joins your Google Meet calls.</p><p>Built on Pantheon.</p></main>\n',
+    );
+    expect(checkSitePageClaims(root).join('\n')).toMatch(/website: site\/index.html: item 1:/);
+    expect(checkInternalWords(root).join('\n')).toMatch(/site\/index.html:1: "Pantheon"/);
   });
 });

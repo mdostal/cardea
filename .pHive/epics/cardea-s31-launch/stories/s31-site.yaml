@@ -1,7 +1,12 @@
 id: s31-site
 epic: cardea-s31-launch
 title: The website, with Cardea to try in the browser
-status: pending
+status: done
+ticket: PANT-3697
+proof:
+- test/scripts/site-build.test.ts
+- apps/operator-ui/e2e/site.spec.ts
+- test/scripts/docs-check.test.ts
 complexity: high
 methodology: bdd
 depends_on:
