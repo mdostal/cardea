@@ -100,6 +100,10 @@ function bookedOf(id: string | undefined, given: unknown): CalendarEvent['booked
   return { receptionist: data[CARDEA_RECEPTIONIST_PROPERTY], event: id, ...(booking === undefined ? {} : { booking }) };
 }
 
+/** Whether an event is one of a series: the provider names the time it was first meant for. */
+export const isOfSeries = (given: unknown): boolean =>
+  GoogleEventSchema.safeParse(given).data?.originalStartTime !== undefined;
+
 /**
  * One event of the provider. `undefined` for an event of whole days, which no meeting is, and
  * `'skipped'` for one that cannot be read.

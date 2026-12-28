@@ -147,6 +147,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
+  // "On your calendars" on the Meetings page (PANT-3758). Sending is confirmed as joining is; no longer counting a
+  // calendar as busy waits for Approve (`approvalRequiredWhen`).
+  'meetings.yours.calendars': 'run',
+  'meetings.yours.choose': 'run',
+  'meetings.yours.list': 'run',
+  'meetings.yours.send': 'run',
+  'meetings.yours.unsend': 'run',
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
   'meetings.chat.import': 'run',
   'meetings.chat.list': 'run',
