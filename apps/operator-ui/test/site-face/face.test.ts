@@ -10,6 +10,7 @@ import { DOORWAY_MORPHS, doorwayModel } from '../../src/site-face/doorway-model'
 import { MOUTHS, startFace } from '../../src/site-face/face';
 
 const page = readFileSync(resolve(import.meta.dirname, '../../../../site/index.html'), 'utf8');
+const REST = MOUTHS.X?.heights ?? [];
 const figure = /<figure class="face"[\s\S]*?<\/figure>/.exec(page)?.[0] ?? '';
 
 let reduced = false;
@@ -35,10 +36,13 @@ afterEach(() => {
 });
 
 const face = () => document.querySelector<HTMLElement>('[data-face]') as HTMLElement;
-const button = (state: string) => face().querySelector<HTMLButtonElement>(`button[data-state="${state}"]`) as HTMLButtonElement;
+const button = (state: string) =>
+  face().querySelector<HTMLButtonElement>(`button[data-state="${state}"]`) as HTMLButtonElement;
 const bars = () => [...face().querySelectorAll('[data-bar]')].map((bar) => Number(bar.getAttribute('height')));
 const shown = (part: string) =>
-  [...face().querySelectorAll(`[data-${part}]`)].filter((el) => el.getAttribute('display') !== 'none').map((el) => el.getAttribute(`data-${part}`));
+  [...face().querySelectorAll(`[data-${part}]`)]
+    .filter((el) => el.getAttribute('display') !== 'none')
+    .map((el) => el.getAttribute(`data-${part}`));
 
 describe('the website face', () => {
   it('reads without the script: the picture is there and the buttons are hidden', () => {
@@ -52,7 +56,9 @@ describe('the website face', () => {
     for (const state of ['listening', 'thinking', 'speaking', 'pleased']) {
       button(state).click();
       expect(face().dataset.faceState).toBe(state);
-      const pressed = [...face().querySelectorAll('button[data-state]')].filter((b) => b.getAttribute('aria-pressed') === 'true');
+      const pressed = [...face().querySelectorAll('button[data-state]')].filter(
+        (b) => b.getAttribute('aria-pressed') === 'true',
+      );
       expect(pressed).toEqual([button(state)]);
     }
     button('pleased').click();
@@ -67,12 +73,14 @@ describe('the website face', () => {
     button('speaking').click();
     expect(frames).toBe(0);
     // The still speaking frame opens the mouth beyond its rest.
-    expect(Math.max(...bars())).toBeGreaterThan(Math.max(...MOUTHS.X.heights));
+    expect(Math.max(...bars())).toBeGreaterThan(Math.max(...REST));
     expect(shown('eyes')).toHaveLength(1);
     expect(shown('brows')).toHaveLength(1);
-    expect(face().querySelector('[data-features]')?.getAttribute('transform')).toMatch(/^translate\(0\.00 0\.00\) rotate\(0\.00 /);
+    expect(face().querySelector('[data-features]')?.getAttribute('transform')).toMatch(
+      /^translate\(0\.00 0\.00\) rotate\(0\.00 /,
+    );
     button('speaking').click();
-    expect(bars()).toEqual(MOUTHS.X.heights);
+    expect(bars()).toEqual(REST);
   });
 
   it('offers 3D only where the browser can draw it', () => {

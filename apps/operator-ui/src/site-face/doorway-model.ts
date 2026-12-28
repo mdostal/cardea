@@ -43,10 +43,10 @@ function part(name: string, hex: string): Part {
 /** Adds one flat quad (corners in order round its front) with the morphs that move its corners. */
 function quad(into: Part, corners: readonly Point[], morphs: Record<string, Morph>) {
   const [a, b, c] = corners.map(toModel) as [Point, Point, Point, Point];
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const length = Math.hypot(n[0] ?? 0, n[1] ?? 0, n[2] ?? 0) || 1;
+  const u: Point = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v: Point = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n: Point = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const length = Math.hypot(n[0], n[1], n[2]) || 1;
   const first = into.positions.length / 3;
   for (const corner of corners) {
     into.positions.push(...toModel(corner));
@@ -256,7 +256,14 @@ export function doorwayModel(dark = false): ArrayBuffer {
       min[axis] = Math.min(min[axis] ?? 0, array[i] ?? 0);
       max[axis] = Math.max(max[axis] ?? 0, array[i] ?? 0);
     }
-    accessors.push({ bufferView: view(array, 34962), componentType: 5126, count: array.length / 3, type: 'VEC3', min, max });
+    accessors.push({
+      bufferView: view(array, 34962),
+      componentType: 5126,
+      count: array.length / 3,
+      type: 'VEC3',
+      min,
+      max,
+    });
     return accessors.length - 1;
   };
 

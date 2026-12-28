@@ -18,7 +18,11 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: { face: 'src/site-face/entry.ts' },
-      output: { entryFileNames: '[name].js', chunkFileNames: 'face-[name]-[hash].js', assetFileNames: 'face-[name]-[hash][extname]' },
+      output: {
+        entryFileNames: '[name].js',
+        chunkFileNames: 'face-[name]-[hash].js',
+        assetFileNames: 'face-[name]-[hash][extname]',
+      },
     },
   },
 });

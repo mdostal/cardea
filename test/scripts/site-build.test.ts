@@ -15,12 +15,12 @@ import {
   buildSite,
   checkSiteClaims,
   costRows,
-  UNPROVEN_MARK,
   DEMO_CSP,
   externalLoads,
   PAGE_CSP,
   pageItems,
   renderProven,
+  UNPROVEN_MARK,
 } from '../../scripts/site-build.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -115,14 +115,22 @@ describe('the built page', () => {
     const rows = apart.match(/<li class="card">[\s\S]*?<\/li>/g) ?? [];
     expect(rows).toHaveLength(5);
     for (const row of rows) {
-      expect(row).toMatch(/<a href="https:\/\/github\.com\/mdostal\/cardea\/blob\/main\/docs\/[a-z-]+\.md(#[a-z-]+)?">/);
+      expect(row).toMatch(
+        /<a href="https:\/\/github\.com\/mdostal\/cardea\/blob\/main\/docs\/[a-z-]+\.md(#[a-z-]+)?">/,
+      );
     }
-    for (const word of ['several assistants', 'swapped', 'checked before callers hear', 'costs', 'cannot change its rules']) {
+    for (const word of [
+      'several assistants',
+      'swapped',
+      'checked before callers hear',
+      'costs',
+      'cannot change its rules',
+    ]) {
       expect(plain(apart).toLowerCase()).toContain(word);
     }
   });
 
-  it('links the maker\'s other tools near the end, as plain links', () => {
+  it("links the maker's other tools near the end, as plain links", () => {
     const maker = /<section id="maker"[\s\S]*?<\/section>/.exec(page)?.[0] ?? '';
     expect(maker).toContain('<a href="https://github.com/mdostal">');
     expect(maker).toContain('<a href="https://flayr.social">');
@@ -218,11 +226,17 @@ describe('claims on the page follow docs/live-checks.yaml', () => {
   it('reads the mark as its label, so an item with the mark says "not proven live"', () => {
     const mark = `<a class="unproven" href="#proven" aria-label="${NOT_PROVEN} yet, see the list">◇</a>`;
     expect(checkSiteClaims('x.html', `<p>It joins meetings ${mark}.</p>`, open)).toEqual([]);
-    expect(pageItems(`<p>It joins meetings ${mark}.</p>`)).toEqual([`It joins meetings ${NOT_PROVEN} yet, see the list .`]);
+    expect(pageItems(`<p>It joins meetings ${mark}.</p>`)).toEqual([
+      `It joins meetings ${NOT_PROVEN} yet, see the list .`,
+    ]);
     // Another link, or a mark without the words, does not count.
     expect(checkSiteClaims('x.html', '<p>It joins meetings <a href="#proven">◇</a>.</p>', open)).toHaveLength(1);
     expect(
-      checkSiteClaims('x.html', '<p>It joins meetings <a class="unproven" href="#proven" aria-label="soon">◇</a>.</p>', open),
+      checkSiteClaims(
+        'x.html',
+        '<p>It joins meetings <a class="unproven" href="#proven" aria-label="soon">◇</a>.</p>',
+        open,
+      ),
     ).toHaveLength(1);
   });
 
@@ -286,7 +300,17 @@ describe('scripts/site-build', () => {
     const out = join(temp('cardea-site-cli-'), 'site');
     const run = spawnSync(
       'bash',
-      [join(repoRoot, 'scripts', 'site-build'), '--out', out, '--demo', fakeDemo(), '--face', fakeFace(), '--version', '0.1.0'],
+      [
+        join(repoRoot, 'scripts', 'site-build'),
+        '--out',
+        out,
+        '--demo',
+        fakeDemo(),
+        '--face',
+        fakeFace(),
+        '--version',
+        '0.1.0',
+      ],
       { encoding: 'utf8' },
     );
     expect(run.stderr).toBe('');

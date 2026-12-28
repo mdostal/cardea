@@ -57,8 +57,7 @@ const decode = (text) =>
 export const UNPROVEN_MARK =
   '<a class="unproven" href="#proven" aria-label="not proven live yet, see the list" title="Not proven live yet">◇</a>';
 const markRe = /<a\b[^>]*\bclass="(?:[^"]*\s)?unproven(?:\s[^"]*)?"[^>]*>[\s\S]*?<\/a>/gi;
-const withMarksRead = (html) =>
-  html.replace(markRe, (mark) => ` ${/\baria-label="([^"]*)"/i.exec(mark)?.[1] ?? ''} `);
+const withMarksRead = (html) => html.replace(markRe, (mark) => ` ${/\baria-label="([^"]*)"/i.exec(mark)?.[1] ?? ''} `);
 
 const plainText = (html) =>
   decode(withMarksRead(html).replace(/<[^>]+>/g, ' '))

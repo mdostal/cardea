@@ -214,8 +214,11 @@ main section.hero {
 
 /* The face: Doorway drawn from the logo. Only its features move; the arch stays still. */
 
-[hidden] {
-  display: none !important;
+/* The script shows these; hidden, they stay hidden whatever display they have below. */
+.face-controls[hidden],
+.face-stage[hidden],
+.chip[hidden] {
+  display: none;
 }
 
 .face {
@@ -294,6 +297,20 @@ main section.hero {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Read out as the buttons' name; not shown. */
+.face-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .chip {
@@ -354,19 +371,6 @@ main section.hero {
 .cards .proof {
   margin-top: 0.5rem;
   font-size: 0.9375rem;
-}
-
-.maker {
-  padding-left: 1.25rem;
-}
-
-.maker li + li {
-  margin-top: 0.5rem;
-}
-
-#how .call {
-  max-width: 36rem;
-  margin-top: 1.5rem;
 }
 
 /* The picture of a call. */
@@ -620,4 +624,19 @@ footer {
   .face-arch {
     stroke: #ecefef;
   }
+}
+
+/* The maker's other tools, and the call picture where it sits under the steps. */
+
+.maker {
+  padding-left: 1.25rem;
+}
+
+.maker li + li {
+  margin-top: 0.5rem;
+}
+
+#how .call {
+  max-width: 36rem;
+  margin-top: 1.5rem;
 }

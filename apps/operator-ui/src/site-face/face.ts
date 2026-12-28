@@ -63,10 +63,14 @@ function draw(svg: SVGSVGElement, frame: LayeredFrame, pose: FacePose): void {
   if (features) {
     const x = frame.head.x * 64;
     const y = frame.head.y * 64;
-    features.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${frame.head.roll.toFixed(2)} 32 36)`);
+    features.setAttribute(
+      'transform',
+      `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${frame.head.roll.toFixed(2)} 32 36)`,
+    );
   }
   const eyes = svg.querySelector<SVGGElement>('[data-gaze]');
-  if (eyes) eyes.setAttribute('transform', `translate(${(frame.gaze.x * 64).toFixed(2)} ${(frame.gaze.y * 64).toFixed(2)})`);
+  if (eyes)
+    eyes.setAttribute('transform', `translate(${(frame.gaze.x * 64).toFixed(2)} ${(frame.gaze.y * 64).toFixed(2)})`);
 }
 
 /** The face on the page, or nothing when the page has none. */
@@ -97,7 +101,8 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
     driver.setState(state);
     driver.update(now - SETTLE_MS);
     // The mouth follows a reading only from the next one on, so the still "aa" is read a moment earlier.
-    if (state === 'speaking') driver.setVoice({ level: 0.4, voiced: true, aa: 0.8, ih: 0, ou: 0, ee: 0, oh: 0 }, now - 100);
+    if (state === 'speaking')
+      driver.setVoice({ level: 0.4, voiced: true, aa: 0.8, ih: 0, ou: 0, ee: 0, oh: 0 }, now - 100);
     const p = driver.update(now);
     if (reducedQuery.matches) {
       Object.assign(p, { yaw: 0, pitch: 0, roll: 0 });
@@ -188,7 +193,11 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
       scene = opened;
       const fit = () => {
         const box = stage.getBoundingClientRect();
-        opened.resize(Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height)), Math.min(devicePixelRatio || 1, 2));
+        opened.resize(
+          Math.max(1, Math.round(box.width)),
+          Math.max(1, Math.round(box.height)),
+          Math.min(devicePixelRatio || 1, 2),
+        );
       };
       fit();
       observer = new ResizeObserver(fit);
@@ -232,4 +241,3 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
     close3d();
   };
 }
-

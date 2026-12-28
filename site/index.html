@@ -92,12 +92,13 @@
               <div class="face-stage" data-face-stage hidden></div>
             </div>
             <div class="face-controls" data-face-controls hidden>
-              <div class="face-states" role="group" aria-label="Show the face">
+              <fieldset class="face-states">
+                <legend class="face-legend">Show the face</legend>
                 <button type="button" class="chip" data-state="listening">Listening</button>
                 <button type="button" class="chip" data-state="thinking">Thinking</button>
                 <button type="button" class="chip" data-state="speaking">Speaking</button>
                 <button type="button" class="chip" data-state="pleased">Pleased</button>
-              </div>
+              </fieldset>
               <button type="button" class="chip chip-3d" data-face-3d hidden>Show in 3D</button>
             </div>
             <p class="small face-status" role="status" aria-live="polite" data-face-status></p>

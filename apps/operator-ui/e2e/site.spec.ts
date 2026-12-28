@@ -313,12 +313,14 @@ try {
       await toggle.click();
       const status = face.locator('[data-face-status]');
       await page.waitForFunction(
-        () => /Showing the face in 3D|could not draw/.test(document.querySelector('[data-face-status]')?.textContent ?? ''),
+        () =>
+          /Showing the face in 3D|could not draw/.test(document.querySelector('[data-face-status]')?.textContent ?? ''),
         undefined,
         { timeout: 20_000 },
       );
       const said = (await status.textContent()) ?? '';
-      if (!fetched.some((path) => /\/face\/face-three-[\w-]+\.js$/.test(path))) fail('face: 3D came from nowhere on the site');
+      if (!fetched.some((path) => /\/face\/face-three-[\w-]+\.js$/.test(path)))
+        fail('face: 3D came from nowhere on the site');
       if (/Showing the face in 3D/.test(said)) {
         if (!(await face.locator('[data-face-stage] canvas').isVisible())) fail('face: 3D said shown but no canvas');
         if ((await toggle.textContent()) !== 'Show in 2D') fail('face: the 3D button does not offer 2D back');
