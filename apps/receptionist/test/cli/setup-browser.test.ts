@@ -381,3 +381,54 @@ describe('cardea setup browser --open runs Cardea in the background (PANT-3604)'
     expect(await run({ env: {} })).toEqual(['window']);
   });
 });
+
+describe('cardea setup browser --open without a terminal, from Install Cardea.app (PANT-3695)', () => {
+  const run = async (opts: { running: boolean; open?: boolean; env?: NodeJS.ProcessEnv }) => {
+    const home = freshHome();
+    const out: string[] = [];
+    const did: string[] = [];
+    const result = await runSetupBrowser(
+      { home, open: opts.open ?? true },
+      {
+        env: opts.env ?? { DISPLAY: ':9' },
+        isTerminal: false,
+        services: { listReceptionists: async () => [] },
+        ownService: async () => (opts.running ? 'http://127.0.0.1:8752' : undefined),
+        prepare: async () => {
+          did.push('prepare');
+          return { ok: true } as never;
+        },
+        startService: async () => {
+          did.push('window');
+          return { operatorUrl: 'http://127.0.0.1:8752', receptionists: [] } as unknown as RunningService;
+        },
+        openPage: (url) => did.push(`open ${url}`),
+        write: (text) => out.push(text),
+      },
+    ).then(
+      () => 'ok',
+      (error: Error) => error.message,
+    );
+    return { result, did, out: out.join('') };
+  };
+
+  it('opens the page of the Cardea that runs in the background, with no code', async () => {
+    const r = await run({ running: true });
+    expect(r.result).toBe('ok');
+    expect(r.did).toEqual(['open http://127.0.0.1:8752/ui/start']);
+    expect(r.out).not.toMatch(CODE);
+  });
+
+  it('prepares and starts nothing when no Cardea runs', async () => {
+    const r = await run({ running: false });
+    expect(r.result).toMatch(/not running in the background/);
+    expect(r.did).toEqual([]);
+  });
+
+  it('still refuses without --open, or where there is no desktop and a code would be printed', async () => {
+    expect((await run({ running: true, open: false })).result).toMatch(/Refusing to print a pairing code/);
+    const remote = await run({ running: true, env: { DISPLAY: ':9', SSH_CONNECTION: '192.0.2.1 1 192.0.2.2 22' } });
+    expect(remote.result).toMatch(/Refusing to print a pairing code/);
+    expect(remote.out).not.toMatch(CODE);
+  });
+});
