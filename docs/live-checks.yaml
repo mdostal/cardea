@@ -1017,3 +1017,21 @@ checks:
     evidence: null
     claims:
       - Windows home folder
+  - id: windows-private-files
+    tickets: [PANT-3727]
+    where: docs/where-it-runs.md (Windows: who may open Cardea's files); apps/receptionist/test/home/access.test.ts and the other *-windows tests (injected Windows commands only)
+    title: Cardea's private files on a real Windows computer are open only to the person, SYSTEM and Administrators
+    criterion: >-
+      On a real Windows 11 x64 computer, as a standard user: `cardea init` creates the home with an access list
+      that `icacls` shows as only that user, SYSTEM and Administrators, inheritance off, and every file Cardea makes
+      inside inherits it; another standard user on the same computer cannot open the home, its databases or
+      secrets.env; `cardea doctor` says the database and secrets files are private, and after `icacls <file> /grant
+      *S-1-5-32-545:R` names that file and gives the icacls command that fixes it; secrets.env is still read; a
+      symbolic link put in place of secrets.env is refused; and a change to a file's access list is seen by the
+      next secret read within a minute. whoami, icacls and PowerShell's Get-Acl are only ever run by tests through a
+      stand-in on Linux.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - private on Windows
