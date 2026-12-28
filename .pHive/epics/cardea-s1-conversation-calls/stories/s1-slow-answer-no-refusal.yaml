@@ -1,0 +1,67 @@
+id: s1-slow-answer-no-refusal
+epic: cardea-s1-conversation-calls
+title: A slow model answer must not turn into a refusal
+status: done
+ticket: PANT-3706
+proof:
+- packages/conversation/test/loop/timeout-no-refusal.test.ts
+- packages/conversation/test/loop/model-failure.test.ts
+- apps/receptionist/test/wizard-e2e/timeout-no-refusal.test.ts
+description: |
+  In a practice talk on 0.1.0-dev.41 the model did not answer one turn in time. The caller had just given
+  their email, and the receptionist said "I cannot help with that, but I can take a message."
+
+  Cause: the timed-out turn spoke the apology, "Could you say it once more?". The caller said the same line
+  again, and the monitor counted the second identical utterance (three words or more) as a caller loop
+  (`maxRepeatedReplies` 3, so the redirect comes at the second occurrence). The engine then spoke the
+  refusal line. The address was never stored, because facts came only from a model answer.
+
+  Fix: a timed-out call is asked once more with the same input, for at most `modelRetryTimeoutMs`
+  (default 4 s, never above `modelTimeoutMs`). When it still fails, the application's `failedTurn` hook
+  reads an email address or phone number from the caller's own words; that detail is kept through
+  `acceptFact`, and the host says "Thank you, I have noted that. Is there anything else?". Otherwise the
+  apology is said. The next caller turn is marked `repeatAsked`, and the monitor does not count saying the
+  same again as a loop. A repeat nobody asked for is still a loop. There is no configured fallback model in
+  Cardea today, so the retry asks the same model.
+acceptance_criteria:
+- Given a model that times out on a turn with a contact detail, then the refusal line is not said, the noted line is, and the detail is stored.
+- Given a model that times out on a question or a greeting, then the apology asks them to say it once more, never the refusal line.
+- Given the caller says the same again after the apology or the noted line, then it is answered, not refused as a loop.
+- Given a timed-out call, then it is retried once, for less time than the first call, and an answer then is said.
+- Given the same caller line repeated without a failed turn, then it is still refused as a loop.
+test_plan:
+- Engine tests with a scripted model that times out, a real deterministic monitor and a failedTurn hook.
+- Host tests through createScriptedHost (real guard, monitor and host lines) for a contact detail, a question and a greeting.
+- The repeat tests fail with the monitor change taken out, which reproduces the report.
+- scripts/verify passes.
+context:
+  key_files:
+  - path: packages/conversation/src/loop/conversation.ts
+    purpose: The model call loop, the retry and the failed-turn line
+  - path: packages/conversation/src/safety/monitor.ts
+    purpose: The caller-repeat count
+  - path: apps/receptionist/src/channels/host.ts
+    purpose: failedTurnOf and the noted line
+files_to_modify:
+- file: packages/conversation/src/loop/conversation.ts
+  change: Timeout retry, failedTurn hook, noted line, repeatAsked on the next turn
+- file: packages/conversation/src/safety/monitor.ts
+  change: A repeat the engine asked for is not counted
+- file: packages/conversation/src/safety-types.ts
+  change: repeatAsked on the turn event
+- file: apps/receptionist/src/channels/host.ts
+  change: failedTurnOf, HOST_NOTED
+- file: packages/conversation/README.md
+  change: Model failure and the monitor table
+cross_cutting:
+- concern: generic-core
+  action: Tests use example.org addresses and the fictional UK drama number range only.
+- concern: trust-boundary
+  action: The stored detail is read from the caller's own words by code and checked by acceptFact; nothing the caller said becomes an instruction.
+metric:
+  applies: false
+  justification: Proved by its own tests; Cardea sends no usage data home.
+risks:
+- severity: medium
+  description: A retry makes a slow turn longer.
+  mitigation: The retry is short (4 s by default) and voice turns already hear the wait line while it runs.
