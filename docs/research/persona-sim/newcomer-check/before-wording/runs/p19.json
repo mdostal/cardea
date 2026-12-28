@@ -1,0 +1,72 @@
+{
+ "id": "p19",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2343,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to pause for a second to pick Mac because the card just says laptop, but Apple Mac makes the most sense for what I use."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a second when it said the program is not signed by Apple and that I might have to go into System Settings to open it anyway."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure about the note saying Cardea only answers while my computer stays on, since my laptop goes to sleep when I close it."
+    }
+   ]
+  },
+  {
+   "step": "install.mac-blocked",
+   "title": "macOS blocks the app",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.mac-blocked",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "My Mac says Apple can't verify this file for malware and only gives me buttons to close it or delete it. I am afraid to run unsafe software and don't see an obvious way to bypass this message."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.mac-blocked",
+  "screens": [
+   "install.site",
+   "install.mac-blocked"
+  ]
+ },
+ "ended": "stopped at install.mac-blocked"
+}

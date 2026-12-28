@@ -1,0 +1,56 @@
+{
+ "id": "p07",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1866,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "tablet"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I am picking tablet because that is what I have right now in the van, but I really want this to run on my laptop later."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "It says a tablet is not enough to install it and I need a computer that stays on. I only have my laptop in the van so I cannot do it right here on my tablet."
+    },
+    {
+     "step": "install.site",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I skipped reading all those long step-by-step instructions for Mac and Linux because there was too much text."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "tablet",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

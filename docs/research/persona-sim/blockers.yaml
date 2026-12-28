@@ -18,6 +18,7 @@ findings:
     blocked: 13
     summary: Installing needs a terminal, Node and git; non-technical operators stop at the install section.
     status: open
+    run: docs/research/persona-sim/newcomer-check/journey.json
     accepted: null
   - id: f14
     personas: 10

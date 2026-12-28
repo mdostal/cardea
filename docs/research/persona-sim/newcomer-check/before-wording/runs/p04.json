@@ -1,0 +1,62 @@
+{
+ "id": "p04",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1764,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about which kind of computer my daughter gave me since it is just a laptop to me. I chose Windows because it is not an Apple or a tablet, but I am not entirely sure."
+    },
+    {
+     "step": "install.computer",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not familiar with the word Linux."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what Ubuntu or a terminal is. I thought I just had to click a button to install this."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It says calls on a real number are not proven live yet. I wondered if that means it cannot answer my shop phone."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

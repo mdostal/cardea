@@ -13,6 +13,9 @@
 //      release's own history. Fresh evidence lets the notes claim meetings; stale, failed, unrelated or
 //      missing evidence makes the claim "not proven live", as in 4. Releases that claim no meeting are
 //      never held back by it.
+//   6. A register entry may name the persona run that judged it (`run:`, PANT-3698): its summary file must
+//      exist and be about that finding, a fixed entry must be within the run's allowed stops, and the gate
+//      prints the finding as the run found it.
 //
 // Problems with 1 and 2 always fail. 3 and 4 fail a release: the root package.json version has no
 // pre-release part (the bump of the release story), or --release is given. On a -dev version they are
@@ -47,24 +50,58 @@ export function isReleaseVersion(version) {
 }
 
 /**
- * Checks the blockers register against its source findings. Returns `{ problems, open }`: problems with
- * the register itself, and the findings that still block a release.
+ * The persona run an entry names (`run:`): a summary written by the newcomer check
+ * (scripts/research/persona-sim/newcomer.mjs). Returns `{ problem }` or `{ line }`, the finding as the run found it.
+ */
+export function runEvidence(root, entry) {
+  const where = `${BLOCKERS_FILE}: ${entry.id}`;
+  if (typeof entry.run !== 'string' || !entry.run.trim()) return { problem: `${where}: run must be a file path` };
+  const path = join(root, entry.run);
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile())
+    return { problem: `${where}: run ${entry.run} does not exist` };
+  let run;
+  try {
+    run = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return { problem: `${where}: run ${entry.run} is not JSON` };
+  }
+  const counts = [run?.personas, run?.stopped, run?.allowed];
+  if (run?.finding !== entry.id || !counts.every((n) => Number.isInteger(n) && n >= 0)) {
+    return { problem: `${where}: run ${entry.run} is not a run of ${entry.id} (finding, personas, stopped, allowed)` };
+  }
+  if (entry.status === 'fixed' && run.stopped > run.allowed) {
+    return {
+      problem: `${where}: fixed, but ${run.stopped} of ${run.personas} personas stopped in ${entry.run} (at most ${run.allowed} allowed)`,
+    };
+  }
+  const verdict = run.stopped > run.allowed ? 'still stops people' : 'within the allowed stops';
+  return {
+    line: `${entry.id} ${entry.status}: ${run.stopped} of ${run.personas} personas stopped before the setup page in ${entry.run} (${run.date ?? 'no date'}, ${verdict}; at most ${run.allowed} allowed)`,
+  };
+}
+
+/**
+ * Checks the blockers register against its source findings. Returns `{ problems, open, evidence }`: problems
+ * with the register itself, the findings that still block a release, and each finding as its run found it.
  */
 export function checkBlockers(root) {
   const problems = [];
   const open = [];
+  const evidence = [];
   const path = join(root, BLOCKERS_FILE);
-  if (!existsSync(path)) return { problems: [`${BLOCKERS_FILE}: file is missing`], open };
+  if (!existsSync(path)) return { problems: [`${BLOCKERS_FILE}: file is missing`], open, evidence };
   const register = parse(readFileSync(path, 'utf8'));
   if (
     !register ||
     !Array.isArray(register.findings) ||
     register.source !== 'docs/research/persona-sim/first/findings.json'
   ) {
-    return { problems: [`${BLOCKERS_FILE}: expected "source" and a "findings" list`], open };
+    return { problems: [`${BLOCKERS_FILE}: expected "source" and a "findings" list`], open, evidence };
   }
   const sourcePath = join(root, register.source);
-  if (!existsSync(sourcePath)) return { problems: [`${BLOCKERS_FILE}: source ${register.source} is missing`], open };
+  if (!existsSync(sourcePath)) {
+    return { problems: [`${BLOCKERS_FILE}: source ${register.source} is missing`], open, evidence };
+  }
   const source = JSON.parse(readFileSync(sourcePath, 'utf8'));
   const all = Array.isArray(source) ? source : source.findings;
   const blocking = new Map(all.filter((one) => one.blockers > 0).map((one) => [one.id, one]));
@@ -87,6 +124,11 @@ export function checkBlockers(root) {
       problems.push(
         `${where}: counts ${entry.personas}/${entry.blocked} differ from ${register.source} (${found.count}/${found.blockers})`,
       );
+    }
+    if (entry.run !== undefined && entry.run !== null) {
+      const judged = runEvidence(root, entry);
+      if (judged.problem) problems.push(judged.problem);
+      else evidence.push(judged.line);
     }
     if (entry.status === 'fixed') {
       const fix = entry.fixed_by;
@@ -117,10 +159,10 @@ export function checkBlockers(root) {
     if (!listed.has(id))
       problems.push(`${BLOCKERS_FILE}: ${id} blocked a persona in ${register.source} and is not listed`);
   }
-  return { problems, open };
+  return { problems, open, evidence };
 }
 
-/** Runs the gate; returns `{ problems, blocking, release }` (the gate fails when problems is non-empty). */
+/** Runs the gate; returns `{ problems, blocking, strict, version, ledger, meeting, evidence }` (the gate fails when problems is non-empty). */
 export function runGate(root = defaultRoot, { release, date } = {}) {
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
   const strict = release === true || isReleaseVersion(version);
@@ -149,7 +191,7 @@ export function runGate(root = defaultRoot, { release, date } = {}) {
   if (releaseNotesFiles(root).length === 0)
     blocking.push('release notes: none found (CHANGELOG.md, RELEASE_NOTES.md or docs/release-notes/)');
   if (strict) problems.push(...blocking);
-  return { problems, blocking, strict, version, ledger, meeting };
+  return { problems, blocking, strict, version, ledger, meeting, evidence: blockers.evidence };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -159,7 +201,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const date = dateAt === -1 ? undefined : (args[dateAt + 1] ?? '');
   const rootArg = args.find((arg, at) => !arg.startsWith('--') && (dateAt === -1 || at !== dateAt + 1));
   const root = rootArg ? resolve(rootArg) : defaultRoot;
-  const { problems, blocking, strict, version, ledger, meeting } = runGate(root, { release, date });
+  const { problems, blocking, strict, version, ledger, meeting, evidence } = runGate(root, { release, date });
   const checks = Array.isArray(ledger?.checks) ? ledger.checks : [];
   for (const check of checks) {
     process.stdout.write(
@@ -171,6 +213,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       ? `release-gate: meeting claim proven live: ${meeting.reason}\n`
       : `release-gate: meeting claim ${NOT_PROVEN}: ${meeting.reason}\n`,
   );
+  for (const line of evidence) process.stdout.write(`release-gate: persona finding ${line}\n`);
   for (const problem of problems) process.stderr.write(`release-gate: ${problem}\n`);
   if (problems.length > 0) {
     process.stderr.write(`release-gate: FAILED for ${version}${strict ? ' (release)' : ''}\n`);

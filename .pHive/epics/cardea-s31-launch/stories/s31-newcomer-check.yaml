@@ -1,7 +1,12 @@
 id: s31-newcomer-check
 epic: cardea-s31-launch
 title: Do newcomers get through the install, on the real thing
-status: pending
+status: done
+ticket: PANT-3698
+proof:
+- apps/receptionist/test/research/newcomer-check.test.ts
+- test/scripts/release-gate.test.ts
+- docs/research/persona-sim/newcomer-check/journey.json
 complexity: medium
 methodology: bdd
 depends_on:

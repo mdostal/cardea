@@ -1,0 +1,56 @@
+{
+ "id": "p23",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1846,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to double-check that the main clinic computer runs Windows before clicking so I would not install the wrong thing and break anything."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not know if I am allowed to install Ubuntu or type code commands into a terminal on the work computer. I am afraid I might break something."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Ubuntu or terminal means in this context."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

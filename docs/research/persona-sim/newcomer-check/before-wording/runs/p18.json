@@ -1,0 +1,66 @@
+{
+ "id": "p18",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 2313,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not totally sure if my Apple laptop counts as an 'Apple Mac' or if that just means a desktop computer."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause when I read that the app isn't signed by Apple and might be blocked by my security settings. Going into System Settings sounds a bit technical and intimidating."
+    }
+   ]
+  },
+  {
+   "step": "install.mac-blocked",
+   "title": "macOS blocks the app",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.mac-blocked",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "Mac issued a stark security warning saying it cannot verify the app for malware or privacy risks. There is no obvious button to open it anyway, so I am stopping here out of caution."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.mac-blocked",
+  "screens": [
+   "install.site",
+   "install.mac-blocked"
+  ]
+ },
+ "ended": "stopped at install.mac-blocked"
+}

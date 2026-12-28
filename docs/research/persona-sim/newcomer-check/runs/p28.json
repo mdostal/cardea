@@ -1,0 +1,56 @@
+{
+ "id": "p28",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1841,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused about whether to pick my current PC or the studio server where I want Cardea to actually run. I am choosing Windows because that is the computer I am sitting at right now."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I see it requires getting Ubuntu from the Microsoft Store and running terminal commands on Windows. I expected a standard download installer, not setting up a Linux environment."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I am not sure what Node is when it mentions downloading the engine Cardea runs on."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

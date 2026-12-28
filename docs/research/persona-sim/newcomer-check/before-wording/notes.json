@@ -1,0 +1,402 @@
+[
+ {
+  "id": "n001",
+  "persona": "p01",
+  "step": "install.computer",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected the service to ask for my phone number or business name first instead of asking about my computer type."
+ },
+ {
+  "id": "n002",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected to enter my business phone number to start setting up a call answering service, not download technical software."
+ },
+ {
+  "id": "n003",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what Ubuntu or a terminal is. Having to go to a store to get another system just to paste lines of text is too complicated for me."
+ },
+ {
+  "id": "n004",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The instructions say to pick a computer that stays on, but my laptop is closed at night."
+ },
+ {
+  "id": "n005",
+  "persona": "p02",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I got stuck because it asks me to install Ubuntu from the Microsoft Store and run command line scripts in a terminal. That feels too technical and risky for me to do on our main clinic PC without help."
+ },
+ {
+  "id": "n006",
+  "persona": "p02",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what Ubuntu or terminal means in this context."
+ },
+ {
+  "id": "n007",
+  "persona": "p04",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and think about which kind of computer my daughter gave me since it is just a laptop to me. I chose Windows because it is not an Apple or a tablet, but I am not entirely sure."
+ },
+ {
+  "id": "n008",
+  "persona": "p04",
+  "step": "install.computer",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I am not familiar with the word Linux."
+ },
+ {
+  "id": "n009",
+  "persona": "p04",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what Ubuntu or a terminal is. I thought I just had to click a button to install this."
+ },
+ {
+  "id": "n010",
+  "persona": "p04",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "It says calls on a real number are not proven live yet. I wondered if that means it cannot answer my shop phone."
+ },
+ {
+  "id": "n011",
+  "persona": "p05",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was hesitant because the prompt asks which computer I am at 'now', but the small office server in the cupboard where Cardea will actually run is a separate Linux machine from my desktop."
+ },
+ {
+  "id": "n012",
+  "persona": "p05",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and read the terminal command carefully to make sure running a shell script directly from the web was secure for our firm's system."
+ },
+ {
+  "id": "n013",
+  "persona": "p05",
+  "step": "install.terminal",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The installer downloaded Node 24 directly from nodejs.org during the setup process. I am concerned about data leaving the office network without prior explicit authorization."
+ },
+ {
+  "id": "n014",
+  "persona": "p07",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I am picking tablet because that is what I am tapping on right now in the van, but my actual laptop stays at home or sits in the back."
+ },
+ {
+  "id": "n015",
+  "persona": "p07",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It says a tablet is not enough to install this. I am sitting in my van with just my tablet right now."
+ },
+ {
+  "id": "n016",
+  "persona": "p07",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I thought I could just press install right here on the screen and have it start working."
+ },
+ {
+  "id": "n017",
+  "persona": "p08",
+  "step": "install.computer",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to be asked about video meetings or Calendly right away instead of what computer I am using."
+ },
+ {
+  "id": "n018",
+  "persona": "p08",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I noticed the line saying calls and real meetings are not proven live yet. I paused for a second to wonder if it actually works for video meetings right now."
+ },
+ {
+  "id": "n019",
+  "persona": "p08",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to connect my calendar or set up meeting features right away on the site instead of downloading an installer package first."
+ },
+ {
+  "id": "n020",
+  "persona": "p08",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "A big security warning popped up saying Apple cannot verify the file for malware. I do not want to put my laptop at risk, so I stopped."
+ },
+ {
+  "id": "n021",
+  "persona": "p08",
+  "step": "install.mac-blocked",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "The message only gives me Done or Move to Trash, with no obvious button to open it anyway."
+ },
+ {
+  "id": "n022",
+  "persona": "p11",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure whether to click Mac or Windows first because I just want to set up my calendar and phone screening fast."
+ },
+ {
+  "id": "n023",
+  "persona": "p11",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The message about Apple blocking the file and needing to go into System Settings looks like a potential problem or hassle."
+ },
+ {
+  "id": "n024",
+  "persona": "p11",
+  "step": "install.site",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped reading the whole section for Linux and Windows since I am on a Mac."
+ },
+ {
+  "id": "n025",
+  "persona": "p11",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "My Mac says Apple cannot verify this file and only gives me options to click Done or Move to Trash. I am afraid of getting a virus or compromising my computer, so I stopped."
+ },
+ {
+  "id": "n026",
+  "persona": "p11",
+  "step": "install.mac-blocked",
+  "kind": "missing",
+  "severity": "blocker",
+  "text": "I looked for an option to open or run the installer anyway on the popup warning, but there is no button for it."
+ },
+ {
+  "id": "n027",
+  "persona": "p12",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated because I am using a regular laptop to set this up, and I want to be sure it can handle local privacy features without needing a powerful desktop."
+ },
+ {
+  "id": "n028",
+  "persona": "p12",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped at the warning about Apple blocking the file. Having to go into Privacy & Security settings makes me feel a bit nervous about security."
+ },
+ {
+  "id": "n029",
+  "persona": "p12",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I am not sure what it means by the app not being signed by Apple yet."
+ },
+ {
+  "id": "n030",
+  "persona": "p12",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The computer warning says it cannot verify if this app will compromise my privacy. Since client privacy is extremely important to my practice, I cannot click past a warning about potential privacy risks."
+ },
+ {
+  "id": "n031",
+  "persona": "p13",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and think about which option my office computer is. I know it is a normal PC behind the kitchen, so I picked Windows."
+ },
+ {
+  "id": "n032",
+  "persona": "p13",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected a simple download button for Windows like the Mac section has. I do not understand why I need to get another program called Ubuntu first."
+ },
+ {
+  "id": "n033",
+  "persona": "p13",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a terminal is or how to find the Ubuntu window to paste code into."
+ },
+ {
+  "id": "n034",
+  "persona": "p18",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not totally sure if my Apple laptop counts as an 'Apple Mac' or if that just means a desktop computer."
+ },
+ {
+  "id": "n035",
+  "persona": "p18",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to pause when I read that the app isn't signed by Apple and might be blocked by my security settings. Going into System Settings sounds a bit technical and intimidating."
+ },
+ {
+  "id": "n036",
+  "persona": "p18",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "Mac issued a stark security warning saying it cannot verify the app for malware or privacy risks. There is no obvious button to open it anyway, so I am stopping here out of caution."
+ },
+ {
+  "id": "n037",
+  "persona": "p19",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to pause for a second to pick Mac because the card just says laptop, but Apple Mac makes the most sense for what I use."
+ },
+ {
+  "id": "n038",
+  "persona": "p19",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped for a second when it said the program is not signed by Apple and that I might have to go into System Settings to open it anyway."
+ },
+ {
+  "id": "n039",
+  "persona": "p19",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure about the note saying Cardea only answers while my computer stays on, since my laptop goes to sleep when I close it."
+ },
+ {
+  "id": "n040",
+  "persona": "p19",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "My Mac says Apple can't verify this file for malware and only gives me buttons to close it or delete it. I am afraid to run unsafe software and don't see an obvious way to bypass this message."
+ },
+ {
+  "id": "n041",
+  "persona": "p20",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what Ubuntu or terminal mean. Opening a command window and pasting code feels like IT work I cannot do."
+ },
+ {
+  "id": "n042",
+  "persona": "p20",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I noticed the Mac setup has a simple download button, but Windows requires multiple complex steps."
+ },
+ {
+  "id": "n043",
+  "persona": "p23",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated before clicking because I am worried I might install something incorrectly and break the clinic PC."
+ },
+ {
+  "id": "n044",
+  "persona": "p23",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It says to get 'Ubuntu from the Microsoft Store' and paste a code line into a terminal. I am afraid I am not allowed to install a whole new system or use tech commands without my boss approving it first."
+ },
+ {
+  "id": "n045",
+  "persona": "p23",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what 'terminal' or 'curl' means here."
+ },
+ {
+  "id": "n046",
+  "persona": "p26",
+  "step": "install.site",
+  "kind": "missing",
+  "severity": "blocker",
+  "text": "I was looking for a simple Download or Install button for Windows, but it tells me to get Ubuntu from a store and paste code lines."
+ },
+ {
+  "id": "n047",
+  "persona": "p26",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what Ubuntu or a terminal is, so this looks like technical work I cannot do right now."
+ },
+ {
+  "id": "n048",
+  "persona": "p28",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I am sitting at my Mac right now, but I want Cardea to actually run on our studio's server. I'm choosing Mac because that is what I am currently using to do this setup."
+ },
+ {
+  "id": "n049",
+  "persona": "p28",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The top text says calls on a real number and real meetings are not proven live yet. I need this for real phone calls and site visits, so I am not sure it actually works."
+ },
+ {
+  "id": "n050",
+  "persona": "p28",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The note about version 0.1 not being signed by Apple and having to bypass System Settings security makes me uneasy."
+ }
+]

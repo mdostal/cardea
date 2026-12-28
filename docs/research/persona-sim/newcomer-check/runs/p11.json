@@ -1,0 +1,62 @@
+{
+ "id": "p11",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1865,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "mac"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see a button to link my Calendly or start setting up viewings right away instead of asking about computer types."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I noticed it says calls on a real number are not proven live yet, which makes me wonder if this actually works for my clients."
+    },
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The installer says my computer has to stay on and online for this to answer calls, which seems inconvenient for a laptop."
+    },
+    {
+     "step": "install.site",
+     "kind": "misread",
+     "severity": "blocker",
+     "text": "It says Apple will warn that it cannot verify malware and I have to go into System Settings to click Open Anyway. That sounds unsafe and way too complicated to deal with."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "mac",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

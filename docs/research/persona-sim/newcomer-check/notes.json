@@ -1,0 +1,426 @@
+[
+ {
+  "id": "n001",
+  "persona": "p01",
+  "step": "install.computer",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected the system to ask for my phone number right away since this is for answering phone calls."
+ },
+ {
+  "id": "n002",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I saw that the computer needs to stay on, but my laptop is closed at night. I am not sure if Cardea will work for me."
+ },
+ {
+  "id": "n003",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It says I have to get Ubuntu from the store and type commands into a terminal window. That sounds way too complicated for me."
+ },
+ {
+  "id": "n004",
+  "persona": "p01",
+  "step": "install.site",
+  "kind": "missing",
+  "severity": "slowed",
+  "text": "I was looking for a place to put in my phone number to get started, but there is nowhere to enter it."
+ },
+ {
+  "id": "n005",
+  "persona": "p02",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I stopped for a second to make sure our main front desk computer was actually a Windows PC before clicking."
+ },
+ {
+  "id": "n006",
+  "persona": "p02",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I do not know how to install Ubuntu from the Microsoft Store or use a command terminal window to paste code. This looks too complex and technical for me to set up alone."
+ },
+ {
+  "id": "n007",
+  "persona": "p02",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The text says calls on a real number are not proven live yet. I am unsure if this will actually work for our clinic's phone line right now."
+ },
+ {
+  "id": "n008",
+  "persona": "p04",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was worried that clicking one of these buttons might charge my card right away. I had to pause to make sure it was just asking what kind of computer I am using."
+ },
+ {
+  "id": "n009",
+  "persona": "p04",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't completely sure if my laptop counts as a Windows PC, but my daughter mentioned Windows before so I clicked that one."
+ },
+ {
+  "id": "n010",
+  "persona": "p04",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what Ubuntu, terminal, commands, or curl mean. It sounds like I have to install another whole program and type code."
+ },
+ {
+  "id": "n011",
+  "persona": "p04",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read that I have to make up a user name and password for Ubuntu and was worried I might be signing up for a paid service."
+ },
+ {
+  "id": "n012",
+  "persona": "p04",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected a simple download button like on the Mac section, instead of having to open a command window and paste web addresses."
+ },
+ {
+  "id": "n013",
+  "persona": "p05",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was unsure whether to pick the server OS or the Mac I am typing on. I selected Linux because Cardea will run on our office server."
+ },
+ {
+  "id": "n014",
+  "persona": "p05",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read the warning about calls on a real number not being proven live yet, which made me pause, but since this is just the setup stage I decided to proceed."
+ },
+ {
+  "id": "n015",
+  "persona": "p05",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read carefully to ensure the install command only downloads from nodejs.org and GitHub, and that nothing is sent back to external servers."
+ },
+ {
+  "id": "n016",
+  "persona": "p05",
+  "step": "install.terminal",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The installer downloaded Node 24 directly from nodejs.org during installation. I expected everything to stay local, so sending an outgoing request to an external server without asking first is a serious concern for our office privacy requirements."
+ },
+ {
+  "id": "n017",
+  "persona": "p07",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I am picking tablet because that is what I have right now in the van, but I really want this to run on my laptop later."
+ },
+ {
+  "id": "n018",
+  "persona": "p07",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "It says a tablet is not enough to install it and I need a computer that stays on. I only have my laptop in the van so I cannot do it right here on my tablet."
+ },
+ {
+  "id": "n019",
+  "persona": "p07",
+  "step": "install.site",
+  "kind": "skipped",
+  "severity": "slowed",
+  "text": "I skipped reading all those long step-by-step instructions for Mac and Linux because there was too much text."
+ },
+ {
+  "id": "n020",
+  "persona": "p08",
+  "step": "install.computer",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected the setup to ask about integrating with my discovery meetings right away instead of asking about my computer type."
+ },
+ {
+  "id": "n021",
+  "persona": "p08",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped when it said Apple would show a malware warning. Having to go into System Settings to click Open Anyway feels a bit sketchy."
+ },
+ {
+  "id": "n022",
+  "persona": "p08",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The page says Cardea only answers while the computer is on and online. Since this is for my laptop, I wondered if it will miss meetings when my laptop is closed."
+ },
+ {
+  "id": "n023",
+  "persona": "p08",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The computer popped up a warning saying Apple couldn't verify the installer for malware, and the only options are Done or Move to Trash."
+ },
+ {
+  "id": "n024",
+  "persona": "p08",
+  "step": "install.mac-blocked",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected the app to just open and start asking me setup questions for my meetings."
+ },
+ {
+  "id": "n025",
+  "persona": "p11",
+  "step": "install.computer",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to see a button to link my Calendly or start setting up viewings right away instead of asking about computer types."
+ },
+ {
+  "id": "n026",
+  "persona": "p11",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I noticed it says calls on a real number are not proven live yet, which makes me wonder if this actually works for my clients."
+ },
+ {
+  "id": "n027",
+  "persona": "p11",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The installer says my computer has to stay on and online for this to answer calls, which seems inconvenient for a laptop."
+ },
+ {
+  "id": "n028",
+  "persona": "p11",
+  "step": "install.site",
+  "kind": "misread",
+  "severity": "blocker",
+  "text": "It says Apple will warn that it cannot verify malware and I have to go into System Settings to click Open Anyway. That sounds unsafe and way too complicated to deal with."
+ },
+ {
+  "id": "n029",
+  "persona": "p12",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was worried about whether my old laptop can actually run this properly since I do not have a powerful computer."
+ },
+ {
+  "id": "n030",
+  "persona": "p12",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I am on Windows, but it asks me to install something called Ubuntu from a store and open a terminal window to paste code. That feels far too technical and risky for me."
+ },
+ {
+  "id": "n031",
+  "persona": "p12",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a terminal or curl command is, and I am not comfortable typing raw code into a black window."
+ },
+ {
+  "id": "n032",
+  "persona": "p12",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected a simple installer download file like the Mac instructions described, rather than setting up another operating system inside Windows."
+ },
+ {
+  "id": "n033",
+  "persona": "p13",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to read slowly to make sure Windows PC meant the computer in the office behind the kitchen."
+ },
+ {
+  "id": "n034",
+  "persona": "p13",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected a simple setup file to download and open. Having to go to a store, install Ubuntu, and type command lines is too complicated."
+ },
+ {
+  "id": "n035",
+  "persona": "p13",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what 'terminal' or 'commands' mean here. I just want a regular program that answers my restaurant phone."
+ },
+ {
+  "id": "n036",
+  "persona": "p18",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I was not totally sure if my Apple laptop counts as a Mac or if it meant a desktop computer, but I picked Mac."
+ },
+ {
+  "id": "n037",
+  "persona": "p18",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The instructions say Mac will warn about malware and I have to go into System Settings to bypass it. That sounds a bit unsafe and complicated."
+ },
+ {
+  "id": "n038",
+  "persona": "p18",
+  "step": "install.mac-blocked",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I got a security warning from Apple saying the installer could not be verified for malware. I do not know how to bypass this warning because there is only a Done or Move to Trash option."
+ },
+ {
+  "id": "n039",
+  "persona": "p19",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to pause for a second to pick Mac because the card just said laptop instead of naming the operating system directly."
+ },
+ {
+  "id": "n040",
+  "persona": "p19",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "The warning about Apple not verifying malware and having to go into System Settings to bypass it sounds unsafe and complicated. I am not comfortable ignoring security warnings on my computer."
+ },
+ {
+  "id": "n041",
+  "persona": "p19",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The page says real phone calls and meetings are not proven live yet. I need this to answer my actual calls, so I am not sure if it works."
+ },
+ {
+  "id": "n042",
+  "persona": "p20",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I got confused when it asked me to go to the Microsoft Store to download Ubuntu and open a command terminal. I do not know how to work with terminal commands and was expecting a regular software download button for Windows."
+ },
+ {
+  "id": "n043",
+  "persona": "p20",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what 'curl' or 'Node' mean in the command instructions."
+ },
+ {
+  "id": "n044",
+  "persona": "p23",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped to double-check that the main clinic computer runs Windows before clicking so I would not install the wrong thing and break anything."
+ },
+ {
+  "id": "n045",
+  "persona": "p23",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I do not know if I am allowed to install Ubuntu or type code commands into a terminal on the work computer. I am afraid I might break something."
+ },
+ {
+  "id": "n046",
+  "persona": "p23",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what Ubuntu or terminal means in this context."
+ },
+ {
+  "id": "n047",
+  "persona": "p26",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I had to pause for a second to make sure a regular PC meant Windows here."
+ },
+ {
+  "id": "n048",
+  "persona": "p26",
+  "step": "install.site",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected a normal download button for Windows like a standard program, not having to install Ubuntu from the Microsoft Store first."
+ },
+ {
+  "id": "n049",
+  "persona": "p26",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a terminal or 'curl' is and I do not want to type commands into a black window."
+ },
+ {
+  "id": "n050",
+  "persona": "p26",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I do not have time to look up how to set up Ubuntu or run terminal commands right now while managing the front desk."
+ },
+ {
+  "id": "n051",
+  "persona": "p28",
+  "step": "install.computer",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused about whether to pick my current PC or the studio server where I want Cardea to actually run. I am choosing Windows because that is the computer I am sitting at right now."
+ },
+ {
+  "id": "n052",
+  "persona": "p28",
+  "step": "install.site",
+  "kind": "hesitated",
+  "severity": "blocker",
+  "text": "I see it requires getting Ubuntu from the Microsoft Store and running terminal commands on Windows. I expected a standard download installer, not setting up a Linux environment."
+ },
+ {
+  "id": "n053",
+  "persona": "p28",
+  "step": "install.site",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I am not sure what Node is when it mentions downloading the engine Cardea runs on."
+ }
+]

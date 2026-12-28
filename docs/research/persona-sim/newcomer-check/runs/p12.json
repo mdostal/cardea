@@ -1,0 +1,62 @@
+{
+ "id": "p12",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 2,
+ "tokens": 1910,
+ "steps": [
+  {
+   "step": "install.computer",
+   "title": "Which computer",
+   "given": [
+    "windows"
+   ],
+   "notes": [
+    {
+     "step": "install.computer",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was worried about whether my old laptop can actually run this properly since I do not have a powerful computer."
+    }
+   ]
+  },
+  {
+   "step": "install.site",
+   "title": "The website",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install.site",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I am on Windows, but it asks me to install something called Ubuntu from a store and open a terminal window to paste code. That feels far too technical and risky for me."
+    },
+    {
+     "step": "install.site",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a terminal or curl command is, and I am not comfortable typing raw code into a black window."
+    },
+    {
+     "step": "install.site",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a simple installer download file like the Mac instructions described, rather than setting up another operating system inside Windows."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "journey": {
+  "computer": "windows",
+  "reached_setup": false,
+  "stopped_at": "install.site",
+  "screens": [
+   "install.site"
+  ]
+ },
+ "ended": "stopped at install.site"
+}

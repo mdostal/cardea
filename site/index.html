@@ -146,7 +146,7 @@
         <p>
           You need a Mac or a Linux or Windows computer and an internet connection. <strong>Cardea answers only while that
           computer is on and online</strong>, so pick one that stays on. The steps for the
-          computer you are using now are shown first. A tablet is not enough to install it, but can use it afterwards. Installing asks for no administrator password and buys nothing.
+          computer you are using now are shown first. A tablet is not enough to install it, but can use it afterwards. Installing buys nothing. A Mac asks once for the password you log in with, to let the installer open.
         </p>
         <div class="installs">
           <section class="install-card" data-os="mac" aria-labelledby="mac-title">
@@ -156,8 +156,13 @@
             <ol>
               <li>Double-click the downloaded zip, then open <strong>Install Cardea</strong> and press Install.</li>
               <li>
-                Version 0.1 is not yet signed by Apple. If macOS blocks it, go to System Settings, Privacy &amp; Security, choose
-                <strong>Open Anyway</strong>, then open Install Cardea again.
+                Your Mac then says Apple could not verify that "Install Cardea" is free of malware, with only
+                Done and Move to Trash. That is expected: version 0.1 is not yet signed by Apple. Press <strong>Done</strong>.
+              </li>
+              <li>
+                Open System Settings, then Privacy &amp; Security, and scroll down to Security. Press
+                <strong>Open Anyway</strong>, press it again when your Mac asks, and type the password you log in with.
+                Install Cardea opens; press Install. It checks that what it installs is a signed Cardea release.
               </li>
               <li>Cardea opens in your browser, already signed in.</li>
             </ol>
@@ -166,9 +171,12 @@
             <h3 id="line-title">On Linux or Windows</h3>
             <p>
               On Windows, first get <strong>Ubuntu</strong> from the Microsoft Store: it is free and lets Windows run
-              Cardea. Open it once.
+              Cardea. Open it from the Start menu; the first time, it asks you to make up a user name and a password.
             </p>
-            <p>Then open a terminal (on Windows, the Ubuntu window), paste this line and press Enter:</p>
+            <p>
+              Then open a terminal (on Windows, the Ubuntu window: a window where you type commands), paste this one line
+              and press Enter. It is the only line you type:
+            </p>
             <div class="line">
               <pre><code id="install-line">{{INSTALL_LINE}}</code></pre>
               <button type="button" class="button copy" data-copy="install-line">Copy</button>
@@ -176,7 +184,9 @@
             <p class="small" role="status" aria-live="polite" data-copy-status></p>
             <p>
               It installs the newest release after checking that it is the real one. If it is not, nothing is
-              installed. Cardea then opens in your browser, already signed in.
+              installed. It downloads Node, the engine Cardea runs on, from nodejs.org and Cardea from its releases on
+              GitHub. Cardea then opens in your browser, already signed in; if no browser opens, copy the address it shows into
+              your browser.
             </p>
           </section>
         </div>
