@@ -63,7 +63,7 @@ failure_message() {
   end=$(grep '^cardea install: ' "$lines" | tail -n 1 | sed 's/^cardea install: //')
   if grep -qiE 'no space left on device|ENOSPC|disk quota' "$lines"; then
     printf 'This Mac ran out of disk space. Free at least 2 GB (empty the Bin, move large files away), then press Try again. Nothing was changed.'
-  elif grep -qE 'does not match its signature|does not match its checksum|older than [0-9]' "$lines"; then
+  elif grep -qE 'does not match its signature|does not match its checksum' "$lines"; then
     printf 'A download did not pass the safety check, so it was not installed and nothing was changed. This happens on a broken or filtered connection. Press Try again; if it fails again, try another network.'
   elif grep -qE 'could not reach|could not download|check the internet' "$lines"; then
     printf 'Cardea could not reach the internet. Check that this Mac is online, then press Try again. Nothing was changed.'

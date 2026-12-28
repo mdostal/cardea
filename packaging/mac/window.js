@@ -4,6 +4,7 @@
 // come from intro.txt and from run-install, where the tests read them.
 ObjC.import('Cocoa');
 
+// biome-ignore lint/correctness/noUnusedVariables: osascript calls run(argv) as the entry point.
 function run(argv) {
   const res = argv[0];
   const read = (path) => {
@@ -158,7 +159,12 @@ function run(argv) {
         types: ['void', ['id']],
         implementation: () => {
           if (task?.isRunning) task.terminate;
-          end('Stopped', 'The install was stopped. Nothing was changed. Press Try again to start over.', againButton, quitButton);
+          end(
+            'Stopped',
+            'The install was stopped. Nothing was changed. Press Try again to start over.',
+            againButton,
+            quitButton,
+          );
         },
       },
       'log:': {

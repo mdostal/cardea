@@ -33,7 +33,9 @@ function walk(rel) {
   const stat = lstatSync(full);
   if (stat.isSymbolicLink()) throw new Error(`${rel} is a link; the app holds none`);
   if (stat.isDirectory()) {
-    const inner = readdirSync(full).sort().flatMap((n) => walk(`${rel}/${n}`));
+    const inner = readdirSync(full)
+      .sort()
+      .flatMap((n) => walk(`${rel}/${n}`));
     return [{ rel: `${rel}/`, mode: 0o40755, data: Buffer.alloc(0) }, ...inner];
   }
   return [{ rel, mode: 0o100000 | (stat.mode & 0o777), data: readFileSync(full) }];
