@@ -1,8 +1,17 @@
 id: s32-windows-private-files
 epic: cardea-s32-windows
 title: "Private files on Windows: checked by who may open them, not by Unix modes"
-status: in_progress
+status: done
 ticket: PANT-3727
+proof:
+- apps/receptionist/test/home/access.test.ts
+- apps/receptionist/test/core/init-failure.test.ts
+- apps/receptionist/test/core/doctor.test.ts
+- apps/receptionist/test/adapters/secrets-local-windows.test.ts
+- apps/receptionist/test/home/token-windows.test.ts
+- apps/receptionist/test/wizard/answers.test.ts
+- docs/live-checks.yaml
+- docs/where-it-runs.md
 complexity: medium
 methodology: bdd
 depends_on: [s32-windows-home]
@@ -10,24 +19,24 @@ description: >-
   Ticket 3 of docs/research/windows-install.md, section 3 (Option A), from sections 1.1 and 1.2 (D151, D133).
   On Windows, Node reports every file as mode 0666 and has no user id, so the mode and owner checks of init,
   doctor, secrets-local and the header token file either refuse everything or prove nothing. One module,
-  `home/private.ts`, replaces them on Windows: a directory Cardea creates is given an access list that lets
+  `home/access.ts`, replaces them on Windows: a directory Cardea creates is given an access list that lets
   only the current user, SYSTEM and Administrators in (icacls, inheritance off), and a private file or
   directory is checked by reading its access list (its SDDL) instead of its mode. Where `O_NOFOLLOW` does not
   exist, a link is refused with `lstat` before the open. `cardea doctor` gives an icacls fix on Windows. The
   platform and the Windows commands are injected, so every branch is tested on Linux without network.
 acceptance_criteria:
-- 'P.1: Given an SDDL whose allow entries name only the current user, SYSTEM or Administrators, then it is private; any other allow entry (Everyone, Users, another user), a NULL or missing DACL, or an owner other than the current user where the owner is required, is refused with a plain reason. Test: `private.test.ts`'
-- 'P.2: Given win32 (injected), when mkdirPrivate creates a directory, then icacls removes inheritance and grants only the current user, SYSTEM and Administrators; when icacls fails, it throws a plain message and never passes silently. Elsewhere icacls is never run. Test: `private.test.ts`'
-- 'P.3: Given win32 (injected), adoption of a leftover receptionist directory checks every entry by its access list and owner, not by mode and uid; a tree another user may open, or owned by another user, or whose list cannot be read, is refused. Test: `init-windows-acl.test.ts`'
-- 'P.4: Given win32 (injected), cardea doctor fails a database or secrets file others may open, with an icacls fix, and fails (never passes) when the list cannot be read. Test: `doctor-windows-acl.test.ts`'
-- 'P.5: Given win32 (injected), secrets.local reads a secrets file only when its access list is private; a symlink is refused with lstat where O_NOFOLLOW is missing. Test: `secrets-local-windows.test.ts`'
+- 'P.1: Given an SDDL whose allow entries name only the current user, SYSTEM or Administrators, then it is private; any other allow entry (Everyone, Users, another user), a NULL or missing DACL, or an owner other than the current user where the owner is required, is refused with a plain reason. Test: `access.test.ts`'
+- 'P.2: Given win32 (injected), when mkdirPrivate creates a directory, then icacls removes inheritance and grants only the current user, SYSTEM and Administrators; when icacls fails, it throws a plain message and never passes silently. Elsewhere icacls is never run. Test: `access.test.ts`'
+- 'P.3: Given win32 (injected), adoption of a leftover receptionist directory checks every entry by its access list and owner, not by mode and uid; a tree another user may open, or owned by another user, or whose list cannot be read, is refused. Test: `init-failure.test.ts` (on Windows a directory is adopted by its access list)'
+- 'P.4: Given win32 (injected), cardea doctor fails a database or secrets file others may open, with an icacls fix, and fails (never passes) when the list cannot be read. Test: `doctor.test.ts` (on Windows, by access list instead of mode)'
+- 'P.5: Given win32 (injected), secrets.local reads a secrets file only when its access list is private; a symlink is refused with lstat where O_NOFOLLOW is missing. Test: `secrets-local-windows.test.ts`; the curl header file and the wizard _FILE references likewise, `token-windows.test.ts` and `answers.test.ts`'
 - 'P.6: Given Linux or macOS, then every check behaves exactly as before and no Windows command runs. Test: the existing suites of init, doctor, secrets-local, token and guards, unchanged.'
 - 'P.7: Given what only a real Windows computer proves, then it is windows-private-files, not_run, in docs/live-checks.yaml, and docs/where-it-runs.md says so.'
 test_plan:
-- npx vitest run apps/receptionist/test/home apps/receptionist/test/core apps/receptionist/test/adapters/secrets-local*
+- npx vitest run --maxWorkers=4 apps/receptionist/test/home apps/receptionist/test/core apps/receptionist/test/adapters/secrets-local apps/receptionist/test/wizard/answers.test.ts
 context:
   key_files:
-  - path: apps/receptionist/src/home/private.ts
+  - path: apps/receptionist/src/home/access.ts
     purpose: SDDL check, icacls grant, injectable Windows host
   - path: apps/receptionist/src/home/guards.ts
     purpose: mkdirPrivate gives a new directory its private access list on Windows
@@ -42,3 +51,9 @@ files_to_modify:
   change: header file checked and made private by access list on Windows
 - file: apps/receptionist/src/store/sqlite.ts
   change: lstat link refusal without O_NOFOLLOW
+- file: apps/receptionist/src/wizard/answers.ts
+  change: _FILE reference checked by access list on Windows
+- file: apps/receptionist/src/cli/services.ts
+  change: service log opened with lstat link refusal without O_NOFOLLOW
+- file: apps/receptionist/src/assistants/starters.ts
+  change: starter files opened with lstat link refusal without O_NOFOLLOW
