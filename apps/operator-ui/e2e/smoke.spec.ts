@@ -168,7 +168,9 @@ async function nameTheReceptionists(page: Page, problems: string[], measured: st
 
 /** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
 async function decideAboutAMeeting(page: Page, problems: string[]) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Meetings' }).click();
+  // On a phone's width Meetings is under More.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Meetings' }).click();
   const held = page.getByRole('region', { name: /^Held/ });
   // What the invitation says is text, whatever it looks like.
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
@@ -271,12 +273,12 @@ async function main() {
 
     await decideAboutAMeeting(page, problems);
 
-    // From 900 px: two panes, the nine entries in the side navigation and no More.
+    // From 900 px: two panes, the ten entries in the side navigation and no More.
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 9)
-      problems.push('the side navigation does not hold the nine entries');
+    if ((await side.getByRole('link').count()) !== 10)
+      problems.push('the side navigation does not hold the ten entries');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));
