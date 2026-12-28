@@ -12,7 +12,7 @@ const fixtures = {
   chooser: `Choose an account<button data-identifier="${email}" onclick="location.href='/password'">Desk</button>`,
   identifier: `<input id="identifierId"><button id="identifierNext" onclick="if(identifierId.value==='${email}')location.href='/password'">Next</button>`,
   password: `<span id="displayIdentifier">${email}</span><input type="password" name="Passwd"><button id="passwordNext" onclick="if(document.querySelector('input').value)location.href='https://myaccount.google.com/'">Next</button>`,
-  // As the page is since 28 Dec 2026: the address stands there without any mark ().
+  // As the page is since 28 Dec 2026: the address stands there without any mark (PANT-3749).
   unmarked: `<div><div>${email}</div></div><input type="password" name="Passwd"><button id="passwordNext" onclick="if(document.querySelector('input').value)location.href='https://myaccount.google.com/'">Next</button>`,
   two: `<div>${email}</div><div>other@example.invalid</div><input type="password" name="Passwd">`,
   // As the real page: its own links carry "Google Account" labels before the account button.

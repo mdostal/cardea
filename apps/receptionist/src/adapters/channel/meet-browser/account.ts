@@ -46,7 +46,7 @@ export function inspectAccount(expected: string) {
   if (/verify it.s you|2-step verification|passkey/i.test(text) || /\/challenge\/(?!pwd)/.test(location.pathname))
     return 'verify';
   if (visible('input[name=Passwd][type=password]').length) {
-    // Google no longer marks the address it asks a password for (): then every address shown must be ours.
+    // Google no longer marks the address it asks a password for (PANT-3749): then every address shown must be ours.
     const marked = visible('#displayIdentifier,[data-email]')[0];
     const shown = marked
       ? [marked.dataset.email ?? marked.textContent]

@@ -223,7 +223,7 @@ describe('registerOperationCommand', () => {
     expect(accepted.out.join('')).toBe('done: true\n');
     expect(handler).toHaveBeenCalledTimes(2);
 
-    // A person at the terminal is asked for a scriptable change too ().
+    // A person at the terminal is asked for a scriptable change too (PANT-3749).
     const ask = vi.fn(async () => 'yes');
     const reset = confirmed(true);
     const there = cli({ registry: createOperationRegistry([reset]), isTerminal: true, ask });
