@@ -1019,7 +1019,7 @@ checks:
       - Windows home folder
   - id: windows-private-files
     tickets: [PANT-3727]
-    where: docs/where-it-runs.md (Windows: who may open Cardea's files); apps/receptionist/test/home/access.test.ts and the other *-windows tests (injected Windows commands only)
+    where: docs/where-it-runs.md (who may open Cardea's files on Windows); apps/receptionist/test/home/access.test.ts and the other *-windows tests (injected Windows commands only)
     title: Cardea's private files on a real Windows computer are open only to the person, SYSTEM and Administrators
     criterion: >-
       On a real Windows 11 x64 computer, as a standard user: `cardea init` creates the home with an access list

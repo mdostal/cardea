@@ -24,13 +24,19 @@ const STORAGE_PORT = join('store', 'storage-port');
 
 /**
  * Imports that predate this check, each with its reason. `secrets.local` writes `secrets.env` and
- * must create it with the home's private mode, which only `home/guards` gives.
+ * must create it with the home's private mode, which only `home/guards` gives, and on Windows check
+ * who may open it, which only `home/access` does.
  */
 const EXCEPTIONS: readonly { file: string; target: string; reason: string }[] = [
   {
     file: join('adapters', 'secrets-local.ts'),
     target: join('home', 'guards'),
     reason: 'opens its temp file with mode 0600 through openPrivate',
+  },
+  {
+    file: join('adapters', 'secrets-local.ts'),
+    target: join('home', 'access'),
+    reason: 'on Windows checks secrets.env by its access list and refuses links where O_NOFOLLOW is missing (PANT-3727)',
   },
 ];
 
@@ -185,11 +191,15 @@ describe('adapter isolation (B4.12)', () => {
     expect(adapterImportFindings(appSrc)).toEqual([]);
     // The scan reads real adapters, and each written exception still names an import that exists.
     expect(listSourceFiles(join(appSrc, 'adapters')).length).toBeGreaterThan(5);
+    const unexcepted = adapterImportFindings(appSrc, []);
+    expect(unexcepted).toHaveLength(EXCEPTIONS.length);
     for (const exception of EXCEPTIONS) {
       expect(exception.reason).not.toBe('');
-      expect(adapterImportFindings(appSrc, []), exception.file).toEqual([
-        expect.stringMatching(new RegExp(`^${exception.file.replaceAll('.', '\\.')}:\\d+ imports .* \\(home/\\)$`)),
-      ]);
+      const target = `../${exception.target.split(sep).join('/')}.js`;
+      expect(
+        unexcepted.filter((f) => f.startsWith(`${exception.file}:`) && f.includes(` imports ${target} `)),
+        `${exception.file} -> ${exception.target}`,
+      ).toHaveLength(1);
     }
   });
 
