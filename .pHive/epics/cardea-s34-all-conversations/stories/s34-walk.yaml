@@ -1,0 +1,17 @@
+id: s34-walk
+epic: cardea-s34-all-conversations
+title: 'Walk it with people'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-people-page
+- s34-insights-page
+description: >-
+  The three tasks on the built page, by simulated and by real people.
+acceptance_criteria:
+- 'The scores of real people are reported apart from the simulated ones.'
+- 'One of them uses a screen reader.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

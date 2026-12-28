@@ -1,0 +1,18 @@
+id: s34-caller-number
+epic: cardea-s34-all-conversations
+title: 'Keep the caller''s number and the dialled line with a call'
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+description: >-
+  Nobody can ask who rang a number: a call keeps a hash of the caller and nothing of the line. D157 says what is kept and where it may be seen.
+acceptance_criteria:
+- 'Given a phone call, then the caller''s number, or that it was withheld, and the id of the dialled line are stored with the call, also for a busy answer and for a call Cardea never saw.'
+- 'Given a line that is moved to another receptionist, then a call made to it before is still found by that line.'
+- 'The number is in no log line, event, prompt or spoken line, and over an operation only with read_sensitive, as untrusted text.'
+- 'Given a transcript period or contacts forget, then the number goes with the words of the call.'
+- 'A call from before has null for all three.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

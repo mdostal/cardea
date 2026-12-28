@@ -1,0 +1,21 @@
+id: s34-conversations-list
+epic: cardea-s34-all-conversations
+title: 'conversations.list across the receptionists a caller may reach'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-list-facts
+- s34-caller-number
+description: >-
+  Every read takes one receptionist. This one takes all that the caller may reach, reads one page of each file and merges.
+acceptance_criteria:
+- 'Given twelve receptionists and 5,000 calls, then a page takes under 300 ms on the reference machine.'
+- 'Given calls that arrive while a person pages, then no row comes twice.'
+- 'Given one receptionist whose file cannot be read, then the others come back and not_read names it.'
+- 'Given no read_sensitive, then no name, number or text comes back, and a search is refused.'
+- 'A receptionist out of reach is refused in the same words as one that does not exist.'
+- 'calls.list keeps every field it had.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

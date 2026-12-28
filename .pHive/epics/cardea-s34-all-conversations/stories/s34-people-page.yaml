@@ -1,0 +1,17 @@
+id: s34-people-page
+epic: cardea-s34-all-conversations
+title: 'Who called our number'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-people-and-find
+- s34-conversations-page
+description: >-
+  The Phone line filter and the switch between Conversations and People.
+acceptance_criteria:
+- 'Everyone, a line, Yesterday, People lists each caller once in three presses from Home.'
+- 'Withheld numbers are one line, and the page says from which date numbers were kept.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -1,0 +1,18 @@
+id: s34-scope
+epic: cardea-s34-all-conversations
+title: 'One scope for the app, and the row of faces'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-list-facts
+description: >-
+  The one choice in the top bar silently decides what every page shows. A scope (company, who) from the address, then the browser's memory, then Everyone, replaces it.
+acceptance_criteria:
+- 'With one receptionist no row is drawn; 2 to 7 show faces; 8 or more show groups.'
+- 'Back and forward work, and two tabs may show different scopes.'
+- 'A separate Cardea is a link with its sign.'
+- 'Shipped together with s34-conversations-page, so that Everyone never opens a page that cannot show it.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

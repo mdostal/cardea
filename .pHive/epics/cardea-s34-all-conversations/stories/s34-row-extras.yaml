@@ -1,0 +1,16 @@
+id: s34-row-extras
+epic: cardea-s34-all-conversations
+title: 'Faces, Play, Look up and what a row says'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-conversations-page
+description: >-
+  The things done in place on a row.
+acceptance_criteria:
+- 'One sound plays at a time and none by itself.'
+- 'Nothing is looked up without a press.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

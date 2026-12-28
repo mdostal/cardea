@@ -1,0 +1,16 @@
+id: s34-live-for-all
+epic: cardea-s34-all-conversations
+title: 'Live view and alerts for every receptionist'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-scope
+description: >-
+  A call to a receptionist that is not on top is silent in the page today.
+acceptance_criteria:
+- 'A call to a receptionist that is not chosen rings and is named.'
+- 'Twelve receptionists use one connection; a limited sign-in gets only its own events; reconnecting misses nothing.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

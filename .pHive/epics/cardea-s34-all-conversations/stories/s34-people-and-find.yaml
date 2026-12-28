@@ -1,0 +1,19 @@
+id: s34-people-and-find
+epic: cardea-s34-all-conversations
+title: 'conversations.people and conversations.find'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-conversations-list
+description: >-
+  Everyone who called means people, not calls; and a link to a call has to find the receptionist that has it.
+acceptance_criteria:
+- 'Given a caller who reached two receptionists of one company, then they are one row with both named.'
+- 'Given a caller who reached two companies in one Cardea, then they are two rows.'
+- 'Given two withheld calls, then they are a count and not a person.'
+- 'Given a contact out of reach, then no row and no count tells of it.'
+- 'Given an id, then conversations.find says which receptionist holds it, and nothing when nobody in reach does.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
