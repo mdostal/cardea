@@ -352,16 +352,10 @@ main section.hero {
 /* The mark for what is not proven live: a link to the list. */
 
 .unproven {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
+  padding: 0.3rem 0.45rem;
   color: var(--primary);
   font-size: 0.875em;
-  line-height: 1;
   text-decoration: none;
-  vertical-align: middle;
 }
 
 .unproven:hover {
@@ -371,6 +365,15 @@ main section.hero {
 .cards .proof {
   margin-top: 0.5rem;
   font-size: 0.9375rem;
+}
+
+/* The proof links and the maker's links stand alone, so they are full touch targets. */
+
+.cards .proof a,
+#maker a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* The picture of a call. */
