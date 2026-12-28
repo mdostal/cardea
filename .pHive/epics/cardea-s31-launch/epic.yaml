@@ -52,6 +52,11 @@ stories:
   depends_on:
   - s31-mac-app
   - s31-site
+- id: s31-setup-pages-check
+  title: The cost of a number and the voice test, judged again on today's setup pages
+  complexity: medium
+  depends_on:
+  - s31-newcomer-check
 - id: s31-go-public
   title: Release 0.1.0 and make it public, in an order that never breaks
   complexity: medium
