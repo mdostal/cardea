@@ -53,7 +53,8 @@ stories:
   ticket: PANT-3736
   title: "A Plivo call is recorded with both sides apart and plays on its page"
   complexity: high
-  depends_on: ["s33-put-through-page"]
+  depends_on: []
+  status: done
 - id: s33-desktop-app
   ticket: PANT-3570
   title: "An icon opens Cardea in its own window, with no address or port to see"
