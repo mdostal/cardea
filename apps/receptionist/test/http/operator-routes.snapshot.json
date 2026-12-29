@@ -137,6 +137,7 @@
   { "method": "POST", "url": "/api/v1/operations/inbound.cheatsheet" },
   { "method": "POST", "url": "/api/v1/operations/inbound.list" },
   { "method": "POST", "url": "/api/v1/operations/inbound.report" },
+  { "method": "POST", "url": "/api/v1/operations/insights.show" },
   { "method": "POST", "url": "/api/v1/operations/intake.apply" },
   { "method": "POST", "url": "/api/v1/operations/intake.draft" },
   { "method": "POST", "url": "/api/v1/operations/intake.list" },

@@ -25,6 +25,7 @@ const GO: readonly { key: string; path: string; label: string }[] = [
   { key: 'a', path: '/approvals', label: 'Approvals' },
   { key: 'd', path: '/calendar', label: 'Calendar' },
   { key: 'p', path: '/contacts', label: 'Contacts' },
+  { key: 'i', path: '/insights', label: 'Insights' },
   { key: 's', path: '/settings', label: 'Settings' },
 ];
 

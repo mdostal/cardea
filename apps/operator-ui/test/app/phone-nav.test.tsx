@@ -4,6 +4,7 @@
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
 // PANT-3419: the menu has eight entries; the bar holds Home, Talk, Conversations and Calendar, More the other four,
 // and a screen under an entry with several is one tab further. PANT-3659: Meetings is an entry of its own, in More.
+// PANT-3892: Insights too.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +17,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
-const MORE = ['Meetings', 'Contacts', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
+const MORE = ['Meetings', 'Contacts', 'Insights', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>

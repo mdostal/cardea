@@ -75,6 +75,7 @@ import {
 } from './ops/existing-numbers.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
+import { insightsShowOperation } from './ops/insights.js';
 import {
   intakeApplyOperation,
   intakeDraftOperation,
@@ -283,6 +284,7 @@ export const ALL_OPERATIONS = [
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
   ...CONVERSATIONS_OPERATIONS,
+  insightsShowOperation,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
   ...CONTACTS_OUTBOX_OPERATIONS,

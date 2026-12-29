@@ -8,10 +8,13 @@
 // of reach is refused in the words used for one that does not exist (D10). Every file is read by itself and the pages
 // are merged in memory. A person is never joined across two companies (D58, D157): the brand is the company.
 import { z } from 'zod';
+import { isTimeZone, localDay, zoneStretches } from '../../brief/clock.js';
 import {
   CONVERSATION_KINDS,
+  CONVERSATION_MARKS,
   CONVERSATION_TYPES,
   type ConversationFilter,
+  type ConversationMark,
   type ConversationPlace,
   type ConversationReads,
   type ConversationRow,
@@ -19,6 +22,7 @@ import {
   RECORD_KINDS,
 } from '../../calls/conversations.js';
 import { untrusted } from '../../control/untrusted.js';
+import { machineTimeZone } from '../../meetings/chat/time.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { mayReach, maySeeSensitive, type Operation, type OperationContext } from '../types.js';
@@ -26,13 +30,13 @@ import { callerFields, callerView, callFields, callView } from './calls.js';
 import { slugField } from './fields.js';
 import { callerText, listedText, numberText, recordIdField } from './records.js';
 
-interface Reached {
+export interface Reached {
   slug: Slug;
   brand: string;
 }
 
 /** The receptionists asked for, or all in reach. */
-async function reached(ctx: OperationContext, wanted: readonly string[] | undefined): Promise<Reached[]> {
+export async function reached(ctx: OperationContext, wanted: readonly string[] | undefined): Promise<Reached[]> {
   const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
   if (wanted === undefined) return rows;
   return [...new Set(wanted)].map((slug) => {
@@ -45,7 +49,7 @@ async function reached(ctx: OperationContext, wanted: readonly string[] | undefi
 }
 
 /** Reads each file; one that cannot be read is named and leaves the others. */
-async function readEach<T>(
+export async function readEach<T>(
   ctx: OperationContext,
   from: readonly Reached[],
   read: (reads: ConversationReads, one: Reached) => Promise<T>,
@@ -84,7 +88,8 @@ function decodeCursor(cursor: string | undefined, of: string): [string, string, 
 
 const descending = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
-const filterInput = {
+/** Whose, which line and when: what the lists and the figures of Insights are narrowed by alike. */
+export const scopeInput = {
   /** Only these receptionists; left out, every one this caller may reach. */
   slugs: z.array(slugField).min(1).max(200).optional(),
   /** Only calls to this phone line, by the `id` of `numbers.list`. */
@@ -95,6 +100,17 @@ const filterInput = {
   /** Conversations that ended at this time or later, and before that one. */
   since: z.iso.datetime({ offset: true }).optional(),
   until: z.iso.datetime({ offset: true }).optional(),
+  /** The clock that hours and days are read by, as an IANA name; left out, that of the computer Cardea runs on. */
+  time_zone: z.string().refine(isTimeZone, 'not a time zone name such as Europe/Amsterdam').optional(),
+};
+
+const filterInput = {
+  ...scopeInput,
+  /** Only those with this mark: what came of the conversation, or was made of it since. */
+  only: z.enum(CONVERSATION_MARKS).optional(),
+  /** Only those that ended from this hour of the day (0 to 23), and before that one (1 to 24), whatever the day. */
+  from_hour: z.coerce.number().int().min(0).max(23).optional(),
+  to_hour: z.coerce.number().int().min(1).max(24).optional(),
   search: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** The `next` of the page before. */
@@ -102,12 +118,37 @@ const filterInput = {
 };
 
 const iso = (time: string | undefined) => (time === undefined ? undefined : new Date(time).toISOString());
-const filterOf = (input: { line?: string; since?: string; until?: string; search?: string }): ConversationFilter => ({
-  line: input.line,
-  since: iso(input.since),
-  until: iso(input.until),
-  search: input.search,
-});
+/** Nothing was stored before this; how far back a clock's changes are looked up. */
+const EARLIEST = Date.UTC(2020, 0, 1);
+
+export function filterOf(input: {
+  line?: string | undefined;
+  since?: string | undefined;
+  until?: string | undefined;
+  time_zone?: string | undefined;
+  only?: ConversationMark | undefined;
+  from_hour?: number | undefined;
+  to_hour?: number | undefined;
+  search?: string | undefined;
+}): ConversationFilter {
+  const { line, only, search, from_hour, to_hour } = input;
+  const zone = input.time_zone ?? machineTimeZone();
+  const now = Date.now();
+  const [since, until] = [iso(input.since), iso(input.until)];
+  const [from, to] = [from_hour ?? 0, to_hour ?? 24];
+  if (from >= to) throw new OperationError('The hour to stop before must be later than the hour to start from.');
+  const start = since === undefined ? EARLIEST : Date.parse(since);
+  const end = until === undefined ? now : Date.parse(until);
+  return {
+    line,
+    since,
+    until,
+    search,
+    only,
+    ...(only === 'follow_up_late' ? { today: localDay(now, zone) } : {}),
+    ...(from > 0 || to < 24 ? { hours: { from, to, clock: zoneStretches(start, end, zone) } } : {}),
+  };
+}
 
 const listInput = z.strictObject({
   ...filterInput,
@@ -115,8 +156,8 @@ const listInput = z.strictObject({
   types: z.array(z.enum(CONVERSATION_KINDS)).min(1).max(CONVERSATION_KINDS.length).optional(),
 });
 
-const count = z.number().int().nonnegative();
-const notReadField = z.array(z.string());
+export const count = z.number().int().nonnegative();
+export const notReadField = z.array(z.string());
 
 const listOutput = z.strictObject({
   conversations: z.array(
@@ -157,7 +198,7 @@ function placeOf(slug: string, after: [string, string, string] | undefined): Con
 export const conversationsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'conversations.list',
   description:
-    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests. Narrow by type (missed and message are parts of call), phone line, time and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
+    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests. Narrow by type (missed and message are parts of call), by what came of it (only), phone line, time, hours of the day and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -241,7 +282,7 @@ const peopleOutput = z.strictObject({
 });
 
 /** Capitals and spacing do not make it another company; any other difference does. */
-const companyKey = (brand: string) => brand.trim().replace(/\s+/g, ' ').toLowerCase();
+export const companyKey = (brand: string) => brand.trim().replace(/\s+/g, ' ').toLowerCase();
 /** The most names of one person that are listed; a shared phone can be many people. */
 const MAX_NAMES = 5;
 

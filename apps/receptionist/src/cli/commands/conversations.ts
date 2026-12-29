@@ -1,5 +1,6 @@
 // `cardea conversations …`: thin wrappers over the reads across receptionists (PANT-3747).
 import type { Command } from 'commander';
+import { CONVERSATION_MARKS } from '../../calls/conversations.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   conversationsFindOperation,
@@ -7,12 +8,13 @@ import {
   conversationsPeopleOperation,
 } from '../../operations/ops/conversations.js';
 
-const repeated = (value: string, previous: unknown): string[] => [
+export const repeated = (value: string, previous: unknown): string[] => [
   ...(Array.isArray(previous) ? (previous as string[]) : []),
   value,
 ];
 
-const filters = [
+/** Whose, which line and when, as `cardea insights show` has them too. */
+export const scopeOptions = [
   {
     flags: '--receptionist <slug>',
     field: 'slugs',
@@ -26,6 +28,22 @@ const filters = [
     description: 'ended at this time or later, for example 2026-12-01T00:00:00Z',
   },
   { flags: '--until <time>', field: 'until', description: 'ended before this time' },
+  {
+    flags: '--time-zone <name>',
+    field: 'time_zone',
+    description: 'the clock for hours and days, for example Europe/Amsterdam (default this computer)',
+  },
+];
+
+const filters = [
+  ...scopeOptions,
+  {
+    flags: '--only <mark>',
+    field: 'only',
+    description: `only those with this mark: ${CONVERSATION_MARKS.join(', ')}`,
+  },
+  { flags: '--from-hour <hour>', field: 'from_hour', description: 'ended from this hour of the day (0-23)' },
+  { flags: '--to-hour <hour>', field: 'to_hour', description: 'ended before this hour of the day (1-24)' },
   { flags: '--search <words>', field: 'search', description: 'words of a name, a number or what it was about' },
   { flags: '--limit <n>', field: 'limit', description: 'at most this many (1-200, default 50)' },
   { flags: '--cursor <cursor>', field: 'cursor', description: 'the next of the page before' },

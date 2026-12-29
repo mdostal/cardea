@@ -3691,6 +3691,470 @@ textarea.field {
   }
 }
 
+/* narrowed further from Insights (PANT-3892): what to, and a press takes it off */
+.filters .only {
+  align-self: end;
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: var(--weight-semibold) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  cursor: pointer;
+}
+
+/* Insights (PANT-3892): four large numbers, a bar and a line for each receptionist, then the calls over time */
+.insights > h1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+}
+
+.insights .filters {
+  max-width: 34rem;
+}
+
+.insights-body[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.insights-body section {
+  margin-top: var(--space-8);
+}
+
+.figure-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.figure-tiles a {
+  display: grid;
+  height: 100%;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.figure-tiles a:hover {
+  border-color: var(--color-primary);
+}
+
+.figure-tiles strong {
+  font: var(--weight-semibold) var(--scale-3xl) / var(--lh-snug) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.compared {
+  margin: 0;
+}
+
+/* one colour and one pattern for each kind, the same in every picture */
+.insights [data-kind] {
+  border: 1px solid var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.insights [data-kind="missed"] {
+  border-color: var(--color-warn);
+  background: repeating-linear-gradient(135deg, var(--color-accent) 0 4px, var(--color-surface) 4px 7px);
+}
+
+.insights [data-kind="meetings"] {
+  border-color: var(--color-secondary);
+  background: var(--color-raised);
+}
+
+.insights [data-kind="typed"] {
+  border-color: var(--color-border-strong);
+  background: radial-gradient(var(--color-border-strong) 1px, var(--color-surface) 1.5px) 0 0 / 6px 6px;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.chart-key i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-2);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.who-did {
+  margin-bottom: var(--space-4);
+}
+
+.who-did-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.who-did-name,
+.figures tbody th a {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.who-did-name small,
+.figures tbody th small {
+  display: block;
+  font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-body);
+}
+
+.who-did-bar {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 28px;
+  padding-right: var(--space-8);
+}
+
+.who-did-bar a {
+  display: grid;
+  height: 100%;
+  min-width: 4px;
+  place-items: center;
+  border-radius: var(--radius-small);
+  text-decoration: none;
+}
+
+.who-did-bar b {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--weight-semibold) var(--scale-xs) / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.who-did-bar [data-kind="answered"] b {
+  background: none;
+  color: var(--color-on-primary);
+}
+
+.who-did-all {
+  margin-left: var(--space-1);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.figures-scroll {
+  overflow-x: auto;
+}
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: normal;
+  text-align: right;
+}
+
+.figures :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.figures thead th {
+  vertical-align: bottom;
+  color: var(--color-muted);
+  font: var(--weight-semibold) var(--scale-xs) / var(--lh-snug) var(--font-body);
+}
+
+.shell-main .figures thead button {
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.figures thead button:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.sort-mark {
+  display: inline-block;
+  width: 1em;
+}
+
+.figures tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.figures tbody th a {
+  min-height: var(--touch);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.figures tbody th a:hover {
+  text-decoration: underline;
+}
+
+.figures td a {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.3em;
+  align-items: baseline;
+  align-content: center;
+  min-width: 32px;
+  min-height: var(--touch);
+  justify-content: end;
+  white-space: nowrap;
+}
+
+.insights .none {
+  color: var(--color-muted);
+}
+
+.figures .together :is(th, td) {
+  border-top: 2px solid var(--color-border-strong);
+  border-bottom: 0;
+  font-weight: var(--weight-bold);
+}
+
+.figures-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0 var(--space-6);
+  margin: 0;
+}
+
+.figures-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.figures-list dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figures-list dd a {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.3em;
+  align-content: center;
+  align-items: baseline;
+  min-width: 32px;
+  min-height: var(--touch);
+  justify-content: end;
+}
+
+.charts {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.charts > .chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.chart-columns {
+  display: grid;
+  gap: var(--space-2);
+  height: 180px;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.chart-columns[data-many] {
+  gap: 2px;
+}
+
+.chart-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  padding-top: 20px;
+}
+
+.chart-column b {
+  font: var(--weight-semibold) var(--scale-xs) / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-column a {
+  flex: none;
+  width: min(28px, 90%);
+  min-height: 3px;
+  border-radius: 3px;
+}
+
+.chart-axis {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  line-height: var(--lh-snug);
+  text-align: center;
+}
+
+.chart-axis > span {
+  position: relative;
+  min-width: 0;
+  height: 1.4em;
+}
+
+.chart-axis > span > span {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  font-size: var(--scale-xs);
+}
+
+.chart details {
+  margin-top: var(--space-3);
+}
+
+.chart summary {
+  min-height: var(--touch);
+  align-content: center;
+  cursor: pointer;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table :is(th, td) {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: var(--weight-regular);
+  text-align: right;
+}
+
+.chart-table :is(th, td):first-child {
+  text-align: left;
+}
+
+.chart-table thead th {
+  color: var(--color-muted);
+  font-size: var(--scale-xs);
+}
+
+.chart-table td a {
+  display: inline-grid;
+  place-items: center end;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.not-here dl {
+  margin: 0 0 var(--space-3);
+}
+
+.not-here dl > div {
+  margin-bottom: var(--space-2);
+}
+
+.not-here dt {
+  font-weight: var(--weight-semibold);
+}
+
+.not-here dd {
+  margin: 0;
+}
+
+/* on a phone each receptionist is a card with its figures under their names */
+@media (max-width: 899px) {
+  .figures,
+  .figures tbody {
+    display: block;
+  }
+
+  .figures thead {
+    display: none;
+  }
+
+  .figures tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-surface);
+  }
+
+  .figures tbody :is(th, td),
+  .figures .together :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .figures tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .figures td::before {
+    display: block;
+    color: var(--color-muted);
+    content: attr(data-label);
+    font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-body);
+  }
+
+  .figures td a {
+    justify-content: start;
+  }
+}
+
+@media (min-width: 900px) {
+  .figure-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* where the system chooses the colours, what is chosen has a line under it too */
 @media (forced-colors: active) {
   .who-face[aria-current="true"] :is(b, span),
@@ -3702,6 +4166,11 @@ textarea.field {
   .convo[data-missed]::before,
   .who-face[aria-current="true"]::after {
     background: CanvasText;
+  }
+
+  /* the pictures keep their patterns */
+  .insights [data-kind] {
+    forced-color-adjust: none;
   }
 }
 
@@ -6192,7 +6661,7 @@ details.card:not([open]) {
 }
 
 @media (min-width: 1200px) {
-  .shell.wide .calls-screen {
+  .shell.wide :is(.calls-screen, .insights) {
     max-width: 78rem;
   }
 }
