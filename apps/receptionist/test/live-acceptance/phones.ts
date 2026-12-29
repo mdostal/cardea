@@ -3,8 +3,8 @@
 //   caller    the script's outbound call to the install's number. It listens (<GetInput> speech), and
 //             after each thing it hears says its next line; once its lines are said it keeps listening,
 //             and when it hears the operator it says goodbye and hangs up.
-//   operator  the operator number, which the install's <Dial> rings. It notes the caller ID the call came
-//             with, listens to the whisper, and when it is told to press 1 presses it and speaks.
+//   operator  the operator number, which the install rings on a call of its own. It notes the caller ID that
+//             call came with, listens to the whisper, and when it is told to press 1 presses it and speaks.
 // Every webhook checks the carrier's V3 signature with the account's auth token, as the install does.
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -128,10 +128,10 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
     const speech = (params.get('Speech') ?? '').trim();
     if (speech) record.whisper.push(speech);
     if (!/press\s*(1|one)\b/i.test(record.whisper.join(' '))) return listen('operator', 15);
-    // An operator who does not take the call lets it ring out: the install's Dial times out.
+    // An operator who does not take the call presses nothing: the install's offer runs out.
     if (!record.operatorAnswers) return '<Wait length="60"></Wait><Hangup/>';
     record.pressed = true;
-    return `<DTMF>1</DTMF><Wait length="1"></Wait>${say(OPERATOR_LINE)}<Wait length="30"></Wait><Hangup/>`;
+    return `<DTMF>1</DTMF><Wait length="3"></Wait>${say(OPERATOR_LINE)}<Wait length="30"></Wait><Hangup/>`;
   }
 
   const server = createServer((req, res) => {
