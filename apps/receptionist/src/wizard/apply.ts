@@ -69,7 +69,7 @@ import type { HomePath } from '../home/resolve.js';
 import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, MadeRole, SetupBy } from '../operations/types.js';
-import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
+import { MEETING_AUDIO_CHANNELS } from '../recording/paths.js';
 import { saveInstallStorage } from '../settings/install.js';
 import { researchForTemplate } from '../settings/research.js';
 import {
@@ -1152,7 +1152,7 @@ export function capabilityScope(
   const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
   const { default: _, ...rest } = ask;
   const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
-    AUDIO_CAPABLE_CHANNELS.includes(choice.id),
+    MEETING_AUDIO_CHANNELS.includes(choice.id),
   );
   const account = conciergeAccountOf(document);
   const invitations =

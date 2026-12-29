@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { vi } from 'vitest';
 import { TEST_PUBLIC_URL } from './fake-carrier.js';
 import { loopbackTransport } from './fake-carrier-net.js';
-import { CARRIER_TOKEN, type fakeInstall, NO_PHONE } from './fake-providers.js';
+import { fakePlivoRecordings } from './fake-plivo-recordings.js';
+import { CARRIER_SID, CARRIER_TOKEN, type fakeInstall, NO_PHONE } from './fake-providers.js';
 
 /** The number the fake Plivo account sells, without its plus. */
 export const PLIVO_NUMBER = '14155550103';
@@ -51,8 +52,11 @@ export function carrier(loseResponse = false) {
   const calls: string[] = [];
   const dials: Record<string, string>[] = [];
   const localFetch = globalThis.fetch;
+  const recordings = fakePlivoRecordings(`Basic ${Buffer.from(`${CARRIER_SID}:${CARRIER_TOKEN}`).toString('base64')}`);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).hostname === '127.0.0.1') return localFetch(url, init);
+    const recording = await recordings.answer(url, init);
+    if (recording !== undefined) return recording;
     const path = new URL(url).pathname.split('/').slice(4).join('/');
     calls.push(`${init.method} ${path}`);
     const body = JSON.parse(String(init.body ?? '{}'));
@@ -82,7 +86,7 @@ export function carrier(loseResponse = false) {
     }
     throw new Error('Unexpected request');
   });
-  return { calls, dials, application: () => app, attached: () => attached };
+  return { calls, dials, recordings, application: () => app, attached: () => attached };
 }
 
 /** The answers file of a Plivo setup on the fake install, greeting with "Welcome to our studio." */
@@ -101,6 +105,8 @@ export function plivoAnswers(
     'phone.buy': 'first_match',
     'public_address.provider': 'cloudflared',
     'screening.greeting': 'Welcome to our studio.',
+    // A recorded call says so first and is recorded at Plivo (PANT-3736): a test that wants it asks for it.
+    'recording.audio_default': false,
     ...overrides,
   });
 }

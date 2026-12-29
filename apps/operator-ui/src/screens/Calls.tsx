@@ -24,6 +24,7 @@ import { LiveRow } from '../records/LiveRow';
 import { PAGE } from '../records/text';
 import { type Line, useLines } from '../records/useLines';
 import { usePages } from '../records/usePages';
+import { useRowSound } from '../records/useRowSound';
 import { CallDetail } from './CallDetail';
 import { People } from './People';
 import { readable } from './PhoneLine';
@@ -171,6 +172,7 @@ export function Calls({ now = systemNow }: CallsProps) {
   const scope = useScope();
   const filters = useFilters(now);
   const lines = useLines();
+  const sound = useRowSound();
   const time = now();
   const slugs = scope.chosen.map((one) => one.slug);
   const whose = slugs.join(' ');
@@ -309,6 +311,7 @@ export function Calls({ now = systemNow }: CallsProps) {
                     by={many}
                     line={lines.length > 1 && filters.line === null ? lineName(item.row.line_id ?? null) : undefined}
                     hidden={first?.sensitive_withheld === true}
+                    sound={sound}
                   />
                 ))}
               </ul>

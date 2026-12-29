@@ -1,11 +1,11 @@
 id: s33-call-sound
 epic: cardea-s33-installed-app
 title: "A Plivo call is recorded with both sides apart and plays on its page"
-status: pending
+status: done
 ticket: PANT-3736
 complexity: high
 methodology: tdd
-depends_on: ["s33-put-through-page"]
+depends_on: []
 description: |
   The Plivo path keeps transcripts only, because only Twilio's carrier records. Every sound of a Plivo call passes
   through Cardea's media stream, so Cardea writes it itself: one stereo file per call (caller left, Cardea right) under
@@ -136,3 +136,13 @@ steps:
   description: "Branch, pull request to dev, full local check with scripts/verify"
   agent: developer
   depends_on: [review]
+proof:
+- apps/receptionist/test/recording/plivo-recorder.test.ts
+- apps/receptionist/test/wizard-e2e/plivo.test.ts
+- apps/operator-ui/test/recording-list.test.tsx
+result:
+- "Step one: Plivo's documentation (docs/voice/api/calls and recordings, read 2026-12-29) has a record channel setting with mono and stereo, and says storage is free for 90 days, then charged per minute and month. So Plivo records and Cardea's own stream recorder (stream-recorder.ts, G1, the .part file) was not built."
+- "Built before s33-put-through-page: nothing here needs it."
+- "Different from the criteria: a call that comes back from a put-through nobody took is not recorded again, so there is no second part to join. Gemini Live and LiveKit calls keep the transcript only, because they do not hear a stop request."
+- "Not built: a mark on a call whose recording ended early because the line or Cardea stopped. Plivo ends its own recording with the call, and the file is collected at the next start."
+- "Not proven: the real line. docs/live-checks.yaml, plivo-recording."

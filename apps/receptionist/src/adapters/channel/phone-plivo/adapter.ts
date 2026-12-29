@@ -108,6 +108,10 @@ export interface Call {
   speech: Speech;
   /** Spoken over the stream when `speech` greets; otherwise the carrier says it before the stream. */
   greeting: string | undefined;
+  /** Said before the greeting of a recorded call (PANT-3736), by whoever says the greeting. */
+  announcement?: string;
+  /** Settles once the recording has ended, before the operator is rung. */
+  recordingLeft?: Promise<void>;
   phase: 'waiting' | 'talking' | 'forward' | 'dialling' | 'ending';
   /** `message_only` after a forward nobody took: the next stream can only take a message (PANT-3090). */
   mode: 'screen' | 'message_only';
@@ -285,7 +289,8 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech, roomSound: wiring.roomSound });
   else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   // A voice that greets says the greeting itself, below, and the session times it there.
-  const greets = !raw && call.speech.greets === true && Boolean(call.greeting);
+  const own = !raw && call.speech.greets === true;
+  const greets = own && Boolean(call.greeting ?? call.announcement);
   await wiring.runtime.attach({
     sessionId,
     contact,
@@ -294,7 +299,18 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   });
   const session = wiring.runtime.session(sessionId);
   if (!session) throw new Error('No session');
-  if (greets && call.greeting && socket.isOpen()) session.speak(call.greeting);
+  // The recording starts only once the announcement has been heard to its end; the carrier has said its own by now.
+  const { announcement } = call;
+  if (announcement !== undefined && mode === 'screen') {
+    if (!own || bridge === undefined) wiring.recordingAnnounced?.(id);
+    else
+      void bridge
+        .sayWhole(() => session.speak(announcement))
+        .then((heard) => {
+          if (heard) wiring.recordingAnnounced?.(id);
+        });
+  }
+  if (own && call.greeting && socket.isOpen()) session.speak(call.greeting);
   const end = await session.done;
   const action = live.outcome()?.action;
   if (mode === 'message_only') {
@@ -306,6 +322,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
     call.target = target;
     call.phase = 'forward';
+    call.recordingLeft = wiring.recordingLeaves?.(id);
     call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
     return;
   }
@@ -329,6 +346,24 @@ function dialEventsSettled(call: Call): Promise<void> {
   });
 }
 
+/** How long a put-through waits for the carrier to confirm that the recording ended; the stop goes on being tried. */
+const RECORDING_LEFT_MS = 3000;
+
+/** The recording of a call has ended, or the wait for it is over. */
+function recordingLeft(call: Call): Promise<void> {
+  const { recordingLeft: left } = call;
+  if (left === undefined) return Promise.resolve();
+  const { timers } = call.owner.wiring;
+  return new Promise((resolve) => {
+    const over = () => {
+      timers.clearInterval(timer);
+      resolve();
+    };
+    const timer = timers.setInterval(over, RECORDING_LEFT_MS);
+    left.then(over, over);
+  });
+}
+
 /** Plivo hands the ticket back in its own wrapping on real calls, not as sent, so the whole ticket is looked for. */
 const carriesTicket = (headers: unknown, ticket: string | undefined) =>
   ticket !== undefined &&
@@ -343,7 +378,8 @@ function streamXml(
   verbs: Verbs | undefined,
 ) {
   const stream = escapeXml(base.replace(/^https:/, 'wss:') + publicRoutePath('ws', routeId, 'media'));
-  const { greeting, speech, ticket } = call;
+  const { speech, ticket } = call;
+  const greeting = [call.announcement, call.greeting].filter(Boolean).join(' ');
   if (call.owner.dialect && verbs)
     return xml(
       `${greeting && !speech.greets ? verbs.say(escapeXml(greeting)) : ''}${call.owner.dialect.stream(stream, ticket)}${verbs.afterStream(hook('action'))}`,
@@ -492,6 +528,8 @@ export function plivoChannel(
         await current.finish({ by: 'engine' });
         return hangup;
       }
+      await recordingLeft(current);
+      if (calls.get(id) !== current) return hangup;
       clearTimeout(current.timer);
       current.dialled = target.e164;
       current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
@@ -570,6 +608,8 @@ export function plivoChannel(
         return sayAndEnd(NEVER_SILENT_LINES.failure);
       }
       current.mode = 'message_only';
+      // Said once, as the call was answered; what follows a put-through is not recorded.
+      delete current.announcement;
       current.greeting = line;
       current.ticket = randomBytes(24).toString('hex');
       current.phase = 'waiting';
@@ -622,6 +662,7 @@ export function plivoChannel(
       desk = other;
     }
     let greeting: string | undefined;
+    let announcement: string | undefined;
     let contact: ContactRef;
     // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
     // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
@@ -629,7 +670,9 @@ export function plivoChannel(
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
-      if (await desk.wiring.recordingAnnouncement?.()) return missed(desk);
+      announcement = await desk.wiring.recordingAnnouncement?.();
+      // Only the real Plivo records; a call that would be announced and could not be is not taken.
+      if (announcement && (dialect || !desk.wiring.recordingAnnounced)) return missed(desk);
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
       contact = await callerOf(desk, from, id, numberCheck);
@@ -649,6 +692,7 @@ export function plivoChannel(
       desk,
       speech: voice,
       greeting,
+      ...(announcement === undefined ? {} : { announcement }),
     });
     return streamXml(call, base, req.routeId, hook, verbs);
   };
@@ -656,7 +700,16 @@ export function plivoChannel(
   function hold(
     made: Pick<
       Call,
-      'id' | 'from' | 'contact' | 'numberCheck' | 'listedName' | 'ends' | 'desk' | 'speech' | 'greeting'
+      | 'id'
+      | 'from'
+      | 'contact'
+      | 'numberCheck'
+      | 'listedName'
+      | 'ends'
+      | 'desk'
+      | 'speech'
+      | 'greeting'
+      | 'announcement'
     >,
     over: () => void = () => {},
   ): Call {

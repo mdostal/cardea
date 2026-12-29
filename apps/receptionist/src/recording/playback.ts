@@ -1,7 +1,6 @@
-// Playing a call's recording (s7-recording-playback): the audio is streamed from the carrier that keeps
-// it, with the key from the secret store, and never copied to disk, so the retention sweep still deletes
-// it at the carrier and nothing here outlives that. Phone calls only: meetings and browser voice keep no
-// audio. The first recording of the call is played; the ids of later ones stay in the call record.
+// Playing a call's recording (s7-recording-playback). A Twilio recording is streamed from the carrier with the key from
+// the secret store and never copied to disk; a Plivo one is a file on this computer (PANT-3736). The retention sweep
+// deletes either. Phone calls only: meetings and browser voice keep no audio. The first recording of the call is played; the ids of later ones stay in the call record.
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';
@@ -25,8 +24,12 @@ export interface PlayOptions {
 
 export interface RecordingPlaybackDeps {
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
-  /** The receptionist's carrier recorder, with what releases what was opened to build it. */
-  recorder(home: HomePath, slug: Slug): Promise<{ recorder: CallRecorder | undefined; close(): Promise<void> }>;
+  /** The recorder of the channel the call came in on, with what releases what was opened to build it. */
+  recorder(
+    home: HomePath,
+    slug: Slug,
+    channelId: string,
+  ): Promise<{ recorder: CallRecorder | undefined; close(): Promise<void> }>;
 }
 
 /** Streams the audio of one call from its carrier. Throws the carrier's `CallRecorderError` as it is. */
@@ -43,7 +46,7 @@ export async function playRecording(
   if (call.audioRecordingId === null || !call.channelId.startsWith('channel.phone-')) {
     return { kind: 'no_audio' };
   }
-  const opened = await deps.recorder(home, slug);
+  const opened = await deps.recorder(home, slug, call.channelId);
   try {
     if (opened.recorder?.fetch === undefined) return { kind: 'no_player' };
     // The answer's body streams on after the recorder is released: only the request needed the key.

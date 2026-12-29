@@ -3511,6 +3511,34 @@ textarea.field {
   outline-offset: -3px;
 }
 
+/* Play on a recorded call stands beside the row's link, in a column every row keeps free once one has it */
+.convos:has(.convo > .play) .convo > a {
+  width: calc(100% - var(--touch) - var(--space-2));
+}
+
+.convo > .play {
+  position: absolute;
+  inset: var(--space-2) var(--space-1) auto auto;
+}
+
+.convo > .status {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.recording-facts {
+  margin: var(--space-3) 0;
+}
+
+.recording-facts dt {
+  font-weight: var(--weight-medium);
+}
+
+.recording-facts dd {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+}
+
 /* never the colour alone: the row says "Missed" and has its sign too */
 .convo[data-missed]::before {
   content: "";
