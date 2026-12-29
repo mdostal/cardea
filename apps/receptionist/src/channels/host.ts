@@ -69,6 +69,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { withoutInventedTies } from '../screening/invented-ties.js';
 import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
@@ -939,7 +940,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             shapeReply: (text, state, party) => {
               if (policy.takingPart) return text;
               // The model kept no name, so its line was written for something else: thanks, and on.
-              const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
+              const grounded = withoutInventedTies(text, partySaid);
+              const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, grounded) : grounded;
               const shaped = asked.shape(line, state.facts, party, weighing);
               const next = nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
               return own?.reply(next, party) ?? next;

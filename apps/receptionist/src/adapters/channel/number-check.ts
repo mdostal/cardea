@@ -31,7 +31,7 @@ function strange(carrier: string, log: Warns | undefined): NumberCheck {
   return 'unchecked';
 }
 
-/** Plivo's `StirVerification`: `Verified`, `Not Verified` or `Not Applicable`. */
+/** Plivo's `STIRVerification` (`stir_verification` in its record of a call): `Verified`, `Not Verified` or `Not Applicable`. */
 export function plivoNumberCheck(value: string | null | undefined, log?: Warns): NumberCheck {
   if (value === undefined || value === null || value === '') return 'unchecked';
   return Object.hasOwn(PLIVO, value) ? (PLIVO[value] as NumberCheck) : strange('plivo', log);

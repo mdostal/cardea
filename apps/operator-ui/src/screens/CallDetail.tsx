@@ -21,7 +21,6 @@ import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { NUMBER_CHECK_WORDS } from '../live/number-check';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
@@ -42,7 +41,7 @@ import {
 } from '../records/text';
 import { turnEvents } from '../records/turns';
 import { useLines } from '../records/useLines';
-import { readable } from './PhoneLine';
+import { WhoCalled } from '../records/WhoCalled';
 
 const CALLER_MARK = 'As the caller said it';
 
@@ -262,27 +261,8 @@ export function CallDetail({ id }: { id: string }) {
           <HandledBy slug={slug} />
         </p>
       ) : null}
-      {from?.text ? (
-        <section className="call-caller" aria-label="Called from">
-          <UntrustedText inline label="Called from" text={readable(from.text)} source={from.source} />
-        </section>
-      ) : null}
-      {caller.number ? (
-        <section className="call-caller" aria-label="Caller">
-          <UntrustedText
-            inline
-            label="Number to call back"
-            text={caller.number.text}
-            source="party"
-            truncated={caller.number.truncated}
-          />
-        </section>
-      ) : null}
-      {listed?.text ? (
-        <section className="call-caller" aria-label="Listed as" data-listed-as="true">
-          <UntrustedText inline label="Listed as" text={listed.text} source="carrier" truncated={listed.truncated} />
-        </section>
-      ) : null}
+      {/* What came in on a phone call; elsewhere there is no number and no listing to compare. */}
+      <WhoCalled call={call} name={name} listed={listed} from={from} back={caller.number} />
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
         <h2>{outcomeWords(call.outcome)}</h2>
         {outcome.detail && call.outcome.kind !== 'ended' ? <p className="detail">{outcome.detail}</p> : null}
@@ -387,12 +367,6 @@ export function CallDetail({ id }: { id: string }) {
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
-        {call.number_check ? (
-          <>
-            <dt>Caller number</dt>
-            <dd data-number-check={call.number_check}>{NUMBER_CHECK_WORDS[call.number_check]}</dd>
-          </>
-        ) : null}
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>

@@ -38,8 +38,12 @@ import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { createLineKeeper, type LineKeeper, type LineKeeperDeps } from './line-keeper.js';
 import { byNumber, lines, markBound, type PhoneEntry } from './lines.js';
+import { followNameLookup } from './name-lookup.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 import { checkUnseen } from './unseen.js';
+
+/** How often the phone company is asked whether it looks up callers' names. */
+const NAMES_EVERY_MS = 86_400_000;
 
 /** The install setting that names how this install gets its public address. */
 export const TUNNEL_PROVIDER_KEY = 'tunnel.provider';
@@ -142,6 +146,37 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       };
       // Not awaited: loading takes seconds, and a call that arrives meanwhile is still answered.
       for (const { slug } of phones) void warmModel(slug);
+
+      /** At start and once a day: whether the name lookup was changed on the phone company's own page (PANT-4168). */
+      const watchNames = async (): Promise<void> => {
+        for (const { slug } of phones) {
+          const held = (await lines(ctx.home)).filter((line) => line.account === slug);
+          if (held.length === 0) continue;
+          const numbers = await runtime.resolver.get(slug, 'numbers');
+          if (!numbers.ok) continue;
+          const adapter = numbers.instance as NumbersAdapter;
+          for (const line of held) {
+            if (signal.aborted) return;
+            if (line.carrier !== numbers.adapterId) continue;
+            try {
+              const on = await followNameLookup(ctx.home, adapter, line);
+              if (on === undefined) continue;
+              log.info(
+                { receptionist: line.target, on },
+                'the name lookup was changed at the phone company; taken over',
+              );
+            } catch (error) {
+              log.warn({ err: error, receptionist: line.target }, 'the phone company did not say if it looks up names');
+            }
+          }
+        }
+      };
+      const lookAtNames = () =>
+        void watchNames().catch((error) => log.warn({ err: error }, 'the name lookup of the numbers was not checked'));
+      lookAtNames();
+      const daily = setInterval(lookAtNames, NAMES_EVERY_MS);
+      daily.unref();
+      signal.addEventListener('abort', () => clearInterval(daily), { once: true });
 
       /** False when a number that takes calls did not get the address. */
       const bindHeld = async (slug: Slug, held: readonly PhoneEntry[], publicBaseUrl: string): Promise<boolean> => {

@@ -1227,7 +1227,10 @@ textarea.field {
   display: contents;
 }
 
-.call-caller,
+.who-called .call-facts {
+  margin: var(--space-2) 0;
+}
+
 .message-fields {
   display: flex;
   flex-direction: column;
@@ -3483,7 +3486,7 @@ textarea.field {
   border-top: 1px solid var(--color-border);
 }
 
-.convo > :is(a, button, .convo-still) {
+.convo > :is(a, button:not(.play), .convo-still) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-4);
@@ -3499,15 +3502,15 @@ textarea.field {
   text-decoration: none;
 }
 
-.convo > button {
+.convo > button:not(.play) {
   cursor: pointer;
 }
 
-.convo > :is(a, button):hover {
+.convo > :is(a, button:not(.play)):hover {
   background: var(--color-raised);
 }
 
-.convo > :is(a, button):focus-visible {
+.convo > :is(a, button:not(.play)):focus-visible {
   outline-offset: -3px;
 }
 
@@ -3553,6 +3556,10 @@ textarea.field {
 .convo-about {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.convo-listed {
+  display: block;
 }
 
 .convo-number {
@@ -3646,7 +3653,7 @@ textarea.field {
   margin: 0 0 var(--space-3);
 }
 
-.call-caller + .call-outcome {
+.who-called + .call-outcome {
   margin-top: var(--space-4);
 }
 
@@ -3680,11 +3687,11 @@ textarea.field {
 
 /* the list as lines of a table on a wide screen */
 @media (min-width: 1100px) {
-  .convo > :is(a, button, .convo-still) {
+  .convo > :is(a, button:not(.play), .convo-still) {
     grid-template-columns: minmax(150px, 1.15fr) minmax(0, 2.6fr) 150px 116px;
   }
 
-  .convos[data-several] .convo > :is(a, button, .convo-still) {
+  .convos[data-several] .convo > :is(a, button:not(.play), .convo-still) {
     grid-template-columns: minmax(150px, 1.15fr) minmax(0, 2.3fr) 130px 150px 116px;
   }
 
@@ -3714,7 +3721,7 @@ textarea.field {
     grid-row: 1;
   }
 
-  .convos.people[data-several] .convo > :is(a, button, .convo-still) {
+  .convos.people[data-several] .convo > :is(a, button:not(.play), .convo-still) {
     grid-template-columns: minmax(150px, 1.15fr) minmax(0, 1.4fr) minmax(130px, 1.2fr) 90px 116px;
   }
 }

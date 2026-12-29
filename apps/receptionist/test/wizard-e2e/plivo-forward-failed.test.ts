@@ -45,7 +45,7 @@ interface CallRow {
 /** A started Plivo install, one call screened up to its forward, with the operator's phone ringing. */
 async function screenedToForward(
   run: (call: Awaited<ReturnType<typeof setUp>>) => Promise<void>,
-  after: { says: string[]; decides: TurnDecision[]; calendar?: FakeCalcomBookingServer } = {
+  after: { says: string[]; decides: TurnDecision[]; calendar?: FakeCalcomBookingServer; recorded?: boolean } = {
     says: [MESSAGE_LINE],
     decides: [TAKES_MESSAGE],
   },
@@ -82,7 +82,15 @@ async function screenedToForward(
             'booking.time_zone': 'America/Chicago',
             'booking.event_type': '101',
           };
-    expect((await h.run(['init', '--answers', plivoAnswers(h, booking)])).err).toBe('');
+    expect(
+      (
+        await h.run([
+          'init',
+          '--answers',
+          plivoAnswers(h, { ...booking, ...(after.recorded ? { 'recording.audio_default': true } : {}) }),
+        ])
+      ).err,
+    ).toBe('');
     expect((await h.run(['start'])).err).toBe('');
     const hooks = new URL(fake.application().answer_url ?? '').pathname.replace(/\/voice$/, '');
     const local = h.started[0]?.publicUrl ?? '';
@@ -153,7 +161,7 @@ async function screenedToForward(
       ),
     );
     // The network did not verify the number: the call is still screened, and the record says so (PANT-3622).
-    const answer = await post('voice', { StirVerification: 'Not Verified' });
+    const answer = await post('voice', { STIRVerification: 'Not Verified' });
     const stream = await open(answer.body);
     await stream.say(CALLER_LINES.length);
     // The operator is rung on a call of its own from the line's number, and the caller is still on the stream.
@@ -174,7 +182,7 @@ async function screenedToForward(
       expect((await operator({ Event: 'Hangup', HangupCause: 'NO_ANSWER' })).status).toBe(200);
       await stream.hearsMoreThan(before);
     };
-    return { h, post, operator, nobody, stream, stored, close: () => transport.close() };
+    return { h, post, operator, nobody, stream, stored, recordings: fake.recordings, close: () => transport.close() };
   }
   try {
     const call = await setUp();
@@ -210,6 +218,23 @@ it('an unanswered forward tells the caller, takes a message and lists it (S11.16
     // The stream that took the message is over: the redirect after it ends the call.
     expect((await post('action')).body).toContain('<Hangup/>');
   });
+});
+
+it('while the phone rings and the message is left, the recording goes on (PANT-4151)', async () => {
+  await screenedToForward(
+    async ({ nobody, stream, stored, recordings }) => {
+      const ends = () => recordings.log.filter((one) => one === 'DELETE Call/{id}/Record/').length;
+      expect(recordings.log).toEqual(['POST Call/{id}/Record/']);
+      await nobody();
+      expect(ends()).toBe(0);
+      await stream.say();
+      await stream.closes();
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      // One recording for the whole call, not a second one for the message.
+      expect(recordings.log.filter((one) => one === 'POST Call/{id}/Record/')).toHaveLength(1);
+    },
+    { says: [MESSAGE_LINE], decides: [TAKES_MESSAGE], recorded: true },
+  );
 });
 
 it('a caller who gives the details and hangs up at once has left a message all the same (PANT-4102)', async () => {

@@ -41,6 +41,8 @@ export interface PhoneEntry {
   last_call: number | null;
   /** 1 once the phone company was told to look up each caller's registered name (PANT-3641); it bills each call. */
   name_lookup: number;
+  /** When Cardea found that lookup changed at the phone company, not here (ms, PANT-4168); null for a change made here. */
+  name_lookup_changed_at: number | null;
   /** When the number was given to Cardea (ms); null for one from before PANT-3654. */
   connected_at: number | null;
   /** The end of the last check of the phone company's list for calls Cardea never saw (ms, PANT-3654). */
@@ -144,8 +146,22 @@ export async function clearBound(home: HomePath): Promise<void> {
 /** Notes whether the phone company looks up callers' registered names for `number`, once it agreed. */
 export async function markNameLookup(home: HomePath, number: string, on: boolean): Promise<void> {
   await withRegistry(home, (store) =>
-    store.run('update phone_lines set name_lookup = ? where number = ?', [Number(on), number]),
+    store.run('update phone_lines set name_lookup = ?, name_lookup_changed_at = null where number = ?', [
+      Number(on),
+      number,
+    ]),
   );
+}
+
+/** Takes over a lookup that was changed at the phone company (PANT-4168); false when it was so here already. */
+export async function adoptNameLookup(home: HomePath, number: string, on: boolean, at: number): Promise<boolean> {
+  const { changes } = await withRegistry(home, (store) =>
+    store.run(
+      'update phone_lines set name_lookup = ?, name_lookup_changed_at = ? where number = ? and name_lookup <> ?',
+      [Number(on), at, number, Number(on)],
+    ),
+  );
+  return changes > 0;
 }
 
 /** Notes the end of a check of the phone company's list for calls Cardea never saw (PANT-3654). */
