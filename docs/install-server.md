@@ -79,7 +79,7 @@ This takes everything at once: receptionists, their names, knowledge, contacts a
 6. If the server has no public address yet, do steps 7 and 8 above. Your numbers then ring the server by themselves.
 7. Delete the copied folders. They hold your callers' data, unencrypted.
 
-**Keys never travel.** The packed folder has none in it. **Where it runs** lists by name each key to paste again; it never shows a key. A key a machine already had is still there when the install comes back to it.
+**Keys never travel.** The packed folder has none in it. **Where it runs** lists by name each key to paste again; it never shows a key. Google is connected again on its page rather than pasted; a browser window that joins meetings signs in again too. A key a machine already had is still there when the install comes back to it.
 
 **Only one copy answers a number.** The copy you packed stops answering and says so on its page, also after a restart. If you change your mind before unpacking anywhere, `cardea where answer` makes it answer again. A copy made another way, by restoring a backup, holds its numbers until you say the same there. Say it on one machine only: two machines cannot see each other, so Cardea cannot stop you from telling both to answer.
 

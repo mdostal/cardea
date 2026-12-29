@@ -1,0 +1,20 @@
+id: s35-standby
+epic: cardea-s35-own-machines
+title: "A standby machine gets copies and does nothing else"
+status: pending
+ticket: PANT-4199
+complexity: high
+methodology: bdd
+depends_on: ["s35-pack-whole", "s35-join"]
+description: "A joined machine starts in standby: only the link and its page run. Copies come after a call and otherwise every 5 minutes when something changed; recordings and pictures one by one; what was deleted goes there too. Provider keys come over the link after the Yes, with a switch to hold them back."
+acceptance_criteria:
+- "Given a standby machine with receptionists, meetings, mail and recordings in its copy, then it makes no request to any provider and writes nothing in the copy."
+- "Given a cable pulled in the middle of a copy, then the last good copy stays in use."
+- "Given a person erased on the answering machine, then the next copy no longer holds them, and the page says which machine is still waiting for it."
+- "Given a standby machine with an older version, then it keeps its last copy and the page says to update it."
+- "The page shows how old each copy is."
+context:
+  notes: "core/main.ts start hooks; store/receptionist-store.ts opens and migrates on load"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

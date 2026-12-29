@@ -503,6 +503,10 @@ tickets:
     kind: fix
     status: done
     why: "Connecting a real Google or Calendly account works. Google's redirect back to Cardea is a cross-site page load, which the guard refused before the return route saw it; now only a top-level page load reaches that one route (apps/receptionist/src/control/guards.ts), and the UI test server runs behind the real guards. A Calendly meeting type made as a shared link has no short name and no longer makes the whole account unreadable (apps/receptionist/src/adapters/booking/calendly/setup.ts). Proved by apps/receptionist/test/control/ui/google-install.test.ts and apps/receptionist/test/adapters/booking/calendly.setup.test.ts."
+  PANT-4235:
+    kind: fix
+    status: done
+    why: "No key travels when an install moves. The meeting bot's env file holds a key value and was copied into every backup and into the folder of cardea where pack; both leave it out now (apps/receptionist/src/lifecycle/backup-restore.ts). The Google sign-in of the whole install is named among the keys to enter again (apps/receptionist/src/lifecycle/install-pack.ts). Proved by apps/receptionist/test/lifecycle/install-pack.test.ts."
   PANT-3762:
     kind: fix
     status: done
@@ -526,3 +530,24 @@ tickets:
   PANT-4098:
     kind: fix
     why: "Two dev tests that failed only on macOS (setup-browser's no-desktop case, windows-bundle's case-clash row on case-insensitive APFS) now pass there; no behaviour change. The Human Review feature of this retry is PANT-3807's story."
+  PANT-4140:
+    kind: decision
+    why: "The epic of s35 (one Cardea on several own machines): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4177:
+    kind: decision
+    why: "The epic of s36 (what backs up a caller): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4183:
+    kind: decision
+    why: "The epic of s37 (several phone companies side by side): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4141:
+    kind: decision
+    why: "The epic of s38 (ringing a team): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4100:
+    kind: decision
+    why: "The epic of s39 (respect the date somebody gives): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4101:
+    kind: decision
+    why: "The epic of s40 (outgoing sales calls and texts): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4145:
+    kind: fix
+    why: "The GigRadar wizard help (CRM and contacts) says \"Cardea runs its server\" instead of naming MCP, so the plain-labels walk passes whichever steps it picks; no behaviour change."

@@ -1,0 +1,16 @@
+id: s37-change-company
+epic: cardea-s37-several-carriers
+title: "A guided change to a number at another company"
+status: pending
+ticket: PANT-4189
+complexity: low
+methodology: bdd
+depends_on: ["s37-line-company", "s37-abilities"]
+description: "Rent, test, let both answer, change the places where the old number is written, let the old one go when the operator says so."
+acceptance_criteria:
+- "Given the change is under way, then both numbers answer."
+- "Given the change, then no number is let go without the operator."
+- "Given abilities that are lost at the new company, then they are named before renting."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

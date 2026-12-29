@@ -232,6 +232,11 @@ export interface PhoneCallDeps {
    */
   missed?(call: { callId: string; contactId: string; ends?: PhoneEnds }): Promise<void>;
   /**
+   * A finished call whose callback did not say whether the number was checked (PANT-4167): the carrier's record of
+   * the call is read instead. It only fills in what the operator sees; the conversation is over. Never awaited.
+   */
+  lateCheck?(call: { callId: string; carrierCallId: string }): void;
+  /**
    * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
    * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
    * and the carrier's assurance only, never the number, and must resolve within its own budget.

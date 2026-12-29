@@ -92,9 +92,9 @@ describe('UI.63 call detail', () => {
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
 
-    // The caller label from the message, marked in its one-line form.
-    const caller = await screen.findByLabelText('Caller');
-    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(1);
+    // Who called: the name they gave and the number to call back, each marked in its one-line form.
+    const caller = await screen.findByLabelText('Who called');
+    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(2);
     // The caller's name is the title (PANT-3425), as text.
     const title = screen.getByRole('heading', { level: 1 });
     expect(title.querySelector('.untrusted')?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
@@ -150,7 +150,7 @@ describe('UI.63 call detail', () => {
       </Route>,
       { services: fakeServices({ client }), path: '/calls/c-0007' },
     );
-    const listed = await screen.findByRole('region', { name: 'Listed as' });
+    const listed = await screen.findByRole('region', { name: 'Who called' });
     const block = listed.querySelector('.untrusted') as HTMLElement;
     expect(block.dataset.source).toBe('carrier');
     expect(block.querySelector('.tag')?.textContent).toBe('Listed as');
@@ -159,6 +159,37 @@ describe('UI.63 call detail', () => {
     expect(container.querySelectorAll('img, script, b').length).toBe(0);
     // The title stays the channel: a listed name is not who called.
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('BANK');
+  });
+
+  it('sets what the caller said beside the listing and the number check, and says what does not fit', async () => {
+    const said = (text: string, source: 'party' | 'carrier') => ({ text, source, truncated: false });
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () =>
+        done(
+          { call: { ...RECORD, message_id: null, path: 'phone' as const, number_check: 'verified' as const } },
+          {
+            ...UNTRUSTED,
+            'call.caller_name': said('Riley Sample', 'party'),
+            'call.listed_as': said('EXAMPLE STUDIO', 'carrier'),
+            'call.caller_number': said('+15555550142', 'party'),
+          },
+        ),
+    });
+    const { container } = renderScreen(
+      <Route path="/calls/:id?">
+        <CallsScreen />
+      </Route>,
+      { services: fakeServices({ client }), path: '/calls/c-0007' },
+    );
+    const who = await screen.findByRole('region', { name: 'Who called' });
+    expect(who.textContent).toContain('Riley Sample');
+    expect(who.textContent).toContain('EXAMPLE STUDIO');
+    expect(who.textContent).toContain('+1 555 555 0142');
+    expect(who.querySelector('[data-number-check="verified"]')?.textContent).toMatch(/verified by the phone network/);
+    expect([...container.querySelectorAll('[data-odd]')].map((one) => one.textContent)).toEqual([
+      expect.stringContaining('another name than the caller gave'),
+    ]);
   });
 
   it('hides the event lines when calls.events is not there', async () => {

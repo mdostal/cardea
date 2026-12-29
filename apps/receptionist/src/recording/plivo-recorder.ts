@@ -7,7 +7,8 @@
 //   start  POST   /v1/Account/{auth_id}/Call/{call_uuid}/Record/   time_limit (default 60 seconds), file_format,
 //          record_channel_type `stereo` (default mono); the answer's `recording_id`.
 //   stop   DELETE /v1/Account/{auth_id}/Call/{call_uuid}/Record/   204; ends every recording of the call.
-//   read   GET    /v1/Account/{auth_id}/Recording/{recording_id}/  `recording_url`, where the file is.
+//   read   GET    /v1/Account/{auth_id}/Recording/{recording_id}/  `recording_url`, where the file is, and
+//          `recording_start_ms`, when the sound began (milliseconds since 1970).
 //   delete DELETE /v1/Account/{auth_id}/Recording/{recording_id}/  204, or 404 when it does not exist.
 // NOT VERIFIED ON A LIVE CALL: that a recording can be started while the call is inside <Stream>; which side is left and
 // which is right; how soon after the end the file is there; the host `recording_url` names; the status of a stop after
@@ -47,6 +48,8 @@ export interface PlivoRecorderDeps {
   fetch?: typeof fetch;
   now?(): number;
   later?(fn: () => void, ms: number): void;
+  /** The sound began this much before Plivo confirmed it, by Plivo's own clock; told once, when the file is here. */
+  beganEarlier?(recordingId: string, byMs: number): Promise<void>;
   /** Receives failures, never anything the carrier sent. */
   warn?(error: unknown, message: string): void;
 }
@@ -170,8 +173,15 @@ export function createPlivoRecorder(deps: PlivoRecorderDeps): PlivoRecorder {
         local.settle(id);
         return 'missing';
       }
-      const address = (entry.data as { recording_url?: unknown } | null | undefined)?.recording_url;
-      if (!(await download(pending.account, id, address))) return local.pending(id) ? 'waiting' : 'missing';
+      const said = entry.data as { recording_url?: unknown; recording_start_ms?: unknown } | null | undefined;
+      if (!(await download(pending.account, id, said?.recording_url))) return local.pending(id) ? 'waiting' : 'missing';
+      // Longer than a request may take is two clocks that differ, not a slow answer.
+      const byMs = Math.round(pending.beganAtMs - Number(said?.recording_start_ms ?? Number.NaN));
+      if (byMs > 0 && byMs <= REQUEST_MS) {
+        await deps.beganEarlier?.(id, byMs).catch((error: unknown) => {
+          deps.warn?.(error, 'the start of a recording could not be corrected');
+        });
+      }
     }
     await ask(pending.account, 'delete', 'DELETE', path);
     local.settle(id);

@@ -373,8 +373,9 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
       call.target = target;
       call.phase = 'forward';
-      call.recordingLeft = wiring.recordingLeaves?.(id);
+      // While the phones ring the caller is still with the receptionist, so the recording goes on (PANT-4151).
       if (rings && bridge?.kept()) return putThrough(rings, bridge, target);
+      call.recordingLeft = wiring.recordingLeaves?.(id);
       call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
       return;
     }
@@ -414,7 +415,10 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
       resultUrl: hooks.result,
       offer: () => offerLine(call.live?.callerStated?.()),
       say: stream.say,
-      beforeJoin: () => recordingLeft(call),
+      beforeJoin() {
+        call.recordingLeft ??= wiring.recordingLeaves?.(id);
+        return recordingLeft(call);
+      },
       closeStream() {
         call.streamLeft = true;
         stream.leave();
@@ -478,7 +482,7 @@ async function messageLine(call: Call): Promise<string | undefined> {
   call.settle((failedForward(call) as { result: ForwardResult }).result);
   const line = await call.desk.wiring.openingLine('message_only', call.contact).catch(() => undefined);
   call.mode = 'message_only';
-  // Said once, as the call was answered; what follows a put-through is not recorded.
+  // Said once, as the call was answered; the recording goes on through what follows.
   delete call.announcement;
   call.greeting = line;
   return line;
@@ -880,9 +884,14 @@ export function plivoChannel(
     let greeting: string | undefined;
     let announcement: string | undefined;
     let contact: ContactRef;
-    // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
-    // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
-    const numberCheck = dialect ? 'unchecked' : plivoNumberCheck(params.get('StirVerification'), wiring.log);
+    // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A real line sends it as
+    // `STIRVerification` (PANT-4167); the other spelling is what Cardea read before. A dialect carrier's form has no
+    // such field Cardea reads yet: its numbers could not be checked.
+    const numberCheck = dialect
+      ? 'unchecked'
+      : plivoNumberCheck(params.get('STIRVerification') ?? params.get('StirVerification'), wiring.log);
+    // Which fields came, never what is in them: a name the carrier changes shows here (PANT-4167).
+    if (!dialect) wiring.log?.info?.({ fields: fieldNames(params.keys()), numberCheck }, 'Plivo asked for a new call');
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
@@ -963,6 +972,9 @@ export function plivoChannel(
           );
           try {
             await call.live?.finish(how.by === 'caller_hung_up' ? leftOrBroke(call) : how);
+            // The callback did not say whether the number was checked: the carrier's own record may (PANT-4167).
+            if (!dialect && call.numberCheck === 'unchecked' && call.live)
+              desk.wiring.lateCheck?.({ callId: call.live.sessionId, carrierCallId: id });
           } catch {
             desk.wiring.log?.warn({}, 'Plivo call outcome failed');
           } finally {

@@ -1,0 +1,20 @@
+id: s35-change-over
+epic: cardea-s35-own-machines
+title: "Change the machine that answers, and back"
+status: pending
+ticket: PANT-4200
+complexity: high
+methodology: bdd
+depends_on: ["s35-standby", "s35-turn-number"]
+description: "The button with its checks before, the wait for a quiet moment, the last copy, the turn, callers passed on in between, the start on the other side, one test. Every step is written down, so a restart in the middle goes on or goes back."
+acceptance_criteria:
+- "Given a call in progress, then it ends as usual, may still be put through, and is in the list on the new machine with its notes."
+- "Given a caller in the minute of the change, then they hear it ring and reach the new machine, or are listed as a missed call."
+- "Given the cable pulled or the power cut at each single step, then in the end exactly one machine answers."
+- "Given a missing key, an older version, a stale copy or no way in from the internet, then the change is refused before anything stops, and the page names what is missing."
+- "Given the change back, then it works the same way and everything from the time on the other machine is there."
+context:
+  notes: "settings/standing.ts parkInstall and answerHere; phone/line-keeper.ts"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
