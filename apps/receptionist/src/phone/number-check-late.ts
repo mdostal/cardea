@@ -2,6 +2,7 @@
 // phone network checked the caller's number, the carrier's record of the finished call is read, a few times, since it
 // is written a moment after the call ends. What it says goes into the operator's record only: the conversation is
 // over, and the caller's assurance, and so memory, stay as they were.
+import { setTimeout as pause } from 'node:timers/promises';
 import type { NumberCheck } from '../contracts/index.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { HomePath } from '../home/resolve.js';
@@ -14,23 +15,27 @@ export interface LateCheckDeps {
   home: HomePath;
   slug: Slug;
   numbers: Pick<NumbersAdapter, 'numberCheckOf'>;
+  /** Ends the waiting when the receptionist's phone closes: nothing is asked or written after that. */
+  signal?: AbortSignal;
   /** Test seam; in production it never keeps the process alive. */
-  sleep?(ms: number): Promise<void>;
+  sleep?(ms: number, signal?: AbortSignal): Promise<void>;
 }
 
-const rest = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+const rest = (ms: number, signal?: AbortSignal) =>
+  pause(ms, undefined, { ref: false, ...(signal && { signal }) }).catch(() => undefined);
 
 /** Reads the carrier's record of the call and keeps what it says; the last failure to read is thrown. */
 export async function fillNumberCheck(
-  { home, slug, numbers, sleep = rest }: LateCheckDeps,
+  { home, slug, numbers, signal, sleep = rest }: LateCheckDeps,
   callId: string,
   carrierCallId: string,
 ): Promise<NumberCheck | undefined> {
   if (numbers.numberCheckOf === undefined) return undefined;
   let found: NumberCheck | undefined;
   let failure: unknown;
-  for (const pause of PAUSES_MS) {
-    await sleep(pause);
+  for (const ms of PAUSES_MS) {
+    await sleep(ms, signal);
+    if (signal?.aborted) return undefined;
     try {
       failure = undefined;
       found = await numbers.numberCheckOf(carrierCallId);
@@ -39,6 +44,7 @@ export async function fillNumberCheck(
     }
     if (found !== undefined) break;
   }
+  if (signal?.aborted) return undefined;
   if (failure !== undefined) throw failure;
   if (found === undefined || found === 'unchecked') return found;
   const file = await openReceptionistFile(home, slug);

@@ -240,6 +240,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     deps.log?.warn({ err: error, receptionist: slug }, message);
   };
 
+  /** What waits past the end of a call stops with the phone. */
+  const closing = new AbortController();
+
   // The carrier records the call under the operator's own account, with the account the number is on.
   const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
   const dialRecorder = account === undefined ? undefined : createTwilioRecorder(account);
@@ -384,7 +387,12 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         const keys = await storedPlivoAccount(deps, numberAccount);
         if (keys === undefined) return;
         await fillNumberCheck(
-          { home, slug, numbers: plivoNumbers(keys.authId.reveal(), keys.authToken.reveal()) },
+          {
+            home,
+            slug,
+            numbers: plivoNumbers(keys.authId.reveal(), keys.authToken.reveal()),
+            signal: closing.signal,
+          },
           callId,
           carrierCallId,
         );
@@ -395,6 +403,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       unhold = deps.live?.hold(slug, opened);
     },
     close: async () => {
+      closing.abort();
       unhold?.();
       await receptionist.close();
     },

@@ -77,6 +77,13 @@ describe('the number check from the record of a finished call (PANT-4167)', () =
           throw new Error('no answer');
         },
       };
+      // A phone that closed meanwhile asks nothing more and writes nothing.
+      const closed = new AbortController();
+      const late = { numberCheckOf: vi.fn(async () => 'verified' as const) };
+      const waiting = fillNumberCheck({ home, slug, numbers: late, signal: closed.signal }, 'call-1', CALL);
+      closed.abort();
+      expect(await waiting).toBeUndefined();
+      expect(late.numberCheckOf).not.toHaveBeenCalled();
       await expect(fillNumberCheck({ home, slug, numbers: broken, sleep }, 'call-1', CALL)).rejects.toThrow(
         'no answer',
       );
