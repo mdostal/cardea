@@ -28,7 +28,17 @@ import type { HomePath } from '../../../src/home/resolve.js';
 import { receptionistSettings } from '../../../src/settings/service.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { captureLogger } from '../../http/support.js';
-import { exchange, HOST, initialised, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
+import {
+  exchange,
+  FROM_GOOGLE,
+  HOST,
+  initialised,
+  operatorTokenOf,
+  pair,
+  SAME_ORIGIN,
+  signIn,
+  uiServer,
+} from './support.js';
 
 const CLIENT_ID = '1234-sentinel.apps.googleusercontent.com';
 const CLIENT_SECRET = 'GOCSPX-SENTINEL0CLIENT0SECRET0000';
@@ -121,7 +131,11 @@ async function setUp(env?: Record<string, string>) {
 }
 
 const back = (app: FastifyInstance, query: Record<string, string>, host = HOST) =>
-  app.inject({ method: 'GET', url: `${GOOGLE_RETURN_ROUTE}?${new URLSearchParams(query)}`, headers: { host } });
+  app.inject({
+    method: 'GET',
+    url: `${GOOGLE_RETURN_ROUTE}?${new URLSearchParams(query)}`,
+    headers: { host, ...FROM_GOOGLE },
+  });
 
 const remoteHeaders = { ...SAME_ORIGIN, host: REMOTE, origin: `http://${REMOTE}` };
 
@@ -329,4 +343,14 @@ it('only a session that reaches every receptionist gives the client or removes; 
   expect((await post({ connect: ['studio'] }, SAME_ORIGIN, partial)).statusCode).toBe(403);
   expect((await post({ connect: ['nobody'] })).statusCode).toBe(403);
   expect((await post({ connect: ['annex'] }, SAME_ORIGIN, partial)).statusCode).toBe(200);
+});
+
+it('only a page load may come back from another site, and only to the return address', async () => {
+  const { app } = await setUp();
+  const get = (url: string, headers: Record<string, string>) =>
+    app.inject({ method: 'GET', url, headers: { host: HOST, ...FROM_GOOGLE, ...headers } });
+  expect((await get(`${GOOGLE_RETURN_ROUTE}?state=x`, {})).statusCode).toBe(400);
+  expect((await get(`${GOOGLE_RETURN_ROUTE}?state=x`, { 'sec-fetch-dest': 'iframe' })).statusCode).toBe(403);
+  expect((await get(`${GOOGLE_RETURN_ROUTE}?state=x`, { 'sec-fetch-mode': 'no-cors' })).statusCode).toBe(403);
+  expect((await get('/api/v1/events', {})).statusCode).toBe(403);
 });
