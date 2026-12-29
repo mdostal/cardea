@@ -160,7 +160,9 @@ describe('S11.10 a local OpenAI-compatible model', () => {
     );
     expect(made).toMatchObject({ ok: true });
     const where = made.ok ? (made.where?.join('\n') ?? '') : '';
-    expect(where).toContain('model: the check call failed (A model on your own computer: the provider could not be reached)');
+    expect(where).toContain(
+      'model: the check call failed (A model on your own computer: the provider could not be reached)',
+    );
     expect(where).not.toContain('llm.');
 
     const ctx = createOperationContext({ home: h.home, via: 'cli', services: h.services });

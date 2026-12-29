@@ -392,7 +392,9 @@ export const whereModelCheckOperation: Operation<typeof checkInput, typeof check
     }
     const lines = {
       none: [`${slug} has no model; choose one with cardea settings wizard ${slug} llm.`],
-      hosted: [`${adapterName(adapter ?? '')} is a hosted model: it is not timed here; cardea adapters check ${slug} llm checks its key.`],
+      hosted: [
+        `${adapterName(adapter ?? '')} is a hosted model: it is not timed here; cardea adapters check ${slug} llm checks its key.`,
+      ],
       failed: [`The check call failed: ${'message' in check ? check.message : 'no answer'}.`],
     }[check.reason];
     return { ...base, result: check.reason, lines };
