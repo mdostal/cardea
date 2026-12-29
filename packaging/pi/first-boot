@@ -13,8 +13,9 @@ set -euo pipefail
 BOOT=${CARDEA_KIT_BOOT:-/boot/firmware}
 KIT=$BOOT/cardea-kit
 RESULT=$BOOT/cardea-result.txt
-STATE=/var/lib/cardea-kit
+STATE=${CARDEA_KIT_STATE:-/var/lib/cardea-kit}
 DATA=${CARDEA_KIT_DATA:-/var/lib/cardea}
+APP=$DATA/.local/share/cardea-app/app
 STEPS=/run/cardea-kit/steps
 SELF=/usr/local/lib/cardea-kit/first-boot
 UNIT=/etc/systemd/system/cardea-kit.service
@@ -211,17 +212,24 @@ EOF
   systemctl enable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service >/dev/null 2>&1
 }
 
-# A Cardea that is here already, put here another way: it may be on a call, so its program and its data stay as they are.
+# A Cardea that is here already, put here another way: it may be on a call and may be newer than the kit's, so its
+# program and its data stay as they are. `cardea-begun` says that this kit started to put its own here.
 others_cardea() {
   local one
-  [ ! -f "$DATA/.local/share/cardea-app/app/apps/receptionist/dist/cli/main.js" ] || return 1
-  for one in "$DATA"/*/instance.db /home/*/.cardea/instance.db; do [ ! -f "$one" ] || return 0; done
+  [ ! -e "$STATE/cardea-begun" ] || return 1
+  for one in "$APP/apps/receptionist/dist/cli/main.js" "$DATA"/*/instance.db /home/*/.cardea/instance.db; do
+    [ ! -f "$one" ] || return 0
+  done
   return 1
 }
 
 step_cardea() {
   if others_cardea; then echo 'there is a Cardea here that this kit did not install; it was left alone' >>"$LOG"; return 0; fi
+  # Put here by this kit before: since then its own updates look after it, and the kit may be the older one.
+  if [ -e "$STATE/cardea-ready" ] && [ -f "$APP/apps/receptionist/dist/cli/main.js" ]; then return 0; fi
+  mkdir -p "$STATE"; : >"$STATE/cardea-begun"; sync -f "$STATE"
   bash "$KIT/install-server" --at-home --bundle "$KIT" >>"$LOG" 2>&1 || fail "$(tail -n 1 "$LOG" | sed 's/^cardea-server: //')"
+  : >"$STATE/cardea-ready"; sync -f "$STATE"
 }
 
 online() {

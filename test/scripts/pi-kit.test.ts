@@ -69,18 +69,52 @@ describe.skipIf(process.platform !== 'linux')('the device file of the Raspberry 
     expect(() => readFileSync(join(boot, 'ran'))).toThrow();
   });
 
-  it('leaves a Cardea alone that was put on the device another way', () => {
-    const data = join(boot, 'data');
-    mkdirSync(join(data, 'front-desk'), { recursive: true });
-    writeFileSync(join(data, 'front-desk/instance.db'), '');
-    // There is no kit in this folder: running the installer would fail, leaving it alone does not.
-    const run = (home: string) =>
+  describe('a device with a Cardea', () => {
+    const program = '.local/share/cardea-app/app/apps/receptionist/dist/cli';
+    const cardea = (home: string) =>
       spawnSync('bash', [script, 'step', 'cardea'], {
         encoding: 'utf8',
-        env: { ...process.env, CARDEA_KIT_BOOT: boot, CARDEA_KIT_DATA: home, CARDEA_KIT_LOG: join(boot, 'log') },
+        env: {
+          ...process.env,
+          CARDEA_KIT_BOOT: boot,
+          CARDEA_KIT_DATA: home,
+          CARDEA_KIT_STATE: join(boot, 'state'),
+          CARDEA_KIT_LOG: join(boot, 'log'),
+        },
       });
-    expect(run(data)).toMatchObject({ status: 0, stderr: '' });
-    expect(readFileSync(join(boot, 'log'), 'utf8')).toContain('it was left alone');
+    const log = () => readFileSync(join(boot, 'log'), 'utf8');
+    const installer = (body: string) => {
+      mkdirSync(join(boot, 'cardea-kit'));
+      writeFileSync(join(boot, 'cardea-kit/install-server'), body);
+    };
+
+    it('leaves one alone that was put there another way, by its data or by its program', () => {
+      installer('echo installer ran\n');
+      const data = join(boot, 'data');
+      mkdirSync(join(data, 'front-desk'), { recursive: true });
+      writeFileSync(join(data, 'front-desk/instance.db'), '');
+      const served = join(boot, 'served');
+      mkdirSync(join(served, program), { recursive: true });
+      writeFileSync(join(served, program, 'main.js'), '');
+      for (const home of [data, served]) expect(cardea(home)).toMatchObject({ status: 0, stderr: '' });
+      expect(log().match(/it was left alone/g)).toHaveLength(2);
+      expect(log()).not.toContain('installer ran');
+    });
+
+    it('goes on after a power cut in the middle, and never replaces the one it finished', () => {
+      const home = join(boot, 'home');
+      mkdirSync(join(home, program), { recursive: true });
+      mkdirSync(join(boot, 'state'));
+      // The power went after the program was in place and before the installer was through.
+      writeFileSync(join(home, program, 'main.js'), '');
+      writeFileSync(join(boot, 'state/cardea-begun'), '');
+      installer('echo cardea-server: not yet; exit 1\n');
+      expect(cardea(home)).toMatchObject({ status: 1, stderr: 'not yet\n' });
+      writeFileSync(join(boot, 'cardea-kit/install-server'), 'echo installer ran\n');
+      expect(cardea(home).status).toBe(0);
+      expect(cardea(home).status).toBe(0);
+      expect(log().match(/installer ran/g)).toHaveLength(1);
+    });
   });
 
   it('refuses a kit with a damaged file', () => {

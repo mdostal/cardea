@@ -70,9 +70,9 @@ At the end the device file is overwritten and removed. A memory card can keep ol
 
 **A power cut** at any point does no harm: at the next start it goes on where it was. **Without a network** Cardea is installed all the same, and the device waits for the cable to join Tailscale.
 
-**A device that is already running** can take the kit too, so that it ends up like a new one. Put `cardea-kit` and a `cardea-device.conf` on its boot partition (`/boot/firmware`) and run `sudo bash /boot/firmware/cardea-kit/first-boot hand-over`. It keeps the login and the Tailscale membership that are there, adds what is missing, and does not restart, replace or change a Cardea that already runs. `/boot/firmware/cardea-result.txt` says what was done.
+**A device that is already running** can take the kit too, so that it ends up like a new one. Put `cardea-kit` and a `cardea-device.conf` on its boot partition (`/boot/firmware`) and run `sudo bash /boot/firmware/cardea-kit/first-boot hand-over`. It keeps the login and the Tailscale membership that are there, adds what is missing, and does not restart, replace or change a Cardea that is there already, however it came there. `/boot/firmware/cardea-result.txt` says what was done.
 
-**To change the name, the login key or the Tailscale network later**, put a new `cardea-device.conf` on the card and start the device again. Cardea and what it knows stay.
+**To change the name, the login key or the Tailscale network later**, put a new `cardea-device.conf` on the card and start the device again. Cardea and what it knows stay, also when the kit on the card is older than the Cardea that runs.
 
 ## Afterwards
 
