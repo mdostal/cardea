@@ -4,7 +4,7 @@
 // Given a caller asks about something private, When Cardea answers, Then it is never told.
 // What the twin said lasts the call only. The twin is a made-up person behind a fake of Sosia's documented door.
 import { defaultLimits, type LlmAdapter, type LlmRequest, type ReplyEvent, type Turn } from '@cardea/conversation';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { twinNone } from '../../src/adapters/twin/none.js';
 import { SOSIA_FIND_TOOL, sosiaEnv, sosiaTwin, twinSosia } from '../../src/adapters/twin/sosia.js';
@@ -12,7 +12,12 @@ import { CAPABILITY_IDS } from '../../src/capabilities.js';
 import { createConversationHost } from '../../src/channels/host.js';
 import { askTwin, parseTwinAnswer, TWIN_NONE_ID, type Twin, type TwinLink } from '../../src/contracts/twin.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
-import { startTwinSession, TWIN_CHECKING_NOTICE, TWIN_NOTHING_NOTICE } from '../../src/twin/session.js';
+import {
+  startTwinSession,
+  TWIN_CHECKING_NOTICE,
+  TWIN_DATA_MAX_CHARS,
+  TWIN_NOTHING_NOTICE,
+} from '../../src/twin/session.js';
 import { baseConfig } from '../screening/fixtures.js';
 import { AVERY_PIECES, createFakeSosia, PRIVATE_WORDS } from '../support/fake-sosia.js';
 
@@ -273,6 +278,42 @@ describe('so-21: what the twin said lasts the call only', () => {
     expect(session.contextParts()).toEqual([]);
     session.heard('Another question');
     expect(counting.opens).toBe(1);
+  });
+
+  it('a twin that never finishes starting does not hold the end of the call', async () => {
+    vi.useFakeTimers();
+    try {
+      const session = startTwinSession({ open: () => new Promise<TwinLink>(() => undefined) });
+      session.heard('Does Avery work in TypeScript?');
+      const closing = session.close();
+      await vi.advanceTimersByTimeAsync(3_000);
+      await expect(closing).resolves.toBeUndefined();
+      expect(session.contextParts()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('long answers are cut whole passage by whole passage, so the data part is never cut mid-way', async () => {
+    const long = 'Avery Example writes software. '.repeat(12).trim(); // under the 400 a passage may hold
+    const link: TwinLink = {
+      find: async () => ({
+        status: 'answered',
+        answer: { passages: Array.from({ length: 5 }, () => ({ text: long, who: 'owner' as const })), described: [] },
+      }),
+      close: async () => {},
+    };
+    const session = startTwinSession({ open: async () => link });
+    session.heard('What does Avery do?');
+    await session.settle(1_000);
+    const [part] = session.contextParts();
+    expect(part).toMatchObject({ origin: 'memory' });
+    const text = part?.type === 'text' ? part.text : '';
+    expect(text.length).toBeLessThanOrEqual(TWIN_DATA_MAX_CHARS);
+    const said = JSON.parse(text.slice(text.indexOf('{'))).said as unknown[];
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.length).toBeLessThan(5);
+    await session.close();
   });
 
   it('the host closes the twin when the call ends, and when it is discarded', async () => {
