@@ -1,7 +1,7 @@
 // What `conversations.list`, `.people` and `.find` read of one receptionist's own file (PANT-3747). Each function reads
 // one file; the operation merges what several give, so nothing here knows of another receptionist (D10). Texts and
 // numbers are outside data. The time of a conversation is when it ended, as in every other list of calls.
-import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Store } from '../store/sqlite.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import type { StoredCall } from './records.js';
 
@@ -159,7 +159,7 @@ function filtered(filter: ConversationFilter): Condition {
 }
 
 /** Up to `limit` conversations of `kinds`, newest first, after `place`. */
-export async function conversationPage(store: ReceptionistStore, query: PageQuery): Promise<ConversationRow[]> {
+export async function conversationPage(store: Store, query: PageQuery): Promise<ConversationRow[]> {
   const { sql, values } = filtered(query);
   const tests = [sql, `(${query.kinds.map((kind) => KIND_TEST[kind]).join(' or ')})`];
   const params: unknown[] = [...values];
@@ -180,10 +180,7 @@ export async function conversationPage(store: ReceptionistStore, query: PageQuer
 }
 
 /** How many conversations of each kind the filter leaves; `missed` and `message` are parts of `call`. */
-export async function countConversations(
-  store: ReceptionistStore,
-  filter: ConversationFilter,
-): Promise<ConversationCounts> {
+export async function countConversations(store: Store, filter: ConversationFilter): Promise<ConversationCounts> {
   const { sql, values } = filtered(filter);
   const row = await store.get<ConversationCounts>(
     `select ${CONVERSATION_KINDS.map((kind) => `coalesce(sum(${KIND_TEST[kind]}), 0) as ${kind}`).join(', ')}
@@ -197,7 +194,7 @@ export async function countConversations(
  * Everyone who called within the filter, and the calls with a withheld number, which are nobody in particular. All the
  * callers are given, each with whether the words match, since the person's match may be in another receptionist's file.
  */
-export async function listCallers(store: ReceptionistStore, filter: ConversationFilter): Promise<FoundCallers> {
+export async function listCallers(store: Store, filter: ConversationFilter): Promise<FoundCallers> {
   const base = within(filter);
   const words = matching(filter.search);
   const callers = await store.all<{ contact_id: string; n: number; first_at: string; last_at: string; hit: 0 | 1 }>(
@@ -226,7 +223,7 @@ export async function listCallers(store: ReceptionistStore, filter: Conversation
 }
 
 /** The names given and the number last seen of these contacts, newest first. */
-export async function callerDetails(store: ReceptionistStore, contactIds: readonly string[]): Promise<CallerDetails[]> {
+export async function callerDetails(store: Store, contactIds: readonly string[]): Promise<CallerDetails[]> {
   const ids = JSON.stringify(contactIds);
   const numbers = await store.all<{
     contact_id: string;
@@ -261,7 +258,7 @@ export async function callerDetails(store: ReceptionistStore, contactIds: readon
 }
 
 /** Which kinds of record of this file have the id. */
-export async function findRecord(store: ReceptionistStore, id: string): Promise<RecordKind[]> {
+export async function findRecord(store: Store, id: string): Promise<RecordKind[]> {
   const row = await store.get<Record<RecordKind, 0 | 1>>(
     `select exists (select 1 from calls where id = ?) as conversation,
        exists (select 1 from messages where id = ?) as message,
