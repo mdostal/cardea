@@ -254,7 +254,7 @@ async function main() {
       .click();
     await page.setViewportSize({ width: 390, height: 844 });
     const groups = page.getByRole('navigation', { name: 'Conversations screens' });
-    for (const name of [/^All$/, /^Waiting/, /^Live$/]) {
+    for (const name of [/^Conversations$/, /^Waiting(?! replies)/, /^Live$/]) {
       const bounds = await groups.getByRole('link', { name }).boundingBox();
       if (!bounds || bounds.x < 0 || bounds.x + bounds.width > 390)
         problems.push(`Conversation heading outside phone: ${name}`);
@@ -268,7 +268,7 @@ async function main() {
 
     await steerTheCall(page, server.live, problems);
 
-    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'All' }).click();
+    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Conversations' }).click();
     await page.getByRole('heading', { level: 1, name: 'Conversations' }).waitFor();
 
     await decideAboutAMeeting(page, problems);

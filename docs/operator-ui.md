@@ -91,7 +91,7 @@ Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx
 | --- | --- |
 | Home | Home, Approvals |
 | Talk | Talk |
-| Conversations | All, Messages, Waiting, Live, and with a mailbox connected Mail threads |
+| Conversations | Conversations, Waiting, Live, Messages, Mail threads, Waiting replies, LinkedIn |
 | Meetings | Meetings (coming and past; a past meeting's page at `/meetings/:id/notes`) |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
@@ -113,7 +113,7 @@ is back. So the list's title and first open step are on the first screen at 1440
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
-**All** is one list of the phone calls, meetings and typed conversations of everyone, with their types as buttons on
+**Conversations** is one list of the phone calls, meetings and typed conversations of everyone, with their types as buttons on
 the page ([Conversations](#conversations-and-messages)). Messages, mail threads, waiting replies and LinkedIn keep a
 list of their own, for the receptionist worked with. Meetings is an entry of its
 own in the menu ([Meetings](#meetings)); on a phone it is under More. Mail threads appears for a connected Gmail or IMAP

@@ -240,7 +240,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
 
   // The other screens load their data from the real service too.
   for (const [name, request] of [
-    ['Conversations', 'calls.list'],
+    ['Conversations', 'conversations.list'],
     ['Messages', 'messages.list'],
     ['Settings', 'settings.show'],
     ['Approvals', 'approvals.list'],
