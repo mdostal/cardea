@@ -1,0 +1,46 @@
+name: cardea-s41-test-first
+title: "Test first, then real"
+status: planned
+ticket: PANT-4237
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D10", "D41", "D110", "D163", "D164"]
+proposed_decisions:
+- "D169: a real install takes only a version that passed on a test install, and a test install reaches nobody outside"
+done_when: "A new version runs on the test install first, and no real install of the operator takes it without a signed pass."
+stories:
+- id: s41-pass
+  ticket: PANT-4239
+  title: "A real install takes only a version that passed"
+  complexity: high
+  depends_on: []
+- id: s41-role
+  ticket: PANT-4240
+  title: "A test install that reaches nobody"
+  complexity: high
+  depends_on: ["s41-pass"]
+- id: s41-way-back
+  ticket: PANT-4241
+  title: "Back to the version before"
+  complexity: medium
+  depends_on: ["s41-pass"]
+- id: s41-try-release
+  ticket: PANT-4242
+  title: "The checks against the test install"
+  complexity: high
+  depends_on: ["s41-role", "s41-way-back"]
+- id: s41-kit-role
+  ticket: PANT-4243
+  title: "The role in the device file"
+  complexity: medium
+  depends_on: ["s41-role"]
+- id: s41-phone-check
+  ticket: PANT-4244
+  title: "One phone call to the test number"
+  complexity: medium
+  depends_on: ["s41-try-release"]

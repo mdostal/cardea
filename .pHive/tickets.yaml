@@ -541,6 +541,9 @@ tickets:
   PANT-4100:
     kind: decision
     why: "The epic of s39 (respect the date somebody gives): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4237:
+    kind: decision
+    why: "The epic of s41 (test first, then real): so far a plan only; each behaviour has a story and a ticket of its own."
   PANT-4101:
     kind: decision
     why: "The epic of s40 (outgoing sales calls and texts): so far a plan only; each behaviour has a story and a ticket of its own."
