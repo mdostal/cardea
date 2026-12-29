@@ -378,7 +378,7 @@ export function CallDetail({ id }: { id: string }) {
       ) : null}
       {slug ? (
         // One press on the caller, in sight, apart from the review of the receptionist below (PANT-4179).
-        <CallWantedPanel key={`wanted:${slug}:${id}`} slug={slug} id={id} wanted={call.wanted ?? null} />
+        <CallWantedPanel key={`wanted:${slug}:${id}`} slug={slug} id={id} wanted={'wanted' in call ? (call.wanted ?? null) : null} />
       ) : null}
       {slug ? (
         // Rating and scoring a call come after reading it, one step further (PANT-3425).

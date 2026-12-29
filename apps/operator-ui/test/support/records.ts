@@ -47,6 +47,7 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     more_audio_recording_ids: [],
     audio_lead_ms: null,
     memory: null,
+    wanted: null,
     sensitive_withheld: false,
     summary: null,
     transcript: Array.from({ length: turns }, (_, idx) => ({

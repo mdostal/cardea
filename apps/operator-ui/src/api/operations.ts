@@ -405,6 +405,18 @@ export interface CallRecord extends CallSummary {
   summary?: string | null;
   /** `at_ms`: milliseconds from the start of the call to the line; null for a call stored before this was kept. */
   transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string; at_ms?: number | null }[] | null;
+  /** The answer to "Did you want this call?" (PANT-4179); null when unmarked, absent from an older server. */
+  wanted?: CallWanted | null;
+}
+
+/** "Did you want this call?" (PANT-4179): a mark of the caller, apart from the review of the receptionist. */
+export type WantedMark = 'yes' | 'no' | 'spam';
+export interface CallWanted {
+  mark: WantedMark;
+  /** An AI client (MCP) set it, or a person did. */
+  set_by: 'person' | 'ai_client';
+  marked_at: string;
+  updated_at: string;
 }
 
 /**
