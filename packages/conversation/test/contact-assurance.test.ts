@@ -34,6 +34,7 @@ describe('contact assurance (B4.35)', () => {
       'BRAIN_DEFAULTS',
       'CONFIDENTIAL_RUN_WORDS',
       'CONTEXT_HOOK_MAX_CHARS',
+      'CONTEXT_NOTICES_MAX_CHARS',
       'DECISION_CAPS',
       'DEFAULT_MODEL_TIMEOUT_MS',
       'ENGINE_CAPABILITY_IDS',
