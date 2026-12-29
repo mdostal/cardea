@@ -50,6 +50,8 @@ export interface ConversationHost {
      * kept only under the receptionist's own question ids, so they are not asked again.
      */
     stated?: Readonly<Record<string, string>>;
+    /** The first line as the channel says it itself, in place of the conversation's own opening (PANT-4151). */
+    opened?: string | undefined;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */

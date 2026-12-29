@@ -290,6 +290,8 @@ export interface HostedConversationHost extends ConversationHost {
     mode?: HostMode;
     /** What the caller stated earlier on the same call (PANT-3738); see `ConversationHost.begin`. */
     stated?: Readonly<Record<string, string>>;
+    /** The first line as the channel says it itself (PANT-4151); it is the one kept and told to the model. */
+    opened?: string | undefined;
     internalCall?: boolean;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
@@ -526,6 +528,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       practice = false,
       trying,
       stated: statedBefore,
+      opened,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
@@ -1010,7 +1013,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       };
       const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
-      const openingLine = policy.openingLine(mode);
+      const openingLine = opened ?? policy.openingLine(mode);
       openingSaid = openingLine;
       const pairing = deps.pairing?.({ sessionId, contact, live });
       const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
