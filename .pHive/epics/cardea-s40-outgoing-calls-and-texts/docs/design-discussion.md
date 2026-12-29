@@ -50,7 +50,7 @@ Calls and texts go out only when all are open. A closed one says why on the page
 1. The kind and what it needs (above), for this number, this way and this company.
 2. No stop and no wait.
 3. Between 9 and 18 o'clock on a weekday where the person is. The place comes from their address. **With only a number, every time zone of the USA must be inside 8 to 21**,
-   which leaves noon to 18 Eastern time for the mainland, since a number says little about where somebody lives.
+   which leaves a few hours in the afternoon, Eastern time, since a number says little about where somebody lives.
 4. At most 3 tries for one reason, one a day; 20 calls and 50 texts a day for the line.
 5. A person approved this call, with the number and the reason as they are now. If either changes, the approval is gone.
 6. The line was named for outgoing calls. None is by default.
