@@ -17,6 +17,8 @@ import {
   type ConversationLimits,
   type ConversationMonitor,
   createEarlyModel,
+  DECISION_CAPS,
+  type DecisionAction,
   type EarlyAsk,
   type ExchangedLine,
   hookParts,
@@ -35,7 +37,7 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
-import type { TriedAssistant } from '../contracts/channel.js';
+import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -326,9 +328,55 @@ function reachable(values: readonly string[]): boolean {
   );
 }
 
+/** Fewer words than this with no way back in them ("no thanks, bye") are no message. */
+const WORDS_IN_A_MESSAGE = 5;
+
+/** See `LiveConversation.messageLeft`: a caller who gave the details and hung up left a message all the same. */
+function messageLeftBy(
+  action: DecisionAction | undefined,
+  mode: HostMode,
+  stated: Readonly<Record<string, string>>,
+  said: readonly string[],
+): MessageAfterForward | undefined {
+  if (action?.type === 'take_message') {
+    // The number they gave before the put-through, when the message was taken without one.
+    const { callbackNumber } = action.message;
+    return stated.phone === undefined || /\d/.test(callbackNumber ?? '')
+      ? action.message
+      : { ...action.message, callbackNumber: stated.phone };
+  }
+  if (action !== undefined || mode !== 'message_only') return undefined;
+  const words = said.join(' ').replace(/\s+/g, ' ').trim();
+  if (!reachable([words]) && words.split(' ').length < WORDS_IN_A_MESSAGE) return undefined;
+  const { name, company, reason } = callerStated(stated);
+  const number = contactGiven(said).phone ?? stated.phone;
+  const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  return {
+    ...(name === undefined ? {} : { callerName: short(name, DECISION_CAPS.messageField) }),
+    ...(number === undefined ? {} : { callbackNumber: short(number, DECISION_CAPS.messageField) }),
+    ...(reason === undefined ? {} : { reason: short(reason, DECISION_CAPS.messageField) }),
+    note: short(
+      `${company === undefined ? '' : `${company}. `}They hung up after saying: ${words}`,
+      DECISION_CAPS.messageNote,
+    ),
+  };
+}
+
 const EMAIL_IN = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[^\s@<>(),;:"'.!?]+/;
-/** A phone number as said: digits with the usual separators, at least seven digits in it. */
-const PHONE_IN = /\+?\d[\d\s().-]{5,}\d/g;
+/** A phone number as said: digits with the usual separators, at least seven digits in it, and an extension. */
+const PHONE_IN = /\+?\(?\d[\d\s().-]{5,}\d(?:[\s,]*(?:extension|ext\.?|x)\s*\d{1,6}\b)?/gi;
+const phoneIn = (text: string): string | undefined =>
+  [...text.matchAll(PHONE_IN)].map((match) => match[0].trim()).find((said) => (said.match(/\d/g)?.length ?? 0) >= 7);
+
+/**
+ * The number and the email address a caller gave, the last of each, in their own words. A caller who is asked for
+ * neither often says them before the put-through; the conversation after it must not lose them (PANT-4102).
+ */
+export function contactGiven(said: readonly string[]): { phone?: string; email?: string } {
+  const phone = said.map(phoneIn).findLast((value) => value !== undefined);
+  const email = said.map((text) => EMAIL_IN.exec(text)?.[0]).findLast((value) => value !== undefined);
+  return { ...(phone === undefined ? {} : { phone }), ...(email === undefined ? {} : { email }) };
+}
 /** The last line asked for their message: what to pass on. */
 const MESSAGE_QUESTION = /\b(?:message|pass (?:it|that|this) on|let (?:him|her|them) know|tell (?:him|her|them))\b/i;
 
@@ -352,9 +400,7 @@ export function failedTurnOf(
   };
   const email = EMAIL_IN.exec(party)?.[0];
   if (email !== undefined) facts[keyFor('email')] = email;
-  const phone = [...party.matchAll(PHONE_IN)]
-    .map((match) => match[0].trim())
-    .find((said) => (said.match(/\d/g)?.length ?? 0) >= 7);
+  const phone = phoneIn(party);
   if (phone !== undefined) facts[keyFor('phone')] = phone;
   const last = history.findLast((line) => line.role === 'assistant');
   const message = last !== undefined && MESSAGE_QUESTION.test(last.text) && party.trim().split(/\s+/).length >= 3;
@@ -541,7 +587,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           })
         : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
-      const startingFacts = statedBefore === undefined ? {} : sanitiseFacts(effective, statedBefore);
+      // A number and an email count only as what they look like, whatever the key they came under.
+      const contactBefore = contactGiven([statedBefore?.phone ?? '', statedBefore?.email ?? '']);
+      const startingFacts: Readonly<Record<string, string>> =
+        statedBefore === undefined
+          ? {}
+          : {
+              ...sanitiseFacts(effective, statedBefore),
+              ...(contactBefore.email === undefined || bookingSession === undefined
+                ? {}
+                : { email: contactBefore.email }),
+            };
+      const saidFacts = { ...contactBefore, ...startingFacts };
       let stated: Readonly<Record<string, string>> = startingFacts;
       const policy = makePolicy(
         effective,
@@ -620,11 +677,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let nextData: string | undefined;
       // The caller's own words from before the put-through, as data in every turn: the engine keeps the keys only.
       const saidBefore: ContentPart | undefined =
-        Object.keys(startingFacts).length === 0
+        Object.keys(saidFacts).length === 0
           ? undefined
           : {
               type: 'text',
-              text: `Stated by the caller earlier on this call: ${JSON.stringify(startingFacts)}`,
+              text: `Stated by the caller earlier on this call: ${JSON.stringify(saidFacts)}`,
               origin: 'memory',
             };
       const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
@@ -902,7 +959,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         tick: () => live.tick(),
         outcome: () => live.outcome(),
         // Read by a phone channel, so a caller nobody took the call of is not asked everything again (PANT-3738).
-        facts: () => live.facts?.() ?? {},
+        facts: () => ({ ...contactGiven(partySaid), ...live.facts?.() }),
         // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
           if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) live.noteInterrupted?.(heardText);
@@ -937,6 +994,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);
         },
+        messageLeft: () => messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid),
         discard: (how?: EndHow) => {
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
