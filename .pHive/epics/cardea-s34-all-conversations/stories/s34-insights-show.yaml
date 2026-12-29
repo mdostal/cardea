@@ -1,13 +1,18 @@
 id: s34-insights-show
 epic: cardea-s34-all-conversations
 title: 'insights.show'
-status: pending
+status: done
+ticket: PANT-3892
+proof:
+- apps/receptionist/test/calls-store/insights.test.ts
+- apps/operator-ui/test/contract/insights.test.ts
 complexity: high
 methodology: bdd
 depends_on:
 - s34-types
 description: >-
-  The figures of the design that have a store today, per receptionist and total.
+  The figures of the design that have a store today, per receptionist and total. Mail, LinkedIn, bookings from no conversation, meetings
+  nobody joined and people who came back are named in not_counted until s34-types and what follows it count them.
 acceptance_criteria:
 - 'Every figure equals the count of conversations.list with the same filters.'
 - 'No score is shown under 20 calls, and tests are left out.'

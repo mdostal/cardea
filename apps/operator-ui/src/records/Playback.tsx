@@ -9,6 +9,7 @@ import { type ReactElement, useCallback, useEffect, useRef, useState } from 'rea
 import { OperationError } from '../api/client';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
+import { dropSound, takeSound } from './one-sound';
 
 /** Seconds into the recording for a line `atMs` into the call; never before the start. */
 export function recordingOffset(atMs: number, leadMs: number | null): number {
@@ -36,6 +37,9 @@ export function usePlayback(slug: string, id: string, leadMs: number | null): Pl
 
   // The call page keys this by call, so a fetch still running belongs to a page that has gone.
   useEffect(() => () => loading.current?.abort(), []);
+
+  const pause = useCallback(() => ref.current?.pause(), []);
+  useEffect(() => () => dropSound(pause), [pause]);
 
   useEffect(() => {
     if (audio.kind !== 'ready') return;
@@ -92,6 +96,7 @@ export function usePlayback(slug: string, id: string, leadMs: number | null): Pl
           preload="auto"
           src={audio.src}
           aria-label="Call recording"
+          onPlay={() => takeSound(pause)}
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
         />
       ) : (

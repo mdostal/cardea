@@ -4,6 +4,7 @@ import type { CallOptions, CallResult, OperationsClient } from '../../src/api/cl
 import { OperationError } from '../../src/api/client';
 import type { OperationInput, OperationName, OperationOutput } from '../../src/api/operations';
 import { conversations } from './conversations';
+import { insights } from './insights';
 
 export type Handler<N extends OperationName> = (
   input: OperationInput<N>,

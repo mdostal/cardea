@@ -69,7 +69,7 @@ export function companiesOf(list: readonly Receptionist[]): Company[] {
 /** What a page shows: the scope, the one worked with, or the whole Cardea whoever is chosen. */
 export type PageKind = 'scoped' | 'one' | 'whole';
 export function pageKind(location: string): PageKind {
-  if (/^\/calls(\/|$)/.test(location)) return 'scoped';
+  if (/^\/(calls|insights)(\/|$)/.test(location)) return 'scoped';
   return /^\/(roles|characters|assistants|numbers|devices|install)(\/|$)/.test(location) ? 'whole' : 'one';
 }
 
@@ -140,8 +140,10 @@ export interface Scope extends Resolved {
   name: string;
   /** The receptionist a page that is not converted yet shows. */
   worked: Receptionist | null;
-  /** Conversations of `who`, with the filters now set when that page is open. */
+  /** Conversations of `who`, or Insights when that page is open, with the filters now set there. */
   href(who: string, company?: Company | null): string;
+  /** Conversations of `who` with these filters and no other: the ones behind a number of Insights. */
+  listOf(who: string, filters: Readonly<Record<string, string>>): string;
   /** Conversations as they were last seen, for the way back from one of them. */
   back: string;
   /** Takes the choice where it belongs: into Conversations, or onto the page that shows one receptionist. */
@@ -165,7 +167,8 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   const search = useSearch();
   const [kept, setKept] = useState(recall);
   const page = pageKind(location);
-  const onList = location === '/calls';
+  const onList = location === '/calls' || location === '/insights';
+  const path = onList ? location : '/calls';
   const companies = useMemo(() => companiesOf(list ?? []), [list]);
   const several = (list?.length ?? 0) > 1;
 
@@ -197,9 +200,18 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
       params.delete('co');
       if (companies.length > 1) params.set('co', of?.key ?? ALL_COMPANIES);
       params.set('who', to);
-      return `/calls?${params}`;
+      return `${path}?${params}`;
     },
-    [onList, search, company, companies],
+    [onList, path, search, company, companies],
+  );
+  const listOf = useCallback(
+    (to: string, filters: Readonly<Record<string, string>>) => {
+      const params = new URLSearchParams(filters);
+      if (companies.length > 1) params.set('co', company?.key ?? ALL_COMPANIES);
+      if (several) params.set('who', to);
+      return params.size === 0 ? '/calls' : `/calls?${params}`;
+    },
+    [company, companies, several],
   );
 
   // The address says whose list it is, so it can be kept or sent on; a list opened without it gets it written in.
@@ -218,7 +230,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   }, [onList, several, who, company, resolved, slug, select, remember]);
 
   const back = useRef('/calls');
-  if (onList) back.current = search ? `/calls?${search}` : '/calls';
+  if (location === '/calls') back.current = search ? `/calls?${search}` : '/calls';
 
   const choose = useCallback(
     (to: string, of: Company | null = company) => {
@@ -243,10 +255,11 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
       name: nameOfScope(resolved),
       worked,
       href,
+      listOf,
       back: back.current,
       choose,
     }),
-    [resolved, companies, page, several, worked, href, choose, onList, search],
+    [resolved, companies, page, several, worked, href, listOf, choose, onList, search],
   );
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
@@ -271,6 +284,7 @@ export function useScope(): Scope {
       name: slug ?? '',
       worked: chosen[0] ?? null,
       href: () => '/calls',
+      listOf: (_who, filters) => `/calls?${new URLSearchParams(filters)}`,
       back: '/calls',
       choose: () => {},
     };

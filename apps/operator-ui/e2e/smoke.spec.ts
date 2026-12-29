@@ -283,12 +283,12 @@ async function main() {
 
     await decideAboutAMeeting(page, problems);
 
-    // From 900 px: two panes, the ten entries in the side navigation and no More.
+    // From 900 px: two panes, the eleven entries in the side navigation and no More.
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 10)
-      problems.push('the side navigation does not hold the ten entries');
+    if ((await side.getByRole('link').count()) !== 11)
+      problems.push('the side navigation does not hold the eleven entries');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

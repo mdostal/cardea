@@ -31,6 +31,7 @@ import type { Store } from '../store/sqlite.js';
 import { listAllItems, listItems, tickItem } from './action-items.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import { callerDetails, conversationPage, countConversations, findRecord, listCallers } from './conversations.js';
+import { readCallTimes, readFigures, readFirstAt } from './insights.js';
 import type { CallScore } from './judge.js';
 import type { MissedKind } from './missed.js';
 import { listPeople } from './people.js';
@@ -553,6 +554,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       callers: (filter) => listCallers(store, filter),
       details: (contactIds) => callerDetails(store, contactIds),
       find: (id) => findRecord(store, id),
+      figures: (filter) => readFigures(store, filter),
+      callTimes: (filter) => readCallTimes(store, filter),
+      firstAt: (filter) => readFirstAt(store, filter),
     },
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);

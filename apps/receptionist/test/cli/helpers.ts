@@ -1,6 +1,7 @@
 // Runs the real `cardea` program in-process: the real operations registry and the real core services,
 // with stdout, stderr and the exit code captured. The home is whatever `env.CARDEA_HOME` names.
-import { afterEach, vi } from 'vitest';
+import { vi } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import { createProgram } from '../../src/cli/program.js';
 import { cliServices } from '../../src/cli/services.js';
 import { type StartedService, startService } from '../../src/core/main.js';
@@ -15,7 +16,7 @@ export interface CliRun {
 }
 
 const started: StartedService[] = [];
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const service of started.splice(0)) await service.close();
 });
 

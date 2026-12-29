@@ -53,6 +53,7 @@ import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
 import { byNumber, byRoute, lineIdOf, recordCall, withLineId } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
+import { storedPlivoAccount, storedPlivoRecorder } from './recorders.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -107,14 +108,6 @@ async function storedDocument(home: HomePath, slug: Slug): Promise<SettingsDocum
   } finally {
     await close();
   }
-}
-
-/** The carrier's recorder over a receptionist's stored account; undefined when its numbers are on no carrier that records. */
-export async function storedRecorder(
-  deps: Pick<StoredPhoneDeps, 'slug' | 'runtime' | 'registry'>,
-): Promise<CallRecorder | undefined> {
-  const account = await storedTwilioAccount(deps.slug, deps.runtime, deps.registry);
-  return account === undefined ? undefined : createTwilioRecorder(account);
 }
 
 /** A phone channel's wiring: carrier speech, or on a Plivo line a runtime that takes the raw stream. */
@@ -246,14 +239,21 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
 
   // The carrier records the call under the operator's own account, with the account the number is on.
   const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
-  const recorder = account === undefined ? undefined : createTwilioRecorder(account);
+  const dialRecorder = account === undefined ? undefined : createTwilioRecorder(account);
+  const numberAccount = deps.line?.account ?? slug;
+  const recorder: CallRecorder | undefined =
+    channelId !== PLIVO
+      ? dialRecorder
+      : (await storedPlivoAccount(deps, numberAccount)) === undefined
+        ? undefined
+        : storedPlivoRecorder({ ...deps, warn }, numberAccount);
   // The same account places the call of a dial-in join.
   const meetings = await storedMeetingDial({
     home,
     slug,
     runtime,
     account,
-    ...(recorder === undefined ? {} : { recorder }),
+    ...(dialRecorder === undefined ? {} : { recorder: dialRecorder }),
     document: await storedDocument(home, slug),
   });
 
@@ -272,7 +272,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     path: {
       channelId,
       runtimeId: speechRuntime.runtimeId,
-      runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
+      // A runtime that takes the raw stream does not hear a request to stop, so those calls keep a transcript only.
+      runtimeAudioRecording:
+        (channelId === PHONE_TWILIO_ID || channelId === PLIVO) && speechRuntime.capabilities.audioRecording,
       // The carrier's first question picks the greeting (`answering` below), before the conversation begins.
       answeredBefore: true,
       // A call that came back from a forward nobody answered opens with its own line.

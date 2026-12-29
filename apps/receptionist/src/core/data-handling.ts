@@ -2,7 +2,6 @@
 // (m5-forget-export-retention), over the same adapters its conversations use, and runs the sweep while
 // the service runs: once at start and then every day.
 import type { AdapterDescriptor, MemoryCapability, Registry } from '@cardea/conversation';
-import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { countForErase, type DataScope, erasePerson } from '../data-handling/erase.js';
@@ -13,7 +12,7 @@ import { type DataHandlingAccess, DataHandlingRefusal } from '../data-handling/t
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import { countPastMeetings } from '../meetings/store.js';
-import { storedRecorder } from '../phone/stored.js';
+import { storedRecorders } from '../phone/recorders.js';
 import { meetingsOf, retentionOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -62,8 +61,7 @@ export async function openDataHandling(
       usesOwn && selected !== undefined
         ? (selected.instance as MemoryCapability)
         : ((await descriptor.create(own, descriptor.settingsSchema.parse({}))) as MemoryCapability);
-    const recorder =
-      deps.erasers === undefined ? await storedRecorder({ slug, runtime, registry: deps.registry }) : undefined;
+    const erasers = deps.erasers ?? (await storedRecorders({ home, slug, runtime, registry: deps.registry }));
     const scope: DataScope = {
       db,
       receptionistId: row.id,
@@ -72,7 +70,7 @@ export async function openDataHandling(
       memory: usesOwn ? builtin : (selected.instance as MemoryCapability),
       ownGraph: usesOwn,
       salt: await ensureContactSalt(db),
-      erasers: deps.erasers ?? ((channelId) => (channelId === PHONE_TWILIO_ID ? recorder : undefined)),
+      erasers,
       now: deps.now ?? (() => new Date()),
     };
     const stores = [

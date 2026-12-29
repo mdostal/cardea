@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import { TEST_AUTH_TOKEN } from '../support/fake-carrier.js';
 import { SENTINEL_SID } from '../support/fake-twilio-http.js';
 import type { LoopbackServer } from '../support/pack-servers.js';
@@ -15,7 +15,7 @@ const FORWARD_NUMBER = '+442079460123';
 const INVITE_ADDRESS = 'desk@example.com';
 
 const cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 

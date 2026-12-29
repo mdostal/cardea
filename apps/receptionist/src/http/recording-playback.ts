@@ -1,5 +1,5 @@
 // The recording playback route (s7-recording-playback): `GET /api/v1/calls/:slug/:id/recording` streams
-// a phone call's audio from the carrier to the operator UI's player and to nothing else.
+// a phone call's audio, from the carrier or from the file kept here, to the operator UI's player and to nothing else.
 //
 // Trust rules: it is mounted on the operator listener only, never on the public one, and like every
 // route there it is closed behind the bearer token taken from the Authorization header. A caller also
@@ -13,7 +13,8 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { HomePath } from '../home/resolve.js';
 import type { RecordingAudio } from '../recording/host.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
-import { BYTE_RANGE, CallRecorderError } from '../recording/twilio-recorder.js';
+import { BYTE_RANGE, rangeOf } from '../recording/range.js';
+import { CallRecorderError } from '../recording/recorder-error.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { callerOf } from './auth.js';
 import type { OperatorRouteMount } from './operator.js';
@@ -40,22 +41,6 @@ function mayPlay(request: Parameters<typeof callerOf>[0], slug: string): boolean
     (caller.scopes as readonly string[]).includes('read_sensitive') &&
     (receptionists === 'all' || receptionists.includes(slug))
   );
-}
-
-/** `bytes=a-b` as offsets into `total` bytes; undefined when it cannot be met. */
-function rangeOf(header: string, total: number): { start: number; end: number } | undefined {
-  const match = BYTE_RANGE.exec(header);
-  if (match === null) return undefined;
-  const [, first = '', last = ''] = match;
-  if (first === '' && last === '') return undefined;
-  if (first === '') {
-    const suffix = Number(last);
-    if (suffix === 0 || total === 0) return undefined;
-    return { start: Math.max(0, total - suffix), end: total - 1 };
-  }
-  const start = Number(first);
-  const end = last === '' ? total - 1 : Math.min(Number(last), total - 1);
-  return start > end || start >= total ? undefined : { start, end };
 }
 
 async function readAll(body: ReadableStream<Uint8Array>): Promise<Buffer | undefined> {
@@ -119,6 +104,8 @@ export function recordingPlaybackMount(deps: RecordingPlaybackRouteDeps): Operat
           if (!(error instanceof CallRecorderError)) throw error;
           request.log.warn({ route: RECORDING_PLAYBACK_ROUTE, kind: error.kind }, 'a recording could not be played');
           if (error.kind === 'not_configured') return reply.code(503).send({ error: 'carrier_not_configured' });
+          if (error.kind === 'not_ready') return reply.code(409).send({ error: 'recording_not_ready' });
+          if (error.kind === 'missing') return reply.code(404).send({ error: 'recording_missing' });
           if (error.kind === 'invalid') return reply.code(404).send({ error: 'not_found' });
           return reply.code(502).send({ error: error.kind === 'refused' ? 'carrier_refused' : 'carrier_unavailable' });
         }

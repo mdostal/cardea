@@ -1,0 +1,116 @@
+id: s33-real-calls-only
+epic: cardea-s33-installed-app
+title: "The page shows real calls and messages; test talks stay behind a switch and never alert"
+status: pending
+ticket: PANT-3739
+complexity: medium
+methodology: bdd
+depends_on: []
+description: |
+  Calls typed or spoken on the Talk page, at the terminal or on the try page show on Calls, Home and Messages next to
+  real callers, and a message taken in a test sends a push like a real one. One function tells a test channel from a
+  real one by the stored channel id (no migration); the page hides tests by default with one switch; tests never alert.
+  Design section 3.1, proposed D155.
+acceptance_criteria:
+- "Given calls on channel.phone-plivo, a meeting, channel.local (typed and voice), channel.console and channel.try, when Calls is opened, then only the phone call and the meeting are listed, and the count on Home is two."
+- "Given the switch Show test talks, when it is turned on, then the three test talks are listed with the label Test talk, and the switch keeps its value after a reload of the same browser."
+- "Given a message taken in a typed Talk, when Messages is opened, then it is not listed unless the switch is on, and then it is marked as a test."
+- "Given a test talk that ends with a message taken or missed, then no push, no channel notice and no in-page alert is sent."
+- "Given calls.list and messages.list on the CLI, API or MCP with no filter, then every record is returned as before, each with test true or false; given tests hide, only or include, then the filter applies."
+- "Given an old call stored before this change, then it is sorted by its stored channel id; the only migration adds the nullable test column."
+- "Given a session started by a test surface, then it carries an explicit test flag stored in a new nullable calls.test column; old rows fall back to the channel id (G11)."
+- "Given the D141 operator call on channel.phone-plivo, then it is checked and kept off Calls and alerts (G11)."
+- "Given a typed test that gave a made-up caller name, when Contacts is opened, then that caller is not listed unless the switch is on; a contact made only by tests is marked as a test (PANT-3739)."
+- "Given Home, then its list and counts leave tests out by default (PANT-3739)."
+- "Given Clear tests pressed by a signed-in person and confirmed, then only records flagged as tests and contacts made only by tests are deleted, and real calls, messages and contacts are untouched; over the API or MCP it makes a pending approval (PANT-3739, design 11)."
+test_plan:
+- "Unit: isTestChannel for every channel id the code knows (grep channel ids in adapters/channel)."
+- "Store: calls.list and messages.list with each filter value on a seeded store."
+- "Push and notices: a session.ended on channel.local sends nothing; the same on channel.phone-plivo sends message."
+- "operator-ui: Calls, Home and Messages with the switch off and on."
+- "Parity test passes with the new filter."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/calls/records.ts
+    purpose: "Lines 104-113: callPathOf, the channel id to path map"
+  - path: apps/receptionist/src/operations/ops/calls.ts
+    purpose: "Lines 45 and 79: path in the call record"
+  - path: apps/receptionist/src/push/notify.ts
+    purpose: "Lines 89-103: session.ended to push, no channel check"
+  - path: apps/receptionist/src/channels/notices.ts
+    purpose: "The notice dispatcher, no channel check"
+  - path: apps/operator-ui/src/screens/Calls.tsx
+    purpose: "Lines 158-217: filters"
+  - path: apps/operator-ui/src/screens/Home.tsx
+    purpose: "Lines 133 and 154: counts and latest"
+  - path: apps/operator-ui/src/screens/Messages.tsx
+    purpose: "Lines 49-50 and 202"
+  - path: apps/operator-ui/src/notify/CallAlerts.tsx
+    purpose: "In-page alerts at a call's start"
+files_to_modify:
+- file: apps/receptionist/src/calls/records.ts
+  change: "isTestChannel next to callPathOf; test on the record"
+- file: apps/receptionist/src/calls/sqlite-store.ts
+  change: "The tests filter on calls and messages (by channel_id)"
+- file: apps/receptionist/src/operations/ops/calls.ts
+  change: "tests filter on calls.list and messages.list, default include"
+- file: apps/receptionist/src/push/notify.ts
+  change: "No push for a test channel"
+- file: apps/receptionist/src/channels/notices.ts
+  change: "No notice for a test channel"
+- file: apps/operator-ui/src/screens/Calls.tsx
+  change: "The switch, tests hide by default"
+- file: apps/operator-ui/src/screens/Home.tsx
+  change: "Counts real calls only"
+- file: apps/operator-ui/src/screens/Messages.tsx
+  change: "The switch and the test mark"
+- file: apps/operator-ui/src/notify/CallAlerts.tsx
+  change: "No alert for a test channel"
+files_to_create: []
+cross_cutting:
+- concern: documentation
+  action: "docs/operator-ui.md (the switch) and docs/control-surfaces.md (the tests filter)."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Caller text stays in the untrusted field; the filter reads only the channel id."
+- concern: operation-parity
+  action: "The filter is on calls.list and messages.list on the CLI, the API and MCP."
+metric:
+  applies: false
+  justification: "Proved by its own tests; Cardea sends no usage data home."
+risks:
+- severity: medium
+  description: "A channel added later is not in the test list and shows as real."
+  mitigation: "isTestChannel lists the test channels; every other channel is real, which is the safe side for alerts."
+- severity: low
+  description: "A script relying on calls.list sees a new field."
+  mitigation: "The default keeps every record; the field is additive."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.1; section 10 answers the grill."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]

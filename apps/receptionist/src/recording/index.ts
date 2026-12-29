@@ -37,6 +37,8 @@ export {
 } from './operator-start.js';
 export {
   AUDIO_CAPABLE_CHANNELS,
+  type CallRecording,
+  callRecordingOf,
   RECORDING_PATH_STATEMENTS,
   RECORDING_PATHS_TEXT,
   type RecordingPath,
@@ -45,11 +47,13 @@ export {
   RECORDING_QUESTION,
   type RecordingPolicy,
 } from './policy.js';
+export { BYTE_RANGE } from './range.js';
 export {
   readRecordingPolicy,
   recordingDoctorFindings,
   recordingFinding,
   recordingPolicyOf,
 } from './reader.js';
+export { CallRecorderError } from './recorder-error.js';
 export { detectStopRequest } from './stop-detector.js';
-export { BYTE_RANGE, CallRecorderError, createTwilioRecorder } from './twilio-recorder.js';
+export { createTwilioRecorder } from './twilio-recorder.js';
