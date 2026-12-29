@@ -506,6 +506,8 @@ main() {
   if [ "$window" = 1 ] && [ -n "${CARDEA_WINDOW_DECISION:-}" ]; then
     mkdir "$CARDEA_WINDOW_DECISION" || fail 'install cancelled before replacing Cardea'
   fi
+  # Written to the disk before it takes the place of the old one, so a power cut leaves one whole app.
+  sync
   rm -rf "$dir/app.old"
   if [ -d "$dir/app" ]; then mv "$dir/app" "$dir/app.old"; fi
   mv "$work/app" "$dir/app"

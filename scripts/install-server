@@ -122,7 +122,9 @@ preflight() {
   fi
   local free
   free=$(df -Pm /var/lib | awk 'NR == 2 { print $4 }')
-  [ -x "$APP/node/bin/node" ] || [ "$free" -ge 4000 ] || fail "needs 4 GB free below /var/lib; there is ${free} MB"
+  # Building Cardea here takes most of the room; one that was built elsewhere is only unpacked.
+  local needs=4000; [ -z "$bundle" ] || needs=1500
+  [ -x "$APP/node/bin/node" ] || [ "$free" -ge "$needs" ] || fail "needs $needs MB free below /var/lib; there is ${free} MB"
 }
 
 packages() {
@@ -164,7 +166,8 @@ service_user() {
 }
 
 node() {
-  [ ! -x "$APP/node/bin/node" ] || return 0
+  # A power cut while it was written leaves a file that is there and does not run.
+  if [ -x "$APP/node/bin/node" ] && as_cardea "$APP/node/bin/node" --version >/dev/null 2>&1; then return 0; fi
   local name="node-v$NODE_VERSION-linux-$node_arch.tar.gz" sum="NODE_SHA256_$node_arch"
   if [ -n "$bundle" ]; then
     cp "$bundle/$name" "$work/$name" || fail "$bundle holds no $name"
@@ -178,6 +181,8 @@ node() {
   mkdir "$work/node"
   tar -xzf "$work/$name" -C "$work/node" --strip-components=1 --no-same-owner
   chown -R "$SVC:$SVC" "$work/node"
+  sync -f "$work"
+  rm -rf "$APP/node"
   mv "$work/node" "$APP/node"
 }
 
@@ -296,7 +301,8 @@ cardea_service() {
   else
     as_cardea systemctl --user start cardea.service
   fi
-  local left=60
+  # A small computer with a slow card needs its time for the first start.
+  local left=180
   until curl -fsS -o /dev/null --max-time 2 "http://127.0.0.1:$OPERATOR_PORT/health" 2>/dev/null; do
     left=$((left - 1))
     [ "$left" -gt 0 ] || fail 'Cardea did not start; see: cardea doctor'
