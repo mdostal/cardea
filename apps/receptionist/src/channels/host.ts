@@ -16,6 +16,7 @@ import {
   type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
+  type ConversationState,
   createEarlyModel,
   DECISION_CAPS,
   type DecisionAction,
@@ -26,6 +27,7 @@ import {
   LlmError,
   type OutputGuard,
   type OutputGuardOptions,
+  type QuietLines,
   type RealtimeCostMapping,
   type ScriptedLines,
   type ThoughtEvent,
@@ -61,6 +63,7 @@ import {
   deskNotice,
   isStated,
   knownFromCard,
+  type NameAnswer,
   type ScreeningPolicyHandle,
   sanitiseFacts,
   speechHold,
@@ -446,12 +449,51 @@ export function hostScriptedLines(
   });
 }
 
+/** A caller who says nothing for this long is asked whether they are still there (PANT-4143). */
+export const QUIET_CHECK_MS = 6_000;
+/** Still nothing this long after that ends the call, with words. */
+export const QUIET_END_MS = 8_000;
+
+/** Up to this silence limit a conversation is spoken and quick: a phone call or a talk in the page, not a thread or a meeting. */
+const SPOKEN_SILENCE_MS = 30_000;
+
+/** The last question of a line, on its own. */
+const questionIn = (text: string): string | undefined =>
+  text
+    .match(/[^.!?]+\?/g)
+    ?.at(-1)
+    ?.trim();
+
+export const STILL_THERE = 'Hey, are you still there?';
+/** A call is never ended for no reason, nor without these words. */
+export const QUIET_NOBODY =
+  "Sorry, I haven't heard anything. If you aren't coming through, please call back and try again.";
+export const QUIET_GOODBYE = `${QUIET_NOBODY} I have kept your message.`;
+
+/** What a caller who went quiet hears: whether they are there, with the question that is open, and then why it ends. */
+export function quietLines(config: ScreeningConfig): QuietLines {
+  return Object.freeze({
+    afterMs: QUIET_CHECK_MS,
+    thenMs: QUIET_END_MS,
+    line({ history }: Readonly<ConversationState>) {
+      const last = history.findLast((line) => line.role === 'assistant')?.text ?? config.greeting;
+      const question = questionIn(last);
+      return question === undefined || question === STILL_THERE ? STILL_THERE : `${STILL_THERE} ${question}`;
+    },
+    goodbye: ({ history }: Readonly<ConversationState>) =>
+      history.some((line) => line.role === 'party') ? QUIET_GOODBYE : QUIET_NOBODY,
+  });
+}
+
 /** Everything the receptionist says in the same words in every conversation after its opening line. */
 export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
   ...Object.values(hostScriptedLines(config)).filter((line): line is string => typeof line === 'string'),
   ...Object.values(config.closingLines),
   ...Object.values(NEVER_SILENT_LINES),
   ...WAIT_LINES,
+  STILL_THERE,
+  QUIET_GOODBYE,
+  QUIET_NOBODY,
 ];
 
 /** A summary model that always fails, so the summary is the deterministic template. */
@@ -568,6 +610,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             );
       // How often each question was asked: at most twice, never again while the caller is asking (PANT-3001).
       const asked = createAskedTracker(effective, known);
+      const spoken = deps.limits.maxSilenceMs <= SPOKEN_SILENCE_MS;
+      /** How the name question was answered in this turn. */
+      let nameAnswer: NameAnswer | undefined;
+      /** Whether code kept the name, because the model did not. */
+      let nameKept = false;
+      /** The line the caller heard first; it is in no history. */
+      let openingSaid: string | undefined;
       // Before anything that writes to the other party: its tier decides which booking page may reach them.
       const sessionPolicy = await deps.calendarPolicy?.({
         sessionId,
@@ -821,7 +870,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               : {}),
             gate: (action, state) => {
               stated = state.facts;
-              return policy.gate(action, state, known);
+              return policy.gate(action, state, new Set([...known, ...asked.unheard(state.facts)]));
             },
             factKeys: [
               ...new Set([
@@ -834,6 +883,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             acceptFact: (key, value, said) =>
               isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
             // A turn the model did not answer still keeps the contact detail the caller gave in it (PANT-3706).
+            // The answer to the name question is the name, whatever the model made of it (PANT-4142).
+            heardFacts: (party, state) => {
+              nameAnswer = undefined;
+              nameKept = false;
+              if (policy.takingPart || !spoken) return {};
+              const before = state.history.findLast((line) => line.role === 'assistant')?.text ?? openingSaid;
+              nameAnswer = asked.nameHeard(party, before);
+              if (nameAnswer?.name === undefined || (state.facts[nameAnswer.id] ?? '').trim() !== '') return {};
+              nameKept = true;
+              return { [nameAnswer.id]: nameAnswer.name };
+            },
             failedTurn: (party, state) => failedTurnOf(party, state.history, effective.questions),
             // Counted when it is said: the engine passes the line through `shapeReply`.
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
@@ -864,14 +924,20 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const progress = policy.progressNotice(state.facts, known, weighing);
               return turn === undefined ? progress : `${progress} ${turn}`;
             },
-            shapeReply: (text, state, party) =>
-              policy.takingPart ? text : asked.shape(text, state.facts, party, weighing),
+            shapeReply: (text, state, party) => {
+              if (policy.takingPart) return text;
+              // The model kept no name, so its line was written for something else: thanks, and on.
+              const own = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
+              const shaped = asked.shape(own, state.facts, party, weighing);
+              return nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
+            },
             context: combinedContextHook,
             ...(earlyAnswer ? { early: true } : {}),
             ...(recall === undefined ? {} : { rememberedContext: recall }),
             ...(brain === undefined ? {} : { brain }),
             monitor,
             scriptedLines: hostScriptedLines(config, deps.farewell),
+            ...(spoken ? { quiet: quietLines(config) } : {}),
             // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
             protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
               deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
@@ -945,6 +1011,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
+      openingSaid = openingLine;
       const pairing = deps.pairing?.({ sessionId, contact, live });
       const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
       const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
@@ -956,13 +1023,26 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
-        tick: () => live.tick(),
+        tick: () => {
+          const verdict = live.tick();
+          const closing = verdict === undefined ? undefined : live.outcome()?.finalLine;
+          if (closing !== undefined) recording?.noteLine('assistant', closing);
+          return verdict;
+        },
+        quietLine: () => {
+          const line = live.quietLine?.();
+          if (line !== undefined) recording?.noteLine('assistant', line);
+          return line;
+        },
         outcome: () => live.outcome(),
         // Read by a phone channel, so a caller nobody took the call of is not asked everything again (PANT-3738).
         facts: () => ({ ...contactGiven(partySaid), ...live.facts?.() }),
         // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
-          if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) live.noteInterrupted?.(heardText);
+          if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) {
+            live.noteInterrupted?.(heardText);
+            asked.cutOff(heardText);
+          }
         },
         ...(elevation
           ? {
