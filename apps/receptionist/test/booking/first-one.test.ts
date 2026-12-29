@@ -181,6 +181,16 @@ describe('PANT-3880 a loose answer to the times on offer', () => {
     expect(await call.hears('The first one is good.')).toContain('What email address should I use');
   });
 
+  it('never says an option id aloud', async () => {
+    const call = await conversation(() => ({
+      say: 'I have slot-1 on Tuesday, December 15 at 9:00 AM, or slot-2: Wednesday, December 16 at 12:00 PM.',
+      action: null,
+    }));
+    expect(await call.hears('Tomorrow or Wednesday?')).toBe(
+      'I have Tuesday, December 15 at 9:00 AM, or Wednesday, December 16 at 12:00 PM.',
+    );
+  });
+
   it('says the times again when the choice is not on offer, and never refuses', async () => {
     const call = await conversation(() => ({ say: 'Great.', action: { type: 'select', optionId: 'slot-99' } }));
     const reply = await call.hears('The first one is good.');

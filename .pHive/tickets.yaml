@@ -519,4 +519,4 @@ tickets:
     why: "Named by an earlier commit title on the Meet sign-in branch; getting ready for the first partner call is worked from the ticket and is not a behaviour of its own."
   PANT-3880:
     kind: fix
-    why: "A loose answer to the times on offer (\"the first one is good\") books that time; two named days are both looked up."
+    why: "A loose answer to the times on offer (\"the first one is good\") books that time; two named days are both looked up. The free times are no longer crowded out of the model's context."

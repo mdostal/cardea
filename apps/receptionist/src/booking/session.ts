@@ -149,6 +149,8 @@ const MAX_BOOKINGS = 3;
 /** Words that ask for a further booking after one is made. A day or a clock time asks for one as well. */
 const ASKS_FOR_MORE =
   /\b(?:another|second|separate|different|also|one more|book|booking|schedule|set (?:up|something)|meeting|meet|appointment|slot)\b/i;
+/** An option id a reply says aloud, with the word that joins it to its time ("slot-1 on Tuesday"). */
+const SAID_ID = /\bslot-\d+\b(?:\s*:|\s+(?:on|is|for|at)\b)?\s*/gi;
 const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
@@ -467,7 +469,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
                 ]
               : []),
             'When the caller names a day or part of a day instead of one of these exact times, say up to two of these times that fit, with the day, and let them choose. Never take a time they have not heard.',
-            `When the caller chooses one of these exact times for a new booking, respond with action { "type": "select", "optionId": "<id>" } in that same reply, also when you still want to ask something: the system asks for what is missing. The id is exactly one of ${currentOffers.map((o) => `"${o.optionId}"`).join(', ')}, never a day or time. Never say an id aloud.`,
+            `When the caller chooses one of these exact times for a new booking, respond with action { "type": "select", "optionId": "<id>" } in that same reply, also when you still want to ask something: the system asks for what is missing. Copy the id exactly as it stands before the colon; it is for the action only and is never said.`,
             'Never say that a time is booked, set or locked in: only the system says that, after your select.',
             ...(mayMove
               ? [
@@ -504,7 +506,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         if ('verdict' in baseResult && baseResult.verdict !== 'allow') return baseResult;
         const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
         if (reply.type !== 'reply') return baseResult;
-        const text = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        const written = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        // An option id is for the action, never for the caller's ears (PANT-3880).
+        const text = written.replace(SAID_ID, '');
         if (currentOffers.length === 0) {
           // The lookup has not answered yet: the calendar is not out of reach, only slow (PANT-3418).
           if (!SAYS_NO_CALENDAR.test(text)) return baseResult;
@@ -531,6 +535,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
               parts: [{ type: 'text', text: replacement, origin: 'system_notice' }],
             },
           };
+        }
+        if (text !== written) {
+          const parts = [{ type: 'text' as const, text, origin: 'system_notice' as const }];
+          return { type: 'reply', reply: { sessionId: reply.reply.sessionId, parts } };
         }
         return baseResult;
       };

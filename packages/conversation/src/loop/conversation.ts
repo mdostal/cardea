@@ -61,8 +61,14 @@ import { withinLength } from './within-length.js';
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 4000;
 
-/** The most characters the `context` hook may bring into one model call, all its parts together. */
+/** The most characters of `memory` parts the `context` hook may bring into one model call, all together. */
 export const CONTEXT_HOOK_MAX_CHARS = 2000;
+
+/**
+ * The most characters of `system_notice` parts the hook may bring into one model call. Counted apart from the
+ * memory: the application's own notices (the free times of a calendar) are never crowded out by it (PANT-3880).
+ */
+export const CONTEXT_NOTICES_MAX_CHARS = 6000;
 
 /** The most characters the `rememberedContext` hook may bring into one model call, all its parts together. */
 export const REMEMBERED_MAX_CHARS = 8000;
@@ -411,16 +417,16 @@ function memoryText(label: string, value: unknown): string | undefined {
   return `${label}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
 }
 
-/** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
+/** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, each within its budget. */
 export function hookParts(given: unknown): ContentPart[] {
   if (!Array.isArray(given)) return [];
   const kept: ContentPart[] = [];
-  let left = CONTEXT_HOOK_MAX_CHARS;
+  const left = { memory: CONTEXT_HOOK_MAX_CHARS, system_notice: CONTEXT_NOTICES_MAX_CHARS };
   for (const part of given as (ContentPart | undefined)[]) {
     if (part?.type !== 'text' || typeof part.text !== 'string') continue;
     if (part.origin !== 'memory' && part.origin !== 'system_notice') continue;
-    if (part.text.length > left) continue;
-    left -= part.text.length;
+    if (part.text.length > left[part.origin]) continue;
+    left[part.origin] -= part.text.length;
     // A fresh part with these fields only: what the hook keeps a reference to cannot change the input.
     kept.push(part.origin === 'memory' ? memoryPart(part.text) : systemNotice(part.text));
   }
