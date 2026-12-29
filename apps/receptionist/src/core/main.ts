@@ -171,6 +171,7 @@ import { openReceptionistFile, readReceptionistFile } from '../store/receptionis
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
+import type { Fetcher } from '../tunnel/check.js';
 import { listenerAt } from '../tunnel/port.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
@@ -489,6 +490,7 @@ export function instanceServices(
       const url = runningService(home)?.publicUrl;
       return url === undefined ? undefined : listenerAt(url);
     },
+    ...(mechanism.addressFetch === undefined ? {} : { fetcher: mechanism.addressFetch }),
   });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
   const update = createUpdateServices({ version, env });
@@ -1790,6 +1792,8 @@ export interface AdapterMechanismOptions {
   stored?: StoredSettingsAccess;
   /** Test seam: how a phone agent adapter reaches its provider, in place of the network (PANT-3646). */
   phoneAgentFetch?: typeof fetch;
+  /** Test seam: how the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  addressFetch?: Fetcher;
 }
 
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
@@ -1799,6 +1803,8 @@ export interface AdapterMechanism {
   readonly joinerKinds: JoinerKinds;
   /** How receptionists' stored settings are read; absent in a process built without them. */
   readonly stored?: StoredSettingsAccess;
+  /** How the public address is asked; the network when absent. */
+  readonly addressFetch?: Fetcher;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
   readonly services: AdapterServices & { wizard: WizardServices };
   /**
@@ -2242,6 +2248,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   return {
     registry,
     joinerKinds: opts.joinerKinds ?? buildJoinerKinds,
+    ...(opts.addressFetch === undefined ? {} : { addressFetch: opts.addressFetch }),
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,

@@ -158,7 +158,7 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
     'The free link changes each time Cardea starts. Cardea points your number at the new link each time it starts.',
     'Cloudflare does not promise it is always up. Not sure? Keep the free link.',
     'The fixed address is free too and stays the same. It needs a free Tailscale account.',
-    'You can change this later. Your own web address works as well.',
+    'If calls must never be missed, take the fixed address now, or move later to your own web address.',
   ].join('\n'),
   fields: [
     {
