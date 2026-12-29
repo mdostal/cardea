@@ -335,7 +335,7 @@ describe('so-21: what the twin said lasts the call only', () => {
 
 describe('so-21: twin.sosia', () => {
   it('passes the child only its token, Node’s path and where its twin lives', () => {
-    const env = sosiaEnv('tok-made-up', '/srv/twin-home');
+    const env = sosiaEnv('tok-made-up', '/var/lib/example-twin');
     expect(Object.keys(env).sort()).toEqual(
       ['SOSIA_HOME', 'SOSIA_TOKEN', ...(process.env.PATH ? ['PATH'] : [])].sort(),
     );

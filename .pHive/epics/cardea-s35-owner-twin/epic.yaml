@@ -1,0 +1,15 @@
+name: cardea-s35-owner-twin
+title: 'Cardea asks the owner''s Sosia twin what may be said'
+status: done
+target_codebase: .
+methodology: bdd
+version_bump: minor
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+done_when: With twin.sosia chosen, Cardea asks the owner's twin before it answers for the owner, goes on with "let me check" when the twin does not answer, never tells a caller what the twin keeps private, and works as before when the setting is off.
+stories:
+- id: s35-cardea-asks-sosia
+  title: 'Before it answers for the owner, Cardea asks Sosia what may be said'
+  complexity: medium
+  depends_on: []

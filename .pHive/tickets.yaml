@@ -526,3 +526,6 @@ tickets:
   PANT-4098:
     kind: fix
     why: "Two dev tests that failed only on macOS (setup-browser's no-desktop case, windows-bundle's case-clash row on case-insensitive APFS) now pass there; no behaviour change. The Human Review feature of this retry is PANT-3807's story."
+  PANT-4145:
+    kind: fix
+    why: "The GigRadar adapter's help text said MCP server; the plain-labels test forbids that word, so it now says server."
