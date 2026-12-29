@@ -159,7 +159,8 @@ function Standing({ shown }: { shown: WhereShown }) {
           <ul aria-label="Keys to paste again">
             {shown.keys.map((key) => (
               <li key={`${key.receptionist}-${key.adapter}-${key.name}`}>
-                {key.receptionist}: <code>{key.name}</code> for {key.adapter}
+                {key.receptionist === '_install' ? 'Every receptionist' : key.receptionist}: <code>{key.name}</code> for{' '}
+                {key.adapter}
               </li>
             ))}
           </ul>
