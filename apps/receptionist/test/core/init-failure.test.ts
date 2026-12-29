@@ -34,6 +34,7 @@ import { containedReceptionistDir, parseSlug, type Slug } from '../../src/store/
 import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { cardea } from '../cli/helpers.js';
+import { fakeAccess, OTHER_SID, USER_SID } from '../support/fake-access.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { withoutGetuid } from '../support/without-getuid.js';
 
@@ -569,6 +570,51 @@ describe('adoption (B2.16)', () => {
       expect(snapshot(home)).toEqual(before);
       // With the owner check back, the same directory is adoptable as before.
       expect((await inspectOrphan(registry, dir.dir)).ok).toBe(true);
+    } finally {
+      await registry.close();
+    }
+  });
+
+  it('on Windows a directory is adopted by its access list and owner, never by mode or uid (PANT-3727)', async () => {
+    const { home, orphan } = await homeWithOrphan();
+    const dir = containedReceptionistDir(home, PERSONAL.slug, { mustExist: true });
+    if (!dir.ok) throw new Error(dir.reason);
+    const registry = await openSystemStore(home);
+    try {
+      const before = snapshot(home);
+      // A private tree passes, even where this system reports no uid, as Windows does.
+      const access = fakeAccess();
+      expect(await withoutGetuid(() => inspectOrphan(registry, dir.dir, { access }))).toEqual({
+        ok: true,
+        candidate: { id: expect.stringMatching(UUID), brand: 'Example Personal', blurb: 'Personal calendar.' },
+      });
+      // A loose mode means nothing there; only the access list counts.
+      chmodSync(join(orphan, 'secrets.env'), 0o644);
+      expect((await inspectOrphan(registry, dir.dir, { access: fakeAccess() })).ok).toBe(true);
+      chmodSync(join(orphan, 'secrets.env'), 0o600);
+
+      const secrets = join(orphan, 'secrets.env');
+      const open = `O:${USER_SID}G:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;WD)`;
+      expect(await inspectOrphan(registry, dir.dir, { access: fakeAccess({ sddl: { [secrets]: open } }) })).toEqual({
+        ok: false,
+        why: `${secrets} is not private: Everyone may open it`,
+      });
+      const theirs = `O:${OTHER_SID}G:${OTHER_SID}D:P(A;;FA;;;${USER_SID})`;
+      expect(await inspectOrphan(registry, dir.dir, { access: fakeAccess({ sddl: { [orphan]: theirs } }) })).toEqual({
+        ok: false,
+        why: `${orphan} is not private: it is owned by ${OTHER_SID}, not by the current user (${USER_SID})`,
+      });
+      // When Windows cannot report the lists, the directory is refused; it never passes unchecked.
+      const blind = fakeAccess({
+        readSddl: () => {
+          throw new Error('Windows did not report who may open it (no answer)');
+        },
+      });
+      expect(await inspectOrphan(registry, dir.dir, { access: blind })).toEqual({
+        ok: false,
+        why: 'it cannot be checked (Windows did not report who may open it (no answer))',
+      });
+      expect(snapshot(home)).toEqual(before);
     } finally {
       await registry.close();
     }

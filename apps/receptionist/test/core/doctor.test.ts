@@ -17,6 +17,7 @@ import {
 import type { HomePath } from '../../src/home/resolve.js';
 import { cardea } from '../cli/helpers.js';
 import { memoryBackend } from '../support/adapter-home.js';
+import { fakeAccess, USER_SID } from '../support/fake-access.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
 
@@ -215,6 +216,40 @@ describe('runDoctor', () => {
     const home = await initialisedHome();
     chmodSync(join(home, 'secrets.env'), 0o640);
     finding(await doctor(home), 'fail', /mode 0640/);
+  });
+
+  describe('on Windows, by access list instead of mode (PANT-3727)', () => {
+    it('reports the files private when only the user, SYSTEM and Administrators may open them', async () => {
+      const home = await initialisedHome();
+      // A loose mode says nothing on Windows; the access list decides.
+      chmodSync(join(home, 'secrets.env'), 0o644);
+      const access = fakeAccess();
+      const findings = await doctor(home, {}, { access });
+      finding(findings, 'ok', /files are private \(only you, SYSTEM and Administrators may open them\)$/);
+      expect(at(findings, 'fail').filter((f) => /mode|private/.test(f.message))).toEqual([]);
+      expect(access.reads).toBe(1);
+    });
+
+    it('fails a file anyone else may open, with the icacls command that fixes it', async () => {
+      const home = await initialisedHome();
+      const path = join(home, 'receptionists', 'studio', 'secrets.env');
+      const access = fakeAccess({ sddl: { [path]: `O:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;BU)` } });
+      const open = finding(await doctor(home, {}, { access }), 'fail', /is not private/);
+      expect(open.message).toBe(`${path} is not private: Users may open it.`);
+      expect(open.fix).toBe(`Run icacls "${path}" /inheritance:r /grant:r *${USER_SID}:F *S-1-5-18:F *S-1-5-32-544:F`);
+    });
+
+    it('fails, never passes, when Windows cannot report who may open the files', async () => {
+      const home = await initialisedHome();
+      const access = fakeAccess({
+        readSddl: () => {
+          throw new Error('Windows did not report who may open them (no answer)');
+        },
+      });
+      const blind = finding(await doctor(home, {}, { access }), 'fail', /^Could not check who may open/);
+      expect(blind.message).toMatch(/no answer/);
+      expect(blind.fix).toMatch(/icacls, whoami and PowerShell/);
+    });
   });
 
   it('fails when the operator port is in use', async () => {

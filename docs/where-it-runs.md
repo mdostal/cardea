@@ -62,6 +62,20 @@ When Cardea stops a program it started (the voice runtime, the tunnel, the phone
 
 On Linux and macOS `cardea stop` does nothing and says how Cardea stops there: Ctrl+C, `systemctl --user stop cardea.service`, or `launchctl bootout` as above. Neither of these has been run on a real Windows computer yet; `docs/live-checks.yaml` lists them as not run.
 
+### Windows: who may open Cardea's files
+
+On Linux and macOS Cardea keeps its home, databases and secrets private by their modes: `0700` for folders, `0600` for files, owned by you. Windows has no such modes, so there Cardea uses the folder's access list instead. When Cardea creates its home it runs `icacls` once, so that only you, SYSTEM and the Administrators group may open the folder, and every file Cardea later creates inside it gets the same list. When Cardea reads a database or a secret, or takes over a receptionist folder it finds already there, it reads the access list (with PowerShell's `Get-Acl`) and refuses anything that someone else may open, or that you do not own.
+
+`cardea doctor` checks the same lists. When a file is open to others it names the file and gives the command that fixes it, for example:
+
+```sh
+icacls "%LOCALAPPDATA%\Cardea\secrets.env" /inheritance:r /grant:r *<your SID>:F *S-1-5-18:F *S-1-5-32-544:F
+```
+
+`whoami /user` shows your SID. When Windows cannot say who may open a file (for example because `icacls`, `whoami` or PowerShell will not start), Cardea refuses to read the file, and `cardea doctor` reports that as a failure, never as a pass. Windows has no way to open a file "only if it is not a link", so Cardea looks first and refuses a link in place of a secret or database file.
+
+This has been checked only with Windows' commands stood in for on Linux; it has not been run on a real Windows computer yet. `docs/live-checks.yaml` lists it as `windows-private-files`, not run.
+
 ## Your own server
 
 Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:
