@@ -823,7 +823,8 @@ function RulesOf({ slug }: { slug: string }) {
         <h2 id="rules-put-through">Where a caller is put through</h2>
         <p className="small">
           When somebody should speak to you. On your phone you press 1 to take the call. If you do not take it, the
-          caller can leave a message.
+          caller can leave a message, or pick a time when booking is on.{' '}
+          <Link href="/settings/put-through">Choose who gets through and which phones ring</Link>
         </p>
         <Ways
           name="handover.ring"

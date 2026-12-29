@@ -18,6 +18,7 @@ export type ProtectedBlock =
   | 'booking_settings'
   | 'sellers'
   | 'house_rules'
+  | 'handover'
   | 'speech'
   | 'manner'
   | 'persona'
@@ -126,6 +127,10 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'house_rules.one_pager_auto_send': 'house_rules',
   'house_rules.partner_direction': 'house_rules',
   'house_rules.always_through.add': 'house_rules',
+  // Who reaches the operator's phone, how long it rings and who is rung next (PANT-3738, D152).
+  'handover.through': 'handover',
+  'handover.ring_seconds': 'handover',
+  'handover.unanswered': 'handover',
   'speech.pronunciations.set': 'speech',
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).

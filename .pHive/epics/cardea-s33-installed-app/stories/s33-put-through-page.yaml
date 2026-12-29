@@ -1,7 +1,7 @@
 id: s33-put-through-page
 epic: cardea-s33-installed-app
 title: "Choose on the page which calls are put through, to which number, when, and for how long"
-status: pending
+status: done
 ticket: PANT-3738
 complexity: high
 methodology: bdd
@@ -118,3 +118,18 @@ steps:
   description: "Branch, pull request to dev, full local check with scripts/verify"
   agent: developer
   depends_on: [review]
+proof:
+- apps/receptionist/test/settings/forward-targets.test.ts
+- apps/receptionist/test/phone/forward-plan.test.ts
+- apps/receptionist/test/adapters/phone-plivo/put-through.test.ts
+- apps/receptionist/test/policy/text-booking.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts
+- apps/operator-ui/test/put-through-page.test.tsx
+- apps/operator-ui/test/live/takeover-confirm.test.tsx
+result:
+- "Who gets through is one choice of its own (handover.through) that works with the house rules; the lists, signs and hours stay in Your rules, and the page links there."
+- "Added on the operator's word of 2026-12-29: after a put-through nobody took, the caller may pick a time as well as leave a message when booking is on, and what they already said is carried over."
+- "Different from the criteria: the page is Settings, Put through (/settings/put-through). Trying the next phone works on the Plivo call path (Plivo, Telnyx, Bandwidth); Twilio follows the ring time only; Sinch and SIP follow neither."
+- "Reordering is done by removing and adding; there is no move button."
+- "house_rules.urgent_hours stays an ordinary setting."
+- "Not proven: a real call on the line."

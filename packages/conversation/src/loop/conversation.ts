@@ -189,6 +189,11 @@ export interface ConversationConfig {
    */
   factKeys?: readonly string[];
   /**
+   * What the other party already stated before this conversation began, for example in the part of the same
+   * call that ended. Theirs and untrusted, as every fact is; the application says which it passes on.
+   */
+  startingFacts?: Readonly<Record<string, string>>;
+  /**
    * Whether a fact the model recorded was really stated by the other party, whose lines so far
    * (this turn included) are `said`. A fact it turns down is not recorded, so nothing downstream
    * counts it as an answer. Absent, every fact is kept.
@@ -513,7 +518,9 @@ export async function createConversation(
   let askedBeforeMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
-  const facts: Record<string, string> = {};
+  const facts: Record<string, string> = Object.fromEntries(
+    Object.entries(cfg.startingFacts ?? {}).slice(0, DECISION_CAPS.factCount),
+  );
   const counters: ConversationCounters = {
     dtmf: 0,
     outputChars: 0,
@@ -1065,8 +1072,13 @@ export async function createConversation(
       const ask = text.search(ASKS);
       const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
       const closing = cut === undefined ? '' : text.slice(0, cut + 1);
-      const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
-      text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
+      if (action.type === 'forward') {
+        // A caller about to be put through is never told goodbye (PANT-3738).
+        text = closing || (lines.emptyClose?.forward ?? 'One moment, please.');
+      } else {
+        const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
+        text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
+      }
       ownWords = false;
     }
     // A question of theirs is never left open at the end without a word about it.

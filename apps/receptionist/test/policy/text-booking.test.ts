@@ -155,8 +155,13 @@ async function receptionist(opts: {
     busyAsked,
     list: () => services.list(h.home, 'studio'),
     /** A typed conversation as the text runner begins it: `message_only`. */
-    async converse(steps: readonly Step[]): Promise<string[]> {
-      const live = await app.host.begin({ channelSessionRef: 'thread-1#1', contact: SENDER, mode: 'message_only' });
+    async converse(steps: readonly Step[], stated?: Readonly<Record<string, string>>): Promise<string[]> {
+      const live = await app.host.begin({
+        channelSessionRef: 'thread-1#1',
+        contact: SENDER,
+        mode: 'message_only',
+        ...(stated === undefined ? {} : { stated }),
+      });
       const ready = () => fetched > 0 && (!opts.policy || calendarRead > 0);
       for (const until = Date.now() + 20_000; !ready() && Date.now() < until; ) {
         await new Promise((done) => setTimeout(done, 10));
@@ -236,11 +241,11 @@ describe('S13.6 booking on a typed channel', () => {
     expect(await r.list()).toEqual([]);
   });
 
-  it('a call that only takes a message still books nothing', async () => {
+  it('a caller nobody could be reached for picks a time, and is not asked again who they are (PANT-3738)', async () => {
     const r = await receptionist({ kind: 'live', policy: false, slots: [AFTERNOON] });
-    const live = r.converse([WHO, PICK]);
-    await expect(live).resolves.toBeDefined();
-    expect(r.prompts.some((p) => p.includes('slot-1'))).toBe(false);
-    expect(await r.list()).toEqual([]);
+    await r.converse([{ says: WHO.says, offer: true }, PICK, NO_ADDRESS], { ...WHO.note, unasked: 'Not a question.' });
+    expect(r.prompts.filter((p) => p.includes('Stated by the caller earlier on this call')).length).toBeGreaterThan(1);
+    expect(r.prompts.some((p) => p.includes('Not a question.'))).toBe(false);
+    expect(await r.list()).toHaveLength(1);
   });
 });

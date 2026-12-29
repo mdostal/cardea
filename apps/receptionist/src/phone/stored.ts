@@ -44,6 +44,7 @@ import type { Logger } from '../log/logger.js';
 import type { CallRecorder } from '../recording/host.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import type { SettingsDocument } from '../settings/schema.js';
+import { putThroughOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -279,7 +280,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       answeredBefore: true,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode, contact) => {
-        if (mode === 'message_only') return forwardFailedLine(await receptionist.screening(callOf(contact)));
+        if (mode === 'message_only')
+          return forwardFailedLine(
+            await receptionist.screening(callOf(contact)),
+            await receptionist.books().catch(() => false),
+          );
         return raw || speech.greetingMode === 'welcome' ? line : undefined;
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
@@ -311,6 +316,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         contactSalt: async () => receptionist.salt,
         screening: (contact) => receptionist.screening(callOf(contact)),
         answering: (contact) => receptionist.answering({ contactId: contact.contactId }),
+        books: () => receptionist.books(),
+        putThrough: async () => {
+          const { ring_seconds, unanswered } = putThroughOf(await storedDocument(home, slug));
+          return { ringSeconds: ring_seconds, next: unanswered === 'next' };
+        },
       },
       runtime: speechRuntime,
       recording: receptionist.recording,

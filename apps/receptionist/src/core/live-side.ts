@@ -146,6 +146,10 @@ export function createLiveSide(
             of(slug)
               .find((receptionist) => receptionist.takeover?.knows(sessionId))
               ?.takeover?.forwardTarget(sessionId) ?? null,
+          forwardTargets: async (sessionId) =>
+            of(slug)
+              .find((receptionist) => receptionist.takeover?.knows(sessionId))
+              ?.takeover?.forwardTargets(sessionId) ?? [],
           forward: async (sessionId, targetId, by) => (await holding(sessionId)).forward(sessionId, targetId, by),
           end: async (sessionId, by) => (await holding(sessionId)).end(sessionId, by),
         };

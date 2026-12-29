@@ -173,6 +173,8 @@ export interface HouseRules {
   caller?: 'always' | 'never';
   /** What counts as urgent, the hours an urgent caller is put through, and whether this call is inside them. */
   urgent?: { signs: readonly string[]; hours: string; now: boolean };
+  /** Fitting is not enough: only a caller who shows an urgent sign is put through (PANT-3738). */
+  onlyUrgent?: true;
 }
 
 /**

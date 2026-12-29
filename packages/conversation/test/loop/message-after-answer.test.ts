@@ -21,6 +21,20 @@ describe('a message taken while asking (PANT-2675)', () => {
     expect(conversation.outcome()).toEqual({ action: MESSAGE, cause: 'decision' });
   });
 
+  it('never says goodbye to a caller it puts through (PANT-3738)', async () => {
+    const forward = { type: 'forward', targetId: 'front-desk' } as const;
+    const said = async (line: string) => {
+      const conversation = await start({ llm: scriptedLlm([say(line, forward)]) });
+      const events = await turn(conversation, 'I am calling about the workshop.');
+      expect(conversation.outcome()?.action).toEqual(forward);
+      return JSON.stringify(events[0]);
+    };
+    expect(await said('Could you hold on while I try the phone?')).toContain('One moment, please.');
+    const kept = await said('I am trying the phone now. Could you hold on?');
+    expect(kept).toContain('I am trying the phone now.');
+    expect(kept).not.toMatch(/goodbye|hold on/i);
+  });
+
   it('holds once only: a second question does not keep the call open', async () => {
     const conversation = await start({
       llm: scriptedLlm([say('Who is calling?', MESSAGE), say('And your number?', MESSAGE)]),
