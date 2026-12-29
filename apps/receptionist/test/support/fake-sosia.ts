@@ -20,7 +20,7 @@ export const AVERY_PIECES: readonly FakePiece[] = [
 ];
 
 /** The private fact's words, which no answer may ever carry. */
-export const PRIVATE_WORDS = 'knee operation';
+export const PRIVATE_WORDS = 'specialist';
 
 export interface FakeSosiaOptions {
   pieces?: readonly FakePiece[];
