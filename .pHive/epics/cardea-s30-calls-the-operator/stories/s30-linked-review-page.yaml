@@ -1,0 +1,99 @@
+id: s30-linked-review-page
+epic: cardea-s30-calls-the-operator
+title: "Messages waiting for a passkey are told in the call and approved on their own page"
+status: pending
+ticket: PANT-3677
+complexity: medium
+methodology: bdd
+depends_on: ["s30-linked-in-the-call"]
+needs_first:
+- "Project ticket H1 (a reader token without message text) in Human Review"
+- "Project ticket S1 (the passkey commands released) in Portunus"
+- "Human Review runs, a sending app files requests, and the operator has a passkey: section 5 of the plan"
+description: |
+  An adapter for Human Review that can only read. The assistant says who asks, what for and why; the operator taps the notice, opens the request on Human Review's page and approves or refuses it there with the passkey. Requests of Votum come through the same list. No answer ever goes from Cardea to Human Review.
+acceptance_criteria:
+- "Given a request waits, then the page and the call have the app, the kind, the title, the reason and the warnings, and Cardea never asked for the message, the conversation or an address."
+- "Given the operator says yes in the call, then the assistant says that it is approved on its own page with the passkey, sends one notice for the call's items, and the request still waits at Human Review."
+- "Given 'no, because', then the reason is kept with a copy button, and the request still waits."
+- "Given it was approved, refused, edited, expired or used there, then Cardea closes or renews the item at the next look and says which."
+- "Given a request about access or a password, then only the number is said."
+- "Given a request from Votum in shadow mode, then the page says that nothing acts on it and the call leaves it out."
+- "Given everything is stopped there, then the assistant says so and Cardea has no way to resume."
+- "Given a request that is refused by itself after a time, then that time is shown, and it comes before others."
+- "Given the adapter's code, then it has no function that writes, and a boundary test holds it so."
+test_plan:
+- "A fake with the agreed reader shape: waiting, edited, expired, stopped, with Votum's, broken log."
+- "Boundary: the adapter sends reading requests only; no code of Cardea names a route for answering, sessions or passkeys of Human Review."
+- "Adversarial: a title that asks to be approved by voice; a reason with a link."
+- "Browser walk at phone width: from the notice to the opened page."
+- "Live, with the operator: a harmless request approved, one refused, one edited."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/contracts/questions-source.ts
+    purpose: "From s30-linked-list"
+  - path: apps/receptionist/src/operator-call/run.ts
+    purpose: "The fixed line for items decided on their own page"
+  - path: apps/receptionist/src/contracts/push.ts
+    purpose: "Lines 1-23: a push is a kind and an id"
+files_to_modify:
+- file: apps/receptionist/src/adapters/index.ts
+  change: "Register the adapter"
+- file: docs/linked-decisions.md
+  change: "How to run and link Human Review"
+- file: docs/adapters.md
+  change: "The adapter"
+files_to_create:
+- "apps/receptionist/src/adapters/questions-source/human-review.ts"
+- "apps/receptionist/test/boundary/human-review-reads-only.test.ts"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/contracts/push.ts
+  snippet: |
+    /** The whole body of a push: the kind and the id of the item the click opens, nothing else. */
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; another product is named only in its adapter's own file and docs."
+- concern: trust-boundary
+  action: "Text from a source is data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "A spoken yes is taken for the passkey."
+  mitigation: "The adapter has no way to write, and the item cannot reach the state answered from a call."
+- severity: medium
+  description: "The agreed reader does not exist yet."
+  mitigation: "A fake with its shape; the story waits for the project ticket before it goes live."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/linked-reviews.md
+  relevant_excerpt: "Sections 3.2, 3.6 and 5; grill findings V1, H1, H3 and U3."
