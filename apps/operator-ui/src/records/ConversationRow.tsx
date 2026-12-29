@@ -13,6 +13,7 @@ import { readable } from '../screens/PhoneLine';
 import { channelName, missedWords, outcomeWords } from './plain';
 import { duration, isToday, when } from './text';
 import { type RowSound, rowKeyOf } from './useRowSound';
+import { listingFits } from './WhoCalled';
 
 type Words = Untrusted[string];
 
@@ -81,7 +82,7 @@ export function ConversationRow({
   /** Plays a recorded call; one at a time over the whole list. */
   sound?: RowSound;
 }) {
-  const { row, name, about, number } = item;
+  const { row, name, about, number, listed } = item;
   const end = endOf(row);
   const Icon = end.tone === 'warn' ? (row.missed ? MissedIcon : PauseIcon) : ICONS[end.tone];
   const { day, time } = dayAndTime(row.ended_at, now);
@@ -106,7 +107,17 @@ export function ConversationRow({
           <strong className="convo-name">
             <Who item={item} hidden={hidden} />
           </strong>
-          {under ? <span className="small muted convo-number">{under}</span> : null}
+          {under ? (
+            <span className="small muted convo-number">
+              {under}
+              {number?.text && row.number_check === 'verified' ? ' · verified' : ''}
+            </span>
+          ) : null}
+          {name?.text && listed?.text && !listingFits(name.text, listed.text) ? (
+            <span className="small muted convo-listed">
+              Listed as <UntrustedText {...listed} label="Listed as" inline bare />
+            </span>
+          ) : null}
         </span>
         <span className="convo-about">
           {why ? (

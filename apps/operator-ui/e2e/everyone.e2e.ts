@@ -119,6 +119,12 @@ async function company() {
   await recordCall(
     cleo,
     call('cleo-1', 'ct_tomas', on(1, 16), 7, {
+      facts: facts({
+        startedAt: on(1, 16).toISOString(),
+        channelId: 'channel.phone-plivo',
+        recordingMode: 'audio',
+        audioRecordingId: 'rec-1',
+      }),
       ...words('cleo-1', 'ct_tomas', 'Tomas Verrick', on(1, 16, 7)),
       ...ends(TOMAS, 'Sales line'),
       summary: 'Asked for the price list by Thursday.',
@@ -198,6 +204,25 @@ async function check(page: Page, name: string) {
   expect.soft(sideways, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
 }
 
+/** Half a minute of silence as a WAV file: 8 kHz, one channel, 8 bits. */
+function silence(): Buffer {
+  const samples = 30 * 8000;
+  const wav = Buffer.alloc(44 + samples, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples, 40);
+  return wav;
+}
+
 const rows = (page: Page) => page.getByRole('list', { name: 'Conversations' }).locator('li');
 const handled = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute('data-call')));
 const status = (page: Page) =>
@@ -233,6 +258,33 @@ for (const viewport of [WIDE, NARROW])
       expect(await page.locator('.who-bar [data-who="sales-desk"] .face').textContent()).toBe('C');
     }
     await check(page, 'everyone');
+
+    step('Play stays a round button beside the row, also while the recording plays');
+    const recorded = rows(page).first();
+    const play = recorded.locator('.play');
+    await page.route('**/recording', (route) => route.fulfill({ contentType: 'audio/wav', body: silence() }));
+    const shape = async () => {
+      const [button, link, row] = [
+        await play.boundingBox(),
+        await recorded.getByRole('link').boundingBox(),
+        await recorded.boundingBox(),
+      ];
+      if (!button || !link || !row) throw new Error('the row is not drawn');
+      return { button, link, height: row.height };
+    };
+    const idle = await shape();
+    await play.click();
+    await recorded.locator('.play[data-state="playing"]').waitFor();
+    const playing = await shape();
+    for (const { button, link } of [idle, playing]) {
+      expect(Math.abs(button.width - button.height)).toBeLessThan(1);
+      expect(button.width).toBeLessThan(60);
+      expect(link.x + link.width).toBeLessThanOrEqual(button.x);
+    }
+    expect(playing.height).toBe(idle.height);
+    await check(page, 'playing');
+    await play.click();
+    await recorded.locator('.play[data-state="idle"]').waitFor();
 
     step('Yesterday');
     await page.getByLabel('When').selectOption('yesterday');

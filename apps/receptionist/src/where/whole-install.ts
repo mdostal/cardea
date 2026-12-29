@@ -3,7 +3,7 @@
 // first, so nothing is written meanwhile, and starts it again after.
 
 import { existsSync } from 'node:fs';
-import type { Registry } from '@cardea/conversation';
+import { INSTALL_SCOPE, type Registry } from '@cardea/conversation';
 import { askService } from '../home/ask-service.js';
 import { mkdirPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -20,7 +20,6 @@ import {
 } from '../lifecycle/install-pack.js';
 import type { ChangeBy } from '../operations/types.js';
 import { ARRIVED_KEYS, answerHere, heldNumbers, movedAway, parkInstall } from '../settings/standing.js';
-import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import type { HostShell } from './host.js';
 import { resolveServiceNames } from './service.js';
@@ -30,7 +29,7 @@ const STOP_MS = 30_000;
 export interface WholeInstallDeps {
   local: HostShell;
   adapters?: Registry;
-  holdsKey?(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+  holdsKey?(home: HomePath, key: { slug: string; adapterId: string; name: string }): Promise<boolean>;
   /** Points every number of the install at its public address. */
   repoint?(home: HomePath): Promise<{ connected: number; refused: number }>;
   liveCalls?(home: HomePath): Promise<number>;
@@ -88,9 +87,9 @@ export function createWholeInstall(deps: WholeInstallDeps) {
       const arrived = keyNames.safeParse(parsed(stored[ARRIVED_KEYS]));
       const keys: KeyName[] = [];
       for (const key of arrived.success ? arrived.data : []) {
-        const row = rows.find((one) => one.slug === key.receptionist);
-        if (row === undefined || deps.holdsKey === undefined) continue;
-        const have = await deps.holdsKey(home, { slug: row.slug as Slug, adapterId: key.adapter, name: key.name });
+        const known = key.receptionist === INSTALL_SCOPE || rows.some((one) => one.slug === key.receptionist);
+        if (!known || deps.holdsKey === undefined) continue;
+        const have = await deps.holdsKey(home, { slug: key.receptionist, adapterId: key.adapter, name: key.name });
         if (!have) keys.push(key);
       }
       return {

@@ -9,6 +9,7 @@ import type { CallRecorder } from '../recording/host.js';
 import { LocalRecordings } from '../recording/local-recordings.js';
 import { createPlivoRecorder, type PlivoAccount, type PlivoRecorder } from '../recording/plivo-recorder.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
+import { openReceptionistFile } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, type Slug } from '../store/slug.js';
 import { storedTwilioAccount } from './meeting-dial.js';
 
@@ -46,6 +47,18 @@ export function storedPlivoRecorder(deps: RecorderDeps, account: string = deps.s
     credentials: (of) => storedPlivoAccount(deps, of),
     account,
     local: new LocalRecordings(dir.dir),
+    // The player and the transcript run together by this time; the answer to the start can come seconds late.
+    async beganEarlier(recordingId, byMs) {
+      const file = await openReceptionistFile(deps.home, deps.slug);
+      try {
+        await file.store.run(
+          'update calls set audio_lead_ms = max(0, audio_lead_ms - ?) where audio_recording_id = ? and audio_lead_ms is not null',
+          [byMs, recordingId],
+        );
+      } finally {
+        await file.close();
+      }
+    },
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
   });
 }

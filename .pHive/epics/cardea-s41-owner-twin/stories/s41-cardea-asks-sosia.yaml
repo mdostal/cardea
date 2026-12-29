@@ -1,5 +1,5 @@
-id: s35-cardea-asks-sosia
-epic: cardea-s35-owner-twin
+id: s41-cardea-asks-sosia
+epic: cardea-s41-owner-twin
 title: 'Before it answers for the owner, Cardea asks Sosia what may be said'
 status: done
 proof:
@@ -17,10 +17,10 @@ description: |
   in the call's session and is dropped when the call ends. Cardea never needs Sosia: the setting is off by default.
   Tests use a made-up twin only; no real twin and no SOSIA_HOME.
 acceptance_criteria:
-- 'S35.1: Given the twin setting is off, Then Cardea answers as it did before and starts no twin. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
-- 'S35.2: Given the twin does not answer, refuses or is slow, Then the call goes on and the model is told to say let me check. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
-- 'S35.3: Given a caller asks about something the twin keeps private, Then the caller is not told. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
-- 'S35.4: Given the call ends, Then what the twin said is dropped and the link to the twin is closed. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
+- 'S41.1: Given the twin setting is off, Then Cardea answers as it did before and starts no twin. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
+- 'S41.2: Given the twin does not answer, refuses or is slow, Then the call goes on and the model is told to say let me check. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
+- 'S41.3: Given a caller asks about something the twin keeps private, Then the caller is not told. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
+- 'S41.4: Given the call ends, Then what the twin said is dropped and the link to the twin is closed. Test: `apps/receptionist/test/twin/cardea-asks.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/twin/session.ts
