@@ -1,0 +1,42 @@
+name: cardea-s38-ring-a-team
+title: "Hand a caller to a team, to whoever is free"
+status: planned
+ticket: PANT-4141
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D27", "D41", "D74", "D92", "D110", "D141", "D152", "D153", "D161"]
+proposed_decisions:
+- "D165: Cardea may ring the confirmed phones of a team, several at once"
+- "D166: the person who is rung may hear the caller say their name, on recorded calls"
+done_when: "A caller reaches whoever of a group is free within a minute or stays in the same conversation, and the call says who was tried and why it did not work."
+stories:
+- id: s38-tries
+  ticket: PANT-4213
+  title: "Who was rung, and why it did not work"
+  complexity: medium
+  depends_on: []
+- id: s38-people
+  ticket: PANT-4214
+  title: "People and groups, with confirmed phones"
+  complexity: high
+  depends_on: ["s38-tries"]
+- id: s38-in-turn
+  ticket: PANT-4215
+  title: "A group is rung in turn"
+  complexity: high
+  depends_on: ["s38-people"]
+- id: s38-at-once
+  ticket: PANT-4216
+  title: "All phones ring, the first 1 wins"
+  complexity: high
+  depends_on: ["s38-in-turn"]
+- id: s38-own-voice
+  ticket: PANT-4217
+  title: "Hear the caller say their name"
+  complexity: medium
+  depends_on: ["s38-in-turn"]

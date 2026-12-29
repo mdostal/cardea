@@ -535,3 +535,6 @@ tickets:
   PANT-4183:
     kind: decision
     why: "The epic of s37 (several phone companies side by side): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4141:
+    kind: decision
+    why: "The epic of s38 (ringing a team): so far a plan only; each behaviour has a story and a ticket of its own."
