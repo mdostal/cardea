@@ -258,6 +258,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "public_address.fixed",
+          "when": "always",
+        },
+        {
           "operation": "public_address.set",
           "when": "always",
         },

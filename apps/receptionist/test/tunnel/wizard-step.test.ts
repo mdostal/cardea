@@ -58,7 +58,9 @@ describe('S1.92 wizard public-address step', () => {
     expect(said).toContain(`Public address: ${first.publicUrl}`);
 
     // The answers file accepts only the two providers, and own_url only with an https address.
-    expect(rejects({ provider: 'ngrok' })).toContain('public_address.provider must be one of: cloudflared, own_url');
+    expect(rejects({ provider: 'ngrok' })).toContain(
+      'public_address.provider must be one of: cloudflared, tailscale, own_url',
+    );
     expect(rejects({ provider: 'cloudflared', url: 'https://a.example.com' })).toMatch(
       /^Invalid public address answer/,
     );
