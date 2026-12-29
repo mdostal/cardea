@@ -14,6 +14,10 @@
 //   update-backup/kept      when the update ended; the copy is deleted BACKUP_KEEP_DAYS after
 //   update-aside/<time>/    the databases a restore replaced, which may hold calls taken since: set
 //                           aside, never deleted by a restore (pruned after BACKUP_KEEP_DAYS)
+//
+// Several homes can run one program folder (PANT-3854): each home's databases go to folders of its own,
+// update-backup<copies>, update-restore<copies> and update-aside<copies>, where `copies` is empty for the
+// machine's first home and `-<tag>` for each other. The swap marker stays update-backup/swapped, of the code.
 import type { HostResult, HostShell } from '../where/host.js';
 
 /** One step on the target; throws an UpdateStepError naming it when it fails. */
@@ -47,6 +51,12 @@ export interface UpdateTarget {
   healthy(): Promise<boolean>;
   /** True when the service that runs now answers its health check, asked once. */
   answers(): Promise<boolean>;
+  /** The homes this target updates together, when more than one (PANT-3854). */
+  readonly homes?: readonly string[];
+  /** The home whose service last failed its health check, when the target holds several. */
+  unhealthy?(): string | undefined;
+  /** What the operator should know about this target before it is updated: homes it leaves alone, and why. */
+  readonly notes?: readonly string[];
   /** Puts app.old back in place of app, when the swap began; nothing otherwise. */
   restoreCode(): Promise<void>;
   /**
@@ -60,6 +70,11 @@ export interface UpdateTarget {
   prune(days: number): Promise<string[]>;
   /** Deletes every copy and set-aside database (a caller's data was erased); true when a pending copy stays. */
   discardBackups(): Promise<{ pendingKept: boolean }>;
+}
+
+/** `target` with `notes`, when there are any. */
+export function withNotes(target: UpdateTarget, notes: readonly string[]): UpdateTarget {
+  return notes.length === 0 ? target : { ...target, notes };
 }
 
 export class UpdateStepError extends Error {
@@ -85,7 +100,17 @@ export interface TargetPlan {
   healthy(): Promise<boolean>;
   /** One health check of the service that runs now; default healthy. */
   answers?(): Promise<boolean>;
+  /** The suffix of this home's copy folders: empty (default) for the first home, `-<tag>` for each other. */
+  copies?: string;
+  /**
+   * False for a home that runs the program folder another home's update replaces: its swap and restoreCode
+   * touch only its own Quadlet Image= line, never the folders. Default true.
+   */
+  ownsCode?: boolean;
 }
+
+/** A suffix of copy folders: nothing, or a dash and plain letters, digits and dashes. */
+const COPIES = /^(-[a-z0-9-]{1,80})?$/;
 
 /** A lock older than this was left by an update that was killed. */
 const STALE_LOCK_MINUTES = 180;
@@ -130,6 +155,9 @@ const PRELUDE = [
   'cd -- "$1"',
   'b=$(pwd)',
   'h=$(cd -- "$2" && pwd)',
+  'k="update-backup$5"',
+  'r="update-restore$5"',
+  's="update-aside$5"',
   'q=',
   // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
   'if [ -n "$4" ]; then q="${XDG_CONFIG_HOME:-$HOME/.config}/$4"; fi',
@@ -142,10 +170,13 @@ function detail(result: HostResult): string {
 
 /** The steps of one install, as sh scripts on its shell. */
 export function shellTarget(plan: TargetPlan): UpdateTarget {
+  const copies = plan.copies ?? '';
+  if (!COPIES.test(copies)) throw new UpdateStepError(`${JSON.stringify(copies)} is not a suffix of copy folders`);
+  const ownsCode = plan.ownsCode !== false;
   const run = async (what: string, body: string, version = '', input?: Uint8Array): Promise<HostResult> => {
     const script = `${PRELUDE}\n${body}`;
     const result = await plan.shell.run(
-      ['sh', '-c', script, 'cardea-update', plan.base, plan.home, version, plan.quadlet ?? ''],
+      ['sh', '-c', script, 'cardea-update', plan.base, plan.home, version, plan.quadlet ?? '', copies],
       input === undefined ? { timeoutMs: 30 * 60_000 } : { input, timeoutMs: 30 * 60_000 },
     );
     if (result.code !== 0) {
@@ -210,15 +241,17 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       await run(
         'ending the update',
         [
-          'rm -f update-backup/pending update-backup/swapped update-backup/restored update-backup/now',
+          'rm -f "$k/pending" "$k/restored" "$k/now" "$k/image-swapped"',
+          ...(ownsCode ? ['rm -f update-backup/swapped'] : []),
           // The copy stays BACKUP_KEEP_DAYS from here, then prune deletes it.
-          'if [ -d update-backup ]; then date -u > update-backup/kept; fi',
-          'rm -rf update-restore',
-          'rm -f update-journal',
+          'if [ -f "$k/data.tar" ]; then date -u > "$k/kept"; fi',
+          'rm -rf "$r"',
+          ...(ownsCode ? ['rm -f update-journal'] : []),
         ].join('\n'),
       );
     },
     async stage(archive, version) {
+      if (!ownsCode) return;
       await run(
         'building the new version',
         [
@@ -242,35 +275,44 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
         'backing up the databases',
         [
           // A pending copy is the only one of databases an earlier update changed: never overwrite it.
-          'if [ -f update-backup/pending ]; then',
-          '  echo "update-backup holds databases an earlier update has not put back" >&2',
+          'if [ -f "$k/pending" ]; then',
+          '  echo "$k holds databases an earlier update has not put back" >&2',
           '  exit 1',
           'fi',
-          'rm -rf update-backup',
-          'mkdir -m 700 update-backup',
-          `(cd "$h" && find . ${DATABASES} -print) > update-backup/files`,
-          '(cd "$h" && tar -cf - -T -) < update-backup/files > update-backup/data.tar',
-          'if [ -n "$q" ] && [ -f "$q" ]; then grep "^Image=" "$q" > update-backup/image || true; fi',
-          ': > update-backup/pending',
+          // The swap marker of the code shares the first home's folder: it is kept.
+          'w=',
+          'if [ -f "$k/swapped" ]; then w=1; fi',
+          'rm -rf "$k"',
+          'mkdir -m 700 "$k"',
+          'if [ -n "$w" ]; then : > "$k/swapped"; fi',
+          `(cd "$h" && find . ${DATABASES} -print) > "$k/files"`,
+          '(cd "$h" && tar -cf - -T -) < "$k/files" > "$k/data.tar"',
+          'if [ -n "$q" ] && [ -f "$q" ]; then grep "^Image=" "$q" > "$k/image" || true; fi',
+          ': > "$k/pending"',
         ].join('\n'),
       );
     },
     async swap(version) {
-      const lines = [
-        '[ -d app.new ]',
-        'rm -rf app.old',
-        // Marked before the first move: an interruption anywhere after it is undone by restoreCode.
-        ': > update-backup/swapped',
-        'if [ -d app ]; then mv app app.old; fi',
-        'mv app.new app',
-      ];
+      const lines = ownsCode
+        ? [
+            '[ -d app.new ]',
+            'rm -rf app.old',
+            'mkdir -p -m 700 update-backup',
+            // Marked before the first move: an interruption anywhere after it is undone by restoreCode.
+            ': > update-backup/swapped',
+            'if [ -d app ]; then mv app app.old; fi',
+            'mv app.new app',
+          ]
+        : [];
       if (plan.quadlet !== undefined) {
         lines.push(
+          ...(ownsCode ? [] : ['mkdir -p -m 700 "$k"', ': > "$k/image-swapped"']),
           `sed "s|^Image=.*|${imageLine(version)}|" "$q" > "$q.new"`,
           'mv "$q.new" "$q"',
           'systemctl --user daemon-reload',
         );
       }
+      if (lines.length === 0) return;
       await run('putting the new version in place', lines.join('\n'), version);
     },
     async migrate(version) {
@@ -282,69 +324,74 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
     healthy: () => plan.healthy(),
     answers: () => (plan.answers ?? plan.healthy)(),
     async restoreCode() {
-      const lines = [
-        'if [ ! -f update-backup/swapped ]; then exit 0; fi',
-        // app.old exists from the first move of the swap on; before it, app is still the old code.
-        'if [ -d app.old ]; then',
-        '  rm -rf app.failed',
-        '  if [ -d app ]; then mv app app.failed; fi',
-        '  mv app.old app',
-        '  rm -rf app.failed',
-        'fi',
-        'rm -rf app.new',
-      ];
+      const lines = ownsCode
+        ? [
+            'if [ ! -f update-backup/swapped ]; then exit 0; fi',
+            // app.old exists from the first move of the swap on; before it, app is still the old code.
+            'if [ -d app.old ]; then',
+            '  rm -rf app.failed',
+            '  if [ -d app ]; then mv app app.failed; fi',
+            '  mv app.old app',
+            '  rm -rf app.failed',
+            'fi',
+            'rm -rf app.new',
+          ]
+        : [];
       if (plan.quadlet !== undefined) {
         lines.push(
-          'if [ -s update-backup/image ]; then',
-          '  old=$(cat update-backup/image)',
+          ...(ownsCode ? [] : ['if [ ! -f "$k/image-swapped" ]; then exit 0; fi']),
+          'if [ -s "$k/image" ]; then',
+          '  old=$(cat "$k/image")',
           '  sed "s|^Image=.*|$old|" "$q" > "$q.new"',
           '  mv "$q.new" "$q"',
           '  systemctl --user daemon-reload',
           'fi',
         );
       }
-      lines.push('rm -f update-backup/swapped');
+      if (lines.length === 0) return;
+      lines.push(ownsCode ? 'rm -f update-backup/swapped' : 'rm -f "$k/image-swapped"');
       await run('putting the old version back', lines.join('\n'));
     },
     async restoreData() {
       const result = await run(
         'putting the old databases back',
         [
-          'if [ ! -f update-backup/pending ]; then exit 0; fi',
+          'if [ ! -f "$k/pending" ]; then exit 0; fi',
           // Put back once: from then on the service may have run on them again.
-          'if [ -f update-backup/restored ]; then exit 0; fi',
+          'if [ -f "$k/restored" ]; then exit 0; fi',
           // Extracted beside and checked before a live database is touched; data.tar itself stays.
-          'rm -rf update-restore',
-          'mkdir -m 700 update-restore',
-          'tar -xpf update-backup/data.tar -C update-restore',
+          'rm -rf "$r"',
+          'mkdir -m 700 "$r"',
+          'tar -xpf "$k/data.tar" -C "$r"',
           'while IFS= read -r f; do',
-          '  if [ ! -f "update-restore/$f" ]; then echo "the backup lacks $f" >&2; exit 1; fi',
-          'done < update-backup/files',
+          '  if [ ! -f "$r/$f" ]; then echo "the backup lacks $f" >&2; exit 1; fi',
+          'done < "$k/files"',
           // What is there now may hold calls taken since the copy: copied aside and checked, never deleted.
-          `(cd "$h" && find . ${DATABASES} -print) > update-backup/now`,
-          'if [ -s update-backup/now ]; then',
-          '  a="update-aside/$(date -u +%Y%m%dT%H%M%SZ)-$$"',
-          '  mkdir -p -m 700 update-aside',
+          `(cd "$h" && find . ${DATABASES} -print) > "$k/now"`,
+          'if [ -s "$k/now" ]; then',
+          '  a="$s/$(date -u +%Y%m%dT%H%M%SZ)-$$"',
+          '  mkdir -p -m 700 "$s"',
           '  mkdir -m 700 "$a"',
-          '  (cd "$h" && tar -cf - -T -) < update-backup/now | (cd "$a" && tar -xpf -)',
+          '  (cd "$h" && tar -cf - -T -) < "$k/now" | (cd "$a" && tar -xpf -)',
           '  while IFS= read -r f; do',
           '    if [ ! -f "$a/$f" ]; then echo "$f could not be set aside" >&2; exit 1; fi',
-          '  done < update-backup/now',
+          '  done < "$k/now"',
           `  (cd "$h" && find . ${DATABASES} -exec rm -f {} +)`,
           '  echo "aside $a"',
           'fi',
-          '(cd update-restore && tar -cf - -T -) < update-backup/files | (cd "$h" && tar -xpf -)',
+          '(cd "$r" && tar -cf - -T -) < "$k/files" | (cd "$h" && tar -xpf -)',
           'while IFS= read -r f; do',
           '  if [ ! -f "$h/$f" ]; then echo "$f did not go back" >&2; exit 1; fi',
-          'done < update-backup/files',
-          ': > update-backup/restored',
-          'rm -rf update-restore update-backup/now',
+          'done < "$k/files"',
+          ': > "$k/restored"',
+          'rm -rf "$r" "$k/now"',
         ].join('\n'),
       );
       const aside = /^aside (.+)$/m.exec(result.stdout)?.[1];
       return aside === undefined ? {} : { setAside: aside };
     },
     async discardStaged() {
+      if (!ownsCode) return;
       await run('removing the unfinished build', 'rm -rf app.new update.tar.gz');
     },
     async prune(days) {
@@ -354,13 +401,13 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
         [
           'm=$3',
           'old() { [ -n "$(find "$1" -maxdepth 0 -mmin +"$m" 2>/dev/null)" ]; }',
-          'if [ -d update-backup ] && [ ! -f update-backup/pending ]; then',
-          '  k=update-backup/kept',
-          '  if [ ! -f "$k" ]; then k=update-backup/data.tar; fi',
-          '  if [ ! -e "$k" ] || old "$k"; then rm -rf update-backup; echo update-backup; fi',
+          'if [ -d "$k" ] && [ ! -f "$k/pending" ] && [ ! -f "$k/swapped" ]; then',
+          '  t="$k/kept"',
+          '  if [ ! -f "$t" ]; then t="$k/data.tar"; fi',
+          '  if [ ! -e "$t" ] || old "$t"; then rm -rf "$k"; echo "$k"; fi',
           'fi',
-          'if [ -d update-aside ]; then',
-          '  for a in update-aside/*; do',
+          'if [ -d "$s" ]; then',
+          '  for a in "$s"/*; do',
           '    if [ -d "$a" ] && old "$a"; then rm -rf "$a"; echo "$a"; fi',
           '  done',
           'fi',
@@ -373,9 +420,9 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       const result = await run(
         'deleting the database copies',
         [
-          'if [ -d update-backup ] && [ ! -f update-backup/pending ]; then rm -rf update-backup; fi',
-          'rm -rf update-aside',
-          'if [ -f update-backup/pending ]; then echo pending; fi',
+          'if [ -d "$k" ] && [ ! -f "$k/pending" ] && [ ! -f "$k/swapped" ]; then rm -rf "$k"; fi',
+          'rm -rf "$s"',
+          'if [ -f "$k/pending" ]; then echo pending; fi',
         ].join('\n'),
       );
       return { pendingKept: result.stdout.trim() === 'pending' };

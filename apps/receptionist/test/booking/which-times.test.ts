@@ -124,8 +124,8 @@ describe('D4.20 & D4.21 which times are offered', () => {
     const offers = await session.refreshOffers(AbortSignal.timeout(5_000));
     expect(offers.map((o) => o.slot.start)).toEqual([
       '2026-12-14T15:00:00.000Z',
-      '2026-12-15T09:00:00.000Z',
       '2026-12-14T16:00:00.000Z',
+      '2026-12-15T09:00:00.000Z',
     ]);
   });
 

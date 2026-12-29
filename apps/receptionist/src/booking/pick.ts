@@ -89,7 +89,15 @@ export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: stri
       pickedSet.add(slot);
     }
   }
-  return picked;
+  // Said earliest first, so "the first one" is the earliest as well as the first one heard (PANT-3880).
+  return picked.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+/** " (today)" or " (tomorrow)" when the time is on that day where the caller is, so a model never has to work it out. */
+export function dayWord(isoUtc: string, nowMs: number, timeZone: string): string {
+  const today = localParts(new Date(nowMs).toISOString(), timeZone).dayKey;
+  const day = localParts(isoUtc, timeZone).dayKey;
+  return day === today ? ' (today)' : day === nextCalendarDay(today) ? ' (tomorrow)' : '';
 }
 
 type DayPart = 'morning' | 'afternoon' | 'evening';
@@ -105,28 +113,19 @@ const WEEKDAY_ALIASES: ReadonlyArray<[RegExp, string]> = [
 ];
 
 function parseAsked(line: string): {
-  relativeDay?: 'today' | 'tomorrow';
-  weekday?: string;
+  relativeDays: readonly ('today' | 'tomorrow')[];
+  weekdays: readonly string[];
   part?: DayPart;
 } {
-  let relativeDay: 'today' | 'tomorrow' | undefined;
-  if (/\btoday\b/i.test(line)) relativeDay = 'today';
-  else if (/\btomorrow\b/i.test(line)) relativeDay = 'tomorrow';
-
-  let weekday: string | undefined;
-  for (const [re, name] of WEEKDAY_ALIASES) {
-    if (re.test(line)) {
-      weekday = name;
-      break;
-    }
-  }
+  const relativeDays = (['today', 'tomorrow'] as const).filter((day) => new RegExp(`\\b${day}\\b`, 'i').test(line));
+  const weekdays = WEEKDAY_ALIASES.filter(([re]) => re.test(line)).map(([, name]) => name);
 
   let part: DayPart | undefined;
   if (/\bmorning\b/i.test(line)) part = 'morning';
   else if (/\bafternoon\b/i.test(line)) part = 'afternoon';
   else if (/\bevening\b/i.test(line)) part = 'evening';
 
-  return { relativeDay, weekday, part };
+  return { relativeDays, weekdays, part };
 }
 
 function matchesPart(hour: number, part: DayPart): boolean {
@@ -137,7 +136,8 @@ function matchesPart(hour: number, part: DayPart): boolean {
 
 /**
  * When the caller names a day or part of the day that has free times outside `currentSlots`,
- * returns up to `maxCount` matching slots; otherwise returns undefined.
+ * returns up to `maxCount` matching slots; otherwise returns undefined. "Tomorrow or Wednesday" asks for
+ * either day, and gets a time on each when both have one (PANT-3880).
  */
 export function pickAskedSlots(
   line: string,
@@ -147,21 +147,20 @@ export function pickAskedSlots(
   timeZone: string,
   maxCount: number,
 ): BookingSlot[] | undefined {
-  const { relativeDay, weekday, part } = parseAsked(line);
+  const { relativeDays, weekdays, part } = parseAsked(line);
   // A requested move can name a clock time outside the three initial offers.
   const clock = /\b(?:move|reschedule|change)\b.*?\b(?:to|at|for)\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?\b/i.exec(
     line,
   );
-  if (!relativeDay && !weekday && !part && !clock) return undefined;
+  const namesDay = relativeDays.length > 0 || weekdays.length > 0;
+  if (!namesDay && !part && !clock) return undefined;
 
   const todayKey = localParts(new Date(nowMs).toISOString(), timeZone).dayKey;
-  const targetDayKey =
-    relativeDay === 'today' ? todayKey : relativeDay === 'tomorrow' ? nextCalendarDay(todayKey) : undefined;
+  const dayKeys = relativeDays.map((day) => (day === 'today' ? todayKey : nextCalendarDay(todayKey)));
 
   const matches = eligible.filter((slot) => {
     const lp = localParts(slot.start, timeZone);
-    if (targetDayKey !== undefined && lp.dayKey !== targetDayKey) return false;
-    if (weekday !== undefined && lp.weekday !== weekday) return false;
+    if (namesDay && !dayKeys.includes(lp.dayKey) && !weekdays.includes(lp.weekday)) return false;
     if (clock) {
       const hour = Number(clock[1]);
       const suffix = clock[3]?.toLowerCase();
@@ -174,7 +173,7 @@ export function pickAskedSlots(
   if (matches.length === 0) return undefined;
 
   const picked =
-    targetDayKey !== undefined || weekday !== undefined
+    relativeDays.length + weekdays.length === 1
       ? spreadInDay(matches, maxCount)
       : pickSpreadSlots(matches, timeZone, maxCount);
   // Nothing changes when these are the times already offered. Offers that do not fit the ask are dropped, also

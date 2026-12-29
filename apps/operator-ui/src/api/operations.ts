@@ -718,6 +718,8 @@ export interface YourMeetingRow {
   starts_at: string;
   ends_at: string;
   platform: string;
+  /** Why nobody can be sent to it; null when somebody can, absent from a server of an older version. */
+  blocked?: string | null;
   /** What is planned for it or was done; null when nobody goes. */
   planned: { id: string; state: MeetingState } | null;
 }
