@@ -154,7 +154,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, crm, lookup, phone_agent, host$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, crm, lookup, phone_agent, twin, host$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^email\s+-\s+-\s+not available in this version(\s+-)+$/m);
