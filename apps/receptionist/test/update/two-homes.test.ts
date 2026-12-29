@@ -133,15 +133,27 @@ describe('the homes that run one program folder', () => {
 
   it('finds the other homes from the service files and tells which run the same folder', () => {
     const files = [
-      { path: 'systemd/user/cardea.service', text: unit('/srv/a/home', '/srv/a/app/dist/cli.js', 8752) },
-      { path: 'systemd/user/cardea-acme-1.service', text: unit('/srv/acme', '/srv/a/app/dist/cli.js', 8762) },
-      { path: 'systemd/user/cardea-acme-1-update.service', text: unit('/srv/acme', '/srv/a/app/dist/cli.js', 8762) },
-      { path: 'systemd/user/cardea-other-2.service', text: unit('/srv/other', '/opt/elsewhere/app/dist/cli.js', 8772) },
+      {
+        path: 'systemd/user/cardea.service',
+        text: unit('/data/cardea/a/home', '/data/cardea/a/app/dist/cli.js', 8752),
+      },
+      {
+        path: 'systemd/user/cardea-acme-1.service',
+        text: unit('/data/cardea/acme', '/data/cardea/a/app/dist/cli.js', 8762),
+      },
+      {
+        path: 'systemd/user/cardea-acme-1-update.service',
+        text: unit('/data/cardea/acme', '/data/cardea/a/app/dist/cli.js', 8762),
+      },
+      {
+        path: 'systemd/user/cardea-other-2.service',
+        text: unit('/data/cardea/other', '/data/elsewhere/app/dist/cli.js', 8772),
+      },
     ];
-    const found = otherHomes(files, '/srv/a/home', DEFAULT_SERVICE_NAMES, '/srv/a');
+    const found = otherHomes(files, '/data/cardea/a/home', DEFAULT_SERVICE_NAMES, '/data/cardea/a');
     expect(found.map((one) => [one.home, one.names.name, one.port, one.sameFolder])).toEqual([
-      ['/srv/acme', 'cardea-acme-1', 8762, true],
-      ['/srv/other', 'cardea-other-2', 8772, false],
+      ['/data/cardea/acme', 'cardea-acme-1', 8762, true],
+      ['/data/cardea/other', 'cardea-other-2', 8772, false],
     ]);
   });
 

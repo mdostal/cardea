@@ -1,0 +1,16 @@
+id: s11-update-every-home
+epic: cardea-s11-install-and-launch
+title: An update brings every company on this computer along, not only the first
+status: done
+ticket: PANT-3854
+proof:
+- apps/receptionist/test/update/two-homes.test.ts
+description: |
+  Several homes can run one program folder (a company added with "Add an organisation" gets its own home and service).
+  An update used to stop, copy, migrate and restart only the home it was started from; the others ran old code over a
+  changed program folder with databases that were not migrated. The update now finds every home that runs the same
+  program folder from the service files Cardea wrote, and for each one stops it, copies and migrates its databases,
+  starts it and checks it is ready. A rollback puts back the code once and the databases of every home.
+acceptance_criteria:
+- "With two homes on one program folder, both run the new version after one update (two-homes.test.ts)."
+- "When the second home does not become ready, both are back on the old version and the result names the home that failed (two-homes.test.ts)."
