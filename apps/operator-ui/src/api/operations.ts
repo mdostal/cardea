@@ -1604,6 +1604,8 @@ export interface PhoneEntry {
   last_call_at: string | null;
   /** Whether the phone company looks up each caller's registered name (CNAM, PANT-3641). Off unless turned on. */
   name_lookup: boolean;
+  /** When Cardea found that changed at the phone company, not here, and took it over (PANT-4168). */
+  name_lookup_changed_at?: string | null;
 }
 
 export interface Operations {

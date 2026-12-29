@@ -593,7 +593,7 @@ async function probeRoundTrip(secrets: ScopedSecrets, usedInstallDefault: () => 
 export async function secretHeld(
   home: HomePath,
   env: Env,
-  key: { slug: Slug; adapterId: string; name: string },
+  key: { slug: string; adapterId: string; name: string },
 ): Promise<boolean> {
   const backend = createLocalSecretBackend({ home, env });
   if ((await backend.read(secretKey(key.slug, key.adapterId, key.name))) !== undefined) return true;

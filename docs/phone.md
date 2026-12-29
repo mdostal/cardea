@@ -317,10 +317,16 @@ Each phone call also records what the phone network said of the caller's number.
 | Carrier | Field read (signed callback only) | Number verified by the phone network (`verified`) | Number not verified: it could be spoofed (`not_verified`) | Could not be checked (`unchecked`) |
 | --- | --- | --- | --- | --- |
 | Twilio | `StirVerstat` | `TN-Validation-Passed-A` | every other documented value: partial attestation (B, C), failures, `No-TN-Validation`, diverted or passed-through calls | absent, or a value Cardea does not know |
-| Plivo | `StirVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
+| Plivo | `STIRVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
 | SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
 
-A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
+A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the name of the callback field; a real signed call sends `STIRVerification` (PANT-4167). The log names the fields of each new Plivo call, never their values, so a name the carrier changes is seen.
+
+When a Plivo callback gives no answer, Cardea reads Plivo's own record of the finished call (`stir_verification`) up to three times in the minutes after it. That fills in `number_check` for you only: the conversation is over, and the caller's assurance and memory stay as they were.
+
+### Who called, side by side (PANT-4169)
+
+The call card opens with "Who called": the name the caller gave, the name the phone company lists, the number they called from, the number to call back and what the phone network said of the number. Where these do not fit, it says so in a sentence: another name in the listing, another number to call back, or a number the network did not confirm. The names fit when one word of one begins a word of the other, since a listing is cut at 15 characters and often puts the family name first. A difference is a note for you, never a verdict: it refuses nobody and changes nothing. In the list, a verified number says so, and the listed name shows under the caller's own when the two differ.
 
 ### The caller's number and the dialled line (PANT-3747, D157)
 
@@ -335,6 +341,8 @@ All three are null for calls from before they were kept. A SIP line that is not 
 ### Listed name (CNAM, PANT-3641)
 
 The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.
+
+The lookup can also be switched on the phone company's own page, and a company may switch it on for every new number. Cardea asks at start and once a day (PANT-4168). What the company has is what happens and what it bills, so Cardea takes that over, and the number's card says that it was changed there and when Cardea noticed, with the switch below it (`name_lookup_changed_at` in `numbers.list`). Cardea never switches it back by itself.
 
 The name is outside text from a carrier database. Anyone can register any name, so it is never proof of who is calling:
 

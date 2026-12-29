@@ -18,6 +18,8 @@ export function fakePlivoRecordings(auth: string = AUTH) {
   const state = {
     /** Answers this status to the next requests whose log line starts with the key. */
     fail: new Map<string, number>(),
+    /** What it says of when the sound began. */
+    startMs: undefined as unknown,
     /** The file is served only after this many tries. */
     lateBy: 0,
     file: Buffer.concat([Buffer.from('ID3'), Buffer.from('two sides of an invented call')]),
@@ -69,7 +71,7 @@ export function fakePlivoRecordings(auth: string = AUTH) {
       made.delete(id);
       return new Response(null, { status: 204 });
     }
-    return Response.json({ recording_id: id, recording_url: state.address(id) });
+    return Response.json({ recording_id: id, recording_url: state.address(id), recording_start_ms: state.startMs });
   };
   return {
     ...state,
