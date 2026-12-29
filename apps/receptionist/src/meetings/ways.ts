@@ -14,7 +14,7 @@ export const HAND_JOIN_MAX = 2_000;
 /** What the parser recognised in the text of a join by hand: a link, a number with digits, or both. */
 export type HandWay = Pick<InviteResult, 'platform' | 'link' | 'dialIn'>;
 
-const PLATFORM_NAMES: Readonly<Record<MeetingPlatform, string>> = Object.freeze({
+export const PLATFORM_NAMES: Readonly<Record<MeetingPlatform, string>> = Object.freeze({
   zoom: 'Zoom',
   google_meet: 'Google Meet',
   teams: 'Microsoft Teams',

@@ -361,6 +361,12 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
           ].join('\n'),
+        // Google Meet opens in Cardea's own Chrome; Zoom and Teams only while the separate bot runs (PANT-3879).
+        async reaches(platform) {
+          if (platform === 'google_meet') return true;
+          if (platform !== 'zoom' && platform !== 'teams') return false;
+          return (await checkBot(botUrl, 'reachable')).ok;
+        },
         async check(depth) {
           if (account && mode === 'attach' && choice !== 'desktop' && depth !== 'reachable') return { ok: true };
           const ready = scope.dir && profileReady(scope.dir);
