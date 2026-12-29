@@ -114,8 +114,7 @@ export interface IssuedProof {
 
 /** The verifier's reason words (Portunus's table). Only the word reaches Cardea's records, never a message. */
 export type IssueOutcome =
-  | { readonly ok: true; readonly value: IssuedProof }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: IssuedProof } | { readonly ok: false; readonly reason: string };
 
 export interface ProofVerifier {
   issue(input: IssueInput): Promise<IssueOutcome>;
