@@ -1,15 +1,18 @@
 // PANT-2932: a Plivo call heard through the receptionist's `stt` adapter. The line's mu-law goes as it is to
 // an adapter that takes it and as 16-bit PCM to one that takes PCM only; a listener that fails ends the call
-// with the speech failure line and is logged by kind only.
+// with the speech failure line and is logged by kind only. PANT-4160: a failure that may pass opens the listener
+// again, which hears again what no finished phrase holds yet; only when that keeps failing does the call end.
 import { type ListenRequest, type SttAdapter, SttError } from '@cardea/conversation';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   adapterListening,
   hearsPhone,
+  LISTEN_AGAIN,
   PHRASE_MAX_CHARS,
   unheard,
 } from '../../../src/adapters/channel/phone-plivo/listening.js';
 import type { Speech } from '../../../src/adapters/channel/phone-plivo/media.js';
+import { muLawEncode } from '../../../src/room-sound/pcm.js';
 
 const voice: Speech = {
   listen() {
@@ -99,9 +102,9 @@ it('fails the call once, by kind only, when the listener errs, refuses or gives 
   const caller = 'my card number is 4111 1111 1111 1111';
   const cases: [string, ReturnType<typeof recording>['stt']][] = [
     [
-      'rate_limit',
+      'auth',
       recording(['mulaw'], (req) => {
-        req.onError(new SttError('rate_limit', 'stt.recording: rate_limit'));
+        req.onError(new SttError('auth', 'stt.recording: auth'));
         req.onError(new SttError('unavailable', 'stt.recording: unavailable'));
       }).stt,
     ],
@@ -130,7 +133,9 @@ it('fails the call once, by kind only, when the listener errs, refuses or gives 
     await tick();
     expect(failed, kind).toBe(1);
     expect(received).toEqual([]);
-    expect(log.lines).toEqual([{ obj: { adapterId: stt.id, kind }, msg: 'Plivo call speech-to-text adapter failed' }]);
+    expect(log.lines).toEqual([
+      { obj: { adapterId: stt.id, kind, attempt: 0 }, msg: 'Plivo call speech-to-text adapter failed' },
+    ]);
     expect(JSON.stringify(log.lines)).not.toContain('4111');
     stream.close();
   }
@@ -141,4 +146,100 @@ it('hears a phone line only through mu-law or PCM', () => {
   expect(ids(['mulaw'])).toBe(true);
   expect(ids(['pcm16'])).toBe(true);
   expect(ids([] as unknown as SttAdapter['encodings'])).toBe(false);
+});
+
+const VOICE = muLawEncode(Int16Array.from({ length: 160 }, (_, i) => (i % 2 ? 9000 : -9000)));
+const QUIET = muLawEncode(new Int16Array(160));
+const failure = (kind: 'timeout' | 'unavailable' | 'rate_limit' | 'overflow') => new SttError(kind, `stt: ${kind}`);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it.each(['timeout', 'unavailable', 'rate_limit', 'overflow'] as const)(
+  'opens a listener again after %s, and it hears what was said meanwhile and before',
+  async (kind) => {
+    vi.useFakeTimers();
+    const ears = recording(['mulaw'], () => {});
+    const log = logged();
+    const received: [string, boolean][] = [];
+    const fail = vi.fn();
+    const stream = adapterListening(ears.stt, voice, log).listen((text, last) => received.push([text, last]), fail);
+    for (let i = 0; i < 100; i++) stream.audio(QUIET);
+    for (let i = 0; i < 40; i++) stream.audio(VOICE);
+    ears.requests[0]?.onError(failure(kind));
+    // Said while no listener is there.
+    stream.audio(VOICE);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ears.requests).toHaveLength(2);
+    expect(ears.requests[0]?.signal.aborted).toBe(true);
+    const again = ears.sent.slice(140);
+    expect(again.filter((bytes) => bytes === VOICE)).toHaveLength(41);
+    // A little of the quiet before the voice, not all of it.
+    expect(again.length).toBeLessThan(41 + 25);
+    // What the given-up listener still says is not heard twice.
+    ears.requests[0]?.onPhrase({ text: 'late', final: true });
+    ears.requests[1]?.onPhrase({ text: 'My name is Robin', final: true });
+    expect(received).toEqual([['My name is Robin', true]]);
+    expect(fail).not.toHaveBeenCalled();
+    expect(log.lines).toEqual([
+      { obj: { adapterId: 'stt.recording', kind, attempt: 1 }, msg: 'Plivo call speech-to-text adapter opened again' },
+    ]);
+    // A finished phrase is not heard again by the next one.
+    const before = ears.sent.length;
+    ears.requests[1]?.onError(failure(kind));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ears.requests).toHaveLength(3);
+    expect(ears.sent).toHaveLength(before);
+    stream.close();
+  },
+);
+
+it('ends the call only after every try failed, once, and tries afresh after words were heard', async () => {
+  vi.useFakeTimers();
+  const ears = recording(['mulaw'], () => {});
+  const fail = vi.fn();
+  const stream = adapterListening(ears.stt, voice).listen(() => {}, fail);
+  const breakLast = async () => {
+    ears.requests.at(-1)?.onError(failure('timeout'));
+    await vi.advanceTimersByTimeAsync(4000);
+  };
+  await breakLast();
+  await breakLast();
+  ears.requests.at(-1)?.onPhrase({ text: 'Hello', final: true });
+  for (let i = 0; i < LISTEN_AGAIN; i++) await breakLast();
+  expect(fail).not.toHaveBeenCalled();
+  await breakLast();
+  expect(fail).toHaveBeenCalledTimes(1);
+  const { length } = ears.requests;
+  await breakLast();
+  expect(ears.requests).toHaveLength(length);
+  expect(fail).toHaveBeenCalledTimes(1);
+});
+
+it('gives up a listener that breaks again and again, however much it heard in between', async () => {
+  vi.useFakeTimers();
+  const ears = recording(['mulaw'], () => {});
+  const fail = vi.fn();
+  adapterListening(ears.stt, voice).listen(() => {}, fail);
+  for (let i = 0; i < 40 && fail.mock.calls.length === 0; i++) {
+    ears.requests.at(-1)?.onPhrase({ text: 'Hello', final: true });
+    ears.requests.at(-1)?.onError(failure('unavailable'));
+    await vi.advanceTimersByTimeAsync(4000);
+  }
+  expect(fail).toHaveBeenCalledTimes(1);
+  expect(ears.requests).toHaveLength(21);
+});
+
+it('does not listen again once the call is over', async () => {
+  vi.useFakeTimers();
+  const ears = recording(['mulaw'], () => {});
+  const stream = adapterListening(ears.stt, voice).listen(
+    () => {},
+    () => {},
+  );
+  ears.requests[0]?.onError(failure('timeout'));
+  stream.close();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(ears.requests).toHaveLength(1);
 });

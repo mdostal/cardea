@@ -46,6 +46,8 @@ export function missedWords(missed: CallSummary['missed']): string {
       return 'Missed: hung up before a word';
     case 'busy':
       return 'Missed: line busy';
+    case 'our_failure':
+      return 'Missed: something of ours broke';
     case 'unseen':
       return 'Missed: Cardea could not be reached';
     default:
