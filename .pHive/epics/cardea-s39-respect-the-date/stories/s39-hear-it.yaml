@@ -1,0 +1,21 @@
+id: s39-hear-it
+epic: cardea-s39-respect-the-date
+title: "One warm answer, then nothing"
+status: pending
+ticket: PANT-4220
+complexity: high
+methodology: bdd
+depends_on: ["s39-reminders"]
+description: "On lines with Cardea's own speech and in messages: the wish to wait is heard, the day found by code, stored, and only then said."
+acceptance_criteria:
+- "Given somebody on vacation who says when they are back, then one warm answer with the day, no question and no offer."
+- "Given a vague date from the table, then the day is the one in the table and the operator sees both."
+- "Given \"later\" without a date, then no reminder is promised and nothing is asked."
+- "Given somebody who gives a date and keeps talking, then they are answered and the date does not come up again."
+- "Given storing fails, then no reminder is mentioned."
+- "Given \"next week is fine\" as the answer to an offered time, then it is booked and no wait is made."
+- "Given a sales receptionist with the switch off, then it asks for a time as today."
+- "Given an address that is only claimed, then nothing outside this conversation is held."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

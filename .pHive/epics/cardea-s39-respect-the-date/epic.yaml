@@ -1,0 +1,36 @@
+name: cardea-s39-respect-the-date
+title: "Respect the date somebody gives"
+status: planned
+ticket: PANT-4100
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D38", "D41", "D55", "D58", "D61", "D86", "D87", "D88", "D157"]
+proposed_decisions:
+- "D167: a wait or a stop holds for the whole install, and a stop outlives erasure as a bare id"
+done_when: "Somebody who asks for later gets one warm answer and then nothing from Cardea until that day, and the operator holds a reminder that really exists."
+stories:
+- id: s39-the-check
+  ticket: PANT-4218
+  title: "Nothing goes to a person who asked to wait"
+  complexity: high
+  depends_on: []
+- id: s39-reminders
+  ticket: PANT-4219
+  title: "Reminders the operator sees"
+  complexity: medium
+  depends_on: ["s39-the-check"]
+- id: s39-hear-it
+  ticket: PANT-4220
+  title: "One warm answer, then nothing"
+  complexity: high
+  depends_on: ["s39-reminders"]
+- id: s39-live-and-meetings
+  ticket: PANT-4221
+  title: "Live voices, hosted agents and meetings"
+  complexity: medium
+  depends_on: ["s39-hear-it"]

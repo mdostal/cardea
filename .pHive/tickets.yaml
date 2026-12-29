@@ -538,3 +538,6 @@ tickets:
   PANT-4141:
     kind: decision
     why: "The epic of s38 (ringing a team): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4100:
+    kind: decision
+    why: "The epic of s39 (respect the date somebody gives): so far a plan only; each behaviour has a story and a ticket of its own."
