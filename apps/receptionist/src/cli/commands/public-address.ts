@@ -3,6 +3,7 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   publicAddressCheckOperation,
+  publicAddressFixedOperation,
   publicAddressSetOperation,
   publicAddressShowOperation,
 } from '../../operations/ops/public-address.js';
@@ -16,5 +17,6 @@ export function registerCommands(program: Command): void {
     name: 'set',
     arguments: [{ name: 'address', field: 'address', description: 'a name you own, like calls.example.org' }],
   });
+  registerOperationCommand(address, publicAddressFixedOperation, { name: 'fixed' });
   registerOperationCommand(address, publicAddressCheckOperation, { name: 'check' });
 }

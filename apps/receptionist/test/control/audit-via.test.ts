@@ -2090,6 +2090,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'where.answer': { input: {}, output: { changed: true, lines: [] } },
   'public_address.set': { input: { address: 'calls.example.org' }, output: PUBLIC_ADDRESS },
+  'public_address.fixed': { input: {}, output: PUBLIC_ADDRESS },
   'public_address.check': { input: {}, output: PUBLIC_ADDRESS },
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {

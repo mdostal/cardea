@@ -1,13 +1,25 @@
 // `storage.restic`: encrypted off-site backups with restic (PANT-2887). Each copy cycle stages its
 // files on this machine, then `commit()` sends them to the restic repository as one snapshot and
-// applies the retention below. The repository is an S3-compatible bucket (Backblaze B2 first) or an
-// SFTP server (a Storage Box); an absolute local path is accepted for restore drills.
+// applies the retention below. The repository is an S3-compatible bucket (Backblaze B2 first), a Google
+// Cloud Storage bucket, an SFTP server (a Storage Box) or a place rclone knows, such as Google Drive
+// (PANT-4119); an absolute local path is accepted for restore drills.
 //
 // restic encrypts every snapshot with the repository password before it leaves this machine. The
 // password and the bucket keys are install-level secrets; they reach restic through its environment,
-// never its arguments, and the child gets a minimal environment, nothing else of this process.
+// never its arguments, and the child gets a minimal environment, nothing else of this process. Google's
+// client reads its key from a file only: a private one, there for as long as one restic command runs.
+// rclone keeps the sign-in of its places itself (`rclone config`).
 import { spawn } from 'node:child_process';
-import { accessSync, constants as fsConstants, mkdirSync, rmSync } from 'node:fs';
+import {
+  accessSync,
+  constants as fsConstants,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
@@ -26,13 +38,14 @@ export const RESTIC_SECRETS = Object.freeze({
   password: 'PASSWORD',
   accessKeyId: 'ACCESS_KEY_ID',
   secretAccessKey: 'SECRET_ACCESS_KEY',
+  serviceAccountKey: 'SERVICE_ACCOUNT_KEY',
 });
 
 /** restic's exit code for a repository that does not exist (restic 0.17 and newer). */
 const NO_REPOSITORY_EXIT = 10;
 const HOST = 'cardea';
 
-export type ResticRepositoryKind = 's3' | 'sftp' | 'local';
+export type ResticRepositoryKind = 's3' | 'gs' | 'sftp' | 'rclone' | 'local';
 
 /**
  * The kind of a restic repository location, or a reason it is refused. A location never carries a
@@ -71,6 +84,17 @@ export function checkResticRepository(
       return { ok: false, reason: 'repository must name an endpoint without credentials.' };
     return { ok: true, kind: 's3' };
   }
+  if (value.startsWith('gs:')) {
+    return /^gs:[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]:\/\S*$/.test(value)
+      ? { ok: true, kind: 'gs' }
+      : { ok: false, reason: 'repository must look like gs:<bucket>:/<path>, such as gs:example-backups:/cardea.' };
+  }
+  if (value.startsWith('rclone:')) {
+    // Only a place `rclone config` knows by name: rclone's own form for one described on the spot could carry a password.
+    return /^rclone:[A-Za-z0-9_][A-Za-z0-9_.+@ -]*:[^:]*$/.test(value)
+      ? { ok: true, kind: 'rclone' }
+      : { ok: false, reason: 'repository must look like rclone:<name>:<path>, with a name from rclone config.' };
+  }
   if (value.startsWith('sftp:')) {
     const rest = value.slice(5);
     // sftp:user@host:/path or sftp://user@host[:port]//path. A user is allowed; a password is not.
@@ -86,8 +110,44 @@ export function checkResticRepository(
     return { ok: true, kind: 'sftp' };
   }
   if (isAbsolute(value)) return { ok: true, kind: 'local' };
-  return { ok: false, reason: 'repository must start with s3: or sftp: (or be an absolute local path for a drill).' };
+  return {
+    ok: false,
+    reason: 'repository must start with s3:, gs:, sftp: or rclone: (or be an absolute local path for a drill).',
+  };
 }
+
+/** One line of at most this many bytes holds any service account key Google makes. */
+const KEY_FILE_MAX = 16_384;
+
+/**
+ * The key of a Google service account from what a person typed: the path of the file Google gave them, or its
+ * content. Answers it on one line, or why it is not one; the reason never repeats what was typed.
+ */
+export function readServiceAccountKey(typed: string): { ok: true; key: string } | { ok: false; reason: string } {
+  const text = typed.trim();
+  let content = text;
+  if (!text.startsWith('{')) {
+    const path = text.replace(/^~(?=\/)/, homedir());
+    try {
+      if (!isAbsolute(path) || statSync(path).size > KEY_FILE_MAX) throw new Error();
+      content = readFileSync(path, 'utf8');
+    } catch {
+      return { ok: false, reason: 'The key file could not be read. Give its full path, from the first slash on.' };
+    }
+  }
+  try {
+    const key = serviceAccountKey.parse(JSON.parse(content));
+    return { ok: true, key: JSON.stringify(key) };
+  } catch {
+    return { ok: false, reason: 'That is not the JSON key of a Google service account.' };
+  }
+}
+
+const serviceAccountKey = z.looseObject({
+  type: z.literal('service_account'),
+  client_email: z.string().min(1),
+  private_key: z.string().includes('PRIVATE KEY'),
+});
 
 export const storageResticSettingsSchema = z
   .object({
@@ -114,23 +174,31 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /** The restic binary: `CARDEA_RESTIC_BIN` when it is an absolute path, else `restic` on PATH, else undefined. */
 export function findResticBinary(env: Env): string | undefined {
-  const executable = (path: string): boolean => {
-    try {
-      accessSync(path, fsConstants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  };
   const pinned = env[RESTIC_BIN_ENV];
   if (pinned !== undefined && pinned !== '') return isAbsolute(pinned) && executable(pinned) ? pinned : undefined;
-  for (const dir of (env.PATH ?? '').split(delimiter)) {
-    if (dir === '' || !isAbsolute(dir)) continue;
-    const candidate = join(dir, 'restic');
-    if (executable(candidate)) return candidate;
-  }
-  return undefined;
+  return findProgram('restic', env.PATH);
 }
+
+const executable = (path: string): boolean => {
+  try {
+    accessSync(path, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** `name` on `path`, absolute folders only. */
+export function findProgram(name: string, path: string | undefined): string | undefined {
+  return (path ?? '')
+    .split(delimiter)
+    .filter(isAbsolute)
+    .map((dir) => join(dir, name))
+    .find(executable);
+}
+
+export const RCLONE_MISSING = 'The backups go through rclone, but rclone is not installed on this machine.';
+export const RCLONE_FIX = 'Install rclone (https://rclone.org) and connect the place once with rclone config.';
 
 /** The runner that spawns the real binary. Output is collected; nothing is written to this process's streams. */
 export function spawnResticRunner(binary: string): ResticRunner {
@@ -156,6 +224,8 @@ export interface ResticCredentials {
   password: string;
   accessKeyId?: string;
   secretAccessKey?: string;
+  /** The JSON key of a Google service account, for a gs: repository. */
+  serviceAccountKey?: string;
 }
 
 /** A restic storage adapter: an fs store for staging plus `commit` and `snapshots`. */
@@ -207,6 +277,8 @@ export function createResticStorage(opts: {
   const tag = `cardea-install-${opts.instanceId}`;
   const { credentials } = opts;
 
+  const keyFile = join(opts.dir, 'gcs-key.json');
+
   const childEnv = (): Record<string, string> => {
     const env: Record<string, string> = {
       RESTIC_REPOSITORY: opts.repository,
@@ -224,17 +296,35 @@ export function createResticStorage(opts: {
       env.AWS_ACCESS_KEY_ID = credentials.accessKeyId;
       env.AWS_SECRET_ACCESS_KEY = credentials.secretAccessKey;
     }
+    if (check.kind === 'gs') env.GOOGLE_APPLICATION_CREDENTIALS = keyFile;
+    const rcloneConfig = opts.env?.RCLONE_CONFIG;
+    if (check.kind === 'rclone' && rcloneConfig) env.RCLONE_CONFIG = rcloneConfig;
     return env;
   };
 
+  const run = async (args: readonly string[]): Promise<ResticRunResult> => {
+    if (check.kind !== 'gs') return opts.run(args, childEnv());
+    if (credentials.serviceAccountKey === undefined) {
+      throw new Error('storage.restic: a gs: repository needs SERVICE_ACCOUNT_KEY.');
+    }
+    // One left by a run that was killed is replaced, never written into.
+    rmSync(keyFile, { force: true });
+    writeFileSync(keyFile, credentials.serviceAccountKey, { mode: 0o600, flag: 'wx' });
+    try {
+      return await opts.run(args, childEnv());
+    } finally {
+      rmSync(keyFile, { force: true });
+    }
+  };
+
   const restic = async (what: string, args: readonly string[]): Promise<ResticRunResult> => {
-    const result = await opts.run(args, childEnv());
+    const result = await run(args);
     if (result.code !== 0) throw failure(what, result, credentials);
     return result;
   };
 
   const ensureRepository = async (): Promise<void> => {
-    const probe = await opts.run(['cat', 'config', '--quiet'], childEnv());
+    const probe = await run(['cat', 'config', '--quiet']);
     if (probe.code === 0) return;
     if (!missingRepository(probe)) throw failure('open', probe, credentials);
     await restic('init', ['init', '--quiet']);
@@ -291,7 +381,7 @@ export function createResticStorage(opts: {
       return { snapshot };
     },
     async snapshots() {
-      const probe = await opts.run(['snapshots', '--json', '--host', HOST, '--tag', tag], childEnv());
+      const probe = await run(['snapshots', '--json', '--host', HOST, '--tag', tag]);
       if (probe.code !== 0) {
         if (missingRepository(probe)) return [];
         throw failure('snapshots', probe, credentials);
@@ -310,7 +400,7 @@ export const storageRestic: AdapterDescriptor<typeof STORAGE_CAPABILITY> = {
   capability: STORAGE_CAPABILITY,
   title: 'Encrypted off-site backups (restic)',
   summary:
-    'Sends an encrypted nightly backup to an S3-compatible bucket (such as Backblaze B2) or an SFTP server with restic. Keeps 7 daily, 4 weekly and 6 monthly snapshots.',
+    'Sends an encrypted nightly backup with restic to a Google Cloud Storage or S3-compatible bucket (such as Backblaze B2), an SFTP server, or Google Drive through rclone. Keeps 7 daily, 4 weekly and 6 monthly snapshots.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: storageResticSettingsSchema,
@@ -330,12 +420,17 @@ export const storageRestic: AdapterDescriptor<typeof STORAGE_CAPABILITY> = {
       purpose: 'The bucket secret key, for an s3: repository (a Backblaze B2 application key).',
       required: false,
     },
+    {
+      name: RESTIC_SECRETS.serviceAccountKey,
+      purpose: 'The JSON key of a Google service account that may write to the bucket, for a gs: repository.',
+      required: false,
+    },
   ],
   wizardSteps: [
     {
       id: 'restic-storage',
       title: 'Encrypted off-site backups',
-      help: 'Give the restic repository: s3:https://<endpoint>/<bucket>/<path> for an S3-compatible bucket, or sftp:<user>@<host>:<path> for an SFTP server. The password and bucket keys are typed at the terminal next.',
+      help: 'Give the restic repository: gs:<bucket>:/<path> for Google Cloud Storage, s3:https://<endpoint>/<bucket>/<path> for another bucket, rclone:<name>:<path> for Google Drive (set up with rclone config first), or sftp:<user>@<host>:<path> for a server. The password and keys are typed at the terminal next.',
       fields: [{ name: 'repository', label: 'Repository', kind: 'text', required: true }],
       check(answers) {
         const value = answers.repository;
@@ -372,6 +467,7 @@ export const storageRestic: AdapterDescriptor<typeof STORAGE_CAPABILITY> = {
     if (password === undefined) throw new Error('storage.restic: the repository password is not set.');
     const accessKeyId = await scope.secrets.get(RESTIC_SECRETS.accessKeyId);
     const secretAccessKey = await scope.secrets.get(RESTIC_SECRETS.secretAccessKey);
+    const serviceAccountKey = await scope.secrets.get(RESTIC_SECRETS.serviceAccountKey);
     const env: Env = process.env;
     const binary = findResticBinary(env);
     if (binary === undefined) {
@@ -385,6 +481,7 @@ export const storageRestic: AdapterDescriptor<typeof STORAGE_CAPABILITY> = {
         password: password.reveal(),
         ...(accessKeyId === undefined ? {} : { accessKeyId: accessKeyId.reveal() }),
         ...(secretAccessKey === undefined ? {} : { secretAccessKey: secretAccessKey.reveal() }),
+        ...(serviceAccountKey === undefined ? {} : { serviceAccountKey: serviceAccountKey.reveal() }),
       },
       run: spawnResticRunner(binary),
       env,

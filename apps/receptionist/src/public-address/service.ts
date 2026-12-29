@@ -7,26 +7,43 @@
 //          certificate (public-address/tls-gate.ts); calls keep arriving where they did.
 //   check  looks up the record, asks the address over https for the fixed body of the public listener and, when it
 //          answers, makes it the install's public address and points the phone numbers at it.
+//
+// Without a domain: `fixed` publishes the public listener at a free ts.net name that never changes (PANT-4118,
+// tunnel/tailscale-funnel.ts). A person approves it once; Tailscale may then want to be opened at a link, and each
+// `check` goes on from there until the name answers.
 import { Resolver } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditSurface } from '../log/audit.js';
+import { OperatorAddressError } from '../operator-address/port.js';
 import { checkReachable, type Fetcher } from '../tunnel/check.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
+import { type LocalAddress, TunnelError, type TunnelProvider } from '../tunnel/port.js';
 import type { ServerFacts } from './server.js';
 
 export const WANTED_KEY = 'public_address.wanted';
+/** `1` once a person approved the fixed free address and until it is in use. */
+export const FIXED_KEY = 'public_address.fixed';
+const FIXED_PROVIDER = 'tailscale';
 const PROVIDER_KEY = 'tunnel.provider';
 const URL_KEY = 'public_base_url';
 /** A first visit waits for the certificate to be made. */
 const FIRST_ANSWER_MS = 30_000;
 const DNS_MS = 4_000;
 
+/** What a person reads when a quick tunnel runs and its name is not in DNS (seen on 29 December 2026). */
+export const LINK_NAME_UNKNOWN =
+  'The free link does not work: its name is not known on the internet, so no call can arrive. That is at Cloudflare; Cardea keeps trying a new link. Better: use the fixed free address. It needs no domain and stays the same.';
+
 export type PublicAddressState =
   /** Nothing chosen yet. */
   | 'none'
   /** A Cloudflare quick tunnel, whose address changes at each start. */
   | 'quick_tunnel'
+  /** The fixed free address waits for a person to open `link`. */
+  | 'open_link'
+  /** The fixed free address could not be set up; the lines say why. */
+  | 'not_ready'
   /** The name has no DNS record yet. */
   | 'dns_missing'
   /** The name points at another machine. */
@@ -55,6 +72,8 @@ export interface PublicAddressView {
   found: string[];
   /** True on a server whose web server makes the certificate by itself. */
   certificates: boolean;
+  /** Tailscale's own page to open, with `open_link`. */
+  link?: string;
   lines: string[];
 }
 
@@ -69,6 +88,9 @@ export interface PublicAddressDeps {
   /** Points the phone numbers at the address, all or only those not connected; how many took it. */
   repoint(home: HomePath, which: 'all' | 'unconnected'): Promise<{ connected: number; refused: number }>;
   resolve?(host: string): Promise<string[]>;
+  /** The fixed free address, and the public listener it leads to; absent where neither can be used. */
+  fixed?(home: HomePath): Promise<TunnelProvider>;
+  listener?(home: HomePath): LocalAddress | undefined;
   fetcher?: Fetcher;
   timeoutMs?: number;
 }
@@ -80,6 +102,8 @@ export class PublicAddressError extends Error {
 /** The addresses `host` has in DNS, asked of the name servers and never of this machine's hosts file. */
 export async function dnsAddresses(host: string): Promise<string[]> {
   const resolver = new Resolver({ timeout: DNS_MS, tries: 1 });
+  // Tailscale on this machine answers its own names itself; callers ask the internet.
+  if (host.endsWith('.ts.net')) resolver.setServers(['1.1.1.1', '8.8.8.8']);
   const [four, six] = await Promise.allSettled([resolver.resolve4(host), resolver.resolve6(host)]);
   return [...(four.status === 'fulfilled' ? four.value : []), ...(six.status === 'fulfilled' ? six.value : [])];
 }
@@ -129,20 +153,33 @@ export function createPublicAddress(deps: PublicAddressDeps) {
     const wanted = stored[WANTED_KEY] || null;
     const url = stored[URL_KEY] || null;
     const base = { url, wanted, certificates: server !== undefined };
+    const fixed = stored[FIXED_KEY] === '1';
+    if (fixed && wanted === null) {
+      const lines = ['The fixed free address is approved and not ready yet. Check again to go on.'];
+      return { ...base, state: 'not_ready', records: [], found: [], lines };
+    }
     const target = wanted ?? (provider === 'cloudflared' ? null : url);
     if (target === null) {
+      const dead =
+        provider === 'cloudflared' && url !== null && deps.listener?.(home) !== undefined
+          ? await checkReachable(url, deps.fetcher, timeoutMs).then(
+              (one) => one.outcome === 'unreachable' && one.unknownName,
+            )
+          : false;
       return provider === 'cloudflared'
         ? {
             ...base,
             state: 'quick_tunnel',
             records: [],
             found: [],
-            lines: ['Calls arrive over a free link that changes each time Cardea starts.'],
+            lines: dead ? [LINK_NAME_UNKNOWN] : ['Calls arrive over a free link that changes each time Cardea starts.'],
           }
         : { ...base, state: 'none', records: [], found: [], lines: ['No public address yet, so no call can arrive.'] };
     }
     const host = new URL(target).hostname;
-    const records: DnsRecord[] = (server?.publicIps ?? []).map((value) => ({
+    // The name of a fixed free address is Tailscale's: no record to make, and it points at Tailscale's own servers.
+    const theirs = fixed || (wanted === null && provider === FIXED_PROVIDER);
+    const records: DnsRecord[] = (theirs ? [] : (server?.publicIps ?? [])).map((value) => ({
       type: isIP(value) === 6 ? 'AAAA' : 'A',
       name: host,
       value,
@@ -153,7 +190,11 @@ export function createPublicAddress(deps: PublicAddressDeps) {
       return {
         ...view,
         state: 'dns_missing',
-        lines: [`${host} has no DNS record yet. A new one can take a few minutes.`],
+        lines: [
+          theirs
+            ? `${host} is published, and its name is not known on the internet yet. The first time takes up to ten minutes.`
+            : `${host} has no DNS record yet. A new one can take a few minutes.`,
+        ],
       };
     }
     const strangers = records.length === 0 ? [] : found.filter((ip) => !records.some((one) => same(one.value, ip)));
@@ -175,15 +216,53 @@ export function createPublicAddress(deps: PublicAddressDeps) {
           state: 'no_answer',
           lines: [
             `${target} does not answer over https yet (${answer.reason}).`,
-            server === undefined
-              ? 'Check that it forwards to this machine and has a certificate.'
-              : 'The certificate takes up to a minute. If it stays like this, check that ports 80 and 443 are open in your provider’s own firewall.',
+            theirs
+              ? 'The first time takes a few minutes, while Tailscale makes the certificate.'
+              : server === undefined
+                ? 'Check that it forwards to this machine and has a certificate.'
+                : 'The certificate takes up to a minute. If it stays like this, check that ports 80 and 443 are open in your provider’s own firewall.',
           ],
         };
   }
 
+  /** Publishes the fixed free address and names it wanted; what is still missing, when something is. */
+  async function publish(home: HomePath, via: AuditSurface): Promise<PublicAddressView | undefined> {
+    const stored = await deps.store.read(home);
+    if (stored[FIXED_KEY] !== '1') return undefined;
+    const waiting = (state: PublicAddressState, line: string, link?: string): PublicAddressView => ({
+      url: stored[URL_KEY] || null,
+      wanted: stored[WANTED_KEY] || null,
+      state,
+      records: [],
+      found: [],
+      certificates: deps.server() !== undefined,
+      ...(link === undefined ? {} : { link }),
+      lines: [line],
+    });
+    const listener = deps.listener?.(home);
+    if (deps.fixed === undefined || listener === undefined) {
+      return waiting(
+        'not_ready',
+        'Cardea is not running, so there is nothing to publish yet. Start it, then check again.',
+      );
+    }
+    try {
+      const { publicUrl } = await (await deps.fixed(home)).start(listener);
+      if (stored[WANTED_KEY] !== publicUrl) await deps.store.write(home, [[WANTED_KEY, publicUrl]], via);
+      return undefined;
+    } catch (error) {
+      if (error instanceof TunnelError) {
+        return waiting(error.link === undefined ? 'not_ready' : 'open_link', error.message, error.link);
+      }
+      if (error instanceof OperatorAddressError) return waiting('not_ready', error.page ?? error.message);
+      throw error;
+    }
+  }
+
   /** Takes the wanted address into use when it answers. */
   async function check(home: HomePath, via: AuditSurface): Promise<PublicAddressView> {
+    const missing = await publish(home, via);
+    if (missing !== undefined) return missing;
     const view = await look(home, deps.timeoutMs ?? FIRST_ANSWER_MS);
     if (view.state !== 'answers') return view;
     // A number waits when its key was pasted after the start; looking again connects it.
@@ -193,8 +272,9 @@ export function createPublicAddress(deps: PublicAddressDeps) {
       home,
       [
         [URL_KEY, view.wanted],
-        [PROVIDER_KEY, 'own_url'],
+        [PROVIDER_KEY, (await deps.store.read(home))[FIXED_KEY] === '1' ? FIXED_PROVIDER : 'own_url'],
         [WANTED_KEY, ''],
+        [FIXED_KEY, ''],
       ],
       via,
     );
@@ -205,10 +285,27 @@ export function createPublicAddress(deps: PublicAddressDeps) {
   return {
     show: (home: HomePath) => look(home, 5_000),
     check,
+    /** A free https address that stays the same, with no domain: approved here, in use once it answers. */
+    async fixed(home: HomePath, via: AuditSurface): Promise<PublicAddressView> {
+      const stored = await deps.store.read(home);
+      const inUse = stored[PROVIDER_KEY] === FIXED_PROVIDER && stored[URL_KEY] && !stored[WANTED_KEY];
+      if (!inUse) {
+        await deps.store.write(
+          home,
+          [
+            [FIXED_KEY, '1'],
+            [WANTED_KEY, ''],
+          ],
+          via,
+        );
+      }
+      return check(home, via);
+    },
     async set(home: HomePath, typed: string, via: AuditSurface): Promise<PublicAddressView> {
       const origin = originOf(typed);
       if (deps.server() !== undefined) plainName(origin);
       const stored = await deps.store.read(home);
+      if (stored[FIXED_KEY]) await deps.store.write(home, [[FIXED_KEY, '']], via);
       if (stored[URL_KEY] !== origin || stored[PROVIDER_KEY] !== 'own_url') {
         await deps.store.write(home, [[WANTED_KEY, origin]], via);
       } else if (stored[WANTED_KEY]) {

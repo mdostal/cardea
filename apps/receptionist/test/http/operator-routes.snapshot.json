@@ -271,6 +271,7 @@
   { "method": "POST", "url": "/api/v1/operations/policy.import" },
   { "method": "POST", "url": "/api/v1/operations/policy.show" },
   { "method": "POST", "url": "/api/v1/operations/public_address.check" },
+  { "method": "POST", "url": "/api/v1/operations/public_address.fixed" },
   { "method": "POST", "url": "/api/v1/operations/public_address.set" },
   { "method": "POST", "url": "/api/v1/operations/public_address.show" },
   { "method": "POST", "url": "/api/v1/operations/quarantine.add" },

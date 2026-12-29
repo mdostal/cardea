@@ -1,0 +1,28 @@
+id: s33-ports-in-use
+epic: cardea-s33-installed-app
+title: "A second home's service skips ports another program holds"
+status: done
+ticket: PANT-4116
+complexity: low
+methodology: bdd
+depends_on: []
+description: |
+  `cardea where service install` picked the ports of a second home from the other Cardea service files only. A port
+  held by another program was given out, and the service then failed at each start. It now tries each port on this
+  computer, as adding an organisation already did.
+acceptance_criteria:
+- "Given another program listens on a port of the next slot, when a second home's service is installed, then the slot is passed over and the next free one is written."
+- "Given a home whose service file already names its ports, when the service is installed again, then the ports stay, also while its own service holds them."
+- "Given ports named in the environment, then they are used as they are."
+test_plan:
+- "apps/receptionist/test/settings/where-two-homes.test.ts: two held ports; the same service installed again."
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/where/services.ts
+    purpose: "openPorts: ownPorts with the computer asked"
+files_to_modify:
+- file: apps/receptionist/src/where/services.ts
+  change: "Ask whether each port is free for every home, not only a new organisation's"
+proof:
+- "apps/receptionist/test/settings/where-two-homes.test.ts"

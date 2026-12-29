@@ -1,0 +1,35 @@
+id: s33-backups-google
+epic: cardea-s33-installed-app
+title: "Backups to a Google Cloud Storage bucket, or to Google Drive"
+status: done
+ticket: PANT-4119
+complexity: low
+methodology: bdd
+depends_on: []
+description: |
+  storage.restic already sends an encrypted backup every night to an S3-compatible bucket or an SFTP server. restic
+  also speaks to Google Cloud Storage itself, and to Google Drive through rclone. Both become places to choose.
+
+  Grilled: Google's client reads its key from a file only, so the key lives in a private file for as long as one
+  restic command and in the install's secrets otherwise; an rclone place described on the spot could carry a password
+  in a setting, so only a name from rclone config is taken; the keys of a backup are still typed at a terminal (D110).
+acceptance_criteria:
+- "Given gs:<bucket>:/<path>, when it is connected, then the JSON key of a service account is asked for, as a file path or its content, checked to be one, and stored with the install's secrets."
+- "Given a gs: repository, when restic runs, then its key is in a file only this user reads and the file is gone afterwards, also when restic fails."
+- "Given rclone:<name>:<path>, when it is connected, then no key is asked for, and a machine without rclone is told what to install."
+- "Given a place rclone would take described on the spot, then it is refused."
+- "Given a wrong key, then nothing is stored and the message never repeats what was typed."
+test_plan:
+- "apps/receptionist/test/adapters/storage-restic.test.ts, also with a real restic and rclone when they are named."
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/adapters/storage/restic.ts
+    purpose: "The places and their keys"
+files_to_modify:
+- file: apps/receptionist/src/core/storage-services.ts
+  change: "Ask for and check the key of the place"
+- file: docs/restore-drill.md
+  change: "How to set up each place"
+proof:
+- "apps/receptionist/test/adapters/storage-restic.test.ts"
