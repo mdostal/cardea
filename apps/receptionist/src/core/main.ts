@@ -150,6 +150,8 @@ import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { openRoomSound } from '../room-sound/clips.js';
+import { ROOM_SOUND_LEVEL } from '../room-sound/kinds.js';
 import { writeWav } from '../room-sound/pcm.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
@@ -276,6 +278,9 @@ import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sam
 import { createYourCalendars } from './your-calendars.js';
 
 type Env = Record<string, string | undefined>;
+
+/** What a caller on hold hears without a room sound: Cardea's own soft music, as loud as a room sound may be. */
+const HOLD_SOUND = { choice: 'music', kinds: ['music'], level_dbfs: ROOM_SOUND_LEVEL.max } as const;
 
 export interface StartServiceOptions {
   /** The instance home; it must already hold an instance (`cardea init`). */
@@ -1902,6 +1907,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           onCall(engine, store, event),
         ),
       roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
+      holdSound: async () => openRoomSound(origin.home, HOLD_SOUND, 8000)?.mixer,
+      // The account the line's number belongs to: people are rung from the same number (PANT-4151).
+      async numbers() {
+        const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
+        return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
+      },
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
