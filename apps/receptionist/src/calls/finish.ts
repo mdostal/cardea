@@ -14,6 +14,8 @@
 //   message-only receptionist takes every caller's message, fit or not, so the
 //   message says nothing about fit: PANT-2675);
 // - engine `end` is `ended`, why the guard reason when there is one;
+// - a call that ended because something of ours broke is `ended` why `our_failure`, whatever the engine had
+//   decided (PANT-4160);
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`;
 // - a conversation in which nobody said a word (a meeting with only the bridge's prompts in it) is
 //   `ended`, why the limit that ended it, and leaves no message;
@@ -120,6 +122,8 @@ export function mapCallOutcome(
   messageOnly = false,
 ): { outcome: CallOutcome; message?: MessageFields } {
   if (how.by === 'operator_ended') return { outcome: { kind: 'ended', why: 'operator_ended' } };
+  // What the engine decided is not why the call ended; the caller got nobody, and is one to ring back.
+  if (how.by === 'our_failure') return { outcome: { kind: 'ended', why: 'our_failure' } };
   if (how.by === 'engine' && how.nobodySpoke === true) {
     return { outcome: { kind: 'ended', why: engine?.verdict?.reason ?? 'completed' } };
   }
@@ -181,7 +185,8 @@ export async function finishCall(
     );
 
   let outcome = mapped.outcome;
-  const endedWhy = how.by !== 'operator_ended' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;
+  const endedWhy =
+    how.by !== 'operator_ended' && how.by !== 'our_failure' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;
   if (endedWhy !== undefined && conversation.outcome()?.action?.type === 'end')
     outcome = { kind: 'ended', why: endedWhy };
   let message: MessageRecord | undefined;

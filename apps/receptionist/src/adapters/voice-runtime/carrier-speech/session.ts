@@ -37,7 +37,8 @@ import { speechMs } from './speech-time.js';
 /** The socket the channel hands the runtime: one carrier connection, text frames only. */
 export interface RelaySocket {
   onMessage(cb: (text: string) => void): void;
-  onClose(cb: () => void): void;
+  /** `broke`: we closed it because listening or speaking failed, not the other party (PANT-4160). */
+  onClose(cb: (broke?: boolean) => void): void;
   send(text: string): void;
   close(code: number): void;
   isOpen(): boolean;
@@ -364,8 +365,10 @@ export function createRelaySession(
     else log.warn({ reason: decoded.reason }, 'relay message rejected');
   });
 
-  socket.onClose(() => {
-    finish({ by: 'caller', reasonCode: 'caller_hung_up' });
+  socket.onClose((broke) => {
+    finish(
+      broke === true ? { by: 'error', reasonCode: 'speech_failed' } : { by: 'caller', reasonCode: 'caller_hung_up' },
+    );
   });
 
   conversation.signal.addEventListener(

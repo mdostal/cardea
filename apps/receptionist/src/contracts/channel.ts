@@ -106,6 +106,8 @@ export type EndHow =
   | { by: 'engine'; nobodySpoke?: true }
   | { by: 'caller_hung_up' }
   | { by: 'forward_result'; result: ForwardResult; messageAfter?: MessageAfterForward }
+  /** Something of ours broke (listening, speaking, the model), and the call ended for it, not for the caller (PANT-4160). */
+  | { by: 'our_failure' }
   /** The operator ended the call (ui-takeover-ops). */
   | { by: 'operator_ended' };
 

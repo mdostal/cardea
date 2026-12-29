@@ -479,6 +479,7 @@ export const EVENT_SCHEMAS = {
         .enum([
           ...GUARD_REASONS,
           'caller_hung_up',
+          'our_failure',
           'pitch_kept',
           'missed',
           'completed',
@@ -493,7 +494,7 @@ export const EVENT_SCHEMAS = {
       targetId: eventId().optional(),
       reached: z.enum(['yes', 'no', 'unknown']).optional(),
       messageId: eventId().optional(),
-      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result', 'operator_ended']),
+      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result', 'our_failure', 'operator_ended']),
       durationMs: z.number().nonnegative(),
       turns: count(),
       callId: eventId().optional(),
