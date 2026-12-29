@@ -46,6 +46,12 @@ const filters = [
   },
   { flags: '--from-hour <hour>', field: 'from_hour', description: 'ended from this hour of the day (0-23)' },
   { flags: '--to-hour <hour>', field: 'to_hour', description: 'ended before this hour of the day (1-24)' },
+  {
+    flags: '--wanted <mark>',
+    field: 'wanted',
+    description: 'only those you marked yes, no or spam on "Did you want this call?", or unmarked',
+  },
+  { flags: '--wanted-by <who>', field: 'wanted_by', description: 'only marks set by a person or by an ai_client' },
   { flags: '--search <words>', field: 'search', description: 'words of a name, a number or what it was about' },
   { flags: '--limit <n>', field: 'limit', description: 'at most this many (1-200, default 50)' },
   { flags: '--cursor <cursor>', field: 'cursor', description: 'the next of the page before' },

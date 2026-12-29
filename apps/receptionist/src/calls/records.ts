@@ -230,6 +230,13 @@ export interface CallRecordsAccess {
   getReview(callId: string): Promise<StoredCallReview | undefined>;
   /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
   listReviews(opts: { rating?: CallReviewRating; tag?: CallReviewTag; limit: number }): Promise<StoredCallReview[]>;
+  /** The operator's mark of whether a call was wanted (PANT-4179); undefined when it has none. */
+  getWanted?(callId: string): Promise<import('./wanted.js').StoredWanted | undefined>;
+  /** Sets, changes or (with `mark: null`) takes back that mark; undefined when there is no such call. */
+  setWanted?(
+    callId: string,
+    change: { mark: import('./wanted.js').WantedMark | null; by: import('./wanted.js').WantedBy; at: string },
+  ): Promise<{ wanted: import('./wanted.js').StoredWanted | null; changed: boolean } | undefined>;
   /** Titles the caller of this call must not hear: other meetings and other people's bookings (PANT-3286). */
   privateTitles(callId: string): Promise<string[]>;
   /** Stores or replaces a call's score; false when the call's text was erased meanwhile, and nothing is kept. */

@@ -20,7 +20,9 @@ import {
   type ConversationRow,
   LISTED_KINDS,
   RECORD_KINDS,
+  WANTED_FILTERS,
 } from '../../calls/conversations.js';
+import { WANTED_BY } from '../../calls/wanted.js';
 import { untrusted } from '../../control/untrusted.js';
 import { machineTimeZone } from '../../meetings/chat/time.js';
 import type { Slug } from '../../store/slug.js';
@@ -114,6 +116,10 @@ const filterInput = {
   /** Only those that ended from this hour of the day (0 to 23), and before that one (1 to 24), whatever the day. */
   from_hour: z.coerce.number().int().min(0).max(23).optional(),
   to_hour: z.coerce.number().int().min(1).max(24).optional(),
+  /** Only those the operator marked so on "Did you want this call?" (yes, no, spam), or left unmarked (PANT-4179). */
+  wanted: z.enum(WANTED_FILTERS).optional(),
+  /** Only those whose mark was set by a person, or by an AI client. */
+  wanted_by: z.enum(WANTED_BY).optional(),
   search: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** The `next` of the page before. */
@@ -133,8 +139,10 @@ export function filterOf(input: {
   from_hour?: number | undefined;
   to_hour?: number | undefined;
   search?: string | undefined;
+  wanted?: ConversationFilter['wanted'];
+  wanted_by?: ConversationFilter['wantedBy'];
 }): ConversationFilter {
-  const { line, only, search, from_hour, to_hour } = input;
+  const { line, only, search, from_hour, to_hour, wanted, wanted_by } = input;
   const zone = input.time_zone ?? machineTimeZone();
   const now = Date.now();
   const [since, until] = [iso(input.since), iso(input.until)];
@@ -148,6 +156,8 @@ export function filterOf(input: {
     until,
     search,
     only,
+    ...(wanted !== undefined ? { wanted } : {}),
+    ...(wanted_by !== undefined ? { wantedBy: wanted_by } : {}),
     ...(only === 'follow_up_late' ? { today: localDay(now, zone) } : {}),
     ...(from > 0 || to < 24 ? { hours: { from, to, clock: zoneStretches(start, end, zone) } } : {}),
   };
@@ -201,7 +211,7 @@ function placeOf(slug: string, after: [string, string, string] | undefined): Con
 export const conversationsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'conversations.list',
   description:
-    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests. Narrow by type (missed and message are parts of call), by what came of it (only), phone line, time, hours of the day and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
+    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests. Narrow by type (missed and message are parts of call), by what came of it (only), by whether the operator wanted it (wanted: yes, no, spam or unmarked; wanted_by: person or ai_client), phone line, time, hours of the day and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },

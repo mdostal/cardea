@@ -4,6 +4,7 @@
 import type { Store } from '../store/sqlite.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import type { StoredCall } from './records.js';
+import type { WantedBy, WantedMark } from './wanted.js';
 
 /** What a stored conversation is: a phone call, one in a meeting, a typed one with a guest, or the operator's test. */
 export const CONVERSATION_TYPES = ['call', 'meeting', 'typed', 'test'] as const;
@@ -51,7 +52,14 @@ export interface ConversationFilter {
   hours?: { from: number; to: number; clock: readonly { until: number | null; minutes: number }[] } | undefined;
   /** Words of a name, a number or what it was about. */
   search?: string | undefined;
+  /** Only those the operator marked so on "Did you want this call?" (PANT-4179), or left unmarked. */
+  wanted?: WantedMark | 'unmarked' | undefined;
+  /** Only those whose mark was set by a person, or by an AI client. */
+  wantedBy?: WantedBy | undefined;
 }
+
+/** What `wanted` narrows a list to: one of the marks, or the calls that have none. */
+export const WANTED_FILTERS = ['yes', 'no', 'spam', 'unmarked'] as const;
 
 /** A place in the merged list: rows older than `at`, and of the same moment those after `id`. */
 export interface ConversationPlace {
@@ -209,8 +217,28 @@ function matching(search: string | undefined): Condition | undefined {
   return { sql: `(${tests.map((test) => `coalesce(${test}, 0)`).join(' or ')})`, values };
 }
 
+/** The test for the operator's mark of a call: which mark, and who set it; undefined when neither is asked for. */
+function wantedTest(wanted: ConversationFilter['wanted'], by: WantedBy | undefined): Condition | undefined {
+  if (wanted === undefined && by === undefined) return undefined;
+  if (wanted === 'unmarked') {
+    // A call with no mark has nobody who set it, so asking for both finds nothing.
+    return { sql: by === undefined ? 'not exists (select 1 from call_wanted w where w.call_id = c.id)' : '0', values: [] };
+  }
+  const tests = ['w.call_id = c.id'];
+  const values: string[] = [];
+  if (wanted !== undefined) {
+    tests.push('w.mark = ?');
+    values.push(wanted);
+  }
+  if (by !== undefined) {
+    tests.push('w.set_by = ?');
+    values.push(by);
+  }
+  return { sql: `exists (select 1 from call_wanted w where ${tests.join(' and ')})`, values };
+}
+
 /** The filter without its words. */
-export function within({ line, since, until, only, today, hours }: ConversationFilter): Condition {
+export function within({ line, since, until, only, today, hours, wanted, wantedBy }: ConversationFilter): Condition {
   const tests: string[] = [];
   const values: string[] = [];
   for (const [test, value] of [
@@ -222,7 +250,7 @@ export function within({ line, since, until, only, today, hours }: ConversationF
     tests.push(test);
     values.push(value);
   }
-  for (const part of [only && marked(only, today), hours && inHours(hours)]) {
+  for (const part of [only && marked(only, today), hours && inHours(hours), wantedTest(wanted, wantedBy)]) {
     if (!part) continue;
     tests.push(part.sql);
     values.push(...part.values);

@@ -48,6 +48,7 @@ import type {
   StoredTurn,
 } from './records.js';
 import { listUsage } from './usage.js';
+import { readWanted, writeWanted } from './wanted.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {
@@ -672,6 +673,8 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       );
       return rows.map(toStoredReview);
     },
+    getWanted: (callId) => readWanted(store, callId),
+    setWanted: (callId, change) => writeWanted(store, callId, change),
     async privateTitles(callId) {
       // Every occurrence of a series has its own row, so this meeting's own title is never private here.
       const rows = await store.all<{ title: string }>(
