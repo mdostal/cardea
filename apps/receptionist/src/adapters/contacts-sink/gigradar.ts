@@ -62,7 +62,7 @@ export const contactsSinkGigRadar: AdapterDescriptor<'contacts_sink'> = {
     {
       id: 'contacts-sink-gigradar',
       title: 'GigRadar',
-      help: 'Choose only a trusted checkout. Cardea runs its MCP server when you send a meeting contact.',
+      help: 'Choose only a trusted checkout. Cardea runs GigRadar’s own program from it when you send a meeting contact.',
       fields: [{ name: 'gigradar_dir', label: 'Absolute path to GigRadar', kind: 'text', required: true }],
     },
   ],

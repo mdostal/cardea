@@ -57,7 +57,7 @@ export const crmGigRadar: AdapterDescriptor<typeof CRM_CAPABILITY> = {
     {
       id: 'crm-gigradar',
       title: 'GigRadar',
-      help: 'Choose only a trusted checkout. Cardea runs its MCP server to ask about one booker at a time, and sends only their email address, its domain and the event type.',
+      help: 'Choose only a trusted checkout. Cardea runs GigRadar’s own program from it to ask about one booker at a time, and sends only their email address, its domain and the event type.',
       fields: [{ name: 'gigradar_dir', label: 'Absolute path to GigRadar', kind: 'text', required: true }],
     },
   ],
