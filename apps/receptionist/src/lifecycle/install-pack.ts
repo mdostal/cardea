@@ -4,7 +4,7 @@
 // Beside them goes a copy of the registry, for what belongs to the install and not to one receptionist: names,
 // assistants, who answers which number, desk rules, the value policy and the install settings.
 //
-// Two copies never answer the same number. Packing to move stops this install first (settings/standing.ts); a copy
+// Two copies never answer the same number. Packing to move ends with this install parked (settings/standing.ts); a copy
 // made with `keep` leaves this one answering, and then the unpacked one leaves the numbers alone.
 import {
   chmodSync,
@@ -126,7 +126,7 @@ export interface PackInput {
   now?: Date;
 }
 
-/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: the caller stops it first. */
+/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: for a move the caller stops it first. */
 export async function packInstall(home: HomePath, input: PackInput): Promise<{ folder: string; pack: InstallPack }> {
   const now = input.now ?? new Date();
   let parent = resolve(input.to);

@@ -113,7 +113,7 @@ cardea where unpack --from <folder>             # on the other machine; what it 
 cardea where answer                             # this copy answers the phone again
 ```
 
-All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. `--keep` packs a copy and leaves this one answering; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
+All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. The service stops for as long as the copy takes, and starts again also when the command is killed or its terminal closes; a move cut short that way leaves this copy answering. `--keep` packs a copy without stopping anything and leaves this one answering, also during a call; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
 
 How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
 
