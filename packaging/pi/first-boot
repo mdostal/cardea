@@ -234,7 +234,7 @@ step_cardea() {
 
 online() {
   # The clock has to be right before a secure connection works: a Raspberry Pi has none that runs without power.
-  [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] && getent hosts "$1" >/dev/null 2>&1
+  [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] && getent ahosts "$1" >/dev/null 2>&1
 }
 
 step_network() {
