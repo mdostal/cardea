@@ -95,7 +95,15 @@ export function demoInsights(
       ...within((time) => Math.floor(new Date(time).getHours() / 2) === n),
     })),
     min_scored: 20,
-    not_counted: ['mail', 'linkedin', 'bookings_elsewhere', 'meetings_not_joined', 'callback_time', 'worth'],
+    not_counted: [
+      'mail',
+      'linkedin',
+      'bookings_elsewhere',
+      'meetings_not_joined',
+      'came_back',
+      'callback_time',
+      'worth',
+    ],
     not_read: [],
   };
 }

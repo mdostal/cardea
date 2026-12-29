@@ -1,20 +1,22 @@
-// `cardea conversations …`: thin wrappers over the reads across receptionists (PANT-3747).
+// `cardea conversations …` and `cardea insights …`: thin wrappers over the reads across receptionists (PANT-3747,
+// PANT-3892), which are narrowed by the same options.
 import type { Command } from 'commander';
-import { CONVERSATION_MARKS } from '../../calls/conversations.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  CONVERSATION_MARKS,
   conversationsFindOperation,
   conversationsListOperation,
   conversationsPeopleOperation,
 } from '../../operations/ops/conversations.js';
+import { insightsShowOperation } from '../../operations/ops/insights.js';
 
-export const repeated = (value: string, previous: unknown): string[] => [
+const repeated = (value: string, previous: unknown): string[] => [
   ...(Array.isArray(previous) ? (previous as string[]) : []),
   value,
 ];
 
-/** Whose, which line and when, as `cardea insights show` has them too. */
-export const scopeOptions = [
+/** Whose, which line and when. */
+const scopeOptions = [
   {
     flags: '--receptionist <slug>',
     field: 'slugs',
@@ -70,4 +72,7 @@ export function registerCommands(program: Command): void {
     name: 'find',
     arguments: [{ name: 'id', field: 'id', description: 'the id of a call, message, meeting, booking or mail thread' }],
   });
+
+  const insights = program.command('insights').description('What each of your receptionists did, in figures.');
+  registerOperationCommand(insights, insightsShowOperation, { name: 'show', options: scopeOptions });
 }

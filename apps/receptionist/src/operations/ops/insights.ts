@@ -130,7 +130,8 @@ function stepsOf(since: number, until: number, zone: string) {
 
 export const insightsShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'insights.show',
-  description: `Show what each receptionist did, in figures, for every receptionist the caller may reach or those named, and together: conversations, calls, answered, missed, people, put through, messages, booked, meetings, time talked, follow-ups, ratings and the average score (from ${COMPARE_MIN_CALLS} scored conversations on). Narrow by phone line and time; before has the same days before. Also the calls over time and by hour of the day. Each count is a conversations.list with the same line and time and that figure's types and only. Tests are left out; not_counted names what is not in here.`,
+  description:
+    'Show what each receptionist did, in figures, for every receptionist the caller may reach or those named, and together: conversations, calls, answered, missed, people, put through, messages, booked, meetings, time talked, follow-ups, ratings and the average score (from 20 scored conversations on). Narrow by phone line and time; before has the same days before. Also the calls over time and by hour of the day. Each count is a conversations.list with the same line and time and that figure’s types and only. Tests are left out; not_counted names what is not in here.',
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },

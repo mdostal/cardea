@@ -30,6 +30,9 @@ import { callerFields, callerView, callFields, callView } from './calls.js';
 import { slugField } from './fields.js';
 import { callerText, listedText, numberText, recordIdField } from './records.js';
 
+/** For the words of the commands, which import no store. */
+export { CONVERSATION_MARKS };
+
 export interface Reached {
   slug: Slug;
   brand: string;

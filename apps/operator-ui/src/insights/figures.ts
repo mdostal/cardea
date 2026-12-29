@@ -106,7 +106,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   mail: 'mail threads',
   linkedin: 'LinkedIn conversations',
   bookings_elsewhere: 'bookings that came from no conversation here',
-  meetings_not_joined: 'meetings it could not join',
+  meetings_not_joined: 'meetings nobody joined',
   came_back: 'how many people called before',
 };
 export const NOT_RECORDED: Readonly<Record<string, string>> = {
