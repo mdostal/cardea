@@ -69,7 +69,16 @@ const nothing = () => svaml({ commands: [hangup()] });
  */
 export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Speech) {
   const calls = new Map<string, SinchCall>();
-  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, failed: new Map(), draining: false };
+  const self: Desk = {
+    settings,
+    wiring,
+    speech,
+    host: wiring.host,
+    calls,
+    failed: new Map(),
+    rung: [],
+    draining: false,
+  };
   /** Sessions the operator took, so the end of either leg hangs up the other; forgotten after four hours. */
   const bridged = new Map<string, number>();
   const bySession = (session: string) => [...calls.values()].find((c) => c.live?.sessionId === session);

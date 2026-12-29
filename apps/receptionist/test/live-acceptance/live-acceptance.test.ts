@@ -176,7 +176,7 @@ describe('the carrier fixtures a live run keeps', () => {
       headers: ['x-plivo-signature-v3', 'x-plivo-signature-v3-nonce'],
     });
     expect(fixture.callbacks[1]?.kind).toBe('hangup');
-    expect(kindOf({ to: 'install', path: '/hooks/r1a2b3/dial', socket: false })).toBe('dial-event');
+    expect(kindOf({ to: 'install', path: '/hooks/r1a2b3/ring', socket: false })).toBe('ring');
   });
 });
 
@@ -184,15 +184,7 @@ describe('the fake Plivo network against what a live run recorded', () => {
   const dir = join(repoRoot, 'apps/receptionist/test/fixtures/plivo-live');
   const fixtures = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
   const leg = { id: 'a', requestUuid: 'b', aLeg: 'a', from: '1', to: '2', direction: 'inbound' as const };
-  const FAKE_KINDS: CallbackKind[] = [
-    'answer',
-    'redirect',
-    'getinput',
-    'confirm',
-    'dial-event',
-    'dial-action',
-    'hangup',
-  ];
+  const FAKE_KINDS: CallbackKind[] = ['answer', 'redirect', 'getinput', 'conference', 'hangup'];
 
   it('has no live recordings until the ledger says the callbacks were checked live', () => {
     const checks = (parse(readFileSync(LEDGER, 'utf8')) as { checks: { id: string; status: string }[] }).checks;

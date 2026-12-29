@@ -108,6 +108,12 @@ async function reasonOf(response: Response, hide: readonly string[]): Promise<st
 export type PlivoNumbers = NumbersAdapter & {
   /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does (PANT-3665). */
   dial(from: string, to: string, answer: string, limits?: { ringSeconds: number; cutSeconds: number }): Promise<string>;
+  /** Takes back a request to ring, by the id `dial` gave (PANT-4151). */
+  cancel(request: string): Promise<void>;
+  /** Ends one call. Plivo ends every call of the account when the id is missing, so only a whole id is sent. */
+  hangUp(call: string): Promise<void>;
+  /** Sends the caller's side of a call on to another address, which answers with what comes next. */
+  moveTo(call: string, address: string): Promise<void>;
 };
 
 /** Plivo looks the address up before it takes it, and a new quick tunnel takes some seconds to be found. */
@@ -121,25 +127,33 @@ export function plivoNumbers(
 ): PlivoNumbers {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
   const authorization = `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}`;
-  async function request<T>(path: string, schema: z.ZodType<T>, body?: Record<string, string>): Promise<T> {
+  async function request<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    body?: Record<string, string>,
+    method: 'GET' | 'POST' | 'DELETE' = body ? 'POST' : 'GET',
+  ): Promise<T> {
     try {
       const response = await fetch(`https://api.plivo.com/v1/Account/${id}/${path}`, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: { authorization, 'content-type': 'application/json' },
         redirect: 'error',
         signal: AbortSignal.timeout(12000),
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!response.ok) {
-        const kind =
-          response.status === 401 || response.status === 403
-            ? 'auth'
-            : response.status === 404
-              ? 'not_found'
-              : response.status === 429
-                ? 'quota'
-                : 'unavailable';
         const why = await reasonOf(response, [id, token]);
+        const kind =
+          // An account that has as many calls up as it may answers 403 too, "Concurrency Limit Breached".
+          response.status === 403 && /concurren/i.test(why ?? '')
+            ? 'quota'
+            : response.status === 401 || response.status === 403
+              ? 'auth'
+              : response.status === 404
+                ? 'not_found'
+                : response.status === 429
+                  ? 'quota'
+                  : 'unavailable';
         throw new NumbersError(
           kind,
           `Plivo returned HTTP ${response.status}${why === undefined ? '. Check the account and number.' : `: ${why}`}`,
@@ -169,8 +183,23 @@ export function plivoNumbers(
       );
     });
   }
+  const wholeId = (value: string) => {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value))
+      throw new NumbersError('invalid', 'A call is ended by its whole id only.');
+    return value;
+  };
   return {
     channelId: 'channel.phone-plivo',
+    async cancel(asked) {
+      await request(`Request/${wholeId(asked)}/`, z.unknown(), undefined, 'DELETE');
+    },
+    async hangUp(call) {
+      await request(`Call/${wholeId(call)}/`, z.unknown(), undefined, 'DELETE');
+    },
+    async moveTo(call, address) {
+      if (!address.startsWith('https://')) throw failed();
+      await request(`Call/${wholeId(call)}/`, z.unknown(), { legs: 'aleg', aleg_url: address, aleg_method: 'POST' });
+    },
     async dial(from, to, answer, limits) {
       if (!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
       const result = await request('Call/', z.object({ request_uuid: z.string().uuid() }), {

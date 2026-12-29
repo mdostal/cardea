@@ -40,12 +40,19 @@ export function spokenFact(text: string | undefined, max: number): string | unde
 }
 
 /** The whisper the operator hears before joining. Fixed template; only the three facts vary. */
-export function whisperLine(stated: CallerStated | undefined): string {
+export const whisperLine = (stated: CallerStated | undefined): string =>
+  `A call from ${whoAndWhy(stated)}; press ${JOIN_KEY} to take it.`;
+
+/** The same on a call of Cardea's own (PANT-4151), where it can be passed on. The keys come after the caller's words. */
+export const offerLine = (stated: CallerStated | undefined): string =>
+  `Call from ${whoAndWhy(stated)}. Press ${JOIN_KEY} to take it, or 2 to pass.`;
+
+function whoAndWhy(stated: CallerStated | undefined): string {
   const name = spokenFact(stated?.name, WHISPER_NAME_MAX) ?? 'a caller';
   const company = spokenFact(stated?.company, WHISPER_COMPANY_MAX);
   const reason = spokenFact(stated?.reason, WHISPER_REASON_MAX);
   const from = company === undefined || company === name ? name : `${name} with ${company}`;
-  return `A call from ${from}${reason === undefined ? '' : ` about ${reason}`}; press ${JOIN_KEY} to take it.`;
+  return `${from}${reason === undefined ? '' : ` about ${reason}`}`;
 }
 
 /**
@@ -60,6 +67,6 @@ export const CALLER_ID_KEPT: Readonly<Record<string, { kept: boolean; how: strin
   },
   'channel.phone-plivo': {
     kept: true,
-    how: "<Dial> without callerId presents the A-leg caller's number (Plivo Dial default).",
+    how: "<Dial> without callerId presents the A-leg caller's number (Plivo Dial default). A phone rung on a call of Cardea's own (PANT-4151) shows Cardea's line instead, and hears who calls.",
   },
 };

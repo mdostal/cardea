@@ -69,6 +69,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { leftSomething } from '../screening/something-left.js';
@@ -291,6 +292,10 @@ export interface HostedConversationHost extends ConversationHost {
     mode?: HostMode;
     /** What the caller stated earlier on the same call (PANT-3738); see `ConversationHost.begin`. */
     stated?: Readonly<Record<string, string>>;
+    /** The first line as the channel says it itself (PANT-4151); it is the one kept and told to the model. */
+    opened?: string | undefined;
+    /** The number the call came from, null when it is withheld (PANT-4152); see `ConversationHost.begin`. */
+    callingFrom?: string | null | undefined;
     internalCall?: boolean;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
@@ -310,7 +315,7 @@ const partyText = (turn: Turn): string =>
   turn.parts.map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : '')).join(' ');
 
 /** The one more ask for a way back, when a message holds none (PANT-3423). */
-const ASK_FOR_CONTACT = 'Before I pass this on, what number or email can they reach you on?';
+const ASK_FOR_CONTACT = 'Before I pass this on, what is the best number or email to reach you on?';
 
 /** Whether the receptionist's last line asked how the caller can be reached ("how can they reach you?"). */
 function askedHowToReach(history: readonly { role: string; text: string }[]): boolean {
@@ -326,9 +331,7 @@ const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|cont
 function reachable(values: readonly string[]): boolean {
   return values.some(
     (value) =>
-      /\bthis (?:same )?number\b/i.test(value) ||
-      /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) ||
-      (value.match(/\d/g)?.length ?? 0) >= 7,
+      pointsAtOwnNumber(value) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) || (value.match(/\d/g)?.length ?? 0) >= 7,
   );
 }
 
@@ -530,6 +533,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       practice = false,
       trying,
       stated: statedBefore,
+      opened,
+      callingFrom,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
@@ -575,6 +580,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
       const partySaid: string[] = [];
+      const own = callingFrom === undefined ? undefined : ownNumber(callingFrom, partySaid);
       /** What they brought is being thought about, and no considered reply was given yet. */
       let weighing = false;
       /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
@@ -904,8 +910,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
             // stands. A caller whose number the line vouches for, or who writes in a thread, can be reached (PANT-3537).
             askBeforeMessage: (state, message, party) =>
-              policy.takingPart ||
+              (policy.takingPart ? undefined : own?.beforeMessage(message, party)) ??
+              (policy.takingPart ||
               identity !== undefined ||
+              own?.chosen() ||
               !(
                 askedHowToReach(state.history) ||
                 (brain !== undefined &&
@@ -920,7 +928,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
               ])
                 ? undefined
-                : ASK_FOR_CONTACT,
+                : ASK_FOR_CONTACT),
             progressNotice: (state, party, early) => {
               if (early === undefined) progressFacts = state.facts;
               else earlyFacts = state.facts;
@@ -931,9 +939,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             shapeReply: (text, state, party) => {
               if (policy.takingPart) return text;
               // The model kept no name, so its line was written for something else: thanks, and on.
-              const own = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
-              const shaped = asked.shape(own, state.facts, party, weighing);
-              return nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
+              const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
+              const shaped = asked.shape(line, state.facts, party, weighing);
+              const next = nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
+              return own?.reply(next, party) ?? next;
             },
             context: combinedContextHook,
             ...(earlyAnswer ? { early: true } : {}),
@@ -952,6 +961,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
           finish: {
             summary: { llm: summaryLlm },
+            ...(own === undefined ? {} : { completeMessage: own.complete }),
             ...(deps.recordSummary && { recordSummary: deps.recordSummary }),
             sink: deps.outcomeSink,
             newMessageId: deps.newId,
@@ -1014,7 +1024,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       };
       const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
-      const openingLine = policy.openingLine(mode);
+      const openingLine = opened ?? policy.openingLine(mode);
       openingSaid = openingLine;
       const pairing = deps.pairing?.({ sessionId, contact, live });
       const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
@@ -1078,7 +1088,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);
         },
-        messageLeft: () => messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid),
+        messageLeft() {
+          const left = messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid);
+          return left && own ? own.complete(left) : left;
+        },
         discard: (how?: EndHow) => {
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.

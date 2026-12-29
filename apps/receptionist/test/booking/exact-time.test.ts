@@ -360,7 +360,7 @@ describe('PANT-3423 times are offered only for a meeting', () => {
 });
 
 describe('PANT-3423 a message without a way back gets one more ask', () => {
-  const ASK = 'Before I pass this on, what number or email can they reach you on?';
+  const ASK = 'Before I pass this on, what is the best number or email to reach you on?';
 
   it('asks once more for a number or email, then accepts a no', async () => {
     const { llm } = scriptedModel([
