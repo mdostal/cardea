@@ -2,7 +2,8 @@
 // secret gets into the result file. The whole first start is tried by hand in an emulated device
 // (docs/raspberry-pi.md); these run the script's own steps on a folder that stands in for the boot partition.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -101,5 +102,65 @@ describe('what the kit is made of', () => {
       readFileSync(join(root, 'packaging/pi/cardea-device.conf.example'), 'utf8'),
     );
     if (process.platform === 'linux') expect(step('device_file').stderr).toContain('not a public key');
+  });
+});
+
+describe('the command that prepares a card', () => {
+  let kit: string;
+  let card: string;
+  beforeEach(() => {
+    kit = join(boot, 'kit');
+    card = join(boot, 'bootfs');
+    mkdirSync(join(kit, 'cardea-kit'), { recursive: true });
+    mkdirSync(card);
+    writeFileSync(join(kit, 'user-data'), '#cloud-config\n');
+    writeFileSync(join(kit, 'cardea-kit/VERSION'), '1.0.0\n');
+    const sum = createHash('sha256').update('1.0.0\n').digest('hex');
+    writeFileSync(join(kit, 'cardea-kit/SHA256SUMS'), `${sum}  VERSION\n`);
+    for (const file of ['config.txt', 'cmdline.txt', 'meta-data', 'user-data']) writeFileSync(join(card, file), '#\n');
+    writeFileSync(join(boot, 'tailscale'), `${TAILSCALE_KEY}\n`);
+  });
+  const make = (...more: string[]) =>
+    spawnSync(
+      'bash',
+      [
+        join(root, 'scripts/pi-card'),
+        ...['--kit', kit, '--boot', card, '--name', 'front-desk', '--user', 'keeper'],
+        ...['--ssh-key', join(boot, 'key.pub'), '--tailscale-key', join(boot, 'tailscale'), ...more],
+      ],
+      { encoding: 'utf8' },
+    );
+
+  it('copies the kit and writes a device file the first start takes, without showing the key', () => {
+    const { status, stdout, stderr } = make('--time-zone', 'Europe/Berlin');
+    expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+    expect(stdout).not.toContain(TAILSCALE_KEY);
+    expect(readFileSync(join(card, 'user-data'), 'utf8')).toBe('#cloud-config\n');
+    expect(readFileSync(join(card, 'cardea-device.conf'), 'utf8')).toContain(`TAILSCALE_KEY=${TAILSCALE_KEY}\n`);
+    if (process.platform !== 'linux') return;
+    const read = spawnSync('bash', [script, 'step', 'device_file'], {
+      encoding: 'utf8',
+      env: { ...process.env, CARDEA_KIT_BOOT: card },
+    });
+    expect(read).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  it('writes nothing to a folder that is not the card', () => {
+    rmSync(join(card, 'cmdline.txt'));
+    expect(make()).toMatchObject({ status: 1, stderr: expect.stringContaining('is not the small partition') });
+    expect(existsSync(join(card, 'cardea-kit'))).toBe(false);
+  });
+
+  it('refuses a private key', () => {
+    expect(make('--ssh-key', join(boot, 'key'))).toMatchObject({
+      status: 1,
+      stderr: expect.stringContaining('is a private key'),
+    });
+    expect(existsSync(join(card, 'cardea-device.conf'))).toBe(false);
+  });
+
+  it('says so when the card reads back differently', () => {
+    writeFileSync(join(kit, 'cardea-kit/VERSION'), '1.0.1\n');
+    expect(make()).toMatchObject({ status: 1, stderr: expect.stringContaining('differs from the kit') });
   });
 });

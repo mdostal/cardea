@@ -29,18 +29,18 @@ Nothing in it is secret.
 ## 2. Make a card
 
 1. Write **Raspberry Pi OS Lite (64-bit)** to the card with Raspberry Pi Imager. Answer **no** when it asks about customising the system: the kit does that.
-2. Open the card's small partition, `bootfs`. Copy `user-data` and the folder `cardea-kit` onto it. Replace the `user-data` that is there; it holds only comments.
-3. Copy `cardea-kit/cardea-device.conf.example` to `bootfs` as `cardea-device.conf` and fill it in:
+2. Open the card's small partition, `bootfs`, and run this with the folder it is mounted at:
 
-   ```
-   HOST_NAME=cardea-pi
-   USER_NAME=operator
-   SSH_KEY=ssh-ed25519 AAAA... you@your-computer
-   TAILSCALE_KEY=tskey-auth-...
+   ```sh
+   scripts/pi-card --kit <kit folder> --boot <bootfs> --name cardea-pi --user operator \
+     --ssh-key ~/.ssh/id_ed25519.pub --tailscale-key -
    ```
 
-   For the Tailscale key, open Tailscale's admin page, **Settings**, **Keys**, **Generate auth key**, not reusable. The file's other settings are optional: time zone, and Wi-Fi for a place without a cable.
+   It copies the kit, writes the device's own file, `cardea-device.conf`, and reads everything back. With `-` it asks for the Tailscale key without showing it; a file name works too, and without the option the device stays on your own network. For the key, open Tailscale's admin page, **Settings**, **Keys**, **Generate auth key**, not reusable.
+3. For a time zone add `--time-zone Europe/Berlin`. For Wi-Fi, in a place without a cable, add the lines from `cardea-kit/cardea-device.conf.example` to `cardea-device.conf` on the card.
 4. Eject the card properly, put it in the Raspberry Pi, plug in the cable, then the power.
+
+**Without the command**, on Windows for example: copy `user-data` and the folder `cardea-kit` onto `bootfs`, replacing the `user-data` that is there. Then copy `cardea-kit/cardea-device.conf.example` to `bootfs` as `cardea-device.conf` and fill it in.
 
 ## 3. Wait, then open the page
 

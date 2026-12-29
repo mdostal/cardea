@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Puts the Cardea kit and one device's own file on a card that already holds Raspberry Pi OS Lite (PANT-4139).
+# docs/raspberry-pi.md is the guide. The card's small partition (bootfs) has to be mounted.
+#
+#   scripts/pi-card --kit <folder scripts/pi-kit made> --boot <where bootfs is mounted> \
+#     --name <host name> --user <login name> --ssh-key <file.pub> [--tailscale-key <file>|-] [--time-zone <zone>]
+#
+# The Tailscale key is read from a file, or typed in when it is "-", so that it is never on a command line. Everything
+# written is read back and compared. Wi-Fi and the other settings can be added to cardea-device.conf by hand.
+set -euo pipefail
+
+say() { printf 'pi-card: %s\n' "$*"; }
+fail() { printf 'pi-card: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
+
+kit='' boot='' name='' user='' ssh_key='' tailscale_key='' time_zone=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --kit | --boot | --name | --user | --ssh-key | --tailscale-key | --time-zone)
+    [ $# -ge 2 ] || fail "$1 needs a value"
+    option=${1#--}; printf -v "${option//-/_}" '%s' "$2"; shift 2 ;;
+  -h | --help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+  esac
+done
+[ -n "$kit" ] && [ -n "$boot" ] && [ -n "$name" ] && [ -n "$user" ] && [ -n "$ssh_key" ] || { usage >&2; exit 2; }
+[ -f "$kit/user-data" ] && [ -f "$kit/cardea-kit/SHA256SUMS" ] || fail "$kit is not a kit made by scripts/pi-kit"
+# The files every Raspberry Pi system has there, so that nothing is ever written to another disk.
+[ -f "$boot/config.txt" ] && [ -f "$boot/cmdline.txt" ] && [ -f "$boot/meta-data" ] ||
+  fail "$boot is not the small partition (bootfs) of a card with Raspberry Pi OS Lite of November 2025 or later"
+[[ $name =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail '--name takes letters, digits and dashes'
+[[ $user =~ ^[a-z][a-z0-9-]{0,30}$ ]] || fail '--user takes small letters, digits and dashes'
+grep -q 'PRIVATE KEY' "$ssh_key" && fail "$ssh_key is a private key; give the file that ends in .pub"
+ssh-keygen -l -f "$ssh_key" >/dev/null 2>&1 || fail "$ssh_key is not a public key"
+key=''
+case "$tailscale_key" in
+'') ;;
+-) IFS= read -rsp 'One-time Tailscale key (not shown): ' key; printf '\n' ;;
+*) key=$(tr -d '[:space:]' <"$tailscale_key") ;;
+esac
+[ -z "$tailscale_key" ] || [ -n "$key" ] || fail 'the Tailscale key is empty'
+
+say "copying the kit $(cat "$kit/cardea-kit/VERSION")"
+rm -rf "$boot/cardea-kit" "$boot/cardea-result.txt"
+cp -r "$kit/cardea-kit" "$boot/" || fail 'the kit does not fit or could not be written'
+cp "$kit/user-data" "$boot/user-data"
+{
+  printf 'HOST_NAME=%s\nUSER_NAME=%s\n' "$name" "$user"
+  awk 'NF { print "SSH_KEY=" $0 }' "$ssh_key"
+  [ -z "$key" ] || printf 'TAILSCALE_KEY=%s\n' "$key"
+  [ -z "$time_zone" ] || printf 'TIME_ZONE=%s\n' "$time_zone"
+} >"$boot/cardea-device.conf"
+sync -f "$boot" 2>/dev/null || sync
+say 'reading it back'
+if command -v sha256sum >/dev/null 2>&1; then check=(sha256sum --quiet -c SHA256SUMS); else check=(shasum -a 256 --quiet -c SHA256SUMS); fi
+(cd "$boot/cardea-kit" && "${check[@]}") && cmp -s "$kit/user-data" "$boot/user-data" || fail 'what is on the card differs from the kit; try another card'
+say "the card is ready for $name. Eject it, put it in the Raspberry Pi, plug in the network cable, then the power."

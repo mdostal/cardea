@@ -16,7 +16,7 @@ acceptance_criteria:
 - "Given a missing, damaged or wrong device file or kit, then the result file on the card says in plain words what to do, and nothing half done answers."
 - "The device file is wiped once used. No secret is in the image, the kit, the result file or this repository."
 test_plan:
-- "test/scripts/pi-kit.test.ts: how the device file is read, what is refused, no secret in the result."
+- "test/scripts/pi-kit.test.ts: how the device file is read, what is refused, no secret in the result; how a card is prepared."
 - "By hand, the unchanged image and its kernel in a full arm64 emulation: first and second start, a power cut, no network at first."
 context:
   key_files:
@@ -24,6 +24,8 @@ context:
     purpose: "What the device does at its first start"
   - path: scripts/pi-kit
     purpose: "Makes the kit"
+  - path: scripts/pi-card
+    purpose: "Copies the kit to a card and writes the device's own file"
 files_to_modify:
 - file: scripts/install-server
   change: "--at-home and --bundle"
