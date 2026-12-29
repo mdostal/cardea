@@ -27,7 +27,7 @@ proposed_decisions:
 - "D143: when it may call: hours, two a day, a notice first, and stop always works"
 - "D144: a rundown by phone is a draft; a second organisation is made by a press on the page"
 - "D145: one list may have several sources in other products, off by default, each chosen by a person"
-- "D146: a source sets its own proof; speech or a tap in Cardea never stands in for it"
+- "D146: a source sets its own proof; speech or a tap in Cardea never stands in for it (replaced for Human Review by D158, locked 2026-12-28)"
 - "D147: an answer goes back once: look, write, look; an unsure delivery is never repeated blindly"
 - "D148: linked items come a few at a time, from one organisation for each source, without ringing or notices"
 done_when: "The operator's own phone rings, a keyed code opens a two-way talk about the work, agents read the answers to their questions over MCP, nothing with an effect happens before a tap, and it calls only in the hours it was given."

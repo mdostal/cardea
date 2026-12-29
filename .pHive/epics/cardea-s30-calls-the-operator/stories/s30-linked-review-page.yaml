@@ -1,6 +1,6 @@
 id: s30-linked-review-page
 epic: cardea-s30-calls-the-operator
-title: "Messages waiting for a passkey are told in the call and approved on their own page"
+title: "Messages waiting in Human Review are told in the call; answers go back with a proof or on their own page"
 status: pending
 ticket: PANT-3677
 complexity: medium
@@ -11,11 +11,12 @@ needs_first:
 - "Project ticket S1 (the passkey commands released) in Portunus"
 - "Human Review runs, a sending app files requests, and the operator has a passkey: section 5 of the plan"
 description: |
-  An adapter for Human Review that can only read. The assistant says who asks, what for and why; the operator taps the notice, opens the request on Human Review's page and approves or refuses it there with the passkey. Requests of Votum come through the same list. No answer ever goes from Cardea to Human Review.
+  An adapter for Human Review that can only read. The assistant says who asks, what for and why. Where Human Review's settings let Cardea carry that kind, the call hands over to the approval channel (PANT-3808, D158): the full text, the answer read back, a proof from Portunus. Otherwise the operator taps the notice, opens the request on Human Review's page and approves or refuses it there with the passkey. Requests of Votum come through the same list. This adapter never answers; only the approval channel does, and only with a proof.
 acceptance_criteria:
 - "Given a request waits, then the page and the call have the app, the kind, the title, the reason and the warnings, and Cardea never asked for the message, the conversation or an address."
-- "Given the operator says yes in the call, then the assistant says that it is approved on its own page with the passkey, sends one notice for the call's items, and the request still waits at Human Review."
-- "Given 'no, because', then the reason is kept with a copy button, and the request still waits."
+- "Given the operator says yes in the call and the settings do not let Cardea carry that kind, then the assistant says that it is decided on its own page, sends one notice for the call's items, and the request still waits at Human Review."
+- "Given the operator says yes in the call and the settings let Cardea carry that kind, then the approval channel takes over, and nothing is recorded without a proof Human Review accepts."
+- "Given 'no, because' without a proof, then the reason is kept with a copy button, and the request still waits."
 - "Given it was approved, refused, edited, expired or used there, then Cardea closes or renews the item at the next look and says which."
 - "Given a request about access or a password, then only the number is said."
 - "Given a request from Votum in shadow mode, then the page says that nothing acts on it and the call leaves it out."
@@ -89,8 +90,8 @@ metric:
   justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
 risks:
 - severity: high
-  description: "A spoken yes is taken for the passkey."
-  mitigation: "The adapter has no way to write, and the item cannot reach the state answered from a call."
+  description: "A spoken yes is taken for a proof."
+  mitigation: "The adapter has no way to write; only the approval channel answers, and Human Review records nothing without a proof it checked itself (D158)."
 - severity: medium
   description: "The agreed reader does not exist yet."
   mitigation: "A fake with its shape; the story waits for the project ticket before it goes live."

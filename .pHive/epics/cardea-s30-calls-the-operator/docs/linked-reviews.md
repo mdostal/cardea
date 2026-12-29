@@ -2,12 +2,14 @@
 
 Second version, 27 December 2026, after [the grill](linked-reviews-grill.md) of the first. It extends [the design discussion](design-discussion.md); where the two seem to differ, that one wins. Everything below about other products was read from their code or asked with read requests on that day. Nothing was written to them.
 
+**Corrected 28 December 2026 (PANT-3808).** The owner decided that a yes or no by chat, text or call counts for Human Review once the person has been authenticated (D158). The proof comes from Portunus, Human Review decides whether it is enough, and Cardea only carries. Where this plan said that speech never stands in for a source's own proof, that no longer holds for Human Review; it still holds for every other source. The changed places are marked *(D158)*. How Cardea carries the answer is in [docs/approval-channel.md](../../../../docs/approval-channel.md).
+
 ## 1. Goal
 Work stops in several places until the operator decides: a review page, a decision list, blocked tickets, a job-search tool. The operator should hear about them in the assistant's call and see them on one page in Cardea. The answer should reach the place that asked, **once**.
 
 Done means:
 - the call says how many wait, tells the few that matter most, and explains each from what its source supplied;
-- a spoken answer never does more than its source allows, and never stands in for a passkey;
+- a spoken answer never does more than its source allows. For Human Review it counts only with a verifier's proof that Human Review accepts, never on Cardea's word *(D158)*;
 - an answer given once is not asked again, in Cardea or at the source;
 - with no source linked, Cardea works as it does without this plan (D9).
 
@@ -17,7 +19,7 @@ Words: a **source** is a place where decisions wait. A **linked item** is one of
 
 | Product | Works today | Promised or missing |
 |---|---|---|
-| **Human Review** 0.1 | A service and page on port 7806. An app files a request; a person approves or refuses with a passkey over a hash of the exact request, reason included. One use, then a recorded result. Hash-chained log, stop switch, push without text, a page for each request at `/r/<id>` | Its README is open about the gaps: passkeys need an unmerged Portunus change, no real phone has been tried, **no sending app is connected**. An app's token reads only that app's requests, so **no program can list what waits** |
+| **Human Review** 0.1 | A service and page on port 7806. An app files a request; a person approves or refuses with a passkey over a hash of the exact request, reason included. One use, then a recorded result. Hash-chained log, stop switch, push without text, a page for each request at `/r/<id>` | Its README is open about the gaps: passkeys need an unmerged Portunus change, no real phone has been tried, **no sending app is connected**. An app's token reads only that app's requests, so **no program can list what waits**. *(D158)* Since 28 December a connected **channel** lists what it may carry and answers with a proof (`guide/channels.md`, a proposal until Portunus, Cardea and Votum agree) |
 | **Votum** | `main` holds documents only. `dev` has a log, N-of-M counting and `open`, `status`, `history`; nothing there records a yes or a no | The README says "Votum includes Human Review" and, below it, "None of this is built yet". Both are out of date: an open pull request (#13) has ballots, seats, tokens, a service on port 7807 and signed human decisions. Its three policies are all in **shadow** mode, so nothing may act on a result. "Includes" means that Votum's requests can be shown on Human Review's page. The two stay separate programs |
 | **Consus** | Runs. `GET /api/decisions` lists open decisions with options and a recommendation. A verdict takes the operator's token | The API has no revision for a decision, and a second verdict replaces the first without a warning |
 | **Pantheon's core API** | Runs. Agents' questions (`/api/feed/questions`), Consus decisions, and one ranked list of everything blocked on the operator, tickets included (`/api/blockers`). A question takes one submit; a later one changes nothing. An "answer surface" contract lets several places ask the same question | A caller of kind *liaison* may pass on answers to questions and blocked tickets. It is **refused for Consus decisions**, on purpose. Cardea is not a known caller |
@@ -38,7 +40,7 @@ The capability is `questions_source`, the one `s30-job-search-questions` names. 
 | Adapter | Reads | May carry back |
 |---|---|---|
 | `questions_source.pantheon` | the ranked list, agents' questions | answers to questions and blocked tickets; never a Consus decision |
-| `questions_source.human-review` | what waits there, Votum's requests included | **nothing, ever**: the adapter has no such function |
+| `questions_source.human-review` | what waits there, Votum's requests included | **nothing**: the adapter has no such function. An answer goes back only through the approval channel, with a verifier's proof *(D158)* |
 | `questions_source.gigradar` | open questions, openings | as its own story says |
 
 An adapter has three functions: `list` (the first few, the total, and whether the list is complete), `read` (one item now) and, only where it applies, `deliver`. An item has:
@@ -66,9 +68,10 @@ Sources are asked when the page opens and just before a call, not all day. A too
 | `here`, and the source says it has no effect | a choice, a fact, yes or no | the read-back, once the call ends | yes |
 | `here`, with an effect or none stated | the same, also a no | a tap on Cardea's page | after the tap |
 | `there` | "yes", or "no, because ..." | **only the source's own page**, with its own proof | never |
+| Human Review, where its settings allow this channel *(D158)* | "yes", or "no, because ...", read back and confirmed | a proof from the verifier (Portunus) that Human Review accepts | by the approval channel, after the proof |
 
-- **A passkey is never replaced.** For Human Review the assistant says: "I can tell you about it, but you approve it on its own page, with your fingerprint. I have put it on your phone." Cardea sends its notice; the page shows **Open it to decide**.
-- **A no is a passkey act there too.** "No, because ..." is kept word for word and shown beside the link with **Copy my reason**. Until the operator refuses it there, it waits, and so nothing is sent.
+- **The proof never comes from Cardea** *(D158)*. For Human Review the assistant reads the full text, asks for the answer, repeats it, and passes the code or key the person gives straight to Portunus. Human Review checks the proof and decides by its own settings. Where the settings do not allow this channel, the text does not fit, or no verifier is set up, the assistant says: "You decide this one on its own page. I have put it on your phone." Cardea sends its notice; the page shows **Open it to decide**.
+- **A no needs the proof too.** "No, because ..." goes with a proof like a yes. Without one it is kept word for word and shown beside the link with **Copy my reason**, and nothing is sent.
 - **A tap in Cardea does not decide a Consus decision.** Its rules want the operator directly and refuse a relay.
 - Nobody declares effects today, so at first every answer carried back takes a tap. Items that do not say what they lead to are left out of **Confirm all**, like money and sending.
 - "What does that mean?" is answered from what the source supplied. Otherwise the assistant says it does not know and the question is kept as a note.
@@ -115,10 +118,10 @@ Code chooses; the model only words it.
 - **Text of an item is data.** An outsider may have written it: a review can quote a stranger's mail. It goes to the model as quoted data, to API and MCP clients only under `untrusted`, and to the page as text. The model has no tool in this call. Code matches the answer to an option.
 - **A link inside an item is never sent or made clickable.** Only an address built by the adapter is.
 - **Nothing before the code.** Titles, counts and names of sources are said only after the keyed code of 3.3 in the design discussion. A notice holds a kind and an id.
-- **Less is fetched.** The Human Review adapter gets kind, app, title and reason, not the message, the conversation or the addresses. What is not fetched cannot reach a model, a voice provider, the carrier or a record. Requests for access or passwords are `count`: "One request for access waits."
+- **Less is fetched.** The Human Review adapter gets kind, app, title and reason, not the message, the conversation or the addresses. *(D158)* Carrying an answer is different: the person must get the full text, so the approval channel fetches it and sends or speaks it word for word. It reaches Slack, or the carrier and the voice provider in a call, never a language model. The owner chooses per kind in Human Review's settings which channels may carry it. What is not fetched cannot reach a model, a voice provider, the carrier or a record. Requests for access or passwords are `count`: "One request for access waits."
 - **Walls (D58).** Every source is set to one organisation. Items of another are dropped in the adapter and counted nowhere. Items that name none are left out until the person switches them on.
 - **Other agents** see of a linked item its source, id and state, not its text. An agent with access here may have none there.
-- **Tokens.** Reading needs none where the source allows that on the same computer. Carrying back is a second switch with its own token, held to those few calls. Cardea never holds the operator's own token of another product, a Human Review session, or a passkey.
+- **Tokens.** Reading needs none where the source allows that on the same computer. Carrying back is a second switch with its own token, held to those few calls. Cardea never holds the operator's own token of another product, a Human Review session, or a passkey. *(D158)* It does hold the channel token (`hrc_…`) that Human Review gives once when the owner connects Cardea with the passkey. That token works only on Human Review's channel routes: it cannot ask, use an approval, resume after a stop or change settings.
 - **Choosing a source, its organisation, and carrying back** each wait for a person's approval (D41, D110).
 
 ### 3.7 What was considered and left out
@@ -135,7 +138,7 @@ Code chooses; the model only words it.
 | 2 | `s30-linked-list` | One page shows what waits everywhere, with a way to each | `s30-yes-on-the-page` |
 | 3 | `s30-linked-in-the-call` | The assistant goes through them, with next, later and enough | 2 |
 | 4 | `s30-linked-answers-back` | Tapped answers unblock work by themselves | 2, project tickets P1 and P2 |
-| 5 | `s30-linked-review-page` | Human Review and Votum in the same list, passkey untouched | 3, Human Review running, project ticket H1 |
+| 5 | `s30-linked-review-page` | Human Review and Votum in the same list; answers go back through the approval channel with a proof *(D158)* | 3, Human Review running, project ticket H1, the approval channel (PANT-3808) |
 
 `s30-job-search-questions` uses the contract of slice 2 and waits for it.
 
@@ -184,7 +187,7 @@ The job-search tool needs nothing (D119).
 
 ## 8. Decisions to record (proposed; none is locked)
 - **D145, one list, several sources.** `questions_source` may have several adapters on. Off by default; choosing one waits for a person.
-- **D146, a source sets its own proof.** Speech and a tap in Cardea never stand in for it. What a source decides only on its page stays there.
+- **D146, a source sets its own proof.** Speech and a tap in Cardea never stand in for it. What a source decides only on its page stays there. *Replaced for Human Review by D158 (locked 2026-12-28): an authenticated yes or no counts when the verifier's proof is one Human Review accepts. It still holds for every other source.*
 - **D147, answers go back once.** Look, write, look; an unsure delivery is never repeated blindly.
 - **D148, a few at a time, quietly.** Five in a call, one organisation for each source, no ringing and no notices for linked items.
 
