@@ -1,0 +1,25 @@
+id: s7-listening-again
+epic: cardea-s7-call-quality
+title: "A call survives a listening connection that fails, and a failure of ours is recorded as ours"
+status: done
+ticket: PANT-4160
+tickets:
+- PANT-4161
+proof:
+- apps/receptionist/test/adapters/phone-plivo/listening.test.ts
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-google.test.ts
+- apps/receptionist/test/calls/missed-calls.test.ts
+- apps/receptionist/test/screening/something-left.test.ts
+description: |
+  On a real call the connection to the speech-to-text provider was not ready within five seconds. There was no second
+  try, so the call ended, and the record said the caller had hung up. Now the listener is opened again during the
+  call and hears what was said meanwhile. Only when that keeps failing does the call end, with a sentence, as a
+  failure of ours and a missed call to ring back. The same calls showed "I have kept your message" said to a caller
+  who had left none.
+acceptance_criteria:
+- "After a timeout, a lost connection, a rate limit or an overflow the listener is opened again, up to five times in a row with growing pauses; a wrong key is not tried again."
+- "The new listener gets what the caller said since the last finished phrase, once, with a little of the quiet before it."
+- "An open connection that stops answering pings is treated as lost."
+- "When listening, speaking or the session breaks for good, the caller hears the failure line, the call ends as `our_failure`, whatever was said, and it is a missed call with its push."
+- "'I have kept your message' is said only to a caller who left more than a greeting, a name or whom they want."

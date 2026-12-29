@@ -141,6 +141,8 @@ export interface Call {
   /** The targets rung so far, by id. */
   tried?: string[];
   operator?: string;
+  /** Our listening, speaking or session failed, and the call ends for that (PANT-4160). */
+  broke?: boolean;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
   result: Promise<ForwardResult>;
@@ -163,8 +165,11 @@ const fieldNames = (names: Iterable<string>) =>
     .join(' ');
 const international = (value: string | null) =>
   value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
+/** How a call ended whose socket or line closed: for the caller, unless something of ours broke first. */
+const leftOrBroke = (call: Pick<Call, 'broke'>): EndHow => ({ by: call.broke ? 'our_failure' : 'caller_hung_up' });
 /** Remembers a failed call for the redirect that follows its stream; bounded, and forgotten after a minute. */
 export function failed(call: Call) {
+  call.broke = true;
   const { failed: marks, wiring } = call.owner;
   const now = wiring.clock.now();
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
@@ -248,9 +253,9 @@ export async function abandon(call: Call, conversation: LiveConversation): Promi
     return call.finish(failedForward(call));
   }
   try {
-    await conversation.finish({ by: 'caller_hung_up' });
+    await conversation.finish(leftOrBroke(call));
   } finally {
-    await call.finish({ by: 'caller_hung_up' });
+    await call.finish(leftOrBroke(call));
   }
 }
 export const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
@@ -338,7 +343,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
     return;
   }
-  await call.finish({ by: end.by === 'caller' ? 'caller_hung_up' : 'engine' });
+  await call.finish({ by: end.by === 'caller' ? 'caller_hung_up' : end.by === 'error' ? 'our_failure' : 'engine' });
 }
 
 /** Waits a moment for the event that proves the key: the result of the dial can arrive before it. */
@@ -775,7 +780,7 @@ export function plivoChannel(
             how.by === 'forward_result' ? how.result : { mode: 'cold', targetId: call.target ?? '', reached: 'no' },
           );
           try {
-            await call.live?.finish(how);
+            await call.live?.finish(how.by === 'caller_hung_up' ? leftOrBroke(call) : how);
           } catch {
             desk.wiring.log?.warn({}, 'Plivo call outcome failed');
           } finally {
