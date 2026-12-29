@@ -36,11 +36,13 @@ import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { OperatorCalls } from '../operator-call/service.js';
+import type { AskedTarget } from '../phone/forward-plan.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PhoneAgentServices } from '../phone-agent/services.js';
 import type { PublicAddressService } from '../public-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
+import type { ForwardTarget } from '../screening/config.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { SetupChats } from '../setup-chat/service.js';
 import type { RestateResult } from '../share/restate.js';
@@ -50,7 +52,6 @@ import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
-
 import type { OperationScope } from './scopes.js';
 
 /** The running service's side of a removal; both refuse a receptionist the registry does not show as `removing`. */
@@ -445,6 +446,21 @@ export type AnswerRulesShowResult =
     }
   | { ok: false; reason: string };
 
+/** The settings half of the `settings.forward` operations (PANT-3738, D152). */
+export interface ForwardTargetSettings {
+  /** The phones callers are put through to, in the order they are tried, with their numbers. */
+  showForwardTargets(
+    home: HomePath,
+    slug: Slug,
+  ): Promise<{ ok: true; targets: readonly ForwardTarget[] } | { ok: false; reason: string }>;
+  /** Replaces the list; only a person does. The audit row holds no number. */
+  setForwardTargets(
+    home: HomePath,
+    input: { slug: Slug; targets: readonly AskedTarget[] },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
 /** The settings half of the `settings.rules` operations (memory and rules plan 4.12). */
 export interface AnswerRuleSettings {
   showAnswerRules(home: HomePath, slug: Slug): Promise<AnswerRulesShowResult>;
@@ -495,7 +511,11 @@ export interface RecordingAccess extends RecordingStopAccess {
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices extends AdapterServices, SettingsServices, AnswerRuleSettings {
+export interface OperationServices
+  extends AdapterServices,
+    SettingsServices,
+    Partial<ForwardTargetSettings>,
+    AnswerRuleSettings {
   /** The operator's own calendars and their coming meetings (PANT-3758); absent in a process built without them. */
   yourCalendars?: import('../core/your-calendars.js').YourCalendars;
   /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */

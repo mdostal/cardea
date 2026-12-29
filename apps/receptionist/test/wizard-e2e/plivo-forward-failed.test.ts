@@ -2,11 +2,18 @@
 // can only take a message; the call's one outcome is `message_taken` why `forward_failed`, and
 // `cardea messages list` shows it. A caller who is gone by then is not streamed back.
 import { createHmac, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import type { TurnDecision } from '@cardea/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import { bookingCalcomDescriptor } from '../../src/adapters/booking/calcom/descriptor.js';
 import * as speech from '../../src/adapters/channel/phone-plivo/media.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
+import {
+  calcomBookingAdapter,
+  type FakeCalcomBookingServer,
+  fakeCalcomBooking,
+} from '../support/fake-calcom-booking.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
@@ -35,12 +42,26 @@ interface CallRow {
 }
 
 /** A started Plivo install, one call screened up to its forward, and the dial Cardea answers with. */
-async function screenedToForward(run: (call: Awaited<ReturnType<typeof setUp>>) => Promise<void>) {
+async function screenedToForward(
+  run: (call: Awaited<ReturnType<typeof setUp>>) => Promise<void>,
+  after: { says: string[]; decides: TurnDecision[]; calendar?: FakeCalcomBookingServer } = {
+    says: [MESSAGE_LINE],
+    decides: [TAKES_MESSAGE],
+  },
+) {
   const fake = carrier();
-  const lines = [...CALLER_LINES, MESSAGE_LINE];
+  const { calendar } = after;
+  const lines = [...CALLER_LINES, ...after.says];
   // Callers are heard by `stt.deepgram`, which the wizard sets up on a Plivo line (PANT-2932).
   const ears = fakeDeepgramStt(() => lines.shift());
-  const h = fakeInstall({ adapters: [ears.adapter] });
+  const h = fakeInstall({
+    adapters: [
+      ears.adapter,
+      ...(calendar === undefined
+        ? []
+        : [{ ...bookingCalcomDescriptor(), create: async () => calcomBookingAdapter(calendar) }]),
+    ],
+  });
   const sockets: WebSocket[] = [];
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
     listen() {
@@ -51,7 +72,16 @@ async function screenedToForward(run: (call: Awaited<ReturnType<typeof setUp>>) 
     },
   }));
   async function setUp() {
-    expect((await h.run(['init', '--answers', plivoAnswers(h)])).err).toBe('');
+    const booking =
+      calendar === undefined
+        ? {}
+        : {
+            'adapters.booking': 'booking.calcom',
+            'booking.calcom.API_KEY_FILE': join(h.scratch, 'speech.key'),
+            'booking.time_zone': 'America/Chicago',
+            'booking.event_type': '101',
+          };
+    expect((await h.run(['init', '--answers', plivoAnswers(h, booking)])).err).toBe('');
     expect((await h.run(['start'])).err).toBe('');
     const hooks = new URL(fake.application().answer_url ?? '').pathname.replace(/\/voice$/, '');
     const local = h.started[0]?.publicUrl ?? '';
@@ -108,7 +138,7 @@ async function screenedToForward(run: (call: Awaited<ReturnType<typeof setUp>>) 
       return calls;
     };
     h.script(
-      [...(await fixtureDecisions('fit-forward.convo.yaml')), TAKES_MESSAGE].map((d) =>
+      [...(await fixtureDecisions('fit-forward.convo.yaml')), ...after.decides].map((d) =>
         d.action?.type === 'forward' ? { ...d, action: { ...d.action, targetId: 'operator' } } : d,
       ),
     );
@@ -149,6 +179,48 @@ it('an unanswered forward tells the caller, takes a message and lists it (S11.16
     // The stream that took the message is over: the redirect after it ends the call.
     expect((await post('action')).body).toContain('<Hangup/>');
   });
+});
+
+it('with booking on, the caller is offered a time and picks one without saying again who they are (PANT-3738)', async () => {
+  const at = new Date(Date.now() + 5 * 86_400_000);
+  at.setUTCHours(18, 0, 0, 0);
+  const calendar = await fakeCalcomBooking([at.toISOString()]);
+  const picks: TurnDecision = { say: 'One moment.', action: { type: 'select', optionId: 'slot-1' }, facts: {} };
+  try {
+    await screenedToForward(
+      async ({ h, post, stream, stored }) => {
+        const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
+        expect(result.body).toContain('I can find a time for you to talk, or take a message. Which would you like?');
+        await stream(result.body, 4);
+        // Recorded like any call that ended with a time: the request waits for the operator.
+        expect((await stored(1))[0]?.outcome).toEqual({ kind: 'ended', why: 'completed' });
+        expect(JSON.parse((await h.run(['booking', 'list', SLUG, '--json'])).out).bookings).toMatchObject([
+          {
+            state: 'requested',
+            slot_start: at.toISOString(),
+            attendee_name: 'Riley Sample',
+            note: 'book design project next month',
+          },
+        ]);
+        // The caller's own words from before are given to the model again, as data.
+        const asked = h.asked.map(({ input }) => JSON.stringify(input));
+        expect(asked.filter((one) => one.includes('Stated by the caller earlier on this call'))).toHaveLength(4);
+      },
+      {
+        says: [
+          'A time, please.',
+          'The first one.',
+          'Yes, that one.',
+          'I would rather not give an address.',
+          MESSAGE_LINE,
+        ],
+        decides: [{ say: 'I have one time free. Does that suit you?', action: null, facts: {} }, picks, picks, picks],
+        calendar,
+      },
+    );
+  } finally {
+    await calendar.close();
+  }
 });
 
 it('a caller who is gone when the forward fails is not streamed back', async () => {

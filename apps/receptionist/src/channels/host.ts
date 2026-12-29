@@ -60,6 +60,7 @@ import {
   isStated,
   knownFromCard,
   type ScreeningPolicyHandle,
+  sanitiseFacts,
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
@@ -70,12 +71,21 @@ import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
 import { realtimeTurnText, tapRealtime } from './realtime-taps.js';
 
-/** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
-export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
+/** The name, company and reason a caller gave, from the screening facts; untrusted data for the whisper. */
+export function callerStated(facts: Readonly<Record<string, string>>): {
+  name?: string;
+  company?: string;
+  reason?: string;
+} {
   const pick = (...keys: string[]) => keys.map((key) => facts[key]?.trim()).find((value) => value);
   const name = pick('name', 'caller_name');
+  const company = pick('company', 'organisation', 'organization');
   const reason = pick('reason', 'topic', 'purpose');
-  return { ...(name === undefined ? {} : { name }), ...(reason === undefined ? {} : { reason }) };
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(company === undefined ? {} : { company }),
+    ...(reason === undefined ? {} : { reason }),
+  };
 }
 
 export type HostMode = 'screen' | 'message_only';
@@ -198,7 +208,7 @@ export interface ConversationHostDeps {
   booking?(info: {
     contact: ContactRef;
     sessionId: string;
-    /** `message_only` books only where the factory says so: on a typed channel, never on a call. */
+    /** `message_only` books too: a caller nobody could be reached for may still pick a time (PANT-3738). */
     mode: HostMode;
     calendarPolicy?: SessionPolicy;
   }): Promise<BookingSession | undefined>;
@@ -273,6 +283,8 @@ export interface HostedConversationHost extends ConversationHost {
     channelSessionRef: string;
     contact: ContactRef;
     mode?: HostMode;
+    /** What the caller stated earlier on the same call (PANT-3738); see `ConversationHost.begin`. */
+    stated?: Readonly<Record<string, string>>;
     internalCall?: boolean;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
@@ -425,6 +437,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       intake,
       practice = false,
       trying,
+      stated: statedBefore,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
@@ -518,7 +531,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
       const mayBook = !neverThrough && (inbound === undefined || inbound.route === 'escalate_or_book');
-      // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
+      // Both modes book: a typed conversation (S13.6), and a call whose put-through nobody took (PANT-3738).
       const bookingSession = mayBook
         ? await deps.booking?.({
             contact,
@@ -528,7 +541,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           })
         : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
-      let stated: Readonly<Record<string, string>> = {};
+      const startingFacts = statedBefore === undefined ? {} : sanitiseFacts(effective, statedBefore);
+      let stated: Readonly<Record<string, string>> = startingFacts;
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
@@ -604,11 +618,21 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let earlyFacts: Readonly<Record<string, unknown>> = {};
       let nextNotice: string | undefined;
       let nextData: string | undefined;
+      // The caller's own words from before the put-through, as data in every turn: the engine keeps the keys only.
+      const saidBefore: ContentPart | undefined =
+        Object.keys(startingFacts).length === 0
+          ? undefined
+          : {
+              type: 'text',
+              text: `Stated by the caller earlier on this call: ${JSON.stringify(startingFacts)}`,
+              origin: 'memory',
+            };
       const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
         if (early === undefined) partySaid.push(partyText(turn));
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
         if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
+        if (saidBefore !== undefined) parts.push(saidBefore);
         // An early call reads the notice; only the turn's own call takes it.
         if (early === undefined) {
           nextData = undefined;
@@ -727,6 +751,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             guard,
             clock: deps.clock,
             allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
+            startingFacts,
             ...(bookingSession
               ? {
                   allowedOptions: () => bookingSession.allowedOptions(),
@@ -876,6 +901,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
+        // Read by a phone channel, so a caller nobody took the call of is not asked everything again (PANT-3738).
+        facts: () => live.facts?.() ?? {},
         // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
           if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) live.noteInterrupted?.(heardText);

@@ -653,12 +653,23 @@ export interface LiveCallRef {
   session_id: string;
 }
 
+/** One phone callers are put through to; its label arrives in `untrusted`, as `targets[<i>].label` (PANT-3738). */
+export interface ForwardPhone {
+  id: string;
+  own: boolean;
+  masked: string | null;
+  number: string | null;
+  reachable: boolean;
+}
+
 /** What the panel reads of a live call from `calls.live.list`; everything else comes from the stream. */
 export interface LiveCallSummary {
   session_id: string;
   controls: string[];
   /** Where "Put through" sends this call: a configured target's id and label, never a number. */
   forward_target: { id: string; label: string } | null;
+  /** Every phone it may be sent to, in the order they are tried (PANT-3738). */
+  forward_targets: { id: string; label: string }[];
 }
 
 /**
@@ -2440,6 +2451,18 @@ export interface Operations {
     };
   };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
+  'settings.forward.list': {
+    input: { slug: string };
+    output: { receptionist: string; targets: ForwardPhone[]; own_phone: string | null };
+  };
+  'settings.forward.set': {
+    input: {
+      slug: string;
+      targets: readonly { id?: string; label?: string; number?: string; own?: true }[];
+      abroad?: boolean;
+    };
+    output: SettingChange;
+  };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'phone_agent.options': { input: { slug: string }; output: PhoneAgentOptions };
   'phone_agent.show': { input: { slug: string }; output: PhoneAgentShown };

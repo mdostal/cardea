@@ -12,6 +12,9 @@ const PROTECTED_SETTINGS = new Set<string>([
   'knowledge.levels',
   'type',
   'level',
+  'handover.through',
+  'handover.ring_seconds',
+  'handover.unanswered',
   'response_rules.may_respond',
 ]);
 const PROTECTED_GROUPS = new Set(['recording', 'rules', 'safety', 'adapters']);

@@ -43,6 +43,11 @@ Where a caller goes when the receptionist puts them through (PANT-3653, [phone.m
 | `handover.ring` | `phone` | `phone`, `app`, `app_then_phone` | no | Rings your phone, asks a signed-in browser with notifications on, or asks the browser and then rings the phone. |
 | `handover.wait_seconds` | 20 | a whole number from 5 to 120 | no | How long the browser is asked before the phone rings or a message is taken. |
 | `push.handover` | `true` | `true`, `false` | no | Whether a browser may be asked at all. Off, the phone rings. |
+| `handover.through` | `fit` | `always_list`, `urgent`, `fit`, `nobody` | yes | Who may be put through at all. |
+| `handover.ring_seconds` | 25 | a whole number from 10 to 60 | yes | How long each phone rings. |
+| `handover.unanswered` | `message` | `message`, `next` | yes | Goes back to the caller, or tries the next phone first. |
+
+The last three, and the phones themselves (`cardea settings forward list` and `set`), are on the page under Settings, **Put through** (PANT-3738).
 
 ## Cover for me
 
