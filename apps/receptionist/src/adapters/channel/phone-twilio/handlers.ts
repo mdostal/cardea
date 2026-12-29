@@ -216,6 +216,10 @@ export interface PhoneCallDeps {
    * never answered. Absent, nothing is announced.
    */
   recordingAnnouncement?(): Promise<string | undefined>;
+  /** The caller has heard the announcement of this call (by the channel's own reference): recording may start. */
+  recordingAnnounced?(channelSessionRef: string): void;
+  /** The call is about to ring the operator: its recording ends first. */
+  recordingLeaves?(channelSessionRef: string): Promise<void>;
   /**
    * Whether this call is the operator's forwarding test of an old line coming back through it
    * (s11-one-phone): `from` is the caller, `forwardedFrom` the number that forwarded it when the

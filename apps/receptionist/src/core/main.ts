@@ -133,15 +133,10 @@ import { createOperatorAddressService } from '../operator-address/service.js';
 import { settleOperatorCalls } from '../operator-call/store.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
+import { storedRecorders } from '../phone/recorders.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import {
-  PUBLIC_BASE_URL_KEY,
-  readInstallSetting,
-  speechRoleOf,
-  storedPhoneWiring,
-  storedRecorder,
-} from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf, storedPhoneWiring } from '../phone/stored.js';
 import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
@@ -247,6 +242,7 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { collectRecordings, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
@@ -572,11 +568,13 @@ export function instanceServices(
       playRecording(
         {
           callRecords: coreServices.callRecords,
-          async recorder(h, s) {
+          async recorder(h, s, channelId) {
             const runtime = mechanism.open(h);
             try {
               return {
-                recorder: await storedRecorder({ slug: s, runtime, registry: mechanism.registry }),
+                recorder: (await storedRecorders({ home: h, slug: s, runtime, registry: mechanism.registry }))(
+                  channelId,
+                ),
                 close: () => runtime.close(),
               };
             } catch (error) {
@@ -1518,6 +1516,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Recordings still at the phone company are brought here now and every ten minutes (PANT-3736).
+  const recordings = startRecordingsCollection({
+    round: async () =>
+      collectRecordings({
+        home,
+        slugs: (await receptionistStatus(home)).filter((r) => r.state === 'ready').map((r) => r.slug),
+        open: (opened) => mechanism.open(opened),
+        registry: mechanism.registry,
+        log: logger,
+      }),
+    log: logger,
+  });
   // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
   // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
   // The choice is read each night, so connecting backups while this runs needs no restart.
@@ -1656,6 +1666,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([
           phoneAgentRefresh.stop(),
           retention.stop(),
+          recordings.stop(),
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),

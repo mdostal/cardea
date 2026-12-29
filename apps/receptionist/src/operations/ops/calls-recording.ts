@@ -13,7 +13,7 @@ import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { RecordingStopError } from '../../recording/control.js';
 import { RecordingStartError } from '../../recording/operator-start.js';
-import { CallRecorderError } from '../../recording/twilio-recorder.js';
+import { CallRecorderError } from '../../recording/recorder-error.js';
 import { TakeoverError } from '../../takeover/types.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation } from '../types.js';

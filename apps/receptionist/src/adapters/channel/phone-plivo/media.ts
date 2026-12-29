@@ -163,6 +163,8 @@ export function mediaBridge(
   let completed: (() => void) | undefined;
   let sequence = 0;
   let queued = 0;
+  /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
+  let held = false;
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -234,7 +236,7 @@ export function mediaBridge(
   };
   const listener = speech.listen((voicePrompt, last, quiet) => {
     if (closing) return;
-    if (interruptible && queued > 0) {
+    if (interruptible && !held && queued > 0) {
       generation++;
       queued = 0;
       cut.abort();
@@ -280,6 +282,17 @@ export function mediaBridge(
   return {
     relay,
     roomSound: startBed,
+    /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
+    async sayWhole(say: () => void): Promise<boolean> {
+      held = true;
+      try {
+        say();
+        await playback;
+        return !closing && socket.isOpen();
+      } finally {
+        held = false;
+      }
+    },
     frame(text: string) {
       try {
         const frame = JSON.parse(text);

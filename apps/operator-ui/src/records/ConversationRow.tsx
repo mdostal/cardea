@@ -6,10 +6,13 @@ import type { ConversationSummary, Untrusted } from '../api/operations';
 import { HandledBy } from '../app/Face';
 import { rowProps } from '../app/rows';
 import { CheckIcon, EndedIcon, MessageIcon, MissedIcon, PauseIcon } from '../components/icons';
+import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { PlayButton } from '../customize/PlayButton';
 import { readable } from '../screens/PhoneLine';
 import { channelName, missedWords, outcomeWords } from './plain';
 import { duration, isToday, when } from './text';
+import { type RowSound, rowKeyOf } from './useRowSound';
 
 type Words = Untrusted[string];
 
@@ -65,6 +68,7 @@ export function ConversationRow({
   line,
   by,
   hidden,
+  sound,
 }: {
   item: ListedConversation;
   now: Date;
@@ -74,6 +78,8 @@ export function ConversationRow({
   by: boolean;
   /** This device may not read names and numbers. */
   hidden: boolean;
+  /** Plays a recorded call; one at a time over the whole list. */
+  sound?: RowSound;
 }) {
   const { row, name, about, number } = item;
   const end = endOf(row);
@@ -124,6 +130,19 @@ export function ConversationRow({
           </span>
         </time>
       </Link>
+      {sound && row.has_audio && !hidden ? (
+        <>
+          <PlayButton
+            id={rowKeyOf(row.receptionist, row.id)}
+            label={`the recording from ${day}, ${time}`}
+            sampler={sound}
+            onPlay={() => sound.toggle(row.receptionist, row.id)}
+          />
+          {sound.problem && sound.at === rowKeyOf(row.receptionist, row.id) ? (
+            <StatusLine tone="warn">{sound.problem}</StatusLine>
+          ) : null}
+        </>
+      ) : null}
     </li>
   );
 }

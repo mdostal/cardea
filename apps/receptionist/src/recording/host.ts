@@ -22,16 +22,11 @@ import {
   type TurnHandler,
 } from '@cardea/conversation';
 import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
-import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
+import { AUDIO_CAPABLE_CHANNELS, RECORDING_ANNOUNCEMENT } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
 
-/**
- * Spoken before the greeting whenever audio is recorded. Fixed text: it names the phrase that
- * stops the recording, because the stop detector only knows a short list of phrases.
- */
-export const RECORDING_ANNOUNCEMENT =
-  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';
+export { RECORDING_ANNOUNCEMENT };
 
 /**
  * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
@@ -64,6 +59,11 @@ export class RecordingNotChosenError extends Error {
 
 /** The carrier's call recording service, addressed by the channel's own reference of a call. */
 export interface CallRecorder {
+  /**
+   * The channel says when the announcement has been heard (`HostRecording.announced`), and the recording starts then.
+   * Without it, it starts with the caller's first words after the announcement.
+   */
+  readonly fromAnnouncement?: true;
   start(channelSessionRef: string): Promise<{ recordingId: string }>;
   stop(channelSessionRef: string, recordingId: string): Promise<void>;
   /**
@@ -72,14 +72,14 @@ export interface CallRecorder {
    */
   delete?(recordingId: string): Promise<void>;
   /**
-   * Streams a finished recording from the carrier, nothing copied to disk (s7-recording-playback). A
+   * Streams a finished recording from where it is kept (s7-recording-playback). A
    * `range` (one `bytes=` range) is passed on; the answer says whether the carrier honoured it. Absent
    * when the carrier offers no playback.
    */
   fetch?(recordingId: string, opts?: { range?: string; signal?: AbortSignal }): Promise<RecordingAudio>;
 }
 
-/** A recording as the carrier sends it: the audio itself, never written anywhere by Cardea. */
+/** A recording as the carrier sends it, or as it is kept on this computer. */
 export interface RecordingAudio {
   /** 206 when the carrier answered the range asked for, 200 for the whole recording. */
   status: 200 | 206;
@@ -169,6 +169,10 @@ export interface HostRecording {
   announcement(): Promise<string | undefined>;
   /** What is being kept of a channel session now; undefined when no session of it is live. */
   kept(channelSessionRef: string): { notes: boolean; audio: boolean } | undefined;
+  /** The caller has heard the announcement: the recording of this channel session may start. Never rejects. */
+  announced(channelSessionRef: string): void;
+  /** The call is about to be put through: its recording ends first. Never rejects. */
+  leaving(channelSessionRef: string): Promise<void>;
   /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
   audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
   /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
@@ -215,6 +219,16 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const notes = state === 'recording';
       return { notes, audio: notes && sessions.mode(owner) === 'audio' };
     },
+    announced(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      const { recorder } = deps;
+      if (owner === undefined || recorder === undefined || sessions.mode(owner) !== 'audio') return;
+      void sessions.startAudio(owner, starter(channelSessionRef, recorder));
+    },
+    async leaving(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      if (owner !== undefined) await sessions.endAudio(owner);
+    },
     audioStarter(sessionId) {
       const ref = refs.get(sessionId);
       return canRecordAudio && deps.recorder !== undefined && ref !== undefined
@@ -257,7 +271,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           } catch (error) {
             warn(error, "a caller's request to stop recording was not fully carried out");
           }
-        } else if (turns === 1) {
+        } else if (turns === 1 && recorder?.fromAnnouncement !== true) {
           // The first turn arrives after the announcement was spoken: only now may audio be recorded.
           startAudio();
         }

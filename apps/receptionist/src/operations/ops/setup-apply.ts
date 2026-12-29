@@ -130,6 +130,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
     'adapters',
     'response_rules',
     'recording',
+    'retention',
     'meetings',
     'booking',
     'brain',
@@ -142,7 +143,10 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
       add(
         `${group}.${key}`,
         value,
-        group !== 'booking' && group !== 'room_sound' && (group !== 'meetings' || key === 'joiners'),
+        group !== 'booking' &&
+          group !== 'retention' &&
+          group !== 'room_sound' &&
+          (group !== 'meetings' || key === 'joiners'),
       );
     }
   }

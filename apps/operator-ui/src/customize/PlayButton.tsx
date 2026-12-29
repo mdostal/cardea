@@ -11,7 +11,7 @@ export function PlayButton({
   id: string;
   /** What is heard, for example "Kore". */
   label: string;
-  sampler: Sampler;
+  sampler: Pick<Sampler, 'at' | 'state'>;
   onPlay(): void;
 }) {
   const state = sampler.at === id ? sampler.state : 'idle';

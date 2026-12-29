@@ -184,6 +184,9 @@ const days = (name: string) =>
     .nullable()
     .default(null);
 
+/** How long a receptionist set up from now on keeps the sound of phone calls (PANT-3736). */
+export const NEW_RECORDINGS_DAYS = 30;
+
 /** How long what is stored about callers is kept, in days; null keeps it. */
 const retention = z.strictObject({
   transcripts_days: days('transcripts_days'),

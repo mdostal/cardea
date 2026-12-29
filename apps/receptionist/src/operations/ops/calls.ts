@@ -41,6 +41,8 @@ export const callFields = {
   recording_state: z.enum(['on', 'off', 'stopped']),
   /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
   recording_mode: z.enum(['audio', 'transcript_only']).nullable(),
+  /** True when the sound of a phone call can be played now; false once it was deleted. */
+  has_audio: z.boolean(),
   /** How the conversation came in; null for a typed one. */
   path: z.enum(CALL_PATHS).nullable(),
   /** The meeting it was held in, for `meetings.show`, and why the receptionist left it. */
@@ -97,6 +99,7 @@ export function callView(call: StoredCall) {
     message_id: call.messageId,
     recording_state: call.recordingState,
     recording_mode: call.recordingMode,
+    has_audio: call.audioRecordingId !== null && call.channelId.startsWith('channel.phone-'),
     path: callPathOf(call),
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,

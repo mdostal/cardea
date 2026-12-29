@@ -8,6 +8,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - See everybody's conversations in one list: choose a company, then Everyone, a group or one receptionist by face. The list shows calls, missed calls, messages, meetings and typed talks, and can be narrowed to one phone line, a day or a word. People shows everyone who called, once each (phone calls and meetings: not proven live).
 - See who did what on the Insights page: calls, missed calls, messages, bookings, time talked and more for each receptionist and all together, compared with the time before. Every number opens the conversations behind it (phone calls and meetings: not proven live).
 - See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
+- Record phone calls on a Plivo line and play them back from the list or the call's page, with the caller and the receptionist on separate sides. Callers hear it first and can stop it. The sound is kept on your computer, Plivo's copy is deleted, and Settings says for how long it is kept (not proven live).
 
 ## 0.1.0 (2026-12-28)
 

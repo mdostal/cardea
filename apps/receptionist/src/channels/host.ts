@@ -892,6 +892,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
+        // Read by a phone channel, so a caller nobody took the call of is not asked everything again (PANT-3738).
+        facts: () => live.facts?.() ?? {},
         // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
           if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) live.noteInterrupted?.(heardText);

@@ -11,6 +11,7 @@ import { composeEvents } from '../../src/events/compose.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../src/events/journal.js';
 import {
   AUDIO_CAPABLE_CHANNELS,
+  callRecordingOf,
   RECORDING_ANNOUNCEMENT,
   RECORDING_PATH_STATEMENTS,
   RECORDING_PATHS_TEXT,
@@ -103,7 +104,13 @@ describe('S1.117 transcript-only paths', () => {
       expect(RECORDING_REMINDER).toContain(line);
     }
     // Only the carrier path can record audio; the browser voice runtime says it cannot.
-    expect(AUDIO_CAPABLE_CHANNELS).toEqual(['channel.phone-twilio']);
+    expect(AUDIO_CAPABLE_CHANNELS).toEqual(['channel.phone-twilio', 'channel.phone-plivo']);
+    const speech = 'voice_runtime.carrier_speech';
+    expect(callRecordingOf('channel.phone-twilio', speech)).toEqual({ possible: 'yes', kept: 'phone_company' });
+    expect(callRecordingOf('channel.phone-plivo', speech)).toEqual({ possible: 'yes', kept: 'this_computer' });
+    expect(callRecordingOf('channel.phone-plivo', 'voice_runtime.gemini-live').possible).toBe('not_this_way');
+    expect(callRecordingOf('channel.phone-telnyx', speech).possible).toBe('not_this_company');
+    expect(callRecordingOf(null, speech).possible).toBe('no_phone');
     expect(LIVEKIT_CAPABILITIES.audioRecording).toBe(false);
 
     const home = await recordingHome();
