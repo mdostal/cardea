@@ -4,7 +4,7 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterEach } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import {
   createEventStream,
   type EventStreamDeps,
@@ -93,7 +93,7 @@ function countingBus(bus: ConversationEventBus) {
 }
 
 const cleanups: (() => Promise<void> | void)[] = [];
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const fn of cleanups.splice(0).reverse()) await fn();
 });
 

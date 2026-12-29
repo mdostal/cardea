@@ -1,6 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { BaseSequencer, type TestSpecification } from 'vitest/node';
+
+// The longest file, two full installs, starts first: left to the end, the other workers wait for it.
+class LongestFirst extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const sorted = await super.sort(files);
+    const long = (spec: TestSpecification) => spec.moduleId.endsWith('/test/scripts/pack.test.ts');
+    return [...sorted.filter(long), ...sorted.filter((spec) => !long(spec))];
+  }
+}
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -18,6 +28,9 @@ const project = (name: string, root: string) => ({
   test: {
     name,
     root: here(root),
+    // Loading the whole service again for each of 1,300 files took as long as the tests themselves. The
+    // files of a worker share it; test/setup.ts loads it anew around a file that replaces a module.
+    isolate: name !== 'application',
     include: ['test/**/*.test.ts'],
     environment: 'node',
     setupFiles: [here('./test/setup.ts')],
@@ -29,6 +42,7 @@ const project = (name: string, root: string) => ({
 
 export default defineConfig({
   test: {
+    sequence: { sequencer: LongestFirst },
     projects: [
       project('engine', './packages/conversation'),
       project('application', './apps/receptionist'),

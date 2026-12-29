@@ -23,6 +23,7 @@ import type { PersonClient, PhoneLine } from '../api/person';
 import { ANSWERING } from '../app/connections';
 import { demoConversations, demoPeople } from './conversations';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
+import { demoInsights } from './insights';
 import recorded from './wizard-script.json';
 
 interface RecordedTurn {
@@ -286,6 +287,14 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         return demoConversations(now, input);
       case 'conversations.people':
         return demoPeople(now, input);
+      case 'insights.show':
+        return {
+          data: demoInsights(
+            now,
+            input,
+            receptionists.map(({ slug }) => slug),
+          ),
+        };
       case 'conversations.find': {
         const held = exampleCalls(now).calls.some((call) => call.id === input.id);
         return {

@@ -16,6 +16,23 @@ export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 /** What is listed when nothing is asked for: everything but the operator's own tests. */
 export const LISTED_KINDS: readonly ConversationKind[] = ['call', 'meeting', 'typed'];
 
+/** What came of a conversation, or was made of it since (PANT-3892): each narrows a list, and is a figure of Insights. */
+export const CONVERSATION_MARKS = [
+  'answered',
+  'put_through',
+  'reached',
+  'hung_up',
+  'unread',
+  'booked',
+  'withheld',
+  'scored',
+  'rated_good',
+  'rated_needs_work',
+  'follow_up_open',
+  'follow_up_late',
+] as const;
+export type ConversationMark = (typeof CONVERSATION_MARKS)[number];
+
 /** The records `find` looks for. */
 export const RECORD_KINDS = ['conversation', 'message', 'meeting', 'booking', 'thread'] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
@@ -26,6 +43,12 @@ export interface ConversationFilter {
   /** From this time on, and before that one, as `toISOString` writes them. */
   since?: string | undefined;
   until?: string | undefined;
+  /** Only those with this mark. */
+  only?: ConversationMark | undefined;
+  /** The day a follow-up due before it is late, as YYYY-MM-DD. */
+  today?: string | undefined;
+  /** Only those that ended from this hour of the day to before that one, by a clock ahead of UTC as `clock` says. */
+  hours?: { from: number; to: number; clock: readonly { until: number | null; minutes: number }[] } | undefined;
   /** Words of a name, a number or what it was about. */
   search?: string | undefined;
 }
@@ -69,6 +92,12 @@ export interface ConversationReads {
   callers(filter: ConversationFilter): Promise<FoundCallers>;
   details(contactIds: readonly string[]): Promise<CallerDetails[]>;
   find(id: string): Promise<RecordKind[]>;
+  /** What Insights adds up, by the filters of the list. */
+  figures(filter: ConversationFilter): Promise<import('./insights.js').FileFigures>;
+  /** The phone calls of the filter: when each ended, and whether it was missed. */
+  callTimes(filter: ConversationFilter): Promise<{ at: string; missed: boolean }[]>;
+  /** When the first conversation ended that is no test; null when there is none. */
+  firstAt(filter: Pick<ConversationFilter, 'line'>): Promise<string | null>;
 }
 
 export interface PageQuery extends ConversationFilter {
@@ -89,7 +118,7 @@ const TYPE = `case when c.meeting_id is not null then 'meeting'
 
 const HAS_MESSAGE = 'exists (select 1 from messages m where m.call_id = c.id)';
 
-const KIND_TEST: Readonly<Record<ConversationKind, string>> = {
+export const KIND_TEST: Readonly<Record<ConversationKind, string>> = {
   call: `(${TYPE}) = 'call'`,
   missed: `((${TYPE}) = 'call' and c.missed is not null)`,
   message: `((${TYPE}) = 'call' and ${HAS_MESSAGE})`,
@@ -98,11 +127,57 @@ const KIND_TEST: Readonly<Record<ConversationKind, string>> = {
   test: `(${TYPE}) = 'test'`,
 };
 
+const OUTCOME = (path: string) => `json_extract(c.outcome_json, '$.${path}')`;
+const ITEMS = 'select 1 from call_action_items i where i.call_id = c.id';
+const RATED = (rating: string) =>
+  `exists (select 1 from call_reviews r where r.call_id = c.id and r.rating = '${rating}')`;
+
+/** Notes from before their items were rows have open ones only, until they are first read. */
+const MARK_TEST: Readonly<Record<ConversationMark, string>> = {
+  answered: `((${TYPE}) = 'call' and c.missed is null)`,
+  put_through: `(c.outcome_kind = 'forwarded' and c.missed is null)`,
+  reached: `(c.outcome_kind = 'forwarded' and c.missed is null and ${OUTCOME('reached')} = 'yes')`,
+  hung_up: `(c.outcome_kind = 'ended' and c.missed is null and ${OUTCOME('why')} = 'caller_hung_up')`,
+  unread: 'exists (select 1 from messages m where m.call_id = c.id and m.read_at is null)',
+  booked: `exists (select 1 from booking_requests b where b.contact_id = c.contact_id and b.origin = 'caller'
+    and b.state = 'booked' and b.created_at between c.started_at and c.ended_at)`,
+  withheld: 'coalesce(c.number_withheld, 0) = 1',
+  scored: 'exists (select 1 from call_scores s where s.call_id = c.id)',
+  rated_good: RATED('good'),
+  rated_needs_work: RATED('needs_work'),
+  follow_up_open: `(exists (${ITEMS} and i.done_at is null) or (not exists (${ITEMS}) and exists (
+    select 1 from call_notes n where n.call_id = c.id and n.state = 'written'
+      and json_array_length(n.result, '$.actions') > 0)))`,
+  follow_up_late: `exists (${ITEMS} and i.done_at is null and i.due < ?)`,
+};
+
+/** The test for a mark; a late follow-up is one due before `today`. */
+export function marked(mark: ConversationMark, today: string | undefined): Condition {
+  return { sql: MARK_TEST[mark], values: mark === 'follow_up_late' ? [today ?? ''] : [] };
+}
+
+/** The test for an hour of the day: the clock's distance from UTC changes with the season. */
+function inHours({ from, to, clock }: NonNullable<ConversationFilter['hours']>): Condition {
+  const values: string[] = [];
+  const cases = clock.flatMap(({ until, minutes }) => {
+    if (until === null) return [];
+    values.push(new Date(until).toISOString(), `${minutes} minutes`);
+    return ['when c.ended_at < ? then ?'];
+  });
+  values.push(`${clock.at(-1)?.minutes ?? 0} minutes`);
+  const shift = cases.length === 0 ? '?' : `case ${cases.join(' ')} else ? end`;
+  // Whole numbers from the operation's own check, so they are written in, not bound.
+  return {
+    sql: `cast(strftime('%H', c.ended_at, ${shift}) as integer) between ${Math.trunc(from)} and ${Math.trunc(to) - 1}`,
+    values,
+  };
+}
+
 const like = (text: string) => `%${text.replace(/[\\%_]/g, (mark) => `\\${mark}`)}%`;
 const digitsOf = (column: string) =>
   ['+', ' ', '-', '(', ')', '.'].reduce((sql, mark) => `replace(${sql}, '${mark}', '')`, column);
 
-interface Condition {
+export interface Condition {
   sql: string;
   values: string[];
 }
@@ -135,7 +210,7 @@ function matching(search: string | undefined): Condition | undefined {
 }
 
 /** The filter without its words. */
-function within({ line, since, until }: ConversationFilter): Condition {
+export function within({ line, since, until, only, today, hours }: ConversationFilter): Condition {
   const tests: string[] = [];
   const values: string[] = [];
   for (const [test, value] of [
@@ -146,6 +221,11 @@ function within({ line, since, until }: ConversationFilter): Condition {
     if (value === undefined) continue;
     tests.push(test);
     values.push(value);
+  }
+  for (const part of [only && marked(only, today), hours && inHours(hours)]) {
+    if (!part) continue;
+    tests.push(part.sql);
+    values.push(...part.values);
   }
   return { sql: tests.length === 0 ? '1' : tests.join(' and '), values };
 }

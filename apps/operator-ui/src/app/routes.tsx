@@ -12,6 +12,7 @@ import { ContactCardScreen } from '../screens/ContactCard';
 import { ContactsOutbox } from '../screens/ContactsOutbox';
 import { HomeScreen } from '../screens/Home';
 import { Inbox } from '../screens/Inbox';
+import { InsightsScreen } from '../screens/Insights';
 import { Interviews } from '../screens/Interviews';
 import { Knowledge } from '../screens/Knowledge';
 import { Levels } from '../screens/Levels';
@@ -109,6 +110,13 @@ export const sections: readonly Section[] = [
       { path: '/outbox', label: 'Contacts outbox', screen: <ContactsOutbox /> },
       { path: '/levels', label: 'Levels', screen: <Levels /> },
     ],
+  },
+  {
+    // What each receptionist did, in figures (PANT-3892).
+    path: '/insights',
+    label: 'Insights',
+    icon: 'insights',
+    screens: [{ path: '/insights', label: 'Insights', screen: <InsightsScreen /> }],
   },
   {
     path: '/knowledge',

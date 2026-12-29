@@ -18,9 +18,9 @@ import { UntrustedCard } from '../components/UntrustedText';
 import { CALLS_MARK } from '../records/CallRow';
 import { ConversationRow, type ListedConversation } from '../records/ConversationRow';
 import { type Filters, TYPES, useFilters } from '../records/filters';
+import { DURING, LineAndWhen } from '../records/LineAndWhen';
 import { LoadMore, Partly, useNotRead } from '../records/ListParts';
 import { LiveRow } from '../records/LiveRow';
-import { PERIODS } from '../records/period';
 import { PAGE } from '../records/text';
 import { type Line, useLines } from '../records/useLines';
 import { usePages } from '../records/usePages';
@@ -70,24 +70,14 @@ function useGoingOn(whose: string, listed: ReadonlySet<string>, refresh: () => v
   return mine.filter((one) => one.endedAt === undefined || wait.includes(one));
 }
 
-const DURING: Readonly<Record<string, string>> = {
-  today: ' today',
-  yesterday: ' yesterday',
-  week: ' in the last 7 days',
-  month: ' in the last 30 days',
-  own: ' on these dates',
-};
-
 /** What was looked for and not found, as one sentence. */
 export function noneWords(filters: Filters, line: string | null): string {
   const what = filters.people ? 'callers' : filters.type.many;
   const on = line ? ` on ${line}` : '';
-  return `No ${what}${on}${DURING[filters.period] ?? ''}${filters.query ? ' with these words' : ''}.`;
+  return `No ${what}${on}${DURING[filters.period] ?? ''}${filters.also ? ` under “${filters.also.words}”` : ''}${filters.query ? ' with these words' : ''}.`;
 }
 
 function FilterBar({ filters, lines, search }: { filters: Filters; lines: readonly Line[]; search: boolean }) {
-  const { line, period, set } = filters;
-  const known = line === null || lines.some((one) => one.id === line);
   return (
     <div className="filters">
       {search ? (
@@ -103,57 +93,13 @@ function FilterBar({ filters, lines, search }: { filters: Filters; lines: readon
           />
         </label>
       ) : null}
-      {lines.length > 1 || !known ? (
-        <label>
-          <span className="small muted">Phone line </span>
-          <select className="field" value={line ?? ''} onChange={(event) => set({ line: event.target.value })}>
-            <option value="">Every line</option>
-            {lines.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name}
-              </option>
-            ))}
-            {known ? null : <option value={line ?? ''}>A line that is no longer here</option>}
-          </select>
-        </label>
-      ) : null}
-      <label>
-        <span className="small muted">When </span>
-        <select
-          className="field"
-          value={period}
-          onChange={(event) => set({ when: event.target.value, from: null, to: null })}
-        >
-          {PERIODS.map((one) => (
-            <option key={one.value} value={one.value}>
-              {one.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {period === 'own' ? (
-        <>
-          <label>
-            <span className="small muted">From </span>
-            <input
-              type="date"
-              className="field"
-              value={filters.from}
-              max={filters.to || undefined}
-              onChange={(event) => set({ from: event.target.value })}
-            />
-          </label>
-          <label>
-            <span className="small muted">Until, that day too </span>
-            <input
-              type="date"
-              className="field"
-              value={filters.to}
-              min={filters.from || undefined}
-              onChange={(event) => set({ to: event.target.value })}
-            />
-          </label>
-        </>
+      <LineAndWhen {...filters} lines={lines} />
+      {filters.also ? (
+        <button type="button" className="only" onClick={() => filters.set({ only: null, hours: null })}>
+          <span className="sr-only">Show all again, not only: </span>
+          {filters.also.words}
+          <span aria-hidden="true"> ×</span>
+        </button>
       ) : null}
     </div>
   );
@@ -233,6 +179,7 @@ export function Calls({ now = systemNow }: CallsProps) {
   const asked = {
     ...(filters.line ? { line: filters.line } : {}),
     ...filters.bounds,
+    ...filters.also?.asked,
     ...(filters.query ? { search: filters.query } : {}),
     limit: PAGE,
   };

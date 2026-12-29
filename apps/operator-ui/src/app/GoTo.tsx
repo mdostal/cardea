@@ -40,13 +40,17 @@ interface Place {
   scope?: { who: string; company: string };
 }
 
+const WORDS: Readonly<Record<string, string>> = {
+  '/insights': 'figures numbers statistics report who did what missed',
+};
+
 const PLACES: readonly Place[] = [
   ...sections.flatMap((section) =>
     section.screens.map((screen) => ({
       id: screen.path,
       title: screen.label,
       about: screen.label === section.label ? 'Page' : section.label,
-      words: '',
+      words: WORDS[screen.path] ?? '',
       path: screen.path,
     })),
   ),
@@ -94,6 +98,7 @@ function Finder({ onClose }: { onClose(): void }) {
   const [, navigate] = useLocation();
   const { slug } = useSelection();
   const { companies, several, choose } = useScope();
+  const [location] = useLocation();
   const { list } = useReceptionists();
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
@@ -139,13 +144,13 @@ function Finder({ onClose }: { onClose(): void }) {
             .map(({ who, title }) => ({
               id: `s:${company.key}:${who}`,
               title,
-              about: 'Conversations together',
+              about: location === '/insights' ? 'Insights together' : 'Conversations together',
               words: 'company conversations all',
               scope: { who, company: company.key },
             }));
         });
     return [...PLACES, ...own, ...others, ...together];
-  }, [slug, list, companies, several]);
+  }, [slug, list, companies, several, location]);
   const found = findPlaces(places, typed);
   const chosen = Math.min(at, found.length - 1);
 

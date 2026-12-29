@@ -4,6 +4,7 @@
 import { closeSync, constants as fsConstants, lstatSync, statSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type StatementSync, constants as sqliteConstants } from 'node:sqlite';
 import { openNoFollow } from '../home/access.js';
+import { waitsForDisk } from '../home/durable.js';
 import { type FileLock, lockFor, StoreLockError } from './file-lock.js';
 
 export interface SqliteHandle {
@@ -94,6 +95,7 @@ export async function openStore(path: string, opts: { applicationId?: number } =
     db.enableDefensive(true);
     db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.exec('pragma journal_mode = wal');
+    if (!waitsForDisk()) db.exec('pragma synchronous = off');
     db.exec('pragma foreign_keys = on');
     // Deleted text is overwritten, not left in free pages: erasing a person must leave no bytes of them.
     db.exec('pragma secure_delete = on');

@@ -67,6 +67,21 @@ export interface ReceptionistSummary {
 export type ConversationType = 'call' | 'meeting' | 'typed' | 'test';
 export type ConversationKind = ConversationType | 'missed' | 'message';
 
+/** What came of a conversation, or was made of it since (PANT-3892): `only` narrows a list to one. */
+export type ConversationMark =
+  | 'answered'
+  | 'put_through'
+  | 'reached'
+  | 'hung_up'
+  | 'unread'
+  | 'booked'
+  | 'withheld'
+  | 'scored'
+  | 'rated_good'
+  | 'rated_needs_work'
+  | 'follow_up_open'
+  | 'follow_up_late';
+
 /** One row of `conversations.list`: a call as `calls.list` gives it, and whose it is. */
 export interface ConversationSummary extends CallSummary {
   receptionist: string;
@@ -92,9 +107,52 @@ export interface ConversationFilter {
   line?: string;
   since?: string;
   until?: string;
+  only?: ConversationMark;
+  /** From this hour of the day to before that one, by the clock of `time_zone`. */
+  from_hour?: number;
+  to_hour?: number;
+  time_zone?: string;
   search?: string;
   limit?: number;
   cursor?: string;
+}
+
+/** The counts of `insights.show`; each is a list of `conversations.list` (`src/insights/figures.ts` says which). */
+export type InsightCount =
+  | 'conversations'
+  | 'calls'
+  | 'answered'
+  | 'missed'
+  | 'withheld'
+  | 'put_through'
+  | 'reached'
+  | 'hung_up'
+  | 'messages'
+  | 'unread'
+  | 'meetings'
+  | 'typed'
+  | 'booked'
+  | 'follow_ups'
+  | 'follow_ups_late'
+  | 'scored'
+  | 'rated_good'
+  | 'rated_needs_work'
+  | 'people';
+export type InsightFigures = Record<InsightCount, number> & { talked_seconds: number; score: number | null };
+
+export interface Insights {
+  period: { since: string | null; until: string; time_zone: string; first_at: string | null };
+  before: { since: string; until: string } | null;
+  receptionists: { receptionist: string; figures: InsightFigures; before: InsightFigures | null }[];
+  total: { figures: InsightFigures; before: InsightFigures | null };
+  over_time: {
+    step: 'day' | 'week' | 'month';
+    parts: { since: string; until: string; answered: number; missed: number }[];
+  };
+  by_hour: { from_hour: number; to_hour: number; answered: number; missed: number }[];
+  min_scored: number;
+  not_counted: string[];
+  not_read: string[];
 }
 
 /** One setup interview as `intake.list` returns it (S16). */
@@ -1886,6 +1944,10 @@ export interface Operations {
       not_read: string[];
       sensitive_withheld: boolean;
     };
+  };
+  'insights.show': {
+    input: Pick<ConversationFilter, 'slugs' | 'line' | 'since' | 'until' | 'time_zone'>;
+    output: Insights;
   };
   'conversations.people': {
     input: ConversationFilter;

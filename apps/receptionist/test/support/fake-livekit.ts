@@ -1,28 +1,15 @@
 // Helpers for tests that run the local voice glue against the fake server and worker in
 // fake-livekit-pair.mjs.
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePorts as claimPorts } from './free-port.js';
 
 const FAKE = fileURLToPath(new URL('./fake-livekit-pair.mjs', import.meta.url));
 
-async function isFree(port: number): Promise<boolean> {
-  const server = createServer();
-  return new Promise((resolve) => {
-    server.once('error', () => resolve(false));
-    server.listen({ host: '127.0.0.1', port }, () => server.close(() => resolve(true)));
-  });
-}
-
-/** `count` free ports in a row (three per pair), below the ephemeral range so a port-0 listener cannot take one. */
+/** `count` free ports in a row, three per pair. */
 export async function freePorts(count = 3): Promise<number> {
-  for (;;) {
-    const port = 20_000 + Math.floor(Math.random() * 10_000);
-    let free = true;
-    for (let i = 0; i < count && free; i++) free = await isFree(port + i);
-    if (free) return port;
-  }
+  return claimPorts(count);
 }
 
 export interface Event {
