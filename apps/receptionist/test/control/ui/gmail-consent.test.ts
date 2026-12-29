@@ -19,7 +19,7 @@ import { operations } from '../../../src/operations/index.js';
 import { receptionistSettings } from '../../../src/settings/service.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { captureLogger } from '../../http/support.js';
-import { HOST, initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
+import { FROM_GOOGLE, HOST, initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
 const CLIENT_ID = '1234-sentinel.apps.googleusercontent.com';
 const CLIENT_SECRET = 'GOCSPX-SENTINEL0CLIENT0SECRET0000';
@@ -65,7 +65,11 @@ const approvalPoster =
     });
 
 const back = (app: FastifyInstance, query: Record<string, string>, host = HOST) =>
-  app.inject({ method: 'GET', url: `${GOOGLE_RETURN_ROUTE}?${new URLSearchParams(query)}`, headers: { host } });
+  app.inject({
+    method: 'GET',
+    url: `${GOOGLE_RETURN_ROUTE}?${new URLSearchParams(query)}`,
+    headers: { host, ...FROM_GOOGLE },
+  });
 
 async function filesUnder(dir: string): Promise<string[]> {
   const out: string[] = [];
@@ -202,7 +206,7 @@ it('a wrong state, another Host or a missing permission connects nothing', async
   // Right state, wrong Host: the attempt ends; Google is not asked.
   const { url } = await consent();
   const state = url.searchParams.get('state') ?? '';
-  expect((await back(app, { state, code: CODE }, 'cardea.example.invalid:8752')).statusCode).toBe(400);
+  expect((await back(app, { state, code: CODE }, 'localhost:8752')).statusCode).toBe(400);
   expect(google.asked).toHaveLength(0);
   expect((await back(app, { state, code: CODE })).statusCode).toBe(400);
 

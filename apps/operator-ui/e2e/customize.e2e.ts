@@ -283,7 +283,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   const kept = async () => (await phone.api('assistants.greetings.show', { assistant: SLUG })).body;
   expect((await kept()).data.lines).toEqual([]);
   await greetings.getByRole('button', { name: 'Approve: greetings' }).click();
-  await greetings.getByText('Saved. The next caller hears one of these.').waitFor();
+  await greetings.getByText('Saved. The next call or meeting hears one of these.').waitFor();
   expect((await kept()).data.lines).toMatchObject([
     { kind: 'hello', on: false },
     { kind: 'hello', on: true },

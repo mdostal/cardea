@@ -1,0 +1,15 @@
+id: s2-your-calendars
+epic: cardea-s2-meetings
+title: On your calendars - send an assistant to one of the operator's own meetings
+status: done
+ticket: PANT-3758
+proof:
+- apps/receptionist/test/operations/meetings-yours.test.ts
+- apps/receptionist/test/adapters/calendar/google-others.test.ts
+- apps/operator-ui/test/screens/Meetings.yours.test.tsx
+acceptance_criteria:
+- With two calendars and one shared meeting, the list shows it once.
+- Pressing Send plans exactly one join, by the path an invitation takes; Undo takes it back, and a moved or cancelled meeting is followed at the next read.
+- Without pressing, there is no join and no stored text.
+- Titles, organisers and calendar names need read_sensitive and come back under untrusted; a caller learns nothing but free times.
+- Where Google does not allow listing calendars, the page says so in plain words with the way to fix it.

@@ -86,6 +86,7 @@ export const REASONS: Record<string, string> = {
 const IN_STATE: Record<string, string> = {
   'scheduled operator': 'you let it in',
   'declined operator': 'you said no',
+  'cancelled operator': 'you took it back',
   'ended cancelled': 'stopped before it was in',
   'left cancelled': 'stopped before it was in',
 };

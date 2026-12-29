@@ -73,6 +73,7 @@ import type {
   SettingsChangeResult,
   SettingsServices,
   SettingsView,
+  YourCalendarSettings,
 } from '../operations/types.js';
 import {
   parseRoomSoundKinds,
@@ -2163,6 +2164,8 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.invite_address', value: meetings.invite_address ?? 'none' },
     { setting: 'meetings.operator_address', value: meetings.operator_address ?? 'none' },
     { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
+    // A number: an id is often the operator's own address, and `settings.show` needs only `read`.
+    { setting: 'meetings.your_calendars', value: meetings.your_calendars.length || 'none' },
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.hearing', value: meetings.hearing },
@@ -2453,7 +2456,12 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow | AuditRow[];
 }
 
-export interface SettingsService extends SettingsServices, ChannelSettings, JoinerSettings, AnswerRuleSettings {}
+export interface SettingsService
+  extends SettingsServices,
+    ChannelSettings,
+    JoinerSettings,
+    YourCalendarSettings,
+    AnswerRuleSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -2566,6 +2574,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (key === 'meetings.joiners') {
           throw new SettingsError(
             'meetings.joiners is not a setting to type: a joiner is added with its own questions and secrets, by the operation meetings.joiners.add',
+          );
+        }
+        if (key === 'meetings.your_calendars') {
+          throw new SettingsError(
+            'meetings.your_calendars is not a setting to type: choose the calendars on the Meetings page, or with the operation meetings.yours.choose',
           );
         }
         if (settable === undefined) {
@@ -2814,6 +2827,27 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (!parsed.success) throw new SettingsError(refusedSettings(adapter.id, parsed.error));
         const added = { id: adapterId, settings: parsed.data as Record<string, unknown> };
         return changed([...joiners, added], NO_ADAPTER, adapterId);
+      }),
+
+    setYourCalendars: (home, { slug, calendars }, by) =>
+      apply(home, slug, (current) => {
+        const setting = 'meetings.your_calendars';
+        const before = meetingsOf(current).your_calendars;
+        if (before.length === calendars.length && calendars.every((id) => before.includes(id)))
+          return { setting, next: null };
+        if (!confirmedOn(by)) throw needsConfirmation('changing which of your calendars are shown');
+        return {
+          setting,
+          next: withMeetings(current, { your_calendars: [...calendars] }),
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            key: setting,
+            from: String(before.length),
+            to: String(calendars.length),
+          }),
+        };
       }),
 
     showAnswerRules: (home, slug) =>

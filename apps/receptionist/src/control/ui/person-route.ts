@@ -85,7 +85,7 @@ import { apiError } from '../api/errors.js';
 import { describeTargetChange, targetChangedSince } from '../approvals/gate.js';
 import type { PendingApproval } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
-import { isSameOrigin, type OriginPolicy, validatedHost } from '../guards.js';
+import { isSameOrigin, type OriginPolicy, RETURN_ROUTE, validatedHost } from '../guards.js';
 import { buildUntrustedEnvelope } from '../untrusted.js';
 import { BROWSER_OPERATIONS } from './browser-operations.js';
 import {
@@ -867,7 +867,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   // Google's answer (PANT-3413). Open: a page load from Google carries no session, so the single-use `state` handed
   // only to the session that approved is what speaks for it. The query is never logged (request logging is off and
   // the response line names the route only), and the page echoes nothing that came in.
-  app.get(GOOGLE_RETURN_ROUTE, async (request, reply) => {
+  app.get(GOOGLE_RETURN_ROUTE, { config: RETURN_ROUTE }, async (request, reply) => {
     reply.headers(RETURN_HEADERS);
     const page = (status: number, ...lines: string[]) => reply.code(status).send(returnPage(lines));
     const query = (request.query ?? {}) as Record<string, unknown>;
