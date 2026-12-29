@@ -33,7 +33,7 @@ Nothing in it is secret.
 
    ```sh
    scripts/pi-card --kit <kit folder> --boot <bootfs> --name cardea-pi --user operator \
-     --ssh-key ~/.ssh/id_ed25519.pub --tailscale-key -
+     --ssh-key <your key>.pub --tailscale-key -
    ```
 
    It copies the kit, writes the device's own file, `cardea-device.conf`, and reads everything back. With `-` it asks for the Tailscale key without showing it; a file name works too, and without the option the device stays on your own network. For the key, open Tailscale's admin page, **Settings**, **Keys**, **Generate auth key**, not reusable.
