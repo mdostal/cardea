@@ -1,0 +1,18 @@
+id: s42-stay
+epic: cardea-s42-own-note-taker
+title: "Only notes, and to the end"
+status: pending
+ticket: PANT-4249
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "Leaving rules for the stance notes, and the choice on the page's join form."
+acceptance_criteria:
+- "Given the stance notes and others present, then ten silent minutes and the scheduled end do not end it."
+- "Given the others have left, then it leaves within a minute."
+- "Given its next meeting begins and this one has passed its scheduled end, then it leaves and joins the next."
+- "Given any other stance, then the rules are as today."
+- "Given the join form, then only take notes can be chosen, on a phone and a computer."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
