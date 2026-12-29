@@ -702,9 +702,14 @@ export function plivoChannel(
     let greeting: string | undefined;
     let announcement: string | undefined;
     let contact: ContactRef;
-    // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
-    // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
-    const numberCheck = dialect ? 'unchecked' : plivoNumberCheck(params.get('StirVerification'), wiring.log);
+    // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A real line sends it as
+    // `STIRVerification` (PANT-4167); the other spelling is what Cardea read before. A dialect carrier's form has no
+    // such field Cardea reads yet: its numbers could not be checked.
+    const numberCheck = dialect
+      ? 'unchecked'
+      : plivoNumberCheck(params.get('STIRVerification') ?? params.get('StirVerification'), wiring.log);
+    // Which fields came, never what is in them: a name the carrier changes shows here (PANT-4167).
+    if (!dialect) wiring.log?.info?.({ fields: fieldNames(params.keys()), numberCheck }, 'Plivo asked for a new call');
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
@@ -776,6 +781,9 @@ export function plivoChannel(
           );
           try {
             await call.live?.finish(how);
+            // The callback did not say whether the number was checked: the carrier's own record may (PANT-4167).
+            if (!dialect && call.numberCheck === 'unchecked' && call.live)
+              desk.wiring.lateCheck?.({ callId: call.live.sessionId, carrierCallId: id });
           } catch {
             desk.wiring.log?.warn({}, 'Plivo call outcome failed');
           } finally {

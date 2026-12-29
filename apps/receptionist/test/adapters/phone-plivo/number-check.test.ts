@@ -139,21 +139,28 @@ const cases: Array<{
   assurance: ContactRef['assurance'];
   numberCheck: 'verified' | 'not_verified' | 'unchecked';
 }> = [
-  { name: 'Verified', form: { StirVerification: 'Verified' }, assurance: 'carrier_attested', numberCheck: 'verified' },
+  { name: 'Verified', form: { STIRVerification: 'Verified' }, assurance: 'carrier_attested', numberCheck: 'verified' },
   {
     name: 'Not Verified',
-    form: { StirVerification: 'Not Verified' },
+    form: { STIRVerification: 'Not Verified' },
     assurance: 'claimed',
     numberCheck: 'not_verified',
   },
   {
     name: 'Not Applicable',
-    form: { StirVerification: 'Not Applicable' },
+    form: { STIRVerification: 'Not Applicable' },
     assurance: 'claimed',
     numberCheck: 'unchecked',
   },
+  // The spelling Cardea read until PANT-4167 still counts.
+  {
+    name: 'older name',
+    form: { StirVerification: 'Verified' },
+    assurance: 'carrier_attested',
+    numberCheck: 'verified',
+  },
   { name: 'missing', form: {}, assurance: 'claimed', numberCheck: 'unchecked' },
-  { name: 'unknown value', form: { StirVerification: 'verified' }, assurance: 'claimed', numberCheck: 'unchecked' },
+  { name: 'unknown value', form: { STIRVerification: 'verified' }, assurance: 'claimed', numberCheck: 'unchecked' },
 ];
 
 // PANT-3689: what Plivo sent on the first real calls, 27 December 2026, where Cardea had refused both.
@@ -211,7 +218,7 @@ describe('Plivo number check (PANT-3622)', () => {
 
       // A forged signature over a Verified answer is refused before anything is read.
       const greetedBefore = r.greeted.length;
-      const forged = await r.voice({ StirVerification: 'Verified' }, OTHER_AUTH_TOKEN);
+      const forged = await r.voice({ STIRVerification: 'Verified' }, OTHER_AUTH_TOKEN);
       expect(forged.response?.status).toBe(403);
       expect(r.greeted).toHaveLength(greetedBefore);
       expect(r.begun).toHaveLength(cases.length);

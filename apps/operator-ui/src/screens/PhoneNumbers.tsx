@@ -350,6 +350,15 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
             <dd>
               {entry.name_lookup ? 'Looked up' : 'Off'}
               <span className="small muted"> {NAME_LOOKUP_BILLED}</span>
+              {entry.name_lookup_changed_at ? (
+                <p className="small" data-changed-there>
+                  {`Somebody turned this ${entry.name_lookup ? 'on' : 'off'} at ${titleOf(entry.company)}. Cardea noticed it ${when(entry.name_lookup_changed_at)} and follows it. ${
+                    entry.name_lookup
+                      ? 'To stop it, use “Stop looking up names” below.'
+                      : 'To have it back, turn it on below.'
+                  }`}
+                </p>
+              ) : null}
             </dd>
           </div>
         ) : null}

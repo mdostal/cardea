@@ -1227,7 +1227,10 @@ textarea.field {
   display: contents;
 }
 
-.call-caller,
+.who-called .call-facts {
+  margin: var(--space-2) 0;
+}
+
 .message-fields {
   display: flex;
   flex-direction: column;
@@ -3555,6 +3558,10 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
+.convo-listed {
+  display: block;
+}
+
 .convo-number {
   display: block;
   font-variant-numeric: tabular-nums;
@@ -3646,7 +3653,7 @@ textarea.field {
   margin: 0 0 var(--space-3);
 }
 
-.call-caller + .call-outcome {
+.who-called + .call-outcome {
   margin-top: var(--space-4);
 }
 

@@ -144,7 +144,7 @@ async function screenedToForward(
       ),
     );
     // The network did not verify the number: the call is still screened, and the record says so (PANT-3622).
-    const answer = await post('voice', { StirVerification: 'Not Verified' });
+    const answer = await post('voice', { STIRVerification: 'Not Verified' });
     const ticket = await stream(answer.body, CALLER_LINES.length);
     const dial = await post('action');
     expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);

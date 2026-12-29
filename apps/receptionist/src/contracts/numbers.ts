@@ -2,6 +2,8 @@
 // account, searches, buys or picks a number and binds its voice webhook.
 // Phone numbers here are operator data; none of them reaches the model.
 
+import type { NumberCheck } from './channel.js';
+
 /** An amount as the carrier gives it: `amount` is a decimal string. */
 export interface NumberPrice {
   amount: string;
@@ -127,6 +129,16 @@ export interface NumbersAdapter {
    * when the carrier offers no way to do it through its API.
    */
   nameLookup?(numberId: string, on: boolean): Promise<void>;
+  /**
+   * Whether that lookup is on for the number at the carrier now (PANT-4168): somebody may have changed it on the
+   * carrier's own page. Undefined when the carrier does not say.
+   */
+  nameLookupNow?(numberId: string): Promise<boolean | undefined>;
+  /**
+   * What the phone network said of the caller's number, from the carrier's record of a finished call (PANT-4167);
+   * undefined while there is no record yet. Absent when the carrier keeps none.
+   */
+  numberCheckOf?(carrierCallId: string): Promise<NumberCheck | undefined>;
 }
 
 /**
