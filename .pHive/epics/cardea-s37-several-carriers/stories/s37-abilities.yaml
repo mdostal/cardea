@@ -1,0 +1,17 @@
+id: s37-abilities
+epic: cardea-s37-several-carriers
+title: "What a number can do at each company, before renting"
+status: pending
+ticket: PANT-4186
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "One list per company: yes, no, costs extra or needs a bigger plan, with source, day, and whether a real call has shown it."
+acceptance_criteria:
+- "Given the choice of a company, then the list is shown before anything is rented."
+- "Given an entry that is a method of the adapter, then a test fails when the two differ."
+- "Given an entry nobody saw on a real call, then it says not tried."
+- "numbers.abilities gives the same on CLI, API and MCP."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

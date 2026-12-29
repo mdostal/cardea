@@ -1,0 +1,19 @@
+id: s38-people
+epic: cardea-s38-ring-a-team
+title: "People and groups, with confirmed phones"
+status: pending
+ticket: PANT-4214
+complexity: high
+methodology: bdd
+depends_on: ["s38-tries"]
+description: "A team in the registry: people with phones, hours and the switch free; groups with people in an order. A phone is confirmed by a short call before it is ever rung for a caller."
+acceptance_criteria:
+- "Given a new phone, when it has not pressed 1 on the confirming call, then it is never rung for a caller."
+- "Given a key 9 on any call, then that phone is never rung again until a person adds it anew; given a 3, then not again that day."
+- "Given a change that touches several receptionists, then the request names them all and only somebody who reaches all can approve it."
+- "Given a group in use, then removing it is refused and names who uses it."
+- "Given a caller who asks for a name that is hidden and one who asks for a name that does not exist, then both get the same answer."
+- "Given an install from before, then its phones ring as they did."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

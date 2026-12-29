@@ -1,0 +1,18 @@
+id: s37-line-company
+epic: cardea-s37-several-carriers
+title: "Each number uses the phone company of its own row"
+status: pending
+ticket: PANT-4184
+complexity: high
+methodology: bdd
+depends_on: []
+description: "Renting, connecting, checking and the switches take the company from the number's row. The receptionist's choice becomes the company for new numbers."
+acceptance_criteria:
+- "Given a receptionist with a Plivo number who changes to Twilio for new numbers, then the Plivo number is connected at the next start and answers."
+- "Given a line handed to another receptionist, then it is heard and spoken on as before."
+- "Given keys for two companies, then each number is checked with its own."
+- "Given an install from before, then no key moves and no number changes at any phone company."
+- "Given a second company is connected, then a person approved it."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -1,0 +1,16 @@
+id: s39-live-and-meetings
+epic: cardea-s39-respect-the-date
+title: "Live voices, hosted agents and meetings"
+status: pending
+ticket: PANT-4221
+complexity: medium
+methodology: bdd
+depends_on: ["s39-hear-it"]
+description: "They promise nothing; the reminder is made from the transcript afterwards."
+acceptance_criteria:
+- "Given a live voice, then its instructions name no reminder and the reminder exists within the time notes take."
+- "Given it promised a reminder all the same, then the call is marked."
+- "Given a meeting, then no date is promised in it and the reminder is made afterwards."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
