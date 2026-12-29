@@ -165,11 +165,12 @@ async function ask(
           thread: {
             id: reply.threadId,
             state: heard.state,
-            unanswered: true,
+            // The service's `unanswered`: the owner's side wrote last and nobody answered since.
+            unanswered: lines.length > 0 && lines[lines.length - 1]?.speaker !== 'party',
             messages: lines.slice(-THREAD_MESSAGES).map((line) => ({
               from: line.speaker === 'party' ? 'them' : line.speaker,
               at: line.at,
-              text: line.text,
+              text: line.text.slice(0, 20_000),
               mine: line.speaker !== 'party',
             })),
           },
