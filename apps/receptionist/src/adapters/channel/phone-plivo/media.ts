@@ -176,8 +176,11 @@ export function mediaBridge(
   /** When the words now being answered were whole, and when their answer began; timed once per answer. */
   let heardAt: number | undefined;
   let answeredAt: number | undefined;
+  /** Our listening or speaking failed: the stream ends for that, not because the caller left. */
+  let broke = false;
   const fail = () => {
     if (!socket.isOpen()) return;
+    broke = true;
     onSpeechFailure();
     socket.close(1011);
   };
@@ -301,7 +304,7 @@ export function mediaBridge(
     let over = false;
     return {
       isOpen: () => !over && !closing && socket.isOpen(),
-      onClose: (cb) => socket.onClose(cb),
+      onClose: (cb) => socket.onClose(() => cb(broke)),
       onMessage(cb) {
         deliver = cb;
         cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));

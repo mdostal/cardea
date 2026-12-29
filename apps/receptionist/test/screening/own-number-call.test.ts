@@ -4,8 +4,8 @@
 import { firstNumberLimits, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createConversationHost } from '../../src/channels/host.js';
-import type { OutcomeEntry } from '../../src/contracts/index.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
+import type { OutcomeEntry } from '../adapters/phone/helpers.js';
 import { recordingModel } from '../support/compromised-model.js';
 import { fakeClock, partyTurn, runTurn } from '../support/record-events.js';
 import { baseConfig } from './fixtures.js';
