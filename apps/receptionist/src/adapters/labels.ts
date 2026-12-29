@@ -432,6 +432,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'A free temporary link (recommended)',
       about: 'Through Cloudflare. No account and nothing to set up; the link changes each time Cardea starts.',
     },
+    tailscale: {
+      label: 'A free fixed address',
+      about: 'Through Tailscale. Needs a free account once; the address stays the same at every start.',
+    },
     own_url: {
       label: 'Your own web address',
       about: 'An address of yours that already leads to this machine. Whoever runs your network can tell you.',

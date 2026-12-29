@@ -23,6 +23,7 @@ import { type InstallOnServerInput, type InstallOnServerResult, installOnServer 
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import { type PortFree, portFree } from './port-free.js';
 import {
+  type CardeaUnitFile,
   cardeaUnitFiles,
   DEFAULT_SERVICE_NAMES,
   homeTag,
@@ -154,20 +155,35 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
       throw new ServiceError(`The Cardea service files on ${local.where} could not be listed, so nothing was written.`);
     }
     const names = namesAmong(files, home);
-    if (!fresh) return { names, listen: ownPorts(files, names, listenEnv(env)) };
+    if (!fresh) return { names, listen: await openPorts(files, names, listenEnv(env), []) };
     // Another home than this process's: never the first names (this one may run them without a unit file), and
     // none of this process's ports, which are taken, not copied.
     const own = names.name === DEFAULT_SERVICE_NAMES.name ? serviceNames(`cardea-${homeTag(home)}`) : names;
     const mine = Object.values(listenEnv(env))
       .filter((value) => /^\d+$/.test(value))
       .map(Number);
-    const taken = [8752, 8753, ...mine];
-    // A slot another program of this computer listens on is no use: the service would never answer.
+    return { names: own, listen: await openPorts(files, own, {}, [8752, 8753, ...mine]) };
+  }
+
+  /**
+   * `ownPorts`, passing over a slot another program of this computer listens on: the service would never answer.
+   * Ports `env` names and ports the home's own unit file had stay as they are (its own service may hold them).
+   */
+  async function openPorts(
+    files: readonly CardeaUnitFile[],
+    names: ServiceNames,
+    set: Readonly<Record<string, string>>,
+    skip: readonly number[],
+  ): Promise<Record<string, string>> {
+    const taken = [...skip];
+    let before: string | undefined;
     for (;;) {
-      const listen = ownPorts(files, own, {}, taken);
+      const listen = ownPorts(files, names, set, taken);
       const ports = [listen.CARDEA_PORT, listen.CARDEA_PUBLIC_DEFAULT_PORT].filter((one) => one !== undefined);
       const free = await Promise.all(ports.map((one) => (deps.portFree ?? portFree)(Number(one))));
-      if (free.every(Boolean)) return { names: own, listen };
+      // The same ports again: they were kept, not picked, so there is no other slot to try.
+      if (free.every(Boolean) || ports.join() === before) return listen;
+      before = ports.join();
       taken.push(...ports.map(Number));
     }
   }

@@ -87,6 +87,29 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     expect(unit).toContain('Environment=CARDEA_VOICE_PORT_BASE=30300');
   });
 
+  it('a home beside this one passes over ports another program listens on (PANT-4116)', async () => {
+    // 8762 is held by something else, and so is the port after 8772; once written, the ports stay.
+    const local = fakeHost({ tar: true });
+    const busy = new Set([8762, 8773]);
+    const portFree = async (port: number) => !busy.has(port);
+    const first = whereHome({ local, deps: { portFree } });
+    const startsAtBoot = (slug: string) =>
+      request({ ...plainAnswers(slug), 'where.place': 'this-machine', 'where.start_at_boot': true });
+    await first.services.initInstance(first.home, startsAtBoot('studio'));
+    const second = whereHome({ local, folder: 'annex', deps: { portFree } });
+    await second.services.initInstance(second.home, startsAtBoot('annex'));
+    const own = `systemd/user/cardea-${homeTag(second.home)}.service`;
+    const unit = local.files.get(own) ?? '';
+    expect(unit).toContain('Environment=CARDEA_PORT=8782');
+    expect(unit).toContain('Environment=CARDEA_PUBLIC_DEFAULT_PORT=8783');
+    expect(unit).toContain('Environment=CARDEA_VOICE_PORT_BASE=30600');
+
+    // Its own service now holds the ports: installing it again keeps them.
+    busy.add(8782).add(8783);
+    await second.services.where?.installService(second.home, 'systemd');
+    expect(local.files.get(own)).toBe(unit);
+  });
+
   it('podman: each home has its own container name and published port', async () => {
     const { local, second, name } = await twoHomes(fakeHost({ podman: true }), 'podman');
     const firstQuadlet = local.files.get('containers/systemd/cardea.container') ?? '';

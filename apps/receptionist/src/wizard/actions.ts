@@ -110,6 +110,8 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
     if (intent.publicAddress.provider === 'own_url' && intent.publicAddress.url !== undefined) {
       await deps.install.set(PUBLIC_BASE_URL_KEY, intent.publicAddress.url);
       lines.push('public address: your own https address is stored.');
+    } else if (intent.publicAddress.provider === 'tailscale') {
+      lines.push('public address: a free fixed address through Tailscale, published by cardea start.');
     } else {
       lines.push('public address: a quick tunnel, started by cardea start; its address is new on every start.');
     }

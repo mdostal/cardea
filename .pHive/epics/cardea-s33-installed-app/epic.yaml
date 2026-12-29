@@ -54,6 +54,21 @@ stories:
   title: "A caller who gives the details and hangs up at once has left a message"
   complexity: low
   depends_on: ["s33-put-through-page"]
+- id: s33-ports-in-use
+  ticket: PANT-4116
+  title: "A second home's service skips ports another program holds"
+  complexity: low
+  depends_on: []
+- id: s33-linux-arm64
+  ticket: PANT-4117
+  title: "Cardea on a small arm64 server, a Raspberry Pi 5 among them"
+  complexity: low
+  depends_on: []
+- id: s33-fixed-free-address
+  ticket: PANT-4118
+  title: "A free public address that stays the same, as a choice in setup"
+  complexity: medium
+  depends_on: []
 - id: s33-call-sound
   ticket: PANT-3736
   title: "A Plivo call is recorded with both sides apart and plays on its page"
