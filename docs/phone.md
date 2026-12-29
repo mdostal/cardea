@@ -229,7 +229,7 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
 
 ## Busy line
 

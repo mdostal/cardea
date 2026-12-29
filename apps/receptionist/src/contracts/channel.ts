@@ -131,6 +131,12 @@ export interface LiveConversation {
   facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
+   * What a caller left in a message-only conversation, for `EndHow.messageAfter` (PANT-4102): the message
+   * the engine took, or, when they said it and hung up before it was taken, what they stated and their own
+   * words. Undefined when a time was held, or when they left nothing to pass on. Untrusted caller text.
+   */
+  messageLeft?(): MessageAfterForward | undefined;
+  /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
    * is another conversation's (the message-only one after a failed forward). Nothing is recorded;
    * whoever follows the session live is told it is over, and how. Optional, idempotent.
