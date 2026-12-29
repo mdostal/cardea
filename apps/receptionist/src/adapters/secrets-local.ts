@@ -3,7 +3,8 @@
 // A secret resolves, in order, from the process environment variable with the encoded name, from the
 // file named by the same variable with the suffix `_FILE`, and from the line of that name in the home's
 // `secrets.env`. Every file it reads must be mode 0600 or tighter (no group or other bits); a looser
-// file is refused with a message naming the fix. `set` and `delete` change only `secrets.env` lines and
+// file is refused with a message naming the fix. On Windows, where modes mean nothing, the file's access
+// list must let in only the current user, SYSTEM and Administrators instead (PANT-3727). `set` and `delete` change only `secrets.env` lines and
 // keep every other line, the operator token included. Values never appear in a message.
 //
 // A value is any single line (PANT-2344). `secrets.env` holds it in one of two forms:
@@ -39,6 +40,7 @@ import {
   type SecretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { type AccessHost, checkAccess, defaultAccessHost, icaclsFix, openNoFollow } from '../home/access.js';
 import { openPrivate } from '../home/guards.js';
 
 export const SECRETS_LOCAL_ID = 'secrets.local';
@@ -62,14 +64,77 @@ function assertPrivateMode(path: string, mode: number): void {
   }
 }
 
+/** How long a private verdict is kept before the access list is read again. */
+const PRIVATE_VERDICT_MS = 60_000;
+
+/**
+ * Files whose access list was found private, per access host and path, with the change time, size and inode the
+ * file had then and when the verdict was reached.
+ */
+const privateSeen = new WeakMap<AccessHost, Map<string, { stamp: string; at: number }>>();
+
+/** The machine's own access host, made once so its verdicts are kept between reads. */
+let systemAccess: AccessHost | undefined;
+function systemAccessHost(): AccessHost {
+  if (!systemAccess) systemAccess = defaultAccessHost();
+  return systemAccess;
+}
+
+/**
+ * Throws, naming the file and the icacls fix, when the access list of `path` lets anyone in but the current
+ * user, SYSTEM and Administrators (Windows, where the mode says nothing; PANT-3727). A list that cannot be read
+ * throws too. A private verdict is kept for at most a minute, and only while the file's change time, size and
+ * inode stay the same, so a secret read does not start PowerShell every time and a changed list is seen soon.
+ */
+function assertPrivateAccess(
+  path: string,
+  stat: { ctimeMs: number; size: number; ino: number },
+  access: AccessHost,
+  now: number = Date.now(),
+): void {
+  const stamp = `${stat.ctimeMs}:${stat.size}:${stat.ino}`;
+  let seen = privateSeen.get(access);
+  if (seen === undefined) {
+    seen = new Map();
+    privateSeen.set(access, seen);
+  }
+  const kept = seen.get(path);
+  if (kept !== undefined && kept.stamp === stamp && now - kept.at < PRIVATE_VERDICT_MS) return;
+  seen.delete(path);
+  let verdict: ReturnType<typeof checkAccess>[number] | undefined;
+  try {
+    [verdict] = checkAccess([path], access);
+  } catch (error) {
+    throw new Error(`Refusing to read secrets from ${path}: ${(error as Error).message}.`);
+  }
+  if (verdict === undefined || !verdict.ok) {
+    throw new Error(
+      `Refusing to read secrets from ${path}: ${verdict?.why ?? 'Windows did not report who may open it'}. ` +
+        `Run \`${icaclsFix(path, access.currentUserSid(), 'file')}\` and try again.`,
+    );
+  }
+  seen.set(path, { stamp, at: now });
+}
+
 /**
  * Reads a whole file after checking, on the opened descriptor, that it is a regular file with a private
  * mode. With `noFollow`, a symlink at the path is refused. Returns undefined when the file is missing.
  */
-function readPrivateFile(path: string, opts: { noFollow?: boolean } = {}): string | undefined {
+function readPrivateFile(
+  path: string,
+  opts: { noFollow?: boolean; access?: AccessHost; noFollowFlag?: number | undefined } = {},
+): string | undefined {
+  const access = opts.access ?? systemAccessHost();
   let fd: number;
   try {
-    fd = openSync(path, constants.O_RDONLY | (opts.noFollow ? constants.O_NOFOLLOW : 0));
+    fd = opts.noFollow
+      ? openNoFollow(
+          path,
+          constants.O_RDONLY,
+          undefined,
+          'noFollowFlag' in opts ? opts.noFollowFlag : constants.O_NOFOLLOW,
+        )
+      : openSync(path, constants.O_RDONLY);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return undefined;
@@ -80,7 +145,8 @@ function readPrivateFile(path: string, opts: { noFollow?: boolean } = {}): strin
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) throw new Error(`Refusing to read secrets from ${path}: it is not a regular file.`);
-    assertPrivateMode(path, stat.mode);
+    if (access.platform === 'win32') assertPrivateAccess(path, stat, access);
+    else assertPrivateMode(path, stat.mode);
     return readFileSync(fd, 'utf8');
   } finally {
     closeSync(fd);
@@ -165,13 +231,18 @@ export interface LocalSecretBackendOptions {
   home: string;
   /** The process environment, injected so tests and the engine never read `process` directly. */
   env: Readonly<Record<string, string | undefined>>;
+  /** The platform and Windows commands for the privacy check, the machine's own by default. */
+  access?: AccessHost;
+  /** `constants.O_NOFOLLOW` by default; a test passes undefined to see a system without it (Windows). */
+  noFollowFlag?: number | undefined;
 }
 
 /** The `SecretBackend` of `secrets.local`. */
 export function createLocalSecretBackend(opts: LocalSecretBackendOptions): SecretBackend {
   const target = localSecretsPath(opts.home);
 
-  const readEnvFile = (): string => readPrivateFile(target, { noFollow: true }) ?? '';
+  const read = { access: opts.access, ...('noFollowFlag' in opts ? { noFollowFlag: opts.noFollowFlag } : {}) };
+  const readEnvFile = (): string => readPrivateFile(target, { ...read, noFollow: true }) ?? '';
 
   /** Rewrites `secrets.env` through a 0600 temp file and a rename; `edit` gets the current lines. */
   const rewrite = (edit: (lines: string[]) => string[] | undefined): void => {
@@ -202,7 +273,7 @@ export function createLocalSecretBackend(opts: LocalSecretBackendOptions): Secre
       if (direct !== undefined) return direct;
       const file = opts.env[`${name}${FILE_SUFFIX}`];
       if (file !== undefined && file !== '') {
-        const text = readPrivateFile(file);
+        const text = readPrivateFile(file, read);
         if (text === undefined) throw new Error(`${name}${FILE_SUFFIX} names ${file}, which does not exist.`);
         return stripTrailingNewline(text);
       }
