@@ -306,6 +306,36 @@ export const EXAMPLES: Examples = {
       untrusted,
     };
   },
+  'meetings.yours.list': (_input, context) => ({
+    data: {
+      chosen: 2,
+      unread: 0,
+      problem: null,
+      meetings: [26, 50].map((hours, i) => ({
+        id: `demo-yours-${i + 1}`,
+        starts_at: onTheHour(context, hours),
+        ends_at: onTheHour(context, hours + 1),
+        platform: 'google_meet',
+        planned: null,
+      })),
+    },
+    untrusted: {
+      'meetings[0].title': text('Weekly planning', 'party'),
+      'meetings[0].calendar': text('Work', 'party'),
+      'meetings[1].title': text('Photo review for the spring shop', 'party'),
+      'meetings[1].calendar': text('Work, Studio', 'party'),
+    },
+  }),
+  'meetings.yours.calendars': () => ({
+    data: {
+      problem: null,
+      calendars: [
+        { id: 'work', shown: true, busy: true },
+        { id: 'studio', shown: true, busy: false },
+      ],
+    },
+    untrusted: { 'calendars[0].name': text('Work', 'party'), 'calendars[1].name': text('Studio', 'party') },
+  }),
   'meetings.show': (input, context) => {
     const { rows, untrusted } = meetings(context);
     const index = Math.max(

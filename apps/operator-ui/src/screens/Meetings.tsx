@@ -24,6 +24,7 @@ import { StartMeeting } from '../meetings/StartMeeting';
 import { refusal } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { useMeetings } from '../meetings/useMeetings';
+import { YourCalendars } from '../meetings/YourCalendars';
 import { when } from '../records/text';
 
 export const MEETINGS_PATH = '/meetings';
@@ -102,6 +103,8 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
   const { ask, sheet } = useAsk();
+  /** Counts the reads asked for by hand: the operator's own calendars are read again with them. */
+  const [reads, setReads] = useState(0);
   const status = useRef<HTMLDivElement>(null);
   const join = useRef<HTMLInputElement>(null);
   const acted = useRef(false);
@@ -163,12 +166,60 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 
   const sync = () =>
     run(async () => {
+      setReads((n) => n + 1);
       const result = await client.call('meetings.sync', { slug });
       const read = result.kind === 'done' ? result.data : { changed: 0, complete: true };
       const changed = read.changed === 1 ? '1 change' : `${read.changed || 'no'} changes`;
       const part = read.complete ? '' : ' Some entries could not be read, so nothing missing counts as cancelled.';
       return { tone: read.complete ? 'ok' : 'warn', text: `The calendar was read: ${changed}.${part}` };
     });
+
+  /** The sections of one group that have something to say. */
+  const shown = (id: (typeof GROUPS)[number]['id']) => {
+    const group = GROUPS.find((one) => one.id === id);
+    if (!group || !list || list.meetings.length === 0) return null;
+
+    const sections = inSections(list.meetings).filter(
+      (section) => section.group === group.id && (section.rows.length > 0 || section.id === 'held'),
+    );
+    if (sections.length === 0) return null;
+    const level = group.id === 'coming' ? 3 : 2;
+    const sectionList = sections.map((section) => {
+      const Heading = level === 3 ? 'h3' : 'h2';
+      return (
+        <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
+          <Heading id={`meetings-${section.id}`}>
+            {section.title}
+            {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
+          </Heading>
+          {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
+          {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
+          <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
+            {section.rows.map(({ meeting, index }) => (
+              <MeetingCard
+                key={meeting.id}
+                slug={slug}
+                meeting={meeting}
+                index={index}
+                untrusted={list.untrusted}
+                now={now}
+                busy={busy}
+                act={act}
+              />
+            ))}
+          </ul>
+        </section>
+      );
+    });
+    return group.id === 'coming' ? (
+      <section key={group.id} className="meetings-group" aria-labelledby="meetings-coming">
+        <h2 id="meetings-coming">{group.title}</h2>
+        {sectionList}
+      </section>
+    ) : (
+      sectionList
+    );
+  };
 
   return (
     <>
@@ -197,50 +248,9 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
       <p className="small">
         Bookings the assistant took are in <Link href="/calendar">Calendar</Link>.
       </p>
-      {list && list.meetings.length > 0
-        ? GROUPS.map((group) => {
-            const sections = inSections(list.meetings).filter(
-              (section) => section.group === group.id && (section.rows.length > 0 || section.id === 'held'),
-            );
-            if (sections.length === 0) return null;
-            const level = group.id === 'coming' ? 3 : 2;
-            const sectionList = sections.map((section) => {
-              const Heading = level === 3 ? 'h3' : 'h2';
-              return (
-                <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
-                  <Heading id={`meetings-${section.id}`}>
-                    {section.title}
-                    {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
-                  </Heading>
-                  {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
-                  {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
-                  <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
-                    {section.rows.map(({ meeting, index }) => (
-                      <MeetingCard
-                        key={meeting.id}
-                        slug={slug}
-                        meeting={meeting}
-                        index={index}
-                        untrusted={list.untrusted}
-                        now={now}
-                        busy={busy}
-                        act={act}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              );
-            });
-            return group.id === 'coming' ? (
-              <section key={group.id} className="meetings-group" aria-labelledby="meetings-coming">
-                <h2 id="meetings-coming">{group.title}</h2>
-                {sectionList}
-              </section>
-            ) : (
-              sectionList
-            );
-          })
-        : null}
+      {shown('coming')}
+      <YourCalendars slug={slug} meetings={list?.meetings ?? null} reads={reads} onChanged={reload} />
+      {shown('past')}
       <JoinForm ref={join} slug={slug} onJoined={() => void reload()} />
       <ChatImportForm slug={slug} meetings={list?.meetings ?? []} onImported={() => void reload()} />
       {sheet}

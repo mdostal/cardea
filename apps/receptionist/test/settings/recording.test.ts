@@ -250,6 +250,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'stored-try.ts'),
       // Reads the `brain` block, to show which models a receptionist thinks with (PANT-3537).
       join('core', 'thinking.ts'),
+      // Reads which of the operator's own calendars are shown, and the joining rules (PANT-3758).
+      join('core', 'your-calendars.ts'),
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       // Moving a whole install (PANT-2886): which copy answers, install settings only.
@@ -288,6 +290,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
+      // The form of a calendar id and the most that may be chosen (PANT-3758).
+      join('operations', 'ops', 'meetings-yours.ts'),
       // The phone agent page (PANT-3646) reads the chosen phone agent's settings and voice runtime, and keeps the voice
       // and number chosen there.
       join('operations', 'ops', 'phone-agent.ts'),

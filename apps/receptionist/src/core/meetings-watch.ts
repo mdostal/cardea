@@ -7,13 +7,15 @@ import { openBookingStore } from '../booking/index.js';
 import { bookedEventsOf, withBookedEvents } from '../calendar/with-booked.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
-import type { CalendarReader } from '../contracts/calendar.js';
+import { CalendarReadError, type CalendarReader } from '../contracts/calendar.js';
+import { otherCalendarsOf } from '../contracts/other-calendars.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { HomePath } from '../home/resolve.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
 import { joinRulesOf } from '../meetings/rules.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { createMeetingScheduler } from '../meetings/scheduler.js';
+import { follow, isSent, sentFor } from '../meetings/sent-for.js';
 import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import { createCalendarSync, type SyncOutcome } from '../meetings/sync.js';
@@ -89,6 +91,18 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
       }
       // Booked means joined: the calendar the booking adapter books on is read too, when it is another one.
       return withBookedEvents(own, await bookedEvents());
+    },
+    // The meetings the operator sent an assistant to from their own calendars (PANT-3758): only those are followed.
+    sent: {
+      list: (from) => sentFor(store, from),
+      has: (id) => isSent(store, id),
+      follow: (one, originalStart) => follow(store, one, originalStart, now()),
+      async read(calendar, window, signal) {
+        const adapter = await deps.runtime().resolver.get(slug, 'calendar');
+        const others = adapter.ok ? otherCalendarsOf(adapter.instance) : undefined;
+        if (others === undefined) throw new CalendarReadError('missing_secret');
+        return others.read(calendar, window, signal);
+      },
     },
     receptionist: slug,
     booked: () => bookings.bookedEventIds(),

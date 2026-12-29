@@ -45,6 +45,14 @@ export const moved = (event: CalendarEvent, start: number): CalendarEvent => ({
   end: new Date(start + 30 * MINUTE).toISOString(),
 });
 
+/** One of the operator's own calendars (PANT-3758). */
+export interface OwnCalendar {
+  name: string;
+  events: CalendarEvent[];
+  /** Set: it cannot be read. */
+  failure?: CalendarErrorReason;
+}
+
 export interface CalendarDouble {
   events: CalendarEvent[];
   complete: boolean;
@@ -60,7 +68,30 @@ export interface CalendarDouble {
   readonly adapter: AdapterDescriptor<string>;
 }
 
-export function calendarDouble(events: CalendarEvent[] = []): CalendarDouble {
+/** `own` are further calendars of the account by id; without them the calendar offers none, like most adapters. */
+export function calendarDouble(events: CalendarEvent[] = [], own?: Map<string, OwnCalendar>): CalendarDouble {
+  const inWindow = (all: CalendarEvent[], window: CalendarWindow) =>
+    structuredClone(all.filter((event) => event.end > window.from && event.start < window.to));
+  const further = own && {
+    others: {
+      list: async () => [...own].map(([id, { name }]) => ({ id, name })),
+      async read(id: string, window: CalendarWindow) {
+        const calendar = own.get(id);
+        if (calendar === undefined) throw new CalendarReadError('provider_error');
+        if (calendar.failure !== undefined) throw new CalendarReadError(calendar.failure);
+        const events = inWindow(calendar.events, window).map((event) => ({ event, series: false }));
+        return { events, complete: true };
+      },
+    },
+    async busy(window: CalendarWindow, _signal: AbortSignal, options?: { calendars?: readonly string[] }) {
+      const asked = (options?.calendars ?? []).map((id) => own.get(id));
+      const events = asked.flatMap((calendar) => inWindow(calendar?.events ?? [], window));
+      return {
+        intervals: events.map(({ start, end }) => ({ start, end })),
+        complete: asked.every((calendar) => calendar !== undefined && calendar.failure === undefined),
+      };
+    },
+  };
   const double: Omit<CalendarDouble, 'adapter'> = {
     events,
     complete: true,
@@ -69,6 +100,7 @@ export function calendarDouble(events: CalendarEvent[] = []): CalendarDouble {
     reads: [],
     aborted: 0,
     reader: Object.freeze({
+      ...further,
       async list(window: CalendarWindow, signal: AbortSignal) {
         double.reads.push(window);
         if (double.stuck) {

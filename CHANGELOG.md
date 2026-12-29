@@ -2,6 +2,10 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## Unreleased
+
+- See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
+
 ## 0.1.0 (2026-12-28)
 
 The first version. Cardea is a receptionist you run on your own computer: it talks with people, finds out what they want, and then puts them through, books a time or takes a message (on the phone: not proven live).

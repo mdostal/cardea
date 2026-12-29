@@ -156,6 +156,9 @@ export const MEETING_ACTIONS = [
   'approve',
   'decline',
   'join',
+  // From the operator's own calendars (PANT-3758): an assistant sent to a meeting, or taken back out.
+  'send',
+  'unsend',
   'admit',
   'deny',
   'expect',
@@ -435,6 +438,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // Cover for me (s19): the mode and N; the operator's names are operator wording, never recorded.
   [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
   [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
+  // How many of the operator's own calendars are shown (PANT-3758), never which.
+  [/^meetings\.your_calendars$/, z.string().regex(/^(0|[1-9][0-9]?)$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
