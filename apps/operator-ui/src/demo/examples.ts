@@ -68,7 +68,7 @@ export function exampleCalls(now: () => number): { calls: CallSummary[]; untrust
     vouched_by: null,
     number_check: 'verified' as const,
     number_withheld: false,
-    line_id: null,
+    line_id: 'ln_example',
     missed: null,
   });
   return {
@@ -506,6 +506,7 @@ export const EXAMPLES: Examples = {
     data: {
       numbers: [
         {
+          id: 'ln_example',
           number: '+15550142',
           account: EXAMPLE_SLUG,
           receptionist: EXAMPLE_SLUG,
