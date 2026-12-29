@@ -28,6 +28,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex`, `contacts_sink.gigradar` |
 | `crm` | application | Read-only: a pipeline the operator already keeps suggests a rating and an outcome for each booking and mail thread, as one capped source of the value rating. Skipping this step selects `crm.none`, which asks nothing. See [CRM](#crm-crm). | `crm.none`, `crm.gigradar` |
+| `twin` | application | Off unless chosen: before the receptionist says anything about the owner, it asks the owner's own twin what may be said. Skipping this step selects `twin.none`, which asks nothing. See [Twin](#twin-twin). | `twin.none`, `twin.sosia` |
 | `phone_agent` | application | A voice agent another company runs on a number, with Cardea writing its instructions and answering its questions (see [phone.md](phone.md#hosted-voice-agents-phone_agent-s28-phone-agent-proposed-d139)). Optional, no default. | `phone_agent.retell`, `phone_agent.plivo` |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
@@ -361,6 +362,18 @@ The install-level setting `public_base_url` is stored in the registry database (
 - **`crm.none`** is the default and asks nothing; the rating is exactly what it is without this capability.
 - **`crm.gigradar`** runs GigRadar's MCP server from a trusted checkout, as `contacts_sink.gigradar` does (Node with `--import tsx src/mcp/server.ts`, empty environment), and calls `suggest_cardea_rating` with `email`, `domain` and `event_type`. The tool is GigRadar's to provide; this build is tested against a stand-in, and the real call is listed in `docs/live-checks.yaml` as not proven live.
 - **Choosing one.** Choosing the CRM adapter is approval-required like every adapter choice (`settings.adapter`, D41): the API, MCP and setup chat only create a pending approval. The wizard has a step for each adapter.
+
+## Twin: `twin`
+
+`twin` (so-21, PANT-3845) lets the receptionist ask the owner's own twin, kept in Sosia, what it may say about the owner before it answers a caller. Cardea never needs a twin: with `twin.none` (the default) nothing is asked and the model sees exactly what it sees without this capability.
+
+- **Asked by code, never a tool.** The twin is not offered to the model. On each caller turn the host asks it the caller's words (trimmed, at most 500 characters) and waits at most one second (`TWIN_LOOKUP_WAIT_MS`) beside the booking lookup; one ask gives up after three seconds (`TWIN_TIMEOUT_MS`).
+- **No answer means "Let me check".** A twin that is slow, cannot start, refuses or sends a malformed reply leaves the call running, and the model gets one notice: say "Let me check." and offer to pass the question on, never guess. An answer with nothing in it tells the model the same: nothing may be said, do not guess.
+- **Only what may be said, as data.** Sosia returns only pieces its grant lets this neighbour see; private pieces never leave it. Cardea then keeps only the text and side of at most five passages, the source and proof count of at most five described pieces, and the side's tone; every other field, including links, is dropped. It reaches the model as a labelled memory part (data, never instructions) inside the usual memory budget.
+- **Kept for the call only.** The answer lives in the call's own session. Ending or discarding the call closes the connection and drops it; a reply that arrives later lands nowhere. Nothing is written to storage, memory, logs or the transcript.
+- **`twin.none`** is the default and asks nothing.
+- **`twin.sosia`** starts `sosia mcp --as <name>` (an absolute `command`, `name` defaulting to `Cardea`, optional `sosia_home`) and calls `twin_find` with only `query` and `limit`. The neighbour token Sosia showed the owner once is the secret `TOKEN`, entered at the terminal; it goes to the child as `SOSIA_TOKEN` in an environment that has only that, `PATH` and `SOSIA_HOME` (or `HOME`), never on the command line. This build is tested against a stand-in of Sosia's documented door (`apps/receptionist/test/support/fake-sosia.ts`); the real call is listed in `docs/live-checks.yaml` as not proven live.
+- **Choosing one.** Choosing the twin adapter is approval-required like every adapter choice (`settings.adapter`, D41). The wizard has a step for each adapter.
 
 ## The guarded reader
 

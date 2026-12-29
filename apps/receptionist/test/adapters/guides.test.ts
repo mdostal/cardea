@@ -15,6 +15,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'contacts_sink.gigradar': 'tokens issued by the operator’s own GigRadar install',
   'contacts_sink.rolodex': 'tokens issued by the operator’s own Pantheon',
   'memory.mnemosyne': 'a space key issued by the operator’s own Pantheon',
+  'twin.sosia': 'a neighbour token shown once by the owner’s own Sosia',
 };
 
 const PLACEHOLDER = 'placeholder-value-0001';

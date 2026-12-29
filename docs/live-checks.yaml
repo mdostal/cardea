@@ -835,6 +835,19 @@ checks:
     evidence: null
     claims:
       - GigRadar suggests
+  - id: twin-sosia-asks
+    tickets: [PANT-3845]
+    where: docs/adapters.md (Twin); apps/receptionist/test/twin/cardea-asks.test.ts (stand-in only)
+    title: Cardea asks a real Sosia twin what may be said
+    criterion: >-
+      With twin.sosia chosen and a real Sosia twin that granted Cardea a neighbour token, a caller's question
+      about the owner reaches the model only as what that grant lets be said, a private piece never does,
+      and stopping Sosia leaves the call running with the model told to say "Let me check".
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Sosia twin asks
   - id: value-assign-and-tell-notice
     tickets: [PANT-3405]
     where: .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md (6.2); apps/receptionist/test/value/autonomy.test.ts (fakes only)

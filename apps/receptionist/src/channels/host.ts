@@ -1021,14 +1021,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
         },
-        finish: async (how: EndHow) => {
-          try {
-            return await live.finish(how);
-          } finally {
-            await twinSession?.close();
-            await recording?.finish();
-          }
-        },
+        finish:
+          recording || twinSession
+            ? async (how: EndHow) => {
+                try {
+                  return await live.finish(how);
+                } finally {
+                  await twinSession?.close(); // What the twin said lasts the call only.
+                  await recording?.finish();
+                }
+              }
+            : live.finish,
         contact,
         mode,
         openingLine: recording ? recording.openingLine(openingLine) : openingLine,

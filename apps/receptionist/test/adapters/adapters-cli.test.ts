@@ -74,7 +74,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(23);
+    expect(capabilities).toHaveLength(24);
     expect(capabilities).toEqual(CAPABILITY_IDS);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -165,7 +165,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
     // Planned entries are listed whatever the build holds (PANT-3021); they are no adapter of the build.
-    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(23);
+    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(24);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -215,6 +215,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'crm',
       'lookup',
       'phone_agent',
+      'twin',
       'host',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
@@ -241,9 +242,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'crm',
       'lookup',
       'phone_agent',
+      'twin',
       'host',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(23);
+    expect(new Set(CAPABILITY_IDS).size).toBe(24);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

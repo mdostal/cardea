@@ -222,6 +222,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'crm             -               -',
         'lookup          -               -',
         'phone_agent     -               -',
+        'twin            -               -',
         'host            -               -',
         '',
       ].join('\n'),
