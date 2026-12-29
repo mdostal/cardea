@@ -6,6 +6,12 @@ A **protected** change widens what the receptionist does on its own, so only a p
 
 Most keys are described with the feature they belong to: the meeting keys in [meetings.md](meetings.md#settings), booking in [booking.md](booking.md), recording in [recording.md](recording.md). This page lists the keys of newer features as they land.
 
+## Human Review before sending
+
+`human_review.reply` and `human_review.new_message` (both `false` by default) send what Cardea would write in your name to [Human Review](https://github.com/mdostal/human-review) for your approval first (PANT-3807). `reply` covers answers to someone who wrote in; `new_message` covers messages Cardea starts itself (a dispatch). Choose the `send_approvals` adapter `send_approvals.human_review` with its address and token; turning a kind on with no adapter files nothing and sends nothing.
+
+With a kind on, a held reply is filed with its exact text, recipient and conversation (none for a new message). It goes out only after Human Review approves that exact text, and only once: an edit asks again, and a message that arrives in the conversation before it goes out voids the approval. Approving the held reply in Cardea itself does not send it. If Human Review cannot be reached nothing is sent and you get a notice; the reply is filed when it is back. What happened (sent, failed or unknown) goes back to Human Review and shows on the reply. Direct messages, LinkedIn and IMAP mailboxes are not gated. Turning a kind off is protected.
+
 ## Daily brief
 
 Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-brief.md](daily-brief.md)). Choosing the destination and `include_text` are protected; time, zone, `missed` and `empty` are not.
