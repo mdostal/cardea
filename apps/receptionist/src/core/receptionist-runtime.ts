@@ -53,6 +53,7 @@ import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { StoredEnds } from '../contracts/caller-number.js';
 import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
+import { TWIN_CAPABILITY, type Twin } from '../contracts/twin.js';
 import type {
   CallOutcome,
   Chattiness,
@@ -1238,6 +1239,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
           earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
+          // The owner's twin (so-21): none chosen, or one that cannot start, means the call runs without one.
+          twin: async () => {
+            const resolved = await runtime.resolver.get(slug, TWIN_CAPABILITY);
+            return resolved.ok ? (resolved.instance as Twin | undefined) : undefined;
+          },
           recall: {
             memory,
             vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },

@@ -38,6 +38,8 @@ import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
+import type { Twin } from '../contracts/twin.js';
+import { startTwinSession, TWIN_LOOKUP_WAIT_MS } from '../twin/session.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -206,6 +208,11 @@ export interface ConversationHostDeps {
   /** Opens a setup interview (S16-09) by its name; absent where a path runs none. */
   intake?(info: { name: string; sessionId: string; contact: ContactRef }): Promise<IntakeRun>;
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
+  /**
+   * The owner's twin (so-21, PANT-3845), asked by code before the receptionist answers for the owner. Absent, or
+   * resolving to undefined or failing, the session runs as it always has; what the twin says lasts the session.
+   */
+  twin?(): Promise<Twin | undefined>;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
   booking?(info: {
     contact: ContactRef;
@@ -668,6 +675,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Outermost: whatever the other guards let through or wrote themselves is checked for higher-tier pages.
       const guard = sessionPolicy ? sessionPolicy.wrapGuard(bookingGuard) : bookingGuard;
       const policyParts = sessionPolicy?.contextParts() ?? [];
+      // A twin that cannot be had leaves the session as it is without one; nothing starts before a turn.
+      const twinOf = await Promise.resolve()
+        .then(() => deps.twin?.())
+        .catch(() => undefined);
+      const twinSession = twinOf === undefined ? undefined : startTwinSession(twinOf);
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
@@ -708,6 +720,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         if (contextHook) {
           parts.push(...(await contextHook(turn, (text) => texts.push(text))));
         }
+        // The twin is asked first and waited for alongside the booking (so-21). An early call only reads it.
+        const twinWait =
+          twinSession !== undefined && early === undefined
+            ? (twinSession.heard(partyText(turn)), twinSession.settle(TWIN_LOOKUP_WAIT_MS))
+            : undefined;
         if (bookingSession) {
           // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call
           // neither waits nor tells the booking what was heard: the answer it gets is dropped if that changes.
@@ -716,6 +733,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             bookingSession.heard(partyText(turn));
           }
           parts.push(...bookingSession.contextParts());
+        }
+        if (twinSession) {
+          await twinWait;
+          parts.push(...twinSession.contextParts());
         }
         parts.push(...policyParts);
         // A cancelled lookup may finish after the next turn starts. Live applies its own memory-only
@@ -996,18 +1017,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         },
         messageLeft: () => messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid),
         discard: (how?: EndHow) => {
+          void twinSession?.close(); // Never rejects: what the twin said goes with the session.
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
         },
-        finish: recording
-          ? async (how: EndHow) => {
-              try {
-                return await live.finish(how);
-              } finally {
-                await recording.finish();
-              }
-            }
-          : live.finish,
+        finish: async (how: EndHow) => {
+          try {
+            return await live.finish(how);
+          } finally {
+            await twinSession?.close();
+            await recording?.finish();
+          }
+        },
         contact,
         mode,
         openingLine: recording ? recording.openingLine(openingLine) : openingLine,

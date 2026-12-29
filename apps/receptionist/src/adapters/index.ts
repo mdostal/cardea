@@ -33,6 +33,8 @@ import { contactsSinkNone } from './contacts-sink/none.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { crmGigRadar } from './crm/gigradar.js';
 import { crmNone } from './crm/none.js';
+import { twinNone } from './twin/none.js';
+import { twinSosia } from './twin/sosia.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
@@ -207,6 +209,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   crmNone,
   crmGigRadar,
+  twinNone,
+  twinSosia,
   lookupHomepage,
   lookupNone,
   ovhDescriptor,

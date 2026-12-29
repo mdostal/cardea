@@ -209,6 +209,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'GigRadar',
     about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
   },
+  'twin.none': {
+    label: 'No twin',
+    about: 'Answers for you from the receptionist’s own knowledge only.',
+  },
+  'twin.sosia': {
+    label: 'Sosia',
+    about: 'Asks your Sosia twin what may be said before answering for you. Private pieces never come back.',
+  },
   'lookup.homepage': {
     label: 'Company homepage',
     about: 'On your press, quotes the homepage of a company named in a meeting. Only the site name leaves Cardea.',
@@ -340,6 +348,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
     about: 'Another company answers a number for you, and Cardea keeps the call, the message and the follow-up.',
   },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
+  twin: { label: 'Twin', about: 'Tells it what it may say about you, from a twin you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
   host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },

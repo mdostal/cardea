@@ -50,6 +50,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose:
       'A pipeline you already keep, such as GigRadar, suggests how much each booking is likely worth. Skip it to rate from Cardea’s own signals.',
   },
+  twin: {
+    name: 'Twin',
+    purpose:
+      'A twin you keep, such as Sosia, tells the receptionist what it may say about you when a caller asks. Skip it to answer from the receptionist’s own knowledge.',
+  },
   lookup: {
     name: 'Look-ups',
     purpose:
