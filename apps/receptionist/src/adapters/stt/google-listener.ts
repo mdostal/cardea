@@ -20,7 +20,7 @@ import { googleKeyGuide } from '../provider-guides.js';
 import { GOOGLE_TTS_REUSE_FIELD } from '../tts/google.js';
 import { GOOGLE_HELD_MS, googleListening, googleStt, isVoice } from './google.js';
 
-/** Audio held before Google takes it, in bytes: ten seconds of a phone line as 16-bit samples. */
+/** Audio held before Google takes it, in bytes: half a minute of a phone line as 16-bit samples. */
 export const GOOGLE_MAX_BUFFERED_BYTES = GOOGLE_HELD_MS * 8 * 2;
 /** Google ends a transcription after ten minutes, so a longer call moves to a new one in a pause after this long. */
 const RENEW_AFTER_MS = 8 * 60_000;

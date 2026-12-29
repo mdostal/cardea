@@ -48,6 +48,7 @@ import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, ty
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
+import { createQuietWatch, type QuietLines } from './quiet.js';
 import type {
   ActionGate,
   Clock,
@@ -264,7 +265,14 @@ export interface ConversationConfig {
   memoryKeys?: readonly string[];
   /** What a memory value is called in the model's context, by its key; the key itself when it is not here. */
   memoryLabels?: Readonly<Record<string, string>>;
+  /**
+   * Answers code reads from what the party said, for the ones the model did not record on that turn (PANT-4142).
+   * `history` does not hold the turn yet, so its last line is what the party is answering. Kept like the model's.
+   */
+  heardFacts?: (party: string, state: Readonly<ConversationState>) => Readonly<Record<string, string>>;
   scriptedLines: ScriptedLines;
+  /** What a party that went quiet hears before the silence limit ends the conversation (PANT-4143); absent: nothing. */
+  quiet?: QuietLines;
   /** Texts the guard protects (for example the rules text); passed through for guards that use them. */
   protectedTexts?: readonly string[];
   /** Per model call; defaults to `DEFAULT_MODEL_TIMEOUT_MS`. */
@@ -309,6 +317,11 @@ export interface Conversation {
   readonly signal: AbortSignal;
   /** Checks silence and duration; the channel or runtime polls it. Returns the breach verdict, once. */
   tick(): GuardVerdict | undefined;
+  /**
+   * The line to say now to a party that went quiet (`ConversationConfig.quiet`), once until they speak again. The
+   * runtime asks after each `tick` that ended nothing, and says it; it is in the history from here on.
+   */
+  quietLine(): string | undefined;
   /** The caller cut the last reply short; history keeps only what was heard. */
   noteInterrupted(heardText: string): void;
   /**
@@ -517,6 +530,7 @@ export async function createConversation(
   let notYet = 0;
   let askedBeforeMessage = false;
   let current: ConversationOutcome | undefined;
+  const quiet = createQuietWatch(cfg.quiet, limits.maxSilenceMs);
   const history: HistoryMessage[] = [];
   const facts: Record<string, string> = Object.fromEntries(
     Object.entries(cfg.startingFacts ?? {}).slice(0, DECISION_CAPS.factCount),
@@ -638,6 +652,7 @@ export async function createConversation(
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    quiet.heard(partyLine(turn));
     // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
       held ? undefined : counter.note({ type: 'turn' }),
@@ -875,11 +890,17 @@ export async function createConversation(
       }
     }
 
-    const decision = response.value;
+    let decision = response.value;
     const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
     for (const [key, value] of Object.entries(decision.facts ?? {})) {
       if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
       if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+    }
+    for (const [key, value] of Object.entries(cfg.heardFacts?.(party, state()) ?? {})) {
+      if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
+      if (Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+      // They just answered, and the model did not see it: nothing ends on that.
+      if (closesCall(decision.action)) decision = { ...decision, action: null };
     }
 
     // 4. Validate the action, then run the guard on the whole reply before anything leaves.
@@ -1205,13 +1226,14 @@ export async function createConversation(
     const now = cfg.clock.now();
     // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
     const idle = activeTurns === 0 && !held;
-    const silentMs = now - lastActivity;
+    const silentMs = quiet.counted(now - lastActivity);
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
       (idle ? counter.note({ type: 'silence', ms: silentMs }) : undefined);
     if (breach) {
-      finish(TAKE_MESSAGE, 'limit', breach, lines.limit);
-      history.push({ role: 'assistant', text: lines.limit });
+      const line = (breach.reason === 'limit_silence' ? cfg.quiet?.goodbye(state()) : undefined) ?? lines.limit;
+      finish(TAKE_MESSAGE, 'limit', breach, line);
+      history.push({ role: 'assistant', text: line });
       session.abort();
       return breach;
     }
@@ -1222,6 +1244,16 @@ export async function createConversation(
     history.push({ role: 'assistant', text: closes.line });
     session.abort();
     return seen;
+  };
+
+  const quietLine = (): string | undefined => {
+    if (current || held || activeTurns > 0 || !cfg.quiet) return undefined;
+    if (!quiet.due(cfg.clock.now() - lastActivity)) return undefined;
+    const line = cfg.quiet.line(state());
+    quiet.said();
+    lastActivity = cfg.clock.now();
+    history.push({ role: 'assistant', text: line });
+    return line;
   };
 
   const noteInterrupted = (heardText: string): void => {
@@ -1309,6 +1341,7 @@ export async function createConversation(
     handler: (turn: Turn, signal: AbortSignal) => handle(turn, signal),
     signal: session.signal,
     tick,
+    quietLine,
     noteInterrupted,
     noteActivity,
     noteExchange,

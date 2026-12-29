@@ -129,11 +129,13 @@ export interface RealtimeGovernorConfig
     | 'gate'
     | 'factKeys'
     | 'acceptFact'
+    | 'heardFacts'
     | 'askBeforeForward'
     | 'askBeforeMessage'
     | 'progressNotice'
     | 'context'
     | 'scriptedLines'
+    | 'quiet'
     | 'onSignal'
   > {
   /** The output guard's options; its refusal line is `scriptedLines.refusal`. */
@@ -174,6 +176,8 @@ export interface RealtimeGovernor {
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   /** Checks silence and duration; the runtime polls it. Returns the closing verdict, once. */
   tick(): RealtimeVerdict | undefined;
+  /** As `Conversation.quietLine`: the line the runtime says now, in its own voice, to a caller who went quiet. */
+  quietLine(): string | undefined;
   /**
    * A person answers in place of the model (`true`), or the model again (`false`). While a person
    * holds the conversation, silence is not counted and a heard turn counts toward neither the turn

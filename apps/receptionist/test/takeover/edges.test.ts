@@ -61,7 +61,8 @@ describe('takeover edges (UI.47)', () => {
     const next = call.say('Hello?');
     while (rig.model.requests.length === 1) await settled();
     answer({ say: 'Yes, I am here.', action: null });
-    expect(await next).toEqual(['Yes, I am here.']);
+    // They were asked for their name last and gave none, so it is asked again (PANT-4142).
+    expect(await next).toEqual(['Yes, I am here. May I have your name?']);
     expect(linesOf(rig.model.requests[1]?.history ?? [])).toEqual(['party: Can you put me through?']);
   });
 

@@ -21,6 +21,7 @@ import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
 import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
+import { createQuietWatch } from '../loop/quiet.js';
 import type { ConversationCounters, ConversationOutcome, ConversationState } from '../loop/types.js';
 import { memoryPart } from '../parts.js';
 import { createOutputMatcher, type GuardFinding, type StreamingMatcher } from '../safety/guard.js';
@@ -143,6 +144,7 @@ export function createRealtimeGovernor(
   const callsSeen = new Set<string>();
   let current: ConversationOutcome | undefined;
   const responses = new Map<string, Response>();
+  const quiet = createQuietWatch(cfg.quiet, limits.maxSilenceMs);
   const history: HistoryMessage[] = [];
   const facts: Record<string, string> = {};
   const counters: ConversationCounters = {
@@ -261,7 +263,14 @@ export function createRealtimeGovernor(
       .trim();
     if (said.length > 0) latestWords = said.slice(0, LOOK_UP_QUERY_MAX_CHARS);
     const line = partyLine(turn);
+    const read = held || line.length === 0 ? {} : (cfg.heardFacts?.(line, state()) ?? {});
     if (line.length > 0) history.push({ role: 'party', text: line });
+    quiet.heard(line);
+    for (const [key, value] of Object.entries(read)) {
+      const said = history.filter((one) => one.role === 'party').map((one) => one.text);
+      if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
+      if (Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+    }
 
     // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
@@ -689,16 +698,28 @@ export function createRealtimeGovernor(
   const tick = (): RealtimeVerdict | undefined => {
     if (current) return undefined;
     const now = cfg.clock.now();
-    const silentMs = now - lastActivity;
+    const silentMs = quiet.counted(now - lastActivity);
     // Silence is not counted while a person holds the conversation.
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
       (held ? undefined : counter.note({ type: 'silence', ms: silentMs }));
+    if (breach?.reason === 'limit_silence' && cfg.quiet) {
+      return close(cfg.quiet.goodbye(state()), TAKE_MESSAGE, 'limit', breach);
+    }
     if (breach) return limitClose(breach);
     const seen = held ? undefined : observeMonitor({ type: 'silence', sessionId, silentMs });
     const closes = seen && closesWith(seen);
     if (!seen || !closes) return undefined;
     return close(closes.line, closes.action, 'guard', seen);
+  };
+
+  const quietLine = (): string | undefined => {
+    if (current || held || !cfg.quiet || !quiet.due(cfg.clock.now() - lastActivity)) return undefined;
+    const line = cfg.quiet.line(state());
+    quiet.said();
+    lastActivity = cfg.clock.now();
+    history.push({ role: 'assistant', text: line });
+    return line;
   };
 
   const hold = (next: boolean): void => {
@@ -727,6 +748,7 @@ export function createRealtimeGovernor(
     observe,
     call,
     tick,
+    quietLine,
     hold,
     outcome: () => current,
     state,

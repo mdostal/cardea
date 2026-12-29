@@ -53,6 +53,9 @@ const InfoSchema = z.object({
   name: z.string().max(64),
 });
 
+/** Cardea's own bridges say that something can be heard on the line, words or not (PANT-4143). */
+const SoundSchema = z.object({ type: z.literal('sound') });
+
 export const InboundSchema = z.discriminatedUnion('type', [
   SetupSchema,
   PromptSchema,
@@ -60,12 +63,13 @@ export const InboundSchema = z.discriminatedUnion('type', [
   InterruptSchema,
   ErrorSchema,
   InfoSchema,
+  SoundSchema,
 ]);
 
 export type InboundMessage = z.infer<typeof InboundSchema>;
 export type SetupMessage = z.infer<typeof SetupSchema>;
 
-const KNOWN_TYPES: ReadonlySet<string> = new Set(['setup', 'prompt', 'dtmf', 'interrupt', 'error', 'info']);
+const KNOWN_TYPES: ReadonlySet<string> = new Set(['setup', 'prompt', 'dtmf', 'interrupt', 'error', 'info', 'sound']);
 
 /** What decoding one inbound frame gave. Never throws. */
 export type Decoded =

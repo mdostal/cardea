@@ -1,5 +1,6 @@
-// PANT-3665 (D141): Cardea asks Plivo to place a call in two places only. The approved dispatch is one; the other
-// is operator-call/dial.ts, which rings the operator's own confirmed number and has no way to be given another.
+// PANT-3665 (D141): Cardea asks Plivo to place a call in three places only. The approved dispatch is one. The second is
+// operator-call/dial.ts, which rings the operator's own confirmed number and has no way to be given another. The third
+// is phone/ring-target.ts (PANT-4151), which puts a caller through to a configured target and takes its id, no number.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -8,9 +9,11 @@ import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { operatorCallStartOperation } from '../../src/operations/ops/operator-call.js';
+import { ringTarget } from '../../src/phone/ring-target.js';
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const DIALER = join('operator-call', 'dial.ts');
+const RINGER = join('phone', 'ring-target.ts');
 const MAIN = join('core', 'main.ts');
 
 /** Every `<something>.dial(from, to, answer)`: a call of the phone company's dial has three arguments or more. */
@@ -40,8 +43,13 @@ afterAll(() => {
 });
 
 describe('calls placed through Plivo', () => {
-  it('come from the approved dispatch and the call to the operator only', () => {
-    expect(dials(appSrc)).toEqual([MAIN, DIALER, `request ${join('adapters', 'numbers', 'plivo', 'adapter.ts')}`]);
+  it('come from the approved dispatch, the call to the operator and the put-through only', () => {
+    expect(dials(appSrc)).toEqual([
+      MAIN,
+      DIALER,
+      RINGER,
+      `request ${join('adapters', 'numbers', 'plivo', 'adapter.ts')}`,
+    ]);
   });
 
   it('the operator is rung by a function that takes no number', () => {
@@ -57,6 +65,40 @@ describe('calls placed through Plivo', () => {
     ]);
     // The line is the install's own number, the one it calls from; the number rung comes from the store.
     expect(source.text).toMatch(/const to = purpose === 'confirm' \? phone\.pending : phone\.number;/);
+  });
+
+  it('a put-through rings what the settings hold for a target id, never a number it is given', async () => {
+    const source = parseFile(join(appSrc, RINGER));
+    const exported = source.statements.filter(
+      (one): one is ts.FunctionDeclaration =>
+        ts.isFunctionDeclaration(one) && (one.modifiers ?? []).some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword),
+    );
+    expect(exported.map((one) => one.name?.text)).toEqual(['ringTarget']);
+    expect(source.text).toContain('const target = await targets.resolve(targetId);');
+    const rung: string[] = [];
+    const ask = {
+      line: { number: '+15550100103', answerUrl: 'https://cardea.example/ring' },
+      callerNumber: '+15550100123',
+      ringSeconds: 25,
+    };
+    const ring = (targetId: string, e164?: string) =>
+      ringTarget(
+        { resolve: async (id) => (id === 'desk' && e164 ? { id, label: 'Desk', e164 } : undefined) },
+        { dial: async (_from, to) => (rung.push(to), 'request') },
+        targetId,
+        ask,
+      );
+    expect(await ring('desk', '+15550100142')).toEqual({ rang: true, request: 'request', number: '+15550100142' });
+    for (const [id, e164] of [
+      ['+15550100199', '+15550100142'],
+      ['desk', undefined],
+      ['desk', 'sip:x'],
+    ] as const)
+      expect(await ring(id, e164)).toEqual({ rang: false, why: 'unknown_target' });
+    // Neither the phone they call from nor the line itself.
+    for (const own of [ask.callerNumber, ask.line.number])
+      expect(await ring('desk', own)).toEqual({ rang: false, why: 'callers_own_phone' });
+    expect(rung).toEqual(['15550100142']);
   });
 
   it('no input of the operation holds a number', () => {

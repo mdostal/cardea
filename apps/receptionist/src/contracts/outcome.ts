@@ -22,8 +22,15 @@ export type CallOutcome =
     }
   | {
       kind: 'ended';
-      /** `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
-      why: GuardReasonCode | 'caller_hung_up' | 'completed' | 'pitch_kept' | 'missed' | typeof OPERATOR_ENDED;
+      /** `our_failure`: something of ours broke and the call ended for it (PANT-4160). `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
+      why:
+        | GuardReasonCode
+        | 'caller_hung_up'
+        | 'completed'
+        | 'our_failure'
+        | 'pitch_kept'
+        | 'missed'
+        | typeof OPERATOR_ENDED;
     };
 
 /**

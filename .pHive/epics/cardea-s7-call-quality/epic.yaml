@@ -30,6 +30,11 @@ tracks:
     - s7-call-notes
     - s7-turn-times
     - s7-recording-playback
+  C:
+    name: A call never ends for no reason (PANT-4143)
+    stories:
+    - s7-quiet-and-names
+    - s7-listening-again
 critical_path:
 - s7-circleback-compare
 grill:

@@ -249,6 +249,8 @@ function steered(
     handler,
     signal,
     tick: () => current().tick(),
+    // Only while a model answers: a caller waiting for a person is not asked whether they are there.
+    quietLine: () => (phase === 'model' || phase === 'message' ? current().quietLine?.() : undefined),
     outcome,
     noteInterrupted: (heardText) => current().noteInterrupted?.(heardText),
     noteActivity: () => current().noteActivity?.(),
