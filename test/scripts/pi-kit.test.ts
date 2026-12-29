@@ -69,6 +69,20 @@ describe.skipIf(process.platform !== 'linux')('the device file of the Raspberry 
     expect(() => readFileSync(join(boot, 'ran'))).toThrow();
   });
 
+  it('leaves a Cardea alone that was put on the device another way', () => {
+    const data = join(boot, 'data');
+    mkdirSync(join(data, 'front-desk'), { recursive: true });
+    writeFileSync(join(data, 'front-desk/instance.db'), '');
+    // There is no kit in this folder: running the installer would fail, leaving it alone does not.
+    const run = (home: string) =>
+      spawnSync('bash', [script, 'step', 'cardea'], {
+        encoding: 'utf8',
+        env: { ...process.env, CARDEA_KIT_BOOT: boot, CARDEA_KIT_DATA: home, CARDEA_KIT_LOG: join(boot, 'log') },
+      });
+    expect(run(data)).toMatchObject({ status: 0, stderr: '' });
+    expect(readFileSync(join(boot, 'log'), 'utf8')).toContain('it was left alone');
+  });
+
   it('refuses a kit with a damaged file', () => {
     mkdirSync(join(boot, 'cardea-kit'));
     writeFileSync(join(boot, 'cardea-kit/part'), 'whole');

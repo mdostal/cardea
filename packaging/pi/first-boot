@@ -14,10 +14,11 @@ BOOT=${CARDEA_KIT_BOOT:-/boot/firmware}
 KIT=$BOOT/cardea-kit
 RESULT=$BOOT/cardea-result.txt
 STATE=/var/lib/cardea-kit
+DATA=${CARDEA_KIT_DATA:-/var/lib/cardea}
 STEPS=/run/cardea-kit/steps
 SELF=/usr/local/lib/cardea-kit/first-boot
 UNIT=/etc/systemd/system/cardea-kit.service
-LOG=/var/log/cardea-kit.log
+LOG=${CARDEA_KIT_LOG:-/var/log/cardea-kit.log}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 # Writes stdin to a file so that a power cut leaves the old one or the new one, never half of one.
@@ -210,7 +211,16 @@ EOF
   systemctl enable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service >/dev/null 2>&1
 }
 
+# A Cardea that is here already, put here another way: it may be on a call, so its program and its data stay as they are.
+others_cardea() {
+  local one
+  [ ! -f "$DATA/.local/share/cardea-app/app/apps/receptionist/dist/cli/main.js" ] || return 1
+  for one in "$DATA"/*/instance.db /home/*/.cardea/instance.db; do [ ! -f "$one" ] || return 0; done
+  return 1
+}
+
 step_cardea() {
+  if others_cardea; then echo 'there is a Cardea here that this kit did not install; it was left alone' >>"$LOG"; return 0; fi
   bash "$KIT/install-server" --at-home --bundle "$KIT" >>"$LOG" 2>&1 || fail "$(tail -n 1 "$LOG" | sed 's/^cardea-server: //')"
 }
 
@@ -232,7 +242,7 @@ step_tailscale() {
   local key server; key=$(one_of TAILSCALE_KEY) server=$(one_of TAILSCALE_SERVER)
   systemctl enable --now tailscaled.service >/dev/null 2>&1
   local left=30; until [ -S /run/tailscale/tailscaled.sock ] || [ "$left" = 0 ]; do left=$((left - 1)); sleep 1; done
-  if [ -z "$key" ]; then return 0; fi
+  if [ -z "$key" ] && ! joined; then return 0; fi
   if ! joined; then
     (umask 077 && printf '%s' "$key" >/run/cardea-kit/key)
     if ! tailscale up --auth-key=file:/run/cardea-kit/key --hostname="$(hostname)" ${server:+--login-server="$server"} --timeout=90s >>"$LOG" 2>&1; then
@@ -242,7 +252,7 @@ step_tailscale() {
     rm -f /run/cardea-kit/key
   fi
   # So that Cardea can open its page to your own network and offer the fixed free address, when you approve it there.
-  tailscale set --operator=cardea
+  if id cardea >/dev/null 2>&1; then tailscale set --operator=cardea; fi
 }
 
 wipe() {

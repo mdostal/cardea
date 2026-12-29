@@ -283,6 +283,15 @@ EOF
 }
 
 cardea_service() {
+  local other
+  if [ ! -d "$DATA" ]; then
+    # Another company's Cardea may be the only one here. It gets no empty neighbour, and is not restarted.
+    for other in "$SVC_DIR"/*/instance.db; do
+      [ -f "$other" ] || continue
+      say "the Cardea in $(dirname "$other") stays as it is; no empty one was put beside it"
+      return 0
+    done
+  fi
   if [ ! -d "$DATA" ]; then "$COMMAND" setup prepare >/dev/null; fi
   local unit_dir=$SVC_DIR/.config/systemd/user/cardea.service.d changed=0
   if [ -n "$wireguard_peer" ] || [ -f "/etc/wireguard/$WG.conf" ]; then
