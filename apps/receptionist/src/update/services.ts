@@ -273,7 +273,12 @@ export interface OtherHome {
  * the program folder `base`: a unit's `cardea start` from `<base>/app`, or a container of the image a local build
  * of `<base>` tags, `localhost/cardea:<version>`.
  */
-export function otherHomes(files: readonly CardeaUnitFile[], home: string, names: ServiceNames, base: string): OtherHome[] {
+export function otherHomes(
+  files: readonly CardeaUnitFile[],
+  home: string,
+  names: ServiceNames,
+  base: string,
+): OtherHome[] {
   const resolved = (written: string) => posix.resolve(written.replace(/^%h(?=\/|$)/, homedir()));
   const app = `${posix.resolve(base)}/app/`;
   const found = new Map<string, OtherHome>();
@@ -466,7 +471,10 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           `${other.home} runs in a container and this update builds no image for it: it keeps its version until its own cardea update apply.`,
         );
       } else {
-        others.push({ home: other.home, target: localTarget(other.home as HomePath, other.names, other.kind, base, false) });
+        others.push({
+          home: other.home,
+          target: localTarget(other.home as HomePath, other.names, other.kind, base, false),
+        });
       }
     }
     notes.push(...byHand(home, files));
@@ -533,7 +541,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   /** Deletes old update copies when no update runs: auto does it as part of each update. */
   async function pruneCopies(home: HomePath): Promise<string[]> {
     try {
-      const removed = await pruneUpdateCopies(copiesTarget(home));
+      const removed = await pruneUpdateCopies(await copiesTarget(home));
       return removed.length === 0
         ? []
         : [`Deleted database copies older than ${BACKUP_KEEP_DAYS} days: ${removed.join(', ')}.`];
@@ -543,11 +551,15 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   }
 
   /** This machine's install as a target only for its database copies: no service is needed. */
-  function copiesTarget(home: HomePath): UpdateTarget {
+  async function copiesTarget(home: HomePath): Promise<UpdateTarget> {
+    const base = localBase();
+    // Each home keeps its copies in folders of its own (target.ts).
+    const names = await resolveServiceNames(local, home);
     return shellTarget({
       shell: local,
-      base: localBase(),
+      base,
       home,
+      copies: copiesOf(names),
       build: 'false',
       migrate: 'false',
       stop: 'false',
@@ -654,14 +666,26 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     opts: { skip?: string } = {},
   ): Promise<ApplyResult> {
     const target = await (deps.target ?? realTarget)(home, input.host);
+    // Every home the update stops must be quiet, not only the one it was started from.
+    const homes = input.host === undefined ? (target.homes ?? [home]) : [home];
+    const everyHome = async (check: (one: HomePath) => Promise<Quiet>): Promise<Quiet> => {
+      const warnings: string[] = [];
+      for (const one of homes) {
+        const answer = await check(one as HomePath);
+        if (!answer.quiet) return homes.length === 1 ? answer : { quiet: false, reason: `${one}: ${answer.reason}` };
+        if (answer.warning !== undefined)
+          warnings.push(homes.length === 1 ? answer.warning : `${one}: ${answer.warning}`);
+      }
+      return warnings.length === 0 ? { quiet: true } : { quiet: true, warning: warnings.join(' ') };
+    };
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
     const result = await applyUpdate({
       current,
       source: await source(home),
       keys: trustedReleaseKeys(root),
       target,
-      quiet: input.whenQuiet ? () => quiet(home) : () => nothingLive(home, input.host, true),
-      live: () => nothingLive(home, input.host, !input.whenQuiet),
+      quiet: () => everyHome(input.whenQuiet ? (one) => quiet(one) : (one) => nothingLive(one, input.host, true)),
+      live: () => everyHome((one) => nothingLive(one, input.host, !input.whenQuiet)),
       ...(opts.skip === undefined ? {} : { skip: opts.skip }),
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
@@ -801,7 +825,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     async discardBackups(home) {
       let target: UpdateTarget;
       try {
-        target = copiesTarget(home);
+        target = await copiesTarget(home);
       } catch {
         // A container or a developer checkout keeps no update copies on this machine.
         return { pendingKept: false };

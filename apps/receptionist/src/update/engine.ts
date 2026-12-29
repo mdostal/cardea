@@ -402,7 +402,9 @@ async function rollBack(target: UpdateTarget, journal: Journal, lines: string[])
     await target.start();
     if (!(await target.healthy())) {
       const at = target.unhealthy?.();
-      throw new Error(`${from} did not answer its health check${at === undefined ? '' : ` at ${at}`} after the rollback`);
+      throw new Error(
+        `${from} did not answer its health check${at === undefined ? '' : ` at ${at}`} after the rollback`,
+      );
     }
     await target.finish();
   } catch (rollback) {
