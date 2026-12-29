@@ -17,6 +17,8 @@ import {
   type ConversationLimits,
   type ConversationMonitor,
   createEarlyModel,
+  DECISION_CAPS,
+  type DecisionAction,
   type EarlyAsk,
   type ExchangedLine,
   hookParts,
@@ -35,7 +37,7 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
-import type { TriedAssistant } from '../contracts/channel.js';
+import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -324,6 +326,32 @@ function reachable(values: readonly string[]): boolean {
       /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) ||
       (value.match(/\d/g)?.length ?? 0) >= 7,
   );
+}
+
+/** Fewer words than this with no way back in them ("no thanks, bye") are no message. */
+const WORDS_IN_A_MESSAGE = 5;
+
+/** See `LiveConversation.messageLeft`: a caller who gave the details and hung up left a message all the same. */
+function messageLeftBy(
+  action: DecisionAction | undefined,
+  mode: HostMode,
+  stated: Readonly<Record<string, string>>,
+  said: readonly string[],
+): MessageAfterForward | undefined {
+  if (action?.type === 'take_message') return action.message;
+  if (action !== undefined || mode !== 'message_only') return undefined;
+  const words = said.join(' ').replace(/\s+/g, ' ').trim();
+  if (!reachable([words]) && words.split(' ').length < WORDS_IN_A_MESSAGE) return undefined;
+  const { name, company, reason } = callerStated(stated);
+  const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  return {
+    ...(name === undefined ? {} : { callerName: short(name, DECISION_CAPS.messageField) }),
+    ...(reason === undefined ? {} : { reason: short(reason, DECISION_CAPS.messageField) }),
+    note: short(
+      `${company === undefined ? '' : `${company}. `}They hung up after saying: ${words}`,
+      DECISION_CAPS.messageNote,
+    ),
+  };
 }
 
 const EMAIL_IN = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[^\s@<>(),;:"'.!?]+/;
@@ -937,6 +965,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);
         },
+        messageLeft: () => messageLeftBy(live.outcome()?.action, mode, stated, partySaid),
         discard: (how?: EndHow) => {
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
