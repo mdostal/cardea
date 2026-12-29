@@ -65,13 +65,13 @@ describe('UI.90 in-page alert', () => {
       expect(banner.textContent, name).toContain('A call has started on front-desk.');
       expect(banner.textContent).not.toContain(INJECTION);
       expect(within(banner).getByRole('link', { name: 'Open the live panel' }).getAttribute('href')).toBe('/live');
-      expect(document.title, name).toBe(`${ALERT_TITLE_PREFIX}Settings · Cardea`);
+      expect(document.title, name).toBe(`${ALERT_TITLE_PREFIX}Settings · front-desk · Cardea`);
       expect(fake.shown, name).toHaveLength(0);
 
       // The call ends: the banner goes and the title comes back.
       act(() => services.stream.push({ ...callStarted(), type: 'session.ended', seq: 54 }));
       expect(screen.queryByRole('alert'), name).toBeNull();
-      expect(document.title, name).toBe('Settings · Cardea');
+      expect(document.title, name).toBe('Settings · front-desk · Cardea');
       app.unmount();
       restoreNotifications();
     }
@@ -85,7 +85,7 @@ describe('UI.90 in-page alert', () => {
     act(() => services.stream.push(callStarted()));
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(document.title).toBe('Settings · Cardea');
+    expect(document.title).toBe('Settings · front-desk · Cardea');
     act(() => services.stream.push(callStarted('s-0143')));
     expect(screen.getByRole('alert').textContent).toContain('A call has started');
   });

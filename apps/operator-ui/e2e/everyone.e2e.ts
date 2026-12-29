@@ -131,7 +131,7 @@ async function company() {
   await recordMissedCall(ada, {
     callId: 'ada-2',
     contactId: 'ct_vera',
-    kind: 'silent',
+    kind: 'unseen',
     startedAt: on(3, 12).toISOString(),
     endedAt: on(3, 12).toISOString(),
     channelId: 'channel.phone-plivo',

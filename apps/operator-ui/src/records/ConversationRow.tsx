@@ -89,6 +89,7 @@ export function ConversationRow({
       data-call={row.id}
       data-by={row.receptionist}
       data-type={row.type}
+      data-outcome={row.outcome.kind}
       {...(row.missed ? { 'data-missed': row.missed } : {})}
       {...rowProps()}
     >

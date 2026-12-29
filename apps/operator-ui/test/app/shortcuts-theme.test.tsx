@@ -4,8 +4,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyTheme, chooseTheme, savedTheme } from '../../src/app/theme';
+import { conversations } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
-import { callRow, done, ENDED } from '../support/records';
+import { callRow, ENDED } from '../support/records';
 import { fakeServices, renderApp } from '../support/render';
 
 afterEach(() => {
@@ -21,7 +22,7 @@ const app = () =>
     services: fakeServices({
       client: createFakeClient({
         ...defaultHandlers(),
-        'calls.list': () => done({ calls: [callRow(1, ENDED, 5), callRow(2, ENDED, 9)] }, {}),
+        'conversations.list': conversations([callRow(1, ENDED, 5), callRow(2, ENDED, 9)]),
       }).client,
     }),
   });
@@ -32,8 +33,8 @@ describe('keyboard shortcuts', () => {
     const { location } = app();
     await screen.findByRole('heading', { level: 1, name: 'Home' });
     await user.keyboard('gc');
-    expect(location.history.at(-1)).toBe('/calls');
-    const list = await screen.findByRole('list', { name: 'Calls' });
+    expect(location.history.at(-1)).toMatch(/^\/calls/);
+    const list = await screen.findByRole('list', { name: 'Conversations' });
     const links = within(list).getAllByRole('link');
     await user.keyboard('j');
     expect(document.activeElement).toBe(links[0]);
@@ -46,7 +47,7 @@ describe('keyboard shortcuts', () => {
     expect(document.activeElement).toBe(box);
     await user.keyboard('gh?');
     expect(box.value).toBe('gh?');
-    expect(location.history.at(-1)).toBe('/calls?q=gh%3F');
+    await waitFor(() => expect(location.history.at(-1)).toMatch(/[?&]q=gh%3F$/));
   });
 
   it('are listed under "?", and can be switched off there', async () => {

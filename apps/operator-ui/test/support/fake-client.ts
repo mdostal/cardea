@@ -3,6 +3,7 @@
 import type { CallOptions, CallResult, OperationsClient } from '../../src/api/client';
 import { OperationError } from '../../src/api/client';
 import type { OperationInput, OperationName, OperationOutput } from '../../src/api/operations';
+import { conversations } from './conversations';
 
 export type Handler<N extends OperationName> = (
   input: OperationInput<N>,
@@ -92,6 +93,8 @@ export function defaultHandlers(): Handlers {
   return {
     'receptionist.list': () => ({ receptionists: SAMPLE_RECEPTIONISTS }),
     'calls.list': () => ({ calls: [] }),
+    'conversations.list': conversations([]),
+    'numbers.list': () => ({ numbers: [] }),
     'update.pending': () => ({ pending: false }),
   };
 }
