@@ -80,6 +80,13 @@ At the end the device file is overwritten and removed. A memory card can keep ol
 - **Backups.** Every night at 03:00 Cardea keeps a copy on the card itself, which does not help when the card fails. Send it elsewhere from your computer: `ssh -t operator@cardea-pi sudo cardea storage connect --repository gs:<bucket>:/<path>`. You type the backup password and the key there, which is why the device file has no place for them. More in [restore-drill.md](restore-drill.md).
 - **Calls** reach a computer at home over the [free fixed address](phone.md#a-free-address-that-stays-the-same); nothing has to be opened in the router.
 - **Cardea's own updates** work as elsewhere ([updates.md](updates.md)). They are built on the device and need the network.
+- **Joining Google Meet** needs a hidden display and Chrome's libraries, which the kit does not bring. Install them once, then follow [Google Meet in Chrome](meetings.md):
+
+  ```bash
+  sudo apt-get install -y --no-install-recommends xvfb fonts-liberation libasound2t64 libatk-bridge2.0-0t64 \
+    libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libgbm1 libgtk-3-0t64 libnspr4 libnss3 libpango-1.0-0 \
+    libvulkan1 libxcomposite1 libxdamage1 libxfixes3 libxkbcommon0 libxrandr2
+  ```
 
 ## What was tried, and what only a real one can show
 
