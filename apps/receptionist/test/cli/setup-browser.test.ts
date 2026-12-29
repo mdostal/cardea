@@ -349,6 +349,8 @@ describe('cardea setup browser --open runs Cardea in the background (PANT-3604)'
       { home, open: true },
       {
         env: opts.env ?? { DISPLAY: ':9' },
+        // A Mac always has a desktop (hasDesktop); these cases are a Linux machine with or without one.
+        platform: 'linux',
         isTerminal: true,
         services: { listReceptionists: async () => [], where },
         ownService: async () => (up ? URL_HERE : undefined),
