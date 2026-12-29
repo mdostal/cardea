@@ -18,7 +18,7 @@ import type { RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
 import type { MailMessage, VettedMail } from '../../../triage/mail.js';
 import type { GmailApi } from './api.js';
-import { header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
+import { attachmentsOf, header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
@@ -30,7 +30,13 @@ interface Waiting {
   parent: string;
   /** For a mail Cardea starts: how many mails of the thread were sent when its draft was made. */
   outbound?: number;
+  /** For a mail Cardea starts: how many mails of the thread neither we sent nor are drafts (PANT-3807). */
+  heard?: number;
 }
+
+/** A mail of a thread that someone else sent: neither ours nor a draft. */
+const heardIn = (messages: readonly { labelIds: readonly string[] }[]): number =>
+  messages.filter((m) => !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT')).length;
 
 /** A new mail to prepare as a draft (PANT-2939): never sent from here. */
 export interface ComposeMessage {
@@ -301,7 +307,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
     const { text, recipients } = outgoing(message.payload);
     const subject = header(message.payload, 'subject');
-    return { text, to: recipients, ...(subject ? { subject } : {}) };
+    const attachments = attachmentsOf(message.payload);
+    return { text, to: recipients, ...(subject ? { subject } : {}), ...(attachments > 0 ? { attachments } : {}) };
   }
 
   /**
@@ -371,8 +378,14 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (exact) {
       const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
       const sameTo = [...recipients].sort().join('\n') === [...exact.to].sort().join('\n');
-      if (text !== exact.text || !sameTo) throw new NotSentError('The draft in Gmail is not the text approved');
+      const subject = header(message.payload, 'subject');
+      if (text !== exact.text || !sameTo || subject !== (exact.subject ?? '') || attachmentsOf(message.payload) > 0)
+        throw new NotSentError('The draft in Gmail is not the text approved');
       if (item.parent !== '' && latest !== answered) throw new NotSentError('A new message came in the thread');
+      // A mail Cardea started (a dispatch, or its follow-up in an earlier thread): anyone writing in the
+      // thread since its draft was made means the approval no longer counts.
+      if (item.parent === '' && heardIn(await api.thread(item.thread)) > (item.heard ?? 0))
+        throw new NotSentError('A new message came in the thread');
       if (stop.signal.aborted) throw new NotSentError('This connection is stopped');
     }
     sending?.();
@@ -395,10 +408,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!drafts()) throw new Error('This connection does not draft mail');
     if (!prefix) await open();
     const text = signed(message.text, s);
-    const sentBefore =
-      message.thread === undefined
-        ? 0
-        : (await api.thread(message.thread)).filter((m) => m.labelIds.includes('SENT')).length;
+    const before = message.thread === undefined ? [] : await api.thread(message.thread);
+    const sentBefore = before.filter((m) => m.labelIds.includes('SENT')).length;
     const made = await api.compose(message.to, address, message.subject, text, message.thread);
     const held = await ctx.mailbox.hold({
       sessionId: message.sessionId,
@@ -414,6 +425,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       held,
       parent: '',
       outbound: sentBefore,
+      heard: heardIn(before),
     });
     await save();
     return { thread: made.thread, held };

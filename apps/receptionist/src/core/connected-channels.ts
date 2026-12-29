@@ -24,6 +24,7 @@ import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
+import { cardeaMaySend } from '../replies/review.js';
 import { noteHeard } from '../replies/review-store.js';
 import { channelProblem } from '../settings/channels.js';
 import {
@@ -107,6 +108,11 @@ export interface ConnectedSettings {
   channels: readonly ChannelEntry[];
   text: TextLimits;
   repliesHoldDefault?: boolean;
+  /**
+   * `human_review.reply` is on (PANT-3807): every reply Cardea would send itself is held so it can be filed with
+   * Human Review, whatever `replies.hold` says. Channels where the owner sends by hand are left as they are.
+   */
+  humanReviewReply?: boolean;
   expireDays?: number;
   /**
    * `level` is responding and `response_rules.may_respond` is true (PANT-2940). Anything past
@@ -325,7 +331,14 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
         if (store) context.threads = threadOwners(store, key);
-        if (store) context.dispatch = { inbound: (event) => noteInbound(store, { connection: key, ...event }) };
+        if (store)
+          context.dispatch = {
+            // A reply in a thread a dispatch started also stops an approval of a follow-up there (PANT-3807).
+            inbound: async (event) => {
+              await noteHeard(store, key, event.thread, event.ref, new Date(clock.now()));
+              await noteInbound(store, { connection: key, ...event });
+            },
+          };
         // A heard-out seller's or would-be partner's mailed page goes onto their record (PANT-3540).
         const memory = installMemoryForScopeStorage(scope.storage);
         if (store && memory) {
@@ -419,10 +432,12 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       }
     }
     for (const entry of stored.channels) {
-      const hold = effectiveRepliesHold(
-        entry,
-        stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
-      );
+      const hold =
+        (stored.humanReviewReply === true && cardeaMaySend(connectionKey(entry))) ||
+        effectiveRepliesHold(
+          entry,
+          stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
+        );
       const autonomy = effectiveAutonomy(entry, stored.responding === true).mode;
       const item = held.get(connectionKey(entry));
       if (item === undefined) {

@@ -22,11 +22,11 @@ import type { Store } from '../store/sqlite.js';
 import { readConversationLines } from './conversation.js';
 import {
   claimReviewUse,
+  contentHashOf,
   NO_THREAD,
   type ReviewRecord,
   reviewOf,
   setReview,
-  textHashOf,
   threadStateOf,
 } from './review-store.js';
 import {
@@ -51,7 +51,7 @@ export const reviewKindOf = (reply: Pick<StoredHeldReply, 'inReplyTo'>): HumanRe
   reply.inReplyTo?.startsWith('dispatch:') ? 'new_message' : 'reply';
 
 /** Channels where the owner sends by hand (mailbox drafts, pasted messages) never go through Cardea. */
-const cardeaMaySend = (channelId: string): boolean =>
+export const cardeaMaySend = (channelId: string): boolean =>
   channelId !== DM && channelId !== LINKEDIN && !/^channel\.imap(:|$)/.test(channelId);
 
 /** Whether a held reply of this kind on this channel needs an approval in Human Review before Cardea sends it. */
@@ -113,11 +113,21 @@ async function reviewOne(store: Store, reply: StoredHeldReply, deps: ReviewDeps)
   let content: HeldDraftContent;
   try {
     content = await deps.sender.content(reply);
-  } catch (error) {
-    await move(store, reply, record, deps, 'refused', `The draft could not be read: ${messageOf(error)}`);
+  } catch {
+    // Read again next time: a mailbox that did not answer once says nothing about the draft. A request
+    // already filed keeps waiting; nothing is sent until the draft is read and matches it.
+    if (record.state === null || record.state === 'unavailable')
+      await move(store, reply, record, deps, 'unavailable', 'the draft could not be read in the mailbox.');
     return;
   }
-  const textHash = textHashOf(content.text);
+  const textHash = contentHashOf(content);
+  // Human Review holds text only: a draft with an attachment is never filed, and never sent on an approval.
+  if ((content.attachments ?? 0) > 0) {
+    await move(store, reply, record, deps, 'refused', 'the draft carries an attachment; remove it to ask again', {
+      textHash,
+    });
+    return;
+  }
   // Asked once per exact text. Only an unreachable service is tried again for the same text; a refusal,
   // a stale draft, a changed conversation or an expired request waits for a new text.
   if (record.state === null || record.textHash !== textHash || record.state === 'unavailable') {
@@ -147,7 +157,10 @@ async function ask(
     await move(store, reply, record, deps, 'unavailable', 'No approvals service is set up.', { textHash });
     return;
   }
-  const lines = kind === 'reply' ? await readConversationLines(store, reply) : [];
+  const lines = await conversationOf(store, reply, kind);
+  // A follow-up of a dispatch is written into the thread of the earlier mail: that conversation is filed with
+  // it, and a reply there makes its approval stop counting. Only a first mail in a new thread has none.
+  const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.lastRef !== null));
   const request: ApprovalAsk = {
     key: `${reply.id}:${textHash.slice(0, 16)}`,
     channel: reply.channelId.slice(0, 60),
@@ -158,9 +171,11 @@ async function ask(
     why:
       kind === 'reply'
         ? `Cardea drafted this reply to a message on ${reply.channelId}.`
-        : `Cardea drafted this new message for a dispatch on ${reply.channelId}.`,
+        : inThread
+          ? `Cardea drafted this follow-up in an earlier conversation on ${reply.channelId}.`
+          : `Cardea drafted this new message for a dispatch on ${reply.channelId}.`,
     contactType: 'other',
-    ...(kind === 'reply'
+    ...(inThread
       ? {
           thread: {
             id: reply.threadId,
@@ -195,7 +210,7 @@ async function ask(
     requestId: status.requestId,
     requestHash: status.requestHash,
     textHash,
-    threadState: kind === 'reply' ? heard.state : NO_THREAD,
+    threadState: inThread ? heard.state : NO_THREAD,
     outcome: null,
     note: null,
     now: deps.now(),
@@ -271,9 +286,21 @@ async function sendApproved(
 ): Promise<void> {
   // A text changed since it was asked for is asked for again, never sent on the old approval.
   const current = await reviewOf(store, reply.id);
-  if (current === undefined || current.textHash !== textHashOf(content.text)) return;
-  const threadNow =
-    reviewKindOf(reply) === 'reply' ? (await threadStateOf(store, reply.channelId, reply.threadId)).state : NO_THREAD;
+  if (current === undefined || current.textHash !== contentHashOf(content)) return;
+  const heardNow = await threadStateOf(store, reply.channelId, reply.threadId);
+  // Filed as a new conversation: anything heard in its thread since means the approval no longer counts.
+  if (current.threadState === NO_THREAD && heardNow.lastRef !== null) {
+    await setReview(store, reply.id, {
+      state: 'thread_changed',
+      note: 'A message arrived in the conversation before it was sent.',
+      now: deps.now(),
+    });
+    await deps.notify?.(
+      `A new message arrived before ${reply.id} was sent, so its approval no longer counts. Nothing was sent.`,
+    );
+    return;
+  }
+  const threadNow = current.threadState === NO_THREAD ? NO_THREAD : heardNow.state;
   if (!(await claimReviewUse(store, reply.id, status.requestId, deps.now()))) return;
   let approved: ApprovedContent;
   try {
@@ -404,6 +431,24 @@ function noticeOf(state: ReviewState, reply: StoredHeldReply, note: string | und
     default:
       return `${what} was not filed for approval: ${note ?? state}. Nothing was sent.`;
   }
+}
+
+/**
+ * The conversation filed with a request: what the recording policy kept of it, and for a new message also the
+ * earlier mails Cardea sent in the same thread (a dispatch's first mail, when this is its follow-up).
+ */
+async function conversationOf(store: Store, reply: StoredHeldReply, kind: HumanReviewKind) {
+  const kept = await readConversationLines(store, reply);
+  if (kind === 'reply' || reply.threadId === '') return kept;
+  const earlier = await store.all<{ text: string; at: string }>(
+    `SELECT sent_text AS text, sent_at AS at FROM held_replies
+      WHERE channel_id = ? AND thread_id = ? AND id <> ? AND state = 'sent' AND sent_text IS NOT NULL
+      ORDER BY sent_at`,
+    [reply.channelId, reply.threadId, reply.id],
+  );
+  return [...earlier.map((line) => ({ speaker: 'receptionist' as const, ...line })), ...kept].sort((a, b) =>
+    a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
+  );
 }
 
 const kindWords = (kind: HumanReviewKind): string => (kind === 'reply' ? 'reply' : 'new message');

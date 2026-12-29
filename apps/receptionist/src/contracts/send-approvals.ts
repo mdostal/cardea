@@ -93,4 +93,6 @@ export interface HeldDraftContent {
   readonly text: string;
   readonly to: readonly string[];
   readonly subject?: string;
+  /** How many attachments the draft carries; Human Review holds no attachments, so any means no send. */
+  readonly attachments?: number;
 }

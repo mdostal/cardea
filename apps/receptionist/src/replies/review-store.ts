@@ -11,6 +11,25 @@ export const NO_THREAD = 'none';
 /** A short fingerprint of `text`, exactly as it is: one changed character is another fingerprint. */
 export const textHashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
+/**
+ * A fingerprint of everything an approval is for (PANT-3807): the text, the subject, every recipient and how
+ * many attachments. One changed character in any of them is another fingerprint, so it is asked for again.
+ */
+export const contentHashOf = (content: {
+  readonly text: string;
+  readonly to: readonly string[];
+  readonly subject?: string | undefined;
+  readonly attachments?: number | undefined;
+}): string =>
+  textHashOf(
+    JSON.stringify([
+      content.text,
+      content.subject ?? null,
+      [...content.to].map((to) => to.toLowerCase()).sort(),
+      content.attachments ?? 0,
+    ]),
+  );
+
 /** Notes that `messageRef` was heard in a conversation; every message heard changes its state. */
 export async function noteHeard(
   store: Store,

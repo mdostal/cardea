@@ -47,8 +47,9 @@ export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> 
       client,
       sender: {
         async content(reply): Promise<HeldDraftContent> {
-          const instance = deps.instance(reply.channelId);
-          if (instance?.heldDraft !== undefined) return instance.heldDraft(reply.id);
+          // A channel that is not running is read again once it is: what it would send is not known meanwhile.
+          const instance = running(reply);
+          if (instance.heldDraft !== undefined) return instance.heldDraft(reply.id);
           return { text: reply.editedText ?? reply.draftText, to: [reply.contactId] };
         },
         async send(reply, approved) {

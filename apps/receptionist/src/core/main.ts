@@ -948,6 +948,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              humanReviewReply: document.human_review?.reply === true,
               responding: respondingOf(document),
             };
           },
