@@ -18,6 +18,7 @@ const DEFAULTS = {
   trusted_organisers: [],
   select: 'attendee',
   joiners: [],
+  your_calendars: [],
   order: ['dial_in', 'browser', 'hosted'],
   record_audio: false,
   say_title: true,

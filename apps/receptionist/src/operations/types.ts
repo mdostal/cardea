@@ -496,6 +496,8 @@ export interface RecordingAccess extends RecordingStopAccess {
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
 export interface OperationServices extends AdapterServices, SettingsServices, AnswerRuleSettings {
+  /** The operator's own calendars and their coming meetings (PANT-3758); absent in a process built without them. */
+  yourCalendars?: import('../core/your-calendars.js').YourCalendars;
   /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
@@ -1023,6 +1025,16 @@ export interface JoinerSettings {
       adapter: string;
       change: { kind: 'add'; settings: Record<string, unknown> } | { kind: 'remove' };
     },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
+/** The settings half of `meetings.yours.choose` (PANT-3758). */
+export interface YourCalendarSettings {
+  /** Which of the operator's own calendars are shown. The audit row counts them and names none. */
+  setYourCalendars(
+    home: HomePath,
+    input: { slug: Slug; calendars: readonly string[] },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }

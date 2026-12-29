@@ -81,6 +81,13 @@ import {
   meetingsTestCallResultOperation,
   meetingsTestCallsOperation,
 } from '../../operations/ops/meetings-test-call.js';
+import {
+  meetingsYoursCalendarsOperation,
+  meetingsYoursChooseOperation,
+  meetingsYoursListOperation,
+  meetingsYoursSendOperation,
+  meetingsYoursUnsendOperation,
+} from '../../operations/ops/meetings-yours.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the meeting id, from cardea meetings list' } as const;
@@ -98,6 +105,15 @@ function parseTester(value: string): { name: string; email: string } {
   }
   return { name: match[1], email: match[2] };
 }
+
+/** `none`, or calendar ids with commas between them. */
+const calendarIds = (value: string): string[] =>
+  value.trim() === 'none'
+    ? []
+    : value
+        .split(',')
+        .map((one) => one.trim())
+        .filter((one) => one !== '');
 
 export function registerCommands(program: Command): void {
   const meetings = program.command('meetings').description('See, approve, join and leave meetings.');
@@ -461,6 +477,33 @@ export function registerCommands(program: Command): void {
       { flags: '--clear', field: 'clear', description: "back to the role's research settings" },
     ],
   });
+  // The operator's own calendars (PANT-3758).
+  const yours = meetings.command('yours').description('The meetings on your own calendars, and sending an assistant.');
+  registerOperationCommand(yours, meetingsYoursCalendarsOperation, { name: 'calendars', arguments: [slug] });
+  registerOperationCommand(yours, meetingsYoursChooseOperation, {
+    name: 'choose',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--show <ids>',
+        field: 'show',
+        description: 'the calendars to show, by id with commas between them, or none',
+        parse: calendarIds,
+      },
+      {
+        flags: '--busy <ids>',
+        field: 'busy',
+        description: 'the calendars that count as busy when times are offered, or none; left out, they stay',
+        parse: calendarIds,
+      },
+    ],
+  });
+  registerOperationCommand(yours, meetingsYoursListOperation, { name: 'list', arguments: [slug] });
+  registerOperationCommand(yours, meetingsYoursSendOperation, {
+    name: 'send',
+    arguments: [slug, { name: 'id', field: 'id', description: 'the id from cardea meetings yours list' }],
+  });
+  registerOperationCommand(yours, meetingsYoursUnsendOperation, { name: 'unsend', arguments: [slug, id] });
   const followup = meetings
     .command('followup')
     .description('Build and read the ranked follow-up packet of a meeting. Cardea never sends the drafts.');

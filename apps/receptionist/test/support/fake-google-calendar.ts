@@ -4,9 +4,11 @@
 // window. Example domains and invented values only; nothing reaches a network.
 import { createHash } from 'node:crypto';
 import {
+  GOOGLE_CALENDAR_LIST_URL,
   GOOGLE_CALENDARS_URL,
   GOOGLE_CLIENT_FIELD,
   GOOGLE_CLIENT_SECRET,
+  GOOGLE_CONCIERGE_SCOPE,
   GOOGLE_FREEBUSY_URL,
   GOOGLE_SCOPE,
   GOOGLE_TOKEN_URL,
@@ -229,6 +231,22 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
         items.splice(at, 1);
         return { status: 204, body: '' };
       }
+      if (method === 'GET' && url.pathname === '/calendar/v3/users/me/calendarList') {
+        const refused = refusedToken(authorization);
+        if (refused !== undefined) return refused;
+        // The permission to read events does not say which calendars there are.
+        if (google.scope !== GOOGLE_CONCIERGE_SCOPE) {
+          return json(403, { error: { code: 403, message: 'Request had insufficient authentication scopes.' } });
+        }
+        const ids = [...google.calendars.keys()];
+        const at = Number(url.searchParams.get('pageToken') ?? 0);
+        const next = at + google.pageSize;
+        return json(200, {
+          kind: 'calendar#calendarList',
+          items: ids.slice(at, next).map((id) => ({ id, summary: `Calendar ${id}`, accessRole: 'reader' })),
+          ...(next < ids.length ? { nextPageToken: String(next) } : {}),
+        });
+      }
       if (method === 'POST' && url.pathname === '/calendar/v3/freeBusy') {
         return refusedToken(authorization) ?? freeBusy(body ?? '{}');
       }
@@ -240,7 +258,8 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
     server,
     fetchImpl: (input, init) => {
       const url = String(input);
-      if (url !== GOOGLE_TOKEN_URL && url !== GOOGLE_FREEBUSY_URL && !url.startsWith(GOOGLE_CALENDARS_URL)) {
+      const known = [GOOGLE_CALENDARS_URL, GOOGLE_CALENDAR_LIST_URL].some((address) => url.startsWith(address));
+      if (url !== GOOGLE_TOKEN_URL && url !== GOOGLE_FREEBUSY_URL && !known) {
         throw new Error('another address was asked');
       }
       const { pathname, search } = new URL(url);

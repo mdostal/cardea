@@ -109,6 +109,7 @@ import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { meetingsResearchOperation } from './ops/meetings-research.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
+import { MEETINGS_YOURS_OPERATIONS } from './ops/meetings-yours.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
 import { MEMORY_MOVE_OPERATIONS } from './ops/memory-move.js';
@@ -329,6 +330,7 @@ export const ALL_OPERATIONS = [
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,
+  ...MEETINGS_YOURS_OPERATIONS,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
   ...UPDATE_OPERATIONS,

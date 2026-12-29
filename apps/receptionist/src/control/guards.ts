@@ -101,6 +101,24 @@ export function isSameOrigin(request: FastifyRequest, policy: OriginPolicy): boo
   return site === undefined || site === 'same-origin';
 }
 
+/** Route config of the one kind of page another site may send a person back to (Google's consent answer). */
+export const RETURN_ROUTE = Object.freeze({ returnFromAnotherSite: true });
+
+/**
+ * True for a person's own browser following another site's redirect to a route marked `RETURN_ROUTE`: a
+ * top-level GET page load, never a fetch, a frame or a form post. Such a route trusts nothing but the
+ * single-use value it handed out, so the redirect itself proves nothing and may come from anywhere.
+ */
+function isReturnFromAnotherSite(request: FastifyRequest): boolean {
+  const config = request.routeOptions.config as { returnFromAnotherSite?: boolean } | undefined;
+  return (
+    config?.returnFromAnotherSite === true &&
+    request.method === 'GET' &&
+    request.headers['sec-fetch-mode'] === 'navigate' &&
+    request.headers['sec-fetch-dest'] === 'document'
+  );
+}
+
 /**
  * Pure scope filter (B6b.6): returns the operations in `registry` that are exposed on `surface`
  * (not excluded) and whose declared scopes are all held in `scopes`.
@@ -206,7 +224,11 @@ export function registerGuards(app: FastifyInstance, deps: GuardDeps): void {
     }
 
     const secFetchSite = request.headers['sec-fetch-site'];
-    if (typeof secFetchSite === 'string' && secFetchSite.toLowerCase() === 'cross-site') {
+    if (
+      typeof secFetchSite === 'string' &&
+      secFetchSite.toLowerCase() === 'cross-site' &&
+      !isReturnFromAnotherSite(request)
+    ) {
       request.log.warn({ method: request.method, route: request.routeOptions.url }, 'refused cross-site request');
       return apiError(reply, 'forbidden');
     }

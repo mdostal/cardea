@@ -9,9 +9,9 @@
 // answers as it will once a person switched answering on, which turns on all three (PANT-3553).
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
-import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
+import type { PublicEntry, PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
-import { byRelevance } from '../knowledge/relevance.js';
+import { bestMatches, byRelevance } from '../knowledge/relevance.js';
 import { ANSWERS_BLOCK, type AnswerRules, answerRulesOf, DEFAULT_ANSWER_RULES, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
@@ -27,7 +27,7 @@ export interface AnswerSettings {
 
 export interface AnswersDeps {
   levelSearch?: LevelSearch;
-  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'list' | 'search'>;
+  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'list'>;
   /** The settings as stored now. A read that fails answers nothing. */
   settings(): Promise<AnswerSettings>;
 }
@@ -195,13 +195,12 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       const words = searchWords(turn);
       if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
-      // entries that answer the question (PANT-2678).
-      const open: readonly PublicEntry[] = overview
-        ? await deps.publicKnowledge.list()
-        : await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
+      // entries that answer the question (PANT-2678). The whole list is matched, not a word search over it:
+      // callers use their own words for what an entry says (PANT-3762).
+      const open: readonly PublicEntry[] = await deps.publicKnowledge.list();
       const found: readonly AnswerEntry[] = overview
         ? overviewOrder(open)
-        : byRelevance(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
+        : bestMatches<AnswerEntry>(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
       const most = { entries: rules.max_entries_per_turn, chars: ANSWERS_MAX_CHARS };
       return partsOf(found, open, rules, most, protect, mode?.release);
     },
