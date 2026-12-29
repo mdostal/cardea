@@ -37,6 +37,8 @@ export {
 } from './operator-start.js';
 export {
   AUDIO_CAPABLE_CHANNELS,
+  type CallRecording,
+  callRecordingOf,
   RECORDING_PATH_STATEMENTS,
   RECORDING_PATHS_TEXT,
   type RecordingPath,

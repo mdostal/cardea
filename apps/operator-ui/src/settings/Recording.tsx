@@ -10,16 +10,10 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { WAITING } from '../wizard/Review';
 
-/** Word for word what a caller hears; the service speaks it and cannot be told to leave it out. */
-export const CALLERS_HEAR =
-  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';
-
-const RECORDS: Readonly<Record<string, string>> = {
-  'channel.phone-twilio': 'Twilio',
-  'channel.phone-plivo': 'Plivo',
+const CANNOT: Readonly<Record<string, string>> = {
+  not_this_company: 'Cardea cannot record with your phone company yet. Only the written transcript is kept.',
+  not_this_way: 'The way your calls run now cannot be recorded. Only the written transcript is kept.',
 };
-/** The one way of running a call that hears a caller ask to stop. */
-const HEARS_STOP = 'voice_runtime.carrier_speech';
 
 const DAYS = ['7', '30', '90', '365', 'keep'] as const;
 const daysWords = (value: string) => (value === 'keep' ? 'Until I delete it' : `${value} days`);
@@ -28,7 +22,7 @@ type Saved =
   | { kind: 'idle' }
   | { kind: 'saved' }
   | { kind: 'pending'; approval: PendingApproval }
-  | { kind: 'failed'; message: string };
+  | { kind: 'failed'; key: string; message: string };
 
 export function Recording({
   view,
@@ -40,7 +34,6 @@ export function Recording({
   changed(): void;
 }) {
   const value = (name: string) => view.settings.find(({ setting }) => setting === name)?.value ?? null;
-  const adapter = (name: string) => view.adapters.find(({ capability }) => capability === name)?.adapter ?? null;
   const now = value('recording.audio_default') === null ? null : String(value('recording.audio_default')) === 'true';
   const kept = String(value('retention.recordings_days') ?? 'keep');
   const [records, setRecords] = useState<boolean | null>(now);
@@ -48,24 +41,24 @@ export function Recording({
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
   const name = useId();
 
-  const channel = adapter('channel');
-  const company = channel === null ? undefined : RECORDS[channel];
-  const runtime = adapter('voice_runtime');
-  const cannot =
-    channel?.startsWith('channel.phone-') && company === undefined
-      ? 'Cardea cannot record with your phone company yet. Only the written transcript is kept.'
-      : company !== undefined && runtime !== null && runtime !== HEARS_STOP
-        ? 'The way your calls run now cannot be recorded. Only the written transcript is kept.'
-        : null;
+  const recording = view.call_recording;
+  const cannot = CANNOT[recording?.possible ?? ''];
 
   const send = (key: string, next: string) => async (confirm: Confirm) => {
     try {
       const result = await set(key, next, confirm);
       setSaved(result.kind === 'pending_approval' ? { kind: 'pending', approval: result.approval } : { kind: 'saved' });
     } catch (error) {
-      setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });
+      setSaved({
+        kind: 'failed',
+        key,
+        message: error instanceof OperationError ? error.message : 'Not saved; try again.',
+      });
     }
   };
+  /** Said beside the button that was pressed. */
+  const failed = (key: string) =>
+    saved.kind === 'failed' && saved.key === key ? <StatusLine tone="bad">{saved.message}</StatusLine> : null;
   const choose = (next: boolean) => {
     setRecords(next);
     setSaved({ kind: 'idle' });
@@ -105,20 +98,28 @@ export function Recording({
           </label>
         </fieldset>
         <dl className="recording-facts">
-          <dt>Callers hear this first, always</dt>
-          <dd>“{CALLERS_HEAR}”</dd>
+          {recording ? (
+            <>
+              <dt>Callers hear this first, always</dt>
+              <dd>“{recording.announcement}”</dd>
+            </>
+          ) : null}
           <dt>If they ask to stop</dt>
           <dd>
             Recording stops at once and does not start again on that call. It also stops when a call is put through.
           </dd>
           <dt>What it costs</dt>
           <dd>Your phone company may charge for recording a call and for keeping it. Look at its price list.</dd>
-          <dt>Where it is</dt>
-          <dd>
-            {channel === 'channel.phone-twilio'
-              ? 'In your Twilio account.'
-              : 'On the computer that runs Cardea. The copy at the phone company is deleted.'}
-          </dd>
+          {recording?.kept ? (
+            <>
+              <dt>Where it is</dt>
+              <dd>
+                {recording.kept === 'phone_company'
+                  ? 'In your account at the phone company.'
+                  : 'On the computer that runs Cardea. The copy at the phone company is deleted.'}
+              </dd>
+            </>
+          ) : null}
         </dl>
         <p className="small muted">
           Some places require callers to agree first. Check the rules where you and they are.
@@ -126,6 +127,7 @@ export function Recording({
         {records === null || records === now ? null : (
           <ConfirmButton label="Ask for approval" run={send('recording.audio_default', String(records))} />
         )}
+        {failed('recording.audio_default')}
         {saved.kind === 'pending' ? (
           <div className="pending-approval" data-approval={saved.approval.id}>
             <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
@@ -155,7 +157,7 @@ export function Recording({
         <p className="small muted">The written transcript is not deleted with it.</p>
         {days === kept ? null : <ConfirmButton label="Save" run={send('retention.recordings_days', days)} />}
         {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
-        {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
+        {failed('retention.recordings_days')}
       </section>
     </>
   );

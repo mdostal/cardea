@@ -5,16 +5,17 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from 'wouter';
 import { OperationError } from '../src/api/client';
+import type { SettingsView } from '../src/api/operations';
 import { Calls } from '../src/screens/Calls';
 import { RECORDING_PATH, Settings } from '../src/screens/Settings';
-import { CALLERS_HEAR } from '../src/settings/Recording';
 import { conversations } from './support/conversations';
 import { createFakeClient, defaultHandlers } from './support/fake-client';
 import { callRow, ENDED, NOW } from './support/records';
 import { fakeServices } from './support/render';
 import { renderScreen, SLUG } from './support/screens';
-import { clientOver, needsConfirm, ok, pending } from './support/wizard';
+import { clientOver, ok, pending } from './support/wizard';
 
+const ANNOUNCEMENT = 'This call is being recorded, says the service.';
 const pause = vi.fn();
 const PLAY = /^Play the recording/;
 const STOP = /^Stop the recording/;
@@ -77,30 +78,30 @@ describe('play from the list', () => {
   });
 });
 
-function settings(over: { channel?: string; runtime?: string; days?: string } = {}) {
+type Recorded = NonNullable<SettingsView['call_recording']>;
+function settings(over: Partial<Recorded> & { days?: string; refused?: boolean } = {}) {
   const values: Record<string, string> = {
     'recording.audio_default': 'false',
     'retention.recordings_days': over.days ?? '30',
   };
-  const { client, seen } = clientOver({
+  const { client } = clientOver({
     'settings.show': () =>
       ok({
         receptionist: SLUG,
         revision: 1,
         knowledge_entries: [],
         settings: Object.entries(values).map(([setting, value]) => ({ setting, value })),
-        adapters: [
-          { capability: 'channel', adapter: over.channel ?? 'channel.phone-plivo', settings: '{}' },
-          { capability: 'voice_runtime', adapter: over.runtime ?? 'voice_runtime.carrier_speech', settings: '{}' },
-        ],
+        adapters: [],
+        call_recording: {
+          possible: over.possible ?? 'yes',
+          kept: over.kept ?? 'this_computer',
+          announcement: ANNOUNCEMENT,
+        },
       }),
     'settings.install.show': () => ok({}),
-    'settings.set': (body, options) => {
-      if (body.key === 'recording.audio_default') return pending('ap-0009');
-      if ((options as { confirm?: unknown } | undefined)?.confirm === undefined)
-        return needsConfirm('keep for 90 days');
-      values[String(body.key)] = String(body.value);
-      return ok({ receptionist: SLUG, setting: body.key, changed: true, revision: 2, next: null });
+    'settings.set': () => {
+      if (over.refused) return { status: 409, body: { error: { code: 'refused', message: 'Not possible just now.' } } };
+      return pending('ap-0009');
     },
   });
   renderScreen(
@@ -109,14 +110,13 @@ function settings(over: { channel?: string; runtime?: string; days?: string } = 
     </Route>,
     { services: fakeServices({ client }), path: RECORDING_PATH },
   );
-  return seen;
 }
 
 describe('the call recording page', () => {
   it('says what callers hear, and recording waits for approval', async () => {
     settings();
     const part = await screen.findByRole('region', { name: 'Record phone calls' });
-    expect(part.textContent).toContain(CALLERS_HEAR);
+    expect(part.textContent).toContain(ANNOUNCEMENT);
     expect(part.textContent).toContain('Now: not recorded.');
     expect(part.textContent).toContain('On the computer that runs Cardea.');
     expect(within(part).queryByRole('button', { name: 'Ask for approval' })).toBeNull();
@@ -127,8 +127,21 @@ describe('the call recording page', () => {
   });
 
   it('says so when these calls cannot be recorded', async () => {
-    settings({ runtime: 'voice_runtime.gemini-live' });
+    settings({ possible: 'not_this_way' });
     expect(await screen.findByText(/The way your calls run now cannot be recorded/)).toBeTruthy();
+  });
+
+  it('a refusal is said beside the button that was pressed', async () => {
+    settings({ refused: true });
+    const part = await screen.findByRole('region', { name: 'Record phone calls' });
+    await userEvent.click(within(part).getByRole('radio', { name: /^Record\b/ }));
+    await userEvent.click(within(part).getByRole('button', { name: 'Ask for approval' }));
+    expect(await within(part).findByText('Not possible just now.')).toBeTruthy();
+  });
+
+  it('says when the phone company keeps it', async () => {
+    settings({ kept: 'phone_company' });
+    expect(await screen.findByText('In your account at the phone company.')).toBeTruthy();
   });
 
   it('a period of its own is shown among the choices', async () => {

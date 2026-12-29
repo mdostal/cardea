@@ -22,16 +22,11 @@ import {
   type TurnHandler,
 } from '@cardea/conversation';
 import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
-import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
+import { AUDIO_CAPABLE_CHANNELS, RECORDING_ANNOUNCEMENT } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
 
-/**
- * Spoken before the greeting whenever audio is recorded. Fixed text: it names the phrase that
- * stops the recording, because the stop detector only knows a short list of phrases.
- */
-export const RECORDING_ANNOUNCEMENT =
-  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';
+export { RECORDING_ANNOUNCEMENT };
 
 /**
  * Said first in the reply to the turn that stopped the recording, so the caller always hears that it

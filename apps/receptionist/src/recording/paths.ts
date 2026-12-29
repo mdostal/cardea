@@ -32,3 +32,30 @@ export const AUDIO_CAPABLE_CHANNELS: readonly string[] = Object.freeze(['channel
 
 /** The phone channels that can dial into a meeting and record it there. */
 export const MEETING_AUDIO_CHANNELS: readonly string[] = Object.freeze(['channel.phone-twilio']);
+
+/** The channels whose recording Cardea brings to this computer, deleting the carrier's copy. */
+const KEPT_HERE: readonly string[] = ['channel.phone-plivo'];
+
+/** The one way of running a phone call that hears a caller ask to stop, so the only one that records. */
+const HEARS_STOP = 'voice_runtime.carrier_speech';
+
+/** Whether the sound of a receptionist's phone calls can be recorded, and where it is kept (PANT-3736). */
+export interface CallRecording {
+  /** `not_this_company`: Cardea cannot record there. `not_this_way`: the voice runtime cannot. `no_phone`: no line. */
+  possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';
+  kept: 'phone_company' | 'this_computer' | null;
+}
+
+export function callRecordingOf(channel: string | null, runtime: string | null): CallRecording {
+  if (!channel?.startsWith('channel.phone-')) return { possible: 'no_phone', kept: null };
+  if (!AUDIO_CAPABLE_CHANNELS.includes(channel)) return { possible: 'not_this_company', kept: null };
+  const kept = KEPT_HERE.includes(channel) ? 'this_computer' : 'phone_company';
+  return { possible: runtime === null || runtime === HEARS_STOP ? 'yes' : 'not_this_way', kept };
+}
+
+/**
+ * Spoken before the greeting whenever audio is recorded. Fixed text: it names the phrase that
+ * stops the recording, because the stop detector only knows a short list of phrases.
+ */
+export const RECORDING_ANNOUNCEMENT =
+  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';

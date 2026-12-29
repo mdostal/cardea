@@ -10,6 +10,7 @@ import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { PHONE_AGENT_CAPABILITY } from '../../contracts/phone-agent.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
+import { callRecordingOf, RECORDING_ANNOUNCEMENT } from '../../recording/paths.js';
 import {
   isCoverOn,
   isKeepPeriod,
@@ -59,6 +60,14 @@ const showOutput = z.strictObject({
       main: z.boolean().optional().describe('one of the connections most operators set up'),
     }),
   ),
+  call_recording: z
+    .strictObject({
+      possible: z.enum(['yes', 'no_phone', 'not_this_company', 'not_this_way']),
+      kept: z.enum(['phone_company', 'this_computer']).nullable().describe('where the sound of a call is kept'),
+      announcement: z.string().describe('what a caller hears first whenever a call is recorded'),
+    })
+    .optional()
+    .describe('whether the sound of phone calls can be recorded'),
 });
 
 /** The adapters in the order and the words of the Settings screen (PANT-3424). */
@@ -76,6 +85,14 @@ function inPlainWords<T extends { capability: string; adapter: string | null; se
         ...(chosen === undefined ? {} : { adapter_label: chosen }),
       };
     });
+}
+
+function callRecording(rows: readonly { capability: string; adapter: string | null }[]) {
+  const chosen = (capability: string) => rows.find((row) => row.capability === capability)?.adapter ?? null;
+  return {
+    ...callRecordingOf(chosen('channel'), chosen('voice_runtime')),
+    announcement: RECORDING_ANNOUNCEMENT,
+  };
 }
 
 /** Shows every setting of one receptionist and the adapter of every capability. */
@@ -103,6 +120,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
           : settings.filter((row) => !row.setting.startsWith('character.')),
       // The terminal prints a table of its own; the words are for the screens and for agents.
       adapters: ctx.via === 'cli' ? adapters : inPlainWords(adapters),
+      ...(ctx.via === 'cli' ? {} : { call_recording: callRecording(adapters) }),
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
   },

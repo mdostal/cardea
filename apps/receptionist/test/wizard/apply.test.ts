@@ -111,6 +111,8 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       chosen.map((row) => [row.kind, row.setting_key, row.from_value, row.to_value, row.surface, row.os_user]),
     ).toEqual([
       ['settings_changed', 'recording.audio_default', 'not_chosen', 'true', 'cli', OS_USER],
+      // Asked about sound, a new receptionist keeps it for a month (PANT-3736).
+      ['settings_changed', 'retention.recordings_days', null, '30', 'cli', OS_USER],
       ['adapter_changed', 'adapters.numbers', 'none', 'numbers.alpha', 'cli', OS_USER],
       // The role's knowledge levels, by their key alone (PANT-3336); an outside role stores no audience.
       ['settings_changed', 'knowledge.levels', null, null, 'cli', OS_USER],

@@ -569,6 +569,12 @@ export interface SettingsView {
     adapter_label?: string;
     main?: boolean;
   }[];
+  /** Whether the sound of phone calls can be recorded, where it is kept, and what callers hear first (PANT-3736). */
+  call_recording?: {
+    possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';
+    kept: 'phone_company' | 'this_computer' | null;
+    announcement: string;
+  };
 }
 
 /** The answer rules of `settings.rules.show`; `answers` is null until they are set. */
