@@ -6,7 +6,7 @@ import type { Recorded } from './proxy.js';
 
 /** A carrier callback kind, by the path it arrived on. */
 export type FixtureKind =
-  'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-event' | 'dial-action' | 'hangup' | 'stream' | 'phones-quiet';
+  'answer' | 'redirect' | 'getinput' | 'ring' | 'conference' | 'hangup' | 'stream' | 'phones-quiet';
 
 export interface FixtureCallback {
   kind: FixtureKind;
@@ -26,15 +26,7 @@ export interface CarrierFixture {
 }
 
 /** The fields whose values are what someone said or an account's own id; they are always dropped. */
-const DROPPED = new Set([
-  'Speech',
-  'UnstableSpeech',
-  'Digits',
-  'DialDigitsMatch',
-  'ParentAuthID',
-  'AccountID',
-  'AuthID',
-]);
+const DROPPED = new Set(['Speech', 'UnstableSpeech', 'Digits', 'ParentAuthID', 'AccountID', 'AuthID']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 
@@ -48,9 +40,9 @@ export function kindOf(r: Pick<Recorded, 'to' | 'path' | 'socket'>): FixtureKind
   }
   if (last === 'voice') return 'answer';
   if (last === 'action') return 'redirect';
-  if (last === 'confirm') return 'confirm';
-  if (last === 'dial') return 'dial-event';
-  if (last === 'result') return 'dial-action';
+  // Every post about the call to the operator: its answer, a key, the room, its end.
+  if (last === 'ring') return 'ring';
+  if (last === 'result') return 'conference';
   return 'hangup';
 }
 

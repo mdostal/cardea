@@ -316,9 +316,10 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
   return {
     async begin(init) {
       // The listed name (PANT-3641) is for the operator's view only: the conversation never gets it.
-      // Nor the two numbers of a call (PANT-3747): they are for the stored record and are in no event either.
-      const { callerLabel, listedName, ends: _ends, ...rest } = init;
-      const conversation = await host.begin(rest);
+      // Nor the two numbers of a call (PANT-3747): they are for the stored record and are in no event either. Code on
+      // the host's side keeps the caller's own number for a message they want returned to it (PANT-4152).
+      const { callerLabel, listedName, ends, ...rest } = init;
+      const conversation = await host.begin(ends === undefined ? rest : { ...rest, callingFrom: ends.from });
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
       const contact: ContactRef = init.contact;
       const mode = init.mode ?? 'screen';

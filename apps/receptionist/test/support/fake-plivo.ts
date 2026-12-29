@@ -67,6 +67,9 @@ export function carrier(loseResponse = false) {
       dials.push({ ...body, request_uuid });
       return Response.json({ request_uuid });
     }
+    // Ending a call or taking back a request to ring (PANT-4151); without an id Plivo would end every call.
+    if (init.method === 'DELETE' && /^(Call|Request)\/[-0-9a-f]{36}\/$/.test(path))
+      return new Response(null, { status: 204 });
     if (!path) return Response.json({ account_type: 'standard' });
     if (path === 'PhoneNumber/')
       return Response.json({ objects: [{ number, voice_enabled: true, monthly_rental_rate: '0.50' }] });
