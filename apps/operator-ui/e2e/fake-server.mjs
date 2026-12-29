@@ -33,6 +33,8 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
+/** The run of the service the event ids name. */
+const RUN = '0a1b2c3d';
 const SESSION_ID = 'ui_0123456789abcdef';
 
 /** A sample call per receptionist; `studio` is on a channel that cannot speak a line of the operator's. */
@@ -43,8 +45,15 @@ function liveCalls() {
     const state = { slug, sessionId, controls, mode: 'model', events, listeners };
     state.publish = (type, data, untrusted) => {
       const seq = events.length + 1;
-      const body = { data, untrusted, at: new Date().toISOString(), sessionId, channel: { id: 'phone', kind: 'live' } };
-      const frame = `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify(body)}\n\n`;
+      const body = {
+        receptionist: slug,
+        data,
+        untrusted,
+        at: new Date().toISOString(),
+        sessionId,
+        channel: { id: 'phone', kind: 'live' },
+      };
+      const frame = `id: ${RUN}:${slug}:${seq}\nevent: ${type}\ndata: ${JSON.stringify(body)}\n\n`;
       events.push(frame);
       for (const listener of listeners) listener(frame);
     };
@@ -250,13 +259,27 @@ export async function startFakeServer(options = {}) {
         return json(response, 401, { error: { code: 'unauthorized', message: 'Sign in again.' } });
       }
       if (url.pathname === '/api/v1/events/stream') {
-        const call = calls.find((c) => c.slug === url.searchParams.get('slug'));
+        // One stream for every receptionist, as the page opens it (PANT-3886).
+        if (url.searchParams.get('receptionists') !== 'all')
+          return json(response, 400, { error: { code: 'invalid_input', message: 'Pass receptionists=all.' } });
+        const last = String(request.headers['last-event-id'] ?? '').replace(`${RUN}:`, '');
+        const after = new Map(last.split(',').map((one) => [one.split(':')[0], Number(one.split(':')[1])]));
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-        const after = Number(request.headers['last-event-id'] ?? 0);
-        response.write(`: open\n\n${(call?.events ?? []).slice(after).join('')}`);
         const listener = (frame) => response.write(frame);
-        call?.listeners.add(listener);
-        request.on('close', () => call?.listeners.delete(listener));
+        for (const call of calls) {
+          response.write(call.events.slice(after.get(call.slug) ?? 0).join('') || ': open\n\n');
+          call.listeners.add(listener);
+        }
+        const now = calls.map((call) => [
+          call.slug,
+          { seq: call.events.length, sessions: call.mode === 'ended' ? [] : [call.sessionId] },
+        ]);
+        response.write(
+          `event: live\ndata: ${JSON.stringify({ run: RUN, receptionists: Object.fromEntries(now) })}\n\n`,
+        );
+        request.on('close', () => {
+          for (const call of calls) call.listeners.delete(listener);
+        });
         return;
       }
       const name = url.pathname.slice('/api/v1/operations/'.length);

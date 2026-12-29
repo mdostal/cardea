@@ -64,7 +64,8 @@ describe('UI.90 in-page alert', () => {
       const banner = screen.getByRole('alert');
       expect(banner.textContent, name).toContain('A call has started on front-desk.');
       expect(banner.textContent).not.toContain(INJECTION);
-      expect(within(banner).getByRole('link', { name: 'Open the live panel' }).getAttribute('href')).toBe('/live');
+      const link = within(banner).getByRole('link', { name: 'Open the live panel' });
+      expect(link.getAttribute('href')).toBe('/live/s-0142?of=front-desk');
       expect(document.title, name).toBe(`${ALERT_TITLE_PREFIX}Settings · front-desk · Cardea`);
       expect(fake.shown, name).toHaveLength(0);
 

@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
+import { LiveNowProvider } from '../../src/app/live-now';
 import { Calls } from '../../src/screens/Calls';
 import { conversations } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
@@ -77,7 +78,12 @@ describe('a text conversation in the operator UI (C4.100)', () => {
       'conversations.list': conversations([{ call: past, type: 'typed' }]),
     });
     const services = fakeServices({ client });
-    const { container } = renderScreen(<Calls now={() => NOW} />, { services, path: '/calls' });
+    const { container } = renderScreen(
+      <LiveNowProvider>
+        <Calls now={() => NOW} />
+      </LiveNowProvider>,
+      { services, path: '/calls' },
+    );
     await waitFor(() => expect(container.querySelector('[data-call="c-0001"]')).toBeTruthy());
     expect(container.querySelector('[data-call="c-0001"]')?.textContent).toContain('Telegram');
 

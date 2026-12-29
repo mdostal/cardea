@@ -1,18 +1,19 @@
-// One event stream per receptionist for the whole tab (PANT-3650). Several screens listen to the same receptionist at
-// once (the alerts, the meetings, the inbox, the calls), the server allows few streams per sign-in, and a browser
-// allows six connections to one address over all its tabs. So the screens of a tab share one.
+// One event stream for the whole tab, over every receptionist this sign-in may reach (PANT-3886; it was one for each,
+// PANT-3650). Several screens listen at once (the alerts, the meetings, the inbox, the calls), some to everybody and
+// some to one receptionist; the server allows few streams per sign-in, and a browser allows six connections to one
+// address over all its tabs. So the screens of a tab share one, and each hears only whom it asked for.
 //
-// A tab nobody looks at holds no stream: when it is hidden its streams close, and when it is shown again they open
-// where they stopped (`Last-Event-ID`), so its screens get what they missed. The one exception is the alerts: exactly
+// A tab nobody looks at holds no stream: when it is hidden the stream closes, and when it is shown again it opens
+// where it stopped (`Last-Event-ID`), so its screens get what they missed. The one exception is the alerts: exactly
 // one tab of the browser (the alerts keeper, chosen with a Web Lock, or a short lease in `localStorage` where the page
-// has no Web Locks) keeps the receptionist its alerts watch open while hidden, so a call still rings somewhere.
+// has no Web Locks) keeps it open while hidden, so a call still rings somewhere.
 //
 // A screen that starts listening later first gets what the shared connection already brought for the conversations
 // still going on, as a connection of its own would. A stream narrowed to one conversation is not shared.
 import type { OpenStream } from '../app/services';
-import type { EventStreamHandle, StreamEvent } from './events';
+import type { EventStreamHandle, GoingOn, StreamEvent, StreamPosition } from './events';
 
-/** The most events kept for a screen that starts listening later. */
+/** The most events of one receptionist kept for a screen that starts listening later. */
 const KEEP = 2000;
 /** The name the alerts keeper is chosen by, over every tab of this address. */
 export const ALERTS_KEEPER = 'cardea:alerts-keeper';
@@ -161,95 +162,113 @@ export function browserKeeper(): AlertsKeeper {
 export function shareStreams(open: OpenStream, share: ShareOptions = {}): OpenStream {
   const visibility = share.visibility ?? documentVisibility();
   const keeper = share.keeper ?? browserKeeper();
-  interface Shared {
-    /** Screens that hold the stream; one still catching up is no listener yet. */
-    held: number;
-    /** Of those, the alerts screens. */
-    alerts: number;
-    listeners: Set<Options>;
-    kept: StreamEvent[];
-    lastSeq?: number;
-    handle?: EventStreamHandle;
-  }
-  const bySlug = new Map<string, Shared>();
+  /** Screens that hold the stream; one still catching up is no listener yet. */
+  let held = 0;
+  /** Of those, the alerts screens. */
+  let alerts = 0;
+  const listeners = new Set<Options>();
+  /** What each receptionist's conversations that go on said so far. */
+  const kept = new Map<string, StreamEvent[]>();
+  /** Where the connection stopped, for the next one. */
+  let position: StreamPosition = { seqs: new Map() };
+  /** Who the connection carries; null before it said so. */
+  let carried: GoingOn | null = null;
+  let handle: EventStreamHandle | undefined;
 
-  const wanted = (shared: Shared) =>
-    shared.held > 0 && (!visibility.hidden() || (shared.alerts > 0 && keeper.isKeeper()));
+  const wanted = () => held > 0 && (!visibility.hidden() || (alerts > 0 && keeper.isKeeper()));
+  const hears = (listener: Options, event: StreamEvent) =>
+    listener.slug === undefined || listener.slug === event.receptionist;
 
-  const start = (slug: string, shared: Shared) => {
-    if (shared.handle !== undefined) return;
-    shared.handle = open({
-      slug,
-      // Opened again after the tab was hidden: on from where it stopped.
-      ...(shared.lastSeq === undefined ? {} : { lastSeq: shared.lastSeq }),
+  const start = () => {
+    if (handle !== undefined) return;
+    handle = open({
+      position,
       onEvent(event) {
-        if (shared.lastSeq === undefined || event.seq > shared.lastSeq) shared.lastSeq = event.seq;
+        const who = event.receptionist ?? '';
+        const said = kept.get(who) ?? [];
         if (event.type === 'session.ended') {
-          shared.kept = shared.kept.filter((one) => one.sessionId !== event.sessionId);
-        } else if (event.sessionId !== '' && !shared.kept.some((one) => one.seq === event.seq)) {
-          shared.kept = [...shared.kept, event].slice(-KEEP);
+          kept.set(
+            who,
+            said.filter((one) => one.sessionId !== event.sessionId),
+          );
+        } else if (event.sessionId !== '' && !said.some((one) => one.seq === event.seq)) {
+          kept.set(who, [...said, event].slice(-KEEP));
         }
-        for (const listener of [...shared.listeners]) listener.onEvent(event);
+        for (const listener of [...listeners]) if (hears(listener, event)) listener.onEvent(event);
+      },
+      onLive(now) {
+        carried = now;
+        for (const [who, said] of kept)
+          kept.set(
+            who,
+            said.filter((one) => now.get(who)?.has(one.sessionId)),
+          );
+        for (const listener of [...listeners]) listener.onLive?.(now);
+      },
+      onRestart() {
+        kept.clear();
+        for (const listener of [...listeners]) listener.onRestart?.();
       },
       onReset() {
-        shared.kept = [];
-        for (const listener of [...shared.listeners]) listener.onReset?.();
+        for (const listener of [...listeners]) listener.onReset?.();
       },
       onUnauthorized() {
-        for (const listener of [...shared.listeners]) listener.onUnauthorized?.();
+        for (const listener of [...listeners]) listener.onUnauthorized?.();
       },
     });
   };
 
-  const stop = (shared: Shared) => {
-    shared.handle?.close();
-    shared.handle = undefined;
+  const stop = () => {
+    handle?.close();
+    handle = undefined;
   };
 
   const settle = () => {
-    for (const [slug, shared] of bySlug) {
-      if (wanted(shared)) start(slug, shared);
-      else stop(shared);
-    }
+    if (wanted()) start();
+    else stop();
   };
   visibility.onChange(settle);
   keeper.onChange(settle);
 
-  const askKeeper = () => keeper.want([...bySlug.values()].some((shared) => shared.alerts > 0));
-
   return (options) => {
     if (options.session !== undefined || options.lastSeq !== undefined) return open(options);
     const { slug } = options;
-    const alerts = options.keepsAlerts === true;
-    const shared = bySlug.get(slug) ?? { held: 0, alerts: 0, listeners: new Set<Options>(), kept: [] };
-    bySlug.set(slug, shared);
-    shared.held += 1;
-    if (alerts) shared.alerts += 1;
+    const keeps = options.keepsAlerts === true;
+    held += 1;
+    if (keeps) alerts += 1;
     let closed = false;
-    if (shared.kept.length === 0) shared.listeners.add(options);
+    const known = slug === undefined ? [...kept.values()].flat() : (kept.get(slug) ?? []);
+    if (known.length === 0) listeners.add(options);
     else
       queueMicrotask(() => {
         if (closed) return;
-        for (const event of shared.kept) options.onEvent(event);
-        shared.listeners.add(options);
+        for (const [who, said] of kept)
+          if (slug === undefined || slug === who) for (const event of said) options.onEvent(event);
+        listeners.add(options);
       });
-    askKeeper();
-    if (wanted(shared)) start(slug, shared);
+    keeper.want(alerts > 0);
+    // One just made is not carried yet: the service looks again only every few seconds, a new connection at once.
+    if (slug !== undefined && carried !== null && !carried.has(slug)) {
+      carried = null;
+      stop();
+    }
+    settle();
     return {
       close() {
         if (closed) return;
         closed = true;
-        shared.held -= 1;
-        if (alerts) shared.alerts -= 1;
-        shared.listeners.delete(options);
+        held -= 1;
+        if (keeps) alerts -= 1;
+        listeners.delete(options);
         // The next screen usually opens in the same moment the last one closes.
         queueMicrotask(() => {
-          if (bySlug.get(slug) !== shared) return;
-          if (shared.held === 0) {
-            stop(shared);
-            bySlug.delete(slug);
-          } else if (!wanted(shared)) stop(shared);
-          askKeeper();
+          settle();
+          keeper.want(alerts > 0);
+          if (held > 0) return;
+          // Nobody listens any more: the next screen starts with what goes on then.
+          kept.clear();
+          carried = null;
+          position = { seqs: new Map() };
         });
       },
     };
