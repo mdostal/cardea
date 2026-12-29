@@ -26,7 +26,7 @@ afterEach(() => {
 
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
-  'I am calling from Example Publishing.',
+  'I am calling from Example Publishing, on 512 555 0177 ext. 4417.',
   'We have a book design project starting next month.',
 ];
 const MESSAGE_LINE = 'Please ask them to call me back about the book project.';
@@ -105,7 +105,7 @@ async function screenedToForward(
       });
     };
     /** Opens the stream an answer names and says `turns` lines into it; resolves once Cardea closes it. */
-    const stream = async (body: string, turns: number) => {
+    const stream = async (body: string, turns: number, hangsUp = false) => {
       const ticket = body.match(/extraHeaders="([^"]+)"/)?.[1];
       const path = new URL(body.match(/>(wss:[^<]+)/)?.[1] ?? '').pathname;
       const streamId = randomUUID();
@@ -125,6 +125,7 @@ async function screenedToForward(
         socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
         await waitFor(() => heard > before);
       }
+      if (hangsUp) socket.close();
       await waitFor(() => socket.readyState === WebSocket.CLOSED);
       return ticket;
     };
@@ -173,12 +174,45 @@ it('an unanswered forward tells the caller, takes a message and lists it (S11.16
     expect(calls[0]?.number_check).toBe('not_verified');
     const messages = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages as {
       caller_name: string | null;
+      callback_number: string | null;
     }[];
     expect(messages).toHaveLength(1);
     expect(messages[0]?.caller_name).toBe('Riley Sample');
+    // Said before the put-through, and not asked for again.
+    expect(messages[0]?.callback_number).toBe('512 555 0177 ext. 4417');
     // The stream that took the message is over: the redirect after it ends the call.
     expect((await post('action')).body).toContain('<Hangup/>');
   });
+});
+
+it('a caller who gives the details and hangs up at once has left a message all the same (PANT-4102)', async () => {
+  const words = 'Have them call me on 512 555 0148 extension 4417. Bye!';
+  await screenedToForward(
+    async ({ h, post, stream, stored }) => {
+      const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
+      await stream(result.body, 1, true);
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].caller_name).toBe('Riley Sample');
+      expect(messages[0].callback_number).toBe('512 555 0148 extension 4417');
+      expect(JSON.stringify(messages[0])).toContain('Example Publishing. They hung up after saying: Have them call me');
+      expect(JSON.stringify(messages[0])).toContain('512 555 0148 extension 4417');
+    },
+    { says: [words], decides: [{ say: 'Thank you. Is there anything else?', action: null, facts: {} }] },
+  );
+});
+
+it('a caller who only declines before hanging up has left no message (PANT-4102)', async () => {
+  await screenedToForward(
+    async ({ h, post, stream, stored }) => {
+      const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
+      await stream(result.body, 1, true);
+      expect((await stored(1))[0]?.outcome.kind).toBe('ended');
+      expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
+    },
+    { says: ['No thanks, bye.'], decides: [{ say: 'Is there anything else?', action: null, facts: {} }] },
+  );
 });
 
 it('with booking on, the caller is offered a time and picks one without saying again who they are (PANT-3738)', async () => {

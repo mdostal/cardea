@@ -624,12 +624,12 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const onRelayEnd = async (call: Call, mode: RelayMode, end: RelayEnd): Promise<void> => {
     call.sessionId = undefined;
     if (mode === 'message_only') {
-      const action = call.fallback?.outcome()?.action;
+      const left = call.fallback?.messageLeft?.();
       // Its message goes into the screening conversation's outcome; it is never finished itself.
       const how: EndHow = end.reasonCode === OPERATOR_ENDED ? { by: 'operator_ended' } : { by: 'engine' };
       call.fallback?.discard?.(how);
       if (how.by === 'operator_ended') return endCall(call, how);
-      await endCall(call, failedForward(call, action?.type === 'take_message' ? action.message : undefined));
+      await endCall(call, failedForward(call, left));
       return;
     }
     if (end.by === 'caller' || call.callOver === true) {

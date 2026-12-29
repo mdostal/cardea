@@ -326,8 +326,9 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   const action = live.outcome()?.action;
   if (mode === 'message_only') {
     // Its message goes into the screening conversation's outcome; it is never finished itself.
+    const left = live.messageLeft?.();
     live.discard?.({ by: 'engine' });
-    return call.finish(failedForward(call, action?.type === 'take_message' ? action.message : undefined));
+    return call.finish(failedForward(call, left));
   }
   const target = call.operator ?? (action?.type === 'forward' ? action.targetId : undefined);
   if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
