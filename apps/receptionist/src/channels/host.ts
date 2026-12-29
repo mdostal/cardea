@@ -72,6 +72,7 @@ import {
 } from '../screening/index.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
+import { leftSomething } from '../screening/something-left.js';
 import { startTwinSession, TWIN_LOOKUP_WAIT_MS } from '../twin/session.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -487,8 +488,11 @@ export function quietLines(config: ScreeningConfig): QuietLines {
       const question = questionIn(last);
       return question === undefined || question === STILL_THERE ? STILL_THERE : `${STILL_THERE} ${question}`;
     },
+    // PANT-4161.
     goodbye: ({ history }: Readonly<ConversationState>) =>
-      history.some((line) => line.role === 'party') ? QUIET_GOODBYE : QUIET_NOBODY,
+      leftSomething(history.filter((line) => line.role === 'party').map((line) => line.text))
+        ? QUIET_GOODBYE
+        : QUIET_NOBODY,
   });
 }
 

@@ -248,15 +248,22 @@ The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is no
 
 A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation. It still shows in Calls as a missed call (see [Missed calls](#missed-calls)).
 
+## When Cardea cannot hear
+
+On a Plivo line your speech-to-text provider hears the caller over an internet connection of its own. When that connection is not ready in time, is lost or goes silent, Cardea opens it again during the call, up to five times in a row, and it hears again what the caller said meanwhile (PANT-4160). A key the provider refuses is not tried again.
+
+Only when that does not help does the caller hear "Sorry, I cannot hear or speak properly right now. Please call again in a moment. Goodbye." The call then shows as a missed call of the kind `our_failure`, not as a caller who hung up. The log says each time that the listener was opened again, and why, without anything that was said. Seeing this often means the internet connection of the computer Cardea runs on is unsteady: a network cable is better than Wi-Fi.
+
 ## Missed calls
 
-A caller who got nobody and left no word shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
+A caller who got nobody and left no word, or whose call broke on our side, shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
 
 | Kind | In Calls | When |
 | --- | --- | --- |
 | `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller hung up without leaving a message. |
 | `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
 | `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
+| `our_failure` | Missed: something of ours broke | Listening, speaking or the conversation itself failed for good and the call ended for it, whatever the caller had said. |
 | `unseen` | Missed: Cardea could not be reached | The phone company lists an incoming call that Cardea never saw. |
 
 `cardea calls list` and `calls.list` give the kind as `missed` (null for any other call), and the Calls page has a **Missed** filter.

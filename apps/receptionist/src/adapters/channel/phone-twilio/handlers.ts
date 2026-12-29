@@ -642,7 +642,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       call.deadline = clock.now() + STEP_WINDOW_MS;
       return;
     }
-    await endCall(call, { by: 'engine' });
+    await endCall(call, { by: end.by === 'error' ? 'our_failure' : 'engine' });
   };
 
   /** Starts the conversation for a relay socket whose first frame was `setupText`. */

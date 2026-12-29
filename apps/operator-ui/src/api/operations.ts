@@ -364,7 +364,7 @@ export interface CallSummary {
    * A phone caller who got nobody and left no word (PANT-3654): put through and not taken, gone before a word,
    * a busy line, or a call the phone company lists that Cardea never saw. Null: not a missed call.
    */
-  missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | null;
+  missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | 'our_failure' | null;
   /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
   listed_as?: string | null;
   /** The number the caller rang from (PANT-3747), only in `untrusted` and with `read_sensitive`. */
