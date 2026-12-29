@@ -85,7 +85,10 @@ export async function keptGreeting(picks: Store, contactId: string, now = Date.n
   return row !== undefined && now - row.picked_at < OPEN_PICK_MS ? row.line : undefined;
 }
 
-/** The greeting of whoever answers a meeting for `role`; `assistant` is the one the meeting names, if any. */
+/**
+ * The greeting of whoever answers a meeting for `role`; `assistant` is the one the meeting names, if any. Only its
+ * meeting lines are said there (PANT-3754); without a meeting hello, the meeting's own first words are.
+ */
 export async function greetingForMeeting(
   home: HomePath,
   role: string,
@@ -95,5 +98,5 @@ export async function greetingForMeeting(
 ): Promise<PickedGreeting | undefined> {
   const paired = await assistantForCall(home, role, assistant);
   const audience = paired?.pairing.audience ?? (await roleAudienceOf(home, role));
-  return greetingForCall(home, paired?.assistant.slug ?? role, { ...names, audience }, call);
+  return greetingForCall(home, paired?.assistant.slug ?? role, { ...names, audience, place: 'meeting' }, call);
 }

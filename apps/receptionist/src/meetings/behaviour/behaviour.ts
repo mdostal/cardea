@@ -46,6 +46,7 @@ import {
   meetingPurposeLine,
   meetingRecordingAnswer,
   meetingRecordingNotice,
+  withoutCalling,
 } from './lines.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
 import { plain } from './text.js';
@@ -395,7 +396,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (asksForName(sentence) && (!mayAskName() || askedName)) continue;
         askedName ||= asksForName(sentence);
       }
-      kept.push(sentence);
+      // Nobody in a meeting called (PANT-3754).
+      kept.push(withoutCalling(sentence));
     }
     return kept.join(' ');
   };

@@ -70,6 +70,7 @@ import { createIntakeSession, type IntakeSession } from '../intake/session.js';
 import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
+import { MEETING_FAREWELL_LINE, meetingClosingLine } from '../meetings/behaviour/lines.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
@@ -92,7 +93,7 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import { personAnswerOf } from '../screening/config.js';
+import { DEFAULT_CLOSING_LINES, personAnswerOf } from '../screening/config.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { throughRulesOf } from '../screening/through.js';
 import { houseRulesOf } from '../settings/house-rules.js';
@@ -1044,6 +1045,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       createConversationHost(
         trialOnly({
           recording,
+          ...(meeting === undefined ? {} : { farewell: MEETING_FAREWELL_LINE }),
           async loadConfig(ctx) {
             await refreshForbidden();
             const config = await screening(
@@ -1058,9 +1060,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             const document = await deps.settings.document(store);
             const sellers = deps.sellers ?? storedSellers(document);
             if (meeting !== undefined) {
+              // Closing lines written for the phone that speak of calling are not said in a meeting (PANT-3754).
+              const closing = Object.fromEntries(
+                Object.entries(config.closingLines).map(([key, line]) => [
+                  key,
+                  meetingClosingLine(line, DEFAULT_CLOSING_LINES[key as keyof typeof DEFAULT_CLOSING_LINES]),
+                ]),
+              ) as typeof config.closingLines;
+              const met = { ...config, closingLines: closing };
               // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
               // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
-              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...config, sellers } : config;
+              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...met, sellers } : met;
             }
             // Who always or never gets through is read from the channel's contact id, never from what the caller says.
             const houseRules = {
