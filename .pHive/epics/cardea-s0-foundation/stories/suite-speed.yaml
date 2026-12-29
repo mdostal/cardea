@@ -1,7 +1,8 @@
 id: suite-speed
 epic: cardea-s0-foundation
 title: 'The full test run finishes in under ten minutes'
-status: in_progress
+status: done
+ticket: PANT-4061
 complexity: medium
 methodology: tdd
 depends_on: []
@@ -17,3 +18,6 @@ acceptance_criteria:
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.
+proof:
+- apps/receptionist/test/home/durable.test.ts
+- apps/receptionist/test/store/free-port.test.ts
