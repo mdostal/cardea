@@ -461,6 +461,10 @@ export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
+/** The operator's own calendars listed on the Meetings page (PANT-3758). */
+export const YOUR_CALENDARS_MAX = 20;
+/** A calendar's id as its account names it: one word, and never shown as text of ours. */
+export const CALENDAR_ID = /^[^\s/?#]{1,254}$/;
 export const DIAL_IN_COUNTRIES_MAX = 20;
 export const MEETING_OPENING_LINE_MAX = 300;
 export const MEETING_DISPLAY_NAME_MAX = 120;
@@ -602,6 +606,12 @@ const meetings = z.strictObject({
     .array(adapterChoice)
     .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
     .refine((entries) => noRepeats(entries.map((entry) => entry.id)), 'meetings.joiners must name each adapter once')
+    .optional(),
+  /** Written by `meetings.yours.choose` only (PANT-3758). */
+  your_calendars: z
+    .array(z.string().regex(CALENDAR_ID, 'meetings.your_calendars must hold calendar ids'))
+    .max(YOUR_CALENDARS_MAX, `meetings.your_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
+    .refine(noRepeats, 'meetings.your_calendars must hold each calendar once')
     .optional(),
   order: z
     .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
@@ -1042,6 +1052,8 @@ export interface MeetingSettings {
   /** Lower case: the operator's own, so that nobody phones them about a meeting they are invited to. */
   operator_address?: string;
   joiners: readonly AdapterChoice[];
+  /** Ids of the operator's own calendars whose meetings are offered to them (PANT-3758); none are read otherwise. */
+  your_calendars: readonly string[];
   order: readonly JoinKind[];
   record_audio: boolean;
   hearing: (typeof MEETING_STT)[number];
@@ -1158,6 +1170,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
     ...(stored.operator_address === undefined ? {} : { operator_address: stored.operator_address }),
     joiners: stored.joiners ?? [],
+    your_calendars: stored.your_calendars ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
     hearing: stored.hearing ?? 'captions',

@@ -35,7 +35,7 @@ import { adapterName, byName } from './plain-words.js';
 import { limitField, recordIdField } from './records.js';
 
 /** Who makes the change; the registry let it through only once its confirmation was given. */
-const changedBy = (ctx: OperationContext): ChangeBy => ({
+export const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
   via: ctx.via,
   typedConfirmation: true,
@@ -89,7 +89,10 @@ async function missingFor(
 }
 
 /** The same for the person about to send it in; nothing when it is ready. */
-async function readyPreview(ctx: OperationContext, slug: Parameters<MeetingsServices['list']>[1]): Promise<string> {
+export async function readyPreview(
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+): Promise<string> {
   const found = await ctx.services.meetings?.readiness?.(ctx.home, slug).catch(() => undefined);
   if (found === undefined || found.missing.length === 0) return '';
   return [`${slug} is not ready for a meeting:`, ...found.missing.map(({ says, fix }) => `- ${says} ${fix}`)].join(
@@ -194,19 +197,19 @@ export const meetingsOpenOperation: Operation<typeof oneInput, typeof openOutput
   },
 };
 
-const actionOutput = z.strictObject({
+export const actionOutput = z.strictObject({
   id: z.string(),
   state: z.enum(MEETING_STORE_STATES),
   changed: z.boolean(),
 });
 
-const acted = (result: MeetingActionResult) => {
+export const acted = (result: MeetingActionResult) => {
   if (!result.ok) throw new RefusedOperationError(result.reason);
   const { id, state, changed } = result;
   return { id, state, changed };
 };
 
-async function assertMcpMayJoin(
+export async function assertMcpMayJoin(
   ctx: OperationContext,
   slug: Parameters<OperationContext['services']['showSettings']>[1],
 ): Promise<void> {

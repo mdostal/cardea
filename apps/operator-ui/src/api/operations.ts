@@ -15,6 +15,8 @@ export interface UntrustedText {
 
 /** The kinds of line a greeting is made of (PANT-3657). */
 export type GreetingKind = 'hello' | 'extra' | 'asks_who' | 'offers_help';
+/** Where a greeting is said (PANT-3754); a line stored before there was a choice is a phone one. */
+export type GreetingUse = 'phone' | 'meeting' | 'both';
 
 /** How an assistant's face is drawn (PANT-3429). */
 export type FaceChoice = 'picture' | '2d' | '3d';
@@ -588,6 +590,31 @@ export type MeetingState =
   | 'cancelled'
   | 'skipped'
   | 'failed';
+
+/** Why the operator's own calendars cannot be shown, with the way to fix it (PANT-3758). */
+export interface CalendarsProblem {
+  code: 'not_connected' | 'not_allowed' | 'not_read';
+  says: string;
+  fix: string;
+}
+
+export interface YourCalendarRow {
+  id: string;
+  /** Its meetings are shown on the Meetings page. */
+  shown: boolean;
+  /** What is on it counts as busy when times are offered. */
+  busy: boolean;
+}
+
+/** One coming meeting of the operator's own calendars. */
+export interface YourMeetingRow {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  platform: string;
+  /** What is planned for it or was done; null when nobody goes. */
+  planned: { id: string; state: MeetingState } | null;
+}
 
 /**
  * One meeting as `meetings.list` returns it. `title` and `organiser` are marked fields: the API moves
@@ -1689,7 +1716,7 @@ export interface Operations {
     input: { assistant: string };
     output: {
       assistant: string;
-      lines: { kind: GreetingKind; text?: string; on: boolean; problem: string | null }[];
+      lines: { kind: GreetingKind; text?: string; on: boolean; use: GreetingUse; problem: string | null }[];
       off: GreetingKind[];
     };
   };
@@ -1703,7 +1730,11 @@ export interface Operations {
     };
   };
   'assistants.greetings.set': {
-    input: { assistant: string; lines: { kind: GreetingKind; text: string; on: boolean }[]; off: GreetingKind[] };
+    input: {
+      assistant: string;
+      lines: { kind: GreetingKind; text: string; on: boolean; use: GreetingUse }[];
+      off: GreetingKind[];
+    };
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -2023,6 +2054,24 @@ export interface Operations {
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
+  };
+  // The operator's own calendars (PANT-3758). Names, titles and organisers are under `untrusted`
+  // (`calendars[<i>].name`; `meetings[<i>].title`, `.organiser` and `.calendar`).
+  'meetings.yours.calendars': {
+    input: { slug: string };
+    output: { problem: CalendarsProblem | null; calendars: YourCalendarRow[] };
+  };
+  'meetings.yours.list': {
+    input: { slug: string };
+    output: { chosen: number; unread: number; problem: CalendarsProblem | null; meetings: YourMeetingRow[] };
+  };
+  /** The `id` of a row of `meetings.yours.list`; the answer has the id of the planned meeting. */
+  'meetings.yours.send': { input: MeetingRef; output: MeetingActed };
+  /** The id of the planned meeting. */
+  'meetings.yours.unsend': { input: MeetingRef; output: MeetingActed };
+  'meetings.yours.choose': {
+    input: { slug: string; show: string[]; busy?: string[] };
+    output: { receptionist: string; changed: boolean; shown: number };
   };
   'value.ratings.list': {
     input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };

@@ -39,6 +39,7 @@ import {
   type CalendlyRawEventType,
   CalendlyRawEventTypeSchema,
   type EventTypeSetupCheck,
+  slugOf,
   validateCalendlyEventType,
 } from './setup.js';
 
@@ -223,7 +224,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
       const raw = await fetchRawEventTypes(signal);
       return raw.map((item) => ({
         id: item.uri,
-        slug: item.slug,
+        slug: slugOf(item),
         title: item.name,
         lengthMinutes: item.duration,
         requiresEmail: true,

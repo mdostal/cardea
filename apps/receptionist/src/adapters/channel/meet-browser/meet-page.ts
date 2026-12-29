@@ -152,6 +152,7 @@ interface CaptionElement {
 declare const document: CaptionElement & {
   querySelectorAll(selector: string): ArrayLike<CaptionElement>;
   createElement?(tag: string): PageCanvas;
+  getElementById(id: string): CaptionElement | null;
 };
 
 /** What the page script receives: the camera without the live-face model, which follows once Meet is open. */
@@ -568,7 +569,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           if (cue) {
             ctx.fillStyle = cue.colour;
             ctx.fillRect(32, 32, 440, 104);
-            ctx.fillStyle = '#0f172a';
+            // Dark words on a light badge, light ones on a dark badge.
+            const [r = 255, g = 255, b = 255] = (cue.colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? [])
+              .slice(1)
+              .map((part) => Number.parseInt(part, 16));
+            ctx.fillStyle = r * 0.299 + g * 0.587 + b * 0.114 < 128 ? '#f8fafc' : '#0f172a';
             ctx.font = 'bold 60px sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(cue.label, 56, 106, 300);
@@ -1107,6 +1112,17 @@ export function others(): { name: string; recorder: boolean }[] {
     const own = tile?.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]');
     if (name && !own) names.set(name, bots.test(name));
   }
+  // A tile of somebody else has no such button until it is pointed at; its name label is always there.
+  for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
+    if (tile.closest('[role="list"]') || tile.getAttribute('data-self') === 'true') continue;
+    if (tile.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]')) continue;
+    const labels = new Set(
+      Array.from(tile.querySelectorAll('span.notranslate'), (label) => (label.textContent ?? '').trim()),
+    );
+    labels.delete('');
+    const [name] = labels;
+    if (name && labels.size === 1) names.set(name.slice(0, 120), bots.test(name));
+  }
   return Array.from(names, ([name, recorder]) => ({ name, recorder }));
 }
 
@@ -1126,7 +1142,15 @@ export function snapshot() {
       text: row.querySelector('.ygicle, [data-caption-text]')?.textContent?.trim().slice(0, 4000) ?? '',
     };
   });
-  const count = document.querySelector('.uGOf1d')?.textContent?.trim();
+  // The number on the People button, by the button's name: the class of the number changes with Meet's releases.
+  const badge = Array.from(
+    document.querySelectorAll('[role="button"][aria-labelledby]') as ArrayLike<TileElement>,
+  ).find((button) =>
+    /^people$/i.test(document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? ''),
+  );
+  const shown = Array.from(badge?.querySelectorAll('*') ?? [], (part) => part.textContent?.trim() ?? '');
+  const count =
+    document.querySelector('.uGOf1d')?.textContent?.trim() ?? shown.find((text) => /^\d{1,4}$/.test(text)) ?? '';
   const rows = document.querySelectorAll('[role="list"][aria-label="Participants"] [role="listitem"]');
   const roster = Array.from(rows, (row) =>
     (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
@@ -1147,12 +1171,19 @@ export function snapshot() {
   // Who is in the meeting by participant id and the one name each tile shows (s20-guest-allow), read as
   // the room picture reads them. A tile with no id or not exactly one name is left out: it is never allowed.
   const tiles: { id: string; name: string }[] = [];
+  let others = 0;
+  let ownTile = false;
   for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
     if (tile.closest('[role="list"]') || tile.parentElement?.closest('[data-participant-id]')) continue;
     const own = 'button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]';
-    if (tile.getAttribute('data-self') === 'true' || tile.querySelector(own)) continue;
+    if (tile.getAttribute('data-self') === 'true' || tile.querySelector(own)) {
+      ownTile = true;
+      continue;
+    }
+    others += 1;
     const labels = new Set<string>();
-    for (const label of Array.from(tile.querySelectorAll('[data-participant-name], [data-self-name]'))) {
+    const named = '[data-participant-name], [data-self-name], span.notranslate';
+    for (const label of Array.from(tile.querySelectorAll(named))) {
       const text = (label.textContent ?? '').trim();
       if (text) labels.add(text.slice(0, 120));
     }
@@ -1170,7 +1201,8 @@ export function snapshot() {
     tiles,
     captionsOn,
     othersSpeaking,
-    count: Number(count) || (complete ? roster.length : undefined),
+    // With no number to read, the tiles say who is there; alone only when its own tile is seen by itself.
+    count: Number(count) || (complete ? roster.length : others > 0 || ownTile ? others + 1 : undefined),
     roster: complete ? roster : undefined,
   };
 }

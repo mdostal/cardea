@@ -90,6 +90,12 @@ const PLAN = [
   ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
+  // The operator's own calendars (PANT-3758): sending is confirmed as joining is, taking back is not an MCP tool.
+  ['meetings.yours.calendars', 'read', 'read_sensitive', true, { slug: 'studio' }],
+  ['meetings.yours.list', 'read', 'read_sensitive', true, { slug: 'studio' }],
+  ['meetings.yours.send', 'confirmed', 'write', true, { slug: 'studio', id: 'a'.repeat(32) }],
+  ['meetings.yours.unsend', 'plain', 'write', false, ONE],
+  ['meetings.yours.choose', 'conditional', 'write', true, { slug: 'studio', show: [], busy: [] }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
   // One meeting's research override (PANT-3342): raising it waits for a person.
@@ -155,6 +161,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
+        'meetings.yours.unsend',
         'meetings.open',
       ].map((name) => ({
         name,

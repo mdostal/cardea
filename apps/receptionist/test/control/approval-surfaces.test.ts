@@ -198,6 +198,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },
         {
+          "operation": "meetings.yours.choose",
+          "when": "busy leaves out a calendar that counts as busy now",
+        },
+        {
           "operation": "memory.account.import",
           "when": "dry_run is false (writes account records)",
         },

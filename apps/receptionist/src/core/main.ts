@@ -275,6 +275,7 @@ import { startValue } from './value.js';
 import { version } from './version.js';
 import { resolveVoicePorts } from './voice-ports.js';
 import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sample.js';
+import { createYourCalendars } from './your-calendars.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -626,6 +627,11 @@ export function instanceServices(
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
       readiness: readinessWith(mechanism),
+    }),
+    yourCalendars: createYourCalendars({
+      open: (home) => mechanism.open(home),
+      kinds: mechanism.joinerKinds,
+      settings: settingsServices,
     }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
@@ -1051,6 +1057,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       open: (h) => mechanism.open(h),
       readiness: readinessWith(mechanism),
       live: meetings,
+      ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
+    }),
+    yourCalendars: createYourCalendars({
+      open: (h) => mechanism.open(h),
+      kinds: mechanism.joinerKinds,
+      settings: createSettingsServices({ registry: mechanism.registry }),
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
     // The daily morning brief (PANT-3340) sends through the connections this service holds.

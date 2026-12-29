@@ -1348,6 +1348,42 @@ textarea.field {
   gap: var(--space-2);
 }
 
+/* On your calendars (PANT-3758): long titles and calendar names wrap, nothing scrolls sideways. */
+.your-calendars {
+  margin: var(--space-4) 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.your-calendars-picker {
+  margin-top: var(--space-4);
+}
+
+.your-calendars-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.your-calendars-list fieldset {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 0;
+  padding: var(--space-3) 0;
+  min-width: 0;
+}
+
+.your-calendars-list legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.your-calendars-list legend ~ .start-choice {
+  clear: both;
+}
+
 /* Start a meeting (PANT-3740): one choice to a line, the line to say as a quote, and what is heard as it comes. */
 .start-choice {
   display: flex;
@@ -5112,6 +5148,11 @@ h1 + .btn,
 .greeting-lines .choice {
   flex: 1 1 17rem;
   min-width: 0;
+}
+
+.greeting-use {
+  flex: none;
+  width: auto;
 }
 
 .greeting-own {
