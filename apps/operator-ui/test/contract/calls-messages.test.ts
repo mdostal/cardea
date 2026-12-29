@@ -20,6 +20,7 @@ import {
 import { callsScoreOperation } from '../../../receptionist/src/operations/ops/calls-judge.ts';
 import { callsReviewsOperation } from '../../../receptionist/src/operations/ops/calls-review.ts';
 import { channelsListOperation } from '../../../receptionist/src/operations/ops/channels.ts';
+import { CONVERSATIONS_OPERATIONS } from '../../../receptionist/src/operations/ops/conversations.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
@@ -27,11 +28,12 @@ import {
 } from '../../../receptionist/src/operations/ops/messages.ts';
 import { createOperationRegistry } from '../../../receptionist/src/operations/registry.ts';
 import type { CallResult } from '../../src/api/client';
-import type { Untrusted } from '../../src/api/operations';
+import type { CallSummary, Untrusted } from '../../src/api/operations';
 import { ConversationTabs } from '../../src/app/ConversationTabs';
 import { sections } from '../../src/app/routes';
 import { CallsScreen } from '../../src/screens/Calls';
 import { Messages } from '../../src/screens/Messages';
+import { conversations } from '../support/conversations';
 import { createFakeClient, type Handlers } from '../support/fake-client';
 import {
   callRecord,
@@ -63,11 +65,16 @@ const SCREEN_OPERATIONS = {
   messagesShowOperation,
   messagesMarkReadOperation,
 };
-const operations = createOperationRegistry([...Object.values(SCREEN_OPERATIONS), bookingListOperation]);
+const operations = createOperationRegistry([
+  ...Object.values(SCREEN_OPERATIONS),
+  ...CONVERSATIONS_OPERATIONS,
+  bookingListOperation,
+]);
 
 /** The operations these screens call. `calls.events` is checked only once the server registers it. */
 const USED = [
-  'calls.list',
+  'conversations.list',
+  'conversations.people',
   'calls.show',
   'calls.compare',
   'calls.notes',
@@ -79,7 +86,8 @@ const USED = [
   'booking.list',
   'channels.list',
 ] as const;
-const PENDING = ['calls.events'] as const;
+/** Not answered here: `calls.events` as above; `numbers.list` loads the database, and `phone-numbers` tests it. */
+const PENDING = ['calls.events', 'numbers.list'] as const;
 
 // A claimed call, a carrier-vouched one, and (shown) a typed one the operator vouched for (PANT-3005): every
 // value `vouched_by` takes reaches the contract.
@@ -181,7 +189,43 @@ function recordingHandlers(log: Exchange[]): Handlers {
           ].map((path) => [path, { source: 'summary' as const, text: 'Example data', truncated: false }]),
         ),
       ),
-    'calls.list': () => done({ calls: ROWS }),
+    'conversations.list': (input) =>
+      conversations([
+        {
+          call: ROWS[0] as CallSummary,
+          name: 'Sam Example',
+          about: 'A parcel.',
+          number: '+15550100',
+          listed: 'S EXAMPLE',
+        },
+        { call: ROWS[1] as CallSummary },
+        { call: ROWS[2] as CallSummary, type: 'test' },
+      ])(input, {}) as CallResult<unknown>,
+    'conversations.people': () =>
+      done(
+        {
+          people: [
+            {
+              contact_id: 'ct_1',
+              names: [{}],
+              calls: 2,
+              first_at: NOW.toISOString(),
+              last_at: NOW.toISOString(),
+              receptionists: ['front-desk'],
+            },
+          ],
+          total: 1,
+          withheld: { calls: 1, last_at: NOW.toISOString() },
+          next: null,
+          not_read: [],
+        },
+        {
+          'people[0].company': { text: 'Example Studio', source: 'operator', truncated: false },
+          'people[0].names[0].name': { text: 'Sam Example', source: 'party', truncated: false },
+          'people[0].caller_number': { text: '+15550100', source: 'carrier', truncated: false },
+          'people[0].listed_as': { text: 'S EXAMPLE', source: 'carrier', truncated: false },
+        },
+      ),
     'channels.list': () => done({ receptionist: 'front-desk', channels: [] }),
     'booking.list': () => done({ bookings: [], cannot_book: null }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
@@ -220,7 +264,12 @@ async function exercise(): Promise<Exchange[]> {
   await waitFor(() => expect(log.some((e) => e.name === 'booking.list')).toBe(true));
   cleanup();
   mount('/calls');
-  await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(3));
+  await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(2));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Tests 1' }));
+  await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(1));
+  cleanup();
+  mount('/calls?view=people&when=week&line=ln_1&q=sam');
+  await screen.findByRole('list', { name: 'People who called' });
   cleanup();
   mount('/calls/c-0001');
   await screen.findByRole('list', { name: 'Transcript' });

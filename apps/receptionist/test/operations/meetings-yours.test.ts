@@ -137,6 +137,45 @@ describe('your calendars (PANT-3758)', () => {
     expect(await rows()).toMatchObject([{ state: 'scheduled', reason: 'operator' }]);
   });
 
+  it('says before the press that a joiner cannot go into Zoom, and Send refuses it (PANT-3879)', async () => {
+    const { home, service, work, shared, choose, list, rows } = await rig();
+    await choose([WORK]);
+    const meet = mine(home.in(400), 'meet@example.com', 'https://meet.google.com/abc-defg-hij');
+    work.events = [shared, meet];
+    let botRuns = false;
+    const asked: string[] = [];
+    Object.assign(home.link, {
+      setup: () => '',
+      check: async () => ({ ok: true }),
+      reaches: async (platform: string) => {
+        asked.push(platform);
+        return botRuns;
+      },
+    });
+    const blocked = async () => (await list()).data.meetings.map((one: { blocked: string | null }) => one.blocked);
+    const said = 'The assistant cannot go into Zoom yet. Have it dial in by phone, or ask for a Google Meet link.';
+    expect(await blocked()).toEqual([said, null]);
+    // Google Meet is not asked about, and the question is asked once for the platform.
+    expect(asked).toEqual(['zoom']);
+
+    const [zoom, google] = (await list()).data.meetings;
+    const refused = await service.confirmed('meetings.yours.send', { slug: SLUG, id: zoom.id });
+    expect(refused.body.error.message).toBe(said);
+    expect(await rows()).toEqual([]);
+    expect((await service.confirmed('meetings.yours.send', { slug: SLUG, id: google.id })).status).toBe(200);
+
+    // A way in that is there after all: the separate bot runs, or the invitation has a number to dial.
+    botRuns = true;
+    expect(await blocked()).toEqual([null, null]);
+    botRuns = false;
+    await home.addPhone();
+    const description = 'Dial by your location\n+1 415 555 0100 US\nMeeting ID: 000 0000 0000\nPasscode: 123456';
+    work.events = [{ ...shared, text: { ...shared.text, description } }];
+    expect(await blocked()).toEqual([null]);
+    const { id } = (await list()).data.meetings[0];
+    expect((await service.confirmed('meetings.yours.send', { slug: SLUG, id })).status).toBe(200);
+  });
+
   it('taken back it stays out, also where the receptionist was invited, until it is sent again', async () => {
     const { home, service, work, shared, choose, list, rows, sync } = await rig();
     home.calendar.events = [invite(home.in(120), { uid: shared.uid })];

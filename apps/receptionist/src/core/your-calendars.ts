@@ -6,6 +6,7 @@
 //   `read_sensitive`, marked as outside text. No prompt, caller or log is given any of it.
 // - A calendar is only ever read here. What a caller learns of one that counts as busy is that a time is not free.
 import { createHash } from 'node:crypto';
+import type { Registry } from '@cardea/conversation';
 import { pickMeetingAssistant } from '../assistants/meeting.js';
 import {
   type CalendarEvent,
@@ -17,11 +18,12 @@ import {
 import type { MeetingPlatform } from '../contracts/meeting.js';
 import { CalendarListNotAllowedError, type OtherCalendars, otherCalendarsOf } from '../contracts/other-calendars.js';
 import type { HomePath } from '../home/resolve.js';
-import { type JoinerKinds, usableWays } from '../meetings/joiners.js';
+import { type JoinerKinds, joinerChoices, usableWays } from '../meetings/joiners.js';
 import { joinRulesOf } from '../meetings/rules.js';
 import { isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
 import { createMeetingStore, type MeetingStore, type StoredMeeting } from '../meetings/store.js';
 import { keyOf, occurrenceOf, SYNC_WINDOW_MS, uidOf } from '../meetings/sync.js';
+import { PLATFORM_NAMES } from '../meetings/ways.js';
 import type { ChangeBy, MeetingActionResult, YourCalendarSettings } from '../operations/types.js';
 import { CalendarPolicySchema } from '../policy/schema.js';
 import { readCalendarPolicy, writeCalendarPolicy } from '../policy/store.js';
@@ -30,6 +32,7 @@ import { readSettings } from '../settings/service.js';
 import type { Slug } from '../store/slug.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { HomeRuntime } from './adapters.js';
+import { withJoinerCheck } from './meetings.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
 /** The longest one look at the calendars may take. */
@@ -63,6 +66,10 @@ const NOT_READ: CalendarsProblem = {
   fix: 'Try again in a minute.',
 };
 
+/** Said before the press and by Send itself (docs/meetings.md, "Your own calendars"). */
+const cannotEnter = (platform: MeetingPlatform): string =>
+  `The assistant cannot go into ${PLATFORM_NAMES[platform]} yet. Have it dial in by phone, or ask for a Google Meet link.`;
+
 export interface YourCalendar {
   id: string;
   /** From the account; null for one that is chosen and that the account no longer lists. */
@@ -81,6 +88,8 @@ export interface YourMeeting {
   organiser: string | null;
   /** The names of the calendars it is on. */
   calendars: string[];
+  /** Why the assistant cannot be sent to it at all, said before anybody presses Send; null when it can. */
+  blocked: string | null;
   /** What Cardea already has planned or done for it. */
   meeting: { id: string; state: StoredMeeting['state'] } | null;
 }
@@ -106,6 +115,8 @@ export interface YourCalendars {
 }
 
 export interface YourCalendarsDeps {
+  /** The adapters of this build: a joiner is asked which meetings it can go into. */
+  registry: Pick<Registry, 'get'>;
   open(home: HomePath): HomeRuntime;
   kinds: JoinerKinds;
   settings: YourCalendarSettings;
@@ -120,6 +131,8 @@ interface Copy {
   event: CalendarEvent;
   link: string;
   platform: MeetingPlatform;
+  /** The invitation has a number the receptionist may call. */
+  dialIn: boolean;
 }
 
 const idOf = (key: string): string => createHash('sha256').update(key).digest('base64url').slice(0, 32);
@@ -163,13 +176,13 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
   const withCalendar = async <T>(
     home: HomePath,
     slug: Slug,
-    use: (reader: CalendarReader | undefined, others: OtherCalendars | undefined) => Promise<T>,
+    use: (reader: CalendarReader | undefined, others: OtherCalendars | undefined, runtime: HomeRuntime) => Promise<T>,
   ): Promise<T> => {
     const runtime = deps.open(home);
     try {
       const calendar = await runtime.resolver.get(slug, CALENDAR_CAPABILITY).catch(() => ({ ok: false }) as const);
-      if (!calendar.ok) return await use(undefined, undefined);
-      return await use(calendar.instance as CalendarReader, otherCalendarsOf(calendar.instance));
+      if (!calendar.ok) return await use(undefined, undefined, runtime);
+      return await use(calendar.instance as CalendarReader, otherCalendarsOf(calendar.instance), runtime);
     } finally {
       await runtime.close();
     }
@@ -205,12 +218,56 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         const { target, platform } = occurrenceOf(event, rules).occurrence;
         if (target.link === undefined) continue;
         const key = keyOf(uidOf(event), event.originalStart);
-        copies.push({ id: idOf(key), key, calendar: chosen[index] as string, event, link: target.link, platform });
+        copies.push({
+          id: idOf(key),
+          key,
+          calendar: chosen[index] as string,
+          event,
+          link: target.link,
+          platform,
+          dialIn: target.dialIn !== undefined,
+        });
       }
     }
     const failed = answers.filter(({ status }) => status === 'rejected').length;
     return { groups: grouped(copies), unread, failed, from: window.from };
   };
+
+  /**
+   * Why the assistant cannot go into these meetings, by platform (PANT-3879). A joiner by link says itself
+   * whether it reaches a platform now; Google Meet is left to the join policy and the joiner's own check.
+   */
+  const blockedPlatforms = async (
+    runtime: HomeRuntime,
+    slug: Slug,
+    document: Parameters<typeof joinRulesOf>[0],
+    copies: readonly Copy[],
+  ): Promise<Map<MeetingPlatform, string>> => {
+    const byLink = joinerChoices(document, deps.kinds).filter(({ kind }) => kind !== 'dial_in');
+    const { dialIn } = usableWays(document, deps.kinds);
+    const asked = new Set(copies.filter((copy) => !(copy.dialIn && dialIn)).map(({ platform }) => platform));
+    asked.delete('google_meet');
+    const blocked = new Map<MeetingPlatform, string>();
+    if (asked.size === 0) return blocked;
+    const reached = new Set<MeetingPlatform>();
+    for (const { id, settings } of byLink) {
+      const adapter = deps.registry.get(id);
+      if (adapter === undefined) continue;
+      const reaches = async (platform: MeetingPlatform) => {
+        const answer = await withJoinerCheck(runtime, { slug, adapter, settings }, async (joiner) =>
+          joiner.reaches === undefined ? true : joiner.reaches(platform),
+        );
+        return answer ?? true;
+      };
+      // One that cannot even be opened is for its own check to report, not a reason to refuse here.
+      for (const platform of asked) if (await reaches(platform).catch(() => true)) reached.add(platform);
+    }
+    for (const platform of asked) if (!reached.has(platform)) blocked.set(platform, cannotEnter(platform));
+    return blocked;
+  };
+
+  const blockedBy = (copy: Copy, document: Parameters<typeof joinRulesOf>[0], blocked: Map<MeetingPlatform, string>) =>
+    copy.dialIn && usableWays(document, deps.kinds).dialIn ? null : (blocked.get(copy.platform) ?? null);
 
   /** What may already be planned: invitations of the window, and the last meetings joined by hand. */
   const planned = async (meetings: MeetingStore, from: string): Promise<StoredMeeting[]> => {
@@ -259,7 +316,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       const document = await documentOf(home, slug);
       const { your_calendars: chosen } = meetingsOf(document);
       if (chosen.length === 0) return { chosen: 0, unread: 0, meetings: [], problem: null };
-      return withCalendar(home, slug, async (_reader, others) => {
+      return withCalendar(home, slug, async (_reader, others, runtime) => {
         if (others === undefined) {
           return { chosen: chosen.length, unread: chosen.length, meetings: [], problem: NOT_CONNECTED };
         }
@@ -269,6 +326,12 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
           others.list(AbortSignal.timeout(READ_LIMIT_MS)).catch(() => [] as CalendarOption[]),
         ]);
         const names = new Map(listed.map(({ id, name }) => [id, name]));
+        const blocked = await blockedPlatforms(
+          runtime,
+          slug,
+          document,
+          groups.map(([first]) => first as Copy),
+        );
         const meetings = await withReceptionistFile(home, slug, async (store) => {
           const kept = createMeetingStore(store, now);
           const stored = await planned(kept, from);
@@ -284,6 +347,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               title: first.event.text.summary,
               organiser: first.event.organiser?.address ?? null,
               calendars: [...new Set(group.map(({ calendar }) => names.get(calendar) || calendar))],
+              blocked: blockedBy(first, document, blocked),
               meeting: known === undefined ? null : { id: known.id, state: known.state },
             });
           }
@@ -303,10 +367,14 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       refusing(async () => {
         const document = await documentOf(home, slug);
         const { your_calendars: chosen } = meetingsOf(document);
-        const { group, unread } = await withCalendar(home, slug, async (_reader, others) => {
+        const { group, unread, blocked } = await withCalendar(home, slug, async (_reader, others, runtime) => {
           if (others === undefined) throw new MeetingRefusal(`${NOT_CONNECTED.says} ${NOT_CONNECTED.fix}`);
           const looked = await look(others, chosen, document);
-          return { ...looked, group: looked.groups.find((copies) => copies.some((copy) => copy.id === id)) };
+          const group = looked.groups.find((copies) => copies.some((copy) => copy.id === id));
+          const [first] = group ?? [];
+          if (first === undefined) return { ...looked, group, blocked: null };
+          const platforms = await blockedPlatforms(runtime, slug, document, [first]);
+          return { ...looked, group, blocked: blockedBy(first, document, platforms) };
         });
         if (group === undefined) {
           throw new MeetingRefusal(
@@ -331,6 +399,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             if (known?.state === 'ended' || known?.state === 'failed') {
               throw new MeetingRefusal('The assistant was already sent to this meeting, and that is over.');
             }
+            if (blocked !== null) throw new MeetingRefusal(blocked);
             const ways = usableWays(document, deps.kinds);
             const own = known && group.find(({ key }) => key === keyOf(known.eventUid, known.originalStart));
             if (known?.state === 'held' && own === undefined) {

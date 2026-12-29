@@ -390,7 +390,12 @@ export function YourCalendars({
                       {plan.text}
                     </StatusLine>
                   ) : null}
-                  {plan === null ? (
+                  {plan === null && row.blocked ? (
+                    <StatusLine still tone="warn">
+                      {who} cannot go into {platformText(row.platform)} yet. Have {whom} dial in by phone, or ask for a
+                      Google Meet link.
+                    </StatusLine>
+                  ) : plan === null ? (
                     <div className="meeting-actions">
                       <Button aria-disabled={working} aria-describedby={about} onClick={() => void send(row)}>
                         Send {whom}

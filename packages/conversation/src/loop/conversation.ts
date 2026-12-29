@@ -61,8 +61,14 @@ import { withinLength } from './within-length.js';
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 4000;
 
-/** The most characters the `context` hook may bring into one model call, all its parts together. */
+/** The most characters of `memory` parts the `context` hook may bring into one model call, all together. */
 export const CONTEXT_HOOK_MAX_CHARS = 2000;
+
+/**
+ * The most characters of `system_notice` parts the hook may bring into one model call. Counted apart from the
+ * memory: the application's own notices (the free times of a calendar) are never crowded out by it (PANT-3880).
+ */
+export const CONTEXT_NOTICES_MAX_CHARS = 6000;
 
 /** The most characters the `rememberedContext` hook may bring into one model call, all its parts together. */
 export const REMEMBERED_MAX_CHARS = 8000;
@@ -157,6 +163,17 @@ export interface ConversationConfig {
     optionId: string,
     state: Readonly<ConversationState>,
   ) => Promise<{ say: string; end?: boolean }> | { say: string; end?: boolean };
+  /**
+   * The offered option a `select` means when its id is not one of `allowedOptions`: a model at times writes the
+   * option in words ("tuesday-1000am") in place of its id. `say` is the model's own line. The result is used
+   * only when it is an allowed option; undefined leaves the choice as not on offer (PANT-3880).
+   */
+  resolveOption?: (optionId: string, say: string) => string | undefined;
+  /**
+   * What to say when a `select` names an option that is not on offer now: the options that are, for example.
+   * Returns undefined to fall back to `invalidSelection`. The conversation goes on (PANT-3880).
+   */
+  onInvalidSelect?: () => string | undefined;
   /**
    * Handles a valid `send_link` action: the application sends the other party a link (for example to
    * book a time themselves) and returns the fixed line to speak. The conversation always goes on.
@@ -400,16 +417,16 @@ function memoryText(label: string, value: unknown): string | undefined {
   return `${label}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
 }
 
-/** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
+/** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, each within its budget. */
 export function hookParts(given: unknown): ContentPart[] {
   if (!Array.isArray(given)) return [];
   const kept: ContentPart[] = [];
-  let left = CONTEXT_HOOK_MAX_CHARS;
+  const left = { memory: CONTEXT_HOOK_MAX_CHARS, system_notice: CONTEXT_NOTICES_MAX_CHARS };
   for (const part of given as (ContentPart | undefined)[]) {
     if (part?.type !== 'text' || typeof part.text !== 'string') continue;
     if (part.origin !== 'memory' && part.origin !== 'system_notice') continue;
-    if (part.text.length > left) continue;
-    left -= part.text.length;
+    if (part.text.length > left[part.origin]) continue;
+    left[part.origin] -= part.text.length;
     // A fresh part with these fields only: what the hook keeps a reference to cannot change the input.
     kept.push(part.origin === 'memory' ? memoryPart(part.text) : systemNotice(part.text));
   }
@@ -864,11 +881,14 @@ export async function createConversation(
     let action: DecisionAction | null = null;
     if (decision.action) {
       if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
+        const { optionId } = decision.action;
+        const meant = turnOptions.has(optionId) ? optionId : cfg.resolveOption?.(optionId, decision.say);
         if (
-          turnOptions.has(decision.action.optionId) &&
+          meant !== undefined &&
+          turnOptions.has(meant) &&
           (decision.action.type === 'select' || cfg.onBookingReschedule)
         ) {
-          action = validate(decision.action);
+          action = validate({ ...decision.action, optionId: meant });
         } else {
           invalidSelect = true;
           action = null;
@@ -911,7 +931,8 @@ export async function createConversation(
     }
 
     if (invalidSelect) {
-      text = lines.invalidSelection ?? lines.refusal;
+      const offer = decision.action?.type === 'select' ? cfg.onInvalidSelect?.() : undefined;
+      text = offer ?? lines.invalidSelection ?? lines.refusal;
     } else if (
       (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
       action?.type === 'take_message'

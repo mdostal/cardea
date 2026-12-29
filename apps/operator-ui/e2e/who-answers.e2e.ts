@@ -277,7 +277,7 @@ async function walk(page: Page, hands: Hands, run: { name: string; keyNeeded: bo
   // A finished call shows in Conversations like any other, answered at Retell.
   const kept = await callEnds(agentId, run.callId);
   await go(page, hands, 'Conversations');
-  const row = page.locator(`li.call-row[data-call="${kept}"]`).first();
+  const row = page.locator(`li[data-call="${kept}"]`).first();
   for (let turn = 0; turn < 20 && !(await row.isVisible()); turn += 1) {
     await page.waitForTimeout(500);
     await page.reload();

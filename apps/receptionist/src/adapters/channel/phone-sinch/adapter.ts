@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { ContactRef } from '@cardea/conversation';
+import { callerNumberOf, type PhoneEnds } from '../../../contracts/caller-number.js';
 import {
   type ForwardResult,
   type LiveChannelAdapter,
@@ -200,9 +201,10 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     if (calls.has(id)) return busy;
     if (!settings.numberE164 || international(event.call.to?.phone?.number) !== settings.numberE164) return refused;
     const from = international(event.call.from?.phone?.number);
+    const ends: PhoneEnds = { from: callerNumberOf(from), to: settings.numberE164 };
     // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
     const missed = () => {
-      busyMissed(self, from, id);
+      busyMissed(self, from, ends, id);
       return busy;
     };
     if (full(self)) return missed();
@@ -232,6 +234,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     const call: SinchCall = {
       id,
       from,
+      ends,
       contact,
       desk: self,
       owner: self,

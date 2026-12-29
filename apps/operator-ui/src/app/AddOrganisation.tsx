@@ -1,4 +1,4 @@
-// "Add an organisation" in the menu at the top (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
+// "Add a company" among the companies (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
 // from this one. It starts empty, and its own setup opens on its own address. Shown only where the server says this
 // browser may add one.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
@@ -64,7 +64,7 @@ export function AddOrganisation() {
   if (!asking)
     return (
       <button ref={button} type="button" className="who-add" onClick={() => setAsking(true)}>
-        Add an organisation
+        Add a company
       </button>
     );
 
@@ -89,14 +89,15 @@ export function AddOrganisation() {
       className="rename"
       onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
-        // Escape leaves the form, not the menu around it.
+        // Escape leaves the form, not the chooser around it.
         if (event.key !== 'Escape' || busy) return;
+        event.preventDefault();
         event.stopPropagation();
         setAsking(false);
       }}
     >
       <label className="lbl" htmlFor={id}>
-        Name of the organisation
+        Name of the company
       </label>
       <input
         ref={input}

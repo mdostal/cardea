@@ -732,6 +732,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                   allowedOptions: () => bookingSession.allowedOptions(),
                   onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
                   onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                  resolveOption: (optionId, say) => bookingSession.meant(optionId, say),
+                  onInvalidSelect: () => bookingSession.offerAgain(),
                   onSendLink: (state) => bookingSession.onSendLink(state),
                 }
               : {}),

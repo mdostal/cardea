@@ -9,6 +9,7 @@ import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
 import { ReceptionistsProvider } from './receptionists';
 import { Shell } from './Shell';
+import { ScopeProvider } from './scope';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 import { UnreadProvider } from './unread';
 
@@ -30,7 +31,10 @@ export interface AppProps {
 
 const CHOSEN = 'cardea-receptionist';
 
-/** The receptionist chosen last in this browser, so a reload stays with it. */
+/**
+ * The receptionist last worked with in this browser, so a reload stays with it. Whose conversations are listed is the
+ * scope's (`scope.tsx`), not this.
+ */
 function lastChosen(): string | null {
   // A booking notice names its receptionist in the address: #<receptionist>/<request>.
   const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
@@ -104,7 +108,9 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
                   </Route>
                   <Route>
                     <ReceptionistsProvider>
-                      <Shell />
+                      <ScopeProvider>
+                        <Shell />
+                      </ScopeProvider>
                     </ReceptionistsProvider>
                   </Route>
                 </Switch>

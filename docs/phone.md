@@ -265,6 +265,16 @@ Each phone call also records what the phone network said of the caller's number.
 
 A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
 
+### The caller's number and the dialled line (PANT-3747, D157)
+
+A phone call, a missed one too, keeps three facts for you:
+
+- `caller_number`: the number the caller rang from. It is outside text like the listed name below: in `untrusted`, only with `read_sensitive`, never in a log, an event or a question to a model. It goes with the transcript when `retention.transcripts_days` is set, and with `contacts forget` ([data-handling.md](data-handling.md)).
+- `number_withheld`: true when the caller hid the number. The numbers some companies send in place of a hidden one (they spell ANONYMOUS or RESTRICTED on a phone's keys) count as hidden too. Two hidden callers are never taken for the same person.
+- `line_id`: the line that was dialled, as the `id` of `numbers.list`. It is random and stays when the number moves to another receptionist, is let go or is taken again, so calls made to a line are still found by it. The dialled number is not stored with the call.
+
+All three are null for calls from before they were kept. A SIP line that is not in the list of numbers has no line id.
+
 ### Listed name (CNAM, PANT-3641)
 
 The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.

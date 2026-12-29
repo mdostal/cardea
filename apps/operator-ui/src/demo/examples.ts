@@ -67,6 +67,8 @@ export function exampleCalls(now: () => number): { calls: CallSummary[]; untrust
     leave_reason: null,
     vouched_by: null,
     number_check: 'verified' as const,
+    number_withheld: false,
+    line_id: 'ln_example',
     missed: null,
   });
   return {
@@ -132,6 +134,8 @@ function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.s
     meeting_id: MEETING_HELD,
     leave_reason: 'meeting ended',
     number_check: null,
+    number_withheld: null,
+    line_id: null,
   };
   const turns = TRANSCRIPTS[base.id] ?? [];
   const call: CallRecord = {
@@ -532,6 +536,7 @@ export const EXAMPLES: Examples = {
     data: {
       numbers: [
         {
+          id: 'ln_example',
           number: '+15550142',
           account: EXAMPLE_SLUG,
           receptionist: EXAMPLE_SLUG,

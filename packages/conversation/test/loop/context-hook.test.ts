@@ -1,7 +1,13 @@
 // M5.44: the application's per-turn context is data of two origins within one budget. It is asked
 // once a turn, never becomes history or a rule, and a hook that fails never stops the conversation.
 import { describe, expect, it } from 'vitest';
-import { CONTEXT_HOOK_MAX_CHARS, type ContentPart, type Turn } from '../../src/index.js';
+import {
+  CONTEXT_HOOK_MAX_CHARS,
+  CONTEXT_NOTICES_MAX_CHARS,
+  type ContentPart,
+  hookParts,
+  type Turn,
+} from '../../src/index.js';
 import { say, scriptedLlm, start, turn } from './support.js';
 
 const text = (origin: ContentPart['origin'], value: string): ContentPart => ({ type: 'text', text: value, origin });
@@ -51,6 +57,13 @@ describe('context hook (M5.44)', () => {
     // For one turn only: not in the next turn's context, its history or the rules.
     expect(JSON.stringify(second)).not.toContain('kept memory');
     expect(second?.input.rules).toBe(first?.input.rules);
+  });
+
+  it('memory never crowds out a notice, and each has its own limit (PANT-3880)', () => {
+    const times = { type: 'text', text: `free times ${'t'.repeat(1_900)}`, origin: 'system_notice' } as const;
+    const memory = { type: 'text', text: 'm'.repeat(1_500), origin: 'memory' } as const;
+    expect(hookParts([memory, times, memory])).toEqual([memory, times]);
+    expect(hookParts([{ ...times, text: 'n'.repeat(CONTEXT_NOTICES_MAX_CHARS + 1) }])).toEqual([]);
   });
 
   it('a hook that fails or answers nonsense adds nothing', async () => {

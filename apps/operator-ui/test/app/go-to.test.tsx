@@ -23,7 +23,7 @@ describe('Find a page', () => {
   it('moves with the arrows, says when nothing matches, and Escape closes it', async () => {
     const user = userEvent.setup();
     renderApp({ path: '/home', width: 1200 });
-    await user.click(screen.getByRole('button', { name: 'Find a page' }));
+    await user.click(screen.getByRole('button', { name: 'Find a page Ctrl K' }));
     const box = screen.getByRole('combobox', { name: 'Find a page' });
     expect(
       within(screen.getByRole('listbox', { name: 'Pages' }))
@@ -51,10 +51,10 @@ describe('Find a page', () => {
     ];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     renderApp({ path: '/home', services: fakeServices({ client }) });
-    await waitFor(() => expect(document.querySelector('summary[data-receptionist="front-desk"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('.who-open[data-receptionist="front-desk"]')).toBeTruthy());
     await user.keyboard('{Control>}k{/Control}');
     await user.type(screen.getByRole('combobox', { name: 'Find a page' }), 'studio');
     await user.click(within(screen.getByRole('listbox', { name: 'Pages' })).getByRole('option', { name: /studio/ }));
-    await waitFor(() => expect(document.querySelector('summary[data-receptionist="studio"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('.who-open[data-receptionist="studio"]')).toBeTruthy());
   });
 });

@@ -123,6 +123,7 @@ export async function sweep(
   if (periods.transcripts_days !== null) {
     const rows = await db.all<{ id: string }>(
       `select id from calls c where ended_at < ? and (summary is not null
+         or caller_number is not null or listed_name is not null
          or exists (select 1 from call_comparisons j where j.call_id = c.id)
          or exists (select 1 from call_notes n where n.call_id = c.id)
          or exists (select 1 from call_turns t where t.call_id = c.id)
@@ -196,7 +197,12 @@ export async function sweep(
       await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from conversation_vectors where call_id in (select value from json_each(?))', [ids]);
-      await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+      await tx.run(
+        // Who rang goes with what they said (D157); that a number was withheld, and the line, name nobody.
+        `update calls set summary = null, caller_number = null, listed_name = null
+           where id in (select value from json_each(?))`,
+        [ids],
+      );
       if (periods.transcripts_days !== null) {
         // The operator's own notes on the call screen (s24-own-notes) follow the transcript: those of a swept
         // call's meeting, and any older than the period, also of a meeting no call was saved for.

@@ -8,6 +8,7 @@
 // number is what the INVITE said: untrusted, so the contact is `claimed`, under the same derivation as every
 // other phone path, so a caller is the same contact on any of them.
 import type { ContactRef } from '@cardea/conversation';
+import { callerNumberOf } from '../../../contracts/caller-number.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -153,7 +154,11 @@ export function createSipLine(opts: SipLineOptions): SipLine {
       contactId: deriveContactId(destination.salt, 'phone', caller?.number ?? `anonymous:${room}`),
       assurance: 'claimed',
     });
-    const conversation = await destination.host.begin({ channelSessionRef: room, contact });
+    const conversation = await destination.host.begin({
+      channelSessionRef: room,
+      contact,
+      ends: { from: callerNumberOf(caller?.number), ...(called === undefined ? {} : { to: called }) },
+    });
     conversations.set(room, conversation);
     try {
       let how: EndHow;

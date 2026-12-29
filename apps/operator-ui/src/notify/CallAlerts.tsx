@@ -8,7 +8,8 @@
 // until that screen is opened.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { useNameOf } from '../app/receptionists';
+import { Face } from '../app/Face';
+import { type Receptionist, useReceptionists } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { createCallWatch, playTone, showCallNotification, showMeetingNotification } from './call-start';
@@ -26,7 +27,9 @@ const OPEN_MEETINGS = 'cardea:open-meetings';
 export function CallAlerts() {
   const { openStream } = useServices();
   const { slug } = useSelection();
-  const nameOf = useNameOf();
+  const { list, nameOf } = useReceptionists();
+  /** With several, the banner shows the face of the one it is about too. */
+  const face = (list?.length ?? 0) > 1 ? list?.find((one) => one.slug === slug) : undefined;
   // Read when a notification is made, so a new name does not open the stream again.
   const naming = useRef(nameOf);
   naming.current = nameOf;
@@ -100,12 +103,14 @@ export function CallAlerts() {
       {shown.length > 0 ? (
         <CallBanner
           receptionist={nameOf(slug)}
+          face={face}
           shown={shown}
           onDismiss={() => setDismissed(new Set([...dismissed, ...shown]))}
         />
       ) : null}
       {meeting !== null && location !== MEETINGS ? (
         <div className="call-alert meeting-alert" role="alert" data-cause={meeting}>
+          {face ? <Face one={face} small /> : null}
           <p>
             <strong>{MEETING_TEXTS[meeting].banner}</strong> on {nameOf(slug)}.
           </p>
@@ -123,15 +128,18 @@ export function CallAlerts() {
 
 function CallBanner({
   receptionist,
+  face,
   shown,
   onDismiss,
 }: {
   receptionist: string;
+  face: Receptionist | undefined;
   shown: readonly string[];
   onDismiss(): void;
 }) {
   return (
     <div className="call-alert" role="alert">
+      {face ? <Face one={face} small /> : null}
       <p>
         <strong>{shown.length === 1 ? 'A call has started' : `${shown.length} calls in progress`}</strong> on{' '}
         {receptionist}.

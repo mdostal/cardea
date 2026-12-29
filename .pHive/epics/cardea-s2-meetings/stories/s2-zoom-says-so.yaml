@@ -1,0 +1,16 @@
+id: s2-zoom-says-so
+epic: cardea-s2-meetings
+title: A Zoom meeting nobody can go into says so before Send is pressed
+status: done
+ticket: PANT-3879
+proof:
+- apps/receptionist/test/operations/meetings-yours.test.ts
+- apps/receptionist/test/adapters/meet-browser/loopback.test.ts
+- apps/operator-ui/test/screens/Meetings.yours.test.tsx
+- apps/receptionist/test/conformance/meeting-contracts.freeze.test.ts
+acceptance_criteria:
+- Cardea does not open Zoom in its own Chrome; docs/meetings.md says why, with Zoom's own pages as sources.
+- A listed meeting on Zoom, Teams or Webex that the receptionist has no way into says so in plain words and has no Send button.
+- Sending it over the CLI, the API or MCP is refused with the same words, and nothing is planned or stored.
+- With a number the receptionist may dial, a hosted bot, or the joinly bot answering on this machine, Send works as before.
+- Google Meet is unchanged.

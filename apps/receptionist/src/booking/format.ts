@@ -147,6 +147,31 @@ export function labelsNamed(text: string, labels: readonly string[]): number[] {
 }
 
 /**
+ * The one label an option id written in words means ("tue-dec-29-1000am", "wednesday-12pm"), by its weekday and
+ * clock time; undefined when it fits none or several (PANT-3880).
+ */
+export function labelMeant(id: string, labels: readonly string[]): number | undefined {
+  // The date goes first: "dec-16-1200pm" must not be read as a time of 2:00 PM.
+  const said = id
+    .toLowerCase()
+    .replace(
+      /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[^a-z0-9]*\d{1,2}(?:st|nd|rd|th)?[^a-z0-9]+/g,
+      '|',
+    )
+    .replace(/[^a-z0-9|]/g, '');
+  const hits = labels.flatMap((label, i) => {
+    const day = /^[a-z]{3}/i.exec(label)?.[0].toLowerCase();
+    const time = /(\d{1,2}):(\d{2})\s*([ap]m)/i.exec(label);
+    if (day === undefined || time === null) return [];
+    const [, hour, minute, half] = time;
+    const clocks = [`${hour}${minute}${half}`, ...(minute === '00' ? [`${hour}${half}`] : [])];
+    const fits = clocks.some((c) => new RegExp(`(?:^|\\D)0?${c}`, 'i').test(said));
+    return said.includes(day) && fits ? [i] : [];
+  });
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+/**
  * Returns true if `text` mentions a clock time, spelled-out hour, or day+time combination that does
  * not match any of `offeredLabels`. Used to guarantee the model never states an unoffered time (D4.15).
  */

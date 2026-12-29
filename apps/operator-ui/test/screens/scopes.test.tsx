@@ -5,6 +5,7 @@ import { OperationError } from '../../src/api/client';
 import { WITHHELD } from '../../src/records/text';
 import { CallsScreen } from '../../src/screens/Calls';
 import { Messages } from '../../src/screens/Messages';
+import { conversations } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { callRow, ENDED, NOW, taken } from '../support/records';
 import { fakeServices } from '../support/render';
@@ -21,6 +22,7 @@ describe('UI.66 read-only device', () => {
     const { client, calls } = createFakeClient({
       ...defaultHandlers(),
       'calls.list': () => ({ calls: ROWS }),
+      'conversations.list': conversations(ROWS, { withheld: true }),
       'calls.show': forbidden,
       'messages.list': forbidden,
       'messages.show': forbidden,
@@ -59,6 +61,9 @@ describe('UI.66 read-only device', () => {
       'message_taken',
       'ended',
     ]);
+    // No name and no number is guessed at, and a search that could tell one is not offered.
+    expect(list.container.querySelector('.convo')?.textContent).toContain('Hidden for this device');
+    expect(screen.queryByRole('searchbox')).toBeNull();
     list.unmount();
 
     // Messages: the fixed line, no text and no error.
