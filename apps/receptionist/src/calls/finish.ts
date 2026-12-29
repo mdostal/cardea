@@ -47,6 +47,8 @@ export interface FinishDeps {
   now: () => string;
   /** No forward target is configured: a message is all the receptionist can take, so it is never `no_fit`. */
   messageOnly?: boolean;
+  /** The message with what code knows of it: the number the caller said they call from (PANT-4152). */
+  completeMessage?: (message: MessageFields) => MessageFields;
   /** Why the engine's own end ended the call, when a limit outside the model decided it (a seller kept: `pitch_kept`). */
   endedWhy?: () => 'pitch_kept' | undefined;
   /**
@@ -186,10 +188,11 @@ export async function finishCall(
     outcome = { kind: 'ended', why: endedWhy };
   let message: MessageRecord | undefined;
   if (outcome.kind === 'message_taken') {
+    const taken = mapped.message === undefined ? undefined : (deps.completeMessage?.(mapped.message) ?? mapped.message);
     message = buildMessageRecord({
       id: deps.newMessageId(),
       contactId: conversation.contact.contactId,
-      fields: mapped.message,
+      fields: taken,
       summary,
       createdAt: endedAt,
     });
