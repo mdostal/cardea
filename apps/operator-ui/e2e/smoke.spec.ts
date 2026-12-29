@@ -124,8 +124,15 @@ async function nameTheReceptionists(page: Page, problems: string[], measured: st
   if (names.length !== 4 || new Set(names).size !== 4) problems.push(`the menu lists ${names.join(' | ')}`);
   for (const business of [/^Example Studio/, /^Example Garden/])
     await menu.getByRole('region', { name: 'Companies' }).getByRole('button', { name: business }).waitFor();
-  // Opening it moves in: wait for it to rest before measuring.
-  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished)));
+  // Opening it moves in: wait for it to rest before measuring. The ring of a face in a call goes on as long as the call.
+  await menu.evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((one) => one.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((one) => one.finished),
+    ),
+  );
   const box = await menu.boundingBox();
   if (!box || box.x < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
     problems.push(`the receptionist menu leaves the screen: ${JSON.stringify(box)}`);

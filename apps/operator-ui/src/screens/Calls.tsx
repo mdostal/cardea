@@ -3,28 +3,25 @@
 // are both calls) with the counts of everything stored, not only of what is loaded; the operator's own tests are left
 // out until asked for. It can be narrowed to one phone line, a time and words. "People" shows each caller once
 // (`People.tsx`). Names, numbers and what it was about are the callers' own words, so the list carries the one mark.
-// A conversation still going on comes from the event stream of the receptionist worked with and is pinned on top.
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+// A conversation still going on with any of them stands on top (`LiveRow.tsx`) and becomes its row when it ends.
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useParams } from 'wouter';
-import { createEventStore, useEvents } from '../api/events';
 import { type ConversationSummary, untrustedAt } from '../api/operations';
-import { HandledBy } from '../app/Face';
-import { rowProps } from '../app/rows';
+import { type LiveConversation, useLiveNow } from '../app/live-now';
 import { useScope } from '../app/scope';
-import { useSelection, useServices } from '../app/services';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
-import { channelText, clock } from '../live/text';
+import { UntrustedCard } from '../components/UntrustedText';
 import { CALLS_MARK } from '../records/CallRow';
 import { ConversationRow, type ListedConversation } from '../records/ConversationRow';
 import { type Filters, TYPES, useFilters } from '../records/filters';
 import { LoadMore, Partly, useNotRead } from '../records/ListParts';
+import { LiveRow } from '../records/LiveRow';
 import { PERIODS } from '../records/period';
-import { PAGE, when } from '../records/text';
+import { PAGE } from '../records/text';
 import { type Line, useLines } from '../records/useLines';
 import { usePages } from '../records/usePages';
 import { CallDetail } from './CallDetail';
@@ -44,39 +41,32 @@ export function CallsScreen(props: CallsProps) {
   return id ? <CallDetail id={id} /> : <Calls {...props} />;
 }
 
-function useLive(slug: string | null): SessionView[] {
-  const { openStream } = useServices();
-  const [store] = useState(createEventStore);
-  useEffect(() => {
-    store.clear();
-    if (!slug) return;
-    const handle = openStream({ slug, onEvent: (event) => store.add(event) });
-    return () => handle.close();
-  }, [store, slug, openStream]);
-  const events = useEvents(store);
-  return useMemo(() => liveSessions(reduceEvents(events)), [events]);
-}
+/** When the list is read again after a conversation ended: the service writes it a little later. */
+const READ_AGAIN_MS = [300, 1500, 4000, 10_000];
 
-function LiveRow({ view, now, by }: { view: SessionView; now: Date; by: string | null }) {
-  const start = view.session.startedAt;
-  const { caller, channel } = view.session;
-  return (
-    <li className="call-row live-row" data-live={view.session.id} {...rowProps()}>
-      <Link href={`/live/${encodeURIComponent(view.session.id)}`} aria-label="Live call, open the live panel">
-        <span className="dot" aria-hidden="true" />
-        <time>{start === null ? '' : when(new Date(start).toISOString(), now)}</time>
-        <span className="who">
-          {caller ? (
-            <UntrustedText inline text={caller.text} source={caller.source} truncated={caller.truncated} />
-          ) : null}
-          {channel?.kind === 'message' ? <span className="small muted"> {channelText(channel)}</span> : null}
-          {by ? <HandledBy slug={by} /> : null}
-        </span>
-        <span className="badge info">live</span>
-        <span className="duration">{start === null ? '' : clock(now.getTime() - start)}</span>
-      </Link>
-    </li>
-  );
+/** What goes on now with those listed, newest first, and those just over until `listed` has their finished row. */
+function useGoingOn(whose: string, listed: ReadonlySet<string>, refresh: () => void): LiveConversation[] {
+  const { conversations, rejoined } = useLiveNow();
+  const mine = conversations.filter((one) => whose.split(' ').includes(one.receptionist)).reverse();
+  const read = useRef(refresh);
+  read.current = refresh;
+  const wait = mine.filter((one) => one.endedAt !== undefined && !listed.has(`${one.receptionist} ${one.id}`));
+  const waiting = wait.map((one) => one.id).join(' ');
+  useEffect(() => {
+    if (waiting === '') return;
+    const timers = READ_AGAIN_MS.map((ms) => setTimeout(() => read.current(), ms));
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, [waiting]);
+  // The connection was away: whatever ended meanwhile is in the store.
+  const readAt = useRef(rejoined);
+  useEffect(() => {
+    if (readAt.current === rejoined) return;
+    readAt.current = rejoined;
+    read.current();
+  }, [rejoined]);
+  return mine.filter((one) => one.endedAt === undefined || wait.includes(one));
 }
 
 const DURING: Readonly<Record<string, string>> = {
@@ -232,7 +222,6 @@ function NobodyYet({ lines }: { lines: readonly Line[] }) {
 
 export function Calls({ now = systemNow }: CallsProps) {
   const { client } = useServices();
-  const { slug } = useSelection();
   const scope = useScope();
   const filters = useFilters(now);
   const lines = useLines();
@@ -273,19 +262,16 @@ export function Calls({ now = systemNow }: CallsProps) {
     };
   });
 
-  const working = slug !== null && slugs.includes(slug);
-  const live = useLive(working ? slug : null);
-  // One that just ended belongs in the list; not while older pages are open, which would be put away.
-  const going = useRef(0);
   const { pages, retry } = list;
-  const loaded = pages?.length ?? 0;
-  useEffect(() => {
-    if (live.length < going.current && loaded === 1) retry();
-    going.current = live.length;
-  }, [live.length, loaded, retry]);
-
   const first = pages?.[0];
-  const rows = pages?.flatMap((page) => page.rows) ?? [];
+  // A page read again for something new on top repeats rows of the one below it.
+  const byId = new Map<string, ListedConversation>();
+  for (const item of pages?.flatMap((page) => page.rows) ?? []) {
+    const id = `${item.row.receptionist} ${item.row.id}`;
+    if (!byId.has(id)) byId.set(id, item);
+  }
+  const rows = [...byId.values()];
+  const live = useGoingOn(whose, new Set(byId.keys()), list.refresh);
   const notRead = useNotRead(pages);
   const none = first !== undefined && slugs.every((one) => first.not_read.includes(one));
   const total = first?.counts[kind ?? 'all'] ?? 0;
@@ -342,13 +328,6 @@ export function Calls({ now = systemNow }: CallsProps) {
       <FilterBar filters={filters} lines={lines} search={first?.sensitive_withheld !== true} />
       {filters.people ? null : <Types filters={filters} counts={none ? null : (first?.counts ?? null)} />}
       {filters.people ? null : head(first && !none ? count : null)}
-      {live.length > 0 ? (
-        <ul className="calls" aria-label="Live now">
-          {live.map((view) => (
-            <LiveRow key={view.session.id} view={view} now={time} by={many ? slug : null} />
-          ))}
-        </ul>
-      ) : null}
       {filters.people ? (
         <People
           filters={filters}
@@ -365,9 +344,15 @@ export function Calls({ now = systemNow }: CallsProps) {
           ) : notRead ? (
             <Partly who={notRead} retry={retry} />
           ) : null}
-          {pages === null && !list.failed ? <Loading what="conversations" lines={5} shape="rows" /> : null}
-          {rows.length > 0 ? (
+          {live.length > 0 || rows.length > 0 ? (
             <UntrustedCard mark={CALLS_MARK}>
+              {live.length > 0 ? (
+                <ul className="convos live-now" aria-label="Live now" data-several={many || undefined}>
+                  {live.map((one) => (
+                    <LiveRow key={`${one.receptionist} ${one.id}`} one={one} now={now} by={many} />
+                  ))}
+                </ul>
+              ) : null}
               <ul className="convos" aria-label="Conversations" aria-busy={list.busy} data-several={many || undefined}>
                 {rows.map((item) => (
                   <ConversationRow
@@ -382,6 +367,7 @@ export function Calls({ now = systemNow }: CallsProps) {
               </ul>
             </UntrustedCard>
           ) : null}
+          {pages === null && !list.failed ? <Loading what="conversations" lines={5} shape="rows" /> : null}
           {first && !none && rows.length === 0 && live.length === 0 ? (
             nothing ? (
               <NobodyYet lines={lines} />

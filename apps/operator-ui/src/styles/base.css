@@ -1123,6 +1123,33 @@ textarea.field {
   margin: 0 auto 0 0;
 }
 
+.call-alert-lines {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.call-alert-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+/* The words stay beside the face on a phone; the link goes under them. */
+.call-alert-line p,
+.meeting-alert p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-alert-more a {
+  color: inherit;
+}
+
 .call-alert .open-live {
   color: inherit;
   font-weight: var(--weight-bold);
@@ -1623,8 +1650,12 @@ textarea.field {
   clip-path: inset(50%);
 }
 
-/* the panel itself says that a call is on, so the alert is only announced there */
-.shell:has(.takeover) .call-alert:not(.meeting-alert) {
+/* the panel itself says that a call is on, so the alert is only announced there; one with somebody else is shown */
+.shell:has(.takeover) .call-alert[data-elsewhere] [data-here] {
+  display: none;
+}
+
+.shell:has(.takeover) .call-alert:not(.meeting-alert, [data-elsewhere]) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1633,7 +1664,7 @@ textarea.field {
   white-space: nowrap;
 }
 
-.shell:has(.takeover) .call-alert:not(.meeting-alert) > :not(p) {
+.shell:has(.takeover) .call-alert:not(.meeting-alert, [data-elsewhere]) :is(a, button) {
   display: none;
 }
 
@@ -3137,6 +3168,40 @@ textarea.field {
   margin-left: -8px;
 }
 
+/* in a conversation now: the ring, and always the word beside the name */
+.face[data-live],
+.faces .face[data-live] {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+.faces .face[data-live] + .face {
+  margin-left: 0;
+}
+
+.live-word {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-text);
+  font-size: var(--scale-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.live-word::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.phone-bar .live-word {
+  margin-left: auto;
+}
+
 .handled-by {
   display: inline-flex;
   align-items: center;
@@ -3485,6 +3550,22 @@ textarea.field {
   align-items: center;
   font-size: var(--scale-sm);
   font-weight: var(--weight-semibold);
+}
+
+/* one going on now stands out from the finished ones, by more than its colour: a dot, a word and a running clock */
+.convos.live-now {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+}
+
+.live-now .convo:first-child {
+  border-top: 0;
+}
+
+.convo-end.live-state {
+  color: var(--color-text);
 }
 
 .convo-end svg {
@@ -4089,11 +4170,6 @@ h1 + .btn,
   align-items: baseline;
   width: 100%;
   min-width: 0;
-}
-
-.call-row.live-row > a {
-  display: flex;
-  align-items: center;
 }
 
 .call-row time {
@@ -6485,6 +6561,14 @@ details.card[open] > summary::before {
 @media (prefers-reduced-motion: no-preference) {
   .live-row .dot {
     animation: motion-live 1.6s ease-in-out infinite;
+  }
+
+  .face[data-live] {
+    animation: motion-ring 1.6s ease-in-out infinite;
+  }
+
+  .live-now .convo {
+    animation: motion-lit 600ms ease-out;
   }
 }
 

@@ -50,7 +50,7 @@ describe('UI.89 call-start notification', () => {
     // Clicking it brings the window up on the live panel.
     act(() => notice?.instance.onclick?.());
     expect(focus).toHaveBeenCalled();
-    expect(location.history.at(-1)).toBe('/live');
+    expect(location.history.at(-1)).toBe('/live/s-0142?of=front-desk');
     expect(requestPermission).not.toHaveBeenCalled();
     focus.mockRestore();
   });
@@ -69,13 +69,11 @@ describe('UI.89 call-start notification', () => {
     const started = callStarted('s-0142', '2026-12-12T10:47:00.000Z');
     expect(watch.observe(started)).toEqual({ kind: 'started', sessionId: 's-0142', fresh: true });
     expect(watch.observe(started)).toBeNull();
-    expect(watch.active()).toEqual(['s-0142']);
     expect(watch.observe({ ...started, type: 'session.ended', seq: 54 })).toEqual({
       kind: 'ended',
       sessionId: 's-0142',
       fresh: true,
     });
-    expect(watch.active()).toEqual([]);
     expect(watch.observe(started)).toBeNull();
   });
 

@@ -5,6 +5,7 @@ import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
 import { aroundNav } from './around-nav';
+import { LiveNowProvider } from './live-now';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
 import { ReceptionistsProvider } from './receptionists';
@@ -109,7 +110,9 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
                   <Route>
                     <ReceptionistsProvider>
                       <ScopeProvider>
-                        <Shell />
+                        <LiveNowProvider>
+                          <Shell />
+                        </LiveNowProvider>
                       </ScopeProvider>
                     </ReceptionistsProvider>
                   </Route>

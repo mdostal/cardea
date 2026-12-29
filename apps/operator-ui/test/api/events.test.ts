@@ -56,7 +56,7 @@ describe('UI.26 event stream and store', () => {
     for (const request of server.requests) expect(request.url).not.toContain('tok_stream');
 
     // The stored events are the frames' content, untouched.
-    expect(store.snapshot()[2]).toEqual(bySeq(43));
+    expect(store.snapshot()[2]).toEqual({ ...bySeq(43), receptionist: SAMPLE_SLUG });
     expect(store.lastSeq()).toBe(45);
   });
 
@@ -93,6 +93,65 @@ describe('UI.26 event stream and store', () => {
     await waitFor(() => expect(store.snapshot().map((e) => e.seq)).toEqual([41, 42, 43]));
     stream.close();
     expect(server.requests[1]?.headers['last-event-id']).toBe('42');
+  });
+
+  it('a stream of all receptionists goes on where each one stopped, and starts over with the service (PANT-3886)', async () => {
+    const live = (run: string, receptionists: object) => ({ event: 'live', data: { run, receptionists } });
+    const said = (id: string, receptionist: string) => ({ ...bySeq(42), id, receptionist });
+    const server = createFakeStreamServer([
+      {
+        frames: [
+          said('0000000a:ada:4', 'ada'),
+          said('0000000a:bram:9', 'bram'),
+          live('0000000a', {
+            ada: { seq: 4, sessions: ['s-0142'] },
+            bram: { seq: 9, sessions: [] },
+            cleo: { seq: 0, sessions: [] },
+          }),
+          said('0000000a:ada:6', 'ada'),
+          said('0000000a:ada:5', 'ada'),
+        ],
+        close: true,
+      },
+      { frames: [said('0000000b:ada:1', 'ada'), live('0000000b', { ada: { seq: 1, sessions: [] } })], close: true },
+      { frames: [] },
+    ]);
+    const told: string[] = [];
+    const stream = openEventStream({
+      onEvent: (event) => told.push(`${event.receptionist} ${event.seq}`),
+      onLive: (now) => told.push(`live ${[...now].map(([who, ids]) => `${who}:${[...ids]}`).join(' ')}`),
+      onRestart: () => told.push('restart'),
+      auth: createMemorySession('tok_stream'),
+      fetch: server.fetch,
+      retryMs: 1,
+    });
+    await server.connections(3);
+    stream.close();
+    expect(server.requests.map((one) => one.url)).toEqual(Array(3).fill('/api/v1/events/stream?receptionists=all'));
+    expect(server.requests.map((one) => one.headers['last-event-id'])).toEqual([
+      undefined,
+      '0000000a:ada:6,bram:9,cleo:0',
+      '0000000b:ada:1',
+    ]);
+    expect(told).toEqual([
+      'ada 4',
+      'bram 9',
+      'live ada:s-0142 bram: cleo:',
+      'ada 6',
+      'ada 5',
+      'restart',
+      'ada 1',
+      'live ada:',
+    ]);
+  });
+
+  it('the store puts away what goes on no more and never said how it ended', () => {
+    const store = createEventStore();
+    const of = (seq: number, sessionId: string, type = 'turn.heard') => ({ ...bySeq(42), seq, sessionId, type });
+    for (const one of [of(1, 'gone'), of(2, 'here'), of(3, 'ended'), of(4, 'ended', 'session.ended')]) store.add(one);
+    store.add({ ...of(5, ''), meetingId: 'meet-1' });
+    store.keep(new Set(['here']));
+    expect(store.snapshot().map((e) => e.seq)).toEqual([2, 3, 4, 5]);
   });
 
   it('the store keeps one snapshot until something changes', () => {

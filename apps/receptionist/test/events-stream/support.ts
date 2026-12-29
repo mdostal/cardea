@@ -9,6 +9,7 @@ import {
   createEventStream,
   type EventStreamDeps,
   type EventStreams,
+  type EventsStreamRouteDeps,
   registerEventsStreamRoute,
   type StreamAuthorize,
   type StreamPrincipal,
@@ -152,9 +153,13 @@ export function parseFrames(text: string): ParsedFrame[] {
 }
 
 /** A bare Fastify instance with only the stream route, listening on an ephemeral loopback port. */
-export async function streamServer(f: Fixture, authorize: StreamAuthorize = fixtureAuthorize) {
+export async function streamServer(
+  f: Fixture,
+  authorize: StreamAuthorize = fixtureAuthorize,
+  more: Partial<EventsStreamRouteDeps> = {},
+) {
   const app: FastifyInstance = Fastify({ logger: false });
-  registerEventsStreamRoute(app, { streams: f.streams, authorize });
+  registerEventsStreamRoute(app, { streams: f.streams, authorize, ...more });
   await app.listen({ host: '127.0.0.1', port: 0 });
   cleanups.push(() => app.close());
   const { port } = app.server.address() as AddressInfo;

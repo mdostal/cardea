@@ -6,7 +6,8 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { Button } from '../components/Button';
-import { Face, Faces } from './Face';
+import { Face, Faces, LIVE_WORDS, LiveWord } from './Face';
+import { useLiveNow } from './live-now';
 import type { Receptionist } from './receptionists';
 import { EVERYONE, GROUPS, type GroupId, groupOf, groupWho, twoLines, useScope } from './scope';
 
@@ -25,6 +26,7 @@ function onArrows(event: KeyboardEvent<HTMLUListElement>) {
 
 export function ScopeRow({ onFind }: { onFind(): void }) {
   const { page, company, companies, who, worked, href, choose } = useScope();
+  const { busy } = useLiveNow();
   const [stop, setStop] = useState<string | null>(null);
   const one = page === 'one';
   // A page of one receptionist belongs to the company that one works for.
@@ -33,6 +35,11 @@ export function ScopeRow({ onFind }: { onFind(): void }) {
   if (page === 'whole' || all.length < 2) return null;
   const big = all.length > MOST_FACES;
   const current = one ? (worked?.slug ?? null) : who;
+
+  const liveOf = (some: readonly Receptionist[]) => {
+    const n = some.filter(({ slug }) => busy.has(slug)).length;
+    return n === 0 ? '' : `, ${n} in a conversation now`;
+  };
 
   const pick = (to: string, label: string, children: ReactNode, className = 'who-face') => {
     const shared = {
@@ -74,12 +81,17 @@ export function ScopeRow({ onFind }: { onFind(): void }) {
       <li key={receptionist.slug}>
         {pick(
           receptionist.slug,
-          receptionist.name,
+          `${receptionist.name}${busy.has(receptionist.slug) ? LIVE_WORDS : ''}`,
           <>
-            <Face one={receptionist} />
+            <Face one={receptionist} live={busy.has(receptionist.slug)} />
             <span>
               <b>{first}</b>
-              {job ? <small>{job}</small> : null}
+              {job || busy.has(receptionist.slug) ? (
+                <small>
+                  {job}
+                  <LiveWord of={[receptionist]} />
+                </small>
+              ) : null}
             </span>
           </>,
         )}
@@ -106,12 +118,15 @@ export function ScopeRow({ onFind }: { onFind(): void }) {
             <li>
               {pick(
                 EVERYONE,
-                `Everyone, ${all.length} receptionists`,
+                `Everyone, ${all.length} receptionists${liveOf(all)}`,
                 <>
                   <Faces of={all} />
                   <span>
                     <b>Everyone</b>
-                    <small>{all.length} receptionists</small>
+                    <small>
+                      {all.length} receptionists
+                      <LiveWord of={all} count />
+                    </small>
                   </span>
                 </>,
               )}
@@ -124,10 +139,11 @@ export function ScopeRow({ onFind }: { onFind(): void }) {
                   <li>
                     {pick(
                       groupWho(id),
-                      `${label}, ${members.length} together`,
+                      `${label}, ${members.length} together${liveOf(members)}`,
                       <span>
                         {label}
                         {big ? ` ${members.length}` : ''}
+                        {big ? <LiveWord of={members} count /> : null}
                       </span>,
                       'who-face who-group-name',
                     )}

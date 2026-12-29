@@ -1,5 +1,5 @@
-// The home screen: the call in progress on the selected receptionist, as it happens. The panel opens
-// its own event stream for the receptionist, keeps every event once (`createEventStore`), and draws
+// The call in progress on the selected receptionist, as it happens. The panel listens to
+// the event stream for the receptionist, keeps every event once (`createEventStore`), and draws
 // everything from `reduceEvents`, so a reconnect or a replay is the same as watching live. With no
 // call, it says "Quiet" with the last call's time and outcome from `calls.list`.
 //
@@ -46,7 +46,13 @@ function useLiveStream(store: EventStore, slug: string | null) {
   useEffect(() => {
     store.clear();
     if (!slug) return;
-    const handle = openStream({ slug, onEvent: (event) => store.add(event) });
+    const handle = openStream({
+      slug,
+      onEvent: (event) => store.add(event),
+      // A call that ended while this page was away is in the list, not on the line.
+      onLive: (now) => store.keep(now.get(slug) ?? new Set()),
+      onRestart: () => store.clear(),
+    });
     return () => handle.close();
   }, [store, slug, openStream]);
 }

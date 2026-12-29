@@ -11,7 +11,8 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { addAnotherPath } from '../screens/setup-paths';
 import { START_PATH } from '../setup/Start';
-import { Face, Faces } from './Face';
+import { Face, Faces, LIVE_WORDS, LiveWord } from './Face';
+import { useLiveNow } from './live-now';
 import { PANES, useMediaQuery } from './media';
 import { useLeave } from './motion';
 import { RenameReceptionist } from './RenameReceptionist';
@@ -70,6 +71,7 @@ function Tile({ name }: { name: string }) {
 /** Whose the page is, in the two lines a button shows: the company, and who. */
 function useNow(): { company: string; who: string; picture: ReactNode } {
   const { page, company, companies, who, chosen, worked, several } = useScope();
+  const { busy } = useLiveNow();
   if (page === 'scoped' && several && chosen.length !== 1) {
     const group = GROUPS.find((one) => groupWho(one.id) === who);
     return {
@@ -82,7 +84,11 @@ function useNow(): { company: string; who: string; picture: ReactNode } {
   const of = page === 'whole' ? company : companies.find((co) => co.receptionists.some((r) => r.slug === one?.slug));
   if (page === 'whole' && several)
     return { company: companyName(of ?? null), who: 'All of this Cardea', picture: <Tile name={of?.name ?? ''} /> };
-  return { company: of?.name ?? '', who: one?.name ?? '', picture: one ? <Face one={one} /> : null };
+  return {
+    company: of?.name ?? '',
+    who: one?.name ?? '',
+    picture: one ? <Face one={one} live={busy.has(one.slug)} /> : null,
+  };
 }
 
 /** In the top bar, for an install with one receptionist and while something is set up. */
@@ -110,7 +116,7 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
   const mine = companies.find((co) => co.receptionists.some((r) => r.slug === worked?.slug));
   const of = page === 'one' ? (mine ?? company) : company;
   const name = of ? companyName(of) : 'All companies here';
-  const all = (of ? [of] : companies).reduce((sum, co) => sum + co.receptionists.length, 0);
+  const all = (of ? [of] : companies).flatMap((co) => co.receptionists);
   return (
     <button
       type="button"
@@ -122,7 +128,10 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
       <Tile name={name} />
       <span className="who-now">
         <span className="company-name">{name}</span>
-        <span className="small muted">{count(all)}</span>
+        <span className="small muted">
+          {count(all.length)}
+          <LiveWord of={all} count />
+        </span>
       </span>
       <span className="sr-only">. Change company or receptionist</span>
     </button>
@@ -131,7 +140,7 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
 
 /** Under the header on a phone: whose page this is, in one bar that opens the sheet. */
 export function PhoneBar({ onOpen }: { onOpen(): void }) {
-  const { worked } = useScope();
+  const { worked, companies } = useScope();
   const { company, who, picture } = useNow();
   return (
     <button
@@ -146,6 +155,7 @@ export function PhoneBar({ onOpen }: { onOpen(): void }) {
         <span className="small muted">{company}</span>
         <span className="shell-who">{who}</span>
       </span>
+      <LiveWord of={companies.flatMap((co) => co.receptionists)} count />
       <span className="sr-only">. Change</span>
     </button>
   );
@@ -153,6 +163,7 @@ export function PhoneBar({ onOpen }: { onOpen(): void }) {
 
 function Pick({ one, current, about, onPick }: { one: Receptionist; current: boolean; about: string; onPick(): void }) {
   const [renaming, setRenaming] = useState(false);
+  const live = useLiveNow().busy.has(one.slug);
   const button = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
   useEffect(() => {
@@ -175,11 +186,19 @@ function Pick({ one, current, about, onPick }: { one: Receptionist; current: boo
         aria-current={current ? 'true' : undefined}
         onClick={onPick}
       >
-        <Face one={one} />
-        <span className="sr-only">{one.name}</span>
+        <Face one={one} live={live} />
+        <span className="sr-only">
+          {one.name}
+          {live ? LIVE_WORDS : ''}
+        </span>
         <span className="who-words" aria-hidden="true">
           {name}
-          {about ? <small>{about}</small> : null}
+          {about || live ? (
+            <small>
+              {about}
+              <LiveWord of={[one]} />
+            </small>
+          ) : null}
         </span>
       </button>
       <Button ref={button} variant="quiet" aria-label={`Rename ${one.name}`} onClick={() => setRenaming(true)}>
@@ -308,7 +327,10 @@ export function Chooser({ onClose }: { onClose(): void }) {
                     <Tile name={co.name} />
                     <span className="who-words">
                       {companyName(co)}
-                      <small>{count(co.receptionists.length)}</small>
+                      <small>
+                        {count(co.receptionists.length)}
+                        <LiveWord of={co.receptionists} count />
+                      </small>
                     </span>
                   </button>
                 </li>
