@@ -38,8 +38,6 @@ import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
-import type { Twin } from '../contracts/twin.js';
-import { startTwinSession, TWIN_LOOKUP_WAIT_MS } from '../twin/session.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -50,6 +48,7 @@ import {
   WAIT_LINES,
 } from '../contracts/index.js';
 import type { InboundRoute } from '../contracts/recipient.js';
+import type { Twin } from '../contracts/twin.js';
 import { beginIntake, type IntakeRun } from '../intake/host.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
@@ -70,6 +69,7 @@ import {
 } from '../screening/index.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
+import { startTwinSession, TWIN_LOOKUP_WAIT_MS } from '../twin/session.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';

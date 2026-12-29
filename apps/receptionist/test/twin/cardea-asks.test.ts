@@ -139,9 +139,7 @@ describe('so-21: the twin does not answer', () => {
     const { llm, seen } = scriptedModel(['Let me check.']);
     const live = await hostWith(llm, async () => twin).begin({ channelSessionRef: 'ch-1', contact, mode: 'screen' });
     const started = Date.now();
-    const said = await replies(
-      live.handler(partyTurn('Does the owner know TypeScript?'), AbortSignal.timeout(5_000)),
-    );
+    const said = await replies(live.handler(partyTurn('Does the owner know TypeScript?'), AbortSignal.timeout(5_000)));
     expect(Date.now() - started).toBeLessThan(3_000);
     expect(said).toEqual(['Let me check.']);
     expect(seen[0]?.notices).toContain(TWIN_CHECKING_NOTICE);
@@ -288,7 +286,7 @@ describe('so-21: what the twin said lasts the call only', () => {
 
     const live2 = await host.begin({ channelSessionRef: 'ch-2', contact, mode: 'screen' });
     await replies(live2.handler(partyTurn('Does Avery work in TypeScript?'), AbortSignal.timeout(5_000)));
-    live2.discard();
+    live2.discard?.();
     await new Promise((r) => setTimeout(r, 20));
     expect([sosia.opened, sosia.closed]).toEqual([2, 2]);
   });
@@ -297,7 +295,9 @@ describe('so-21: what the twin said lasts the call only', () => {
 describe('so-21: twin.sosia', () => {
   it('passes the child only its token, Node’s path and where its twin lives', () => {
     const env = sosiaEnv('tok-made-up', '/srv/twin-home');
-    expect(Object.keys(env).sort()).toEqual(['SOSIA_HOME', 'SOSIA_TOKEN', ...(process.env.PATH ? ['PATH'] : [])].sort());
+    expect(Object.keys(env).sort()).toEqual(
+      ['SOSIA_HOME', 'SOSIA_TOKEN', ...(process.env.PATH ? ['PATH'] : [])].sort(),
+    );
     expect(env.SOSIA_TOKEN).toBe('tok-made-up');
     const home = sosiaEnv('tok-made-up', undefined);
     expect(home.SOSIA_HOME).toBeUndefined();
@@ -306,7 +306,10 @@ describe('so-21: twin.sosia', () => {
   it('wants an absolute program, defaults its name, and needs its token', async () => {
     const schema = twinSosia.settingsSchema;
     expect(schema.safeParse({ command: 'sosia' }).success).toBe(false);
-    expect(schema.parse({ command: '/opt/sosia/bin/sosia' })).toEqual({ command: '/opt/sosia/bin/sosia', name: 'Cardea' });
+    expect(schema.parse({ command: '/opt/sosia/bin/sosia' })).toEqual({
+      command: '/opt/sosia/bin/sosia',
+      name: 'Cardea',
+    });
     expect(schema.safeParse({ command: '/opt/sosia/bin/sosia', extra: 1 }).success).toBe(false);
     const scope = { secrets: { get: async () => undefined } } as never;
     await expect(twinSosia.create(scope, { command: '/opt/sosia/bin/sosia' })).rejects.toThrow('Missing Sosia token.');

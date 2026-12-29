@@ -89,7 +89,9 @@ export function startTwinSession(twin: Twin, opts: { timeoutMs?: number } = {}):
       const { passages, described, tone } = state.answer;
       if (passages.length === 0 && described.length === 0) return [systemNotice(TWIN_NOTHING_NOTICE)];
       const data = {
-        ...(passages.length === 0 ? {} : { said: passages.map((p) => ({ text: p.text, ...(p.who ? { who: p.who } : {}) })) }),
+        ...(passages.length === 0
+          ? {}
+          : { said: passages.map((p) => ({ text: p.text, ...(p.who ? { who: p.who } : {}) })) }),
         ...(described.length === 0
           ? {}
           : { about: described.map((d) => ({ from: d.from, ...(d.proof === undefined ? {} : { proof: d.proof }) })) }),

@@ -53,7 +53,6 @@ import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { StoredEnds } from '../contracts/caller-number.js';
 import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
-import { TWIN_CAPABILITY, type Twin } from '../contracts/twin.js';
 import type {
   CallOutcome,
   Chattiness,
@@ -64,6 +63,7 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
+import { TWIN_CAPABILITY, type Twin } from '../contracts/twin.js';
 import { dispatchDrivers } from '../dispatch/drivers.js';
 import { createDispatchEngine } from '../dispatch/service.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';

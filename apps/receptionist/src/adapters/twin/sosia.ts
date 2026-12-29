@@ -12,12 +12,12 @@ import { isAbsolute } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
 import {
+  parseTwinAnswer,
   TWIN_ANSWER_MAX_PIECES,
   TWIN_CAPABILITY,
   TWIN_TIMEOUT_MS,
   type Twin,
   type TwinResult,
-  parseTwinAnswer,
 } from '../../contracts/twin.js';
 import { connectMcpStdio, type McpClientHandle } from '../memory/mcp/client.js';
 
@@ -122,7 +122,7 @@ export const twinSosia: AdapterDescriptor<typeof TWIN_CAPABILITY> = {
     const token = await scope.secrets.get(SOSIA_TOKEN_KEY);
     if (!token) throw new Error('Missing Sosia token.');
     return sosiaTwin(() =>
-      connectMcpStdio({ command, args: ['mcp', '--as', name], env: sosiaEnv(token, sosia_home) }),
+      connectMcpStdio({ command, args: ['mcp', '--as', name], env: sosiaEnv(token.reveal(), sosia_home) }),
     );
   },
 };
