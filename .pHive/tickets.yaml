@@ -544,3 +544,6 @@ tickets:
   PANT-4101:
     kind: decision
     why: "The epic of s40 (outgoing sales calls and texts): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4145:
+    kind: fix
+    why: "The GigRadar wizard help (CRM and contacts) says \"Cardea runs its server\" instead of naming MCP, so the plain-labels walk passes whichever steps it picks; no behaviour change."
