@@ -496,6 +496,10 @@ const DESK_FIELDS = ['Department: ', 'Purpose: '];
 export const ONE_PAGER_LINE =
   'One-page summary: when the caller is pitching, ask them for their name and email address so the operator can ask them for a one-page summary, and take a message with the address in the note as "Email: <address>". Never promise that the operator will reply or buy.';
 
+/** The rules' line when only urgent callers are put through (PANT-3738); outside the hours there is no target at all. */
+export const ONLY_URGENT_LINE =
+  'Only urgent callers are put through: a caller who shows none of the urgent signs leaves a message, even when they fit.';
+
 /** The rules' line for a caller on the operator's always-through list, vouched for by the channel (PANT-3530). */
 export const ALWAYS_THROUGH_LINE =
   'Always through: the operator asked for this caller to always be put through, and the phone line confirmed who they are. Skip the screening questions and put them through to the first target.';
@@ -740,6 +744,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
   if (config.forwardTargets.length > 0) {
     lines.push('Targets (id: label):', ...config.forwardTargets.map((t) => `- ${t.id}: ${t.label}`));
     if (config.houseRules?.caller === 'always') lines.push(ALWAYS_THROUGH_LINE);
+    if (config.houseRules?.onlyUrgent === true) lines.push(ONLY_URGENT_LINE);
   }
   if (config.houseRules?.urgent !== undefined)
     lines.push(...urgentLines(config.houseRules.urgent, config.forwardTargets.length > 0));

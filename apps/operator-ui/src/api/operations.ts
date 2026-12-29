@@ -67,6 +67,21 @@ export interface ReceptionistSummary {
 export type ConversationType = 'call' | 'meeting' | 'typed' | 'test';
 export type ConversationKind = ConversationType | 'missed' | 'message';
 
+/** What came of a conversation, or was made of it since (PANT-3892): `only` narrows a list to one. */
+export type ConversationMark =
+  | 'answered'
+  | 'put_through'
+  | 'reached'
+  | 'hung_up'
+  | 'unread'
+  | 'booked'
+  | 'withheld'
+  | 'scored'
+  | 'rated_good'
+  | 'rated_needs_work'
+  | 'follow_up_open'
+  | 'follow_up_late';
+
 /** One row of `conversations.list`: a call as `calls.list` gives it, and whose it is. */
 export interface ConversationSummary extends CallSummary {
   receptionist: string;
@@ -92,9 +107,52 @@ export interface ConversationFilter {
   line?: string;
   since?: string;
   until?: string;
+  only?: ConversationMark;
+  /** From this hour of the day to before that one, by the clock of `time_zone`. */
+  from_hour?: number;
+  to_hour?: number;
+  time_zone?: string;
   search?: string;
   limit?: number;
   cursor?: string;
+}
+
+/** The counts of `insights.show`; each is a list of `conversations.list` (`src/insights/figures.ts` says which). */
+export type InsightCount =
+  | 'conversations'
+  | 'calls'
+  | 'answered'
+  | 'missed'
+  | 'withheld'
+  | 'put_through'
+  | 'reached'
+  | 'hung_up'
+  | 'messages'
+  | 'unread'
+  | 'meetings'
+  | 'typed'
+  | 'booked'
+  | 'follow_ups'
+  | 'follow_ups_late'
+  | 'scored'
+  | 'rated_good'
+  | 'rated_needs_work'
+  | 'people';
+export type InsightFigures = Record<InsightCount, number> & { talked_seconds: number; score: number | null };
+
+export interface Insights {
+  period: { since: string | null; until: string; time_zone: string; first_at: string | null };
+  before: { since: string; until: string } | null;
+  receptionists: { receptionist: string; figures: InsightFigures; before: InsightFigures | null }[];
+  total: { figures: InsightFigures; before: InsightFigures | null };
+  over_time: {
+    step: 'day' | 'week' | 'month';
+    parts: { since: string; until: string; answered: number; missed: number }[];
+  };
+  by_hour: { from_hour: number; to_hour: number; answered: number; missed: number }[];
+  min_scored: number;
+  not_counted: string[];
+  not_read: string[];
 }
 
 /** One setup interview as `intake.list` returns it (S16). */
@@ -287,6 +345,8 @@ export interface CallSummary {
   recording_state: 'on' | 'off' | 'stopped';
   /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
   recording_mode: 'audio' | 'transcript_only' | null;
+  /** The sound of a phone call can be played now. */
+  has_audio: boolean;
   /** How the conversation came in. Null: not known. */
   path: 'phone' | 'browser_voice' | 'terminal' | 'meeting' | null;
   /** The meeting it was held in, and why the receptionist left it; null for any other call. */
@@ -509,6 +569,12 @@ export interface SettingsView {
     adapter_label?: string;
     main?: boolean;
   }[];
+  /** Whether the sound of phone calls can be recorded, where it is kept, and what callers hear first (PANT-3736). */
+  call_recording?: {
+    possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';
+    kept: 'phone_company' | 'this_computer' | null;
+    announcement: string;
+  };
 }
 
 /** The answer rules of `settings.rules.show`; `answers` is null until they are set. */
@@ -587,12 +653,23 @@ export interface LiveCallRef {
   session_id: string;
 }
 
+/** One phone callers are put through to; its label arrives in `untrusted`, as `targets[<i>].label` (PANT-3738). */
+export interface ForwardPhone {
+  id: string;
+  own: boolean;
+  masked: string | null;
+  number: string | null;
+  reachable: boolean;
+}
+
 /** What the panel reads of a live call from `calls.live.list`; everything else comes from the stream. */
 export interface LiveCallSummary {
   session_id: string;
   controls: string[];
   /** Where "Put through" sends this call: a configured target's id and label, never a number. */
   forward_target: { id: string; label: string } | null;
+  /** Every phone it may be sent to, in the order they are tried (PANT-3738). */
+  forward_targets: { id: string; label: string }[];
 }
 
 /**
@@ -1885,6 +1962,10 @@ export interface Operations {
       sensitive_withheld: boolean;
     };
   };
+  'insights.show': {
+    input: Pick<ConversationFilter, 'slugs' | 'line' | 'since' | 'until' | 'time_zone'>;
+    output: Insights;
+  };
   'conversations.people': {
     input: ConversationFilter;
     output: {
@@ -2370,6 +2451,18 @@ export interface Operations {
     };
   };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
+  'settings.forward.list': {
+    input: { slug: string };
+    output: { receptionist: string; targets: ForwardPhone[]; own_phone: string | null };
+  };
+  'settings.forward.set': {
+    input: {
+      slug: string;
+      targets: readonly { id?: string; label?: string; number?: string; own?: true }[];
+      abroad?: boolean;
+    };
+    output: SettingChange;
+  };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'phone_agent.options': { input: { slug: string }; output: PhoneAgentOptions };
   'phone_agent.show': { input: { slug: string }; output: PhoneAgentShown };

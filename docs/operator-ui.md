@@ -16,7 +16,7 @@ From the repository root (Node 24.15 or newer):
 | `npm test` | Every Vitest project, including `operator-ui` (happy-dom) |
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
-| `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
+| `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls, and calls to receptionists that are not chosen, in a browser against the real service (see below) |
 | `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
 | `npm run ui:e2e:demo -w @cardea/operator-ui` | The browser demo walked through set-up (see [demo.md](demo.md)) |
 | `npm run ui:e2e:site -w @cardea/operator-ui` | The built website under `/cardea/`: first screen, install cards, contrast, links and the demo at 390 and 1440 wide, light and dark (see [launch.md](launch.md#building-the-website)) |
@@ -84,8 +84,8 @@ bottom bar sits in the shell's last row, so the end of every page stays above it
 rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
 (Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
 
-The menu (PANT-3419) has ten entries, in plain words: Home, Talk, Conversations, Meetings (PANT-3659), Calendar,
-Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+The menu (PANT-3419) has eleven entries, in plain words: Home, Talk, Conversations, Meetings (PANT-3659), Calendar,
+Contacts, Insights (PANT-3892), Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
 
 | Entry | Screens (tabs) |
 | --- | --- |
@@ -95,6 +95,7 @@ Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx
 | Meetings | Meetings (coming and past; a past meeting's page at `/meetings/:id/notes`) |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
+| Insights | Insights |
 | Assistants | Assistants, Faces, Compare assistants, Interviews |
 | Settings | Settings |
 
@@ -151,10 +152,10 @@ different people. The groups come from each receptionist's job and the side it w
   there ([receptionist-names.md](receptionist-names.md)).
 - **With one receptionist** none of this is drawn. Its name in the top bar opens the chooser.
 
-Conversations follows the whole choice. Every other page still shows one receptionist, the one worked with last: the
+Conversations and Insights follow the whole choice. Every other page still shows one receptionist, the one worked with last: the
 same faces stand there without Everyone, after "Showing" and the name. The pages about the whole Cardea (Assistants,
 Faces, Phone numbers, Devices, Install) have no row; choosing somebody in the chooser there opens Conversations. In the
-shortcuts `w` goes to the row and `e` to Everyone.
+shortcuts `w` goes to the row, `e` to Everyone and `g i` to Insights.
 
 ### The focus is never lost (PANT-3620)
 
@@ -188,8 +189,8 @@ face is named by who wears it, because a face's own name comes from outside and 
 naming a part of an assistant; a path, a lookup key and a count of letters ("500 characters at most") are left out.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
-item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
-Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with the other
+entries of the menu. A shortcut to "Add another receptionist" lets the operator
 reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
 every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
@@ -304,18 +305,19 @@ and shows the offline screen, with the screen itself in `test/app/offline.test.t
 
 ## Call alerts
 
-`CallAlerts` (in the shell, above every screen) reads the event stream of the receptionist worked with.
+`CallAlerts` (in the shell, above every screen) hears every receptionist this device may reach, chosen or not.
 On `session.started`:
 
-- **In-page alert, always**: an accent banner ("A call has started on Ada, front desk.", with that face, a link to the live
-  panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
-  `session.ended` arrives. No permission is needed. While the live panel shows a call the banner is
-  only read out, because the panel itself says it.
-- **Notification, when allowed**: "Cardea: a call has started", the receptionist's slug as the body,
+- **In-page alert, always**: an accent banner ("A call has started on Ada, front desk.", with that face, and the company when
+  there are several; one line for each receptionist with a call; a link that opens that call with its
+  receptionist chosen, `/live/<session>?of=<slug>`; Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
+  `session.ended` arrives. No permission is needed. While the live panel shows a call, its own line is
+  only read out, because the panel itself says it. The operator's own test talk raises no alert.
+- **Notification, when allowed**: "Cardea: a call has started", the receptionist's name as the body,
   the app icon and the single-colour badge. Nothing from the event's `untrusted` field is read, so
   caller text never reaches a lock screen. One per call: a repeated `session.started` for the same
   session shows none, and a call older than two minutes (a replay on load) lights the banner only.
-  Clicking it focuses the window on the live panel. Where the page cannot construct a notification
+  Clicking it opens that call in the window. Where the page cannot construct a notification
   (Chrome on Android) the service worker shows it, and `public/notify-sw.js` handles the click.
 - **Tone, optional**: a short chime made with Web Audio (no audio file), off until turned on.
 
@@ -353,7 +355,9 @@ Each kind is switched on or off in settings (`push.approval`, `push.handover`, `
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the phone rings or the receptionist took a message instead (see `docs/takeover.md`).
 Whether this app is asked at all is `handover.ring`, under Your rules, "Where a caller is put through"; by
-default the phone rings.
+default the phone rings. Settings, **Put through** (`/settings/put-through`, `src/settings/PutThrough.tsx`) sets who gets
+through, the phones and their order, how long they ring and what happens when nobody answers; each change waits for a
+signed-in person's yes on the same page.
 
 ## Approvals
 
@@ -483,9 +487,15 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
 
 ## Event stream
 
-`openEventStream` reads `/api/v1/events/stream?slug=<slug>` with a fetch-based reader so the bearer
-can go in the header. Each frame's `id` is its `seq`. On `reset`, or when the connection drops, it
-reconnects with `Last-Event-ID` set to the highest `seq` seen. `createEventStore` keeps one entry per
+A tab holds one connection, `/api/v1/events/stream?receptionists=all`, however many receptionists there
+are: `shareStreams` (`src/api/shared-stream.ts`) hands each part of the page the events of the receptionist
+it asked for, or of all. The service decides whose events come. `LiveNowProvider` (`src/app/live-now.tsx`)
+keeps who is in a conversation now, for the alert, the faces and the list. After a break it asks for what
+it missed of each receptionist; the `live` frame then says which conversations still go on.
+
+`openEventStream` reads `/api/v1/events/stream` with a fetch-based reader so the bearer
+can go in the header. Given a `slug` it reads that one receptionist. On `reset`, or when the connection drops, it
+reconnects with `Last-Event-ID` set to the highest `seq` seen of each receptionist. `createEventStore` keeps one entry per
 `seq` in order, however the frames arrived; `useEvents` reads it from React.
 
 Besides `data`, `untrusted`, `at` and `sessionId`, a frame may carry `channel` (`phone` or `message`)
@@ -531,7 +541,7 @@ call fills the window: the transcript scrolls and the controls stay under it.
 | Type a line for Cardea to say, Send | `calls.live.say`: the caller hears the line word for word | no |
 | Take over | `calls.live.take`: Cardea stops answering; the caller hears only your lines | yes |
 | Release | `calls.live.release`: Cardea answers again | no |
-| Put through | `calls.live.forward`: the call goes to the first configured target, named by its label | yes |
+| Put through | `calls.live.forward`: the call goes to the first configured target, named by its label; with two or three phones a menu picks which | yes |
 | End | `calls.live.end`: the closing line, then the call is closed | yes |
 
 - **Keys.** Enter sends the line, Shift and Enter makes a new line, Escape clears it. Taking over puts
@@ -558,7 +568,7 @@ call fills the window: the transcript scrolls and the controls stay under it.
   ([recording.md](recording.md#the-operator-can-stop-it-and-start-it)).
 - **What is off says why**: "not available on this channel" for a control the call does not list in
   `controls`, no forward target set up, or a put-through that already failed. The target's label comes
-  from `forward_target` in `calls.live.list`; a label that could be a number is shown as "the forward
+  from `forward_target` and `forward_targets` in `calls.live.list`; a label that could be a number is shown as "the forward
   target". No control has a field for a number.
 - **Refusals** (`already_taken`, `not_live`, `unsupported_by_runtime` and the others) are fixed
   sentences in `src/live/text.ts`, chosen by the code the server answers with; the server's own text is
@@ -600,6 +610,30 @@ The menu's Colours
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
 rules, so no colour is written twice.
 
+## Insights
+
+`/insights` (`src/screens/Insights.tsx`, PANT-3892) says what each receptionist did, from one read of `insights.show`. It
+has the same row of faces, chooser, phone line and When as Conversations, and starts with the last 7 days.
+
+- **Four large numbers**: calls, missed, people and open follow-ups. Under each stands the difference from the time
+  before in words, and a line says which days that is. More or fewer has no colour, because neither is good by itself.
+- **Who did what**: a bar for each receptionist (answered, missed, meetings, typed), then a table with a line for each
+  and one for all together. The head of a column sorts by it, most first, then least, then the usual order.
+  **How it went** is a second table: calls taken, callers who hung up, unread messages, follow-ups, your ratings, score.
+  On a phone each line is a card.
+- **Every number is a link** to Conversations with the same people, line, time and filter, and the list there says the
+  same number. What it is narrowed to stands beside When ("Put through ×"); a press takes it off.
+  `src/insights/figures.ts` has the filter of each figure, and `test/contract/insights.test.ts` holds it to the service.
+- **One receptionist** gets its own figures as a list, with no bars and no line for others.
+- **Calls over time and missed calls by hour** are pictures with their numbers as a table under them. Every kind has a
+  pattern besides its colour. The pictures are hidden from a screen reader and never a Tab stop, since the tables say
+  the same.
+- **A score** shows from 20 scored conversations on; below that it says how many there are ("11 of 20").
+- **Not on this page** names what is not counted yet or not recorded. None of it is shown as 0. Tests on the Talk page
+  are left out; a test made by ringing the number is a call like any other.
+- A new Cardea reads what will be here. `e2e/insights.e2e.ts` presses every number of a company of five and compares
+  it with the list it opens.
+
 ## Conversations and messages
 
 `/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;
@@ -621,8 +655,11 @@ They show only what the operations return.
   line each for a company, with the number, the names they gave, how many times, who answered and the last time. The
   phone line and the time narrow it. Callers without a number are one line at the end. Pressing one opens their
   conversations.
-- **A receptionist that could not be read** is named above the list; the others are still shown. A call in progress of
-  the receptionist worked with comes from the event stream and is pinned on top.
+- **A receptionist that could not be read** is named above the list; the others are still shown.
+- **Going on now**: a conversation in progress of anyone listed is a row on top, marked "Live", with the caller's
+  last words and the time so far. It opens the live view. When it ends it says "Just ended" until its finished
+  row is in the list. In the row of receptionists and in the chooser, a face in a conversation has a ring and
+  the word "live"; a company says how many.
 - A row's link says whose conversation it is (`/calls/<id>?of=<receptionist>`), so it opens whoever is chosen, and Back
   returns to the same list. An address with the id alone asks `conversations.find` who holds it
   (`src/app/ForHolder.tsx`). A device without `read_sensitive` sees "Hidden for this device" and no summary.

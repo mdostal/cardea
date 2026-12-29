@@ -11,10 +11,16 @@ import {
   type MessageAfterForward,
   NEVER_SILENT_LINES,
   type NumberCheck,
+  type ResolvedTarget,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import { listedNameOf } from '../../../contracts/listed-name.js';
-import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import type {
+  PublicHttpHandler,
+  PublicResponse,
+  PublicSocket,
+  PublicSocketHandler,
+} from '../../../contracts/public-routes.js';
 import type { OperatorCallPort, OperatorLeg } from '../../../operator-call/leg.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
@@ -24,7 +30,7 @@ import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-l
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { FORWARD_TEST_LINE, phoneContact, putThroughNow } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import {
   CONFIRM_SECONDS,
@@ -43,6 +49,7 @@ import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 import { adapterSpeech, speaksOnPhone } from './voice.js';
 
 export const PLIVO = 'channel.phone-plivo';
+const E164 = /^\+[1-9]\d{1,14}$/;
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
 export const settingsSchema = z.strictObject({
   numberE164: z
@@ -108,6 +115,10 @@ export interface Call {
   speech: Speech;
   /** Spoken over the stream when `speech` greets; otherwise the carrier says it before the stream. */
   greeting: string | undefined;
+  /** Said before the greeting of a recorded call (PANT-3736), by whoever says the greeting. */
+  announcement?: string;
+  /** Settles once the recording has ended, before the operator is rung. */
+  recordingLeft?: Promise<void>;
   phase: 'waiting' | 'talking' | 'forward' | 'dialling' | 'ending';
   /** `message_only` after a forward nobody took: the next stream can only take a message (PANT-3090). */
   mode: 'screen' | 'message_only';
@@ -127,6 +138,8 @@ export interface Call {
   dialEvent?: () => void;
   /** The result of the dial came; a second post of it changes nothing. */
   dialOver?: boolean;
+  /** The targets rung so far, by id. */
+  tried?: string[];
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -272,6 +285,8 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     channelSessionRef: id,
     contact,
     mode,
+    // Nobody took the call: what the caller already said is not asked again.
+    ...(mode === 'screen' ? {} : { stated: call.live?.facts?.() ?? {} }),
     numberCheck: call.numberCheck ?? 'unchecked',
     ...(call.ends === undefined ? {} : { ends: call.ends }),
     ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
@@ -285,7 +300,8 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech, roomSound: wiring.roomSound });
   else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   // A voice that greets says the greeting itself, below, and the session times it there.
-  const greets = !raw && call.speech.greets === true && Boolean(call.greeting);
+  const own = !raw && call.speech.greets === true;
+  const greets = own && Boolean(call.greeting ?? call.announcement);
   await wiring.runtime.attach({
     sessionId,
     contact,
@@ -294,7 +310,18 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   });
   const session = wiring.runtime.session(sessionId);
   if (!session) throw new Error('No session');
-  if (greets && call.greeting && socket.isOpen()) session.speak(call.greeting);
+  // The recording starts only once the announcement has been heard to its end; the carrier has said its own by now.
+  const { announcement } = call;
+  if (announcement !== undefined && mode === 'screen') {
+    if (!own || bridge === undefined) wiring.recordingAnnounced?.(id);
+    else
+      void bridge
+        .sayWhole(() => session.speak(announcement))
+        .then((heard) => {
+          if (heard) wiring.recordingAnnounced?.(id);
+        });
+  }
+  if (own && call.greeting && socket.isOpen()) session.speak(call.greeting);
   const end = await session.done;
   const action = live.outcome()?.action;
   if (mode === 'message_only') {
@@ -306,6 +333,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
     call.target = target;
     call.phase = 'forward';
+    call.recordingLeft = wiring.recordingLeaves?.(id);
     call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
     return;
   }
@@ -329,6 +357,24 @@ function dialEventsSettled(call: Call): Promise<void> {
   });
 }
 
+/** How long a put-through waits for the carrier to confirm that the recording ended; the stop goes on being tried. */
+const RECORDING_LEFT_MS = 3000;
+
+/** The recording of a call has ended, or the wait for it is over. */
+function recordingLeft(call: Call): Promise<void> {
+  const { recordingLeft: left } = call;
+  if (left === undefined) return Promise.resolve();
+  const { timers } = call.owner.wiring;
+  return new Promise((resolve) => {
+    const over = () => {
+      timers.clearInterval(timer);
+      resolve();
+    };
+    const timer = timers.setInterval(over, RECORDING_LEFT_MS);
+    left.then(over, over);
+  });
+}
+
 /** Plivo hands the ticket back in its own wrapping on real calls, not as sent, so the whole ticket is looked for. */
 const carriesTicket = (headers: unknown, ticket: string | undefined) =>
   ticket !== undefined &&
@@ -343,7 +389,8 @@ function streamXml(
   verbs: Verbs | undefined,
 ) {
   const stream = escapeXml(base.replace(/^https:/, 'wss:') + publicRoutePath('ws', routeId, 'media'));
-  const { greeting, speech, ticket } = call;
+  const { speech, ticket } = call;
+  const greeting = [call.announcement, call.greeting].filter(Boolean).join(' ');
   if (call.owner.dialect && verbs)
     return xml(
       `${greeting && !speech.greets ? verbs.say(escapeXml(greeting)) : ''}${call.owner.dialect.stream(stream, ticket)}${verbs.afterStream(hook('action'))}`,
@@ -482,27 +529,29 @@ export function plivoChannel(
       current.dialEvent?.();
       return xml('');
     }
-    if (route === 'action') {
-      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
-      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
-      if (current?.phase !== 'forward' || !current.target) return hangup;
-      current.phase = 'dialling';
-      const target = await current.desk.wiring.forwardTargets.resolve(current.target);
-      if (!target || !/^\+[1-9]\d{1,14}$/.test(target.e164) || calls.get(id) !== current) {
-        await current.finish({ by: 'engine' });
-        return hangup;
-      }
-      clearTimeout(current.timer);
-      current.dialled = target.e164;
-      current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
-      current.desk.wiring.reports?.forwardAttempted(
-        current.live?.sessionId ?? '',
+    /** Rings the operator at `target`; the caller hears it ring meanwhile. */
+    const ring = async (call: Call, target: ResolvedTarget): Promise<PublicResponse> => {
+      const { ringSeconds } = await putThroughNow(call.desk.wiring);
+      // The sound of the conversation ends before the operator's phone rings (PANT-3736).
+      await recordingLeft(call);
+      if (calls.get(call.id) !== call) return hangup;
+      clearTimeout(call.timer);
+      call.dialled = target.e164;
+      call.tried = [...(call.tried ?? []), target.id];
+      call.timer = setTimeout(() => void call.finish({ by: 'caller_hung_up' }), 14400000);
+      call.desk.wiring.reports?.forwardAttempted(
+        call.live?.sessionId ?? '',
         target.id,
-        current.operator ? 'operator' : 'model',
+        call.operator ? 'operator' : 'model',
       );
       if (verbs)
         return xml(
-          verbs.dial({ number: target.e164, confirm: hook('confirm'), result: hook('result'), timeoutSeconds: 25 }),
+          verbs.dial({
+            number: target.e164,
+            confirm: hook('confirm'),
+            result: hook('result'),
+            timeoutSeconds: ringSeconds,
+          }),
         );
       if (dialect)
         return {
@@ -511,12 +560,24 @@ export function plivoChannel(
             number: target.e164,
             whisperUrl: hook('confirm'),
             resultUrl: hook('result'),
-            timeoutSeconds: 25,
+            timeoutSeconds: ringSeconds,
           }),
         };
       return xml(
-        `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" confirmTimeout="${CONFIRM_SECONDS}" callbackUrl="${hook('dial')}" callbackMethod="POST" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
+        `<Dial timeout="${ringSeconds}" confirmKey="1" confirmSound="${hook('confirm')}" confirmTimeout="${CONFIRM_SECONDS}" callbackUrl="${hook('dial')}" callbackMethod="POST" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
       );
+    };
+    if (route === 'action') {
+      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
+      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
+      if (current?.phase !== 'forward' || !current.target) return hangup;
+      current.phase = 'dialling';
+      const target = await current.desk.wiring.forwardTargets.resolve(current.target);
+      if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
+        await current.finish({ by: 'engine' });
+        return hangup;
+      }
+      return ring(current, target);
     }
     if (route === 'result') {
       if (current?.phase !== 'dialling' || !current.target || current.dialOver) return hangup;
@@ -555,6 +616,20 @@ export function plivoChannel(
         await current.finish({ by: 'forward_result', result });
         return hangup;
       }
+      // Nobody took it, and the operator wants the next phone tried before a message is taken (PANT-3738). A phone the
+      // operator named on the live page is the only one rung.
+      if (!current.operator && (await putThroughNow(current.desk.wiring)).next) {
+        const next = await current.desk.wiring.forwardTargets.after?.(current.tried ?? []).catch(() => undefined);
+        if (calls.get(id) !== current) return hangup;
+        if (next !== undefined && E164.test(next.e164)) {
+          current.target = next.id;
+          current.dialOver = false;
+          current.dialEvents = [];
+          delete current.accepted;
+          delete current.operatorLeg;
+          return ring(current, next);
+        }
+      }
       // Nobody took it: the caller is told and asked for a message, on a new stream that can only take
       // one (S11.16, PANT-3090). Its outcome is `message_taken` why `forward_failed`.
       clearTimeout(current.timer);
@@ -570,6 +645,8 @@ export function plivoChannel(
         return sayAndEnd(NEVER_SILENT_LINES.failure);
       }
       current.mode = 'message_only';
+      // Said once, as the call was answered; what follows a put-through is not recorded.
+      delete current.announcement;
       current.greeting = line;
       current.ticket = randomBytes(24).toString('hex');
       current.phase = 'waiting';
@@ -622,6 +699,7 @@ export function plivoChannel(
       desk = other;
     }
     let greeting: string | undefined;
+    let announcement: string | undefined;
     let contact: ContactRef;
     // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A dialect
     // carrier's form has no such field Cardea reads yet: its numbers could not be checked.
@@ -629,7 +707,9 @@ export function plivoChannel(
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
-      if (await desk.wiring.recordingAnnouncement?.()) return missed(desk);
+      announcement = await desk.wiring.recordingAnnouncement?.();
+      // Only the real Plivo records; a call that would be announced and could not be is not taken.
+      if (announcement && (dialect || !desk.wiring.recordingAnnounced)) return missed(desk);
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
       contact = await callerOf(desk, from, id, numberCheck);
@@ -649,6 +729,7 @@ export function plivoChannel(
       desk,
       speech: voice,
       greeting,
+      ...(announcement === undefined ? {} : { announcement }),
     });
     return streamXml(call, base, req.routeId, hook, verbs);
   };
@@ -656,7 +737,16 @@ export function plivoChannel(
   function hold(
     made: Pick<
       Call,
-      'id' | 'from' | 'contact' | 'numberCheck' | 'listedName' | 'ends' | 'desk' | 'speech' | 'greeting'
+      | 'id'
+      | 'from'
+      | 'contact'
+      | 'numberCheck'
+      | 'listedName'
+      | 'ends'
+      | 'desk'
+      | 'speech'
+      | 'greeting'
+      | 'announcement'
     >,
     over: () => void = () => {},
   ): Call {

@@ -38,7 +38,9 @@ import { BookingSetting } from '../meetings/BookingMode';
 import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
+import { PutThrough } from '../settings/PutThrough';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { Recording } from '../settings/Recording';
 import { ImproveForOthers } from '../share/ImproveForOthers';
 import { ThinkingPart } from '../thinking/ThinkingPart';
 import { WhoTakesABooking } from '../value/BookingPolicy';
@@ -67,6 +69,10 @@ export const WHERE_PATH = `${SETTINGS_PATH}/where`;
 export const VOICES_PATH = `${SETTINGS_PATH}/voices`;
 /** How it books and who takes a booking. */
 export const BOOKINGS_PATH = `${SETTINGS_PATH}/bookings`;
+/** Who gets through, which phones ring and what happens when nobody answers (PANT-3738). */
+export const PUT_THROUGH_PATH = `${SETTINGS_PATH}/put-through`;
+/** Whether calls are recorded, what callers hear and how long the sound is kept (PANT-3736). */
+export const RECORDING_PATH = `${SETTINGS_PATH}/recording`;
 export const THINKING_PATH = `${SETTINGS_PATH}/thinking`;
 /** What it is connected to: the phone, the calendar, the model and the rest. */
 export const CONNECTIONS_PATH = `${SETTINGS_PATH}/connections`;
@@ -204,6 +210,8 @@ const areaName = (group: string) => `${group.charAt(0).toUpperCase()}${group.sli
 /** The areas with a page of their own under Settings; the first page keeps the name and the switch. */
 const AREAS = {
   bookings: 'Bookings',
+  'put-through': 'Put through',
+  recording: 'Call recording',
   thinking: 'How it thinks',
   connections: 'Connections',
   share: 'Improve for others',
@@ -268,6 +276,27 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
         <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
         <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       </>
+    );
+  }
+  if (area === 'put-through') {
+    return (
+      <PutThrough
+        key={settings.settings.map(({ value }) => String(value)).join()}
+        slug={slug}
+        view={settings}
+        set={setOne}
+        changed={reload}
+      />
+    );
+  }
+  if (area === 'recording') {
+    return (
+      <Recording
+        key={settings.settings.map(({ value }) => String(value)).join()}
+        view={settings}
+        set={setOne}
+        changed={reload}
+      />
     );
   }
   if (area === 'thinking') return <ThinkingPart key={`thinking-${slug}`} slug={slug} />;
@@ -447,6 +476,12 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
             </AreaLink>
             <AreaLink href={BOOKINGS_PATH} title="Bookings">
               Ask you first or book at once, and who takes the meeting.
+            </AreaLink>
+            <AreaLink href={PUT_THROUGH_PATH} title="Put through">
+              Who may reach you, which phones ring, and what the caller hears when nobody answers.
+            </AreaLink>
+            <AreaLink href={RECORDING_PATH} title="Call recording">
+              Whether calls are recorded, what callers hear and how long the sound is kept.
             </AreaLink>
             <AreaLink href={THINKING_PATH} title="How it thinks">
               A quick model, with or without a deeper one behind it.

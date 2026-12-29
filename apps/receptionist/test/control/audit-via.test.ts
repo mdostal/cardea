@@ -171,6 +171,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea settings show studio',
     },
   },
+  'settings.forward.set': {
+    input: { slug: 'studio', targets: [{ label: 'Alex', number: '+14155550123' }] },
+    output: {
+      receptionist: 'studio',
+      setting: 'handover.targets',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings forward list studio',
+    },
+  },
   'settings.rules.set': {
     input: { slug: 'studio', block: 'answers', never_say_add: 'home address' },
     output: {

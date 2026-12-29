@@ -1,6 +1,7 @@
 // `GET /api/v1/events/stream?slug=<slug>[&session=<id>]` (ui-sse-stream): the streaming form of
-// `calls.events`, on the operator listener only. This is the only file of the stream that touches
-// the HTTP response. It is written on the raw Node response (about forty lines) rather than with
+// `calls.events`. With `?receptionists=all` in place of `slug` one stream carries every receptionist the caller may
+// reach (PANT-3886): the caller never names them, its token does, and they are looked up again with it. It is served
+// on the operator listener only. This is the only file of the stream that touches the HTTP response. It is written on the raw Node response (about forty lines) rather than with
 // `@fastify/sse`: that package is pre-1.0 (0.6.x) and owns its own encoding and buffering, while
 // this route needs the pure encoder in `frames.ts` and the byte-level backpressure check in
 // `stream.ts`. Trust rules:
@@ -15,8 +16,8 @@ import { EVENT_ID_PATTERN } from '../../events/types.js';
 import { type BearerResolvers, bearerToken, resolveCaller } from '../../http/auth.js';
 import { OPERATION_SCOPES, type OperationScope } from '../../operations/scopes.js';
 import { parseSlug } from '../../store/slug.js';
-import { parseLastEventId } from './frames.js';
-import type { EventStreams, StreamSink } from './stream.js';
+import { parseCursor, parseLastEventId } from './frames.js';
+import type { EventStreams, OpenStream, OpenStreamRequest, StreamSink } from './stream.js';
 
 /** The route path, declared as the streaming form of `calls.events`. */
 export const EVENTS_STREAM_ROUTE = '/api/v1/events/stream';
@@ -36,6 +37,8 @@ export type StreamAuthorize = (request: FastifyRequest) => Promise<StreamPrincip
 export interface EventsStreamRouteDeps {
   streams: EventStreams;
   authorize: StreamAuthorize;
+  /** Every receptionist of the install, for `receptionists=all`; without it that form is refused. */
+  receptionists?: () => Promise<{ slug: string }[]>;
   /** `STREAM_RECHECK_MS` unless a test shortens it. */
   recheckMs?: number;
 }
@@ -71,9 +74,10 @@ export const STREAM_RECHECK_MS = 5_000;
 
 // Install reach grants the private feed only. The slug check still uses the actual pairing.
 const restricted = (principal: StreamPrincipal) => principal.receptionists !== 'all' && !principal.browserOperator;
+const reaches = (principal: StreamPrincipal, slug: string): boolean =>
+  principal.receptionists === 'all' || principal.receptionists.includes(slug);
 const mayStream = (principal: StreamPrincipal, slug: string): boolean =>
-  principal.scopes.includes('read_sensitive') &&
-  (principal.receptionists === 'all' || principal.receptionists.includes(slug));
+  principal.scopes.includes('read_sensitive') && reaches(principal, slug);
 
 const STREAM_HEADERS = {
   'content-type': 'text/event-stream; charset=utf-8',
@@ -99,6 +103,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
       return fail(reply, 403, 'forbidden', 'The event stream needs the read_sensitive scope.');
     }
     const query = (request.query ?? {}) as Record<string, unknown>;
+    if (query.receptionists !== undefined) return several(request, reply, principal, query);
     const slug = parseSlug(single(query.slug) ?? '');
     const session = single(query.session);
     const afterSeq = parseLastEventId(request.headers['last-event-id']);
@@ -106,10 +111,68 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
       return fail(reply, 400, 'invalid_input', 'Pass slug=<receptionist> and optionally session=<session id>.');
     }
     if (afterSeq === null) return fail(reply, 400, 'invalid_input', 'Last-Event-ID must be a sequence number.');
-    if (principal.receptionists !== 'all' && !principal.receptionists.includes(slug.slug)) {
+    if (!reaches(principal, slug.slug)) {
       return fail(reply, 403, 'forbidden', 'This token is not allowed to read that receptionist.');
     }
 
+    return run(
+      request,
+      reply,
+      {
+        tokenId: principal.tokenId,
+        restricted: restricted(principal),
+        scopeId: slug.slug,
+        ...(session === undefined ? {} : { sessionId: session }),
+        ...(afterSeq === undefined ? {} : { afterSeq }),
+      },
+      (_stream, current) => mayStream(current, slug.slug) && (restricted(principal) || !restricted(current)),
+    );
+  });
+
+  /** One stream for everyone the caller may reach (PANT-3886). */
+  async function several(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    principal: StreamPrincipal,
+    query: Record<string, unknown>,
+  ) {
+    const { receptionists } = deps;
+    if (
+      receptionists === undefined ||
+      query.receptionists !== 'all' ||
+      query.slug !== undefined ||
+      query.session !== undefined
+    ) {
+      return fail(reply, 400, 'invalid_input', 'Pass receptionists=all alone, or slug=<receptionist>.');
+    }
+    const cursor = parseCursor(request.headers['last-event-id']);
+    if (cursor === null) {
+      return fail(reply, 400, 'invalid_input', 'Last-Event-ID must be <run>:<receptionist>:<seq>,…');
+    }
+    const reach = async (now: StreamPrincipal) =>
+      (await receptionists()).map((one) => one.slug).filter((slug) => reaches(now, slug));
+    const scopeIds = await reach(principal);
+    const sensitive = restricted(principal);
+    return run(
+      request,
+      reply,
+      { tokenId: principal.tokenId, restricted: sensitive, scopeIds, ...(cursor === undefined ? {} : { cursor }) },
+      async (stream, current) => {
+        // What it may hear changed: the client comes back where it stopped, with the new rights.
+        if (!current.scopes.includes('read_sensitive') || restricted(current) !== sensitive) return false;
+        stream.follow(await reach(current));
+        return true;
+      },
+    );
+  }
+
+  /** Opens the stream on the raw response and looks its caller up again while it is open. */
+  function run(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    asked: OpenStreamRequest,
+    still: (stream: OpenStream, current: StreamPrincipal) => boolean | Promise<boolean>,
+  ) {
     const raw = reply.raw;
     const sink: StreamSink = {
       write: (chunk) => {
@@ -122,16 +185,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
         if (raw.writableLength > 0) setTimeout(() => raw.destroy(), 1_000).unref();
       },
     };
-    const opened = deps.streams.open(
-      {
-        tokenId: principal.tokenId,
-        restricted: restricted(principal),
-        scopeId: slug.slug,
-        ...(session === undefined ? {} : { sessionId: session }),
-        ...(afterSeq === undefined ? {} : { afterSeq }),
-      },
-      sink,
-    );
+    const opened = deps.streams.open(asked, sink);
     if (!opened.ok) return fail(reply, opened.status, 'rate_limited', opened.message);
 
     reply.hijack();
@@ -140,13 +194,15 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     // A stream outlives the request that opened it, so the token is checked again while it is open.
     const recheck = setInterval(async () => {
       const current = await deps.authorize(request).catch(() => undefined);
-      if (current === undefined || !mayStream(current, slug.slug) || (!restricted(principal) && restricted(current)))
-        opened.stream.close();
+      // A reach that cannot be read is no reach: the client comes back and is checked from the start.
+      const kept = current !== undefined && (await Promise.resolve(still(opened.stream, current)).catch(() => false));
+      if (!kept) opened.stream.close();
     }, deps.recheckMs ?? STREAM_RECHECK_MS);
     recheck.unref();
     raw.on('close', () => {
       clearInterval(recheck);
       opened.stream.close();
     });
-  });
+    return reply;
+  }
 }

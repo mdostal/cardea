@@ -480,7 +480,11 @@ describe('S23.46 to S23.49 the walk on a seeded test home', () => {
         expect(fileRuns.has(run), run).toBe(false);
       }
     }
-    const fileDigits = file.replace(/\D/g, ' ');
+    // All but the share's own id: 16 random hex characters, which hold any given 4 digits now and then.
+    const shareId = parsed.file.share_id;
+    expect(shareId).toMatch(/^[0-9a-f]{16}$/);
+    expect(file.split(shareId)).toHaveLength(2);
+    const fileDigits = file.replace(shareId, ' ').replace(/\D/g, ' ');
     for (const number of [SEEDED.forward, ...SEEDED.callers.map((c) => c.number)]) {
       const digits = number.replace(/\D/g, '');
       for (let i = 0; i + 4 <= digits.length; i += 1) expect(fileDigits).not.toContain(digits.slice(i, i + 4));

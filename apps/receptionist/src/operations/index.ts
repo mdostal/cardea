@@ -73,8 +73,10 @@ import {
   existingNumbersRetireOperation,
   existingNumbersVerifyOperation,
 } from './ops/existing-numbers.js';
+import { FORWARD_OPERATIONS } from './ops/forward.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
+import { insightsShowOperation } from './ops/insights.js';
 import {
   intakeApplyOperation,
   intakeDraftOperation,
@@ -283,6 +285,7 @@ export const ALL_OPERATIONS = [
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
   ...CONVERSATIONS_OPERATIONS,
+  insightsShowOperation,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
   ...CONTACTS_OUTBOX_OPERATIONS,
@@ -292,6 +295,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_CALL_OPERATIONS,
   contactsImportOperation,
   ...RULES_OPERATIONS,
+  ...FORWARD_OPERATIONS,
   ...MEMORY_ACCOUNT_OPERATIONS,
   ...MEMORY_CARDS_OPERATIONS,
   ...MEMORY_MOVE_OPERATIONS,

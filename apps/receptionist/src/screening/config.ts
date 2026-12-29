@@ -39,7 +39,10 @@ export const SCREENING_CAPS = Object.freeze({
 export interface ForwardTarget {
   id: string;
   label: string;
-  e164: string;
+  /** Absent only for the operator's own phone, whose number is read at the moment of the call. */
+  e164?: string;
+  /** The operator's own confirmed phone (D141, PANT-3738), kept as a reference and never as a number. */
+  own?: true;
 }
 
 /** The validated screening setup: the contract's `ScreeningConfig` plus each target's number for core. */
@@ -83,10 +86,13 @@ export const DEFAULT_QUESTIONS = Object.freeze([
   Object.freeze({ id: 'reason', ask: 'What is the call about?', required: true }),
 ]);
 
-const TargetSchema = z.strictObject({
+const targetName = {
   // The same shape the model's forward action takes (ActionSchema), so a configured id is always proposable.
   id: z.string().regex(/^[a-z0-9-]{1,32}$/, 'lowercase letters, digits and - only, 1 to 32'),
   label: operatorText(SCREENING_CAPS.label).refine(NO_NUMBER, 'must not contain a number'),
+};
+const NumberTargetSchema = z.strictObject({
+  ...targetName,
   e164: z.string().transform((value, ctx) => {
     const parsed = parsePhoneNumberFromString(value.trim());
     if (!parsed?.isValid()) {
@@ -95,6 +101,15 @@ const TargetSchema = z.strictObject({
     }
     return parsed.number as string;
   }),
+});
+const OwnTargetSchema = z.strictObject({ ...targetName, own: z.literal(true) });
+/** A number, or the operator's own phone; which one is told by `own`, so a refusal names the field at fault. */
+const TargetSchema = z.unknown().transform((value, ctx): ForwardTarget => {
+  const own = typeof value === 'object' && value !== null && 'own' in value;
+  const result = (own ? OwnTargetSchema : NumberTargetSchema).safeParse(value);
+  if (result.success) return result.data;
+  for (const issue of result.error.issues) ctx.addIssue({ ...issue } as Parameters<typeof ctx.addIssue>[0]);
+  return z.NEVER;
 });
 
 export const DEFAULT_CLOSING_LINES = Object.freeze({
@@ -269,5 +284,5 @@ function deepFreeze<T>(value: T): T {
 
 /** The number table, target id to E.164. Core only: it never reaches the rules text, the model or a reply. */
 export function numbersOf(config: ScreeningSetup): ReadonlyMap<string, string> {
-  return new Map(config.forwardTargets.map((target) => [target.id, target.e164]));
+  return new Map(config.forwardTargets.flatMap(({ id, e164 }) => (e164 === undefined ? [] : [[id, e164] as const])));
 }

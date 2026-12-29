@@ -122,6 +122,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'conversations.list': 'run',
   'conversations.people': 'run',
   'conversations.find': 'run',
+  // What each of them did, in counts (PANT-3892); the same reach.
+  'insights.show': 'run',
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',
@@ -307,6 +309,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // suggests; each yes is a settings change with its own confirmation or approval.
   'settings.rules.show': 'run',
   'settings.rules.set': 'run',
+  // Where callers are put through (PANT-3738, D152): changing it only asks, and a signed-in person approves it.
+  'settings.forward.list': 'run',
+  'settings.forward.set': 'request',
   'rules.try': 'run',
   'rules.learn': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.

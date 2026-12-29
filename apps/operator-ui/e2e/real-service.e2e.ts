@@ -213,7 +213,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   const again = await call.connect();
   await until(async () => (await p.live()).length === 2);
   await controls(page)
-    .getByText(/Put through: a put-through already failed on this call/)
+    .getByText(/Put through: nobody took this call before/)
     .waitFor();
   expect(await press(page, 'Put through').isDisabled()).toBe(true);
   expect(await press(page, 'Take over').isEnabled()).toBe(true);

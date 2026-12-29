@@ -69,6 +69,20 @@ describe('UI.52 put through and end', () => {
     expect(document.body.textContent).not.toContain('555');
   });
 
+  it('with more than one phone the person picks which one rings', async () => {
+    const server = takeoverServer();
+    server.forwardTargets = [
+      { id: 'front', label: 'Front desk' },
+      { id: 'back', label: 'Back office' },
+    ];
+    renderLiveCall({ server });
+    await userEvent.selectOptions(await screen.findByLabelText('Put through to'), 'Back office');
+    await press('Put through');
+    const sheet = await screen.findByRole('alertdialog', { name: 'Put this call through to Back office?' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Put through' }));
+    await waitFor(() => expect(server.ran.at(-1)?.input).toMatchObject({ target_id: 'back' }));
+  });
+
   it('with no target, or after a failed put-through, the control says so', async () => {
     const server = takeoverServer();
     server.forwardTarget = null;
@@ -80,9 +94,7 @@ describe('UI.52 put through and end', () => {
     unmount();
 
     renderLiveCall({ events: [started(['say', 'take', 'release', 'end', 'stop_recording'], 'message_only')] });
-    expect(
-      screen.getByText('Put through: a put-through already failed on this call, so it can only take a message.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Put through: nobody took this call before, so it is not put through again.')).toBeTruthy();
   });
 
   it('once the call is leaving, the controls give way to what is happening', () => {

@@ -100,3 +100,43 @@ export function dayBounds(day: string, zone: string): { start: number; end: numb
 export function localTime(at: number, zone: string): string {
   return new Date(wallOf(at, zone)).toISOString().slice(11, 16);
 }
+
+/** One stretch of a zone's clock: up to `until` (epoch ms; null for the last) it is `minutes` ahead of UTC. */
+export interface ZoneStretch {
+  until: number | null;
+  minutes: number;
+}
+
+/** How far the clock of `zone` is ahead of UTC from `from` to `to`, a new stretch at each change of the clock. */
+export function zoneStretches(from: number, to: number, zone: string): ZoneStretch[] {
+  const minutesAt = (at: number) => {
+    const whole = Math.floor(at / 1000) * 1000;
+    return Math.round((wallOf(whole, zone) - whole) / 60_000);
+  };
+  const stretches: ZoneStretch[] = [];
+  let at = from;
+  let minutes = minutesAt(at);
+  while (at < to) {
+    // No zone changes its clock and back within two weeks.
+    const next = Math.min(to, at + 14 * 24 * HOUR);
+    if (minutesAt(next) !== minutes) {
+      let lo = at;
+      let hi = next;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (minutesAt(mid) === minutes) lo = mid;
+        else hi = mid;
+      }
+      stretches.push({ until: hi, minutes });
+      minutes = minutesAt(hi);
+    }
+    at = next;
+  }
+  return [...stretches, { until: null, minutes }];
+}
+
+/** The hour (0 to 23) the clock shows at `at`, by the stretches of its zone. */
+export function hourAt(at: number, stretches: readonly ZoneStretch[]): number {
+  const minutes = stretches.find(({ until }) => until === null || at < until)?.minutes ?? 0;
+  return new Date(at + minutes * 60_000).getUTCHours();
+}

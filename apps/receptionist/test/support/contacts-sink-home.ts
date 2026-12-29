@@ -2,8 +2,9 @@
 // (PANT-2880, PANT-2881): the CLI, the operator API and MCP, with the resolver watched for any
 // capability but the sink. Used by the contacts_sink and contacts outbox tests.
 import type { AdapterDescriptor } from '@cardea/conversation';
-import { afterEach, expect } from 'vitest';
+import { expect } from 'vitest';
 import { z } from 'zod';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import { CONTACTS_SINK_CAPABILITY, type ContactsSink } from '../../src/contracts/contacts-sink.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
@@ -19,7 +20,7 @@ import { createMemorySink } from './contacts-sink-memory.js';
 
 export const MEMORY_ID = 'contacts_sink.test-memory';
 const closers: (() => Promise<void>)[] = [];
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const close of closers.splice(0).reverse()) await close();
 });
 

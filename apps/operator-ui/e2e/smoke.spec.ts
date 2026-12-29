@@ -124,8 +124,15 @@ async function nameTheReceptionists(page: Page, problems: string[], measured: st
   if (names.length !== 4 || new Set(names).size !== 4) problems.push(`the menu lists ${names.join(' | ')}`);
   for (const business of [/^Example Studio/, /^Example Garden/])
     await menu.getByRole('region', { name: 'Companies' }).getByRole('button', { name: business }).waitFor();
-  // Opening it moves in: wait for it to rest before measuring.
-  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished)));
+  // Opening it moves in: wait for it to rest before measuring. The ring of a face in a call goes on as long as the call.
+  await menu.evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((one) => one.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((one) => one.finished),
+    ),
+  );
   const box = await menu.boundingBox();
   if (!box || box.x < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
     problems.push(`the receptionist menu leaves the screen: ${JSON.stringify(box)}`);
@@ -276,12 +283,12 @@ async function main() {
 
     await decideAboutAMeeting(page, problems);
 
-    // From 900 px: two panes, the ten entries in the side navigation and no More.
+    // From 900 px: two panes, the eleven entries in the side navigation and no More.
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 10)
-      problems.push('the side navigation does not hold the ten entries');
+    if ((await side.getByRole('link').count()) !== 11)
+      problems.push('the side navigation does not hold the eleven entries');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

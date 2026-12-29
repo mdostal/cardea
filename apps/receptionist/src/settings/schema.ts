@@ -47,6 +47,13 @@ import {
   type RoomSoundSettings,
 } from '../room-sound/kinds.js';
 import {
+  RING_SECONDS,
+  THROUGH_CHOICES,
+  type ThroughChoice,
+  UNANSWERED_CHOICES,
+  type UnansweredChoice,
+} from '../screening/through-choice.js';
+import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -176,6 +183,9 @@ const days = (name: string) =>
     .max(RETENTION_DAYS_MAX)
     .nullable()
     .default(null);
+
+/** How long a receptionist set up from now on keeps the sound of phone calls (PANT-3736). */
+export const NEW_RECORDINGS_DAYS = 30;
 
 /** How long what is stored about callers is kept, in days; null keeps it. */
 const retention = z.strictObject({
@@ -333,7 +343,20 @@ const push = z.strictObject({
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
+const RING_SECONDS_RULE = `handover.ring_seconds must be a whole number from ${RING_SECONDS.min} to ${RING_SECONDS.max}`;
 const handover = z.strictObject({
+  through: z
+    .enum(THROUGH_CHOICES, { error: () => `handover.through must be one of ${THROUGH_CHOICES.join(', ')}` })
+    .optional(),
+  ring_seconds: z
+    .number({ error: () => RING_SECONDS_RULE })
+    .int(RING_SECONDS_RULE)
+    .min(RING_SECONDS.min, RING_SECONDS_RULE)
+    .max(RING_SECONDS.max, RING_SECONDS_RULE)
+    .optional(),
+  unanswered: z
+    .enum(UNANSWERED_CHOICES, { error: () => `handover.unanswered must be one of ${UNANSWERED_CHOICES.join(', ')}` })
+    .optional(),
   ring: z.enum(HANDOVER_RINGS, { error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(', ')}` }).optional(),
   wait_seconds: z
     .number({ error: () => HANDOVER_WAIT_RULE })
@@ -989,6 +1012,19 @@ export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushK
 export function handoverRingOf(document: object): HandoverRing {
   const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
   return handover?.ring ?? 'phone';
+}
+/** Who is put through, how long a phone rings and what follows when nobody answers (PANT-3738), defaults filled in. */
+export function putThroughOf(document: object): {
+  through: ThroughChoice;
+  ring_seconds: number;
+  unanswered: UnansweredChoice;
+} {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return {
+    through: handover?.through ?? 'fit',
+    ring_seconds: handover?.ring_seconds ?? RING_SECONDS.default,
+    unanswered: handover?.unanswered ?? 'message',
+  };
 }
 /** How long a handover waits for a paired device before the phone rings or a message is taken, in seconds. */
 export function handoverWaitSecondsOf(document: object): number {

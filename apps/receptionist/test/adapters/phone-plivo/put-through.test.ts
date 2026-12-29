@@ -18,7 +18,7 @@ const OPERATOR = '+15550100142';
 const MESSAGE_LINE = 'They could not take your call just now. I can take a message instead.';
 
 /** One call, screened and decided for the operator, up to the `<Dial>` Cardea answers with. */
-async function dialling() {
+async function dialling(more: Record<string, unknown> = {}) {
   const { clock, timers, elapse, activeTimers } = fakeClock();
   const logged: string[] = [];
   const reached: string[] = [];
@@ -54,6 +54,7 @@ async function dialling() {
         runtime() {},
       },
       host: { begin: async () => live },
+      ...more,
     } as unknown as Parameters<typeof plivoChannel>[2],
     { listen: vi.fn(), speak: vi.fn() },
     async () => CARRIER_TOKEN,
@@ -160,6 +161,50 @@ describe('the events of a dial on Plivo', () => {
     expect(answer).toContain('<Stream');
     expect(reached).toEqual(['no']);
     expect(finished).toEqual([]);
+  });
+
+  it('rings as long as the operator chose', async () => {
+    const { dial } = await dialling({ putThrough: async () => ({ ringSeconds: 45, next: false }) });
+    expect(dial).toContain('<Dial timeout="45"');
+    expect((await dialling()).dial).toContain('<Dial timeout="25"');
+  });
+
+  it('tries the next phone when that was chosen, each once, and then takes a message', async () => {
+    const phones = [
+      { id: 'desk', label: 'Desk', e164: OPERATOR },
+      { id: 'studio', label: 'Studio', e164: '+15550100143' },
+    ];
+    const { dial, event, result, reached, finished } = await dialling({
+      putThrough: async () => ({ ringSeconds: 20, next: true }),
+      forwardTargets: {
+        resolve: async () => phones[0],
+        after: async (tried: string[]) => phones.find(({ id }) => !tried.includes(id)),
+      },
+    });
+    expect(dial).toContain(`<Number>${OPERATOR}</Number>`);
+    // Voicemail took the first one: what was heard of it does not count for the second.
+    for (const action of ['answer', 'hangup']) await event(action);
+    const second = await result({ DialStatus: 'completed' });
+    expect(second).toContain('<Dial timeout="20"');
+    expect(second).toContain('<Number>+15550100143</Number>');
+    expect(finished).toEqual([]);
+    const third = await result({ DialStatus: 'no-answer' });
+    expect(third).toContain(MESSAGE_LINE);
+    expect(reached).toEqual(['no', 'no']);
+  });
+
+  it('the second phone can take the call', async () => {
+    const { event, result, reached } = await dialling({
+      putThrough: async () => ({ ringSeconds: 20, next: true }),
+      forwardTargets: {
+        resolve: async () => ({ id: 'desk', label: 'Desk', e164: OPERATOR }),
+        after: async () => ({ id: 'studio', label: 'Studio', e164: '+15550100143' }),
+      },
+    });
+    expect(await result({ DialStatus: 'busy' })).toContain('<Dial');
+    for (const action of ['answer', 'connected']) await event(action);
+    expect(await result({ DialStatus: 'completed' })).toBe('<Response><Hangup/></Response>');
+    expect(reached).toEqual(['no', 'yes']);
   });
 
   it('waits a moment for the event when the result arrives first, and no longer', async () => {

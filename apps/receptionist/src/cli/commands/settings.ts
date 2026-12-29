@@ -2,6 +2,7 @@
 // install show|set`: thin wrappers over the settings operations (B2.18); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { settingsForwardListOperation, settingsForwardSetOperation } from '../../operations/ops/forward.js';
 import { settingsRulesSetOperation, settingsRulesShowOperation } from '../../operations/ops/rules.js';
 import {
   settingsAdapterOperation,
@@ -49,6 +50,22 @@ export function registerCommands(program: Command): void {
     ],
     options: [{ flags: '--adapter <id>', field: 'adapter', description: 'the adapter to use, or none' }],
     exitCode: (output) => ((output as { phone?: string }).phone === 'pending' ? 1 : 0),
+  });
+
+  const forward = settings.command('forward').description('Show and change the phones callers are put through to.');
+  registerOperationCommand(forward, settingsForwardListOperation, { name: 'list', arguments: [slug] });
+  registerOperationCommand(forward, settingsForwardSetOperation, {
+    name: 'set',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--targets <list>',
+        field: 'targets',
+        description:
+          'the whole list, in order, separated by semicolons: label=number, label=mine for your own phone, the id of one to keep, or none',
+      },
+      { flags: '--abroad', field: 'abroad', description: 'a new number may be in another country' },
+    ],
   });
 
   const rules = settings

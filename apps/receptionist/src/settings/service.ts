@@ -69,12 +69,14 @@ import type {
   AnswerRuleSettings,
   ChangeBy,
   ChannelSettings,
+  ForwardTargetSettings,
   JoinerSettings,
   SettingsChangeResult,
   SettingsServices,
   SettingsView,
   YourCalendarSettings,
 } from '../operations/types.js';
+import { plannedTargets } from '../phone/forward-plan.js';
 import {
   parseRoomSoundKinds,
   ROOM_SOUND_CHOICES,
@@ -87,10 +89,19 @@ import {
 import {
   DEFAULT_PERSON_ANSWER,
   defaultGreeting,
+  type ForwardTarget,
+  parseScreeningConfig,
   SCREENING_CAPS,
   teamGreeting,
   writtenGreeting,
 } from '../screening/config.js';
+import {
+  RING_SECONDS,
+  THROUGH_CHOICES,
+  type ThroughChoice,
+  UNANSWERED_CHOICES,
+  type UnansweredChoice,
+} from '../screening/through-choice.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -249,6 +260,7 @@ import {
   meetingNumberAllowed,
   meetingsOf,
   mentionFirstOf,
+  NEW_RECORDINGS_DAYS,
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -256,6 +268,7 @@ import {
   parseSettingsDocument,
   pronunciationsOf,
   pushKindOn,
+  putThroughOf,
   RECALL_LIMITS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
@@ -484,6 +497,11 @@ export function withChoices(
         from: auditValue(from),
         to: auditValue(to),
       });
+    }
+    // Asked about sound at all, it keeps the sound for a month; one set up before keeps what it had.
+    if (retentionOf(document).recordings_days === null) {
+      document = { ...document, retention: { ...retentionOf(document), recordings_days: NEW_RECORDINGS_DAYS } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'retention.recordings_days', to: String(NEW_RECORDINGS_DAYS) });
     }
   }
   for (const [capability, choice] of Object.entries(choices.adapters ?? {})) {
@@ -937,6 +955,21 @@ const greetingFor = (document: SettingsDocument, line: string | null): { greetin
 };
 
 type StoredScreening = Readonly<Record<string, unknown>>;
+/** The key the list of phones is audited and refused by (PANT-3738). */
+const FORWARD_TARGETS_SETTING = 'handover.targets';
+
+/** The phones callers are put through to, as stored; a list that does not read is no list. */
+function storedTargets(document: SettingsDocument): readonly ForwardTarget[] {
+  try {
+    return parseScreeningConfig({
+      receptionistName: 'stored',
+      forwardTargets: (screeningOf(document) as { forwardTargets?: unknown }).forwardTargets ?? [],
+    }).forwardTargets;
+  } catch {
+    return [];
+  }
+}
+
 const screeningOf = (document: SettingsDocument): StoredScreening =>
   ((document.response_rules as Record<string, unknown>).screening as StoredScreening | undefined) ?? {};
 
@@ -1326,6 +1359,28 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: handoverWaitSecondsOf,
     write: (document, value) => ({ ...document, handover: { ...document.handover, wait_seconds: value } }),
   } satisfies Settable<number>,
+  // Who reaches the operator, how long the phone rings and who is rung next (PANT-3738, D152).
+  'handover.through': {
+    allowed: THROUGH_CHOICES.join(', '),
+    parse: oneOf(THROUGH_CHOICES),
+    read: (document) => putThroughOf(document).through,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, through: value } }),
+  } satisfies Settable<ThroughChoice>,
+  'handover.ring_seconds': {
+    allowed: `a whole number from ${RING_SECONDS.min} to ${RING_SECONDS.max}`,
+    parse: (value) => {
+      const n = /^[1-9][0-9]$/.test(value) ? Number(value) : 0;
+      return n >= RING_SECONDS.min && n <= RING_SECONDS.max ? n : INVALID;
+    },
+    read: (document) => putThroughOf(document).ring_seconds,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, ring_seconds: value } }),
+  } satisfies Settable<number>,
+  'handover.unanswered': {
+    allowed: UNANSWERED_CHOICES.join(', '),
+    parse: oneOf(UNANSWERED_CHOICES),
+    read: (document) => putThroughOf(document).unanswered,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, unanswered: value } }),
+  } satisfies Settable<UnansweredChoice>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
@@ -2330,6 +2385,9 @@ function view(
     ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
     { setting: 'handover.ring', value: handoverRingOf(document) },
     { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
+    { setting: 'handover.through', value: putThroughOf(document).through },
+    { setting: 'handover.ring_seconds', value: putThroughOf(document).ring_seconds },
+    { setting: 'handover.unanswered', value: putThroughOf(document).unanswered },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
@@ -2491,7 +2549,8 @@ export interface SettingsService
     ChannelSettings,
     JoinerSettings,
     YourCalendarSettings,
-    AnswerRuleSettings {}
+    AnswerRuleSettings,
+    ForwardTargetSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -2879,6 +2938,44 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             key: setting,
             from: String(before.length),
             to: String(calendars.length),
+          }),
+        };
+      }),
+
+    showForwardTargets: (home, slug) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => ({
+          ok: true as const,
+          targets: storedTargets((await readSettings(store)).document),
+        })),
+      ),
+
+    setForwardTargets: (home, { slug, targets }, by) =>
+      apply(home, slug, (current) => {
+        const before = storedTargets(current);
+        const plan = plannedTargets(targets, before);
+        if (!plan.ok) throw new SettingsError(plan.reason);
+        if (JSON.stringify(before) === JSON.stringify(plan.targets))
+          return { setting: FORWARD_TARGETS_SETTING, next: null };
+        if (!isPerson(by)) throw needsAPerson(FORWARD_TARGETS_SETTING);
+        const { forwardTargets: _before, ...screening } = screeningOf(current) as Record<string, unknown>;
+        // Every check of the screening settings applies here too: labels without a number, valid numbers.
+        const { forwardTargets } = parseScreeningConfig({
+          receptionistName: screeningOf(current).receptionistName ?? slug,
+          forwardTargets: plan.targets,
+        });
+        return {
+          setting: FORWARD_TARGETS_SETTING,
+          next: {
+            ...current,
+            response_rules: { ...current.response_rules, screening: { ...screening, forwardTargets } },
+          } as SettingsDocument,
+          // The row says that the list changed and never which numbers.
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            key: FORWARD_TARGETS_SETTING,
           }),
         };
       }),

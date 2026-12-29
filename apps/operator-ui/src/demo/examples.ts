@@ -62,6 +62,7 @@ export function exampleCalls(now: () => number): { calls: CallSummary[]; untrust
     message_id: message,
     recording_state: 'off' as const,
     recording_mode: 'transcript_only' as const,
+    has_audio: false,
     path: 'phone' as const,
     meeting_id: null,
     leave_reason: null,

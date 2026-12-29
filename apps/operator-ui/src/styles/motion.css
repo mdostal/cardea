@@ -199,6 +199,29 @@
   .live-title .dot:not(.ended) {
     animation: motion-live 1.6s ease-in-out infinite;
   }
+
+  /* the bars of Insights grow once, when the page opens */
+  .chart-column a {
+    animation: motion-grow-up var(--motion-calm) var(--motion-out);
+    transform-origin: bottom;
+  }
+
+  .who-did-bar a {
+    animation: motion-grow-along var(--motion-calm) var(--motion-out);
+    transform-origin: left;
+  }
+}
+
+@keyframes motion-grow-up {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes motion-grow-along {
+  from {
+    scale: 0 1;
+  }
 }
 
 @keyframes motion-draw {
@@ -262,6 +285,14 @@
   from {
     opacity: 0;
     transform: scale(0.5);
+  }
+}
+
+@keyframes motion-ring {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 }
 

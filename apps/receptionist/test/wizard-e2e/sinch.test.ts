@@ -80,7 +80,8 @@ const TAKES_MESSAGE: TurnDecision = {
   action: { type: 'take_message', message: { callerName: 'Riley Sample', reason: 'book design project' } },
   facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'book design project next month' },
 };
-const WHISPER = 'A call from Riley Sample about book design project next month; press 1 to take it.';
+const WHISPER =
+  'A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.';
 
 interface Command {
   command: string;

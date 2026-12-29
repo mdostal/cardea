@@ -36,6 +36,8 @@ const liveOutput = z.strictObject({
       controls: z.array(z.string()),
       /** Where `calls.live.forward` puts this call when it names no target: an id and its label, never a number. */
       forward_target: z.strictObject({ id: z.string(), label: z.string() }).nullable(),
+      /** Every phone it may name, in the order they are tried (PANT-3738). */
+      forward_targets: z.array(z.strictObject({ id: z.string(), label: z.string() })),
       last_seq: z.number().int().nonnegative(),
       /** True when the caller's scopes do not include `read_sensitive`; the caller label is then null. */
       sensitive_withheld: z.boolean(),
@@ -60,7 +62,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
     const sensitive = maySeeSensitive(ctx);
     const rows = live?.list() ?? [];
     const takeover = rows.length === 0 ? undefined : await ctx.services.takeover?.(ctx.home, slug);
-    const targets = await Promise.all(rows.map((s) => takeover?.forwardTarget(s.sessionId) ?? null));
+    const targets = await Promise.all(rows.map((s) => takeover?.forwardTargets(s.sessionId) ?? []));
     return {
       sessions: rows.map((s, index) => ({
         session_id: s.sessionId,
@@ -71,7 +73,8 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
         recording_state: s.recording,
         recording_mode: s.recordingMode,
         controls: [...s.controls],
-        forward_target: targets[index] ?? null,
+        forward_target: targets[index]?.[0] ?? null,
+        forward_targets: [...(targets[index] ?? [])],
         last_seq: s.lastSeq,
         sensitive_withheld: !sensitive,
         caller_label: sensitive ? (s.caller?.text ?? null) : null,

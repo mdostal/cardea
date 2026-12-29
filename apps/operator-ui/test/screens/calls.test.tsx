@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallOutcome, ConversationFilter } from '../../src/api/operations';
+import { LiveNowProvider } from '../../src/app/live-now';
 import { Calls } from '../../src/screens/Calls';
 import { conversations, type Held } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
@@ -34,7 +35,15 @@ function shown(held: readonly (Held | (typeof CALLS)[number])[], path = '/calls'
   const services = fakeServices({ client: fake.client });
   const asked = () =>
     fake.calls.filter((c) => c.name === 'conversations.list').map((c) => c.input as ConversationFilter);
-  return { asked, ...renderScreen(<Calls now={() => NOW} />, { services, path }) };
+  return {
+    asked,
+    ...renderScreen(
+      <LiveNowProvider>
+        <Calls now={() => NOW} />
+      </LiveNowProvider>,
+      { services, path },
+    ),
+  };
 }
 
 afterEach(() => window.history.replaceState(null, ''));
@@ -78,9 +87,9 @@ describe('UI.62 call list', () => {
     expect(live.compareDocumentPosition(screen.getByRole('list', { name: 'Conversations' })) & 4).toBeTruthy();
     expect(pinned.dataset.live).toBeTruthy();
     expect(pinned.querySelector('.dot')).not.toBeNull();
-    expect(pinned.querySelector('.untrusted.inline')).not.toBeNull();
-    await user.click(within(pinned).getByRole('link', { name: 'Live call, open the live panel' }));
-    expect(location.history.at(-1)).toBe('/live/stub-1');
+    expect(pinned.querySelector('.untrusted[data-source="party"]')).not.toBeNull();
+    await user.click(within(pinned).getByRole('link', { name: /^Open the live panel/ }));
+    expect(location.history.at(-1)).toBe('/live/stub-1?of=front-desk');
 
     // A row opens its call, and says whose it is.
     await user.click(within(rows()[0] as HTMLElement).getByRole('link'));

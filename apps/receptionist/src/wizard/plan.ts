@@ -19,7 +19,7 @@ import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { keyMayWait } from '../phone/carrier-keys.js';
-import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
+import { MEETING_AUDIO_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS, suggestedSpeech } from './adapter-defaults.js';
 import { bookingStep, googleBookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
@@ -848,7 +848,7 @@ function resolve(
   const chosenChannel = answers[adapterChoiceKey(CHANNEL_CAPABILITY)];
   const canRecordMeetings =
     preset.invitations?.canRecord ??
-    (byPhone || (typeof chosenChannel === 'string' && AUDIO_CAPABLE_CHANNELS.includes(chosenChannel)));
+    (byPhone || (typeof chosenChannel === 'string' && MEETING_AUDIO_CHANNELS.includes(chosenChannel)));
   const meetingRecording: ResolvedStep[] = [];
   if (joins) {
     if (canRecordMeetings) meetingRecording.push(coreStep(MEETING_RECORDING_STEP));

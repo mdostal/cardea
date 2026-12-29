@@ -3,7 +3,7 @@
 // of the address and lives in this tab's history entry.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'wouter';
-import type { ConversationKind } from '../api/operations';
+import type { ConversationFilter, ConversationKind, ConversationMark } from '../api/operations';
 import { boundsOf, type Period, periodOf } from './period';
 
 export interface TypeChoice {
@@ -25,6 +25,35 @@ export const TYPES: readonly TypeChoice[] = [
   { value: 'typed', label: 'Typed', kind: 'typed', one: 'typed conversation', many: 'typed conversations' },
   { value: 'tests', label: 'Tests', kind: 'test', one: 'test', many: 'tests' },
 ];
+
+/** What a list opened from Insights is narrowed to besides (PANT-3892), in words. */
+export const MARKS: Readonly<Record<ConversationMark, string>> = {
+  answered: 'Answered',
+  put_through: 'Put through',
+  reached: 'Put through and taken',
+  hung_up: 'Caller hung up',
+  unread: 'Message not read',
+  booked: 'Booked a meeting',
+  withheld: 'Number withheld',
+  scored: 'Scored',
+  rated_good: 'You rated it good',
+  rated_needs_work: 'You rated it needs work',
+  follow_up_open: 'Follow-up open',
+  follow_up_late: 'Follow-up late',
+};
+const isMark = (value: string | null): value is ConversationMark => value !== null && Object.hasOwn(MARKS, value);
+
+/** `8-10` as two hours of the day; null for anything else. */
+function hoursOf(text: string | null): { from: number; to: number } | null {
+  const [, from, to] = /^(\d{1,2})-(\d{1,2})$/.exec(text ?? '')?.map(Number) ?? [];
+  return from !== undefined && to !== undefined && from < to && to <= 24 ? { from, to } : null;
+}
+
+/** An hour of the day as this browser writes one. */
+export const hourWords = (hour: number) => new Date(2026, 0, 1, hour).toLocaleTimeString([], { hour: 'numeric' });
+
+export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 const EVERY = TYPES[0] as TypeChoice;
 
 /** Addresses from before s34 said how a call ended. */
@@ -43,7 +72,11 @@ export interface Filters {
   /** Something narrows the list, the type left aside. */
   narrowed: boolean;
   bounds: { since?: string; until?: string };
-  set(change: Partial<Record<'type' | 'view' | 'line' | 'when' | 'from' | 'to', string | null>>): void;
+  /** What came of it and the hours of the day, as a list opened from Insights has them; null without. */
+  also: { words: string; asked: Pick<ConversationFilter, 'only' | 'from_hour' | 'to_hour' | 'time_zone'> } | null;
+  set(
+    change: Partial<Record<'type' | 'view' | 'line' | 'when' | 'from' | 'to' | 'only' | 'hours', string | null>>,
+  ): void;
   search(words: string): void;
   /** Takes everything off: the type, the line, the time and the words. */
   clear(): void;
@@ -110,7 +143,23 @@ export function useFilters(now: () => Date): Filters {
   const to = params.get('to') ?? '';
   const { since, until } = boundsOf(period, { from, to }, now());
   const line = params.get('line');
+  const only = params.get('only');
+  const hours = params.get('hours');
   const value = params.get('type') ?? OLD[params.get('outcome') ?? ''];
+  const also = useMemo<Filters['also']>(() => {
+    const mark = isMark(only) ? only : null;
+    const between = hoursOf(hours);
+    if (mark === null && between === null) return null;
+    const words = [mark && MARKS[mark], between && `${hourWords(between.from)} to ${hourWords(between.to % 24)}`];
+    return {
+      words: words.filter(Boolean).join(', '),
+      asked: {
+        ...(mark ? { only: mark } : {}),
+        ...(between ? { from_hour: between.from, to_hour: between.to } : {}),
+        time_zone: browserZone(),
+      },
+    };
+  }, [only, hours]);
   return useMemo(
     () => ({
       type: TYPES.find((one) => one.value === value) ?? EVERY,
@@ -121,8 +170,9 @@ export function useFilters(now: () => Date): Filters {
       to,
       typed,
       query,
-      narrowed: line !== null || period !== 'any' || query !== '',
+      narrowed: line !== null || period !== 'any' || query !== '' || also !== null,
       bounds: { ...(since ? { since } : {}), ...(until ? { until } : {}) },
+      also,
       set: (what) =>
         change((next) => {
           next.delete('outcome');
@@ -140,7 +190,7 @@ export function useFilters(now: () => Date): Filters {
       clear: () => {
         setTyped('');
         change((next) => {
-          for (const key of ['type', 'outcome', 'line', 'when', 'from', 'to']) next.delete(key);
+          for (const key of ['type', 'outcome', 'line', 'when', 'from', 'to', 'only', 'hours']) next.delete(key);
         }, '');
       },
       look: (words) => {
@@ -148,6 +198,6 @@ export function useFilters(now: () => Date): Filters {
         change((next) => next.delete('view'), words, false);
       },
     }),
-    [params, value, line, period, from, to, typed, query, since, until, change],
+    [params, value, line, period, from, to, typed, query, since, until, also, change],
   );
 }

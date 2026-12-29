@@ -74,6 +74,8 @@ import { writeAudit } from '../log/audit.js';
 import { MEETING_FAREWELL_LINE, meetingClosingLine } from '../meetings/behaviour/lines.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
+import { readOperatorPhone } from '../operator-call/store.js';
+import { withOwnPhone } from '../phone/forward-targets.js';
 import {
   type CalendarPolicy,
   createSessionPolicy,
@@ -97,6 +99,7 @@ import { createSafetyFactories } from '../safety/factories.js';
 import { DEFAULT_CLOSING_LINES, personAnswerOf } from '../screening/config.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { throughRulesOf } from '../screening/through.js';
+import { allowedThrough } from '../screening/through-choice.js';
 import { houseRulesOf } from '../settings/house-rules.js';
 import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
@@ -109,6 +112,7 @@ import {
   handoverRingOf,
   handoverWaitSecondsOf,
   mentionFirstOf,
+  putThroughOf,
   recallOf,
   sellersOf,
   type TypeId,
@@ -349,6 +353,8 @@ export interface ReceptionistRuntime {
    * that follows takes the pick this kept; `screening` never names one.
    */
   answering(call: { contactId: string }): Promise<ScreeningSetup>;
+  /** Whether a caller can be offered a time: booking is on, with a calendar and a meeting type (PANT-3738). */
+  books(): Promise<boolean>;
   /**
    * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
    * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
@@ -484,7 +490,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       greeting?: 'pick' | 'kept',
     ): Promise<ScreeningSetup> => {
       try {
-        const loaded = await source.load();
+        const loaded = await withOwnPhone(await source.load(), async () => (await readOperatorPhone(home)).number);
         // An assistant tried before it is saved (PANT-3532) answers in place of the pairing, picks nothing and
         // is not counted for any assistant.
         const trying = call?.trying;
@@ -1073,20 +1079,29 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               const met = { ...config, closingLines: closing };
               // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
               // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
-              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...met, sellers } : met;
+              // Nobody in a meeting is on a list or counts as urgent, so a narrower choice than "those who fit" puts
+              // nobody through from one (PANT-3738).
+              const reached = putThroughOf(document).through === 'fit' ? met : { ...met, forwardTargets: [] };
+              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...reached, sellers } : reached;
             }
             // Who always or never gets through is read from the channel's contact id, never from what the caller says.
+            const callerRules = throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
+              contact: ctx?.contact,
+              salt,
+              atMs: clock.now(),
+              timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
+            });
+            const allowed = allowedThrough(putThroughOf(document).through, callerRules);
             const houseRules = {
               ...storedHouseRules(document),
-              ...throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
-                contact: ctx?.contact,
-                salt,
-                atMs: clock.now(),
-                timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
-              }),
+              ...callerRules,
+              ...(allowed.onlyUrgent ? { onlyUrgent: true as const } : {}),
             };
+            const reached = allowed.targets ? config : { ...config, forwardTargets: [] };
             // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
-            return sellers.handling === 'send_through' ? { ...config, houseRules } : { ...config, sellers, houseRules };
+            return sellers.handling === 'send_through'
+              ? { ...reached, houseRules }
+              : { ...reached, sellers, houseRules };
           },
           async llm() {
             const stored = await storedModel();
@@ -1153,11 +1168,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 }),
             });
           },
-          booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
+          booking: async ({ contact, sessionId, calendarPolicy }) => {
             meeting?.offers?.('book', false);
             if (meeting?.allowed?.('book') === false) return undefined;
-            // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
-            if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
             const doc = (await deps.settings.document(store)) as {
               booking?: Parameters<typeof bookingOf>[0]['booking'];
             };
@@ -1532,6 +1545,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     return {
       host,
       hosted,
+      books: async () => (await bookingSetup()) !== undefined,
       salt,
       async screening(call) {
         lastConfig = await screening(call);

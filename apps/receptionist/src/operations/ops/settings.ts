@@ -10,6 +10,7 @@ import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { PHONE_AGENT_CAPABILITY } from '../../contracts/phone-agent.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
+import { callRecordingOf, RECORDING_ANNOUNCEMENT } from '../../recording/paths.js';
 import {
   isCoverOn,
   isHumanReviewOff,
@@ -60,6 +61,14 @@ const showOutput = z.strictObject({
       main: z.boolean().optional().describe('one of the connections most operators set up'),
     }),
   ),
+  call_recording: z
+    .strictObject({
+      possible: z.enum(['yes', 'no_phone', 'not_this_company', 'not_this_way']),
+      kept: z.enum(['phone_company', 'this_computer']).nullable().describe('where the sound of a call is kept'),
+      announcement: z.string().describe('what a caller hears first whenever a call is recorded'),
+    })
+    .optional()
+    .describe('whether the sound of phone calls can be recorded'),
 });
 
 /** The adapters in the order and the words of the Settings screen (PANT-3424). */
@@ -77,6 +86,14 @@ function inPlainWords<T extends { capability: string; adapter: string | null; se
         ...(chosen === undefined ? {} : { adapter_label: chosen }),
       };
     });
+}
+
+function callRecording(rows: readonly { capability: string; adapter: string | null }[]) {
+  const chosen = (capability: string) => rows.find((row) => row.capability === capability)?.adapter ?? null;
+  return {
+    ...callRecordingOf(chosen('channel'), chosen('voice_runtime')),
+    announcement: RECORDING_ANNOUNCEMENT,
+  };
 }
 
 /** Shows every setting of one receptionist and the adapter of every capability. */
@@ -104,6 +121,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
           : settings.filter((row) => !row.setting.startsWith('character.')),
       // The terminal prints a table of its own; the words are for the screens and for agents.
       adapters: ctx.via === 'cli' ? adapters : inPlainWords(adapters),
+      ...(ctx.via === 'cli' ? {} : { call_recording: callRecording(adapters) }),
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
   },
@@ -215,6 +233,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     "Change how this receptionist handles sellers: pitch signs, the operator's standing offer, or the kept-pitch reply limit.",
   house_rules:
     'Change your rules for calls: whether prices may come from anywhere but your facts, whether sellers are asked for a one-page summary and partners which way the work goes, whether that email goes without your OK, or who is always put through.',
+  handover:
+    'Change who this receptionist puts through to you, how long your phone rings, or whether another phone is tried when nobody answers.',
   speech: 'Change how this receptionist pronounces names in speech output.',
   manner:
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes how it talks, never what it may do.',
@@ -321,7 +341,7 @@ const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), who is put through at all (handover.through: always_list, urgent, fit or nobody), handover.ring_seconds (10 to 60) and handover.unanswered (message, or next to try the next phone first), these three with terminal approval, memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -338,7 +358,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     isCoverOn(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
   approvalSummary: byName(setText),
   // The new value in the person's own view only: an API or MCP answer never repeats it.
   approvalDetails: ({ value }) => [

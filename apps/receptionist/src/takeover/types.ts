@@ -23,7 +23,7 @@ export const TAKEOVER_REFUSALS = Object.freeze({
   not_taken: 'no operator holds this conversation.',
   unknown_target: 'that is not the id of a configured forward target.',
   no_target: 'no forward target is configured.',
-  message_only: 'a forward already failed on this call; it can only take a message now.',
+  message_only: 'a forward already failed on this call; it is not put through again.',
   forward_in_meeting: 'a meeting is not put through to anyone; join it yourself, or leave it handed over.',
   line_refused: 'the line was refused.',
 });
@@ -58,6 +58,8 @@ export interface TakeoverAccess {
    * its label. Null when none is configured or the session cannot be put through. Never a number.
    */
   forwardTarget(sessionId: string): Promise<ForwardTargetView | null>;
+  /** Every target the operator may name for this call, the first one first; empty where it cannot be put through. */
+  forwardTargets(sessionId: string): Promise<readonly ForwardTargetView[]>;
   /** Puts the call through to a configured target, by default the first. Resolves once the channel was told, not when somebody answers. */
   forward(
     sessionId: string,

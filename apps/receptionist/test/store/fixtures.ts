@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import {
   createReceptionistDatabase,
   RECEPTIONIST_DB,
@@ -21,7 +21,7 @@ import type { SystemStore } from '../../src/store/system-store.js';
 
 const cleanup: (() => Promise<void> | void)[] = [];
 
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const task of cleanup.splice(0).reverse()) await task();
 });
 

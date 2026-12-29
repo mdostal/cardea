@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { firstNumberLimits, Secret } from '@cardea/conversation';
@@ -21,23 +20,12 @@ import { installStorageSecrets } from '../apps/receptionist/dist/core/install-st
 import { createAdapterMechanism } from '../apps/receptionist/dist/core/main.js';
 import { contactIdFor } from '../apps/receptionist/dist/knowledge/contact-id.js';
 import { openSystemStore } from '../apps/receptionist/dist/store/system-store.js';
+import { freePort } from '../apps/receptionist/test/support/free-port.ts';
 
 const restic = findResticBinary(process.env);
 if (restic === undefined) {
   console.log('SKIP restore drill: restic is not installed (install it or set CARDEA_RESTIC_BIN)');
   process.exit(0);
-}
-
-/** A loopback port that was free a moment ago, so cardea doctor's listener check passes. */
-function freePort() {
-  return new Promise((done, fail) => {
-    const probe = createServer();
-    probe.once('error', fail);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
-      probe.close(() => done(port));
-    });
-  });
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'cardea-restore-drill-'));

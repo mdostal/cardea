@@ -83,7 +83,7 @@ cardea numbers buy studio +14155550101
 
 ## Plivo setup and acceptance
 
-1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step, or choose Google there to use the key of your Google model. In the browser, **Phone numbers** asks for no Deepgram key when the receptionist has a Google key: Google then hears the calls and, when no voice is set, speaks the answers. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
+1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step, or choose Google there to use the key of your Google model. In the browser, **Phone numbers** asks for no Deepgram key when the receptionist has a Google key: Google then hears the calls and, when no voice is set, speaks the answers. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. The sound of a call can be recorded when calls run on the standard way of speaking; see [a Plivo line](recording.md#a-plivo-line).
 2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
 3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
 4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. When nobody takes the call, the caller is asked for a message, as on every carrier ([When the operator does not answer](#when-the-operator-does-not-answer)).
@@ -160,7 +160,7 @@ Each call ends with exactly one recorded outcome.
 
 A forward is a "cold" transfer with a check on the operator's side. When the operator's phone is answered, only the operator hears a short line:
 
-> A call from Sam about the kitchen quote; press 1 to take it.
+> A call from Sam with Oak Kitchens about the kitchen quote; press 1 to take it.
 
 The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
@@ -180,6 +180,23 @@ On Plivo, Cardea does not go by the status of the dial alone, since voicemail ma
 | `phone` (default) | Your phone rings, whether or not a browser takes notifications. |
 | `app` | A signed-in browser with notifications on is asked. Nobody takes the call within `handover.wait_seconds` (20): the caller is asked for a message. |
 | `app_then_phone` | The browser is asked first. Nobody takes the call in that time: your phone rings. |
+
+Settings, **Put through** (`/settings/put-through`) holds the rest (PANT-3738, D152). Each change there needs a person's yes: at the terminal, or signed in to the page. An API or MCP client only makes a request.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `handover.through` | `fit` | Who may be put through: `always_list` (only people on your always list), `urgent` (also a caller who shows one of your urgent signs inside your urgent hours), `fit` (also anyone who fits your criteria), or `nobody`. Checked in code before the call: a caller who is not allowed has no phone to be put through to, whatever they say. |
+| `handover.ring_seconds` | 25 | How long each phone rings, from 10 to 60 seconds. Plivo, Telnyx, Bandwidth and Twilio lines follow it. |
+| `handover.unanswered` | `message` | `message` goes back to the caller. `next` tries the next phone first (on lines that use the Plivo call path; the others go back to the caller). |
+
+The phones themselves are a list of at most three, in the order they ring:
+
+```
+cardea settings forward list <slug>
+cardea settings forward set <slug> --targets "the owner=mine; support=+15550100123"
+```
+
+`mine` is your own confirmed phone, kept as a reference, so changing that phone changes this too. The assistant uses only the name you give, never the number. Numbers are shown by their last two digits; only the person who approves a new one sees it whole. A number is refused when it is one of Cardea's own (the call would come back), or in another country than the receptionist's number unless you say so (`--abroad`). **Put through** on the live view offers the phones when there is more than one, and rings only the one you pick.
 
 Your phone rings straight away when no browser takes notifications, when `push.handover` is off, and when the call runs on Gemini Live, Grok or LiveKit, which cannot hold a caller for the app. In a meeting or a text conversation there is no phone to ring, so the browser is asked whatever the setting says. **Put through** on the live view always rings your phone. More in [takeover.md](takeover.md#when-a-caller-asks-for-you).
 
@@ -212,7 +229,7 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds. If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. In this second part the receptionist can only take a message; it cannot try another forward. The outcome is `message_taken` with the reason `forward_failed`, and it carries the message.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message.
 
 ## Busy line
 

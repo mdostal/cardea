@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { EmptyState } from '../components/EmptyState';
 import { Loading } from '../components/Loading';
+import { useLiveNow } from './live-now';
 import { useReceptionists } from './receptionists';
 import { RECORD_PAGE, useScope } from './scope';
 import { useSelection, useServices } from './services';
@@ -14,6 +15,7 @@ export function ForHolder({ children }: { children: ReactNode }) {
   const { several } = useScope();
   const { list } = useReceptionists();
   const { slug, select } = useSelection();
+  const { conversations } = useLiveNow();
   const [location, navigate] = useLocation();
   const search = useSearch();
   const of = new URLSearchParams(search).get('of');
@@ -24,7 +26,11 @@ export function ForHolder({ children }: { children: ReactNode }) {
   const [holders, setHolders] = useState<Readonly<Record<string, string | 'nobody' | 'unknown'>>>({});
 
   const known = record === null ? undefined : holders[record];
-  const holder = here(of) ? of : known;
+  // One that goes on now is not stored yet: the stream says whose it is (a push opens `/live/<id>` without `of`).
+  const going = record?.startsWith('/live/')
+    ? conversations.find((one) => one.id === decodeURIComponent(record.split('/')[2] ?? ''))?.receptionist
+    : undefined;
+  const holder = here(of) ? of : (going ?? known);
   const ask = several && record !== null && holder === undefined && record === first.current;
 
   useEffect(() => {
