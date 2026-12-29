@@ -55,6 +55,8 @@ export interface UpdateTarget {
   readonly homes?: readonly string[];
   /** The home whose service last failed its health check, when the target holds several. */
   unhealthy?(): string | undefined;
+  /** What the operator should know about this target before it is updated: homes it leaves alone, and why. */
+  readonly notes?: readonly string[];
   /** Puts app.old back in place of app, when the swap began; nothing otherwise. */
   restoreCode(): Promise<void>;
   /**
@@ -68,6 +70,11 @@ export interface UpdateTarget {
   prune(days: number): Promise<string[]>;
   /** Deletes every copy and set-aside database (a caller's data was erased); true when a pending copy stays. */
   discardBackups(): Promise<{ pendingKept: boolean }>;
+}
+
+/** `target` with `notes`, when there are any. */
+export function withNotes(target: UpdateTarget, notes: readonly string[]): UpdateTarget {
+  return notes.length === 0 ? target : { ...target, notes };
 }
 
 export class UpdateStepError extends Error {
