@@ -1,0 +1,41 @@
+name: cardea-s36-call-trust
+title: "What backs up a caller: line type, listed name and checks in one line, against the operator's marks"
+status: planned
+ticket: PANT-4177
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D27", "D41", "D157"]
+proposed_decisions:
+- "D162: the caller's number may be sent once more to the phone company that carried the call, to ask what kind of line it is"
+done_when: "After a call the operator sees what stands behind the caller with its reasons, marks whether the call was wanted, and after twenty marks sees whether the two go together."
+stories:
+- id: s36-name-kept
+  ticket: PANT-4178
+  title: "The name the receptionist understood stays with every call"
+  complexity: medium
+  depends_on: []
+- id: s36-wanted
+  ticket: PANT-4179
+  title: "Did you want this call?"
+  complexity: medium
+  depends_on: []
+- id: s36-line-type
+  ticket: PANT-4180
+  title: "What kind of line it is, from the phone company that carried the call"
+  complexity: high
+  depends_on: []
+- id: s36-backed
+  ticket: PANT-4181
+  title: "Backed, partly backed, nothing behind it, not known"
+  complexity: high
+  depends_on: ["s36-name-kept", "s36-line-type"]
+- id: s36-compare
+  ticket: PANT-4182
+  title: "Does it tell you anything? The results against your marks"
+  complexity: medium
+  depends_on: ["s36-wanted", "s36-backed"]
