@@ -123,8 +123,10 @@ export interface ProofVerifier {
    * verifier opened after a good check (D158 point 7). Portunus has no such call yet; without it Cardea asks
    * for a code for every answer.
    */
-  readonly sessions?: {
-    open(input: IssueInput & { readonly conversation: string; readonly seconds: number }): Promise<IssueOutcome>;
-    issue(input: Omit<IssueInput, 'answers'> & { readonly conversation: string }): Promise<IssueOutcome>;
-  };
+  readonly sessions?: ProofSessions | undefined;
+}
+
+export interface ProofSessions {
+  open(input: IssueInput & { readonly conversation: string; readonly seconds: number }): Promise<IssueOutcome>;
+  issue(input: Omit<IssueInput, 'answers'> & { readonly conversation: string }): Promise<IssueOutcome>;
 }
