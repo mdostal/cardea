@@ -24,6 +24,7 @@ import {
   receptionistCharacterId,
   setReceptionistCharacter,
 } from '../character/library.js';
+import { ENV_FILE_NAME } from '../character/voice.js';
 import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
@@ -96,6 +97,7 @@ const DB_FILES_SKIP = new Set<string>([
   `${RECEPTIONIST_DB}-wal`,
   `${RECEPTIONIST_DB}-shm`,
   'secrets.env',
+  ENV_FILE_NAME,
   MEMORY_SNAPSHOT,
   `${MEMORY_SNAPSHOT}-wal`,
   `${MEMORY_SNAPSHOT}-shm`,
