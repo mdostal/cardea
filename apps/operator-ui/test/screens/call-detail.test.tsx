@@ -92,9 +92,9 @@ describe('UI.63 call detail', () => {
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
 
-    // The caller label from the message, marked in its one-line form.
-    const caller = await screen.findByLabelText('Caller');
-    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(1);
+    // Who called: the name they gave and the number to call back, each marked in its one-line form.
+    const caller = await screen.findByLabelText('Who called');
+    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(2);
     // The caller's name is the title (PANT-3425), as text.
     const title = screen.getByRole('heading', { level: 1 });
     expect(title.querySelector('.untrusted')?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);

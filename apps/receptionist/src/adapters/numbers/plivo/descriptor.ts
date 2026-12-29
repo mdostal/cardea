@@ -27,6 +27,10 @@ export const plivoGuide: AdapterGuide = {
       url: 'https://console.plivo.com/dashboard/',
     },
     {
+      text: 'If you will record calls, switch on “Enable basic auth for recording URLs” in Plivo’s voice settings. Until Cardea has fetched a recording and deleted it there, its link then opens only with your keys, which Cardea sends',
+      url: 'https://console.plivo.com/voice/',
+    },
+    {
       text: 'Do not buy a number at Plivo. Cardea lists numbers with their monthly price after the review, buys the one you pick and points it here.',
     },
   ],

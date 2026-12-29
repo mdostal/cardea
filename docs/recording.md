@@ -22,7 +22,7 @@ The setup wizard's "Call recording" step says the same in five lines: "Phone: th
 
 ## A Plivo line
 
-The address of a Plivo recording is open to anyone who has it unless the account asks for a sign-in, so Cardea does not leave the sound there:
+The address of a Plivo recording is open to anyone who has it unless the account asks for a sign-in. Switch that on in Plivo's voice settings ("Enable basic auth for recording URLs"); Cardea sends your keys and works either way. It does not leave the sound there:
 
 - Plivo records the call, the caller and the receptionist on separate sides, for four hours at most.
 - When the recording ends, Cardea brings the file to this machine (`recordings/` in the receptionist's folder, readable by you only) and deletes Plivo's copy. It tries after 3, 10, 30 and 120 seconds, then at every start and every ten minutes, until both are done. The address is never shown, stored or logged.
