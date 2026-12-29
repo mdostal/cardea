@@ -440,6 +440,7 @@ export function instanceServices(
   const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
   const { showAnswerRules, previewAnswerRules, setAnswerRules, previewAccountRules, setAccountRules } =
     settingsServices;
+  const { showForwardTargets, setForwardTargets } = settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -604,6 +605,8 @@ export function instanceServices(
     setAdapter,
     showInstallSettings,
     setInstallSetting,
+    showForwardTargets,
+    setForwardTargets,
     showAnswerRules,
     previewAnswerRules,
     setAnswerRules,

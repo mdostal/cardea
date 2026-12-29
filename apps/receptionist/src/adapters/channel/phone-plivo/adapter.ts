@@ -11,10 +11,16 @@ import {
   type MessageAfterForward,
   NEVER_SILENT_LINES,
   type NumberCheck,
+  type ResolvedTarget,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import { listedNameOf } from '../../../contracts/listed-name.js';
-import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import type {
+  PublicHttpHandler,
+  PublicResponse,
+  PublicSocket,
+  PublicSocketHandler,
+} from '../../../contracts/public-routes.js';
 import type { OperatorCallPort, OperatorLeg } from '../../../operator-call/leg.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
@@ -24,7 +30,7 @@ import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-l
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { FORWARD_TEST_LINE, phoneContact, putThroughNow } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import {
   CONFIRM_SECONDS,
@@ -43,6 +49,7 @@ import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 import { adapterSpeech, speaksOnPhone } from './voice.js';
 
 export const PLIVO = 'channel.phone-plivo';
+const E164 = /^\+[1-9]\d{1,14}$/;
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
 export const settingsSchema = z.strictObject({
   numberE164: z
@@ -127,6 +134,8 @@ export interface Call {
   dialEvent?: () => void;
   /** The result of the dial came; a second post of it changes nothing. */
   dialOver?: boolean;
+  /** The targets rung so far, by id. */
+  tried?: string[];
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -272,6 +281,8 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     channelSessionRef: id,
     contact,
     mode,
+    // Nobody took the call: what the caller already said is not asked again.
+    ...(mode === 'screen' ? {} : { stated: call.live?.facts?.() ?? {} }),
     numberCheck: call.numberCheck ?? 'unchecked',
     ...(call.ends === undefined ? {} : { ends: call.ends }),
     ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
@@ -482,27 +493,27 @@ export function plivoChannel(
       current.dialEvent?.();
       return xml('');
     }
-    if (route === 'action') {
-      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
-      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
-      if (current?.phase !== 'forward' || !current.target) return hangup;
-      current.phase = 'dialling';
-      const target = await current.desk.wiring.forwardTargets.resolve(current.target);
-      if (!target || !/^\+[1-9]\d{1,14}$/.test(target.e164) || calls.get(id) !== current) {
-        await current.finish({ by: 'engine' });
-        return hangup;
-      }
-      clearTimeout(current.timer);
-      current.dialled = target.e164;
-      current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
-      current.desk.wiring.reports?.forwardAttempted(
-        current.live?.sessionId ?? '',
+    /** Rings the operator at `target`; the caller hears it ring meanwhile. */
+    const ring = async (call: Call, target: ResolvedTarget): Promise<PublicResponse> => {
+      const { ringSeconds } = await putThroughNow(call.desk.wiring);
+      if (calls.get(call.id) !== call) return hangup;
+      clearTimeout(call.timer);
+      call.dialled = target.e164;
+      call.tried = [...(call.tried ?? []), target.id];
+      call.timer = setTimeout(() => void call.finish({ by: 'caller_hung_up' }), 14400000);
+      call.desk.wiring.reports?.forwardAttempted(
+        call.live?.sessionId ?? '',
         target.id,
-        current.operator ? 'operator' : 'model',
+        call.operator ? 'operator' : 'model',
       );
       if (verbs)
         return xml(
-          verbs.dial({ number: target.e164, confirm: hook('confirm'), result: hook('result'), timeoutSeconds: 25 }),
+          verbs.dial({
+            number: target.e164,
+            confirm: hook('confirm'),
+            result: hook('result'),
+            timeoutSeconds: ringSeconds,
+          }),
         );
       if (dialect)
         return {
@@ -511,12 +522,24 @@ export function plivoChannel(
             number: target.e164,
             whisperUrl: hook('confirm'),
             resultUrl: hook('result'),
-            timeoutSeconds: 25,
+            timeoutSeconds: ringSeconds,
           }),
         };
       return xml(
-        `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" confirmTimeout="${CONFIRM_SECONDS}" callbackUrl="${hook('dial')}" callbackMethod="POST" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
+        `<Dial timeout="${ringSeconds}" confirmKey="1" confirmSound="${hook('confirm')}" confirmTimeout="${CONFIRM_SECONDS}" callbackUrl="${hook('dial')}" callbackMethod="POST" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
       );
+    };
+    if (route === 'action') {
+      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
+      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
+      if (current?.phase !== 'forward' || !current.target) return hangup;
+      current.phase = 'dialling';
+      const target = await current.desk.wiring.forwardTargets.resolve(current.target);
+      if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
+        await current.finish({ by: 'engine' });
+        return hangup;
+      }
+      return ring(current, target);
     }
     if (route === 'result') {
       if (current?.phase !== 'dialling' || !current.target || current.dialOver) return hangup;
@@ -554,6 +577,20 @@ export function plivoChannel(
       if (reached === 'yes' || params.get('CallStatus') === 'completed') {
         await current.finish({ by: 'forward_result', result });
         return hangup;
+      }
+      // Nobody took it, and the operator wants the next phone tried before a message is taken (PANT-3738). A phone the
+      // operator named on the live page is the only one rung.
+      if (!current.operator && (await putThroughNow(current.desk.wiring)).next) {
+        const next = await current.desk.wiring.forwardTargets.after?.(current.tried ?? []).catch(() => undefined);
+        if (calls.get(id) !== current) return hangup;
+        if (next !== undefined && E164.test(next.e164)) {
+          current.target = next.id;
+          current.dialOver = false;
+          current.dialEvents = [];
+          delete current.accepted;
+          delete current.operatorLeg;
+          return ring(current, next);
+        }
       }
       // Nobody took it: the caller is told and asked for a message, on a new stream that can only take
       // one (S11.16, PANT-3090). Its outcome is `message_taken` why `forward_failed`.

@@ -212,6 +212,8 @@ What a receptionist may answer callers, and what it must never say; the rules an
 | --- | --- | --- | --- |
 | `settings.rules.show` | `cardea settings rules show <slug>` | `read_sensitive` | The level, `may_respond`, the rules (or null) and whether it is `answering` |
 | `settings.rules.set` | `cardea settings rules set <slug> answers [--sources] [--max-entries-per-turn] [--when-unknown] [--never-say] [--never-say-add] [--never-say-remove]` | `write`; approval-required when callers could hear more, otherwise with a confirmation | Whether the rules `changed` |
+| `settings.forward.list` | `cardea settings forward list <slug>` | `read` (`read_sensitive` for whole numbers) | The phones callers are put through to, in order, masked; your own confirmed phone |
+| `settings.forward.set` | `cardea settings forward set <slug> --targets "<name>=<number>; <name>=mine; <id>" [--abroad]` | `write`; always approval-required | The whole list replaced; at most three |
 
 Whether a call to `settings.rules.set` needs approval depends on the rules stored, so the gate reads them first; when they cannot be read, approval is required.
 

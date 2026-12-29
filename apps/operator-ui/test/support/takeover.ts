@@ -54,6 +54,8 @@ export interface TakeoverServer {
   /** The next call of `name` is refused with this code. */
   refuse(name: string, code: string, message?: string): void;
   forwardTarget: { id: string; label: string } | null;
+  /** Every phone, when there is more than the first. */
+  forwardTargets?: { id: string; label: string }[];
 }
 
 const json = (status: number, body: unknown) =>
@@ -78,7 +80,12 @@ export function takeoverServer(): TakeoverServer {
       const parsed = op.input.safeParse(rest);
       if (!parsed.success) return json(400, { error: { code: 'invalid_input', message: 'invalid input' } });
       if (name === 'calls.live.list') {
-        const row = { session_id: CALL, controls: ALL_CONTROLS, forward_target: server.forwardTarget };
+        const row = {
+          session_id: CALL,
+          controls: ALL_CONTROLS,
+          forward_target: server.forwardTarget,
+          forward_targets: server.forwardTargets ?? (server.forwardTarget ? [server.forwardTarget] : []),
+        };
         return json(200, { data: { sessions: [row] }, untrusted: {} });
       }
       server.sent.push({ name, input });

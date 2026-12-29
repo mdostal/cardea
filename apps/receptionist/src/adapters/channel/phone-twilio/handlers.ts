@@ -106,8 +106,16 @@ export const WHISPER_TIMEOUT_SECONDS = 10;
 
 /** How long the carrier has to take the next step (open the relay, post the handoff) before the call is released. */
 export const STEP_WINDOW_MS = 30_000;
+/** How the operator is rung: how long one phone rings, and whether the next is tried when nobody takes the call. */
+export interface PutThrough {
+  ringSeconds: number;
+  next: boolean;
+}
+/** What the operator chose; as before when it cannot be read, since a caller is waiting. */
+export const putThroughNow = async (from: { putThrough?(): Promise<PutThrough> }): Promise<PutThrough> =>
+  (await from.putThrough?.().catch(() => undefined)) ?? { ringSeconds: DIAL_TIMEOUT_SECONDS, next: false };
 /** How long a dial may stay unanswered and unreported: ring time, the carrier's own margin and the whisper. */
-export const DIAL_WINDOW_MS = (DIAL_TIMEOUT_SECONDS + 5 + WHISPER_TIMEOUT_SECONDS + 20) * 1000;
+export const dialWindowMs = (ringSeconds: number): number => (ringSeconds + 5 + WHISPER_TIMEOUT_SECONDS + 20) * 1000;
 /** The longest a bridged call is held in the table: the carrier's default limit on a call's length. */
 export const BRIDGED_WINDOW_MS = 4 * 60 * 60 * 1000;
 /** How often the table is swept while it holds a call. */
@@ -194,6 +202,8 @@ export interface PhoneCallDeps {
   /** The contact a caller's derived id belongs to (knowledge/contact-links.ts); absent, itself. */
   resolveContact?(contactId: string): Promise<string>;
   forwardTargets: ForwardTargetResolver;
+  /** How long one phone rings and whether the next is tried when nobody answers (PANT-3738); absent, 25 and no. */
+  putThrough?(): Promise<PutThrough>;
   /**
    * The line the carrier speaks as the relay opens; `undefined` for a silent start. `contact` is the caller, so
    * a role with several assistants greets with the one this call is picked for (PANT-3386).
@@ -662,6 +672,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         channelSessionRef: call.callSid,
         contact: call.contact,
         mode,
+        // Nobody took the call: what the caller already said is not asked again.
+        ...(mode === 'screen' ? {} : { stated: call.live?.facts?.() ?? {} }),
         numberCheck: call.numberCheck,
         ends: call.ends,
         ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
@@ -780,7 +792,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   // --- forward ---------------------------------------------------------------
 
-  const beginForward = (call: Call, target: ResolvedTarget): Promise<ForwardResult> =>
+  const beginForward = (call: Call, target: ResolvedTarget, ringSeconds: number): Promise<ForwardResult> =>
     new Promise<ForwardResult>((resolve) => {
       const sessionId = call.live?.sessionId ?? '';
       deps.reports?.forwardAttempted(sessionId, target.id, call.operatorTarget === undefined ? 'model' : 'operator');
@@ -796,7 +808,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         },
       };
       call.phase = 'dialing';
-      call.deadline = clock.now() + DIAL_WINDOW_MS;
+      call.deadline = clock.now() + dialWindowMs(ringSeconds);
     });
 
   const forward: LiveChannelAdapter['forward'] = async (sessionId, target, mode) => {
@@ -806,6 +818,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         'channel.phone-twilio forwards cold only; warm transfer is unsupported',
       );
     }
+    const { ringSeconds } = await putThroughNow(deps);
     const call = [...calls.values()].find((candidate) => candidate.live?.sessionId === sessionId);
     if (call === undefined || call.phase !== 'handoff') {
       throw new PhoneChannelError(
@@ -813,7 +826,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         'channel.phone-twilio has no call waiting to be forwarded for this session',
       );
     }
-    return beginForward(call, target);
+    return beginForward(call, target, ringSeconds);
   };
 
   const forwardNow: PhoneCalls['forwardNow'] = async (sessionId, targetId, opts) => {
@@ -887,10 +900,11 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     const agreed =
       wanted !== undefined && handoff.success && handoff.data.kind === 'forward' && handoff.data.targetId === wanted;
     const target = agreed ? await deps.forwardTargets.resolve(wanted).catch(() => undefined) : undefined;
+    const { ringSeconds } = await putThroughNow(deps);
     if (call.phase !== 'handoff') return xml(hangup());
     if (target === undefined) return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.action);
 
-    void beginForward(call, target);
+    void beginForward(call, target, ringSeconds);
     // The companion needs the operator's key 1 to know when the operator is on the call; without the whisper
     // there is no such moment, so there is no companion.
     const companion = settings.whisperAccept
@@ -910,7 +924,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         ? { whisperUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}` }
         : {}),
       resultUrl: hookUrl(auth.base, req.routeId, PHONE_ROUTES.dialResult),
-      timeoutSeconds: DIAL_TIMEOUT_SECONDS,
+      timeoutSeconds: ringSeconds,
     });
     call.replay = { suffix: PHONE_ROUTES.action, body };
     return xml(body);

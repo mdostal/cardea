@@ -181,6 +181,23 @@ On Plivo, Cardea does not go by the status of the dial alone, since voicemail ma
 | `app` | A signed-in browser with notifications on is asked. Nobody takes the call within `handover.wait_seconds` (20): the caller is asked for a message. |
 | `app_then_phone` | The browser is asked first. Nobody takes the call in that time: your phone rings. |
 
+Settings, **Put through** (`/settings/put-through`) holds the rest (PANT-3738, D152). Each change there needs a person's yes: at the terminal, or signed in to the page. An API or MCP client only makes a request.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `handover.through` | `fit` | Who may be put through: `always_list` (only people on your always list), `urgent` (also a caller who shows one of your urgent signs inside your urgent hours), `fit` (also anyone who fits your criteria), or `nobody`. Checked in code before the call: a caller who is not allowed has no phone to be put through to, whatever they say. |
+| `handover.ring_seconds` | 25 | How long each phone rings, from 10 to 60 seconds. Plivo, Telnyx, Bandwidth and Twilio lines follow it. |
+| `handover.unanswered` | `message` | `message` goes back to the caller. `next` tries the next phone first (on lines that use the Plivo call path; the others go back to the caller). |
+
+The phones themselves are a list of at most three, in the order they ring:
+
+```
+cardea settings forward list <slug>
+cardea settings forward set <slug> --targets "the owner=mine; support=+15550100123"
+```
+
+`mine` is your own confirmed phone, kept as a reference, so changing that phone changes this too. The assistant uses only the name you give, never the number. Numbers are shown by their last two digits; only the person who approves a new one sees it whole. A number is refused when it is one of Cardea's own (the call would come back), or in another country than the receptionist's number unless you say so (`--abroad`). **Put through** on the live view offers the phones when there is more than one, and rings only the one you pick.
+
 Your phone rings straight away when no browser takes notifications, when `push.handover` is off, and when the call runs on Gemini Live, Grok or LiveKit, which cannot hold a caller for the app. In a meeting or a text conversation there is no phone to ring, so the browser is asked whatever the setting says. **Put through** on the live view always rings your phone. More in [takeover.md](takeover.md#when-a-caller-asks-for-you).
 
 ## Your assistant on a call you took
@@ -212,7 +229,7 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds. If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. In this second part the receptionist can only take a message; it cannot try another forward. The outcome is `message_taken` with the reason `forward_failed`, and it carries the message.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message.
 
 ## Busy line
 

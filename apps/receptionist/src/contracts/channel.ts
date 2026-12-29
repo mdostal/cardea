@@ -45,6 +45,11 @@ export interface ConversationHost {
     channelSessionRef: string;
     contact: ContactRef;
     mode?: 'screen' | 'message_only';
+    /**
+     * What this caller stated earlier on the same call, before a put-through nobody took (PANT-3738): untrusted, and
+     * kept only under the receptionist's own question ids, so they are not asked again.
+     */
+    stated?: Readonly<Record<string, string>>;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
@@ -376,6 +381,8 @@ export interface ResolvedTarget {
  */
 export interface ForwardTargetResolver {
   resolve(targetId: string): Promise<ResolvedTarget | undefined>;
+  /** The first target whose id is not in `tried`: who is rung next when nobody took the call (PANT-3738). */
+  after?(tried: readonly string[]): Promise<ResolvedTarget | undefined>;
 }
 
 /** What a forward attempt achieved. `simulated` is a channel with no real transfer (the console). */

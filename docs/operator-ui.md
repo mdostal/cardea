@@ -355,7 +355,9 @@ Each kind is switched on or off in settings (`push.approval`, `push.handover`, `
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the phone rings or the receptionist took a message instead (see `docs/takeover.md`).
 Whether this app is asked at all is `handover.ring`, under Your rules, "Where a caller is put through"; by
-default the phone rings.
+default the phone rings. Settings, **Put through** (`/settings/put-through`, `src/settings/PutThrough.tsx`) sets who gets
+through, the phones and their order, how long they ring and what happens when nobody answers; each change waits for a
+signed-in person's yes on the same page.
 
 ## Approvals
 
@@ -539,7 +541,7 @@ call fills the window: the transcript scrolls and the controls stay under it.
 | Type a line for Cardea to say, Send | `calls.live.say`: the caller hears the line word for word | no |
 | Take over | `calls.live.take`: Cardea stops answering; the caller hears only your lines | yes |
 | Release | `calls.live.release`: Cardea answers again | no |
-| Put through | `calls.live.forward`: the call goes to the first configured target, named by its label | yes |
+| Put through | `calls.live.forward`: the call goes to the first configured target, named by its label; with two or three phones a menu picks which | yes |
 | End | `calls.live.end`: the closing line, then the call is closed | yes |
 
 - **Keys.** Enter sends the line, Shift and Enter makes a new line, Escape clears it. Taking over puts
@@ -566,7 +568,7 @@ call fills the window: the transcript scrolls and the controls stay under it.
   ([recording.md](recording.md#the-operator-can-stop-it-and-start-it)).
 - **What is off says why**: "not available on this channel" for a control the call does not list in
   `controls`, no forward target set up, or a put-through that already failed. The target's label comes
-  from `forward_target` in `calls.live.list`; a label that could be a number is shown as "the forward
+  from `forward_target` and `forward_targets` in `calls.live.list`; a label that could be a number is shown as "the forward
   target". No control has a field for a number.
 - **Refusals** (`already_taken`, `not_live`, `unsupported_by_runtime` and the others) are fixed
   sentences in `src/live/text.ts`, chosen by the code the server answers with; the server's own text is
