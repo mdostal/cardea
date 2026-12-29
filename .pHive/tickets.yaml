@@ -526,3 +526,7 @@ tickets:
   PANT-4098:
     kind: fix
     why: "Two dev tests that failed only on macOS (setup-browser's no-desktop case, windows-bundle's case-clash row on case-insensitive APFS) now pass there; no behaviour change. The Human Review feature of this retry is PANT-3807's story."
+  PANT-4235:
+    kind: fix
+    status: done
+    why: "No key travels when an install moves. The meeting bot's env file holds a key value and was copied into every backup and into the folder of cardea where pack; both leave it out now (apps/receptionist/src/lifecycle/backup-restore.ts). The Google sign-in of the whole install is named among the keys to enter again (apps/receptionist/src/lifecycle/install-pack.ts). Proved by apps/receptionist/test/lifecycle/install-pack.test.ts."
