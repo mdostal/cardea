@@ -35,6 +35,7 @@ export default defineConfig({
       'e2e/keyboard-walk.e2e.ts',
       'e2e/home-layout.e2e.ts',
       'e2e/everyone.e2e.ts',
+      'e2e/insights.e2e.ts',
       'e2e/live-for-all.e2e.ts',
       'e2e/live-face.e2e.ts',
       'e2e/live-face-interrupt.e2e.ts',

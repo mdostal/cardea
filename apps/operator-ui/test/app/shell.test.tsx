@@ -7,7 +7,7 @@ import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { clientOf, meeting, meetingsServer } from '../support/meetings';
 import { fakeServices, renderApp } from '../support/render';
 
-/** The menu: ten entries (PANT-3419, PANT-3520, PANT-3521); Meetings is its own entry (PANT-3659). */
+/** The menu: eleven entries (PANT-3419, PANT-3520, PANT-3521); Meetings (PANT-3659) and Insights (PANT-3892) are their own. */
 const LABELS = [
   'Home',
   'Talk',
@@ -15,6 +15,7 @@ const LABELS = [
   'Meetings',
   'Calendar',
   'Contacts',
+  'Insights',
   'Knowledge',
   'Assistants',
   'Phone numbers',
