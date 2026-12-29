@@ -118,6 +118,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Conversations only offers mail when this receptionist has a mailbox.
   'channels.list': 'run',
   'calls.list': 'run',
+  // Conversations of everyone (PANT-3817). They read the receptionists the session reaches and no other.
+  'conversations.list': 'run',
+  'conversations.people': 'run',
+  'conversations.find': 'run',
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',

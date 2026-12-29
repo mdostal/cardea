@@ -39,57 +39,35 @@ export function ConversationTabs({ section, location }: { section: Section; loca
   const { count: unread } = useUnread();
   const { count, label } = useWaiting();
   const active = section.screens.find((screen) => matchRoute(parser, screen.pattern ?? screen.path, location)[0])?.path;
-  const all = active !== '/waiting' && active !== '/live';
+  // One row (s34): the types of a conversation are buttons on the list itself; here stand the screens with a list of
+  // their own.
   return (
-    <>
-      <nav aria-label="Conversations screens" className="section-tabs conversation-tabs">
-        <ul>
-          <li>
-            <Link href="/calls" aria-current={all ? 'page' : undefined}>
-              All
-            </Link>
-          </li>
-          <li data-testid="waiting-link">
-            <Link
-              href="/waiting"
-              aria-current={active === '/waiting' ? 'page' : undefined}
-              aria-label={`Waiting ${count}${label ? `, ${label}` : ''}`}
-            >
-              Waiting{' '}
-              <span aria-hidden="true" className="badge">
-                {count}
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/live" aria-current={active === '/live' ? 'page' : undefined}>
-              Live
-            </Link>
-          </li>
-        </ul>
-      </nav>
-      {all && (
-        <nav aria-label="Conversation kinds" className="section-tabs conversation-tabs">
-          <ul>
-            {section.screens.map(({ path, label }) => {
-              if (path === '/waiting' || path === '/live' || (path === '/inbox' && !mail)) return null;
-              return (
-                <li key={path}>
-                  <Link href={path} aria-current={active === path ? 'page' : undefined}>
-                    {path === '/calls' ? 'Calls' : label}
-                    {path === '/messages' && unread ? (
-                      <span className="badge">
-                        {unread}
-                        <span className="sr-only"> unread</span>
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      )}
-    </>
+    <nav aria-label="Conversations screens" className="section-tabs conversation-tabs">
+      <ul>
+        {section.screens.map(({ path, label: words }) => {
+          if (path === '/inbox' && !mail) return null;
+          const waiting = path === '/waiting';
+          return (
+            <li key={path} data-testid={waiting ? 'waiting-link' : undefined}>
+              <Link href={path} aria-current={active === path ? 'page' : undefined}>
+                {waiting ? <span className="sr-only">{`Waiting ${count}${label ? `, ${label}` : ''}`}</span> : null}
+                <span aria-hidden={waiting || undefined}>{words}</span>
+                {waiting ? (
+                  <span aria-hidden="true" className="badge">
+                    {count}
+                  </span>
+                ) : null}
+                {path === '/messages' && unread ? (
+                  <span className="badge">
+                    {unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

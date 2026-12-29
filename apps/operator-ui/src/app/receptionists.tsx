@@ -14,6 +14,12 @@ export interface Receptionist {
   named: boolean;
   /** The business it answers for; empty when the install did not say. */
   organisation: string;
+  /** What it works as, by the id of its role template; null when the server did not say. */
+  job: string | null;
+  /** True when it works for the team only. */
+  inside: boolean;
+  /** Who answers by default; `picture` when its face has a still picture to draw. */
+  assistant: { id: string; name: string; picture: boolean } | null;
 }
 
 export interface Organisation {
@@ -89,6 +95,15 @@ export function ReceptionistsProvider({ children }: { children: ReactNode }) {
         name: untrustedAt(result.untrusted, `receptionists[${index}].name`)?.text || one.slug,
         named: one.named === true,
         organisation: untrustedAt(result.untrusted, `receptionists[${index}].brand`)?.text ?? '',
+        job: one.job ?? null,
+        inside: one.audience === 'inside',
+        assistant: one.assistant
+          ? {
+              id: one.assistant.id,
+              name: untrustedAt(result.untrusted, `receptionists[${index}].assistant.name`)?.text ?? '',
+              picture: one.assistant.picture,
+            }
+          : null,
       }));
       setRead({ all, at });
       setFailed(false);

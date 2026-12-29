@@ -51,6 +51,48 @@ export interface ReceptionistSummary {
   /** True when the operator gave the name. */
   named?: boolean;
   level?: string;
+  /** The role template it works as (PANT-3747); null for the setup helper. Absent from an older service, as below. */
+  job?: string | null;
+  /** `inside` works for the team only. */
+  audience?: 'outside' | 'inside' | null;
+  /** Who answers by default; its name is in `untrusted`. `picture`: its face has a still picture. */
+  assistant?: { id: string; name?: string; picture: boolean } | null;
+  /** The phone lines it answers now, by the `id` of `numbers.list`. */
+  line_ids?: string[];
+}
+
+/** What a conversation is (PANT-3747); `missed` and `message` are parts of `call`. */
+export type ConversationType = 'call' | 'meeting' | 'typed' | 'test';
+export type ConversationKind = ConversationType | 'missed' | 'message';
+
+/** One row of `conversations.list`: a call as `calls.list` gives it, and whose it is. */
+export interface ConversationSummary extends CallSummary {
+  receptionist: string;
+  type: ConversationType;
+  assistant: string | null;
+}
+
+/** One row of `conversations.people`; the names, the number, the listed name and the company are in `untrusted`. */
+export interface CallerSummary {
+  contact_id: string;
+  company?: string;
+  names: { name?: string }[];
+  caller_number?: string | null;
+  listed_as?: string | null;
+  calls: number;
+  first_at: string;
+  last_at: string;
+  receptionists: string[];
+}
+
+export interface ConversationFilter {
+  slugs?: string[];
+  line?: string;
+  since?: string;
+  until?: string;
+  search?: string;
+  limit?: number;
+  cursor?: string;
 }
 
 /** One setup interview as `intake.list` returns it (S16). */
@@ -1439,6 +1481,8 @@ export interface NoteDestination {
 
 /** One phone number of the install (PANT-3521). Its label is under `untrusted` (`numbers[0].label`). */
 export interface PhoneEntry {
+  /** The line's own id, which a call names by `line_id` (PANT-3747). */
+  id: string;
   number: string;
   /** The receptionist whose phone company account holds it. */
   account: string;
@@ -1796,6 +1840,37 @@ export interface Operations {
   'calls.list': {
     input: { slug: string; limit?: number; include_first_phone?: boolean };
     output: { calls: CallSummary[]; first_phone_id?: string | null };
+  };
+  // Over every receptionist this sign-in reaches, or the `slugs` named (PANT-3747).
+  'conversations.list': {
+    input: ConversationFilter & { types?: ConversationKind[] };
+    output: {
+      conversations: ConversationSummary[];
+      counts: Record<ConversationKind | 'all', number>;
+      next: string | null;
+      not_read: string[];
+      sensitive_withheld: boolean;
+    };
+  };
+  'conversations.people': {
+    input: ConversationFilter;
+    output: {
+      people: CallerSummary[];
+      total: number;
+      withheld: { calls: number; last_at: string | null };
+      next: string | null;
+      not_read: string[];
+    };
+  };
+  'conversations.find': {
+    input: { id: string };
+    output: {
+      held_by: {
+        receptionist: string;
+        kind: 'conversation' | 'message' | 'meeting' | 'booking' | 'thread';
+      }[];
+      not_read: string[];
+    };
   };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.compare': {
