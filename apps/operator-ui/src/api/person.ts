@@ -490,8 +490,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       const answer = await post<{ shown: false } | { shown: true; added: NewOrganisation }>(INSTALLS_ROUTE, {
         add: name,
       });
-      if (!answer.shown)
-        throw new OperationError('elsewhere', 'Add an organisation on the computer Cardea runs on.', 200);
+      if (!answer.shown) throw new OperationError('elsewhere', 'Add a company on the computer Cardea runs on.', 200);
       return answer.added;
     },
     checkInstalls: async () => {

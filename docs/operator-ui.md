@@ -76,9 +76,10 @@ animation and nothing is marked to move. `test/app/motion.test.tsx` covers the m
 
 ## Shell
 
-At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. On a phone the top bar is one line, no taller
-than 56 px: it shows the receptionist's name, and the business name is left to screen readers (PANT-3645). The
+At the design width (360 to 420 px) the shell is one column: the top bar (mark, "Install", "Pop out"), with several
+receptionists a bar that says whose page this is ([below](#whose-page-it-is-pant-3817)), the screen, and the bottom
+bar. On a phone the top bar is one line, no taller than 56 px; with one receptionist it shows that one's name, and the
+business name is left to screen readers (PANT-3645). The
 bottom bar sits in the shell's last row, so the end of every page stays above it. From 700 to 1023 px the menu is a
 rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
 (Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
@@ -90,7 +91,7 @@ Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx
 | --- | --- |
 | Home | Home, Approvals |
 | Talk | Talk |
-| Conversations | All, Waiting, Live |
+| Conversations | All, Messages, Waiting, Live, and with a mailbox connected Mail threads |
 | Meetings | Meetings (coming and past; a past meeting's page at `/meetings/:id/notes`) |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
@@ -112,9 +113,10 @@ is back. So the list's title and first open step are on the first screen at 1440
 booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries one count of what waits;
 Conversations carries the unread messages.
 
-Under **All**, choose Calls, Messages, Mail threads, Waiting replies or LinkedIn. Meetings is an entry of its
-own in the menu ([Meetings](#meetings)); on a phone it is under More. Calls opens the
-existing conversation history. The lists stay separate. Mail threads appears for a connected Gmail or IMAP
+**All** is one list of the phone calls, meetings and typed conversations of everyone, with their types as buttons on
+the page ([Conversations](#conversations-and-messages)). Messages, mail threads, waiting replies and LinkedIn keep a
+list of their own, for the receptionist worked with. Meetings is an entry of its
+own in the menu ([Meetings](#meetings)); on a phone it is under More. Mail threads appears for a connected Gmail or IMAP
 account. See Settings → Connections and the [channels guide](channels.md) to add one. LinkedIn works by paste.
 Direct links still select a record, including `/messages/:id`, `/calls/:id`, `/live/:id`, `/meetings/:id`
 and held bookings at `/inbox/:id`, even when the mailbox is disconnected.
@@ -131,6 +133,28 @@ On Talk, choose a sentence under **Things to try** to start a typed test and sen
 Home links to the first completed phone call once per receptionist in this browser. It asks
 `calls.list` for `include_first_phone` so the link works even when the call is older than the
 recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
+
+### Whose page it is (PANT-3817)
+
+`src/app/scope.tsx` holds one choice for the whole app: a company, and who of it. **Who** is Everyone, a group
+(Front desk, Screeners, Sales, For your team) or one receptionist. It is read from the address (`?co=`,
+`?who=`), then from this browser (`cardea.scope`), then it is Everyone, so Back and Forward work and two tabs can show
+different people. The groups come from each receptionist's job and the side it works for; no name is guessed from.
+
+- **On a wide screen** the company stands at the head of the menu, and right of it is a row of faces
+  (`src/app/ScopeRow.tsx`): Everyone, then each receptionist with its own still picture, or its initials in its own
+  colour. With eight or more, the row shows the groups, the chosen group opens its faces, and **Find** opens the
+  chooser. The row is one Tab stop with the arrows inside it.
+- **On a phone** one bar under the header says the same and opens the chooser as a sheet.
+- **The chooser** (`src/app/Chooser.tsx`) has the companies on the left and the receptionists of the chosen one on the
+  right, with a search over all. Renaming, adding another receptionist and the separate Cardeas of this computer are
+  there ([receptionist-names.md](receptionist-names.md)).
+- **With one receptionist** none of this is drawn. Its name in the top bar opens the chooser.
+
+Conversations follows the whole choice. Every other page still shows one receptionist, the one worked with last: the
+same faces stand there without Everyone, after "Showing" and the name. The pages about the whole Cardea (Assistants,
+Faces, Phone numbers, Devices, Install) have no row; choosing somebody in the chooser there opens Conversations. In the
+shortcuts `w` goes to the row and `e` to Everyone.
 
 ### The focus is never lost (PANT-3620)
 
@@ -172,12 +196,8 @@ sheet, and so do Close, Escape and a tap outside it. More is marked when the ope
 sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
 every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
 `npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
-walks from every screen to every entry and its tabs at 390 px. The menu at the top (`src/app/Switcher.tsx`)
-shows the business once and under it the receptionist on screen by its own name; opened, it lists them all with
-`receptionist.list`, renames one and adds another for the same business ([receptionist-names.md](receptionist-names.md)).
-Every screen that lists receptionists takes the name from `src/app/receptionists.tsx`. The first one starts selected. "Pop out" opens the live panel in a 400 x 720 window. On a
-phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
-the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
+walks from every screen to every entry and its tabs at 390 px. Every screen that lists receptionists takes the name from `src/app/receptionists.tsx`. The first one starts selected. "Pop out" opens the live panel in a 400 x 720 window. On a
+phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
 
 Caller text keeps its marking: one quiet mark per card, read to a screen reader as "Said by the caller", and
 always rendered as text (D46-D48). Channels and outcomes are in plain words ("Test talk", "Finished"); the
@@ -284,10 +304,10 @@ and shows the offline screen, with the screen itself in `test/app/offline.test.t
 
 ## Call alerts
 
-`CallAlerts` (in the shell, above every screen) reads the event stream of the selected receptionist.
+`CallAlerts` (in the shell, above every screen) reads the event stream of the receptionist worked with.
 On `session.started`:
 
-- **In-page alert, always**: an accent banner ("A call has started on front-desk.", a link to the live
+- **In-page alert, always**: an accent banner ("A call has started on Ada, front desk.", with that face, a link to the live
   panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
   `session.ended` arrives. No permission is needed. While the live panel shows a call the banner is
   only read out, because the panel itself says it.
@@ -572,8 +592,8 @@ key beside the label and answer it: `y` Approve, `n` Turn it down (or Remove it)
 read. The key works only in the row in focus, a key held down presses once, and a disabled button stays
 disabled, so every approval-required change still takes its own press; no key approves several at
 once. In Messages several unread ones can be ticked and marked read with "Mark N ticked read"; when that is
-done one status line says how many were marked, once. The filters of Conversations (search, when, outcome,
-order) stay in the address, so a reload or a shared link shows the same list. `e2e/keyboard-walk.e2e.ts`
+done one status line says how many were marked, once. The filters of Conversations (type, line, time, search) stay
+in the address, so a reload or a shared link shows the same list. `e2e/keyboard-walk.e2e.ts`
 walks Home's waiting list in a real browser after the PANT-3620 walk.
 
 The menu's Colours
@@ -586,16 +606,26 @@ rules, so no colour is written twice.
 wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.
 They show only what the operations return.
 
-- **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
-  the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
-  ended amber) and the duration. A missed call (PANT-3654) says which kind in amber instead of its outcome, for example
-  "Missed: line busy", and the **Missed** filter shows only those. A search box finds a loaded call by name or words; filters narrow by
-  outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
-  address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
-  "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
-  the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
-  opens the live panel. The name and the summary's first sentence are marked fields, so the list carries one
-  "shown as text" mark; a device without `read_sensitive` sees "Unknown caller" and no summary.
+- **The list** (`conversations.list`, PANT-3817): the calls, meetings and typed conversations of everyone chosen,
+  newest first, 50 at a time with "Load more". One row, one link: who and from which number, what about, who handled it
+  with their face (when several are listed), how it ended, and when. A missed call says "Missed" and why, for example
+  "Line busy". A call the operator's agent at another service took says so ("Answered at Retell").
+- **Types** are buttons with their counts: All, Calls, Missed, Messages (a call or talk that left one), Meetings, Typed
+  and Tests. Tests are left out of All, and a line under the list says how many there are.
+- **Phone line, When and search** narrow it. When is any time, today, yesterday, 7 or 30 days, or two dates, in the
+  days of the browser. The line shows only when there are two or more. The filters live in the address
+  (`/calls?type=missed&when=yesterday&line=<id>`), so a view can be kept as a bookmark, and addresses from before
+  (`outcome=`, `sort=`) still open. A search with three digits or more may be a phone number, so it stays out of the
+  address and is kept for that tab's history entry only.
+- **People** (`conversations.people`, `src/screens/People.tsx`), the other half of the switch: everyone who called, one
+  line each for a company, with the number, the names they gave, how many times, who answered and the last time. The
+  phone line and the time narrow it. Callers without a number are one line at the end. Pressing one opens their
+  conversations.
+- **A receptionist that could not be read** is named above the list; the others are still shown. A call in progress of
+  the receptionist worked with comes from the event stream and is pinned on top.
+- A row's link says whose conversation it is (`/calls/<id>?of=<receptionist>`), so it opens whoever is chosen, and Back
+  returns to the same list. An address with the id alone asks `conversations.find` who holds it
+  (`src/app/ForHolder.tsx`). A device without `read_sensitive` sees "Hidden for this device" and no summary.
 - **Call detail** (`calls.show`): the outcome and why, channel, runtime, model, the rules hash
   shortened to eight characters (the full value in its tooltip), the counters and the recording state.
   The transcript goes through the shared `Transcript`, each turn in its own labelled block, and the

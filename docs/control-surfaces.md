@@ -117,7 +117,7 @@ The guards above apply to each of these calls and to the stream: Host, `Origin` 
 
 ## Messages and calls
 
-Each operation reads only the named receptionist's own file (D10). `conversations.*` reads several, each by itself, and joins no person across two companies (D157). A browser may not call those three yet: they go on its list with the page that uses them.
+Each operation reads only the named receptionist's own file (D10). `conversations.*` reads several, each by itself, and joins no person across two companies (D157). A browser may call the three; the Conversations page uses them (PANT-3817).
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |

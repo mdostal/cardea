@@ -9,6 +9,7 @@ depends_on:
 description: >-
   The things done in place on a row.
 acceptance_criteria:
+- 'People says from which date numbers were kept.'
 - 'One sound plays at a time and none by itself.'
 - 'Nothing is looked up without a press.'
 cross_cutting:

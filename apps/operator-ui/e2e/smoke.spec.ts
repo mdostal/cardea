@@ -109,21 +109,21 @@ async function checkThePhoneBar(page: Page, problems: string[], measured: string
 }
 
 /**
- * PANT-3519: at phone width, with the keyboard alone, the menu at the top names the business once, groups two
- * businesses, renames a receptionist and gives its usual name back, and stays inside the screen.
+ * PANT-3519, PANT-3817: at phone width, with the keyboard alone, the bar under the header opens the two companies and
+ * the receptionists of the one on screen, renames a receptionist and gives its usual name back, and stays inside the screen.
  */
 async function nameTheReceptionists(page: Page, problems: string[], measured: string[]) {
   const size = { width: 390, height: 844 };
   await page.setViewportSize(size);
-  const summary = page.locator('.who > summary');
-  const menu = page.getByRole('region', { name: 'Receptionists' });
+  const summary = page.locator('.who-open').first();
+  const menu = page.getByRole('dialog', { name: 'Choose a company and a receptionist' });
   await summary.focus();
   await page.keyboard.press('Enter');
   await menu.waitFor();
-  const names = await menu.locator('.who-pick').allTextContents();
-  if (names.length !== 5 || new Set(names).size !== 5) problems.push(`the menu lists ${names.join(' | ')}`);
-  for (const business of ['Example Studio', 'Example Garden'])
-    await menu.getByRole('heading', { name: business }).waitFor();
+  const names = await menu.locator('.who-pick[data-receptionist]').allTextContents();
+  if (names.length !== 4 || new Set(names).size !== 4) problems.push(`the menu lists ${names.join(' | ')}`);
+  for (const business of [/^Example Studio/, /^Example Garden/])
+    await menu.getByRole('region', { name: 'Companies' }).getByRole('button', { name: business }).waitFor();
   // Opening it moves in: wait for it to rest before measuring.
   await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished)));
   const box = await menu.boundingBox();
@@ -263,7 +263,7 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
     // Signed in, the menu at the top lists the receptionists with the session's token.
-    await page.locator('.who > summary').waitFor();
+    await page.locator('.who-open').first().waitFor();
     await nameTheReceptionists(page, problems, measured);
 
     await steerTheCall(page, server.live, problems);

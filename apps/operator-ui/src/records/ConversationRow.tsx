@@ -80,7 +80,9 @@ export function ConversationRow({
   const Icon = end.tone === 'warn' ? (row.missed ? MissedIcon : PauseIcon) : ICONS[end.tone];
   const { day, time } = dayAndTime(row.ended_at, now);
   const kind = name?.text && row.type !== 'call' ? channelName(row) : '';
-  const under = [number?.text ? readable(number.text) : kind, line].filter(Boolean).join(' · ');
+  // A call the operator's agent at another service took says so ("Answered at Retell").
+  const elsewhere = row.channel_id.startsWith('phone_agent.') ? channelName(row) : '';
+  const under = [number?.text ? readable(number.text) : kind, line, elsewhere].filter(Boolean).join(' · ');
   const why = row.missed ? missedWords(row.missed).replace(/^Missed: /, '') : '';
   const reason = row.outcome.kind === 'ended' && row.outcome.why !== 'completed' ? outcomeWords(row.outcome) : '';
   return (

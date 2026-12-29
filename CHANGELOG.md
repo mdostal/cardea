@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- See everybody's conversations in one list: choose a company, then Everyone, a group or one receptionist by face. The list shows calls, missed calls, messages, meetings and typed talks, and can be narrowed to one phone line, a day or a word. People shows everyone who called, once each (phone calls and meetings: not proven live).
 - See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
 
 ## 0.1.0 (2026-12-28)
