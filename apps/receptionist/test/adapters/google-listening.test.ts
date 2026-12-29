@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 import { Secret } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
@@ -262,4 +263,24 @@ it('waits for the rest of a short number, and not after a whole one (PANT-3627)'
     voice('ACTIVITY_END');
     await vi.waitFor(() => expect(final.mock.calls).toEqual([['Call 202-555-0143.']]), { timeout: 200 });
   });
+});
+
+it('Google listening notices a line that died without a word, and leaves one that answers alone (PANT-4160)', async () => {
+  for (const autoPong of [true, false]) {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0, autoPong });
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    server.on('connection', (socket) => {
+      socket.once('message', () => socket.send(JSON.stringify({ setupComplete: {} })));
+    });
+    const failed = vi.fn();
+    const ears = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${port}`, 400, [], 8000, 60)(vi.fn(), failed);
+    if (autoPong) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(failed).not.toHaveBeenCalled();
+    } else await vi.waitFor(() => expect(failed).toHaveBeenCalledExactlyOnceWith('timeout'), { timeout: 4000 });
+    ears.close();
+    for (const client of server.clients) client.terminate();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

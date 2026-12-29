@@ -1,7 +1,7 @@
 // PANT-3654: a phone caller who got nobody and left no word shows in Calls as a missed call. A caller who hung up
 // before a word is marked as the call is written; a busy answer and a call the phone company lists that Cardea
 // never saw are written as calls of their own, the second once however often it is read.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -44,6 +44,33 @@ describe('missed calls in Calls (PANT-3654)', () => {
     expect(await missed(silent.sessionId)).toBe('silent');
     expect(await missed(talked.sessionId)).toBeNull();
     expect(r.errors).toEqual([]);
+  });
+
+  it('keeps the missed calls an older version marked, and takes the kind for a failure of ours (PANT-4160)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cardea-missed-calls-'));
+    dirs.push(dir);
+    const old = join(dir, 'migrations');
+    await mkdir(old);
+    for (const file of await readdir(RECEPTIONIST_MIGRATIONS))
+      if (file < '0078') await copyFile(join(RECEPTIONIST_MIGRATIONS, file), join(old, file));
+    const raw = await openStore(join(dir, 'receptionist.db'));
+    await migrate(raw, old);
+    const store = { ...raw, receptionistId: '00000000-0000-4000-8000-000000000001', slug: 'front' as Slug };
+    const at = '2026-12-01T10:00:00.000Z';
+    await recordMissedCall(store, {
+      callId: 'call-old',
+      contactId: CONTACT,
+      kind: 'busy',
+      startedAt: at,
+      endedAt: at,
+      channelId: 'channel.phone-plivo',
+    });
+    await migrate(raw, RECEPTIONIST_MIGRATIONS);
+    const kind = async () => (await raw.get<{ missed: string }>('select missed from calls'))?.missed;
+    expect(await kind()).toBe('busy');
+    await raw.run("update calls set missed = 'our_failure'");
+    expect(await kind()).toBe('our_failure');
+    await expect(raw.run("update calls set missed = 'other'")).rejects.toThrow();
   });
 
   it('shows a busy answer as missed', async () => {

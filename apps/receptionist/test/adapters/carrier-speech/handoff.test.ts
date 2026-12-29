@@ -2,6 +2,7 @@
 // before `end`, and the handoff data holds the kind and a target id only.
 import type { ConversationOutcome } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { NEVER_SILENT_LINES } from '../../../src/contracts/index.js';
 import { FAKE_CALLER, FAKE_NUMBER } from '../../support/fake-relay.js';
 import { scriptedModel } from '../../support/scripted-conversation.js';
 import { rig } from './helpers.js';
@@ -70,7 +71,11 @@ describe('carrier speech handoff', () => {
       verdict: { verdict: 'handoff', reason: 'limit_repeat' },
     });
     expect(await session?.done).toMatchObject({ by: 'engine', reasonCode: 'guard:take_message' });
-    expect(relay.sent).toEqual([{ type: 'end', handoffData: JSON.stringify({ v: 1, kind: 'message' }) }]);
+    // Never without words (PANT-4143).
+    expect(relay.sent).toEqual([
+      { type: 'text', token: NEVER_SILENT_LINES.farewell, last: true },
+      { type: 'end', handoffData: JSON.stringify({ v: 1, kind: 'message' }) },
+    ]);
   });
 
   it('a monitor verdict on the tick ends the call', async () => {

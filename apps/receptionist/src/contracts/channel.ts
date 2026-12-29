@@ -50,6 +50,13 @@ export interface ConversationHost {
      * kept only under the receptionist's own question ids, so they are not asked again.
      */
     stated?: Readonly<Record<string, string>>;
+    /** The first line as the channel says it itself, in place of the conversation's own opening (PANT-4151). */
+    opened?: string | undefined;
+    /**
+     * The number the call came from, null when it is withheld (PANT-4152): kept with a message when the caller says
+     * that this is the number to call, and then said back to them. Code does both; the model is never told it.
+     */
+    callingFrom?: string | null | undefined;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
@@ -106,6 +113,8 @@ export type EndHow =
   | { by: 'engine'; nobodySpoke?: true }
   | { by: 'caller_hung_up' }
   | { by: 'forward_result'; result: ForwardResult; messageAfter?: MessageAfterForward }
+  /** Something of ours broke (listening, speaking, the model), and the call ended for it, not for the caller (PANT-4160). */
+  | { by: 'our_failure' }
   /** The operator ended the call (ui-takeover-ops). */
   | { by: 'operator_ended' };
 
@@ -123,6 +132,11 @@ export interface LiveConversation {
   readonly handler: TurnHandler;
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
+  /**
+   * The line to say now to a caller who went quiet (PANT-4143), once until they speak again. A voice runtime asks
+   * after each `tick` that ended nothing, and says it. Optional; absent means a quiet caller only meets the limit.
+   */
+  quietLine?(): string | undefined;
   outcome(): ConversationOutcome | undefined;
   /**
    * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads

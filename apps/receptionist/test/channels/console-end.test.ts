@@ -1,6 +1,7 @@
 // S1.34 (s1-console-channel): a console session ends on end of input (the
 // caller hung up) or through the silence limit, never by hanging open.
 import { describe, expect, it } from 'vitest';
+import { QUIET_NOBODY } from '../../src/channels/host.js';
 import { conversationFixture, fakeClock, runScriptedConversation } from '../support/scripted-conversation.js';
 
 describe('console session end', () => {
@@ -33,7 +34,7 @@ describe('console session end', () => {
     release?.();
 
     expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
-    expect(run.transcript).toContain('I am sorry, I have to end the call now. Goodbye.');
+    expect(run.transcript).toContain(QUIET_NOBODY);
     expect(run.lines.at(-1)?.startsWith('  ') || run.lines.at(-1)?.startsWith('message taken')).toBe(true);
     expect(fake.activeTimers()).toBe(0);
   });

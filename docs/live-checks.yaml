@@ -302,6 +302,24 @@ checks:
     claims:
       - plivo
 
+  - id: plivo-put-through
+    title: A caller is put through on a Plivo line while they stay with the receptionist
+    criterion: >-
+      On a real Plivo line, one call at a time: (1) taken with 1 in the middle of the sentence, and both hear each
+      other; (2) passed with 2; (3) no key pressed; (4) not answered; (5) taken by voicemail; (6) the caller hangs up
+      while it rings. Only case 1 is recorded as put through. In 2 to 5 the caller hears sound without a gap, then the
+      same receptionist goes on and takes a message. In 6 the ringing stops. The time from the decision to the ring,
+      and from the 1 to hearing each other, is written here with no number. Probed on 2026-12-29 between two of our
+      own numbers: a key counts at once, in mid-sentence, in the pause and in the second reading; a caller alone in a
+      room stays in it; a ringing call can be taken back. Two calls meeting in one room was not probed.
+    where: docs/phone.md (On a Plivo line, the caller stays with the receptionist); apps/receptionist/test/adapters/phone-plivo/ring.test.ts (fake Plivo only)
+    tickets: [PANT-4151, PANT-4152]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
   - id: plivo-recording
     title: A recorded call on a Plivo line
     criterion: >-

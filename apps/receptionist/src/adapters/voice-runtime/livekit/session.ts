@@ -8,6 +8,7 @@
 // makes them `origin: "party"` parts.
 import type { ContactRef, GuardReasonCode } from '@cardea/conversation';
 import {
+  closingWords,
   type EndHow,
   type LiveConversation,
   NEVER_SILENT_LINES,
@@ -123,12 +124,14 @@ export function createVoiceSession(
         ? { by: 'forward_result', result: { targetId: outcome.action.targetId, mode: 'simulated', reached: 'unknown' } }
         : { by: 'engine' };
     // A conversation a limit or the monitor ended between turns had no turn to say its closing line from.
-    finish({ by: 'engine', reasonCode, how }, outcome?.finalLine ? [outcome.finalLine] : []);
+    finish({ by: 'engine', reasonCode, how }, closingWords(outcome, conversation.farewell));
   };
 
   const endForLimit = (reason: GuardReasonCode): void => {
-    const finalLine = conversation.outcome()?.finalLine;
-    finish({ by: 'engine', reasonCode: reason, how: { by: 'engine' } }, finalLine ? [finalLine] : []);
+    finish(
+      { by: 'engine', reasonCode: reason, how: { by: 'engine' } },
+      closingWords(conversation.outcome(), conversation.farewell),
+    );
   };
 
   const waits = waitLines();
@@ -201,7 +204,9 @@ export function createVoiceSession(
       // "speaking" cannot keep the call open past it.
       if (speaking.agent || speaking.caller) conversation.noteActivity?.();
       const verdict = conversation.tick();
-      if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) endForLimit(verdict.reason);
+      if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) return endForLimit(verdict.reason);
+      const quiet = conversation.quietLine?.();
+      if (quiet !== undefined) send({ t: 'say', text: quiet });
     }, TICK_MS);
     let cleared = false;
     return {

@@ -34,8 +34,16 @@ const VOICE_POWER = 520 ** 2;
 /** The sample rate of meetings and the Talk page. */
 const MEETING_RATE = 24_000;
 const READY_MS = 5000;
-/** Audio kept while the socket opens, and the most that may wait to be sent: ten seconds. */
-export const GOOGLE_HELD_MS = 10_000;
+/**
+ * How often the open socket is asked for a sign of life, and how many in a row may go unanswered: a line that died
+ * without a word would otherwise leave a caller unheard for minutes (PANT-4160).
+ */
+const PING_MS = 3000;
+const PINGS_LOST = 3;
+/** The most audio that may wait to be sent on an open socket. */
+const GOOGLE_BEHIND_MS = 10_000;
+/** Audio kept while the socket opens; a call that listens again sends what was said meanwhile in one go. */
+export const GOOGLE_HELD_MS = 30_000;
 
 const messageSchema = z.object({
   error: z.unknown().optional(),
@@ -58,9 +66,12 @@ export function googleListening(
   names: readonly string[] = [],
   /** Samples a second. Google takes a phone line's 8000 as it is. */
   rate = MEETING_RATE,
+  pingMs = PING_MS,
 ): StreamingStt {
   const samplesPerMs = rate / 1000;
   const heldBytes = GOOGLE_HELD_MS * samplesPerMs * 2;
+  // What was held goes out at once when the socket is ready, as base64 in JSON, and is no sign of falling behind.
+  const behindBytes = heldBytes * 2 + GOOGLE_BEHIND_MS * samplesPerMs * 2;
   return (final, failed, heard, quiet) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
@@ -73,12 +84,15 @@ export function googleListening(
     let told = '';
     const waiting: string[] = [];
     let waitingBytes = 0;
+    let unanswered = 0;
+    let pings: ReturnType<typeof setInterval> | undefined;
     const opening = setTimeout(() => fail('timeout'), READY_MS);
     function close() {
       if (closed) return;
       closed = true;
       clearTimeout(opening);
       clearTimeout(continuation);
+      clearInterval(pings);
       waiting.length = 0;
       socket.terminate();
     }
@@ -119,8 +133,12 @@ export function googleListening(
         }),
       );
     });
+    socket.on('pong', () => {
+      unanswered = 0;
+    });
     socket.on('message', (raw) => {
       if (closed) return;
+      unanswered = 0;
       let message: z.infer<typeof messageSchema>;
       try {
         message = messageSchema.parse(JSON.parse(raw.toString()));
@@ -132,6 +150,11 @@ export function googleListening(
       if (message.setupComplete !== undefined) {
         clearTimeout(opening);
         ready = true;
+        clearInterval(pings);
+        pings = setInterval(() => {
+          if (++unanswered > PINGS_LOST) return fail('timeout');
+          socket.ping();
+        }, pingMs);
         for (const frame of waiting.splice(0)) socket.send(frame);
       }
       const piece = message.serverContent?.inputTranscription?.text ?? '';
@@ -172,7 +195,7 @@ export function googleListening(
         const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64');
         const sent = JSON.stringify({ realtimeInput: { audio: { mimeType: `audio/pcm;rate=${rate}`, data } } });
         if (ready) {
-          if (socket.bufferedAmount + samples.byteLength > heldBytes) return fail('overflow');
+          if (socket.bufferedAmount + samples.byteLength > behindBytes) return fail('overflow');
           socket.send(sent);
           return;
         }

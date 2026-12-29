@@ -4,10 +4,10 @@
 //
 // The legs of a scripted call, as on the real network:
 //   L1  the script's outbound call from the caller number; runs the script's caller webhooks
-//   L2  the inbound leg on the install's number; runs the install's application (greeting, Stream, Dial)
-//   D1  the leg the install's <Dial> places; it plays confirmSound and waits for confirmKey
+//   L2  the inbound leg on the install's number; runs the install's application (greeting, Stream, Conference)
+//   D1  the call the install places to the operator (PANT-4151); it says who calls and waits for a key
 //   D2  the inbound leg on the operator number; runs the script's operator webhooks
-// L1 and L2 are a pair, D1 and D2 are a pair; a confirmed Dial bridges L2 to D1. Every callback is
+// L1 and L2 are a pair, D1 and D2 are a pair; a room both L2 and D1 enter bridges them. Every callback is
 // signed with the account's auth token over its public address (Plivo V3), then delivered on loopback.
 // What the real network sends is recorded by `scripts/live-acceptance --spend` (test/fixtures/plivo-live)
 // and `contract.test.ts` checks `callbackParams` against it. Fake numbers in the 555 range only.
@@ -31,7 +31,7 @@ export function plivoSignature(url: string, params: Record<string, string> | und
 }
 
 /** The kinds of callback the engine sends, named as the recorded fixtures name them. */
-export type CallbackKind = 'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-event' | 'dial-action' | 'hangup';
+export type CallbackKind = 'answer' | 'redirect' | 'getinput' | 'getdigits' | 'conference' | 'hangup';
 
 export interface LegInfo {
   id: string;
@@ -122,6 +122,7 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
   const apps = new Map<string, App>();
   const legs = new Set<Leg>();
   const sockets = new Set<WebSocket>();
+  const rooms = new Map<string, Leg>();
   const transcript: FakePlivo['transcript'] = [];
   const errors: string[] = [];
   let nextApp = 1000;
@@ -241,8 +242,21 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
       }
       case 'Stream':
         return stream(leg, node, text);
-      case 'Dial':
-        return dial(leg, node);
+      case 'GetDigits': {
+        let key: string | undefined;
+        leg.onDigit = (pressed) => {
+          key ??= pressed;
+        };
+        // A key counts from the first word on.
+        for (const child of node.children) if (child.name === 'Speak') send(leg, child.text.trim());
+        const deadline = Date.now() + Number(node.attrs.timeout ?? 5) * 1000;
+        while (key === undefined && leg.alive && Date.now() < deadline && !closed) await sleep(25);
+        delete leg.onDigit;
+        if (key === undefined || !leg.alive || !node.attrs.action) return;
+        return callback(node.attrs.action, callbackParams('getdigits', leg, { Digits: key }));
+      }
+      case 'Conference':
+        return conference(leg, node, text);
       default:
         throw new Error(`the fake network does not run <${node.name}>`);
     }
@@ -311,75 +325,30 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
     return undefined;
   }
 
-  async function dial(a: Leg, node: TwimlNode): Promise<string | undefined> {
-    const number = (node.children.find((c) => c.name === 'Number')?.text ?? '').trim().replace(/^\+/, '');
-    const timeoutMs = Number(node.attrs.timeout ?? 30) * 1000;
-    const callerId = (node.attrs.callerId ?? a.from).replace(/^\+/, '');
-    const app = appOf(number);
-    let status = 'failed';
-    let b: Leg | undefined;
-    if (app) {
-      // The dialled leg, and the inbound leg it becomes on the operator number. Caller ID is the A leg's caller.
-      b = newLeg('D1', { requestUuid: randomUUID(), aLeg: a.id, from: callerId, to: number, direction: 'outbound' });
-      const answered = newLeg('D2', { requestUuid: randomUUID(), from: callerId, to: number, direction: 'inbound' });
-      b.peer = answered;
-      answered.peer = b;
-      if (app.hangup_url) answered.hangupUrl = app.hangup_url;
-      let confirmed = !node.attrs.confirmKey;
-      b.onDigit = (key) => {
-        if (key === node.attrs.confirmKey) confirmed = true;
-      };
-      void callback(app.answer_url, callbackParams('answer', answered))
-        .then((xml) => run(answered, xml))
-        .catch((error: Error) => {
-          errors.push(`D2 answer: ${error.message}`);
-          hangup(answered);
-        });
-      // What Plivo's documentation names, in the order Cardea takes for granted; a live probe has to confirm it.
-      const tell = async (event: string) => {
-        if (!node.attrs.callbackUrl || !b) return;
-        const params = callbackParams('dial-event', a, {
-          DialAction: event,
-          DialALegUUID: a.id,
-          DialBLegUUID: b.id,
-          DialBLegStatus: event,
-        });
-        await callback(node.attrs.callbackUrl, params).catch((error: Error) => {
-          errors.push(`dial event: ${error.message}`);
-        });
-      };
-      await tell('answer');
-      if (node.attrs.confirmSound) {
-        const sound = await callback(node.attrs.confirmSound, callbackParams('confirm', b)).catch((error: Error) => {
-          errors.push(`confirmSound: ${error.message}`);
-          return '<Response/>';
-        });
-        for (const child of parseTwiml(sound).children) if (child.name === 'Speak') send(b, child.text.trim());
-      }
-      const deadline = Date.now() + timeoutMs;
-      while (!confirmed && a.alive && b.alive && Date.now() < deadline && !closed) await sleep(25);
-      if (confirmed && a.alive && b.alive) {
-        status = 'completed';
-        a.bridged = b;
-        b.bridged = a;
-        transcript.push({ leg: 'L2', event: 'bridged', text: number });
-        void tell('connected');
-        while (a.alive && b.alive && !closed) await sleep(25);
-        delete a.bridged;
-        delete b.bridged;
-      } else status = b.alive ? 'no-answer' : 'busy';
-      hangup(b);
-      await tell('hangup');
+  /** A room for two: the first waits, the second bridges them, and it ends for both when one leaves. */
+  async function conference(leg: Leg, node: TwimlNode, name: string): Promise<string | undefined> {
+    const tell = async (action: string) => {
+      if (!node.attrs.callbackUrl) return;
+      const params = callbackParams('conference', leg, { ConferenceAction: action, ConferenceName: name });
+      await callback(node.attrs.callbackUrl, params).catch((error: Error) => {
+        errors.push(`room event: ${error.message}`);
+      });
+    };
+    const waiting = rooms.get(name);
+    if (waiting === undefined) rooms.set(name, leg);
+    else {
+      rooms.delete(name);
+      waiting.bridged = leg;
+      leg.bridged = waiting;
+      transcript.push({ leg: leg.label, event: 'bridged', text: waiting.label });
     }
-    if (!node.attrs.action) return;
-    const params = callbackParams('dial-action', a, {
-      DialStatus: status,
-      DialALegUUID: a.id,
-      DialAction: 'hangup',
-      ...(b ? { DialBLegUUID: b.id, DialBLegStatus: status === 'completed' ? 'hangup' : status } : {}),
-    });
-    const next = await callback(node.attrs.action, params);
-    return a.alive ? next : undefined;
+    void tell('enter');
+    while (leg.alive && !closed && (leg.bridged?.alive ?? rooms.get(name) === leg)) await sleep(25);
+    if (rooms.get(name) === leg) rooms.delete(name);
+    delete leg.bridged;
+    void tell('exit');
+    if (!leg.alive || !node.attrs.action) return;
+    return callback(node.attrs.action, callbackParams('conference', leg, { ConferenceAction: 'exit' }));
   }
 
   function appOf(number: string): App | undefined {
@@ -387,14 +356,16 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
     return id ? apps.get(id) : undefined;
   }
 
-  /** The script's outbound call: L1 runs `answer_url`, L2 rings the called number's application. */
+  /** An outbound call: one leg runs `answer_url`, the other the called number's application. */
   function fire(from: string, to: string, answerUrl: string, hangupUrl?: string): string {
     const requestUuid = randomUUID();
     const target = appOf(to);
     if (!owned.has(from)) throw new Error(`the fake account does not own ${from}`);
     if (!target) throw new Error(`${to} runs no application on the fake network`);
-    const l1 = newLeg('L1', { requestUuid, from, to, direction: 'outbound' });
-    const l2 = newLeg('L2', { requestUuid: randomUUID(), from, to, direction: 'inbound' });
+    // The install's number runs an application; the script's caller number runs none.
+    const [out, into] = appOf(from) ? ['D1', 'D2'] : ['L1', 'L2'];
+    const l1 = newLeg(out as string, { requestUuid, from, to, direction: 'outbound' });
+    const l2 = newLeg(into as string, { requestUuid: randomUUID(), from, to, direction: 'inbound' });
     l1.peer = l2;
     l2.peer = l1;
     if (hangupUrl) l1.hangupUrl = hangupUrl;
@@ -489,6 +460,15 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
         if (!from || !to || !answer_url) return json(400, { error: 'from, to and answer_url are required' });
         const request_uuid = fire(from.replace(/^\+/, ''), to.replace(/^\+/, ''), answer_url, hangup_url);
         return json(201, { message: 'call fired', request_uuid });
+      }
+      // A call is ended by its id, and by its request's id while it rings.
+      match = /^(?:Call|Request)\/([\w-]+)\/$/.exec(path);
+      if (match && req.method === 'DELETE') {
+        const id = match[1];
+        const leg = [...legs].find((one) => one.id === id || (one.direction === 'outbound' && one.requestUuid === id));
+        if (!leg) return json(404, { error: 'not found' });
+        hangup(leg);
+        return json(204, {});
       }
       return json(404, { error: 'not found' });
     })().catch((error: unknown) => json(400, { error: String(error) }));

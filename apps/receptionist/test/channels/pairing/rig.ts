@@ -98,7 +98,7 @@ export async function pairingRig({ on = true }: { on?: boolean } = {}) {
         path === 'chat'
           ? { channelId: CHAT, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false }
           : { channelId: PHONE_CHANNEL, runtimeId: 'test', runtimeAudioRecording: false },
-      limits: firstNumberLimits,
+      limits: path === 'chat' ? { ...firstNumberLimits, maxSilenceMs: 3_600_000 } : firstNumberLimits,
       clock: time.clock,
       llm: model,
       live,
