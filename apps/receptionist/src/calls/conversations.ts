@@ -222,7 +222,10 @@ function wantedTest(wanted: ConversationFilter['wanted'], by: WantedBy | undefin
   if (wanted === undefined && by === undefined) return undefined;
   if (wanted === 'unmarked') {
     // A call with no mark has nobody who set it, so asking for both finds nothing.
-    return { sql: by === undefined ? 'not exists (select 1 from call_wanted w where w.call_id = c.id)' : '0', values: [] };
+    return {
+      sql: by === undefined ? 'not exists (select 1 from call_wanted w where w.call_id = c.id)' : '0',
+      values: [],
+    };
   }
   const tests = ['w.call_id = c.id'];
   const values: string[] = [];

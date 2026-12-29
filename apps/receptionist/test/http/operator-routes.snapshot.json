@@ -61,6 +61,7 @@
   { "method": "POST", "url": "/api/v1/operations/calls.reviews" },
   { "method": "POST", "url": "/api/v1/operations/calls.score" },
   { "method": "POST", "url": "/api/v1/operations/calls.show" },
+  { "method": "POST", "url": "/api/v1/operations/calls.wanted" },
   { "method": "POST", "url": "/api/v1/operations/channels.audience" },
   { "method": "POST", "url": "/api/v1/operations/channels.connect" },
   { "method": "POST", "url": "/api/v1/operations/channels.disconnect" },

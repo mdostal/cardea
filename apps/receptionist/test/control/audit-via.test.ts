@@ -265,6 +265,19 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
     },
   },
+  'calls.wanted': {
+    input: { slug: 'studio', id: 'call-1', mark: 'spam' },
+    output: {
+      call_id: 'call-1',
+      wanted: {
+        mark: 'spam',
+        set_by: 'person',
+        marked_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      },
+      changed: true,
+    },
+  },
   'intake.apply': {
     input: { slug: 'studio', name: 'first-interview' },
     output: {

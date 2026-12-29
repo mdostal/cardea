@@ -35,6 +35,7 @@ import {
   callsReviewOperation,
   callsReviewsOperation,
 } from '../../operations/ops/calls-review.js';
+import { callsWantedOperation } from '../../operations/ops/calls-wanted.js';
 
 const sessionArg = {
   name: 'id',
@@ -169,6 +170,17 @@ export function registerCommands(program: Command): void {
         flags: '--areas <scores>',
         field: 'areas',
         description: 'your own score per scorecard area, 0 to 100, e.g. manner=40,ending=90',
+      },
+    ],
+  });
+  registerOperationCommand(calls, callsWantedOperation, {
+    name: 'wanted',
+    arguments: [slugArg, { name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+    options: [
+      {
+        flags: '--mark <mark>',
+        field: 'mark',
+        description: 'Did you want this call? yes, no or spam; none takes the mark back',
       },
     ],
   });

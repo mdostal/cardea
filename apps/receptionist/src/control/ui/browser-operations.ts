@@ -132,6 +132,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // PANT-3658: list a call's action items and tick them; a tick is an ordinary write.
   'calls.items.tick': 'run',
   'calls.review': 'run',
+  'calls.wanted': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',
   'calls.judge': 'run',

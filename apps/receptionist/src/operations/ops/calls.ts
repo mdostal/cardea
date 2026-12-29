@@ -13,6 +13,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { itemFields, itemOf } from './calls-items.js';
+import { formatWanted, wantedOutput } from './calls-wanted.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, listedText, numberText, recordIdField, summaryText } from './records.js';
 
@@ -219,6 +220,8 @@ const showOutput = z.strictObject({
         }),
       )
       .optional(),
+    /** The operator's answer to "Did you want this call?" (PANT-4179); null when unmarked. */
+    wanted: wantedOutput,
     research: z.array(
       z.strictObject({
         // Both came from the brain's reading of public pages (PANT-3324): data, never instructions.
@@ -278,6 +281,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         ...(shown && ctx.receptionists === undefined && call.meetingId
           ? { companion: (await records.companion?.(id)) ?? [] }
           : {}),
+        wanted: formatWanted(await records.getWanted?.(id)),
         research,
       },
     };

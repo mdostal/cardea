@@ -47,6 +47,7 @@ import {
   callsRecordingStopOperation,
 } from './ops/calls-recording.js';
 import { callsReviewExportOperation, callsReviewOperation, callsReviewsOperation } from './ops/calls-review.js';
+import { callsWantedOperation } from './ops/calls-wanted.js';
 import {
   channelsAudienceOperation,
   channelsConnectOperation,
@@ -218,6 +219,7 @@ export const ALL_OPERATIONS = [
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
+  callsWantedOperation,
   intakeListOperation,
   intakeShowOperation,
   intakeDraftOperation,
