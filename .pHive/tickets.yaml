@@ -523,3 +523,6 @@ tickets:
   PANT-3880:
     kind: fix
     why: "A loose answer to the times on offer (\"the first one is good\") books that time; two named days are both looked up. The free times are no longer crowded out of the model's context."
+  PANT-4098:
+    kind: fix
+    why: "Two dev tests that failed only on macOS (setup-browser's no-desktop case, windows-bundle's case-clash row on case-insensitive APFS) now pass there; no behaviour change. The Human Review feature of this retry is PANT-3807's story."

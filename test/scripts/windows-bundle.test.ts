@@ -3,7 +3,7 @@
 // Node zip is a stand-in under a test pin. What only Windows can prove is docs/live-checks.yaml windows-bundle-runs.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,20 @@ import { zipFolder } from '../../scripts/zip-folder.mjs';
 
 const script = fileURLToPath(new URL('../../scripts/windows-bundle.mjs', import.meta.url));
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/**
+ * Whether the temp folder tells `a` from `A`. A Mac (APFS) does not by default: there the stand-in npm cannot write two
+ * names that differ only in case, so that case is left to the windowsPathProblems test below.
+ */
+function caseSensitiveTmp(): boolean {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-case-'));
+  try {
+    writeFileSync(join(dir, 'a'), '');
+    return !existsSync(join(dir, 'A'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /** The first bytes of a PE program for `machine` (0x8664 x64, 0xaa64 arm64). */
 function pe(machine = 0x8664) {
@@ -267,7 +281,9 @@ describe('scripts/windows-bundle.mjs', () => {
     ['an arm64 Windows module', 'node_modules/evil/x.node=arm64', 'not x64 (pe-arm64)'],
     ['a name Windows reserves', 'node_modules/evil/aux.js=x', 'is a name Windows reserves'],
     ['a name with a colon', 'node_modules/evil/a:b.js=x', 'has a character Windows refuses'],
-    ['two names that differ only in case', 'node_modules/Left-pad/index.js=x', 'differ only in case'],
+    ...(caseSensitiveTmp()
+      ? [['two names that differ only in case', 'node_modules/Left-pad/index.js=x', 'differ only in case']]
+      : []),
     ['a path past the budget', `node_modules/${'d/'.repeat(PATH_BUDGET / 2)}x.js=x`, 'characters, more than'],
   ])('refuses a bundle that holds %s, and writes nothing', (_what, extra, message) => {
     const t = setup();
