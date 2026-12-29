@@ -90,6 +90,7 @@ export {
   normaliseReply,
 } from './loop/limit-counter.js';
 export { buildModelInput, type SystemNoticePart, systemNotice } from './loop/model-input.js';
+export type { QuietLines } from './loop/quiet.js';
 export type {
   ActionGate,
   Clock,

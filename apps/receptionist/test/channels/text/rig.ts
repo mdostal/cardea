@@ -71,7 +71,7 @@ export async function textRig(opts: TextRigOptions = {}) {
   const channelId = opts.channelId ?? TEXT_CHANNEL_ID;
   const memory = opts.memory === true ? await builtinMemoryOf(store, slug) : undefined;
   const config = opts.config ?? baseConfig();
-  const limits = opts.conversationLimits ?? firstNumberLimits;
+  const limits = opts.conversationLimits ?? { ...firstNumberLimits, maxSilenceMs: 3_600_000 }; // as on a text channel
   const model = watchedModel(opts.answer ?? (() => ({ say: 'Thank you, noted.', action: null })));
   const bus = createEventBus({ clock: time.clock });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock: time.clock });

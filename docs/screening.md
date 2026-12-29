@@ -181,6 +181,17 @@ The conversations are fixtures in `apps/receptionist/test/fixtures/conversations
 
 On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
 
+### The answer is the name
+
+Whatever a caller answers to "your name?" is their name, however unusual: a nickname, one word, a place, a thing (PANT-4142). The same goes for their company. The receptionist takes it as said, uses it and asks the next question. It does not doubt the name, remark on it or say it back to check it; "Did I hear ...?" is left for a caller who says they are from the company the receptionist answers for.
+
+On a phone call and a talk in the page, code holds this as well (`screening/spoken-name.ts`):
+
+- When the last line asked for the name and the model kept none, code reads the answer and keeps the name. If the caller said nothing but the name, the reply becomes "Thanks, *name*." and the next question, unless it was already in order.
+- A reply to that answer always ends with a question. An answer the caller gave never ends the call.
+- An answer in which nothing could be heard ("um", or no words) gets "Could you repeat your name?" once. When that brings nothing either and the reason for the call is known, a put-through is tried without the name.
+- A question that was cut off before it was heard does not count as asked (PANT-4144).
+
 ## Thinking in the background
 
 Two models work on one conversation (D134): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).
@@ -223,6 +234,17 @@ It is held like the receptionist itself (D38): the same fixed rules, no tools, a
 ## How a call ends
 
 When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turns the engine's last decision and what the channel saw into exactly one outcome. The model never chooses the outcome directly, and this code never places or forwards a call: it only reads the channel's report of whether a forward reached someone.
+
+### A caller who goes quiet
+
+A call never ends for no reason, and never without words (PANT-4143). On a phone call and a talk in the page:
+
+1. Six seconds after the receptionist stopped speaking it asks "Hey, are you still there?", with the open question again if there was one.
+2. Eight seconds after that it says "Sorry, I haven't heard anything. If you aren't coming through, please call back and try again.", keeps the message and ends.
+
+Anything that is heard starts this afresh, and a sound on the line after the check puts off the end. A caller who asks for a moment ("hold on a second") gets twenty seconds more. A caller who waits for a person, on hold or while phones ring, is not asked. The check does not count as the caller speaking. Both lines are in the transcript and in the live view.
+
+The other limits (length, turns, repeats, spend, the monitor) say the receptionist's closing line for a limit first. A runtime that is told to end a call without a line says "Thank you for calling. Goodbye."
 
 ## Pitch or chance, and the standing offer to sellers
 

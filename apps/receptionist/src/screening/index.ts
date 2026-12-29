@@ -8,6 +8,7 @@ export {
   isAsking,
   type KnownLine,
   knownFromCard,
+  type NameAnswer,
   PASS_ON_LINE,
 } from './asked.js';
 export { CHARACTER_PART_HEADER, CHARACTER_PART_MAX, characterPartLines, mannerSayables } from './character-part.js';
