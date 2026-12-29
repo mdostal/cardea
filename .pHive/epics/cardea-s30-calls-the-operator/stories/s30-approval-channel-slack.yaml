@@ -1,0 +1,26 @@
+id: s30-approval-channel-slack
+epic: cardea-s30-calls-the-operator
+title: "The approval channel on the verified Slack DM, then calls, then text messages"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s30-approval-channel-core"]
+needs_first:
+- "Human Review's channel contract agreed with Portunus, Cardea and Votum (guide/channels.md is a proposal)"
+- "Human Review's channel findings fixed (mdostal/human-review#18)"
+- "The points of Cardea's review in docs/approval-channel.md settled, the session window included"
+description: |
+  Connects the relay of s30-approval-channel-core to real conversations, in the order D158 sets: the verified Slack DM (D124) end to end first, then calls with the code keyed on the keypad, then text messages. Adds the waiting loop on `GET /v1/channel/requests?wait=25`, the `hrc_` token in secrets, settings for the method, the session window and the channel's length, and an operation on every surface (D27) that only creates a pending approval to turn it on (D41).
+acceptance_criteria:
+- "Given Slack, then a harmless request is approved and one rejected end to end with a real Portunus and Human Review."
+- "Given a call, then the code keyed on the keypad reaches the verifier and no speech provider, transcript or recording."
+- "Given text messages, then only after calls work, and a sender number alone proves nothing."
+test_plan:
+- "The core's tests, plus a boundary test that the transcript writer gets the relay's placeholder."
+- "Live, with the operator: Slack, then a call, then a text."
+metric:
+  applies: false
+  justification: "Proved by its own tests and a live check; Cardea sends no usage data home."
+references:
+- path: docs/approval-channel.md
+  relevant_excerpt: "Order of channels; what is not built yet."

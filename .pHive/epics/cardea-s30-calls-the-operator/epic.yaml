@@ -21,6 +21,7 @@ decisions:
 - D119
 - D136
 - D137
+- D158
 proposed_decisions:
 - "D141: Cardea may ring one number by itself, the operator's, confirmed by a keyed code and a signed-in person"
 - "D142: one list of questions per install; only a person answers; a spoken yes with an effect waits for a tap"
@@ -79,6 +80,15 @@ stories:
   complexity: high
   depends_on: ["s30-linked-list"]
 - id: s30-linked-review-page
-  title: "Messages waiting for a passkey are told in the call and approved on their own page"
+  title: "Messages waiting in Human Review are told in the call; answers go back with a proof or on their own page"
   complexity: medium
   depends_on: ["s30-linked-in-the-call"]
+# The approval channel (docs/approval-channel.md, D158): Cardea carries a Human Review request and the answer.
+- id: s30-approval-channel-core
+  title: "A Human Review request is carried to the owner and the answer back, with a proof from the verifier"
+  complexity: high
+  depends_on: []
+- id: s30-approval-channel-slack
+  title: "The approval channel on the verified Slack DM, then calls, then text messages"
+  complexity: high
+  depends_on: ["s30-approval-channel-core"]
