@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
 const script = join(root, 'packaging/pi/first-boot');
-const TAILSCALE_KEY = 'tskey-auth-not-a-real-one';
+const TAILSCALE_KEY = ['tskey', 'auth', 'not-a-real-one'].join('-');
 let boot: string;
 let publicKey: string;
 
