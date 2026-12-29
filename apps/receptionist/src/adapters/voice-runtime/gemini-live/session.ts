@@ -32,6 +32,7 @@ import {
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
   waitLines,
+  closingWords as wordsToCloseWith,
 } from '../../../contracts/index.js';
 import { type HandoffData, HandoffDataSchema } from '../carrier-speech/codec.js';
 import {
@@ -936,7 +937,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   const tickTimer = timers.setInterval(() => {
     if (ended) return;
     const verdict = governor.tick();
-    if (verdict !== undefined) carryOut(verdict, open?.key);
+    if (verdict !== undefined) return carryOut(verdict, open?.key);
+    const quiet = governor.quietLine();
+    if (quiet !== undefined) sayFixed(quiet);
   }, TICK_MS);
 
   const stopTimers = (): void => {
@@ -1025,7 +1028,12 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     () => {
       queueMicrotask(() => {
         if (ended || governor.outcome()?.cause === 'decision') return;
-        closeCall(governor.outcome()?.finalLine, outcomeHandoff(), 'engine', decidedReason());
+        closeCall(
+          wordsToCloseWith(governor.outcome(), conversation.farewell)[0],
+          outcomeHandoff(),
+          'engine',
+          decidedReason(),
+        );
       });
     },
     { once: true },

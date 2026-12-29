@@ -16,6 +16,7 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import {
+  closingWords,
   type LiveConversation,
   NEVER_SILENT_LINES,
   type RuntimeEvent,
@@ -146,6 +147,8 @@ export function createRelaySession(
 
   let speaking = Boolean(conversation.openingLine);
   let listening = false;
+  /** They were asked whether they are still there, and said nothing since. */
+  let askedStillThere = false;
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
     resolveDone = resolve;
@@ -273,6 +276,7 @@ export function createRelaySession(
         return;
       case 'prompt':
         if (message.voicePrompt.trim() === '') return;
+        askedStillThere = false;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
         if (!message.last) {
           // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
@@ -314,6 +318,10 @@ export function createRelaySession(
       case 'error':
         log.warn({ description: message.description }, 'carrier reported an error');
         return;
+      case 'sound':
+        // Hold music, or a voice no words were made of: they are asked once whether they are there, and not left.
+        if (askedStillThere) conversation.noteActivity?.();
+        return;
       case 'info':
         return;
     }
@@ -329,8 +337,13 @@ export function createRelaySession(
       }
       const verdict = conversation.tick();
       if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) {
-        const line = conversation.outcome()?.finalLine;
-        endForLimit(verdict.reason, verdict.verdict, line === undefined ? [] : [line]);
+        endForLimit(verdict.reason, verdict.verdict, closingWords(conversation.outcome(), conversation.farewell));
+        return;
+      }
+      const quiet = conversation.quietLine?.();
+      if (quiet !== undefined) {
+        askedStillThere = true;
+        say(quiet, true);
       }
     }, TICK_MS);
     let cleared = false;
@@ -362,8 +375,7 @@ export function createRelaySession(
       queue = queue.then(() => {
         if (ended) return;
         // Ended outside a turn and a tick: the line to close with is in the outcome.
-        const line = conversation.outcome()?.finalLine;
-        endFromEngine(line === undefined ? [] : [line]);
+        endFromEngine(closingWords(conversation.outcome(), conversation.farewell));
       });
     },
     { once: true },

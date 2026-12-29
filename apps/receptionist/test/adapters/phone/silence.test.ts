@@ -4,6 +4,7 @@
 import { firstNumberLimits, type HistoryMessage, type LlmAdapter, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { speechMs } from '../../../src/adapters/voice-runtime/carrier-speech/speech-time.js';
+import { QUIET_CHECK_MS, QUIET_END_MS, QUIET_NOBODY, STILL_THERE } from '../../../src/channels/host.js';
 import { scriptedLlm } from '../../../src/channels/scripted.js';
 import { settle } from '../../support/fake-relay.js';
 import { type PhoneRig, phoneRig } from './helpers.js';
@@ -20,6 +21,17 @@ async function answered(rig: PhoneRig) {
   const call = await rig.carrier.call();
   const relay = await call.connect();
   return { call, relay };
+}
+
+/** Nobody says anything: they are asked whether they are there, and then the call ends (PANT-4143). */
+async function untilItEnds(rig: PhoneRig, relay: { isOpen(): boolean; spoken(): string[] }) {
+  rig.time.elapse(QUIET_CHECK_MS + 1500);
+  await settle();
+  expect(relay.isOpen()).toBe(true);
+  expect(relay.spoken().at(-1)).toContain(STILL_THERE);
+  rig.time.elapse(speechMs(relay.spoken().at(-1) ?? '') + QUIET_END_MS + 1500);
+  await settle();
+  expect(relay.isOpen()).toBe(false);
 }
 
 /** The caller talks for `ms`: the carrier reports the unfinished sentence about once a second. */
@@ -57,25 +69,21 @@ describe('the silence limit on a phone call', () => {
     await call.say('Can you help me with a sign?');
     expect(relay.spoken()).toEqual([LONG_REPLY]);
 
-    rig.time.elapse(speechMs(LONG_REPLY) + LIMIT - 1000);
+    rig.time.elapse(speechMs(LONG_REPLY) + QUIET_CHECK_MS - 1000);
     await settle();
-    expect(relay.isOpen()).toBe(true);
-    rig.time.elapse(3000);
-    await settle();
-    expect(relay.isOpen()).toBe(false);
+    expect(relay.spoken()).toHaveLength(1);
+    await untilItEnds(rig, relay);
     await rig.stop();
   });
 
-  it('still ends a call where nobody speaks, with the configured line', async () => {
+  it('still ends a call where nobody speaks, with words', async () => {
     const rig = phoneRig();
     const { relay } = await answered(rig);
-    rig.time.elapse(speechMs(rig.config.greeting) + LIMIT - 1000);
+    rig.time.elapse(speechMs(rig.config.greeting) + QUIET_CHECK_MS - 1000);
     await settle();
-    expect(relay.isOpen()).toBe(true);
-    rig.time.elapse(3000);
-    await settle();
-    expect(relay.isOpen()).toBe(false);
-    expect(relay.spoken()).toEqual([rig.config.closingLines.limit]);
+    expect(relay.spoken()).toEqual([]);
+    await untilItEnds(rig, relay);
+    expect(relay.spoken()).toEqual([expect.stringContaining(STILL_THERE), QUIET_NOBODY]);
     await rig.stop();
   });
 
@@ -96,9 +104,7 @@ describe('the silence limit on a phone call', () => {
     rig.time.elapse(2000);
     relay.interrupt('We can look at that');
     await settle();
-    rig.time.elapse(LIMIT + 2000);
-    await settle();
-    expect(relay.isOpen()).toBe(false);
+    await untilItEnds(rig, relay);
     await rig.stop();
   });
 });

@@ -123,6 +123,11 @@ export interface LiveConversation {
   readonly handler: TurnHandler;
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
+  /**
+   * The line to say now to a caller who went quiet (PANT-4143), once until they speak again. A voice runtime asks
+   * after each `tick` that ended nothing, and says it. Optional; absent means a quiet caller only meets the limit.
+   */
+  quietLine?(): string | undefined;
   outcome(): ConversationOutcome | undefined;
   /**
    * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads

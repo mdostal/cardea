@@ -5,6 +5,7 @@ import type { PublicSocket } from '../../../contracts/public-routes.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
 import { createDeepgramListener } from '../../stt/deepgram-listener.js';
+import { isVoice } from '../../stt/google.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 import { adapterListening } from './listening.js';
 
@@ -199,7 +200,11 @@ export function mediaBridge(
             heardAt = undefined;
           }
           speaking = true;
+          if (sent === 0) heard.push({ text: part, from: Date.now(), ms: 0 });
           sent += spoken.length;
+          // Eight bytes are a millisecond of the line.
+          const playing = heard.at(-1);
+          if (playing) playing.ms = sent / 8;
           const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
           for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         };
@@ -234,8 +239,19 @@ export function mediaBridge(
         bedUntil = 0;
       });
   };
+  /** The words of the reply being spoken that have been heard, by how far its sound has played. */
+  let heard: { text: string; from: number; ms: number }[] = [];
+  const heardSoFar = () =>
+    heard
+      .map(({ text, from, ms }) => {
+        const words = text.split(/\s+/);
+        const share = ms <= 0 ? 0 : (Date.now() - from) / ms;
+        return words.slice(0, Math.max(0, Math.floor(words.length * share))).join(' ');
+      })
+      .filter(Boolean)
+      .join(' ');
   const listener = speech.listen((voicePrompt, last, quiet) => {
-    if (closing) return;
+    if (closing || !voicePrompt.trim()) return;
     if (interruptible && !held && queued > 0) {
       generation++;
       queued = 0;
@@ -243,7 +259,8 @@ export function mediaBridge(
       cut = new AbortController();
       socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
       completed?.();
-      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
+      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
+      heard = [];
     }
     if (last) {
       heardAt = Date.now();
@@ -257,6 +274,14 @@ export function mediaBridge(
     listener.close();
     completed?.();
   });
+  /** Tells the session at most once a second that something can be heard, whether or not words come of it. */
+  let soundAt = 0;
+  const soundOn = (audio: Buffer) => {
+    const now = Date.now();
+    if (now - soundAt < 1000 || !isVoice(muLawDecode(audio))) return;
+    soundAt = now;
+    deliver(JSON.stringify({ type: 'sound' }));
+  };
   const relay: RelaySocket = {
     isOpen: () => !closing && socket.isOpen(),
     onClose: (cb) => socket.onClose(cb),
@@ -269,6 +294,7 @@ export function mediaBridge(
       const message = JSON.parse(frame);
       if (message.type !== 'text' || !message.token.trim()) return;
       answeredAt ??= Date.now();
+      if (queued === 0) heard = [];
       for (const part of speech.parts?.(message.token) ?? [message.token]) play(part);
     },
     close(code) {
@@ -305,6 +331,7 @@ export function mediaBridge(
           const audio = Buffer.from(frame.media.payload, 'base64');
           if (!audio.length || audio.length > 8000) return socket.close(1008);
           listener.audio(audio);
+          soundOn(audio);
         }
       } catch {
         socket.close(1008);

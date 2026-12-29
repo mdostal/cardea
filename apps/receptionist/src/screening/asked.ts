@@ -13,6 +13,7 @@
 import type { ScreeningConfig } from '../contracts/index.js';
 import { type AnswerKind, answerKind } from './answer-shape.js';
 import { sanitiseFacts } from './gate.js';
+import { notHeard, spokenName } from './spoken-name.js';
 
 /** The most times one screening question is asked in a conversation. */
 export const ASK_LIMIT = 2;
@@ -66,6 +67,14 @@ function sentencesOf(text: string): string[] {
   return text.match(/[^.!?]+(?:[.!?]+["')\]]*)?\s*/g) ?? [];
 }
 
+/** An answer to the name question; without a `name` nothing could be heard. */
+export interface NameAnswer {
+  id: string;
+  name?: string;
+  /** The answer said who they are and nothing else. */
+  alone?: boolean;
+}
+
 export interface AskedTracker {
   /** Counts the questions a line the receptionist said asks, for example the opening line. */
   noteSaid(text: string): void;
@@ -84,7 +93,49 @@ export interface AskedTracker {
    * brought is being thought about, so they are not asked what the call is about (PANT-3537).
    */
   shape(text: string, facts: Readonly<Record<string, unknown>>, party: string, weighing?: boolean): string;
+  /**
+   * How `party` answered when `before`, what was said to them last, asked for their name (PANT-4142): with the name,
+   * or with nothing that could be heard. Undefined when it was not asked, or was answered with something else.
+   */
+  nameHeard(party: string, before: string | undefined): NameAnswer | undefined;
+  /** What is said to a caller whose name the model did not keep: its reply when that goes on, or thanks. */
+  thankFor(answer: NameAnswer, text: string): string;
+  /**
+   * The questions a put-through need not wait for: the name, when it was asked for twice, no answer to it could be
+   * heard, and why they are calling is known (PANT-4142). Any other answer, a refusal too, is not this.
+   */
+  unheard(facts: Readonly<Record<string, unknown>>): ReadonlySet<string>;
+  /** `text` with something to answer at its end, when it has none: the next question, or what else they need. */
+  goOn(text: string, facts: Readonly<Record<string, unknown>>, party: string): string;
+  /** A line was cut off after `heard`: a question that was not heard was not asked (PANT-4144). */
+  cutOff(heard: string): void;
 }
+
+/** A line that says what happens next, or lets them go. */
+const NEXT_STEP =
+  /\?|\b(?:let me|i(?:'ll| will|'m going to)|one (?:moment|second)|hold on|bear with|go ahead|tell me|let me know|please|putting you|connecting|i am all ears|i'm listening|good ?bye|bye|have a (?:good|great|nice|lovely)|take care|talk (?:to you )?(?:soon|later))\b/i;
+
+const THEY_ARE_LEAVING =
+  /\b(?:good ?bye|bye|(?:have|got|need) to (?:go|run)|that(?:'s| is|’s) (?:all|it|everything)|nothing else|no,? thank(?:s| you))\b/i;
+
+/** Words of a remark about a name, or of doubt about it. */
+const REMARK =
+  /\b(?:names?|ha(?:ha)*|funny|fun|joke|joking|kidding|seriously|interesting|unusual|unique|creative|love (?:it|that)|nice one|good one)\b/i;
+
+/** Whether a reply only thanks or greets them by their name, before any question. */
+function greets(text: string, name: string): boolean {
+  const [first = '', ...rest] = sentencesOf(text);
+  return (
+    /^(?:thanks|thank you|hi|hello|got it|great|nice to meet you)\b/i.test(first) &&
+    first.split(/\s+/).length <= name.split(' ').length + 6 &&
+    name.split(' ').some((word) => first.toLowerCase().includes(word.toLowerCase())) &&
+    !REMARK.test(text) &&
+    rest.every((sentence) => sentence.trim() === '' || sentence.includes('?'))
+  );
+}
+
+export const REPEAT_NAME_LINE = 'Could you repeat your name?';
+export const ANYTHING_ELSE_LINE = 'What else can I help you with?';
 
 /**
  * `known` are the question ids answered by what the receptionist held about the caller when the conversation
@@ -103,9 +154,17 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
     return config.questions.filter((q) => !done.has(q.id));
   };
   const limits = new Map(config.questions.map((q) => [q.id, limitOf(q)]));
+  /** What the last line counted, so that a line nobody heard can be taken back. */
+  let lastCounted: string[] = [];
+  /** Answers to the name question in which no name was heard, and whether one of them was something else. */
+  let blanks = 0;
+  let dodged = false;
+  const nameQuestion = config.questions.find((q) => answerKind(q) === 'name');
+  const purposeQuestion = config.questions.find((q) => answerKind(q) === 'purpose');
   const timesAsked = (id: string): number => asked.get(id) ?? 0;
   const count = (ids: Iterable<string>): void => {
-    for (const id of ids) asked.set(id, timesAsked(id) + 1);
+    lastCounted = [...ids];
+    for (const id of lastCounted) asked.set(id, timesAsked(id) + 1);
   };
   const letGo = (facts: Readonly<Record<string, unknown>>) =>
     missing(facts)
@@ -129,7 +188,50 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
     return undefined;
   };
 
+  const asksName = (text: string): boolean =>
+    nameQuestion !== undefined && sentencesOf(text).some((sentence) => asksFor(nameQuestion, sentence));
+
   return {
+    nameHeard(party, before) {
+      if (nameQuestion === undefined || known.has(nameQuestion.id) || before === undefined || !asksName(before)) return;
+      const read = spokenName(party);
+      if (read !== undefined) return { id: nameQuestion.id, ...read };
+      if (!notHeard(party)) {
+        dodged = true;
+        return undefined;
+      }
+      blanks += 1;
+      return { id: nameQuestion.id };
+    },
+    thankFor({ name, alone }, text) {
+      if (name === undefined || alone !== true || greets(text, name)) return text;
+      const goesOn = text.includes('?') && !asksName(text) && !REMARK.test(text);
+      return goesOn ? text : `Thanks, ${name}.`;
+    },
+    unheard(facts) {
+      const open = nameQuestion !== undefined && !answered(facts).has(nameQuestion.id);
+      const reason = purposeQuestion !== undefined && answered(facts).has(purposeQuestion.id);
+      return new Set(open && reason && !dodged && blanks >= ASK_LIMIT ? [nameQuestion.id] : []);
+    },
+    goOn(text, facts, party) {
+      if (text.trim() === '' || NEXT_STEP.test(text) || THEY_ARE_LEAVING.test(party)) return text;
+      const asking = isAsking(party);
+      const open = missing(facts);
+      const ids = new Set(open.map((q) => q.id));
+      const next = open.find((q) => q.required && holdOf(q.id, ids, asking) === undefined);
+      if (next !== undefined) count([next.id]);
+      const again = next !== undefined && next === nameQuestion && timesAsked(next.id) > 1;
+      return `${text.trim()} ${next === undefined ? ANYTHING_ELSE_LINE : again ? REPEAT_NAME_LINE : next.ask}`;
+    },
+    cutOff(heard) {
+      const sentences = sentencesOf(heard);
+      for (const id of lastCounted) {
+        const question = config.questions.find((q) => q.id === id);
+        if (question === undefined || sentences.some((sentence) => asksFor(question, sentence))) continue;
+        asked.set(id, Math.max(0, timesAsked(id) - 1));
+      }
+      lastCounted = [];
+    },
     noteSaid(text) {
       const ids = new Set<string>();
       for (const sentence of sentencesOf(text))

@@ -158,6 +158,18 @@ function instrumentConversation(
     publishAction(inner.outcome());
   }
 
+  /** A fixed line said outside a turn. */
+  let closed = false;
+  const spoke = (text: string) => {
+    spokenChars += text.length;
+    emitSafely(bus, {
+      ...ref,
+      type: 'reply.spoken',
+      data: { turn: turns, by: 'model' },
+      untrusted: { text: untrustedText(text, 'assistant') },
+    });
+  };
+
   const publishEnded = (data: EventData<'session.ended'>) => {
     publishAction(inner.outcome());
     if (ended) return;
@@ -246,8 +258,23 @@ function instrumentConversation(
         });
       }
       lastVerdict = key;
+      // Ended between turns: its closing line was in no reply, so it is published here (PANT-4143).
+      const closing = verdict === undefined ? undefined : inner.outcome()?.finalLine;
+      if (closing !== undefined && !closed) {
+        closed = true;
+        spoke(closing);
+      }
       return verdict;
     },
+    ...(inner.quietLine === undefined
+      ? {}
+      : {
+          quietLine() {
+            const line = inner.quietLine?.();
+            if (line !== undefined) spoke(line);
+            return line;
+          },
+        }),
     outcome() {
       const outcome = inner.outcome();
       publishAction(outcome);

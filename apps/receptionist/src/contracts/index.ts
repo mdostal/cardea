@@ -30,6 +30,7 @@ export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
 export {
+  closingWords,
   NEVER_SILENT_LINES,
   type NeverSilentLines,
   WAIT_LINE_AFTER_MS,
