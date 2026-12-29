@@ -1,0 +1,124 @@
+id: s33-tell-me
+epic: cardea-s33-installed-app
+title: "Cardea tells the operator a call happened, or says on every screen why it cannot"
+status: pending
+ticket: PANT-3737
+complexity: high
+methodology: bdd
+depends_on: ["s33-real-calls-only"]
+description: |
+  Alerts are on by default, but none reach anyone until a browser has pressed Turn push on in Devices, and nothing says
+  so. A finished call that took no message, booked nothing and was not missed sends nothing at all, and the page shows
+  nothing when a call ends. This story shows the missing path with a one-press fix, adds a test alert, adds one push
+  for every finished real call, and has the page say when a call ended or a message came. Design section 3.2,
+  proposed D156.
+acceptance_criteria:
+- "Given an install where no device is signed up for push and no channel with notify runs, when the first real call has ended and any screen is opened, then a banner says nothing will tell the operator about a call and offers Alert this computer and Alert my phone."
+- "Given a secure page, when Alert this computer is pressed, then the browser is asked, the device is subscribed as Devices does it, and the banner goes."
+- "Given a page on a plain-http LAN address, then the banner says why this address cannot be alerted and offers no press."
+- "Given the banner closed, then it stays closed on that device for seven days; given every alert kind switched off on purpose, then it does not show."
+- "Given a signed-up device, when Send a test alert is pressed, then that device alone gets one push of kind test, and a push service that refuses it is reported on the page."
+- "Given a real call that ends with no booking, no message and not missed, then one push of kind call is sent; given one that took a message, then only the message push is sent: one push per call."
+- "Given the call kind switched off in Settings, Alerts, then no call push is sent and the others still are."
+- "Given the page open when a real call ends or a message is taken, then a notice with a link shows and the tab title carries a count until the item is opened."
+- "Given any push, then it carries the kind and the id only, never caller text."
+- "Given a call push, then its title is the fixed text A call ended; given a handover, then no call push follows; given deliversNow false, then it waits as other pushes do (G9)."
+- "Given ui.push.reach on CLI, API and MCP, then it reports whether any device or channel will alert, and the banner reads it (G10)."
+- "Given ui.push.test over API or MCP, then it is refused: it runs only from a signed-in browser for its own subscription, with a written exclusion in control/exclusions.ts (G13)."
+- "Given Settings, Alerts, then one place lists this computer, my phone, text message, Slack and mail, each with a Test button and what it is told about (PANT-3737)."
+- "Given a push arriving on a signed-in device, then the service worker fetches the item's short summary from the operator listener and shows who called and why; given the fetch failing, then it shows the fixed title (design 11.2)."
+- "Given Slack, mail or text message turned on, then each finished real call sends who and why as plain text through that channel's notify (design 11.2)."
+- "Given text message, then it is off until the operator turns it on, shows the carrier's stated price and, for US numbers, the sender registration with its stated time and cost; nothing is guessed (design 11.2)."
+- "Given nobody signed up, then Home says so after the first real call (PANT-3737)."
+test_plan:
+- "Unit: push/notify.ts sends exactly one push per real call for each outcome."
+- "Unit: ui.push.test sends to the asking device only; parity on CLI, API and MCP."
+- "operator-ui: the banner's conditions (no subscription, a notify channel, insecure context, closed, all kinds off)."
+- "operator-ui: CallAlerts shows the end and message notices from the live stream."
+- "Service worker: kinds test and call have a fixed title and open the right screen."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/push/notify.ts
+    purpose: "Lines 4-16 kinds; lines 89-103 session.ended"
+  - path: apps/receptionist/src/contracts/push.ts
+    purpose: "Lines 228-238: push kinds in the contract"
+  - path: apps/receptionist/src/settings/schema.ts
+    purpose: "Line 962: pushKindOn defaults to true"
+  - path: apps/receptionist/src/operations/ops/ui.ts
+    purpose: "Lines 144-147: ui.push.key"
+  - path: apps/operator-ui/src/screens/Devices.tsx
+    purpose: "Lines 51-88, 126, 130: Turn push on and the device cards"
+  - path: apps/operator-ui/src/notify/CallAlerts.tsx
+    purpose: "In-page alerts; mounted at app/Shell.tsx:235"
+  - path: apps/operator-ui/src/notify/permission.ts
+    purpose: "Line 15: secure context"
+  - path: apps/operator-ui/public/notify-sw.js
+    purpose: "Lines 13 and 35-72: titles and clicks"
+files_to_modify:
+- file: apps/receptionist/src/push/notify.ts
+  change: "Kind call on a real call's end when no other push went"
+- file: apps/receptionist/src/contracts/push.ts
+  change: "Kinds call and test"
+- file: apps/receptionist/src/settings/schema.ts
+  change: "push.call setting"
+- file: apps/receptionist/src/operations/ops/ui.ts
+  change: "ui.push.test, and the alert path state (any subscription, any notify channel) in an existing read"
+- file: apps/operator-ui/src/app/Shell.tsx
+  change: "The banner"
+- file: apps/operator-ui/src/notify/CallAlerts.tsx
+  change: "Call ended and new message notices, tab count"
+- file: apps/operator-ui/src/screens/Devices.tsx
+  change: "Send a test alert"
+- file: apps/operator-ui/public/notify-sw.js
+  change: "Titles for call and test"
+- file: apps/receptionist/src/control/exclusions.ts
+  change: "ui.push.test is browser-only (G13)"
+files_to_create:
+- "apps/operator-ui/src/notify/NoAlertBanner.tsx"
+cross_cutting:
+- concern: documentation
+  action: "docs/operator-ui.md (the banner, the test alert, the call kind)."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "A push carries a kind and an id; no caller text in a push or a title."
+- concern: operation-parity
+  action: "ui.push.test is on the CLI, the API and MCP."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the proof call of s33-proof."
+risks:
+- severity: medium
+  description: "A call push for every call is too many."
+  mitigation: "One push per call, its own switch in Settings."
+- severity: low
+  description: "The banner annoys an operator who wants no alerts."
+  mitigation: "Closed for seven days; gone when every kind is off on purpose."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.2; section 10 answers the grill."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
