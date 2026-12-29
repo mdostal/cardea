@@ -10,6 +10,8 @@ export interface FakeGoogleEars {
   keys: (string | undefined)[];
   /** The media type of every piece of audio, and its samples as bytes. */
   audio: { mimeType: string; bytes: Buffer }[];
+  /** Leaves the next connections without an answer to their setup, or closes them after it, one entry each. */
+  trouble: ('silent' | 'closes')[];
   close(): Promise<void>;
 }
 
@@ -26,6 +28,7 @@ export async function fakeGoogleEars(
 ): Promise<FakeGoogleEars> {
   const keys: FakeGoogleEars['keys'] = [];
   const audio: FakeGoogleEars['audio'] = [];
+  const trouble: FakeGoogleEars['trouble'] = [];
   const next = opts.next ?? (() => 'I would like a meeting');
   const server = new WebSocketServer({
     port: 0,
@@ -39,6 +42,9 @@ export async function fakeGoogleEars(
     socket.on('message', (data) => {
       const message = JSON.parse(data.toString());
       if (message.setup) {
+        const now = trouble.shift();
+        if (now === 'closes') return socket.close(1011, 'overloaded');
+        if (now === 'silent') return;
         if (opts.closes) return socket.close(...opts.closes);
         return send({ setupComplete: {} });
       }
@@ -57,6 +63,7 @@ export async function fakeGoogleEars(
     url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`,
     keys,
     audio,
+    trouble,
     close: () =>
       new Promise((resolve) => {
         for (const client of server.clients) client.terminate();

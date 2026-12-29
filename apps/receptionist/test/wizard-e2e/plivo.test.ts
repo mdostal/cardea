@@ -132,33 +132,33 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
       socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
       await waitFor(() => heard > before);
     }
-    await waitFor(() => socket.readyState === WebSocket.CLOSED);
     expect(ears.heard.map((line) => line.adapterId)).toEqual(['stt.deepgram', 'stt.deepgram', 'stt.deepgram']);
     expect(ears.keys).toEqual([SPEECH_KEY]);
     expect(fake.recordings.log[0]).toBe('POST Call/{id}/Record/');
     const recorded = [...fake.recordings.made.keys()];
-    const dial = await post('action', true, { To: '14155550199' });
-    // The recording ended before the operator's phone rings: what they say to each other is not recorded.
-    expect(fake.recordings.log.slice(1, 2)).toEqual(['DELETE Call/{id}/Record/']);
-    expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
-    expect(dial.body).toContain('confirmKey="1"');
-    expect(dial.body).toContain('confirmSound="https://cardea.example.com/hooks/');
-    // S11.13 on Plivo: the operator's leg hears the caller's name and reason, found by the A leg's id,
-    // by the operator number the leg rang, or as the only call dialling.
-    const whisper =
-      '<Speak>A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.</Speak>';
-    const operatorLeg = { CallUUID: randomUUID(), From: number };
-    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198', DialALegUUID: id })).body).toContain(
-      whisper,
+    // Only the stored operator is rung, on a call of its own from the line's number (PANT-4151).
+    await waitFor(() => fake.dials.length === 1);
+    expect(fake.dials[0]).toMatchObject({ from: number, to: FORWARD_NUMBER.slice(1) });
+    expect(fake.dials[0]?.answer_url).toMatch(/^https:\/\/cardea\.example\.com\/hooks\/.+\/ring$/);
+    const operatorLeg = {
+      CallUUID: randomUUID(),
+      RequestUUID: fake.dials[0]?.request_uuid ?? '',
+      From: number,
+      To: FORWARD_NUMBER.slice(1),
+    };
+    // S11.13 on Plivo: the operator's leg hears the caller's name and reason.
+    expect((await post('ring', true, operatorLeg)).body).toContain(
+      '<Speak>Call from Riley Sample with Example Publishing about book design project next month. Press 1 to take it, or 2 to pass.</Speak>',
     );
-    expect((await post('confirm', true, { ...operatorLeg, To: FORWARD_NUMBER.slice(1) })).body).toContain(whisper);
-    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198' })).body).toContain(whisper);
-    expect((await post('confirm', false, operatorLeg)).status).toBe(403);
+    expect((await post('ring', false, operatorLeg)).status).toBe(403);
     // Cardea places no forwarding test call (J3.50), so there is no answered leg to serve.
     expect((await post('test', true, { CallUUID: randomUUID(), From: number, To: '12025550142' })).status).toBe(404);
-    for (const DialAction of ['answer', 'connected'])
-      await post('dial', true, { DialAction, DialALegUUID: id, DialBLegUUID: randomUUID() });
-    expect((await post('result', true, { DialStatus: 'completed' })).status).toBe(200);
+    expect((await post('ring', true, { ...operatorLeg, Digits: '1' })).body).toContain('<Conference');
+    await waitFor(() => socket.readyState === WebSocket.CLOSED);
+    // The recording ended before the caller left the stream: what they say to each other is not recorded.
+    expect(fake.recordings.log.slice(1, 2)).toEqual(['DELETE Call/{id}/Record/']);
+    expect((await post('action')).body).toContain('<Conference');
+    expect((await post('result', true, { CallStatus: 'completed' })).status).toBe(200);
     transport.close();
     // The sound is on this computer, no longer at Plivo, and plays from the call's page.
     expect(recorded).toHaveLength(1);

@@ -17,7 +17,7 @@ The setup wizard's "Call recording" step says the same in five lines: "Phone: th
 
 - **Audio is the carrier's recording, not Cardea's.** On Twilio no audio is stored by Cardea; [a Plivo line differs](#a-plivo-line). When audio is on, Cardea asks the carrier to record the call (both sides, as two channels) under the operator's own carrier account, and keeps only the carrier's recording id with the call record (`calls.show` returns it with `read_sensitive`). You can play it, save it and delete it from Cardea too.
 - **The transcript stays on this machine**, in the receptionist's own file, written once at the end of the call. Each call record carries `recording_mode` (`audio` or `transcript_only`) and `recording_state` (`on`, `off` or `stopped`).
-- **Audio covers the conversation with the receptionist.** The recording starts when the caller first speaks after the announcement (on a Plivo line, once the announcement has been heard to its end) and stops when the conversation ends; the call after a forward, between the caller and the operator, is not recorded.
+- **Audio covers the conversation with the receptionist.** The recording starts when the caller first speaks after the announcement (on a Plivo line, once the announcement has been heard to its end) and stops when the conversation ends, or before you and the caller are connected; what you two say to each other is not recorded.
 - If the carrier cannot start the recording, the call goes on, a warning is logged, and the call record says `transcript_only`.
 
 ## A Plivo line
@@ -26,7 +26,7 @@ The address of a Plivo recording is open to anyone who has it unless the account
 
 - Plivo records the call, the caller and the receptionist on separate sides, for four hours at most.
 - When the recording ends, Cardea brings the file to this machine (`recordings/` in the receptionist's folder, readable by you only) and deletes Plivo's copy. It tries after 3, 10, 30 and 120 seconds, then at every start and every ten minutes, until both are done. The address is never shown, stored or logged.
-- Before the operator's phone rings, the recording ends. What you and the caller say to each other is not recorded.
+- What you and the caller say to each other is never recorded: the recording ends before you two are connected. On a Plivo line the caller stays with the receptionist while your phones ring, so that part, and the message they leave when nobody answers, are in the recording too. On every other line the recording ends before your phone rings.
 - Until the file is here, playing it answers "not ready yet" (409, `recording_not_ready`). One that Plivo never had answers 404, `recording_missing`.
 - Only calls that run on `voice_runtime.carrier_speech` can be recorded: any other way does not hear a caller ask to stop. Those keep a transcript only.
 - Plivo may charge for recording and for keeping it; see its price list.

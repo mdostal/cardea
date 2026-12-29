@@ -241,7 +241,7 @@ When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turn
 A call never ends for no reason, and never without words (PANT-4143). On a phone call and a talk in the page:
 
 1. Six seconds after the receptionist stopped speaking it asks "Hey, are you still there?", with the open question again if there was one.
-2. Eight seconds after that it says "Sorry, I haven't heard anything. If you aren't coming through, please call back and try again.", keeps the message and ends.
+2. Eight seconds after that it says "Sorry, I haven't heard anything. If you aren't coming through, please call back and try again." and ends. A caller who left something to pass on, more than a greeting, a name or whom they want, also hears "I have kept your message." (PANT-4161).
 
 Anything that is heard starts this afresh, and a sound on the line after the check puts off the end. A caller who asks for a moment ("hold on a second") gets twenty seconds more. A caller who waits for a person, on hold or while phones ring, is not asked. The check does not count as the caller speaking. Both lines are in the transcript and in the live view.
 

@@ -141,8 +141,8 @@ it('a Plivo line is connected, heard and answered with only a Google key', async
     };
   };
 
-  /** One signed call: the caller says `LINE` once the greeting has played. */
-  const call = async () => {
+  /** One signed call: the caller says `LINE` once the greeting has played. `lost`: nobody can hear them. */
+  const call = async (lost = false) => {
     const heardFrom = said.length;
     const audioFrom = ears.audio.length;
     const local = h.started.at(-1)?.publicUrl ?? '';
@@ -183,7 +183,12 @@ it('a Plivo line is connected, heard and answered with only a Google key', async
       lines.push(LINE);
       const payload = Buffer.alloc(160, 0x90).toString('base64');
       socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload } }));
-      await waitFor(() => said.length > greeted);
+      if (lost) {
+        await waitFor(() => socket.readyState === WebSocket.CLOSED, 20_000);
+        expect(said).toHaveLength(greeted);
+        return;
+      }
+      await waitFor(() => said.length > greeted, 8000);
       expect(said.slice(greeted).join(' ')).toContain(REPLY);
       expect(said.length).toBeGreaterThan(heardFrom);
       expect(ears.audio.slice(audioFrom).map((one) => one.mimeType)).toEqual(['audio/pcm;rate=8000']);
@@ -224,6 +229,18 @@ it('a Plivo line is connected, heard and answered with only a Google key', async
   post = await start();
   expect(await post({})).toMatchObject({ number, ready: true });
   await call();
+
+  // Google never gets ready, as on a real call: the listening starts again and hears what was said meanwhile (PANT-4160).
+  ears.trouble.push('silent');
+  await call();
+  // It breaks each time: the call ends, as our failure and as one to ring back, not as a caller who hung up.
+  ears.trouble.push(...Array.from({ length: 6 }, () => 'closes' as const));
+  await call(true);
+  const last = JSON.parse(await must('calls', 'list', SLUG, '--json'));
+  expect((last.calls ?? last)[0]).toMatchObject({
+    outcome: { kind: 'ended', why: 'our_failure' },
+    missed: 'our_failure',
+  });
 
   expect(new Set(ears.keys)).toEqual(new Set([MODEL_KEY]));
   expect(new Set(voiceKeys)).toEqual(new Set([MODEL_KEY]));
