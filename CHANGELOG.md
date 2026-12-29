@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
 - Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.
 - Open a phone call and see who called, side by side: the name they gave, the name the phone company lists, their number, and whether the phone network checked it, with a sentence where these do not fit. If the name lookup is switched on or off at the phone company, the Phone numbers page notices and says so. (**not proven live**)

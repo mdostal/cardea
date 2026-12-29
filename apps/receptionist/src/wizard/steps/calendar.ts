@@ -19,6 +19,7 @@ import {
   MEETING_STT,
   type MeetingSettings,
 } from '../../settings/schema.js';
+import { spokenName } from '../../store/answers-for.js';
 import type { CoreWizardStep } from '../plan.js';
 import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
@@ -133,7 +134,7 @@ export function answersMeetings(answers: Answers): boolean {
  * start, as a meeting fills them in when the receptionist has no character. Left as written without one.
  */
 export function openingLinePreview(line: string, brand: string | undefined): string {
-  const name = brand?.trim() ?? '';
+  const name = spokenName(brand?.trim() ?? '');
   return name === '' ? line : renderOpeningLine(line, { receptionistName: name, answersFor: name });
 }
 

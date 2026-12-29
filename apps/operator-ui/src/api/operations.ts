@@ -1751,6 +1751,11 @@ export interface Operations {
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   /** An empty name goes back to the usual one. The name now shown is in `untrusted`. */
+  /** Whom it answers for (PANT-4260): a company by its name, or a person. The new one is in `untrusted`. */
+  'receptionist.answers_for': {
+    input: { slug: string; personal: boolean; name: string; together?: boolean };
+    output: { receptionist: string; personal: boolean; changed: string[] };
+  };
   'receptionist.rename': { input: { slug: string; name: string }; output: { slug: string; named: boolean } };
   // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
   // are absent from `data` unless null.

@@ -9,6 +9,7 @@
 // integrations checklist (PANT-3161).
 import { useId } from 'react';
 import type { WizardChoiceOption, WizardFieldView } from '../api/operations';
+import { WhomField } from '../app/whom';
 import { WithLinks } from './WithLinks';
 
 export type FieldValue = string | boolean | undefined;
@@ -193,6 +194,20 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
       </fieldset>
     );
   }
+
+  // Whom it answers for: a company, or Personal as a choice of its own (PANT-4260).
+  if (field.name === 'brand')
+    return (
+      <div className="wizard-field" data-field={field.name} data-kind={field.kind}>
+        <WhomField
+          value={typeof value === 'string' ? value : ''}
+          onChange={onChange}
+          legend="It answers for"
+          companyLabel={field.label}
+          problem={problem}
+        />
+      </div>
+    );
 
   return (
     <div className="wizard-field" data-field={field.name} data-kind={field.kind}>
