@@ -145,7 +145,8 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     expect(dial.body).toContain('confirmSound="https://cardea.example.com/hooks/');
     // S11.13 on Plivo: the operator's leg hears the caller's name and reason, found by the A leg's id,
     // by the operator number the leg rang, or as the only call dialling.
-    const whisper = '<Speak>A call from Riley Sample about book design project next month; press 1 to take it.</Speak>';
+    const whisper =
+      '<Speak>A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.</Speak>';
     const operatorLeg = { CallUUID: randomUUID(), From: number };
     expect((await post('confirm', true, { ...operatorLeg, To: '14155550198', DialALegUUID: id })).body).toContain(
       whisper,

@@ -1072,8 +1072,13 @@ export async function createConversation(
       const ask = text.search(ASKS);
       const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
       const closing = cut === undefined ? '' : text.slice(0, cut + 1);
-      const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
-      text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
+      if (action.type === 'forward') {
+        // A caller about to be put through is never told goodbye (PANT-3738).
+        text = closing || (lines.emptyClose?.forward ?? 'One moment, please.');
+      } else {
+        const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
+        text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
+      }
       ownWords = false;
     }
     // A question of theirs is never left open at the end without a word about it.

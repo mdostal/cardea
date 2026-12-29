@@ -285,7 +285,9 @@ it.each([
     const leg = { CallSid: `v3:${randomUUID()}`, To: FORWARD_NUMBER, ...(parent ? { ParentCallSid: id } : {}) };
     const prompt = await post('confirm', true, leg);
     expect(prompt.body).toContain('<Gather');
-    expect(prompt.body).toContain('A call from Riley Sample about book design project next month; press 1 to take it.');
+    expect(prompt.body).toContain(
+      'A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.',
+    );
     expect((await post('confirm', true, leg)).body).toContain('<Hangup');
     expect((await post('accept', true, { ...leg, CallSid: `v3:${randomUUID()}`, Digits: '1' })).body).toContain(
       '<Hangup',

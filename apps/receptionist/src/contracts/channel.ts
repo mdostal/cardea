@@ -176,7 +176,7 @@ export interface LiveConversation {
    * The caller's name and reason as the conversation kept them so far (s11-one-phone): untrusted
    * data, spoken in the operator's whisper and nowhere else. Optional; absent means none known.
    */
-  callerStated?(): { name?: string; reason?: string };
+  callerStated?(): { name?: string; company?: string; reason?: string };
   /**
    * Who the meeting service says is speaking in the next turn (j3-meeting-screening): the platform's own
    * text, kept with the transcript for the operator. It is not part of the turn, so no model sees it.

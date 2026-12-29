@@ -160,7 +160,7 @@ Each call ends with exactly one recorded outcome.
 
 A forward is a "cold" transfer with a check on the operator's side. When the operator's phone is answered, only the operator hears a short line:
 
-> A call from Sam about the kitchen quote; press 1 to take it.
+> A call from Sam with Oak Kitchens about the kitchen quote; press 1 to take it.
 
 The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 

@@ -71,12 +71,21 @@ import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
 import { realtimeTurnText, tapRealtime } from './realtime-taps.js';
 
-/** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
-export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
+/** The name, company and reason a caller gave, from the screening facts; untrusted data for the whisper. */
+export function callerStated(facts: Readonly<Record<string, string>>): {
+  name?: string;
+  company?: string;
+  reason?: string;
+} {
   const pick = (...keys: string[]) => keys.map((key) => facts[key]?.trim()).find((value) => value);
   const name = pick('name', 'caller_name');
+  const company = pick('company', 'organisation', 'organization');
   const reason = pick('reason', 'topic', 'purpose');
-  return { ...(name === undefined ? {} : { name }), ...(reason === undefined ? {} : { reason }) };
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(company === undefined ? {} : { company }),
+    ...(reason === undefined ? {} : { reason }),
+  };
 }
 
 export type HostMode = 'screen' | 'message_only';
