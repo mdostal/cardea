@@ -302,6 +302,24 @@ checks:
     claims:
       - plivo
 
+  - id: plivo-recording
+    title: A recorded call on a Plivo line
+    criterion: >-
+      On a real Plivo line with audio on, a call hears the announcement whole before the greeting, and
+      Plivo records only after it. Recording can be started while the call is inside a stream; the file
+      has the caller and the receptionist on separate sides, and which is left is written here. "Stop
+      recording" ends it at once. On a call that is put through, the recording ends before the operator's
+      phone rings. Within a few minutes of the end the file is on this machine, plays from the call's
+      page, and is gone from the Plivo account. How soon the file was there, the host its address names
+      and the status of a stop after the caller hung up are written here, with no number.
+    where: docs/recording.md (A Plivo line); apps/receptionist/test/recording/plivo-recorder.test.ts (fake Plivo only)
+    tickets: [PANT-3736]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
   - id: pwa-on-a-phone
     title: The operator app installed on a phone
     criterion: >-
