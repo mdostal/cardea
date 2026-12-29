@@ -1,0 +1,16 @@
+id: s34-insights-page
+epic: cardea-s34-all-conversations
+title: 'The Insights page'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-insights-show
+description: >-
+  Who did what, with every number opening the conversations behind it.
+acceptance_criteria:
+- 'Every number opens its conversations with the same count.'
+- 'What is not recorded is said, not shown as 0.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -14,6 +14,8 @@ import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import type { StreamEvent } from '../api/events';
 import { type CallRecord, type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
+import { HandledBy } from '../app/Face';
+import { useScope } from '../app/scope';
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
@@ -39,6 +41,8 @@ import {
   whenInList,
 } from '../records/text';
 import { turnEvents } from '../records/turns';
+import { useLines } from '../records/useLines';
+import { readable } from './PhoneLine';
 
 const CALLER_MARK = 'As the caller said it';
 
@@ -194,9 +198,11 @@ function isRecord(call: CallRecord | CallSummary): call is CallRecord {
 
 export function CallDetail({ id }: { id: string }) {
   const { slug } = useSelection();
+  const scope = useScope();
   const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
+  const phoneLines = useLines();
   const { lines, delays } = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
   const caller = useCaller(slug, withheld ? null : (call?.message_id ?? null));
   const turns = useMemo(
@@ -206,7 +212,7 @@ export function CallDetail({ id }: { id: string }) {
 
   const back = (
     <p className="small">
-      <Link href="/calls">‹ Calls</Link>
+      <Link href={scope.back}>‹ Conversations</Link>
     </p>
   );
 
@@ -228,6 +234,8 @@ export function CallDetail({ id }: { id: string }) {
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
   // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
   const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
+  const from = untrustedAt(loaded.untrusted, 'call.caller_number');
+  const line = phoneLines.find((one) => one.id === call.line_id);
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
 
@@ -247,7 +255,18 @@ export function CallDetail({ id }: { id: string }) {
         {name?.text ? `${channelName(call)} · ` : null}
         <time dateTime={call.started_at}>{whenInList(call.started_at)}</time> ·{' '}
         {duration(call.started_at, call.ended_at)}
+        {line && phoneLines.length > 1 ? ` · ${line.name}` : null}
       </p>
+      {scope.several && slug ? (
+        <p className="call-by">
+          <HandledBy slug={slug} />
+        </p>
+      ) : null}
+      {from?.text ? (
+        <section className="call-caller" aria-label="Called from">
+          <UntrustedText inline label="Called from" text={readable(from.text)} source={from.source} />
+        </section>
+      ) : null}
       {caller.number ? (
         <section className="call-caller" aria-label="Caller">
           <UntrustedText

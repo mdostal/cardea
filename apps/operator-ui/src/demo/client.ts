@@ -21,6 +21,7 @@ import type {
 } from '../api/operations';
 import type { PersonClient, PhoneLine } from '../api/person';
 import { ANSWERING } from '../app/connections';
+import { demoConversations, demoPeople } from './conversations';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
 import recorded from './wizard-script.json';
 
@@ -281,6 +282,16 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
           const { calls, untrusted: words } = exampleCalls(now);
           return { data: { calls }, untrusted: words };
         }
+      case 'conversations.list':
+        return demoConversations(now, input);
+      case 'conversations.people':
+        return demoPeople(now, input);
+      case 'conversations.find': {
+        const held = exampleCalls(now).calls.some((call) => call.id === input.id);
+        return {
+          data: { held_by: held ? [{ receptionist: EXAMPLE_SLUG, kind: 'conversation' }] : [], not_read: [] },
+        };
+      }
       case 'messages.list': {
         if (receptionists.length === 0) return { data: { messages: [] } };
         const all = exampleMessages(now, readMessages);

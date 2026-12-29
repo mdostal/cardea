@@ -51,7 +51,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
 import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
-import { byNumber, byRoute, recordCall } from './lines.js';
+import { byNumber, byRoute, lineIdOf, recordCall, withLineId } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
@@ -301,6 +301,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(deps.live === undefined ? {} : { live: deps.live, operator: callOutput(speechRuntime, () => channel) }),
   });
 
+  const answers = withLineId(home, receptionist.host);
   return {
     ...phoneWiring({
       settings: {
@@ -327,7 +328,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     host: {
       ...receptionist.host,
       async begin(init) {
-        const call = await receptionist.host.begin(init);
+        const call = await answers.begin(init);
         const line = await lineNow().catch(() => undefined);
         if (line) await recordCall(home, line.route).catch((error) => warn(error, 'the last call was not noted'));
         return call;
@@ -346,12 +347,14 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       }
     },
     // A new call answered busy is a missed call in Calls, and the operator is told (PANT-3654).
-    missed: async (call) => {
+    missed: async ({ ends, ...call }) => {
+      const line = ends && (await lineIdOf(home, ends));
       const at = new Date(clock.now()).toISOString();
       const file = await openReceptionistFile(home, slug);
       try {
         const kept = await recordMissedCall(file.store, {
           ...call,
+          ...(ends && { ends: { from: ends.from, ...(line === undefined ? {} : { line }) } }),
           kind: 'busy',
           startedAt: at,
           endedAt: at,

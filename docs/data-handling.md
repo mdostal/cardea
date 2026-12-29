@@ -11,7 +11,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Contact | knowledge graph in `cardea.db`, or the memory adapter you chose | name, phone numbers, email addresses, notes and the relation you set |
 | Remembered calls | `cardea.db`, or the memory adapter you chose | a short summary of earlier calls, keyed on the contact |
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
-| Calls | `cardea.db` | times, channel, outcome, the model's summary |
+| Calls | `cardea.db` | times, channel, outcome, the model's summary; for a phone call also the caller's number, or that it was withheld, the name it is listed under, and which of your lines was dialled, by an id (D157) |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
@@ -25,6 +25,8 @@ Private assistant events stay in memory until call end. A crash loses the unsave
 
 A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
 
+The number itself is kept with the call since D157, so you can see who rang and call back. It stays on this machine. It is in no log, no event, no question to a model and nothing a caller hears; an operation returns it only to a token with `read_sensitive`. Calls from before have none.
+
 ## Erase one person
 
 ```bash
@@ -35,7 +37,7 @@ cardea contacts forget <slug> --contact <id>     # the id that calls show and me
 
 The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
 
-It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+It erases the contact with its notes and interactions, remembered calls and card, calls with their number, transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
@@ -72,7 +74,7 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |
-| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
+| `transcripts_days` | transcript, events, summary, the caller's number and the name it is listed under, and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times, outcome and dialled line, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
 | `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does; also which greeting and which assistant a caller had last, when that is older than the period | every contact you gave another relation, and every contact with no relation stored |
 

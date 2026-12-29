@@ -1,0 +1,25 @@
+id: s34-conversations-page
+epic: cardea-s34-all-conversations
+title: 'Conversations for everyone'
+status: done
+ticket: PANT-3817
+proof:
+- apps/operator-ui/test/screens/calls.test.tsx
+- apps/operator-ui/test/app/everyone.test.tsx
+- apps/operator-ui/test/contract/calls-messages.test.ts
+- apps/operator-ui/e2e/everyone.e2e.ts
+complexity: high
+methodology: bdd
+depends_on:
+- s34-conversations-list
+- s34-scope
+description: >-
+  The Conversations page reads conversations.list by scope and names who handled each row. This is where the three new operations go on the browser's list.
+acceptance_criteria:
+- 'Given three receptionists with a call each, then Everyone shows three rows without a press, and each opens from any scope.'
+- 'An old /calls/<id> link opens.'
+- 'Partial, empty and error states read as in the design.'
+- 'An install with one receptionist looks as it does now, less one row of tabs.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

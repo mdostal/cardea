@@ -53,6 +53,48 @@ export interface ReceptionistSummary {
   /** True when the operator gave the name. */
   named?: boolean;
   level?: string;
+  /** The role template it works as (PANT-3747); null for the setup helper. Absent from an older service, as below. */
+  job?: string | null;
+  /** `inside` works for the team only. */
+  audience?: 'outside' | 'inside' | null;
+  /** Who answers by default; its name is in `untrusted`. `picture`: its face has a still picture. */
+  assistant?: { id: string; name?: string; picture: boolean } | null;
+  /** The phone lines it answers now, by the `id` of `numbers.list`. */
+  line_ids?: string[];
+}
+
+/** What a conversation is (PANT-3747); `missed` and `message` are parts of `call`. */
+export type ConversationType = 'call' | 'meeting' | 'typed' | 'test';
+export type ConversationKind = ConversationType | 'missed' | 'message';
+
+/** One row of `conversations.list`: a call as `calls.list` gives it, and whose it is. */
+export interface ConversationSummary extends CallSummary {
+  receptionist: string;
+  type: ConversationType;
+  assistant: string | null;
+}
+
+/** One row of `conversations.people`; the names, the number, the listed name and the company are in `untrusted`. */
+export interface CallerSummary {
+  contact_id: string;
+  company?: string;
+  names: { name?: string }[];
+  caller_number?: string | null;
+  listed_as?: string | null;
+  calls: number;
+  first_at: string;
+  last_at: string;
+  receptionists: string[];
+}
+
+export interface ConversationFilter {
+  slugs?: string[];
+  line?: string;
+  since?: string;
+  until?: string;
+  search?: string;
+  limit?: number;
+  cursor?: string;
 }
 
 /** One setup interview as `intake.list` returns it (S16). */
@@ -254,6 +296,10 @@ export interface CallSummary {
   vouched_by: 'terminal' | 'channel' | null;
   /** What the phone network said of the caller's number (PANT-3622). Null: no number was checked. */
   number_check: 'verified' | 'not_verified' | 'unchecked' | null;
+  /** The caller hid the number (PANT-3747). Null: no phone call, or one from before this was kept. */
+  number_withheld: boolean | null;
+  /** The phone line that was dialled, as the `id` of `numbers.list`; null like `number_withheld`. */
+  line_id: string | null;
   /**
    * A phone caller who got nobody and left no word (PANT-3654): put through and not taken, gone before a word,
    * a busy line, or a call the phone company lists that Cardea never saw. Null: not a missed call.
@@ -261,6 +307,8 @@ export interface CallSummary {
   missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | null;
   /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
   listed_as?: string | null;
+  /** The number the caller rang from (PANT-3747), only in `untrusted` and with `read_sensitive`. */
+  caller_number?: string | null;
 }
 
 /**
@@ -1460,6 +1508,8 @@ export interface NoteDestination {
 
 /** One phone number of the install (PANT-3521). Its label is under `untrusted` (`numbers[0].label`). */
 export interface PhoneEntry {
+  /** The line's own id, which a call names by `line_id` (PANT-3747). */
+  id: string;
   number: string;
   /** The receptionist whose phone company account holds it. */
   account: string;
@@ -1821,6 +1871,37 @@ export interface Operations {
   'calls.list': {
     input: { slug: string; limit?: number; include_first_phone?: boolean };
     output: { calls: CallSummary[]; first_phone_id?: string | null };
+  };
+  // Over every receptionist this sign-in reaches, or the `slugs` named (PANT-3747).
+  'conversations.list': {
+    input: ConversationFilter & { types?: ConversationKind[] };
+    output: {
+      conversations: ConversationSummary[];
+      counts: Record<ConversationKind | 'all', number>;
+      next: string | null;
+      not_read: string[];
+      sensitive_withheld: boolean;
+    };
+  };
+  'conversations.people': {
+    input: ConversationFilter;
+    output: {
+      people: CallerSummary[];
+      total: number;
+      withheld: { calls: number; last_at: string | null };
+      next: string | null;
+      not_read: string[];
+    };
+  };
+  'conversations.find': {
+    input: { id: string };
+    output: {
+      held_by: {
+        receptionist: string;
+        kind: 'conversation' | 'message' | 'meeting' | 'booking' | 'thread';
+      }[];
+      not_read: string[];
+    };
   };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.compare': {

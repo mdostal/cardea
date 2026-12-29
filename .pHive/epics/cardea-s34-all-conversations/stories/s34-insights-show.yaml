@@ -1,0 +1,16 @@
+id: s34-insights-show
+epic: cardea-s34-all-conversations
+title: 'insights.show'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-types
+description: >-
+  The figures of the design that have a store today, per receptionist and total.
+acceptance_criteria:
+- 'Every figure equals the count of conversations.list with the same filters.'
+- 'No score is shown under 20 calls, and tests are left out.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

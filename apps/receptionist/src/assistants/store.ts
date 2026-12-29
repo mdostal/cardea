@@ -6,10 +6,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CharacterVoiceSchema } from '../character/format.js';
-import { readLibraryCharacter, receptionistCharacterId } from '../character/library.js';
+import { isCharacterId, libraryDirOf, readLibraryCharacter, receptionistCharacterId } from '../character/library.js';
 import { characterLibraryMigrated, migrateCharacterLibrary } from '../character/library-migration.js';
-import { readInstalledCharacter } from '../character/store.js';
+import { characterDirOf, readInstalledCharacter } from '../character/store.js';
 import type { HomePath } from '../home/resolve.js';
+import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
@@ -27,7 +28,7 @@ import {
   type RoleMix,
   type RolePairing,
 } from './model.js';
-import { type NameRow, type ShownName, shownNames } from './names.js';
+import { type JobId, jobOf, type NameRow, type ShownName, shownNames } from './names.js';
 
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
@@ -220,6 +221,67 @@ export function readShownNames(home: HomePath, slugs: readonly string[]): Promis
       .filter((row) => slugs.includes(row.slug))
       .map((row): NameRow => ({ slug: row.slug, operatorName: row.operator_name, job: row.job }));
     return shownNames(named, await state(home, store));
+  });
+}
+
+/**
+ * Whether an assistant wears a character, which always has a still picture: its folder is checked when it is taken in,
+ * so this only looks that it is there. Reading and checking every image would slow a list that is read on each page.
+ */
+function wearsCharacter(home: HomePath, assistant: Assistant): boolean {
+  const { character } = assistant;
+  if (character === null) {
+    return assistant.derived && existsSync(join(characterDirOf(home, assistant.slug), 'character.yaml'));
+  }
+  return isCharacterId(character) && existsSync(join(libraryDirOf(home, character), 'character.yaml'));
+}
+
+/** What a list that draws receptionists as faces and groups needs of one of them (PANT-3747). */
+export interface ReceptionistCard extends ShownName {
+  /** The role template it works as; null for the setup helper, which has no job. */
+  job: JobId | null;
+  audience: RoleAudience;
+  /** Who answers by default; `picture` when the character it wears has a still picture. */
+  assistant: { slug: string; name: string; picture: boolean } | null;
+  /** The ids of the phone lines it answers. */
+  lines: string[];
+}
+
+/** The cards of `slugs`, compared with nothing outside it; empty when the install has no registry yet. */
+export function readReceptionistCards(
+  home: HomePath,
+  slugs: readonly string[],
+): Promise<Map<string, ReceptionistCard>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(new Map());
+  return withRegistry(home, async (store) => {
+    const rows = await store.all<{ slug: string; operator_name: string | null; job: string | null }>(
+      `select slug, operator_name, job from receptionists
+        where slug in (select value from json_each(?)) order by created_at, slug`,
+      [JSON.stringify(slugs)],
+    );
+    const lines = await store.all<{ slug: string; line_id: string }>(
+      'select r.slug, l.line_id from phone_lines l join receptionists r on r.id = l.target_id order by l.number',
+    );
+    const now = await state(home, store);
+    const names = shownNames(
+      rows.map((row): NameRow => ({ slug: row.slug, operatorName: row.operator_name, job: row.job })),
+      now,
+    );
+    return new Map(
+      rows.map((row) => {
+        const pairing = now.pairings.find((p) => p.role === row.slug);
+        const audience = pairing?.audience ?? 'outside';
+        const who = now.assistants.find((a) => a.slug === pairing?.defaultAssistant);
+        const card: ReceptionistCard = {
+          ...(names.get(row.slug) ?? { name: row.slug, named: false }),
+          job: row.slug === SETUP_HELPER_SLUG ? null : jobOf(row, audience),
+          audience,
+          assistant: who === undefined ? null : { slug: who.slug, name: who.name, picture: wearsCharacter(home, who) },
+          lines: lines.filter((line) => line.slug === row.slug).map((line) => line.line_id),
+        };
+        return [row.slug, card] as const;
+      }),
+    );
   });
 }
 

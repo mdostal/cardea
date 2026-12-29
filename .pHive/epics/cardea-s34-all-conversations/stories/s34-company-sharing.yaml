@@ -1,0 +1,16 @@
+id: s34-company-sharing
+epic: cardea-s34-all-conversations
+title: 'Shared between companies'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-scope
+description: >-
+  Companies stay fully separate by default. The page lists each pair with everything off; what a switch may open waits for the operator's answer.
+acceptance_criteria:
+- 'Until that answer every switch is greyed, with the reason.'
+- 'With every switch off, nothing of one company is seen, counted or joined in another.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

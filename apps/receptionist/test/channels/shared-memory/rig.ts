@@ -13,6 +13,7 @@ import type { CardChange } from '../../../src/calls/card.js';
 import { runTextChannel } from '../../../src/channels/text/index.js';
 import { type ScriptedTextOptions, scriptedTextChannel } from '../../../src/channels/text/scripted.js';
 import { storedSettings } from '../../../src/cli/services.js';
+import type { PhoneEnds } from '../../../src/contracts/caller-number.js';
 import { deriveContactId } from '../../../src/contracts/contact.js';
 import type { ConversationHost } from '../../../src/contracts/index.js';
 import { createLiveSide } from '../../../src/core/live-side.js';
@@ -303,6 +304,8 @@ export async function sharedMemoryRig(
         channelSessionRef?: string;
         /** The name the phone company lists for the number (CNAM, PANT-3641), as the phone channel reads it. */
         listedName?: string;
+        /** The two numbers of the call, as the phone channel hands them on (PANT-3747). */
+        ends?: PhoneEnds;
         resolveContact?: (contactId: string) => string | Promise<string>;
       } = {},
     ) {
@@ -319,6 +322,7 @@ export async function sharedMemoryRig(
         channelSessionRef,
         contact,
         ...(opts.listedName === undefined ? {} : { listedName: opts.listedName }),
+        ...(opts.ends === undefined ? {} : { ends: opts.ends }),
       });
       const say = async (text: string): Promise<string> => {
         let said = '';

@@ -62,7 +62,7 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   await page.goto(`${origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.locator('.who > summary').click();
+  await page.locator('.who-open').first().click();
   await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
   return page;
 }
@@ -93,7 +93,7 @@ async function openScreen(page: Page, name: string): Promise<void> {
   }
   if (entry !== name)
     await page
-      .getByRole('navigation', { name: name === 'Messages' ? 'Conversation kinds' : `${entry} screens` })
+      .getByRole('navigation', { name: `${entry} screens` })
       .getByRole('link', { name: new RegExp(`^${name}\\b`) })
       .click();
 }
@@ -240,7 +240,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
 
   // The other screens load their data from the real service too.
   for (const [name, request] of [
-    ['Conversations', 'calls.list'],
+    ['Conversations', 'conversations.list'],
     ['Messages', 'messages.list'],
     ['Settings', 'settings.show'],
     ['Approvals', 'approvals.list'],
@@ -299,7 +299,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.goto(`${server.url}/`);
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.locator('.who > summary').click();
+    await page.locator('.who-open').first().click();
     await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
     await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
@@ -472,7 +472,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       for (const sub of await links('main a')) paths.add(sub);
     }
     if (path === '/ui/calls') {
-      const detail = page.locator('.call-row a').first();
+      const detail = page.locator('.convo a').first();
       await detail.waitFor();
       paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
     }

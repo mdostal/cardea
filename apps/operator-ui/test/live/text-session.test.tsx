@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
 import { Calls } from '../../src/screens/Calls';
+import { conversations } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { lineTexts, push, transcript } from '../support/live';
 import { callRow, NOW, taken } from '../support/records';
@@ -71,7 +72,10 @@ describe('a text conversation in the operator UI (C4.100)', () => {
 
   it('the call list names the channel of a text conversation, live and past', async () => {
     const past = { ...callRow(1, taken('m-1'), 30), channel_id: 'channel.telegram' };
-    const { client } = createFakeClient({ ...defaultHandlers(), 'calls.list': () => ({ calls: [past] }) });
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'conversations.list': conversations([{ call: past, type: 'typed' }]),
+    });
     const services = fakeServices({ client });
     const { container } = renderScreen(<Calls now={() => NOW} />, { services, path: '/calls' });
     await waitFor(() => expect(container.querySelector('[data-call="c-0001"]')).toBeTruthy());
@@ -81,6 +85,6 @@ describe('a text conversation in the operator UI (C4.100)', () => {
     const live = container.querySelector(`[data-live="${CALL}"]`);
     expect(live?.textContent).toContain('Slack');
     expect(live?.textContent).toContain('<i>Riley</i>');
-    expect(container.querySelectorAll('.call-row i')).toHaveLength(0);
+    expect(container.querySelectorAll('.call-row i, .convo i')).toHaveLength(0);
   });
 });

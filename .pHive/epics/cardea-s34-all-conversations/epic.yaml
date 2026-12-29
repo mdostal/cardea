@@ -1,0 +1,109 @@
+name: cardea-s34-all-conversations
+title: 'All conversations in one place: company, then receptionist, then every call and message'
+status: in_progress
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s31-launch
+version_bump: minor
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D10
+- D27
+- D41
+- D58
+- D140
+proposed_decisions:
+- 'D157: the caller''s number and the dialled line are kept with a call, for the operator only'
+done_when: A person who rings any number of the company finds that call in Conversations without choosing a receptionist first, sees who handled it, and can list everyone who called a line.
+stories:
+- id: s34-list-facts
+  title: 'receptionist.list says job, side, who answers, picture and lines'
+  complexity: low
+  depends_on: []
+- id: s34-caller-number
+  title: 'Keep the caller''s number and the dialled line with a call'
+  complexity: high
+  depends_on: []
+- id: s34-conversations-list
+  title: 'conversations.list across the receptionists a caller may reach'
+  complexity: high
+  depends_on:
+  - s34-list-facts
+  - s34-caller-number
+- id: s34-people-and-find
+  title: 'conversations.people and conversations.find'
+  complexity: medium
+  depends_on:
+  - s34-conversations-list
+- id: s34-scope
+  title: 'One scope for the app, and the row of faces'
+  complexity: high
+  depends_on:
+  - s34-list-facts
+- id: s34-conversations-page
+  title: 'Conversations for everyone'
+  complexity: high
+  depends_on:
+  - s34-conversations-list
+  - s34-scope
+- id: s34-types
+  title: 'The other types in one list'
+  complexity: high
+  depends_on:
+  - s34-conversations-page
+- id: s34-people-page
+  title: 'Who called our number'
+  complexity: medium
+  depends_on:
+  - s34-people-and-find
+  - s34-conversations-page
+- id: s34-live-for-all
+  title: 'Live view and alerts for every receptionist'
+  complexity: high
+  depends_on:
+  - s34-scope
+- id: s34-needs-you
+  title: 'Needs you, across receptionists'
+  complexity: medium
+  depends_on:
+  - s34-conversations-list
+  - s34-types
+- id: s34-other-pages
+  title: 'The other pages follow the scope'
+  complexity: medium
+  depends_on:
+  - s34-scope
+  - s34-conversations-list
+- id: s34-groups
+  title: 'Own groups'
+  complexity: medium
+  depends_on:
+  - s34-scope
+- id: s34-insights-show
+  title: 'insights.show'
+  complexity: high
+  depends_on:
+  - s34-types
+- id: s34-insights-page
+  title: 'The Insights page'
+  complexity: medium
+  depends_on:
+  - s34-insights-show
+- id: s34-row-extras
+  title: 'Faces, Play, Look up and what a row says'
+  complexity: medium
+  depends_on:
+  - s34-conversations-page
+- id: s34-company-sharing
+  title: 'Shared between companies'
+  complexity: high
+  depends_on:
+  - s34-scope
+- id: s34-walk
+  title: 'Walk it with people'
+  complexity: medium
+  depends_on:
+  - s34-people-page
+  - s34-insights-page

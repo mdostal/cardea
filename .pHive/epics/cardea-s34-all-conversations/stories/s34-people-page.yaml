@@ -1,0 +1,21 @@
+id: s34-people-page
+epic: cardea-s34-all-conversations
+title: 'Who called our number'
+status: done
+proof:
+- apps/operator-ui/test/screens/calls.test.tsx
+- apps/operator-ui/e2e/everyone.e2e.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-people-and-find
+- s34-conversations-page
+description: >-
+  The Phone line filter and the switch between Conversations and People.
+  Built under PANT-3817, whose ticket is on s34-conversations-page. The date from which numbers were kept needs a field the server does not return yet and moved to s34-row-extras.
+acceptance_criteria:
+- 'Everyone, a line, Yesterday, People lists each caller once in three presses from Home.'
+- 'Withheld numbers are one line.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
