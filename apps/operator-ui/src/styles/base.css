@@ -5779,6 +5779,11 @@ h1 + .btn,
   min-width: 0;
 }
 
+.greeting-use {
+  flex: none;
+  width: auto;
+}
+
 .greeting-own {
   display: flex;
   align-items: center;

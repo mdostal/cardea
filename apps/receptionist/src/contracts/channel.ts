@@ -208,6 +208,11 @@ export interface LiveConversation {
    */
   readonly openingLine?: string;
   /**
+   * The goodbye a runtime says in place of `NEVER_SILENT_LINES.farewell` (PANT-3754): a meeting's, which thanks
+   * nobody for calling. Absent: that one.
+   */
+  readonly farewell?: string;
+  /**
    * The engine's realtime governor for this session (PANT-2920), for a runtime with
    * `speechToSpeech`: the second way into the engine, beside `handler`, for a model that hears and
    * speaks itself. Absent, a speech-to-speech runtime refuses the session. A runtime drives one or
