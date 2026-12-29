@@ -27,7 +27,8 @@ it('passes over a port another process claimed, and one something listens on', a
   await new Promise<void>((resolve) => server.listen({ host: '127.0.0.1', port: claimed + 1 }, resolve));
   const script = `
     const picks = [${claimed}, ${claimed + 1}, 31999];
-    Math.random = () => ((picks.shift() ?? 31999) - 12000) / 20000;
+    // Half a port up, so that rounding cannot land on the port below.
+    Math.random = () => ((picks.shift() ?? 31999) - 12000 + 0.5) / 20000;
     const { freePort } = await import(${JSON.stringify(MODULE)});
     console.log(await freePort());`;
   try {
