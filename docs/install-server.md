@@ -55,14 +55,15 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 
 **Where it runs** shows from then on whether the public address answers.
 
-### While the repository is private
+### On a Raspberry Pi or another arm64 server
 
-The two downloads above need a public repository and a published release. Until then, copy three files to the server, the installer, a release archive and its signature, and name the archive:
+Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64-bit system: Raspberry Pi OS on Debian 12 or 13, or plain Debian.
 
-```sh
-scp scripts/install-server cardea-<version>.tar.gz cardea-<version>.tar.gz.sig root@<the server's address>:
-ssh root@<the server's address> bash install-server --from cardea-<version>.tar.gz
-```
+- **Tried on 29 December 2026**, in an emulated Debian 13 on arm64: Cardea sets up a receptionist, starts and serves its page. Its compiled parts are built for the 16 KB memory pages a Raspberry Pi 5 uses.
+- **Not tried yet**: a real Raspberry Pi, building Cardea there, a phone call, a meeting and the speech models that run on the machine itself.
+- **Meetings in a browser window**: `cardea setup chrome` installs Google Chrome for arm64. Each meeting draws a face and needs over a gigabyte of memory.
+- **An SD card** wears out and is slow. Use a USB or NVMe disk for the Cardea home where you can, and set up [backups](restore-drill.md) first.
+- **At home there is no public address.** Use the [free fixed address](phone.md#a-free-address-that-stays-the-same) instead of a domain; nothing has to be opened in the router.
 
 ## Moving an install over
 

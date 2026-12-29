@@ -23,10 +23,23 @@ On each number:
 
 Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
 
+### A free address that stays the same
+
+The quick tunnel gets a new address at each start and comes with no promise. With a free [Tailscale](https://tailscale.com) account you get a fixed address instead, with no domain and nothing to renew (PANT-4118):
+
+1. Install Tailscale on the computer Cardea runs on. On Linux let your account change it, once: `sudo tailscale set --operator=$USER`.
+2. On **Phone line**, open **How calls reach this computer** (also on **Where it runs**) and press **Use the fixed free address**, then approve. At a terminal: `cardea public-address fixed`. In setup, choose **A free fixed address**.
+3. When it shows a link, open it: one signs the computer in, one allows Funnel for your account. Then press **Check again** (`cardea public-address check`).
+4. The first time, the name and its certificate take up to ten minutes. Calls move to the address only once it answers; until then they arrive where they did.
+
+Funnel publishes the part of Cardea that takes calls and nothing else, at port 443, 8443 or 10000 of the computer's Tailscale name. It keeps running in Tailscale's own service, so a restart of Cardea does not change it. The computer's Tailscale name becomes public, in the address and in public certificate logs. Cardea never replaces something you already publish there. To take it down: `tailscale funnel --https=443 off` with the port it uses.
+
+
 Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
 
 - When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
 - When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
+- When the name of the free link is not known on the internet, the number says that, and offers the fixed address. That is a fault at Cloudflare; a new link can have it too.
 - When the phone company did not take the address, Cardea gives it again.
 
 The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.

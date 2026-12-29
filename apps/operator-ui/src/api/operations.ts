@@ -2721,6 +2721,7 @@ export interface Operations {
   'public_address.show': { input: Record<string, never>; output: PublicAddressView };
   'public_address.check': { input: Record<string, never>; output: PublicAddressView };
   'public_address.set': { input: { address: string }; output: PublicAddressView };
+  'public_address.fixed': { input: Record<string, never>; output: PublicAddressView };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
   // PANT-3605: a newer version installed beside the running service, waiting for a live call to end.
@@ -2793,10 +2794,21 @@ export interface OperatorAddressView {
 export interface PublicAddressView {
   url: string | null;
   wanted: string | null;
-  state: 'none' | 'quick_tunnel' | 'dns_missing' | 'dns_wrong' | 'no_answer' | 'wrong_service' | 'answers';
+  state:
+    | 'none'
+    | 'quick_tunnel'
+    | 'open_link'
+    | 'not_ready'
+    | 'dns_missing'
+    | 'dns_wrong'
+    | 'no_answer'
+    | 'wrong_service'
+    | 'answers';
   records: { type: 'A' | 'AAAA'; name: string; value: string }[];
   found: string[];
   certificates: boolean;
+  /** Tailscale's own page to open once, with `open_link`. */
+  link?: string;
   lines: string[];
 }
 

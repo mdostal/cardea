@@ -93,7 +93,11 @@ export const storageBackupOperation: Operation<typeof backupInput, typeof backup
 };
 
 const connectInput = z.strictObject({
-  repository: z.string().trim().min(1, 'pass the restic repository, such as s3:https://<endpoint>/<bucket>').max(1024),
+  repository: z
+    .string()
+    .trim()
+    .min(1, 'pass the restic repository, such as gs:<bucket>:/cardea or s3:https://<endpoint>/<bucket>')
+    .max(1024),
 });
 
 const connectOutput = z.strictObject({ adapter: z.string(), lines: z.array(z.string()), next: z.string() });
@@ -102,7 +106,7 @@ const connectOutput = z.strictObject({ adapter: z.string(), lines: z.array(z.str
 export const storageConnectOperation: Operation<typeof connectInput, typeof connectOutput> = {
   name: 'storage.connect',
   description:
-    'Send nightly encrypted backups to a restic repository: s3:https://<endpoint>/<bucket>/<path> (Backblaze B2 or another S3-compatible bucket) or sftp:<user>@<host>:<path>. The repository password and bucket keys are typed at the terminal: over the API and MCP this creates a pending approval, and the person who approves it with cardea approve types them. Never send a secret in the request.',
+    'Send nightly encrypted backups to a restic repository: gs:<bucket>:/<path> (Google Cloud Storage), s3:https://<endpoint>/<bucket>/<path> (Backblaze B2 or another S3-compatible bucket), rclone:<name>:<path> (Google Drive, once rclone config knows it) or sftp:<user>@<host>:<path>. The repository password and bucket keys are typed at the terminal: over the API and MCP this creates a pending approval, and the person who approves it with cardea approve types them. Never send a secret in the request.',
   input: connectInput,
   output: connectOutput,
   surfaces: { cli: true, api: true, mcp: true },

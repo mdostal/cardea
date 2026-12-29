@@ -1,7 +1,9 @@
 // The tailscale adapter of the operator address (D92). `tailscale serve` publishes the operator
 // listener, and nothing else, to the operator's own tailnet at the machine's ts.net name, with a
 // certificate every browser already trusts. The tailnet must have HTTPS certificates on. Funnel, which
-// would put the address on the internet, is refused: Cardea neither turns it on nor runs beside it.
+// would put the address on the internet, is refused at the port of this address and for the operator listener
+// at any port. It may publish other things of this computer, such as the address calls come in at (PANT-4118):
+// that one then has port 443, and this address takes another.
 //
 // The client is the operator's own: the Tailscale app or package, which keeps its daemon running with
 // the system's rights. Cardea finds it and signs in through it; it does not download one, since an
@@ -20,6 +22,8 @@ import {
 } from './port.js';
 
 const HTTPS_PORT = 443;
+/** Where the address goes when 443 is on the internet: ports Funnel cannot use. */
+const OTHER_PORTS = [8444, 8445, 8446] as const;
 const RUN_TIMEOUT_MS = 30_000;
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const CHILD_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
@@ -91,7 +95,7 @@ export function notInstalled(): OperatorAddressError {
 export function runTailscale(
   command: TailscaleCommand,
   args: readonly string[],
-  opts: { timeoutMs?: number; onLine?: (line: string) => void } = {},
+  opts: { timeoutMs?: number; onLine?: (line: string) => void; signal?: AbortSignal } = {},
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(command.binary, [...(command.prefixArgs ?? []), ...args], {
@@ -112,6 +116,12 @@ export function runTailscale(
       createInterface({ input: child.stderr }).on('line', onLine);
     }
     const timer = setTimeout(() => child.kill('SIGTERM'), opts.timeoutMs ?? RUN_TIMEOUT_MS);
+    // Left to finish by itself: this process may end before it does.
+    opts.signal?.addEventListener('abort', () => {
+      timer.unref();
+      child.unref();
+      for (const stream of [child.stdout, child.stderr]) (stream as Partial<{ unref(): void }>).unref?.();
+    });
     child.on('error', (error) => {
       clearTimeout(timer);
       reject(error);
@@ -137,6 +147,8 @@ export interface ServeConfig {
   funnel: string[];
   /** The proxy target of each `host:port` web handler at `/`. */
   web: Record<string, string | undefined>;
+  /** Every port something is published at. */
+  taken: number[];
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -176,7 +188,8 @@ export function parseServeConfig(text: string): ServeConfig {
     const proxy = record(record(record(entry).Handlers)['/']).Proxy;
     web[hostPort.toLowerCase()] = typeof proxy === 'string' ? proxy : undefined;
   }
-  return { funnel, web };
+  const taken = [...Object.keys(record(json.TCP)), ...Object.keys(web).map((hostPort) => hostPort.split(':').at(-1))];
+  return { funnel, web, taken: [...new Set(taken.map(Number))] };
 }
 
 /** The address `tailscale serve` forwards to: the operator listener on loopback. */
@@ -211,7 +224,34 @@ export function createTailscaleClient(command: TailscaleCommand) {
       throw error;
     }
   };
+  /** Runs a command that may wait for a person at a web page: its first address, or how it ended without one. */
+  const untilLink = (args: readonly string[]): Promise<{ link: string } | RunResult> =>
+    new Promise((resolve, reject) => {
+      const letGo = new AbortController();
+      runTailscale(command, args, {
+        timeoutMs: LOGIN_TIMEOUT_MS,
+        signal: letGo.signal,
+        onLine(line) {
+          const link = /https:\/\/login\.tailscale\.com\/\S+/.exec(line)?.[0];
+          // The command goes on waiting: Tailscale finishes by itself once the person was there.
+          if (link === undefined) return;
+          letGo.abort();
+          resolve({ link });
+        },
+      }).then(resolve, (error: NodeJS.ErrnoException) => reject(error.code === 'ENOENT' ? notInstalled() : error));
+    });
   return {
+    /** Starts a sign-in; the address for the person, or undefined when none was needed. */
+    async askLogin(): Promise<string | undefined> {
+      const result = await untilLink(['login']);
+      return 'link' in result ? result.link : undefined;
+    },
+    /** Publishes `target` on the internet at `port`, and keeps it so. */
+    async funnel(port: number, target: string): Promise<{ link?: string; denied: boolean }> {
+      const result = await untilLink(['funnel', '--bg', '--yes', `--https=${port}`, target]);
+      if ('link' in result) return { link: result.link, denied: false };
+      return { denied: /access denied|operator/i.test(result.stderr) };
+    },
     async status(): Promise<TailnetStatus> {
       const result = await run(['status', '--json']);
       // A signed-out client still answers JSON, with a non-zero exit on some versions.
@@ -224,11 +264,11 @@ export function createTailscaleClient(command: TailscaleCommand) {
       if (result.code !== 0) throw new OperatorAddressError('serve_failed', 'tailscale serve status failed.');
       return parseServeConfig(result.stdout);
     },
-    async serve(target: string): Promise<RunResult> {
-      return run(['serve', '--bg', `--https=${HTTPS_PORT}`, target]);
+    async serve(target: string, port: number = HTTPS_PORT): Promise<RunResult> {
+      return run(['serve', '--bg', `--https=${port}`, target]);
     },
-    async unserve(): Promise<void> {
-      if ((await run(['serve', `--https=${HTTPS_PORT}`, 'off'])).code !== 0) throw new Error('Could not disable serve');
+    async unserve(port: number = HTTPS_PORT): Promise<void> {
+      if ((await run(['serve', `--https=${port}`, 'off'])).code !== 0) throw new Error('Could not disable serve');
     },
     /** Runs `tailscale login`, passing the sign-in address it prints to `onUrl`; true once it exits signed in. */
     async login(onUrl: (url: string) => void): Promise<boolean> {
@@ -275,20 +315,28 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
           `HTTPS certificates are off for your tailnet, so ${name} has no certificate a phone trusts. Turn on HTTPS Certificates at ${ADMIN_DNS_PAGE} and try again.`,
         );
       }
-      const hostPort = `${name}:${HTTPS_PORT}`;
       const target = serveTarget(listener);
       const before = await client.serveConfig();
-      refuseFunnel(before);
+      const at = (one: number) => `${name}:${one}`;
+      const port =
+        before.funnel.includes(at(HTTPS_PORT)) && !sameTarget(before.web[at(HTTPS_PORT)], target)
+          ? (OTHER_PORTS.find((one) => sameTarget(before.web[at(one)], target)) ??
+            OTHER_PORTS.find((one) => !before.taken.includes(one)) ??
+            HTTPS_PORT)
+          : HTTPS_PORT;
+      const url = port === HTTPS_PORT ? `https://${name}` : `https://${at(port)}`;
+      const hostPort = at(port);
+      refuseFunnel(before, hostPort, target);
       const current = before.web[hostPort];
       if (Object.hasOwn(before.web, hostPort) && !sameTarget(current, target)) {
         throw new OperatorAddressError(
           'serve_taken',
-          `tailscale serve already publishes something else at https://${name}; Cardea does not replace it. Remove it with tailscale serve --https=443 off, or choose another way.`,
+          `tailscale serve already publishes something else at ${url}; Cardea does not replace it. Remove it with tailscale serve --https=${port} off, or choose another way.`,
         );
       }
       const added = current === undefined;
       if (added) {
-        const result = await client.serve(target);
+        const result = await client.serve(target, port);
         if (result.code !== 0) {
           throw new OperatorAddressError(
             'serve_failed',
@@ -297,28 +345,29 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
         }
       }
       const undo = async () => {
-        if (added) await client.unserve();
+        if (added) await client.unserve(port);
       };
       // Checked again: Funnel turned on for this name meanwhile would publish the listener.
       try {
         const after = await client.serveConfig();
-        refuseFunnel(after);
+        refuseFunnel(after, hostPort, target);
         if (!sameTarget(after.web[hostPort], target))
           throw new OperatorAddressError('serve_failed', 'Tailscale did not forward to the operator listener.');
       } catch (error) {
         await undo();
         throw error;
       }
-      return { url: `https://${name}`, undo, ...(added ? { addedTarget: target } : {}) };
+      return { url, undo, ...(added ? { addedTarget: target } : {}) };
     },
   };
 }
 
-function refuseFunnel(config: ServeConfig): void {
-  if (config.funnel.length > 0) {
+function refuseFunnel(config: ServeConfig, hostPort: string, target: string): void {
+  const open = config.funnel.filter((one) => one === hostPort || sameTarget(config.web[one], target));
+  if (open.length > 0) {
     throw new OperatorAddressError(
       'funnel_on',
-      `Tailscale Funnel is on for ${config.funnel.join(', ')}, which puts that address on the internet. The operator address must stay on your tailnet: turn Funnel off (tailscale funnel reset) and try again.`,
+      `Tailscale Funnel is on for ${open.join(', ')}, which puts that address on the internet. The operator address must stay on your tailnet: turn Funnel off (tailscale funnel reset) and try again.`,
     );
   }
 }

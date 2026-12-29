@@ -23,6 +23,7 @@ import { roleAudienceOf } from '../assistants/audience.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
+import { tailscaleHere } from '../operator-address/service.js';
 import { meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { numbersRefusal } from '../settings/standing.js';
@@ -32,7 +33,8 @@ import type { ReceptionistRow } from '../store/system-store.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import { checkReachable } from '../tunnel/check.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
-import type { TunnelProvider } from '../tunnel/port.js';
+import { listenerAt, type TunnelProvider } from '../tunnel/port.js';
+import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { createLineKeeper, type LineKeeper, type LineKeeperDeps } from './line-keeper.js';
 import { byNumber, lines, markBound, type PhoneEntry } from './lines.js';
@@ -51,6 +53,8 @@ export const tunnelAddress = (home: HomePath): string | undefined => tunnels.get
 export interface PhoneStartHookDeps {
   /** The quick-tunnel provider for a home, its pinned binary in place. Test seam; production downloads and checks it. */
   cloudflared?(home: HomePath): Promise<TunnelProvider>;
+  /** The fixed free address of a home. Test seam; production runs the Tailscale client of this machine. */
+  tailscale?(home: HomePath): Promise<TunnelProvider>;
   /** Test seams of the check that runs every minute. */
   keeper?: Partial<Pick<LineKeeperDeps, 'answers' | 'now' | 'later'>>;
 }
@@ -252,31 +256,37 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         return all;
       };
 
-      const usesTunnel = async () => (await install.read())[TUNNEL_PROVIDER_KEY] === 'cloudflared';
+      const provider = async () => (await install.read())[TUNNEL_PROVIDER_KEY];
       const publicAddress = async () => (await install.read())[PUBLIC_BASE_URL_KEY] || undefined;
-      const tunnelled = await usesTunnel();
+      const chosen = await provider();
+      const fixed = chosen === 'tailscale';
+      const tunnelled = chosen === 'cloudflared' || fixed;
       if (!tunnelled && (await publicAddress()) === undefined) {
         log.warn(
           'no public address is set, so the carrier cannot reach this machine; run the setup wizard’s public address step',
         );
         return;
       }
-      const local = new URL(ctx.publicUrl);
+      const local = listenerAt(ctx.publicUrl);
       tunnelHome = ctx.home;
       keeper = createLineKeeper({
         ...(tunnelled && {
           // Without a public address no call can arrive, but the operator's side still runs.
           open: async (signal: AbortSignal) => {
+            if (fixed) {
+              const funnel =
+                deps.tailscale?.(ctx.home) ?? tailscaleHere(ctx.home, process.env).then(tailscaleFunnelProvider);
+              return (await funnel).start(local, signal);
+            }
             tunnels.delete(ctx.home);
-            const provider = await (deps.cloudflared ?? pinnedCloudflared)(ctx.home);
-            return provider.start({ host: local.hostname.replace(/^\[|\]$/g, ''), port: Number(local.port) }, signal);
+            return (await (deps.cloudflared ?? pinnedCloudflared)(ctx.home)).start(local, signal);
           },
         }),
         // An address of the operator's own, taken into use while this tunnel runs, is not written over.
-        stillOurs: usesTunnel,
+        stillOurs: async () => (await provider()) === chosen,
         address: publicAddress,
         async store(address) {
-          tunnels.set(ctx.home, address);
+          if (!fixed) tunnels.set(ctx.home, address);
           await install.set(PUBLIC_BASE_URL_KEY, address);
         },
         bind: bindAll,
@@ -287,7 +297,11 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             }
           }
         },
-        answers: async (address) => (await checkReachable(address)).outcome === 'reachable',
+        answers: async (address) => {
+          const found = await checkReachable(address);
+          if (found.outcome === 'unreachable' && found.unknownName) return 'unknown_name';
+          return found.outcome === 'reachable';
+        },
         liveCalls: ctx.liveCalls ?? (async () => 0),
         warn: (error, message) => log.warn(error === undefined ? {} : { err: error }, message),
         ...deps.keeper,

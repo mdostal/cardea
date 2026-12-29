@@ -18,7 +18,7 @@ describe('S1.91 install setting', () => {
       }
       expect(message).toMatch(/^Invalid tunnel setting/);
       if (typeof bad === 'object' && 'provider' in bad && bad.provider !== 'cloudflared') {
-        expect(message).toContain('tunnel.provider must be one of: cloudflared, own_url');
+        expect(message).toContain('tunnel.provider must be one of: cloudflared, tailscale, own_url');
         expect(message).not.toContain('ngrok-secret-value');
       }
     }

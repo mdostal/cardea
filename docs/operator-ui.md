@@ -467,7 +467,8 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   join the phone to the same tailnet and choose Tailscale in setup. Cardea finds the client
   or downloads a verified Linux x64 or arm64 CLI. The Tailscale daemon must be running.
   Follow the terminal sign-in link and enable HTTPS certificates. The machine name appears
-  in public certificate logs. Serve forwards only to the operator port. Keep Funnel off.
+  in public certificate logs. Serve forwards only to the operator port, and Funnel must not lead
+  to it. When Funnel has port 443 for the calls, this address is at port 8444.
   For your own HTTPS proxy, preserve the Host header and use only private DNS answers.
   Cardea checks a one-time response through the address before accepting its host.
   `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.

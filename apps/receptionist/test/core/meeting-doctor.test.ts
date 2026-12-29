@@ -62,7 +62,7 @@ it.runIf(process.platform === 'linux' && process.arch === 'x64' && hasDpkg())(
     execFileSync('dpkg-deb', ['--build', pkg, file]);
     const bytes = readFileSync(file);
     await installChrome(root, async (url, init) => {
-      expect(url).toBe(stablePackage);
+      expect(url).toBe(stablePackage());
       expect(init?.redirect).toBe('error');
       return new Response(new Uint8Array(bytes));
     });
@@ -70,6 +70,13 @@ it.runIf(process.platform === 'linux' && process.arch === 'x64' && hasDpkg())(
     expect(chromeForScope(join(root, 'a/b/c/d'))).toBe(stableChrome(root));
   },
 );
+
+it('takes Google’s package for this processor and none where Google makes none (PANT-4117)', () => {
+  expect(stablePackage('x64')).toMatch(/^https:\/\/dl\.google\.com\/.*_amd64\.deb$/);
+  expect(stablePackage('arm64')).toMatch(/^https:\/\/dl\.google\.com\/.*_arm64\.deb$/);
+  expect(stablePackage('riscv64')).toBeUndefined();
+});
+
 function hasDpkg() {
   try {
     execFileSync('dpkg-deb', ['--version']);

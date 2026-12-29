@@ -111,19 +111,24 @@ function overrideHosts(env: Record<string, string | undefined>): string[] {
   return [...new Set(names)];
 }
 
+/** The Tailscale client of this machine, or a verified copy Cardea fetches (not on Windows). */
+export async function tailscaleHere(
+  home: HomePath,
+  env: Record<string, string | undefined>,
+  platform: string = process.platform,
+): Promise<TailscaleCommand> {
+  const found = findTailscale(env, undefined, platform);
+  if (found === undefined && platform === 'win32') throw notInstalled();
+  const binary =
+    found ?? (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
+  return { binary, ...(env.HOME === undefined ? {} : { home: env.HOME }) };
+}
+
 export function createOperatorAddressService(deps: OperatorAddressDeps) {
   const store = deps.store;
   const listenerOf = deps.listener ?? ((home: HomePath) => operatorListenerOf(home, deps.env));
-  const tailscaleCommand = async (home: HomePath): Promise<TailscaleCommand> => {
-    if (deps.tailscale !== undefined) return deps.tailscale;
-    const platform = deps.platform ?? process.platform;
-    const found = findTailscale(deps.env, undefined, platform);
-    if (found === undefined && platform === 'win32') throw notInstalled();
-    const binary =
-      found ??
-      (await ensureBinary({ home, platform: process.platform, arch: process.arch, pins: TAILSCALE_PINS })).path;
-    return { binary, ...(deps.env.HOME === undefined ? {} : { home: deps.env.HOME }) };
-  };
+  const tailscaleCommand = async (home: HomePath): Promise<TailscaleCommand> =>
+    deps.tailscale ?? tailscaleHere(home, deps.env, deps.platform);
   const providerFor = async (
     home: HomePath,
     input: SetOperatorAddress,
@@ -173,10 +178,11 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
         try {
           const client = createTailscaleClient(await tailscaleCommand(home));
           const config = await client.serveConfig();
-          const current = config.web[`${hostOf(before.url)}:443`];
+          const port = Number(new URL(before.url).port || 443);
+          const current = config.web[`${hostOf(before.url)}:${port}`];
           if (current?.replace(/\/+$/, '') !== oldTarget)
             return ['Tailscale Serve changed outside Cardea. Check tailscale serve status.'];
-          await client.unserve();
+          await client.unserve(port);
           return ['Tailscale Serve for Cardea was removed.'];
         } catch {
           return ['Cardea could not remove its Tailscale Serve rule. Check tailscale serve status.'];

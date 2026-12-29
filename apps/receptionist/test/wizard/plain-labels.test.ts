@@ -239,7 +239,7 @@ describe('PANT-2740: the terminal shows labels, and the ids on "?"', () => {
     expect(await prompter.ask(provider, () => undefined)).toBe('cloudflared');
     expect(screen.text).toContain('How the phone company reaches this machine\n');
     expect(screen.text).toContain('  1. A free temporary link (recommended): Through Cloudflare.');
-    expect(screen.text).toContain('  2. Your own web address: ');
+    expect(screen.text).toContain('  2. A free fixed address: Through Tailscale.');
     expect(screen.text).toContain('Type a number, or ? for the technical names [1]: ');
     expect(screen.text).not.toMatch(/cloudflared|own_url|public_address/);
 
@@ -252,19 +252,19 @@ describe('PANT-2740: the terminal shows labels, and the ids on "?"', () => {
   });
 
   it('"?" lists the technical names, and a number, a label or an id is taken', async () => {
-    const { prompter, screen } = piped(['?', '2', 'your own web address', 'cloudflared', 'nine']);
+    const { prompter, screen } = piped(['?', '3', 'your own web address', 'cloudflared', 'nine']);
     expect(await prompter.ask(provider, () => undefined)).toBe('own_url');
-    expect(screen.text).toContain('  1. cloudflared\n  2. own_url\n');
+    expect(screen.text).toContain('  1. cloudflared\n  2. tailscale\n  3. own_url\n');
     expect(await prompter.ask(provider, () => undefined)).toBe('own_url');
     expect(await prompter.ask(provider, () => undefined)).toBe('cloudflared');
     await expect(prompter.ask(provider, () => undefined)).rejects.toThrow();
-    expect(screen.text).toContain('Choose one of the numbers 1 to 2.');
+    expect(screen.text).toContain('Choose one of the numbers 1 to 3.');
   });
 
   it('answers are matched by label without regard to case or the recommended mark', () => {
     const options = provider.options ?? [];
     expect(answerFor(options, 'A free temporary link')).toBe('cloudflared');
     expect(answerFor(options, 'A FREE TEMPORARY LINK (RECOMMENDED)')).toBe('cloudflared');
-    expect(answerFor(options, '3')).toBeUndefined();
+    expect(answerFor(options, '4')).toBeUndefined();
   });
 });

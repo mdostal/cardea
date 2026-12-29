@@ -741,7 +741,7 @@ The browser joiner opens Google Meet in an ordinary Google Chrome Stable on a hi
 
 Run `cardea doctor studio --meetings` for one receptionist. The API and MCP use `doctor.run` with `{"slug":"studio","meetings":true}`. This checks Chrome Stable, starts it on a temporary hidden seat, asks for the joiner’s sign-in status without submitting a password, checks Google Calendar access and the wizard redirect, checks which calendar the sync reads and sends one short test turn to Gemini Live. The provider may charge for that turn. No caller data is sent. A failed check sets a nonzero exit code.
 
-On Linux x64, `cardea setup chrome` downloads Google Chrome Stable and extracts it with `dpkg-deb` into the Cardea home. No sudo is needed. The `setup.chrome` operation requires terminal approval even when requested through the operator API. Doctor never installs software.
+On Linux (x64 or arm64), `cardea setup chrome` downloads Google Chrome Stable and extracts it with `dpkg-deb` into the Cardea home. No sudo is needed. The `setup.chrome` operation requires terminal approval even when requested through the operator API. Doctor never installs software.
 
 The wizard chooses a new loopback port each time. A redirect mismatch means a web client needs the exact loopback address shown during setup. A Desktop app client accommodates changing ports. A rejected test code alone leaves the redirect check inconclusive. A grant limited to reading events can also lack permission to read the calendar list.
 
