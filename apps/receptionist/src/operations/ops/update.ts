@@ -110,7 +110,7 @@ export const updateApplyOperation: Operation<typeof applyInput, typeof applyOutp
   confirm: {
     required: () => true,
     describe: ({ host: on }) =>
-      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, once no call is live and no meeting is held.`,
+      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, once no call is live and no meeting is held. Calls are not answered while it restarts; with a free temporary address the phone line stays down until the new address answers, usually a minute or two.`,
     scriptable: true,
   },
   async handler(ctx, input) {
@@ -323,6 +323,8 @@ const quietOutput = z.strictObject({
   liveCalls: z.number().int(),
   meetingsInProgress: z.number().int(),
   nextMeetingAt: z.string().optional(),
+  /** When the last recorded call ended: auto waits a few minutes after it. */
+  lastCallAt: z.string().optional(),
   windowMinutes: z.number().int(),
   /** Receptionists whose database could not be opened, so a meeting there is not ruled out. */
   unreadable: z.array(z.string()).optional(),
@@ -331,7 +333,7 @@ const quietOutput = z.strictObject({
 export const updateQuietOperation: Operation<typeof emptyInput, typeof quietOutput> = {
   name: 'update.quiet',
   description:
-    'Whether auto may restart Cardea now: no call is live, no meeting is in progress and none starts inside the meeting window.',
+    'Whether auto may restart Cardea now: no call is live, none ended in the last few minutes, no meeting is in progress and none starts inside the meeting window.',
   input: emptyInput,
   output: quietOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -348,6 +350,7 @@ export const updateQuietOperation: Operation<typeof emptyInput, typeof quietOutp
       ...(report.facts.nextMeetingAt === undefined
         ? {}
         : { nextMeetingAt: new Date(report.facts.nextMeetingAt).toISOString() }),
+      ...(report.facts.lastCallAt === undefined ? {} : { lastCallAt: report.facts.lastCallAt }),
       windowMinutes: report.windowMinutes,
       ...(report.facts.unreadable === undefined ? {} : { unreadable: report.facts.unreadable }),
     };

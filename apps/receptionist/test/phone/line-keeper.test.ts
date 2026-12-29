@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLineKeeper, type LineKeeperDeps, NO_WAY_IN, WAY_IN_SILENT } from '../../src/phone/line-keeper.js';
 import { lines } from '../../src/phone/lines.js';
+import { checkReachable } from '../../src/tunnel/check.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { freePorts } from '../support/fake-livekit.js';
 import { type FakeInstall, fakeInstall } from '../support/fake-providers.js';
@@ -13,8 +14,8 @@ const FIRST = 'https://first.example.test';
 const SECOND = 'https://second.example.test';
 
 /** A keeper over a fake way in; `state` is what the world does next. */
-function rig(over: Partial<LineKeeperDeps> = {}) {
-  const tunnel = fakeProvider('cloudflared', [FIRST, SECOND, 'https://third.example.test']);
+function rig(over: Partial<LineKeeperDeps> = {}, urls = [FIRST, SECOND, 'https://third.example.test']) {
+  const tunnel = fakeProvider('cloudflared', urls);
   const state = { opens: true, up: true, ours: true, calls: 0, binds: true, now: 0, address: '' };
   const did: string[] = [];
   const keeper = createLineKeeper({
@@ -70,6 +71,8 @@ describe('keeping the phone line up', () => {
   it('says when the address stops answering and takes the words back when it answers again', async () => {
     const { keeper, state, pass } = rig();
     await keeper.start();
+    // It answered once, so it is an address that lost the network: it keeps the longer wait.
+    expect(await pass(1)).toEqual([]);
     state.up = false;
     expect(await pass(2)).toEqual([]);
     expect(await pass(1)).toEqual(['tell: silent']);
@@ -78,9 +81,10 @@ describe('keeping the phone line up', () => {
     expect(await pass(2)).toEqual([`bind ${FIRST}`]);
   });
 
-  it('opens a new way in after ten misses, never during a call, and at most every ten minutes', async () => {
+  it('opens a new way in after ten misses of an address that answered before, never during a call', async () => {
     const { keeper, tunnel, state, pass } = rig();
     await keeper.start();
+    expect(await pass(1)).toEqual([]);
     state.up = false;
     state.calls = 1;
     expect(await pass(15)).toEqual(['tell: silent']);
@@ -90,9 +94,57 @@ describe('keeping the phone line up', () => {
     expect(tunnel.handles[0]?.stopped).toBe(1);
     // The old way in announces nothing any more.
     tunnel.handles[0]?.emit('https://late.example.test');
-    expect(await pass(9)).toEqual(['tell: silent']);
-    expect(await pass(1)).toContain('open');
+    // SECOND never answered: the numbers say so at once, and it is replaced after two misses.
+    expect(await pass(1)).toEqual(['tell: silent']);
+    expect(await pass(1)).toEqual(['open', 'bind https://third.example.test']);
   });
+
+  it('replaces an address that never answered after two minutes, not ten (PANT-3755)', async () => {
+    const { keeper, tunnel, state, did, pass } = rig();
+    state.up = false;
+    await keeper.start();
+    expect(did).toEqual(['open', `bind ${FIRST}`]);
+    expect(await pass(1)).toEqual([]);
+    expect(await pass(1)).toEqual(['open', `bind ${SECOND}`]);
+    expect(tunnel.handles[0]?.stopped).toBe(1);
+    // The new one answers: from now on it keeps the ten-minute wait.
+    state.up = true;
+    expect(await pass(1)).toEqual([]);
+    state.up = false;
+    expect(await pass(9)).toEqual(['tell: silent']);
+    expect(tunnel.handles).toHaveLength(2);
+  });
+
+  it('never replaces a never-answered address during a call, and falls back to ten minutes after three in a row', async () => {
+    const urls = Array.from({ length: 8 }, (_, n) => `https://way-${n}.example.test`);
+    const { keeper, tunnel, state, pass } = rig({}, urls);
+    state.up = false;
+    state.calls = 1;
+    await keeper.start();
+    expect(await pass(5)).toEqual(['tell: silent']);
+    expect(tunnel.handles).toHaveLength(1);
+    state.calls = 0;
+    // Three fresh replacements, two minutes apart (the first is due at once).
+    await pass(5);
+    expect(tunnel.handles).toHaveLength(4);
+    // Then the machine is likely offline: the ten-minute pace.
+    await pass(9);
+    expect(tunnel.handles).toHaveLength(4);
+    await pass(1);
+    expect(tunnel.handles).toHaveLength(5);
+  });
+
+  it('replaces an address that never resolves, checked for real (PANT-3755)', async () => {
+    // `.invalid` never resolves (RFC 2606), like a quick tunnel's address that never appeared in DNS.
+    const { keeper, tunnel, state, pass } = rig(
+      { answers: async (address) => (await checkReachable(address, fetch, 2_000)).outcome === 'reachable' },
+      ['https://never-in-dns.invalid', 'https://also-never.invalid'],
+    );
+    await keeper.start();
+    expect(state.address).toBe('https://never-in-dns.invalid');
+    expect(await pass(2)).toEqual(['open', 'bind https://also-never.invalid']);
+    expect(tunnel.handles[0]?.stopped).toBe(1);
+  }, 20_000);
 
   it('gives a number its address again when the phone company did not take it', async () => {
     const { keeper, state, did, pass } = rig();

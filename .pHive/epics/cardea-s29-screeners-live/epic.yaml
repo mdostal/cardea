@@ -73,3 +73,7 @@ stories:
   title: "A menu that switches between organisations"
   complexity: medium
   depends_on: ["s29-more-homes"]
+- id: s29-line-back-after-restart
+  title: "The phone line comes back quickly after a restart, and an update says so"
+  complexity: medium
+  depends_on: ["s29-line-stays-up"]
