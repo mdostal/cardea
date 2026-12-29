@@ -62,7 +62,7 @@ const KEY = 'application-key-not-real';
 
 const GOOGLE_KEY = JSON.stringify({
   type: 'service_account',
-  client_email: 'backups@example.iam.gserviceaccount.com',
+  client_email: 'backups@project.example.com',
   private_key: ['-----BEGIN PRIVATE', 'KEY-----\\nnot-real'].join(' '),
 });
 
@@ -429,7 +429,7 @@ describe('storage.connect', () => {
     const right = await connect('gs:example-backups:/cardea', { SERVICE_ACCOUNT_KEY: file });
     expect(right).toMatchObject({ ok: true, lines: expect.arrayContaining([expect.stringContaining('Google Cloud')]) });
     const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
-    expect(secrets).toContain('backups@example.iam.gserviceaccount.com');
+    expect(secrets).toContain('backups@project.example.com');
     expect(secrets).not.toContain(KEY);
     // Read back as the nightly backup reads it: the whole key on one line.
     const stored = await installStorageSecrets(home, {}, storageRestic).get('SERVICE_ACCOUNT_KEY');

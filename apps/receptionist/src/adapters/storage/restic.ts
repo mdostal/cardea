@@ -127,12 +127,12 @@ export function readServiceAccountKey(typed: string): { ok: true; key: string } 
   const text = typed.trim();
   let content = text;
   if (!text.startsWith('{')) {
-    const path = text.startsWith('~/') ? join(homedir(), text.slice(2)) : text;
+    const path = text.replace(/^~(?=\/)/, homedir());
     try {
       if (!isAbsolute(path) || statSync(path).size > KEY_FILE_MAX) throw new Error();
       content = readFileSync(path, 'utf8');
     } catch {
-      return { ok: false, reason: 'The key file could not be read. Give its full path, such as /home/me/key.json.' };
+      return { ok: false, reason: 'The key file could not be read. Give its full path, from the first slash on.' };
     }
   }
   try {
