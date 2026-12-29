@@ -68,7 +68,7 @@ In a second window make a sign-in code with `ssh operator@cardea-pi sudo cardea 
 
 At the end the device file is overwritten and removed. A memory card can keep old copies of what was written, so use a one-time key, which is worthless afterwards.
 
-**A power cut** at any point does no harm: at the next start it goes on where it was. **Without a network** Cardea is installed all the same, and the device waits for the cable to join Tailscale.
+**A power cut** at any point does no harm: at the next start it goes on where it was. **Without a network** Cardea is installed all the same, and the device waits to join Tailscale. The result file on the card says what is missing: no network link (check the cable), no address from the router, no internet, or the time.
 
 **A device that is already running** can take the kit too, so that it ends up like a new one. Put `cardea-kit` and a `cardea-device.conf` on its boot partition (`/boot/firmware`) and run `sudo bash /boot/firmware/cardea-kit/first-boot hand-over`. It keeps the login and the Tailscale membership that are there, adds what is missing, and does not restart, replace or change a Cardea that is there already, however it came there. `/boot/firmware/cardea-result.txt` says what was done.
 

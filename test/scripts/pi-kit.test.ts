@@ -117,6 +117,46 @@ describe.skipIf(process.platform !== 'linux')('the device file of the Raspberry 
     });
   });
 
+  it('says on the card what keeps the device from joining, and goes on by itself', () => {
+    device({ TAILSCALE_SERVER: 'https://join.example.com:443' });
+    const at = (name: string) => join(boot, name);
+    for (const dir of ['bin', 'net/eth0']) mkdirSync(at(dir), { recursive: true });
+    writeFileSync(at('net/eth0/carrier'), '0\n');
+    const fake = (name: string, body: string) =>
+      writeFileSync(at(`bin/${name}`), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    fake('ip', `[ ! -e ${at('route')} ] || echo 'default via 192.0.2.1'`);
+    fake('getent', `[ "$2" = join.example.com ] && [ -e ${at('names')} ]`);
+    fake('timedatectl', `[ -e ${at('clock')} ] && echo yes || echo no`);
+    // Each wait keeps what the card says and mends the next thing.
+    fake(
+      'sleep',
+      `grep 'network and clock' ${at('cardea-result.txt')} >> ${at('said')}
+       if ! grep -q 1 ${at('net/eth0/carrier')}; then echo 1 > ${at('net/eth0/carrier')}
+       elif [ ! -e ${at('route')} ]; then touch ${at('route')}
+       elif [ ! -e ${at('names')} ]; then touch ${at('names')}
+       else touch ${at('clock')}; fi`,
+    );
+    const done = spawnSync('bash', [script, 'step', 'network'], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        PATH: `${at('bin')}:${process.env.PATH}`,
+        CARDEA_KIT_BOOT: boot,
+        CARDEA_KIT_STATE: at('state'),
+        CARDEA_KIT_STEPS: at('steps'),
+        CARDEA_KIT_NET: at('net'),
+      },
+    });
+    expect(done).toMatchObject({ status: 0, stderr: '' });
+    const said = readFileSync(at('said'), 'utf8').trim().split(/\r?\n/);
+    expect(said).toHaveLength(4);
+    expect(said[0]).toContain('no network link: check the network cable');
+    expect(said[1]).toContain('the router gave no address');
+    expect(said[2]).toContain('join.example.com cannot be found');
+    expect(said[3]).toContain('waiting for the right time');
+  });
+
   it('refuses a kit with a damaged file', () => {
     mkdirSync(join(boot, 'cardea-kit'));
     writeFileSync(join(boot, 'cardea-kit/part'), 'whole');

@@ -16,10 +16,11 @@ RESULT=$BOOT/cardea-result.txt
 STATE=${CARDEA_KIT_STATE:-/var/lib/cardea-kit}
 DATA=${CARDEA_KIT_DATA:-/var/lib/cardea}
 APP=$DATA/.local/share/cardea-app/app
-STEPS=/run/cardea-kit/steps
+STEPS=${CARDEA_KIT_STEPS:-/run/cardea-kit/steps}
 SELF=/usr/local/lib/cardea-kit/first-boot
 UNIT=/etc/systemd/system/cardea-kit.service
 LOG=${CARDEA_KIT_LOG:-/var/log/cardea-kit.log}
+NET=${CARDEA_KIT_NET:-/sys/class/net}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 # Writes stdin to a file so that a power cut leaves the old one or the new one, never half of one.
@@ -232,16 +233,20 @@ step_cardea() {
   : >"$STATE/cardea-ready"; sync -f "$STATE"
 }
 
-online() {
+# What keeps this device from joining, in words for the card; nothing when all is there.
+missing_net() { # server name or address
+  if ! grep -qsx 1 "$NET"/{e,w}*/carrier; then echo 'no network link: check the network cable at both ends, or the Wi-Fi name and password'; return; fi
+  if [ -z "$(ip -4 route show default; ip -6 route show default)" ]; then echo 'the link is up but the router gave no address: check the router'; return; fi
+  if ! getent ahosts "$1" >/dev/null 2>&1; then echo "connected, but $1 cannot be found: check that the router has internet"; return; fi
   # The clock has to be right before a secure connection works: a Raspberry Pi has none that runs without power.
-  [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] && getent ahosts "$1" >/dev/null 2>&1
+  [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] || echo 'waiting for the right time from the internet'
 }
 
 step_network() {
-  local where=controlplane.tailscale.com server
+  local where=controlplane.tailscale.com server why
   server=$(one_of TAILSCALE_SERVER); [ -z "$server" ] || where=$(printf '%s\n' "$server" | sed 's|^https\{0,1\}://||; s|[:/].*||')
   [ -n "$(one_of TAILSCALE_KEY)" ] || return 0
-  until online "$where"; do sleep 5; done
+  while why=$(missing_net "$where"); [ -n "$why" ]; do mark 'network and clock' now "$why"; sleep 5; done
 }
 
 joined() { tailscale status --json 2>/dev/null | grep -q '"BackendState": "Running"'; }
@@ -296,7 +301,7 @@ run() {
   local one step words why failed=0
   for one in "${STEP_NAMES[@]}"; do
     step=${one%%|*} words=${one#*|}
-    case "$step" in network) mark "$words" now 'waiting for a network cable or Wi-Fi with internet' ;; *) mark "$words" now '' ;; esac
+    mark "$words" now ''
     printf '%s %s\n' "$(date -u +%FT%TZ)" "$step" >>"$LOG"
     if why=$(bash "${BASH_SOURCE[0]}" step "$step" 2>&1 >>"$LOG"); then
       [ -z "$why" ] || printf '%s\n' "$why" >>"$LOG"
