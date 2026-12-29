@@ -3,7 +3,7 @@
 // runs while no `human_review` kind is on; the approvals adapter is opened only when one is.
 import type { ApprovalsClient, HeldDraftContent } from '../contracts/send-approvals.js';
 import { NotSentError } from '../contracts/send-approvals.js';
-import { reviewHeldReplies } from '../replies/review.js';
+import { type ReviewSender, reviewHeldReplies } from '../replies/review.js';
 import { type RepliesServiceDeps, replySentFrom } from '../replies/service.js';
 import type { StoredHeldReply } from '../replies/store.js';
 import { readSettings } from '../settings/service.js';
@@ -22,6 +22,34 @@ export interface HumanReviewWorkDeps {
   now(): Date;
 }
 
+/**
+ * Reads and sends a held reply through the channel running it. A channel that is not running is refused
+ * (`NotSentError`), so its reply is read again once it runs: what it would send is not known meanwhile.
+ */
+export function channelReviewSender(instance: (channelId: string) => ChannelInstance | undefined): ReviewSender {
+  const running = (reply: StoredHeldReply): ChannelInstance => {
+    const found = instance(reply.channelId);
+    if (found === undefined) throw new NotSentError(`Channel ${reply.channelId} is not running.`);
+    return found;
+  };
+  return {
+    async content(reply): Promise<HeldDraftContent> {
+      const channel = running(reply);
+      if (channel.heldDraft !== undefined) return channel.heldDraft(reply.id);
+      return { text: reply.editedText ?? reply.draftText, to: [reply.contactId] };
+    },
+    async send(reply, approved) {
+      const channel = running(reply);
+      if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved);
+      if (channel.sendHeld !== undefined)
+        throw new NotSentError('This channel can only send its draft as it holds it.');
+      if (channel.deliver === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
+      await channel.deliver({ id: reply.threadId }, approved.text, reply.inReplyTo ?? undefined);
+      return { text: approved.text };
+    },
+  };
+}
+
 /** One pass for one receptionist; the dispatch ticker runs it every few seconds. */
 export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> {
   const opened = await openReceptionistFile(deps.home, deps.slug);
@@ -38,30 +66,9 @@ export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> 
       const resolved = await runtime.resolver.get(deps.slug, 'send_approvals').catch(() => undefined);
       if (resolved?.ok === true && resolved.adapterId === choice.id) client = resolved.instance as ApprovalsClient;
     }
-    const running = (reply: StoredHeldReply): ChannelInstance => {
-      const instance = deps.instance(reply.channelId);
-      if (instance === undefined) throw new NotSentError(`Channel ${reply.channelId} is not running.`);
-      return instance;
-    };
     await reviewHeldReplies(store, {
       client,
-      sender: {
-        async content(reply): Promise<HeldDraftContent> {
-          // A channel that is not running is read again once it is: what it would send is not known meanwhile.
-          const instance = running(reply);
-          if (instance.heldDraft !== undefined) return instance.heldDraft(reply.id);
-          return { text: reply.editedText ?? reply.draftText, to: [reply.contactId] };
-        },
-        async send(reply, approved) {
-          const instance = running(reply);
-          if (instance.sendApproved !== undefined) return instance.sendApproved(reply.id, approved);
-          if (instance.sendHeld !== undefined)
-            throw new NotSentError('This channel can only send its draft as it holds it.');
-          if (instance.deliver === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
-          await instance.deliver({ id: reply.threadId }, approved.text, reply.inReplyTo ?? undefined);
-          return { text: approved.text };
-        },
-      },
+      sender: channelReviewSender(deps.instance),
       sendsHere: async (reply) => (await replySentFrom(store, deps.slug, reply.id, deps.mailConnections)) === 'cardea',
       notify: deps.notify,
       resume: (reply) => deps.instance(reply.channelId)?.resumeHeldReply?.(reply.sessionId),

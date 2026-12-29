@@ -104,6 +104,22 @@ export interface ChannelInstance {
 }
 
 /** The settings this module reads, as stored now. */
+/**
+ * Whether a connection holds its replies for the operator: its own `replies.hold` (or the receptionist's
+ * default), or `human_review.reply` on a channel Cardea sends itself (PANT-3807), so no reply goes out
+ * there without the owner's approval.
+ */
+export function holdsReplies(
+  stored: Pick<ConnectedSettings, 'humanReviewReply' | 'repliesHoldDefault'>,
+  entry: ChannelEntry,
+): boolean {
+  if (stored.humanReviewReply === true && cardeaMaySend(connectionKey(entry))) return true;
+  return effectiveRepliesHold(
+    entry,
+    stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
+  );
+}
+
 export interface ConnectedSettings {
   channels: readonly ChannelEntry[];
   text: TextLimits;
@@ -432,12 +448,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       }
     }
     for (const entry of stored.channels) {
-      const hold =
-        (stored.humanReviewReply === true && cardeaMaySend(connectionKey(entry))) ||
-        effectiveRepliesHold(
-          entry,
-          stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
-        );
+      const hold = holdsReplies(stored, entry);
       const autonomy = effectiveAutonomy(entry, stored.responding === true).mode;
       const item = held.get(connectionKey(entry));
       if (item === undefined) {

@@ -58,7 +58,7 @@ export function fakeGmail() {
     /** The drafts sent with `drafts.send`, by id (PANT-2940). */
     sent: [] as string[],
     /** What the operator changed in the draft in Gmail before it was approved. */
-    edited: undefined as { text?: string; to?: string } | undefined,
+    edited: undefined as Edits | undefined,
     exists: true,
     expired: false,
     failWrite: false,
@@ -134,8 +134,11 @@ export function fakeGmail() {
   };
 }
 
+/** What the operator changed in a draft in Gmail; `attachment` names a file they attached (PANT-4098). */
+type Edits = { text?: string; to?: string; subject?: string; attachment?: string };
+
 /** A draft as Gmail returns it in full: its headers, and its text with the operator's edits. */
-function draftMessage(raw: string, edited?: { text?: string; to?: string }, threadId?: string): Message {
+function draftMessage(raw: string, edited?: Edits, threadId?: string): Message {
   const [head = '', body = ''] = raw.split('\r\n\r\n');
   const headers = head.split('\r\n').map((line) => {
     const at = line.indexOf(': ');
@@ -143,12 +146,21 @@ function draftMessage(raw: string, edited?: { text?: string; to?: string }, thre
   });
   const to = headers.find((h) => h.name === 'To');
   if (to && edited?.to !== undefined) to.value = edited.to;
+  const subject = headers.find((h) => h.name === 'Subject');
+  if (subject && edited?.subject !== undefined) subject.value = edited.subject;
   const text = edited?.text ?? Buffer.from(body, 'base64').toString();
+  const plain = { mimeType: 'text/plain', body: { data: Buffer.from(text).toString('base64url') } };
   return {
     id: 'dm1',
     threadId: threadId ?? 'tnew1',
     labelIds: ['DRAFT'],
-    payload: { mimeType: 'text/plain', headers, body: { data: Buffer.from(text).toString('base64url') } },
+    payload: edited?.attachment
+      ? {
+          mimeType: 'multipart/mixed',
+          headers,
+          parts: [plain, { mimeType: 'application/pdf', filename: edited.attachment, body: { attachmentId: 'a1' } }],
+        }
+      : { ...plain, headers },
   };
 }
 
