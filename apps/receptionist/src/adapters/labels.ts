@@ -291,7 +291,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'storage.restic': {
     label: 'Encrypted off-site backups',
-    about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
+    about:
+      'Backups and recordings are encrypted and sent every night with restic: to Google Cloud Storage, another bucket, Google Drive or a server.',
   },
   'character.local': { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   'character.flayr': { label: 'Flayr', about: 'A face you made in Flayr, copied from your Flayr account.' },

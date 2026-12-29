@@ -54,6 +54,11 @@ stories:
   title: "A caller who gives the details and hangs up at once has left a message"
   complexity: low
   depends_on: ["s33-put-through-page"]
+- id: s33-backups-google
+  ticket: PANT-4119
+  title: "Backups to a Google Cloud Storage bucket, or to Google Drive"
+  complexity: low
+  depends_on: []
 - id: s33-call-sound
   ticket: PANT-3736
   title: "A Plivo call is recorded with both sides apart and plays on its page"
