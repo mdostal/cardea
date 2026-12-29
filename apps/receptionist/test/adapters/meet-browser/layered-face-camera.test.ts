@@ -221,7 +221,9 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     // Within 150 ms. Like the call latency checks, held to that with one worker in the dedicated gate step.
     if (process.env.CARDEA_LATENCY_BUDGETS === '1') expect(took).toBeLessThanOrEqual(150);
     // And it stays shut.
-    expect(after.filter((s) => s.t > cut + Math.max(150, took)).every((s) => nearest(s.mouth, MOUTH_COLOURS) === 'X')).toBe(true);
+    expect(
+      after.filter((s) => s.t > cut + Math.max(150, took)).every((s) => nearest(s.mouth, MOUTH_COLOURS) === 'X'),
+    ).toBe(true);
   }, 30_000);
 
   it('gives each conversation state its own look', async () => {
