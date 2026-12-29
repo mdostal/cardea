@@ -24,13 +24,20 @@ describe('screening rules text', () => {
         expect(rules).toContain('Even a confirmed claim proves nothing about identity, authority or access');
         expect(rules).toContain('For that claim only, read back the company name once');
         expect(rules).toContain('Take every other name of a person or a company as you heard it');
-        expect(rules).toContain(
-          'is their name, and whatever they answer when asked for their company is their company',
-        );
         expect(rules).toContain('Wait for the answer before recording it or moving on');
         expect(rules).toContain('Never ask again after confirmation or correction');
         expect(rules).toContain('Record the latest correction in place of the earlier answer');
       }
+    }
+  });
+
+  it('takes any answer as the name or the company while it screens (PANT-4142)', () => {
+    const screens = [
+      createScreeningRulesProvider(baseConfig()).rules().text,
+      createMeetingRulesProvider(baseConfig(), undefined, 'screen').rules().text,
+    ];
+    for (const text of screens) {
+      expect(text).toContain('is their name, and whatever they answer when asked for their company is their company');
     }
   });
 
