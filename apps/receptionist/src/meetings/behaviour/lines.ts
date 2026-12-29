@@ -175,6 +175,28 @@ export function meetingGoodbyeLine(name?: string): string {
   return name === undefined ? 'Thank you for your time. Goodbye.' : `Thank you for your time, ${name}. Goodbye.`;
 }
 
+/**
+ * The farewell said in a meeting where a call says "Thank you for calling" (PANT-3754): nobody in a meeting called.
+ */
+export const MEETING_FAREWELL_LINE = meetingGoodbyeLine();
+
+const SPEAKS_OF_CALLING = /\bcall(?:ing|ers?)\b/i;
+const THANKS_FOR_CALLING = /\b(thank you|thanks)( so much| very much)? for calling\b/gi;
+
+/**
+ * A closing line as it is said in a meeting (PANT-3754): one written for the phone that speaks of calling or of a
+ * caller gives way to `instead`, which does not.
+ */
+export const meetingClosingLine = (line: string, instead: string): string =>
+  SPEAKS_OF_CALLING.test(line) ? instead : line;
+
+/** A sentence of the model's in a meeting: "thank you for calling" becomes "thank you for your time" (PANT-3754). */
+export const withoutCalling = (sentence: string): string =>
+  sentence.replace(
+    THANKS_FOR_CALLING,
+    (_all, thanks: string, much: string | undefined) => `${thanks}${much ?? ''} for your time`,
+  );
+
 /** Said once when what was heard twice in a row could not have been words (PANT-3314). */
 export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
 

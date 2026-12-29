@@ -113,6 +113,11 @@ export interface ConversationHostDeps {
    * so a role with several assistants gives the same person the same one (PANT-3359).
    */
   loadConfig(ctx?: { contact: ContactRef; trying?: TriedAssistant }): Promise<ScreeningConfig>;
+  /**
+   * The goodbye said when an ending reply has no words (PANT-3754): a meeting's thanks nobody for calling. Absent:
+   * `NEVER_SILENT_LINES.farewell`.
+   */
+  farewell?: string;
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
@@ -362,7 +367,10 @@ export const HOST_APOLOGY = 'Sorry, that took me too long. Could you say it once
 export const HOST_NOTED = 'Thank you, I have noted that. Is there anything else?';
 
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
-export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
+export function hostScriptedLines(
+  config: ScreeningConfig,
+  farewell: string = NEVER_SILENT_LINES.farewell,
+): ScriptedLines {
   return Object.freeze({
     apology: HOST_APOLOGY,
     noted: HOST_NOTED,
@@ -375,7 +383,7 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     emptyClose: Object.freeze({
       forward: config.closingLines.forwarded,
       take_message: config.closingLines.messageTaken,
-      end: NEVER_SILENT_LINES.farewell,
+      end: farewell,
     }),
   });
 }
@@ -779,7 +787,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...(recall === undefined ? {} : { rememberedContext: recall }),
             ...(brain === undefined ? {} : { brain }),
             monitor,
-            scriptedLines: hostScriptedLines(config),
+            scriptedLines: hostScriptedLines(config, deps.farewell),
             // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
             protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
               deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
@@ -916,6 +924,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         mode,
         openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+        ...(deps.farewell === undefined ? {} : { farewell: deps.farewell }),
         ...(live.realtime === undefined
           ? {}
           : {

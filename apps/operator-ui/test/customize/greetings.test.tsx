@@ -13,9 +13,9 @@ const model = (text: string) => ({ text, source: 'brain' as const, truncated: fa
 
 type Lines = OperationInput<'assistants.greetings.set'>['lines'];
 const STORED: Lines = [
-  { kind: 'hello', text: 'Hi, {name} here.', on: true },
-  { kind: 'hello', text: 'Hey, <b>it is</b> {name}.', on: false },
-  { kind: 'asks_who', text: 'Who is this?', on: true },
+  { kind: 'hello', text: 'Hi, {name} here.', on: true, use: 'phone' },
+  { kind: 'hello', text: 'Hey, <b>it is</b> {name}.', on: false, use: 'phone' },
+  { kind: 'asks_who', text: 'Who is this?', on: true, use: 'phone' },
 ];
 
 function show(lines: Lines = STORED, asks = false) {
@@ -28,7 +28,7 @@ function show(lines: Lines = STORED, asks = false) {
     }),
     'assistants.greetings.show': () => ({
       kind: 'done',
-      data: { assistant: 'ada', lines: lines.map(({ kind, on }) => ({ kind, on, problem: null })), off: [] },
+      data: { assistant: 'ada', lines: lines.map(({ kind, on, use }) => ({ kind, on, use, problem: null })), off: [] },
       untrusted: Object.fromEntries(lines.map(({ text }, i) => [`lines[${i}].text`, operator(text)])),
     }),
     'assistants.greetings.suggest': () => ({
@@ -94,7 +94,7 @@ it('keeps no idea that was not added, and asks once for the whole list', async (
   expect(saved[0]?.lines).toEqual([
     STORED[0],
     STORED[2],
-    { kind: 'hello', text: '{name}, at your disposal.', on: true },
+    { kind: 'hello', text: '{name}, at your disposal.', on: true, use: 'phone' },
   ]);
   // The question is asked here, and nothing can change under it.
   await waitFor(() => expect(screen.getByRole('group', { name: 'Hello' })).toHaveProperty('disabled', true));
@@ -113,4 +113,26 @@ it('takes your own line, and a hello always has the name in it', async () => {
   expect(hello.getByRole('checkbox', { name: 'Morning, Ada speaking.' })).toHaveProperty('checked', true);
   expect(typedLine('hello', ' Morning,  ada speaking. ', 'Ada')).toBe('Morning, {name} speaking.');
   expect(typedLine('extra', 'Ada is in.', 'Ada')).toBe('Ada is in.');
+});
+
+// PANT-3754: a line says where it is said, a meeting line is left out of the phone example, and nothing is stored
+// until Save.
+it('shows where each line is said, and keeps a change of place unsaved until Save', async () => {
+  const saved = show([
+    { kind: 'hello', text: 'Hi, {name} here.', on: true, use: 'phone' },
+    { kind: 'hello', text: 'Hello all, {name} here.', on: true, use: 'meeting' },
+  ]);
+  const hello = within(await screen.findByRole('group', { name: 'Hello' }));
+  const place = (text: string) => hello.getByRole('combobox', { name: `Where it is said: ${text}` });
+  expect(place('Hi, Ada here.')).toHaveProperty('value', 'phone');
+  expect(place('Hello all, Ada here.')).toHaveProperty('value', 'meeting');
+  expect(screen.getByText('Hi, Ada here.', { selector: 'strong' })).toBeTruthy();
+  expect(screen.getByText(/Nothing changes until you press Save the greetings/)).toBeTruthy();
+
+  fireEvent.change(place('Hi, Ada here.'), { target: { value: 'both' } });
+  expect(screen.getByText(/nothing changes until you save/)).toBeTruthy();
+  expect(saved).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Save the greetings' }));
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]?.lines.map((line) => line.use)).toEqual(['both', 'meeting']);
 });
