@@ -26,6 +26,7 @@ import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
+import { CallWantedPanel } from '../records/CallWanted';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
 import { recordingOffset, usePlayback } from '../records/Playback';
@@ -374,6 +375,10 @@ export function CallDetail({ id }: { id: string }) {
         <p>
           <Link href="/messages">Open message</Link>
         </p>
+      ) : null}
+      {slug ? (
+        // One press on the caller, in sight, apart from the review of the receptionist below (PANT-4179).
+        <CallWantedPanel key={`wanted:${slug}:${id}`} slug={slug} id={id} wanted={call.wanted ?? null} />
       ) : null}
       {slug ? (
         // Rating and scoring a call come after reading it, one step further (PANT-3425).

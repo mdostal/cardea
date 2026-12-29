@@ -113,6 +113,9 @@ export interface ConversationFilter {
   to_hour?: number;
   time_zone?: string;
   search?: string;
+  /** "Did you want this call?" (PANT-4179): marked yes, no or spam, or unmarked; and who set the mark. */
+  wanted?: WantedMark | 'unmarked';
+  wanted_by?: 'person' | 'ai_client';
   limit?: number;
   cursor?: string;
 }
@@ -2027,6 +2030,10 @@ export interface Operations {
       areas?: Partial<Record<ScoreArea, number>>;
     };
     output: { review: CallReviewRow };
+  };
+  'calls.wanted': {
+    input: { slug: string; id: string; mark: WantedMark | 'none' };
+    output: { call_id: string; wanted: CallWanted | null; changed: boolean };
   };
   'calls.reviews': {
     input: { slug: string; rating?: CallReviewRating; tag?: CallReviewTag; limit?: number };
