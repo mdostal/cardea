@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+# Turns a Raspberry Pi with the official Raspberry Pi OS Lite into a Cardea machine, with nobody at it (PANT-4139).
+# docs/raspberry-pi.md is the guide; scripts/pi-kit makes the folder this file sits in.
+#
+# cloud-init (user-data on the boot partition) calls it with `hand-over` at each start. That puts it on the system disk
+# and starts it as the service cardea-kit, which runs it with `run`. Each step looks at what is there first, so a power
+# cut at any point only means that the next start goes on. A step that fails is tried again every minute.
+#
+# It reads cardea-device.conf from the boot partition as plain settings, never as commands, and wipes it once
+# everything in it was used. What happened is in cardea-result.txt on the boot partition, without anything secret.
+set -euo pipefail
+
+BOOT=${CARDEA_KIT_BOOT:-/boot/firmware}
+KIT=$BOOT/cardea-kit
+RESULT=$BOOT/cardea-result.txt
+STATE=/var/lib/cardea-kit
+STEPS=/run/cardea-kit/steps
+SELF=/usr/local/lib/cardea-kit/first-boot
+UNIT=/etc/systemd/system/cardea-kit.service
+LOG=/var/log/cardea-kit.log
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+# Writes stdin to a file so that a power cut leaves the old one or the new one, never half of one.
+put() { # file, mode
+  cat >"$1.new"; chmod "$2" "$1.new" 2>/dev/null || true; sync -f "$1.new"; mv -f "$1.new" "$1"; sync -f "$1"
+}
+
+device_file() {
+  local one
+  # Windows hides the end of a name, so .conf.txt is what some people make.
+  for one in "$BOOT/cardea-device.conf" "$BOOT/cardea-device.conf.txt" "$BOOT/cardea-device.txt"; do
+    [ ! -s "$one" ] || { printf '%s\n' "$one"; return 0; }
+  done
+}
+# Every value of a setting, one per line; without the end-of-line and first bytes a Windows editor adds.
+setting() {
+  local file; file=$(device_file); [ -n "$file" ] || return 0
+  tr -d '\r\000' <"$file" | sed '1s/^\xef\xbb\xbf//' | sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" | sed 's/[[:space:]]*$//' | awk NF
+}
+one_of() { setting "$1" | head -n 1; }
+
+hand_over() {
+  # From memory on, the boot partition is only read for the kit and written for the result.
+  if [ -e "$STATE/done" ] && [ -z "$(device_file)" ]; then return 0; fi
+  mkdir -p "$(dirname "$SELF")" "$STATE"
+  put "$SELF" 0755 <"${BASH_SOURCE[0]}"
+  put "$UNIT" 0644 <<EOF
+[Unit]
+Description=Cardea kit: sets this device up from its card
+Documentation=https://github.com/mdostal/cardea/blob/main/docs/raspberry-pi.md
+RequiresMountsFor=$BOOT
+After=dbus.service systemd-logind.service cloud-init-network.service
+
+[Service]
+Type=exec
+ExecStart=/bin/bash $SELF run
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable cardea-kit.service
+  systemctl start --no-block cardea-kit.service
+}
+
+# --- what is written on the card ---------------------------------------------------------------------------------
+
+mark() { # step, state, words
+  mkdir -p "$(dirname "$STEPS")"; touch "$STEPS"
+  if grep -qxF "$1|$2|$3" "$STEPS"; then return 0; fi
+  awk -F'|' -v s="$1" -v l="$1|$2|$3" '$1 == s { print l; seen = 1; next } { print } END { if (!seen) print l }' "$STEPS" >"$STEPS.new"
+  mv "$STEPS.new" "$STEPS"
+  report
+}
+report() {
+  local head='WORKING ON IT: this device is being set up. Leave it on.' name
+  name=$(hostname)
+  if grep -q '|failed|' "$STEPS"; then head='NOT READY: one step did not work. It is tried again every minute while the device is on.'; fi
+  [ ! -e "$STATE/done" ] || head='READY: this device runs Cardea.'
+  {
+    printf '%s\n\nDevice: %s\nWritten: %s (the clock may be wrong before the network is there)\n\n' "$head" "$name" "$(date -u '+%Y-%m-%d %H:%M UTC')"
+    awk -F'|' '{ printf "  [%s] %s%s\n", ($2 == "ok" ? "done" : $2 == "failed" ? "FAILED" : "now"), $1, ($3 == "" ? "" : ": " $3) }' "$STEPS"
+    if [ -e "$STATE/done" ]; then ways_in; fi
+    printf '\nThe full log is on the device: %s\n' "$LOG"
+  } | sed 's/$/\r/' | put "$RESULT" 0644 2>/dev/null || true
+}
+ways_in() {
+  local user lan net
+  user=$(cat "$STATE/user" 2>/dev/null || echo '<user>')
+  lan=$(ip -o -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+  net=$(tailscale ip -4 2>/dev/null | head -n 1 || true)
+  printf '\nOn your network: %s.local%s\n' "$(hostname)" "${lan:+ or $lan}"
+  [ -z "$net" ] || printf 'On your Tailscale network: %s or %s\n' "$(hostname)" "$net"
+  printf 'Its page, from your own computer:\n  ssh -N -L 18752:127.0.0.1:8752 %s@%s\n  then open http://127.0.0.1:18752/ui/ with a code from: sudo cardea ui pair\n' "$user" "${net:-$(hostname).local}"
+}
+
+# --- the steps ---------------------------------------------------------------------------------------------------
+
+step_kit() {
+  (cd "$KIT" && sha256sum --quiet -c SHA256SUMS) >/dev/null 2>&1 || fail 'the folder cardea-kit on the card is damaged or not complete; copy it again'
+}
+
+step_device_file() {
+  local file name user key
+  file=$(device_file)
+  if [ -z "$file" ]; then
+    [ -e "$STATE/configured" ] || fail 'there is no cardea-device.conf on the card; make it from the example in cardea-kit and put it beside that folder'
+    return 0
+  fi
+  name=$(one_of HOST_NAME) user=$(one_of USER_NAME)
+  [[ $name =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail 'HOST_NAME in cardea-device.conf takes letters, digits and dashes'
+  [[ $user =~ ^[a-z][a-z0-9-]{0,30}$ ]] || fail 'USER_NAME in cardea-device.conf takes small letters, digits and dashes'
+  case "$user" in cardea | cardea-web) fail "USER_NAME cannot be $user: Cardea runs as a user of that name" ;; esac
+  if getent passwd "$user" >/dev/null && [ "$(id -u "$user")" -lt 1000 ]; then fail "USER_NAME cannot be $user: the system has a user of that name"; fi
+  [ -n "$(setting SSH_KEY)" ] || fail 'SSH_KEY is missing in cardea-device.conf: without it nobody could log in'
+  setting SSH_KEY | while read -r key; do
+    printf '%s\n' "$key" | ssh-keygen -l -f - >/dev/null 2>&1 || fail 'an SSH_KEY in cardea-device.conf is not a public key (the one line of a .pub file)'
+  done
+}
+
+step_name() {
+  local name; name=$(one_of HOST_NAME); [ -n "$name" ] || return 0
+  if [ "$(hostname)" != "$name" ] || [ "$(cat /etc/hostname)" != "$name" ]; then
+    hostnamectl set-hostname "$name"
+    { grep -v '^127\.0\.1\.1' /etc/hosts; printf '127.0.1.1\t%s\n' "$name"; } | put /etc/hosts 0644
+    systemctl try-restart avahi-daemon.service || true
+  fi
+  local zone; zone=$(one_of TIME_ZONE)
+  [ -z "$zone" ] || [ -f "/usr/share/zoneinfo/$zone" ] || fail "TIME_ZONE $zone is not known; it reads like America/Chicago"
+  [ -z "$zone" ] || timedatectl set-timezone "$zone"
+}
+
+step_login() {
+  local user home; user=$(one_of USER_NAME); [ -n "$user" ] || return 0
+  # Raspberry Pi OS waits at its screen for a first user to be typed in; this device has none to type.
+  systemctl disable --now userconfig.service >/dev/null 2>&1 || true
+  systemctl mask userconfig.service >/dev/null 2>&1 || true
+  rm -f /etc/ssh/sshd_config.d/rename_user.conf
+  id "$user" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$user"
+  usermod -aG sudo,adm "$user"
+  passwd -l "$user" >/dev/null
+  printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" | put /etc/sudoers.d/010-cardea-kit 0440
+  visudo -cq || { rm -f /etc/sudoers.d/010-cardea-kit; fail 'the sudo rule was refused'; }
+  home=$(getent passwd "$user" | cut -d: -f6)
+  install -d -m 0700 -o "$user" -g "$user" "$home/.ssh"
+  touch "$home/.ssh/authorized_keys"
+  setting SSH_KEY | cat "$home/.ssh/authorized_keys" - | awk 'NF && !seen[$0]++' | put "$home/.ssh/authorized_keys" 0600
+  chown "$user:$user" "$home/.ssh/authorized_keys"
+  # Read before the system's own settings, and the first word counts.
+  put /etc/ssh/sshd_config.d/00-cardea-kit.conf 0644 <<EOF
+# Written by the Cardea kit: keys only, never a password, never root.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+  [ -s /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A >/dev/null
+  sshd -t || fail 'the ssh settings were refused'
+  systemctl enable --now ssh.service >/dev/null 2>&1
+  systemctl reload ssh.service
+  printf '%s\n' "$user" | put "$STATE/user" 0644
+}
+
+step_wifi() {
+  local ssid pass country file=/etc/NetworkManager/system-connections/cardea-kit-wifi.nmconnection
+  ssid=$(one_of WIFI_NAME); [ -n "$ssid" ] || return 0
+  pass=$(one_of WIFI_PASSWORD) country=$(one_of WIFI_COUNTRY)
+  [[ $country =~ ^[A-Z]{2}$ ]] || fail 'WIFI_COUNTRY takes the two letters of your country, like US; Wi-Fi stays off without it'
+  raspi-config nonint do_wifi_country "$country" >/dev/null 2>&1 || true
+  rfkill unblock wifi || true
+  [ ! -f "$file" ] || grep -qxF "ssid=$ssid" "$file" || rm -f "$file"
+  if [ ! -f "$file" ]; then
+    (umask 077 && nmcli --offline connection add type wifi con-name cardea-kit-wifi ssid "$ssid" \
+      ${pass:+wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$pass"} | put "$file" 0600)
+    nmcli connection reload
+  fi
+  nmcli --wait 5 connection up cardea-kit-wifi >/dev/null 2>&1 || true
+}
+
+step_packages() {
+  local need=() deb name
+  export DEBIAN_FRONTEND=noninteractive
+  # A power cut while packages were being set up leaves them half done.
+  dpkg --configure -a >/dev/null
+  for deb in "$KIT"/debs/*.deb; do
+    name=$(dpkg-deb -f "$deb" Package)
+    [ "$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null)" = installed ] || need+=("$deb")
+  done
+  if [ ${#need[@]} -gt 0 ]; then dpkg -i "${need[@]}" >/dev/null; fi
+  # Later versions of Tailscale come from Tailscale's own signed packages.
+  install -m 0644 "$KIT/tailscale-archive-keyring.gpg" /usr/share/keyrings/tailscale-archive-keyring.gpg
+  # shellcheck source=/dev/null
+  printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian %s main\n' \
+    "$(. /etc/os-release && echo "$VERSION_CODENAME")" | put /etc/apt/sources.list.d/tailscale.list 0644
+  put /etc/apt/apt.conf.d/52cardea-kit 0644 <<'EOF'
+// Written by the Cardea kit: security updates come in by themselves. A new kernel waits for a restart you choose, so
+// that no call is cut off.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::Origins-Pattern {
+  "origin=Debian,codename=${distro_codename},label=Debian-Security";
+  "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+  "origin=Raspberry Pi Foundation,codename=${distro_codename}";
+  "site=pkgs.tailscale.com";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+EOF
+  systemctl enable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service >/dev/null 2>&1
+}
+
+step_cardea() {
+  bash "$KIT/install-server" --at-home --bundle "$KIT" >>"$LOG" 2>&1 || fail "$(tail -n 1 "$LOG" | sed 's/^cardea-server: //')"
+}
+
+online() {
+  # The clock has to be right before a secure connection works: a Raspberry Pi has none that runs without power.
+  [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] && getent hosts "$1" >/dev/null 2>&1
+}
+
+step_network() {
+  local where=controlplane.tailscale.com server
+  server=$(one_of TAILSCALE_SERVER); [ -z "$server" ] || where=$(printf '%s\n' "$server" | sed 's|^https\{0,1\}://||; s|[:/].*||')
+  [ -n "$(one_of TAILSCALE_KEY)" ] || return 0
+  until online "$where"; do sleep 5; done
+}
+
+joined() { tailscale status --json 2>/dev/null | grep -q '"BackendState": "Running"'; }
+
+step_tailscale() {
+  local key server; key=$(one_of TAILSCALE_KEY) server=$(one_of TAILSCALE_SERVER)
+  systemctl enable --now tailscaled.service >/dev/null 2>&1
+  local left=30; until [ -S /run/tailscale/tailscaled.sock ] || [ "$left" = 0 ]; do left=$((left - 1)); sleep 1; done
+  if [ -z "$key" ]; then return 0; fi
+  if ! joined; then
+    (umask 077 && printf '%s' "$key" >/run/cardea-kit/key)
+    if ! tailscale up --auth-key=file:/run/cardea-kit/key --hostname="$(hostname)" ${server:+--login-server="$server"} --timeout=90s >>"$LOG" 2>&1; then
+      rm -f /run/cardea-kit/key
+      joined || fail 'Tailscale did not let this device in. A one-time key works once and for a limited time: make a new one, put it in a new cardea-device.conf and start the device again'
+    fi
+    rm -f /run/cardea-kit/key
+  fi
+  # So that Cardea can open its page to your own network and offer the fixed free address, when you approve it there.
+  tailscale set --operator=cardea
+}
+
+wipe() {
+  local file size
+  file=$(device_file)
+  while [ -n "$file" ]; do
+    size=$(stat -c %s "$file")
+    head -c "$size" /dev/zero | dd of="$file" conv=notrunc,fsync status=none
+    rm -f "$file"
+    sync -f "$BOOT"
+    file=$(device_file)
+  done
+}
+
+STEP_NAMES=(
+  'kit|the files on the card are whole'
+  'device_file|the device file'
+  'name|name and time zone'
+  'login|login with your key only'
+  'wifi|Wi-Fi, when asked for'
+  'packages|system packages and automatic security updates'
+  'cardea|Cardea, started by itself at each start'
+  'network|network and clock'
+  'tailscale|your Tailscale network'
+)
+
+run() {
+  exec 9>/run/cardea-kit.lock; flock -n 9 || exit 0
+  mkdir -p /run/cardea-kit "$STATE"; chmod 0700 /run/cardea-kit
+  touch "$LOG"; chmod 0600 "$LOG"
+  if [ -e "$STATE/done" ] && [ -z "$(device_file)" ]; then return 0; fi
+  rm -f "$STATE/done"; : >"$STEPS"
+  local one step words why failed=0
+  for one in "${STEP_NAMES[@]}"; do
+    step=${one%%|*} words=${one#*|}
+    case "$step" in network) mark "$words" now 'waiting for a network cable or Wi-Fi with internet' ;; *) mark "$words" now '' ;; esac
+    printf '%s %s\n' "$(date -u +%FT%TZ)" "$step" >>"$LOG"
+    if why=$(bash "${BASH_SOURCE[0]}" step "$step" 2>&1 >>"$LOG"); then
+      [ -z "$why" ] || printf '%s\n' "$why" >>"$LOG"
+      mark "$words" ok ''
+    else
+      printf '%s\n' "$why" >>"$LOG"
+      why=$(printf '%s\n' "$why" | tail -n 1 | tr '|' '/' | cut -c1-300)
+      mark "$words" failed "${why:-see the log}"
+      failed=1
+      # Without whole files or a readable device file nothing after it can be right. Anything else is left for the
+      # next try, so that a device that can be reached is reachable.
+      case "$step" in kit | device_file) break ;; esac
+    fi
+    [ "$step" != device_file ] || touch "$STATE/configured"
+  done
+  [ "$failed" = 0 ] || exit 1
+  touch "$STATE/done"; sync -f "$STATE"
+  wipe
+  report
+}
+
+case "${1:-}" in
+hand-over) hand_over ;;
+run) run ;;
+step) "step_$2" ;;
+*) fail 'usage: first-boot hand-over | run' ;;
+esac

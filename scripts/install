@@ -478,16 +478,26 @@ main() {
   say "using Node $(node --version)"
 
   # Build into a new folder; the working install is replaced only once the build has passed.
-  if [ -n "${CARDEA_INSTALL_SOURCE:-}" ] || [ -n "$ref" ]; then
+  if [ -n "${CARDEA_INSTALL_BUILT:-}" ]; then
+    label=kit
+    mkdir "$work/app"
+    tar -xzf "$CARDEA_INSTALL_BUILT" -C "$work/app" || fail "$CARDEA_INSTALL_BUILT could not be unpacked"
+  elif [ -n "${CARDEA_INSTALL_SOURCE:-}" ] || [ -n "$ref" ]; then
     label=${ref:-source}
     fetch_source "$work/app" "$label" "$work"
   else
     fetch_release "$work/app" "$release" "$work" "$release_key"
     label="v$release"
   fi
-  say 'building Cardea (a few minutes the first time)'
-  (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
-    fail 'the build failed; the previous install, if any, is unchanged'
+  if [ -n "${CARDEA_INSTALL_BUILT:-}" ]; then
+    # Built elsewhere for this kind of computer (scripts/pi-kit); install-server checked its files.
+    node "$work/app/apps/receptionist/dist/cli/main.js" --version >/dev/null ||
+      fail 'the Cardea in this kit does not run on this computer'
+  else
+    say 'building Cardea (a few minutes the first time)'
+    (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
+      fail 'the build failed; the previous install, if any, is unchanged'
+  fi
   # A running Cardea sees this stamp change and restarts on the new program (update/new-install.ts).
   printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label" "$$" "$RANDOM" >"$work/app/.cardea-install"
   home=$(instance_home)

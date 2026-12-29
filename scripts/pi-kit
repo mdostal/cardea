@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Makes the folder that turns the official Raspberry Pi OS Lite (64-bit) into a Cardea machine (PANT-4139).
+# docs/raspberry-pi.md says how to use it.
+#
+#   scripts/pi-kit --out <folder> [--from <cardea-x.y.z.tar.gz>] [--cache <folder>] [--without-local-speech]
+#
+# --from is a release archive with its .sig beside it; its signature is checked. Without it the kit holds the commit
+# this checkout is on, which is not a checked release.
+# --cache keeps the downloads, and takes files that are there already. Every download is checked against a published
+# checksum: Node against the one in scripts/install-server, the packages against packaging/pi/packages.txt.
+# --without-local-speech leaves out LiveKit's speech parts that run on the device itself (94 MB). Phone calls do not
+# use them.
+#
+# It runs on Linux or macOS with Node 24, on any processor: Cardea has no part of its own to compile, and npm fetches
+# the arm64 parts of its libraries. Nothing in the folder is secret, and it is the same for every card.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+say() { printf 'pi-kit: %s\n' "$*"; }
+fail() { printf 'pi-kit: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
+sum_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+
+out='' from='' cache='' local_speech=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --out | --from | --cache) [ $# -ge 2 ] || fail "$1 needs a value"; printf -v "${1#--}" '%s' "$2"; shift 2 ;;
+  --without-local-speech) local_speech=0; shift ;;
+  -h | --help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+  esac
+done
+[ -n "$out" ] || fail 'say where the kit goes: --out <folder>'
+[ ! -e "$out" ] || [ -z "$(ls -A "$out")" ] || fail "$out is not empty; give a new or empty folder"
+mkdir -p "$out"; out=$(cd "$out" && pwd -P)
+work=$(mktemp -d "$out/.work.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+[ -n "$cache" ] || cache=$work/cache
+mkdir -p "$cache"; cache=$(cd "$cache" && pwd -P)
+
+fetch() { # sha256, url, name
+  if [ ! -f "$cache/$3" ] || [ "$(sum_of "$cache/$3")" != "$1" ]; then
+    say "downloading $3"
+    curl -fsSL --retry 3 ${CARDEA_KIT_LIMIT_RATE:+--limit-rate "$CARDEA_KIT_LIMIT_RATE"} "$2" -o "$cache/$3.part" || fail "could not download $2"
+    [ "$(sum_of "$cache/$3.part")" = "$1" ] || fail "$3 does not match its published checksum; the kit was not made"
+    mv "$cache/$3.part" "$cache/$3"
+  fi
+}
+
+app=$work/app
+mkdir "$app"
+if [ -n "$from" ]; then
+  [ -f "$from" ] && [ -f "$from.sig" ] || fail "$from and $from.sig are both needed: a release comes with its signature"
+  version=$(basename "$from" .tar.gz); version=${version#cardea-}
+  node -e '
+    const { createHash, createPublicKey, verify } = require("node:crypto");
+    const fs = require("node:fs"), path = require("node:path");
+    const [archive, version, keys] = process.argv.slice(1);
+    const hex = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+    const message = Buffer.from(`cardea release ${version} sha256:${hex}\n`);
+    const signature = Buffer.from(fs.readFileSync(`${archive}.sig`, "utf8").replace(/\s+/g, ""), "base64");
+    const good = fs.readdirSync(keys).filter((n) => n.endsWith(".pem")).some((n) => verify(null, message, createPublicKey(fs.readFileSync(path.join(keys, n))), signature));
+    process.exit(good ? 0 : 1);
+  ' "$from" "$version" "$root/release-keys" || fail "$from is not signed by a trusted release key; the kit was not made"
+  tar -xzf "$from" -C "$app"
+else
+  git -C "$root" archive --format=tar HEAD | tar -xf - -C "$app"
+  version=$(node -p 'require(process.argv[1]).version' "$app/package.json")-$(git -C "$root" rev-parse --short HEAD)
+  say "taking commit $(git -C "$root" rev-parse --short HEAD) of this checkout: not a checked release"
+fi
+
+say 'building Cardea (a few minutes)'
+(cd "$app" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error && npm run -s build) >&2 || fail 'the build failed'
+say 'fetching the arm64 parts of its libraries'
+cp "$app/package-lock.json" "$work/lock"
+if [ "$local_speech" = 0 ]; then
+  # npm skips an optional part for another processor, and LiveKit runs without this one.
+  node -e '
+    const fs = require("node:fs"), file = process.argv[1], lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const [name, one] of Object.entries(lock.packages)) if (name.endsWith("@livekit/local-inference-linux-arm64-gnu")) one.cpu = ["none"];
+    fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");
+  ' "$app/package-lock.json"
+fi
+(cd "$app" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error --os=linux --cpu=arm64 --libc=glibc) >&2 ||
+  fail 'npm could not fetch the arm64 parts'
+cp "$work/lock" "$app/package-lock.json"
+# Prebuilt parts for other systems, which some packages carry all at once.
+find "$app/node_modules" -type d \( -name 'darwin*' -o -name 'win32*' -o -name 'linux-x64*' -o -name 'linux/x64' \) -path '*/prebuilds/*' -prune -exec rm -rf {} +
+rm -rf "$app"/node_modules/onnxruntime-node/bin/napi-v*/{darwin,win32} "$app"/node_modules/onnxruntime-node/bin/napi-v*/linux/x64
+find "$app/node_modules" -name '*.map' -type f -delete
+
+node_version=$(sed -n 's/^NODE_VERSION=//p' "$app/scripts/install-server")
+node_sum=$(sed -n 's/^NODE_SHA256_arm64=//p' "$app/scripts/install-server")
+node_name=node-v$node_version-linux-arm64.tar.gz
+fetch "$node_sum" "https://nodejs.org/dist/v$node_version/$node_name" "$node_name"
+fetch 3e03dacf222698c60b8e2f990b809ca1b3e104de127767864284e6c228f1fb39 https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg tailscale-archive-keyring.gpg
+
+kit=$out/cardea-kit
+mkdir -p "$kit/debs"
+grep -v '^#' "$app/packaging/pi/packages.txt" | while read -r sum url; do
+  fetch "$sum" "$url" "$(basename "$url")"
+  cp "$cache/$(basename "$url")" "$kit/debs/"
+done
+cp "$cache/$node_name" "$cache/tailscale-archive-keyring.gpg" "$kit/"
+cp "$app/packaging/pi/first-boot" "$app/scripts/install-server" "$app/packaging/pi/cardea-device.conf.example" "$kit/"
+cp "$app/packaging/pi/user-data" "$out/user-data"
+printf '%s\n' "$version" >"$kit/VERSION"
+say 'packing'
+tar -C "$app" --exclude='./.pHive' --exclude='./apps/*/test' --exclude='./apps/*/e2e' --exclude='./packages/*/test' -czf "$kit/cardea-app-$version-linux-arm64.tar.gz" .
+rm -rf "$work"
+(cd "$kit" && find . -type f ! -name "SHA256SUMS*" | LC_ALL=C sort | while read -r one; do printf '%s  %s\n' "$(sum_of "$one")" "$one"; done >SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS)
+say "the kit is in $out: copy user-data and cardea-kit to the boot partition of the card, and add cardea-device.conf"
+du -sh "$kit" | sed 's/^/pi-kit: /'

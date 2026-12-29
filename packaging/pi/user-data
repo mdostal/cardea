@@ -1,0 +1,9 @@
+#cloud-config
+# Part of the Cardea kit for a Raspberry Pi (docs/raspberry-pi.md). The same file on every card, with nothing secret.
+# The system reads it from this partition at each start and hands over to cardea-kit/first-boot, which reads
+# cardea-device.conf. Everything after that happens by itself.
+users: []
+ssh_pwauth: false
+preserve_hostname: true
+bootcmd:
+  - [bash, /boot/firmware/cardea-kit/first-boot, hand-over]

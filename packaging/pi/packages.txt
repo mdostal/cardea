@@ -1,0 +1,11 @@
+# What the kit carries besides Cardea and Node: <sha256> <url>. Raspberry Pi OS Lite (Debian 13, arm64) has the rest.
+# Tailscale's sum is the one in its own signed package list; Debian's are the ones in Debian's. When a point release of
+# Debian has replaced a version, take the new line from `apt-get --print-uris` on a Debian 13 arm64 system.
+cbf3afe1b26f91d0330efd9df0078893b9914912f7ec93c62a68ad61237f06be https://pkgs.tailscale.com/stable/debian/pool/tailscale_1.106.6_arm64.deb
+441a3c4b202f83cb1c2609c9eff768229ce991c2f49bea37416168028bc23e95 https://deb.debian.org/debian/pool/main/i/iptables/iptables_1.8.11-2_arm64.deb
+e2d86b0b1b5d06b529cf60f3876970b02c1ae1147555bfcf1c5b17bfdae992ca https://deb.debian.org/debian/pool/main/i/iptables/libip4tc2_1.8.11-2_arm64.deb
+3ab7581ae06d0b7109ec60907a063ef167446e492f30918dcb20faed810d172d https://deb.debian.org/debian/pool/main/i/iptables/libip6tc2_1.8.11-2_arm64.deb
+fe98d700adc6239a01ffa7441bb554a78b43bf7be4edf026a8be279266dde919 https://deb.debian.org/debian/pool/main/d/dbus-python/python3-dbus_1.4.0-1_arm64.deb
+11848888a90676314dd977fd2788e2d1f11f5e471d879313b8158a28488dc062 https://deb.debian.org/debian/pool/main/d/distro-info/python3-distro-info_1.13_all.deb
+3877c6ef8efe052e80a6417b0ac0a672e644fd8bf5ef14e8b803ab6744e43be2 https://deb.debian.org/debian/pool/main/r/restic/restic_0.18.0-1+b4_arm64.deb
+a5e37d196598d2f2a7cb8c3ded760b77283d0ecf110d2f90d77d4821e3512eb6 https://deb.debian.org/debian/pool/main/u/unattended-upgrades/unattended-upgrades_2.12_all.deb

@@ -24,6 +24,10 @@
 #   --wireguard-peer <key>       also bring the page over WireGuard to the device with this public key
 #   --email <address>            where the certificate authority may write to you
 #   --tls internal               certificates from a local authority, for a rehearsal without a domain
+#   --at-home                    a computer at home, such as a Raspberry Pi: no web server, and nothing but ssh and
+#                                Tailscale is let in. Calls reach it over a link chosen on the page.
+#   --bundle <folder>            Node and a Cardea built for this computer from this folder (scripts/pi-kit), so
+#                                nothing is downloaded. Its SHA256SUMS is checked first.
 #
 # Everything runs inside main, called on the last line, so a download cut short runs nothing.
 set -euo pipefail
@@ -162,8 +166,12 @@ service_user() {
 node() {
   [ ! -x "$APP/node/bin/node" ] || return 0
   local name="node-v$NODE_VERSION-linux-$node_arch.tar.gz" sum="NODE_SHA256_$node_arch"
-  say "downloading Node $NODE_VERSION"
-  curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE_VERSION/$name" -o "$work/$name" || fail 'could not download Node'
+  if [ -n "$bundle" ]; then
+    cp "$bundle/$name" "$work/$name" || fail "$bundle holds no $name"
+  else
+    say "downloading Node $NODE_VERSION"
+    curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE_VERSION/$name" -o "$work/$name" || fail 'could not download Node'
+  fi
   checked "$work/$name" sha256 "${!sum}"
   as_cardea mkdir -p "$APP"
   rm -rf "$work/node"
@@ -195,6 +203,15 @@ cardea_app() {
     return 0
   fi
   local archive version latest
+  if [ -n "$bundle" ]; then
+    # The page reads its archive as the service user, which cannot see into every folder.
+    install -m 0644 "$bundle"/cardea-app-*-linux-"$node_arch".tar.gz "$work/app.tar.gz" ||
+      fail "$bundle holds no Cardea for this computer"
+    tar -xzf "$work/app.tar.gz" -C "$work" --no-same-owner ./scripts/install
+    as_cardea env CARDEA_INSTALL_SOURCE="$work" CARDEA_INSTALL_BUILT="$work/app.tar.gz" \
+      bash "$work/scripts/install" --no-setup --no-path || fail 'Cardea was not installed; run the command again'
+    return 0
+  fi
   if [ -n "$from" ]; then
     archive=$from
     version=$(basename "$from")
@@ -409,11 +426,16 @@ firewall() {
   local ports wg=''
   if { command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; } ||
     systemctl is-active -q firewalld 2>/dev/null; then
+    [ "$at_home" = 0 ] || { say 'this computer has its own firewall (ufw or firewalld), which was left alone'; return 0; }
     say 'this server has its own firewall (ufw or firewalld), which was left alone. Open there: 80/tcp and 443/tcp.'
     [ -z "$wireguard_peer" ] || say "and for WireGuard: $WG_PORT/udp."
     return 0
   fi
   ports=$(ssh_ports)
+  local web='tcp dport { 80, 443 } accept comment "phone company, certificates"'
+  # At home nothing is called from outside. Devices of the operator's own Tailscale network come in by its card.
+  [ "$at_home" = 0 ] || web='iifname "tailscale0" accept comment "the operator'"'"'s own Tailscale network"
+		udp dport { 5353, 41641 } accept comment "its name on this network, Tailscale"'
   if [ -f "/etc/wireguard/$WG.conf" ]; then
     wg="		udp dport $WG_PORT accept
 		iifname \"$WG\" tcp dport $OPERATOR_PORT accept"
@@ -433,7 +455,7 @@ table inet cardea {
 		udp sport 67 udp dport 68 accept
 		udp dport 546 accept
 		tcp dport { ${ports:-22} } accept comment "ssh"
-		tcp dport { 80, 443 } accept comment "phone company, certificates"
+		$web
 $wg
 	}
 }
@@ -458,7 +480,11 @@ EOF
   systemctl daemon-reload
   systemctl enable -q cardea-firewall.service
   systemctl restart cardea-firewall.service
-  say "the firewall lets in ssh (port ${ports:-22}), 80 and 443${wg:+, and WireGuard}"
+  if [ "$at_home" = 1 ]; then
+    say "the firewall lets in ssh (port ${ports:-22}) and your Tailscale network${wg:+, and WireGuard}"
+  else
+    say "the firewall lets in ssh (port ${ports:-22}), 80 and 443${wg:+, and WireGuard}"
+  fi
 }
 
 wireguard() {
@@ -519,7 +545,7 @@ EOF
 # The first public address, for the commands printed at the end.
 first_ip() {
   local ip
-  ip=$(sed -n 's/^ *"public_ips": \["\([^"]*\)".*/\1/p' "$ETC/server.json" 2>/dev/null)
+  ip=$(sed -n 's/^ *"public_ips": \["\([^"]*\)".*/\1/p' "$ETC/server.json" 2>/dev/null || true)
   [ -n "$ip" ] || ip=$(ip -o -4 addr show scope global 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }')
   printf '%s\n' "${ip:-<server>}"
 }
@@ -527,7 +553,8 @@ first_ip() {
 way_in() {
   local ip user
   ip=$(first_ip)
-  user=$(sed -n 's/^ *"ssh": "\(.*\)"$/\1/p' "$ETC/server.json")
+  user=$(sed -n 's/^ *"ssh": "\(.*\)"$/\1/p' "$ETC/server.json" 2>/dev/null || true)
+  user=${user:-${SUDO_USER:-root}}
   cat <<EOF
 
 Your page is not on the internet. To open it:
@@ -562,9 +589,11 @@ EOF
 
 install_server() {
   local public_ip='' release='' from='' release_key='' wireguard_peer='' email='' tls='' changed_web=0
+  local bundle='' at_home=0
   while [ $# -gt 0 ]; do
     case "$1" in
-    --public-ip | --release | --from | --release-key | --wireguard-peer | --email | --tls)
+    --at-home) at_home=1; shift ;;
+    --public-ip | --release | --from | --release-key | --wireguard-peer | --email | --tls | --bundle)
       [ $# -ge 2 ] || fail "$1 needs a value"
       local name=${1#--}
       printf -v "${name//-/_}" '%s' "$2"
@@ -581,10 +610,16 @@ install_server() {
     [ -f "$from" ] || fail "$from is not a file"
     from=$(realpath "$from")
   fi
+  # Run again without --at-home: what was said before still holds.
+  [ ! -f "$ETC/at-home" ] || at_home=1
+  if [ -n "$bundle" ]; then
+    bundle=$(realpath "$bundle") || fail 'the folder of --bundle is missing'
+    (cd "$bundle" && sha256sum --quiet -c SHA256SUMS) || fail "files in $bundle are damaged or missing; copy the kit again"
+  fi
   local node_arch caddy_arch
   preflight
   if [ -n "$wireguard_peer" ]; then packages wireguard-tools; else packages; fi
-  ports_free
+  [ "$at_home" = 1 ] || ports_free
   service_user
   # Global, so the exit trap still sees it after this returns. On the same disk, so moving a folder is one step.
   work=$(mktemp -d "$SVC_DIR/.install-server.XXXXXX")
@@ -593,10 +628,10 @@ install_server() {
   node
   cardea_app
   commands
-  server_facts
+  if [ "$at_home" = 1 ]; then : >"$ETC/at-home"; else server_facts; fi
   wireguard
   cardea_service
-  web
+  [ "$at_home" = 1 ] || web
   firewall
   way_in
 }
@@ -605,6 +640,7 @@ status() {
   local one
   for one in "user@$(id -u "$SVC").service" "$WEB.service" cardea-firewall.service "wg-quick@$WG.service"; do
     [ "$one" != "wg-quick@$WG.service" ] || [ -f "/etc/wireguard/$WG.conf" ] || continue
+    [ "$one" != "$WEB.service" ] || [ ! -f "$ETC/at-home" ] || continue
     printf '%-28s %s\n' "$one" "$(systemctl is-active "$one" || true)"
   done
   printf '%-28s %s\n' cardea.service "$(as_cardea systemctl --user is-active cardea.service || true)"

@@ -1,0 +1,24 @@
+# The one file that differs between cards. Copy it to cardea-device.conf beside the folder cardea-kit, fill it in,
+# and put the card in the Raspberry Pi. It is wiped from the card once it was used.
+# One setting per line, NAME=value, no quotes. A line that starts with # is not read.
+
+# The name of this device on your network: letters, digits and dashes.
+HOST_NAME=cardea-pi
+
+# Who logs in over ssh, and that person's public key (the line in a .pub file). There is no password.
+# Repeat SSH_KEY for more keys.
+USER_NAME=operator
+SSH_KEY=ssh-ed25519 AAAA... you@your-computer
+
+# A one-time key of your Tailscale network (Tailscale's admin page, Settings, Keys, Generate auth key; not reusable).
+# Leave it out for a device that stays on your own network only.
+TAILSCALE_KEY=tskey-auth-...
+
+# Optional
+#TIME_ZONE=America/Chicago
+# Only without a network cable. A cable is used first when there is one.
+#WIFI_NAME=
+#WIFI_PASSWORD=
+#WIFI_COUNTRY=US
+# Only when you run your own Tailscale control server.
+#TAILSCALE_SERVER=https://
