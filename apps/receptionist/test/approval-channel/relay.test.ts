@@ -28,6 +28,15 @@ describe('the person gets the full text, or the link when it is too long', () =>
     expect(r.hr.challenges).toHaveLength(0);
   });
 
+  it('sends only the link when the request needs a kind of proof this channel cannot take', async () => {
+    const r = rig();
+    expect(await r.relay.offer(request({ proofs: ['passkey'] }))).toBe('link');
+    expect(r.said).toHaveLength(1);
+    expect(r.said[0]).toContain('http://127.0.0.1:7806/r/req-1');
+    await r.send('approve');
+    expect(r.hr.challenges).toHaveLength(0);
+  });
+
   it('sends only the link when the text is longer than this channel carries', async () => {
     const r = rig({ maxCharacters: 200 });
     expect(await r.relay.offer(request({ text: 'x'.repeat(400) }))).toBe('link');
@@ -189,10 +198,10 @@ describe('text inside a request is data', () => {
 
   it('each warning needs its own yes, and a no sends nothing', async () => {
     const r = rig();
-    await r.relay.offer(request({ mustAccept: ['This deletes the old data.', 'This cannot be undone.'] }));
-    expect(r.said.at(-1)).toContain('│ This deletes the old data.');
+    await r.relay.offer(request({ mustAccept: ['unanswered', 'irreversible'] }));
+    expect(r.said.at(-1)).toContain('the warning "unanswered" in the text above needs its own yes');
     await r.send('yes');
-    expect(r.said.at(-1)).toContain('│ This cannot be undone.');
+    expect(r.said.at(-1)).toContain('the warning "irreversible"');
     await r.send('no');
     expect(r.hr.challenges).toHaveLength(0);
     expect(r.events.at(-1)).toMatchObject({ type: 'refused', why: 'warning-declined' });
@@ -200,11 +209,11 @@ describe('text inside a request is data', () => {
 
   it('accepted warnings go to Human Review in the challenge', async () => {
     const r = rig();
-    await r.relay.offer(request({ mustAccept: ['This deletes the old data.'] }));
+    await r.relay.offer(request({ mustAccept: ['unanswered'] }));
     await r.send('yes');
     await r.send('approve');
     await r.send('yes');
-    expect(r.hr.challenges[0]?.acknowledged).toEqual(['This deletes the old data.']);
+    expect(r.hr.challenges[0]?.acknowledged).toEqual(['unanswered']);
     expect(r.hr.challenges[0]?.shown).toEqual({ textHash: request().textHash, full: true });
   });
 });

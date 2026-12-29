@@ -124,6 +124,14 @@ export class ApprovalRelay {
     if (!this.#o.confirmedAddresses.includes(this.#o.address))
       return this.#refuse('address-not-confirmed', request.requestId);
     if (!request.people.includes(this.#o.person)) return this.#refuse('person-not-listed', request.requestId);
+    if (request.proofs.length > 0 && !request.proofs.includes(this.#o.method)) {
+      await this.#say(
+        `Human Review has a request waiting for you (${oneLine(request.kind)}). It needs a kind of proof this ` +
+          `channel cannot take, so answer it on its page: ${request.pageUrl}`,
+      );
+      this.#emit({ type: 'refused', requestId: request.requestId, why: 'proof-not-enough' });
+      return 'link';
+    }
 
     const full = framed(request);
     if (!request.fits || full.length > this.#o.channel.maxCharacters) {
@@ -197,7 +205,7 @@ export class ApprovalRelay {
     if (fromWarning < request.mustAccept.length) {
       this.#step = { at: 'warning', index: fromWarning };
       await this.#say(
-        `Before you answer, this warning needs its own yes:\n${quote(request.mustAccept[fromWarning] ?? '')}\nDo you accept it? Yes or no.`,
+        `Before you answer, the warning "${oneLine(request.mustAccept[fromWarning] ?? '')}" in the text above needs its own yes. Do you accept it? Yes or no.`,
       );
       return;
     }

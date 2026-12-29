@@ -35,7 +35,7 @@ export function request(over: Partial<WaitingRequest> = {}): WaitingRequest {
     characters: text.length,
     fits: true,
     mustAccept: [],
-    proofs: ['portunus'],
+    proofs: ['totp'],
     pageUrl: 'http://127.0.0.1:7806/r/req-1',
     automaticAt: null,
     ...over,
@@ -139,7 +139,7 @@ export class FakeHumanReview implements HumanReviewChannel {
       expiresAt: payload.expiresAt,
       payload,
       payloadHash: sha(JSON.stringify(payload)),
-      proofs: ['portunus'],
+      proofs: ['totp'],
     };
     this.#open.set(nonce, { challenge, body, requestId });
     return { ok: true, value: challenge };
