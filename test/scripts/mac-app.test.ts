@@ -152,6 +152,29 @@ describe('scripts/mac-app', () => {
     expect(readFileSync(join(t.out, 'a', name)).equals(readFileSync(join(t.out, 'b', name)))).toBe(true);
   });
 
+  it('gives every file one date before ditto zips it, so builds seconds apart give the same zip on a Mac', () => {
+    const t = setup();
+    // A stand-in ditto writes, in place of the zip, each file it was given with its modification time.
+    const list = join(t.root, 'list-times.mjs');
+    writeFileSync(
+      list,
+      `import { lstatSync, readdirSync, writeFileSync } from 'node:fs';
+const [, , dir, out] = process.argv;
+const lines = [];
+const walk = (p) => { const s = lstatSync(p); lines.push(\`\${Math.floor(s.mtimeMs / 1000)} \${p}\`); if (s.isDirectory()) for (const n of readdirSync(p)) walk(\`\${p}/\${n}\`); };
+walk(dir);
+writeFileSync(out, lines.join('\\n'));
+`,
+    );
+    writeFileSync(join(t.fakeBin, 'ditto'), `#!/bin/sh\nexec node '${list}' "$5" "$6"\n`, { mode: 0o755 });
+    const result = build(t, {}, repoVersion, '--out', t.out);
+    expect(result.status, result.stderr).toBe(0);
+    const lines = readFileSync(join(t.out, `Install-Cardea-${repoVersion}.zip`), 'utf8').split('\n');
+    expect(lines.length).toBeGreaterThan(8);
+    const stamp = String(new Date(2026, 0, 1, 0, 0).getTime() / 1000);
+    for (const line of lines) expect(line.split(' ')[0], line).toBe(stamp);
+  });
+
   it('refuses a version the program does not have, so app and program cannot differ', () => {
     const t = setup();
     const result = build(t, {}, '9.9.9', '--out', t.out);

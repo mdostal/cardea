@@ -87,6 +87,9 @@ chmod 0644 "$app/Contents/Info.plist" "$app/Contents/PkgInfo" "$app/Contents/Res
 
 zip_app() {
   rm -f "$1"
+  # ditto stores each file's modification time, so one date on every file makes the same files give the same zip,
+  # as zip-folder.mjs does with its fixed date. A signature does not cover modification times.
+  find "$work/$APP" -exec touch -h -t 202601010000 {} +
   if command -v ditto >/dev/null 2>&1; then
     # ditto keeps what codesign and the staple store in extended attributes.
     (cd "$work" && ditto -c -k --sequesterRsrc --keepParent "$APP" "$1")
