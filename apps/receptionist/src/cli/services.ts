@@ -2,7 +2,7 @@
 // functions joined with the setup wizard's `init` and `receptionist add`, the adapter services and the
 // settings services (all built by the composition root over one adapter registry), the terminal front
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
-import { createWriteStream, constants as fsConstants, openSync } from 'node:fs';
+import { createWriteStream, constants as fsConstants } from 'node:fs';
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -30,6 +30,7 @@ import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
 import { createStoredTry, openTrialReceptionist } from '../core/stored-try.js';
 import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
+import { openNoFollow } from '../home/access.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
@@ -170,11 +171,7 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
 
 /** An append-only private log file; a symlink in its place is refused. */
 function privateLogStream(path: string): NodeJS.WritableStream {
-  const fd = openSync(
-    path,
-    fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW,
-    0o600,
-  );
+  const fd = openNoFollow(path, fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT, 0o600);
   return createWriteStream('', { fd });
 }
 

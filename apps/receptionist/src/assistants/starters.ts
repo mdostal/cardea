@@ -3,12 +3,13 @@
 // docs/persona-format.md. A starter is words only: a name to suggest, a tone, a bio, a line to hear and how the
 // voice speaks. It has no field that could change what a role may know, say or do, and once saved its words
 // sit below the fixed rules like any tone an operator typed.
-import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { CHARACTER_CAPS } from '../character/format.js';
+import { openNoFollow } from '../home/access.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
 import { ASSISTANT_CAPS, assistantNameField } from './model.js';
@@ -73,7 +74,7 @@ const FILE = /^(?:\d+-)?([a-z0-9][a-z0-9-]{0,47})\.yaml$/;
 function readPlainFile(path: string): string | undefined {
   let fd: number;
   try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    fd = openNoFollow(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   } catch {
     return undefined;
   }
