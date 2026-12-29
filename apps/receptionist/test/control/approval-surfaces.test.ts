@@ -274,6 +274,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words",
         },
         {
+          "operation": "receptionist.answers_for",
+          "when": "always",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },

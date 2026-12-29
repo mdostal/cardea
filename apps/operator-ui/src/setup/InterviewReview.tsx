@@ -217,7 +217,7 @@ function CardForm({
             change={(assistant) => change({ assistant: assistant || undefined })}
           />
         </Ask>
-        <Ask id={field('brand')} label="Company">
+        <Ask id={field('brand')} label="Company, or Personal">
           <Drafted
             id={field('brand')}
             untrusted={untrusted}

@@ -75,7 +75,7 @@ export function useOffersDone(slug: string): OfferDone[] {
   return [
     phone,
     calendar ? { done: true, note: `${connections?.adapterLabel('booking') ?? 'A calendar'} is connected.` } : NOT_YET,
-    together > 1 ? { done: true, note: `${together} receptionists answer for this company.` } : NOT_YET,
+    together > 1 ? { done: true, note: `${together} receptionists answer for the same one.` } : NOT_YET,
     facts > 0 ? { done: true, note: facts === 1 ? 'It knows one thing.' : `It knows ${facts} things.` } : NOT_YET,
   ];
 }

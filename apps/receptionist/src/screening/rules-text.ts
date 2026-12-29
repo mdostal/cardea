@@ -16,6 +16,10 @@ import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
 export const RULES_VERSION = 'cardea-screening-rules/16';
 
+/** For a receptionist of a person (PANT-4260): it never speaks as a company. */
+const PERSONAL_LINE =
+  'That is one person, not a company. Never call it a company, a business, an office or a team, and offer no services or prices; this is a private line.';
+
 /**
  * The version when the receptionist may answer questions from its public knowledge: the text above it
  * with the answering rules in. Bump it on any change to those; a bump of `RULES_VERSION` changes it too.
@@ -706,6 +710,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
   const lines = [
     OPERATOR_BLOCK_START,
     `Receptionist: ${config.receptionistName}`,
+    ...(config.personal === true ? [PERSONAL_LINE] : []),
     ...(config.assistantName ? [`Your own name, given when asked who you are: ${config.assistantName}`] : []),
     ...(role ? [`Role: ${role}`] : []),
     ...(tone ? [`Tone: ${tone}`] : []),

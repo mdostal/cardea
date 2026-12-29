@@ -461,6 +461,15 @@ export interface ForwardTargetSettings {
   ): Promise<SettingsChangeResult>;
 }
 
+/** The settings half of `receptionist.answers_for` (PANT-4260). */
+export interface AnswersForSettings {
+  /**
+   * Changes the company or person one receptionist answers for: its registry row, its own file and the name its
+   * lines are said with. Lines somebody wrote stay as they are. The audit row holds no name.
+   */
+  setAnswersFor(home: HomePath, input: { slug: Slug; brand: string }, by: ChangeBy): Promise<SettingsChangeResult>;
+}
+
 /** The settings half of the `settings.rules` operations (memory and rules plan 4.12). */
 export interface AnswerRuleSettings {
   showAnswerRules(home: HomePath, slug: Slug): Promise<AnswerRulesShowResult>;
@@ -515,6 +524,7 @@ export interface OperationServices
   extends AdapterServices,
     SettingsServices,
     Partial<ForwardTargetSettings>,
+    Partial<AnswersForSettings>,
     AnswerRuleSettings {
   /** The operator's own calendars and their coming meetings (PANT-3758); absent in a process built without them. */
   yourCalendars?: import('../core/your-calendars.js').YourCalendars;

@@ -123,6 +123,8 @@ export interface SystemStore {
     receptionist: Store,
     input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
   ): Promise<void>;
+  /** Changes the company or person a receptionist answers for (PANT-4260); its own file is changed first. */
+  setBrand(id: string, brand: string): Promise<void>;
   /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
   recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
@@ -283,6 +285,9 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     );
   return {
     publicEntries,
+    async setBrand(id, brand) {
+      await store.run('update receptionists set brand = ? where id = ?', [brand, id]);
+    },
     async syncPublic(owner, rows) {
       if (JSON.stringify(await publicEntries(owner)) === JSON.stringify(rows)) return;
       await store.transaction(async (tx) => {

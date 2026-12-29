@@ -3,6 +3,7 @@
 // Pure: it creates nothing and holds no secret. The words in it are data.
 import { ASSISTANT_CAPS, ROLE_TEMPLATES } from '../assistants/model.js';
 import { withoutNumbers, withoutSecrets } from '../intake/secrets.js';
+import { asBrand } from '../store/answers-for.js';
 
 export const ROLE_KINDS = ROLE_TEMPLATES.map((template) => template.id) as [RoleKind, ...RoleKind[]];
 export type RoleKind = (typeof ROLE_TEMPLATES)[number]['id'];
@@ -107,7 +108,7 @@ export function change(draft: SetupDraft, wanted: DraftChange, source: DraftSour
   if (wanted.what === 'company') {
     const name = wanted.name === undefined ? undefined : cleanValue(wanted.name, DRAFT_CAPS.company);
     if (name === undefined) throw new DraftError('The company name is empty.');
-    draft.company = put(draft.company, name, source);
+    draft.company = put(draft.company, asBrand(name), source);
     return 'company';
   }
   if (wanted.what === 'assistant') {
@@ -221,7 +222,7 @@ export function questionFor(draft: SetupDraft, gap: Gap): string {
     case 'more_assistants':
       return `Is ${nameOf(draft, draft.assistants[0]?.id ?? '')} enough, or would you like another assistant too?`;
     case 'company':
-      return 'Which company or person do they answer for?';
+      return 'Which company do they answer for, or is it only for you?';
     case 'roles':
       return `What should ${draft.assistants.length > 1 ? 'they' : nameOf(draft, draft.assistants[0]?.id ?? '')} do: answer people who call, screen strangers, talk with possible customers, or help your own team?`;
     case 'role_assistant': {

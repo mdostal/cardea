@@ -23,6 +23,7 @@ import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
+import { AnswersForSetting } from '../app/AnswersForSetting';
 import { ApproveHere } from '../app/ApproveHere';
 import { NoReceptionist, useChosen } from '../app/chosen';
 import { NameSetting } from '../app/RenameReceptionist';
@@ -431,6 +432,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   return (
     <>
       <NameSetting slug={slug} />
+      <AnswersForSetting key={slug} slug={slug} />
       <Answering
         settings={settings.settings}
         set={setOne}

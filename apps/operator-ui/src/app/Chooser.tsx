@@ -23,7 +23,7 @@ import { type Company, EVERYONE, GROUPS, groupOf, groupWho, twoLines, useScope }
 import { useSelection, useServices } from './services';
 
 export const APART_NOTE =
-  'Receptionists here can share public knowledge. For a company that must stay apart, set up a separate install.';
+  'Receptionists here can share public knowledge. For a company, or a personal line, that must stay apart, set up a separate install.';
 
 /** The first receptionist worked with: the one in a booking notice, else the first; none at all goes to setup. */
 export function useFirstChoice() {

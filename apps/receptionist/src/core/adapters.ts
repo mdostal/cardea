@@ -47,6 +47,7 @@ import type {
 } from '../operations/types.js';
 import { bookingOf, meetingsOf } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
+import { spokenName } from '../store/answers-for.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
@@ -203,7 +204,7 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
       }
       const scope = createScope({
         id: row.slug,
-        displayName: row.brand,
+        displayName: spokenName(row.brand),
         dir: scopeDir(home, row.slug, adapter.id),
         secrets: secretsFor(row.slug, adapter),
         ...(storage === undefined ? {} : { storage }),
@@ -217,7 +218,7 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
 
     doctorTarget: (row, adapter) => ({
       receptionist: row.slug,
-      displayName: row.brand,
+      displayName: spokenName(row.brand),
       adapter,
       dir: scopeDir(home, row.slug, adapter.id),
       backend,
