@@ -9,7 +9,8 @@ import { createRegistry } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { CAPABILITY_IDS } from '../../src/capabilities.js';
-import { AnswersFileError, loadAnswersFile, SECRET_FILE_MAX_BYTES } from '../../src/wizard/answers.js';
+import { AnswersFileError, loadAnswersFile, parseAnswers, SECRET_FILE_MAX_BYTES } from '../../src/wizard/answers.js';
+import { fakeAccess, USER_SID } from '../support/fake-access.js';
 import { testRegistry } from './support.js';
 
 /** A stand-in for a protected value; it is not a real key of anything. */
@@ -260,5 +261,36 @@ describe('R0.16 answers.example.yaml', () => {
     const loaded = loadAnswersFile(path, registry);
     expect(loaded.answers).toMatchObject({ slug: 'example-studio', brand: 'Example Studio' });
     expect(loaded.secrets.size).toBe(0);
+  });
+});
+
+describe('a _FILE reference on Windows (PANT-3727)', () => {
+  const load = (dir: string, path: string, access: ReturnType<typeof fakeAccess>) =>
+    parseAnswers([...BASE, ...NUMBERS, `  ACCOUNT_KEY_FILE: ${path}`].join('\n'), {
+      source: join(dir, 'answers.yaml'),
+      baseDir: dir,
+      registry: testRegistry(),
+      access,
+    });
+
+  it('is read when its access list is private, whatever its mode', () => {
+    const dir = scratch();
+    const key = secretFile(dir, 'account.key', 0o666);
+    expect(load(dir, key, fakeAccess()).secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
+  });
+
+  it('is refused when others may open it, or when Windows cannot say', () => {
+    const dir = scratch();
+    const key = secretFile(dir);
+    const open = fakeAccess({ sddl: { [key]: `O:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;BU)` } });
+    expect(refusal(() => load(dir, key, open)).message).toContain(
+      `${key} is not private (Users may open it); run icacls "${key}" /inheritance:r`,
+    );
+    const blind = fakeAccess({
+      readSddl: () => {
+        throw new Error('no answer');
+      },
+    });
+    expect(refusal(() => load(dir, key, blind)).message).toContain('cannot be checked for who may open it (no answer)');
   });
 });

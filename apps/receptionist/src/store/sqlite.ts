@@ -1,8 +1,9 @@
 // The only file in the repository that imports node:sqlite (D13). The module's stability label may
 // still change and a later Node may rename it; keeping the import here makes that a one-file change.
 // `openSqlite` is the sync driver proof; `openStore` is the Promise-returning Store everything else uses.
-import { closeSync, constants as fsConstants, lstatSync, openSync, statSync } from 'node:fs';
+import { closeSync, constants as fsConstants, lstatSync, statSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type StatementSync, constants as sqliteConstants } from 'node:sqlite';
+import { openNoFollow } from '../home/access.js';
 import { type FileLock, lockFor, StoreLockError } from './file-lock.js';
 
 export interface SqliteHandle {
@@ -127,11 +128,7 @@ export async function openStoreForReading(path: string, opts: { applicationId: n
 function createPrivateFile(path: string): boolean {
   let created = false;
   try {
-    const fd = openSync(
-      path,
-      fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_RDWR | fsConstants.O_NOFOLLOW,
-      0o600,
-    );
+    const fd = openNoFollow(path, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_RDWR, 0o600);
     closeSync(fd);
     created = true;
   } catch (error) {

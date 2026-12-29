@@ -3,6 +3,7 @@
 // never fixed afterwards with a chmod.
 import { existsSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { type AccessHost, defaultAccessHost, makePrivate } from './access.js';
 
 const PRIVATE_UMASK = 0o077;
 const PRIVATE_DIR_MODE = 0o700;
@@ -37,9 +38,15 @@ export function setPrivateUmask(): void {
   process.umask(PRIVATE_UMASK);
 }
 
-/** Creates `path` (and any missing parents) with mode 0700. An existing directory is left as it is. */
-export function mkdirPrivate(path: string): void {
-  mkdirSync(path, { recursive: true, mode: PRIVATE_DIR_MODE });
+/**
+ * Creates `path` (and any missing parents) with mode 0700. An existing directory is left as it is. On
+ * Windows, where a mode means nothing, the first directory it creates gets an access list that lets in
+ * only the current user, SYSTEM and Administrators (inheritance off), so everything Cardea later creates
+ * inside inherits it; it throws when Windows refuses (PANT-3727).
+ */
+export function mkdirPrivate(path: string, access: AccessHost = defaultAccessHost()): void {
+  const first = mkdirSync(path, { recursive: true, mode: PRIVATE_DIR_MODE });
+  if (first !== undefined) makePrivate(first, 'directory', access);
 }
 
 /** `fs.openSync` with mode 0600, so a file it creates is private from the moment it exists. */
