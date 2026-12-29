@@ -158,6 +158,17 @@ export interface ConversationConfig {
     state: Readonly<ConversationState>,
   ) => Promise<{ say: string; end?: boolean }> | { say: string; end?: boolean };
   /**
+   * The offered option a `select` means when its id is not one of `allowedOptions`: a model at times writes the
+   * option in words ("tuesday-1000am") in place of its id. `say` is the model's own line. The result is used
+   * only when it is an allowed option; undefined leaves the choice as not on offer (PANT-3880).
+   */
+  resolveOption?: (optionId: string, say: string) => string | undefined;
+  /**
+   * What to say when a `select` names an option that is not on offer now: the options that are, for example.
+   * Returns undefined to fall back to `invalidSelection`. The conversation goes on (PANT-3880).
+   */
+  onInvalidSelect?: () => string | undefined;
+  /**
    * Handles a valid `send_link` action: the application sends the other party a link (for example to
    * book a time themselves) and returns the fixed line to speak. The conversation always goes on.
    * Without this hook a `send_link` is dropped and the model's line is replaced, so nobody is told a
@@ -864,11 +875,14 @@ export async function createConversation(
     let action: DecisionAction | null = null;
     if (decision.action) {
       if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
+        const { optionId } = decision.action;
+        const meant = turnOptions.has(optionId) ? optionId : cfg.resolveOption?.(optionId, decision.say);
         if (
-          turnOptions.has(decision.action.optionId) &&
+          meant !== undefined &&
+          turnOptions.has(meant) &&
           (decision.action.type === 'select' || cfg.onBookingReschedule)
         ) {
-          action = validate(decision.action);
+          action = validate({ ...decision.action, optionId: meant });
         } else {
           invalidSelect = true;
           action = null;
@@ -911,7 +925,8 @@ export async function createConversation(
     }
 
     if (invalidSelect) {
-      text = lines.invalidSelection ?? lines.refusal;
+      const offer = decision.action?.type === 'select' ? cfg.onInvalidSelect?.() : undefined;
+      text = offer ?? lines.invalidSelection ?? lines.refusal;
     } else if (
       (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
       action?.type === 'take_message'
