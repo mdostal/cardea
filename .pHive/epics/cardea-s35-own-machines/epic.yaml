@@ -1,0 +1,56 @@
+name: cardea-s35-own-machines
+title: "One Cardea on several of your own machines"
+status: planned
+ticket: PANT-4140
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D10", "D27", "D41", "D58", "D110", "D132", "D133", "D157", "D160"]
+proposed_decisions:
+- "D164: one install may have copies on the operator's own machines; one machine answers, the others stand by, and only a person changes that"
+done_when: "A second machine joined with one key holds a fresh copy, takes over all numbers when a person says so, gives them back, and no failure on the way leaves two machines or none answering."
+stories:
+- id: s35-pack-whole
+  ticket: PANT-4195
+  title: "The pack holds everything, and a test says so"
+  complexity: medium
+  depends_on: []
+- id: s35-turn-number
+  ticket: PANT-4196
+  title: "Only the machine with the highest turn answers a number"
+  complexity: high
+  depends_on: []
+- id: s35-link
+  ticket: PANT-4197
+  title: "A connection between two machines that only they can read"
+  complexity: high
+  depends_on: []
+- id: s35-join
+  ticket: PANT-4198
+  title: "Join with one key, and a person says yes"
+  complexity: medium
+  depends_on: ["s35-link"]
+- id: s35-standby
+  ticket: PANT-4199
+  title: "A standby machine gets copies and does nothing else"
+  complexity: high
+  depends_on: ["s35-pack-whole", "s35-join"]
+- id: s35-change-over
+  ticket: PANT-4200
+  title: "Change the machine that answers, and back"
+  complexity: high
+  depends_on: ["s35-standby", "s35-turn-number"]
+- id: s35-answer-here
+  ticket: PANT-4201
+  title: "When the answering machine is dead"
+  complexity: medium
+  depends_on: ["s35-change-over"]
+- id: s35-real-pi
+  ticket: PANT-4202
+  title: "A real Pi stands by, answers for a day and gives back"
+  complexity: medium
+  depends_on: ["s35-answer-here"]

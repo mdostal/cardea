@@ -526,3 +526,12 @@ tickets:
   PANT-4098:
     kind: fix
     why: "Two dev tests that failed only on macOS (setup-browser's no-desktop case, windows-bundle's case-clash row on case-insensitive APFS) now pass there; no behaviour change. The Human Review feature of this retry is PANT-3807's story."
+  PANT-4140:
+    kind: decision
+    why: "The epic of s35 (one Cardea on several own machines): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4177:
+    kind: decision
+    why: "The epic of s36 (what backs up a caller): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4183:
+    kind: decision
+    why: "The epic of s37 (several phone companies side by side): so far a plan only; each behaviour has a story and a ticket of its own."

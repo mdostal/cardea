@@ -1,0 +1,19 @@
+id: s35-pack-whole
+epic: cardea-s35-own-machines
+title: "The pack holds everything, and a test says so"
+status: pending
+ticket: PANT-4195
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "The pack of `cardea where pack` becomes the copy other machines get. Every table and every file of an install is either in its list or in the list of what stays, with a reason. A pack can be made while Cardea runs, when nobody is on the line."
+acceptance_criteria:
+- "Given a new table or a new kind of file in the home, when it is in neither list, then a test fails."
+- "Given a pack made while the service runs, then every database in it opens and passes its check."
+- "Given a home with held keys and waiting approvals, then the pack holds neither."
+- "Given a call in progress, then no pack is started until it has ended and its notes are written."
+context:
+  notes: "apps/receptionist/src/lifecycle/install-pack.ts (STAYS, LOCAL_SETTING), lifecycle/paths.ts"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
