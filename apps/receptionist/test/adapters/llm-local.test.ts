@@ -141,4 +141,31 @@ describe('S11.10 a local OpenAI-compatible model', () => {
       limit_ms: CALL_LATENCY_LIMIT_MS,
     });
   });
+
+  it('an unreachable endpoint fails the check in plain words, never by the adapter id (PANT-4166)', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed');
+    });
+    const h = whereHome();
+    const made = await h.services.initInstance(
+      h.home,
+      request({
+        slug: 'studio',
+        brand: 'Example Studio',
+        blurb: 'Design consulting.',
+        'recording.audio_default': false,
+        'where.models': 'local',
+        'llm.openai-compatible.model': 'llama3.2',
+      }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    const where = made.ok ? (made.where?.join('\n') ?? '') : '';
+    expect(where).toContain('model: the check call failed (A model on your own computer: the provider could not be reached)');
+    expect(where).not.toContain('llm.');
+
+    const ctx = createOperationContext({ home: h.home, via: 'cli', services: h.services });
+    const out = await operations.invoke(ctx, 'where.model.check', { slug: 'studio' });
+    expect(out).toMatchObject({ adapter: 'llm.openai-compatible', result: 'failed' });
+    expect(JSON.stringify((out as { lines: string[] }).lines)).not.toContain('llm.');
+  });
 });

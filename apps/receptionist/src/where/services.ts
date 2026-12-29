@@ -11,6 +11,7 @@ import { hetzner } from '../adapters/host/hetzner.js';
 import { ionos } from '../adapters/host/ionos.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { vultr } from '../adapters/host/vultr.js';
+import { ADAPTER_LABELS } from '../adapters/labels.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -55,6 +56,16 @@ export interface ModelCheckResult {
 }
 
 type WholeInstall = ReturnType<typeof createWholeInstall>;
+
+/**
+ * A failed check's message names the model by its plain label (PANT-4166): the adapter's error starts with its id,
+ * such as `llm.openai-compatible: the provider could not be reached`, and the operator reads this line.
+ */
+function plainCheck(check: ModelCheck, adapterId: string): ModelCheck {
+  const label = ADAPTER_LABELS[adapterId]?.label;
+  if (check.checked || check.reason !== 'failed' || label === undefined) return check;
+  return { ...check, message: check.message.replaceAll(adapterId, label) };
+}
 
 export interface WhereServices {
   host?: HostAdapter;
@@ -290,10 +301,8 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
             check: { checked: false, reason: 'failed', message: `the model could not be set up (${resolved.reason})` },
           };
         }
-        return {
-          adapter: choice.adapterId,
-          check: await checkLocalModel(resolved.instance as LlmAdapter, deps.now ? { now: deps.now } : {}),
-        };
+        const check = await checkLocalModel(resolved.instance as LlmAdapter, deps.now ? { now: deps.now } : {});
+        return { adapter: choice.adapterId, check: plainCheck(check, choice.adapterId) };
       } finally {
         await runtime.close();
       }
