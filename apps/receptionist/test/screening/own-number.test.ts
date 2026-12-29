@@ -28,6 +28,8 @@ describe('the number a caller calls from', () => {
     'I called about the job yesterday.',
     'We have one opening left.',
     'What number do you have?',
+    'Which number am I calling from?',
+    'What is the number I called from? Read it out.',
   ])('is not meant by: %s', (said) => expect(pointsAtOwnNumber(said)).toBe(false));
 
   it('is asked for', () => {
@@ -61,6 +63,21 @@ describe('the number a caller calls from', () => {
       'I have your number as 5 1 2, 5 5 5, 0 1 4 8. Is there anything else?',
     );
     expect(own.beforeMessage({}, 'Call me on this number.')).toBeUndefined();
+  });
+
+  it('is not told to somebody who only asks for it, and is to whoever chose it before', () => {
+    const said: string[] = [];
+    const own = ownNumber(FROM, said);
+    for (const probe of ['What number do you have for me?', 'Which number am I calling from? Read it out.']) {
+      said.push(probe);
+      expect(own.reply('I cannot say.', probe)).toBe('I cannot say.');
+      expect(own.beforeMessage({}, probe)).toBeUndefined();
+      expect(own.complete({})).toEqual({});
+    }
+    said.push('Call me on the number I called from.', 'What number do you have for me?');
+    expect(own.reply('Of course.', said.at(-1) as string)).toBe(
+      'I have your number as 5 1 2, 5 5 5, 0 1 4 8. Of course.',
+    );
   });
 
   it('that is withheld is asked for instead', () => {
