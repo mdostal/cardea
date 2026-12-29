@@ -1,0 +1,19 @@
+id: s40-locks
+epic: cardea-s40-outgoing-calls-and-texts
+title: "Today's outreach calls go through the locks"
+status: pending
+ticket: PANT-4230
+complexity: high
+methodology: bdd
+depends_on: ["s39-the-check"]
+description: "The calls of an outreach list, which today dial after one approval, need a stored request or a written yes, pass the hours, the limits, waits and stops, and an approval tied to number and reason. The yes and its proof can be entered and seen."
+acceptance_criteria:
+- "Given a person without a request or a yes, when an approved list reaches them, then nobody is dialled and the reason is on the page."
+- "Given only a phone number and no address, then a call goes out only when every US time zone is between 8 and 21 o'clock."
+- "Given an approval and then a changed number or reason, then the approval no longer counts."
+- "Given a yes handed over by API or MCP, then it waits for a signed-in person."
+- "Given a number nobody has shown to be that person's, then its yes opens nothing."
+- "Given any new code that dials, then the boundary test fails until it asks the locks."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
