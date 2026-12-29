@@ -4,6 +4,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
+- Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.
 - Open a phone call and see who called, side by side: the name they gave, the name the phone company lists, their number, and whether the phone network checked it, with a sentence where these do not fit. If the name lookup is switched on or off at the phone company, the Phone numbers page notices and says so. (**not proven live**)
 - Choose who may reach you by phone, which phones ring and for how long, all on one page. When you decline or do not answer, the caller hears so, can pick a time as well as leave a message, and is not asked again who they are. If they give the details and hang up at once, you still get a message. (**not proven live**)
 - See everybody's conversations in one list: choose a company, then Everyone, a group or one receptionist by face. The list shows calls, missed calls, messages, meetings and typed talks, and can be narrowed to one phone line, a day or a word. People shows everyone who called, once each (phone calls and meetings: not proven live).
