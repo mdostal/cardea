@@ -57,13 +57,15 @@ function Score({ who, whose, figures, opens, min }: Shown & { min: number }) {
   const list = opens(who, SCORED.filters);
   if (score === null)
     return (
-      <Link href={list} aria-label={`${counted(scored, SCORED)}, too few for a score, ${whose}`} className="small">
+      <Link href={list} className="small">
         {scored} of {min}
+        <span className="sr-only"> scored conversations, too few for a score, {whose}</span>
       </Link>
     );
   return (
-    <Link href={list} aria-label={`Score ${score} of 100 over ${counted(scored, SCORED)}, ${whose}`}>
-      {score} <span className="small">of {scored}</span>
+    <Link href={list}>
+      {score} <span className="small">over {scored}</span>
+      <span className="sr-only"> scored conversations, {whose}</span>
     </Link>
   );
 }
@@ -142,11 +144,17 @@ export function FiguresTable({
             return (
               <tr key={slug} data-of={slug}>
                 <th scope="row">
-                  <Link href={href(slug)} aria-label={`${nameOf(slug)}, only these figures`}>
+                  <Link href={href(slug)}>
                     {one ? <Face one={one} small /> : null}
                     <span>
                       {first}
-                      {job ? <small className="muted">{job}</small> : null}
+                      {job ? (
+                        <>
+                          <span className="sr-only">, </span>
+                          <small className="muted">{job}</small>
+                        </>
+                      ) : null}
+                      <span className="sr-only">, only these figures</span>
                     </span>
                   </Link>
                 </th>

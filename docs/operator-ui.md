@@ -84,8 +84,8 @@ bottom bar sits in the shell's last row, so the end of every page stays above it
 rail on the left (`data-layout="rail"`): each entry its icon with its name under it, and no "Find a page" button
 (Ctrl K still opens it). From 1024 px it is two panes, with the full menu on the left.
 
-The menu (PANT-3419) has ten entries, in plain words: Home, Talk, Conversations, Meetings (PANT-3659), Calendar,
-Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+The menu (PANT-3419) has eleven entries, in plain words: Home, Talk, Conversations, Meetings (PANT-3659), Calendar,
+Contacts, Insights (PANT-3892), Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
 
 | Entry | Screens (tabs) |
 | --- | --- |
@@ -95,6 +95,7 @@ Contacts, Knowledge, Assistants, Phone numbers and Settings. `src/app/routes.tsx
 | Meetings | Meetings (coming and past; a past meeting's page at `/meetings/:id/notes`) |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
+| Insights | Insights |
 | Assistants | Assistants, Faces, Compare assistants, Interviews |
 | Settings | Settings |
 
@@ -151,10 +152,10 @@ different people. The groups come from each receptionist's job and the side it w
   there ([receptionist-names.md](receptionist-names.md)).
 - **With one receptionist** none of this is drawn. Its name in the top bar opens the chooser.
 
-Conversations follows the whole choice. Every other page still shows one receptionist, the one worked with last: the
+Conversations and Insights follow the whole choice. Every other page still shows one receptionist, the one worked with last: the
 same faces stand there without Everyone, after "Showing" and the name. The pages about the whole Cardea (Assistants,
 Faces, Phone numbers, Devices, Install) have no row; choosing somebody in the chooser there opens Conversations. In the
-shortcuts `w` goes to the row and `e` to Everyone.
+shortcuts `w` goes to the row, `e` to Everyone and `g i` to Insights.
 
 ### The focus is never lost (PANT-3620)
 
@@ -188,8 +189,8 @@ face is named by who wears it, because a face's own name comes from outside and 
 naming a part of an assistant; a path, a lookup key and a count of letters ("500 characters at most") are left out.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
-item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
-Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with the other
+entries of the menu. A shortcut to "Add another receptionist" lets the operator
 reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
 every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
@@ -606,6 +607,30 @@ walks Home's waiting list in a real browser after the PANT-3620 walk.
 The menu's Colours
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
 rules, so no colour is written twice.
+
+## Insights
+
+`/insights` (`src/screens/Insights.tsx`, PANT-3892) says what each receptionist did, from one read of `insights.show`. It
+has the same row of faces, chooser, phone line and When as Conversations, and starts with the last 7 days.
+
+- **Four large numbers**: calls, missed, people and open follow-ups. Under each stands the difference from the time
+  before in words, and a line says which days that is. More or fewer has no colour, because neither is good by itself.
+- **Who did what**: a bar for each receptionist (answered, missed, meetings, typed), then a table with a line for each
+  and one for all together. The head of a column sorts by it, most first, then least, then the usual order.
+  **How it went** is a second table: calls taken, callers who hung up, unread messages, follow-ups, your ratings, score.
+  On a phone each line is a card.
+- **Every number is a link** to Conversations with the same people, line, time and filter, and the list there says the
+  same number. What it is narrowed to stands beside When ("Put through ×"); a press takes it off.
+  `src/insights/figures.ts` has the filter of each figure, and `test/contract/insights.test.ts` holds it to the service.
+- **One receptionist** gets its own figures as a list, with no bars and no line for others.
+- **Calls over time and missed calls by hour** are pictures with their numbers as a table under them. Every kind has a
+  pattern besides its colour. The pictures are hidden from a screen reader and never a Tab stop, since the tables say
+  the same.
+- **A score** shows from 20 scored conversations on; below that it says how many there are ("11 of 20").
+- **Not on this page** names what is not counted yet or not recorded. None of it is shown as 0. Tests on the Talk page
+  are left out; a test made by ringing the number is a call like any other.
+- A new Cardea reads what will be here. `e2e/insights.e2e.ts` presses every number of a company of five and compares
+  it with the list it opens.
 
 ## Conversations and messages
 

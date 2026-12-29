@@ -103,15 +103,15 @@ export function against(now: number, before: number): string {
 
 /** What the page says of the kinds the service does not count; one it does not know is left out. */
 export const NOT_COUNTED: Readonly<Record<string, string>> = {
-  mail: 'Mail threads',
+  mail: 'mail threads',
   linkedin: 'LinkedIn conversations',
-  bookings_elsewhere: 'Bookings that came from no conversation here',
-  meetings_not_joined: 'Meetings it could not join',
-  came_back: 'How many people called before',
+  bookings_elsewhere: 'bookings that came from no conversation here',
+  meetings_not_joined: 'meetings it could not join',
+  came_back: 'how many people called before',
 };
 export const NOT_RECORDED: Readonly<Record<string, string>> = {
-  callback_time: 'How soon you called back',
-  worth: 'What a conversation was worth to you',
+  callback_time: 'how soon you called back',
+  worth: 'what a conversation was worth to you',
 };
 
 export type Sorting = { by: InsightCount | 'talked_seconds' | 'score'; most: boolean } | null;

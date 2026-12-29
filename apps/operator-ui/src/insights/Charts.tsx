@@ -105,6 +105,7 @@ export function Columns({
   const most = Math.max(1, ...steps.map(sum));
   // As many words under the columns as fit: every one up to twelve, then each so many.
   const every = Math.ceil(steps.length / 12);
+  const labels = Math.ceil(steps.length / every);
   const place = { gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` };
   const none = steps.every((one) => sum(one) === 0);
   const listOf = (one: Step, kind: 'missed' | 'answered') => opens(who, { ...one.filters, ...columnOf(kind).filters });
@@ -137,7 +138,12 @@ export function Columns({
             </div>
             <div className="chart-axis small muted" style={place}>
               {steps.map((one, i) => (
-                <span key={one.key}>{i % every === 0 ? <span>{one.short}</span> : null}</span>
+                <span key={one.key}>
+                  {/* A phone has room for every second one of many. */}
+                  {i % every === 0 ? (
+                    <span data-spare={(labels > 7 && (i / every) % 2 === 1) || undefined}>{one.short}</span>
+                  ) : null}
+                </span>
               ))}
             </div>
           </div>

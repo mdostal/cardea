@@ -111,7 +111,12 @@ describe('PANT-3892 Insights', () => {
       time_zone: browserZone(),
     });
     const heads = within(did).getAllByRole('rowheader');
-    expect(heads.map((one) => one.textContent)).toEqual(['AAdafront desk', 'BBramscreener', 'CCleosales', 'Together']);
+    expect(heads.map((one) => one.textContent)).toEqual([
+      'AAda, front desk, only these figures',
+      'BBram, screener, only these figures',
+      'CCleo, sales, only these figures',
+      'Together',
+    ]);
     // Nobody typed anything, so there is no column for it; three meetings give theirs.
     const columns = within(did)
       .getAllByRole('columnheader')
@@ -134,10 +139,9 @@ describe('PANT-3892 Insights', () => {
     app('/insights');
     const went = await table('How it went');
     const score = (of: string) => went.querySelector(`[data-of="${of}"] [data-figure="score"]`)?.textContent;
-    expect(score('ada-desk')).toBe('81 of 22');
-    expect(score('bram-desk')).toBe('4 of 20');
+    expect(score('ada-desk')).toBe('81 over 22 scored conversations, Ada, front desk');
+    expect(score('bram-desk')).toBe('4 of 20 scored conversations, too few for a score, Bram, screener');
     expect(score('cleo-desk')).toBe('None scored');
-    expect(within(went).getByRole('link', { name: /4 scored conversations, too few for a score, Bram/ })).toBeTruthy();
   });
 
   it('compares with the time before in words, and says which time that is', async () => {
@@ -238,7 +242,7 @@ describe('PANT-3892 Insights', () => {
       within(screen.getByRole('navigation', { name: 'Whose conversations' })).getByRole('link', { name: /^Bram/ }),
     );
     await waitFor(() => expect(asked('insights.show').at(-1)?.slugs).toEqual(['bram-desk']));
-    expect(location.history.at(-1)).toBe('/insights?when=month&who=bram-desk');
+    expect(location.history.at(-1)).toBe('/insights?who=bram-desk&when=month');
   });
 
   it('says what is not counted and not recorded, and shows no 0 for it', async () => {
@@ -288,6 +292,7 @@ describe('PANT-3892 Insights', () => {
     expect(location.history.at(-1)).toContain('/insights');
     await user.keyboard('{Control>}k{/Control}');
     await user.type(screen.getByRole('combobox', { name: 'Find a page' }), 'who did');
-    expect(screen.getAllByRole('option')[0]?.textContent).toContain('Insights');
+    const pages = screen.getByRole('listbox', { name: 'Pages' });
+    expect(within(pages).getAllByRole('option')[0]?.textContent).toContain('Insights');
   });
 });

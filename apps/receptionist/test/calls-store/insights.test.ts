@@ -205,10 +205,10 @@ async function proven(ask: Ask, input: Record<string, unknown>) {
   ] as const) {
     let calls = 0;
     for (const one of parts) {
-      const filter = { ...input, ...filterOf(one) };
+      const filter = { ...input, ...filterOf({ ...one }) };
       const missed = await listed(ask, { ...filter, types: ['missed'] });
       const answered = await listed(ask, { ...filter, types: ['call'], only: 'answered' });
-      expect([one.answered, one.missed], JSON.stringify(filterOf(one))).toEqual([answered, missed]);
+      expect([one.answered, one.missed], JSON.stringify(filterOf({ ...one }))).toEqual([answered, missed]);
       calls += one.answered + one.missed;
     }
     // Nothing falls between two steps.

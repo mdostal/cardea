@@ -89,6 +89,10 @@ const STEP_NAME = { day: 'Day', week: 'Week', month: 'Month' } as const;
 
 function NotHere({ codes }: { codes: readonly string[] }) {
   const said = (words: Readonly<Record<string, string>>) => codes.flatMap((code) => words[code] ?? []);
+  const sentence = (words: readonly string[]) => {
+    const all = new Intl.ListFormat('en').format(words);
+    return `${all.charAt(0).toUpperCase()}${all.slice(1)}.`;
+  };
   const [uncounted, unrecorded] = [said(NOT_COUNTED), said(NOT_RECORDED)];
   return (
     <section className="not-here" aria-labelledby="not-here">
@@ -97,13 +101,13 @@ function NotHere({ codes }: { codes: readonly string[] }) {
         {uncounted.length > 0 ? (
           <div>
             <dt>Not counted yet</dt>
-            <dd>{new Intl.ListFormat('en').format(uncounted)}.</dd>
+            <dd>{sentence(uncounted)}</dd>
           </div>
         ) : null}
         {unrecorded.length > 0 ? (
           <div>
             <dt>Not recorded</dt>
-            <dd>{new Intl.ListFormat('en').format(unrecorded)}.</dd>
+            <dd>{sentence(unrecorded)}</dd>
           </div>
         ) : null}
         <div>

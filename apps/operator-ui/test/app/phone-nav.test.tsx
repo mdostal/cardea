@@ -216,8 +216,9 @@ describe('PANT-2739 the navigation from 900 px', () => {
         .map((link) => link.textContent),
     ).toEqual(sections.map((section) => section.label));
     // Nine with Knowledge (PANT-3520) and Phone numbers (PANT-3521), both needed before a first call; ten with
-    // Meetings (PANT-3659, the story s29-meetings-page asks for an entry of its own). Add no eleventh.
-    expect(sections.length).toBeLessThanOrEqual(10);
+    // Meetings (PANT-3659, the story s29-meetings-page asks for an entry of its own);
+    // eleven with Insights (PANT-3892). Add no twelfth.
+    expect(sections.length).toBeLessThanOrEqual(11);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

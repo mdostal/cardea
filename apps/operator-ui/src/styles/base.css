@@ -3852,6 +3852,7 @@ textarea.field {
 }
 
 .who-did-all {
+  flex: none;
   margin-left: var(--space-1);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -3880,7 +3881,7 @@ textarea.field {
 }
 
 .figures thead th {
-  vertical-align: bottom;
+  vertical-align: middle;
   color: var(--color-muted);
   font: var(--weight-semibold) var(--scale-xs) / var(--lh-snug) var(--font-body);
 }
@@ -3901,9 +3902,10 @@ textarea.field {
   text-decoration: underline;
 }
 
+/* outside the line, so the words of the head stand over their numbers */
 .sort-mark {
-  display: inline-block;
-  width: 1em;
+  position: absolute;
+  margin-left: 1px;
 }
 
 .figures tbody th {
@@ -3933,6 +3935,7 @@ textarea.field {
 }
 
 .insights .none {
+  white-space: nowrap;
   color: var(--color-muted);
 }
 
@@ -4100,6 +4103,20 @@ textarea.field {
 
 /* on a phone each receptionist is a card with its figures under their names */
 @media (max-width: 899px) {
+  .who-did-row {
+    grid-template-columns: 7rem minmax(0, 1fr);
+  }
+
+  .figures td .none {
+    display: inline-grid;
+    min-height: var(--touch);
+    align-content: center;
+  }
+
+  .chart-axis [data-spare] {
+    display: none;
+  }
+
   .figures,
   .figures tbody {
     display: block;
