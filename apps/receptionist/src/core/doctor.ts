@@ -23,7 +23,10 @@ import {
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
 import {
   checkResticRepository,
+  findProgram,
   findResticBinary,
+  RCLONE_FIX,
+  RCLONE_MISSING,
   RESTIC_BIN_ENV,
   RESTIC_SECRETS,
   STORAGE_RESTIC_ID,
@@ -831,6 +834,9 @@ const storageCheck: Check = async ({ home, env }) => {
             fix: `Install restic, or set ${RESTIC_BIN_ENV} to its absolute path.`,
           },
         ];
+      }
+      if (check.kind === 'rclone' && findProgram('rclone', env.PATH) === undefined) {
+        return [{ level: 'fail', message: RCLONE_MISSING, fix: RCLONE_FIX }];
       }
       const secrets = installStorageSecrets(home, env, storageRestic);
       if ((await secrets.get(RESTIC_SECRETS.password)) === undefined) {

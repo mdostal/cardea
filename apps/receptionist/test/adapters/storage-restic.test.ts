@@ -16,17 +16,21 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   checkResticRepository,
   createResticStorage,
+  findProgram,
   RESTIC_RETENTION,
   type ResticRunner,
   type ResticRunResult,
+  readServiceAccountKey,
   spawnResticRunner,
+  storageRestic,
 } from '../../src/adapters/storage/restic.js';
 import { runDoctor } from '../../src/core/doctor.js';
 import { initInstance } from '../../src/core/init.js';
+import { installStorageSecrets } from '../../src/core/install-storage.js';
 import { createStorageServices, resticSecretFields } from '../../src/core/storage-services.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { MANIFEST_FILE, restoreReceptionist } from '../../src/lifecycle/backup-restore.js';
@@ -45,6 +49,7 @@ function tempDir(prefix: string): string {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   while (temps.length > 0) {
     const dir = temps.pop();
     if (dir) rmSync(dir, { recursive: true, force: true });
@@ -54,6 +59,26 @@ afterEach(() => {
 const PASSWORD = 'drill-password-not-real';
 const KEY_ID = 'key-id-not-real';
 const KEY = 'application-key-not-real';
+
+const GOOGLE_KEY = JSON.stringify({
+  type: 'service_account',
+  client_email: 'backups@example.iam.gserviceaccount.com',
+  private_key: ['-----BEGIN PRIVATE', 'KEY-----\\nnot-real'].join(' '),
+});
+
+describe('readServiceAccountKey', () => {
+  it('takes the file Google gave or its content, and nothing else', () => {
+    const file = join(tempDir('cardea-key-'), 'key.json');
+    writeFileSync(file, JSON.stringify(JSON.parse(GOOGLE_KEY), null, 2));
+    expect(readServiceAccountKey(file)).toEqual({ ok: true, key: GOOGLE_KEY });
+    expect(readServiceAccountKey(` ${GOOGLE_KEY}\n`)).toEqual({ ok: true, key: GOOGLE_KEY });
+    for (const wrong of ['key.json', '/no/such/key.json', '{"type":"authorized_user"}', '{', 'secret-words']) {
+      const read = readServiceAccountKey(wrong);
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.reason).not.toContain('secret-words');
+    }
+  });
+});
 
 interface Call {
   args: readonly string[];
@@ -82,6 +107,9 @@ describe('checkResticRepository', () => {
     ['s3:s3.amazonaws.com/bucket', 's3'],
     ['sftp:u123@storagebox.example.com:cardea', 'sftp'],
     ['sftp://u123@storagebox.example.com:23//home/cardea', 'sftp'],
+    ['gs:example-backups:/', 'gs'],
+    ['gs:example-backups:/cardea/front-desk', 'gs'],
+    ['rclone:gdrive:cardea/backups', 'rclone'],
     ['/var/cardea-drill/repo', 'local'],
   ])('accepts %s as %s', (value, kind) => {
     expect(checkResticRepository(value)).toEqual({ ok: true, kind });
@@ -96,6 +124,12 @@ describe('checkResticRepository', () => {
     ['sftp:host', 'sftp:<user>@<host>:<path>'],
     ['rest:https://example.com/', 'must start with'],
     ['relative/path', 'must start with'],
+    ['gs:example-backups', 'gs:<bucket>:/<path>'],
+    ['gs:example-backups:cardea', 'gs:<bucket>:/<path>'],
+    ['rclone:gdrive', 'rclone:<name>:<path>'],
+    // A place described on the spot could carry a password.
+    ['rclone::sftp,host=example.com,pass=x:cardea', 'rclone config'],
+    ['rclone:gdrive,token=x:cardea', 'rclone config'],
     ['s3:https://s3.example.com/b\nrm', 'one line'],
   ])('refuses %j', (value, reason) => {
     const check = checkResticRepository(value);
@@ -156,6 +190,42 @@ describe('createResticStorage', () => {
     }
     // The snapshot holds the files now; the next cycle stages afresh.
     expect(readdirSync(join(dir, 'staging'))).toEqual([]);
+  });
+
+  it('hands Google’s client its key in a private file that lives as long as one command (PANT-4119)', async () => {
+    const dir = tempDir('cardea-restic-');
+    const seen: { mode: number; key: string }[] = [];
+    const run: ResticRunner = async (args, env) => {
+      const file = env.GOOGLE_APPLICATION_CREDENTIALS ?? '';
+      seen.push({ mode: statSync(file).mode & 0o777, key: readFileSync(file, 'utf8') });
+      expect(JSON.stringify([args, env])).not.toContain('PRIVATE');
+      if (args[0] === 'forget') throw new Error('stopped');
+      return { code: 0, stdout: args[0] === 'backup' ? SUMMARY : '', stderr: '' };
+    };
+    const storage = createResticStorage({
+      dir,
+      instanceId: 'inst-1',
+      repository: 'gs:example-backups:/cardea',
+      credentials: { password: PASSWORD, serviceAccountKey: GOOGLE_KEY },
+      run,
+    });
+    await expect(storage.commit()).rejects.toThrow('stopped');
+    expect(seen).toEqual(Array(4).fill({ mode: 0o600, key: GOOGLE_KEY }));
+    expect(readdirSync(dir)).not.toContain('gcs-key.json');
+  });
+
+  it('lets rclone find its own settings, and passes no key for it', async () => {
+    const restic = fakeRestic(() => ({ stdout: '[]' }));
+    await createResticStorage({
+      dir: tempDir('cardea-restic-'),
+      instanceId: 'inst-1',
+      repository: 'rclone:gdrive:cardea',
+      credentials: { password: PASSWORD },
+      run: restic.run,
+      env: { PATH: '/usr/bin', RCLONE_CONFIG: '/etc/rclone.conf' },
+    }).snapshots();
+    expect(restic.calls[0]?.env).toMatchObject({ PATH: '/usr/bin', RCLONE_CONFIG: '/etc/rclone.conf' });
+    expect(resticSecretFields('rclone:gdrive:cardea').map((field) => field.name)).toEqual(['PASSWORD']);
   });
 
   it('opens an existing repository without init', async () => {
@@ -338,6 +408,47 @@ describe('storage.connect', () => {
     expect(readFileSync(join(home, 'secrets.env'), { flag: 'a+' }).toString()).not.toContain(PASSWORD);
   });
 
+  it('takes the key file of a Google service account, stores its content and drops the keys of the place before', async () => {
+    const home = await freshHome();
+    const restic = fakeRestic(() => ({ stdout: '[]' }));
+    const services = createStorageServices({ env: {}, runner: restic.run });
+    const connect = (repository: string, secrets: Record<string, string>) =>
+      services.connect(home, { repository, secrets: typed({ PASSWORD, ...secrets }) }, prompt);
+    expect(services.secretFields('gs:example-backups:/cardea').map((field) => field.name)).toEqual([
+      'PASSWORD',
+      'SERVICE_ACCOUNT_KEY',
+    ]);
+    await connect('s3:https://s3.example.com/bucket', { ACCESS_KEY_ID: KEY_ID, SECRET_ACCESS_KEY: KEY });
+
+    const wrong = await connect('gs:example-backups:/cardea', { SERVICE_ACCOUNT_KEY: '/no/such/key.json' });
+    expect(wrong).toMatchObject({ ok: false, reason: expect.stringContaining('could not be read') });
+    expect(restic.calls).toHaveLength(1);
+
+    const file = join(tempDir('cardea-key-'), 'key.json');
+    writeFileSync(file, GOOGLE_KEY);
+    const right = await connect('gs:example-backups:/cardea', { SERVICE_ACCOUNT_KEY: file });
+    expect(right).toMatchObject({ ok: true, lines: expect.arrayContaining([expect.stringContaining('Google Cloud')]) });
+    const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
+    expect(secrets).toContain('backups@example.iam.gserviceaccount.com');
+    expect(secrets).not.toContain(KEY);
+    // Read back as the nightly backup reads it: the whole key on one line.
+    const stored = await installStorageSecrets(home, {}, storageRestic).get('SERVICE_ACCOUNT_KEY');
+    expect(stored?.reveal()).toBe(GOOGLE_KEY);
+  });
+
+  it('names rclone when the place needs it and it is not here', async () => {
+    const home = await freshHome();
+    const bin = join(home, 'restic');
+    writeFileSync(bin, '#!/bin/sh\n', { mode: 0o755 });
+    const services = createStorageServices({ env: { PATH: '/nonexistent', CARDEA_RESTIC_BIN: bin } });
+    const result = await services.connect(
+      home,
+      { repository: 'rclone:gdrive:cardea', secrets: typed({ PASSWORD }) },
+      prompt,
+    );
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('rclone is not installed') });
+  });
+
   it('stores the repository, its secrets and the adapter choice once restic reaches it', async () => {
     const home = await freshHome();
     const restic = fakeRestic(() => ({ code: 10, stderr: 'Fatal: repository does not exist' }));
@@ -402,85 +513,105 @@ function listFiles(root: string, dir = root, out: string[] = []): string[] {
 const RESTIC_BIN = process.env.CARDEA_RESTIC_BIN;
 
 describe.skipIf(RESTIC_BIN === undefined || RESTIC_BIN === '')('restore drill with a real restic', () => {
-  it('backs up an install, lists it, and restores receptionist, memory and recordings into a clean home', async () => {
-    const bin = RESTIC_BIN as string;
-    const home = tempDir('cardea-drill-home-') as HomePath;
-    const init = await initInstance(home, {
-      slug: 'front-desk' as Slug,
-      brand: 'Example Studio',
-      blurb: 'Front desk',
-      type: 'incoming-calls',
-    });
-    expect(init.ok).toBe(true);
-    const recordings = join(home, 'receptionists', 'front-desk', 'recordings');
-    mkdirSync(recordings, { recursive: true, mode: 0o700 });
-    writeFileSync(join(recordings, 'call-001.wav'), new Uint8Array([82, 73, 70, 70, 9, 9]), { mode: 0o600 });
-    // One remembered conversation in the install memory.
-    const source = await openSystemStore(home);
-    const desk = await openReceptionistStore(home, 'front-desk' as Slug, source);
-    const deskId = desk.receptionistId;
-    try {
-      await desk.installMemory?.run(
-        "insert into conversation_vectors values ('one',0,'caller',?,'2026-12-15','fake','sample',x'1234')",
-        [deskId],
-      );
-    } finally {
-      await desk.close();
-      await source.close();
-    }
-
-    const repository = join(tempDir('cardea-drill-repo-'), 'repo');
-    const env = { PATH: process.env.PATH, HOME: process.env.HOME, CARDEA_RESTIC_BIN: bin };
-    const services = createStorageServices({ env, runner: spawnResticRunner(bin) });
-    const connected = await services.connect(
-      home,
-      { repository, secrets: typed({ PASSWORD }) },
-      {
-        actor: 'operator',
-        via: 'cli',
-        confirmedVia: 'prompt',
-      },
-    );
-    expect(connected.ok).toBe(true);
-
-    const first = await services.backupNow(home);
-    expect(first.snapshot).toMatch(/^[0-9a-f]{8}$/);
-    const listed = await services.backups(home);
-    expect(listed.adapter).toBe('storage.restic');
-    expect(listed.backups.map((b) => b.id)).toEqual([first.snapshot]);
-
-    // The clean machine: restic restore, then cardea's own restore from the copy cycle.
-    const target = tempDir('cardea-drill-restore-');
-    execFileSync(bin, ['restore', 'latest', '--no-cache', '--host', 'cardea', '--target', target], {
-      env: { RESTIC_REPOSITORY: repository, RESTIC_PASSWORD: PASSWORD, PATH: process.env.PATH ?? '' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const manifest = listFiles(target).find((f) => f.endsWith(`/front-desk/${MANIFEST_FILE}`));
-    expect(manifest).toBeDefined();
-    expect(listFiles(target).some((f) => f.includes('secrets.env'))).toBe(false);
-    const from = join(target, (manifest as string).slice(0, -MANIFEST_FILE.length - 1));
-
-    const clean = tempDir('cardea-drill-clean-') as HomePath;
-    const restored = await restoreReceptionist(clean, { from, via: 'cli', actor: 'operator' });
-    expect(restored).toMatchObject({ ok: true, slug: 'front-desk' });
-    const sys = await openSystemStore(clean);
-    const back = await openReceptionistStore(clean, 'front-desk' as Slug, sys);
-    try {
-      expect((await sys.listReceptionists()).map((r) => r.slug)).toEqual(['front-desk']);
-      expect(back.receptionistId).toBe(deskId);
-      expect(await back.installMemory?.get('select hex(vector) as bytes from conversation_vectors')).toEqual({
-        bytes: '1234',
+  const places = ['local', ...(findProgram('rclone', process.env.PATH) === undefined ? [] : ['rclone'])];
+  it.each(places)(
+    'backs up an install (%s), lists it, and restores receptionist, memory and recordings into a clean home',
+    async (place) => {
+      const bin = RESTIC_BIN as string;
+      const home = tempDir('cardea-drill-home-') as HomePath;
+      const init = await initInstance(home, {
+        slug: 'front-desk' as Slug,
+        brand: 'Example Studio',
+        blurb: 'Front desk',
+        type: 'incoming-calls',
       });
-    } finally {
-      await back.close();
-      await sys.close();
-    }
-    expect(readFileSync(join(clean, 'receptionists', 'front-desk', 'recordings', 'call-001.wav'))).toEqual(
-      Buffer.from([82, 73, 70, 70, 9, 9]),
-    );
+      expect(init.ok).toBe(true);
+      const recordings = join(home, 'receptionists', 'front-desk', 'recordings');
+      mkdirSync(recordings, { recursive: true, mode: 0o700 });
+      writeFileSync(join(recordings, 'call-001.wav'), new Uint8Array([82, 73, 70, 70, 9, 9]), { mode: 0o600 });
+      // One remembered conversation in the install memory.
+      const source = await openSystemStore(home);
+      const desk = await openReceptionistStore(home, 'front-desk' as Slug, source);
+      const deskId = desk.receptionistId;
+      try {
+        await desk.installMemory?.run(
+          "insert into conversation_vectors values ('one',0,'caller',?,'2026-12-15','fake','sample',x'1234')",
+          [deskId],
+        );
+      } finally {
+        await desk.close();
+        await source.close();
+      }
 
-    function typed(values: Record<string, string>) {
-      return new Map(Object.entries(values).map(([k, v]) => [k, Secret.of(v)]));
-    }
-  }, 120_000);
+      const folder = join(tempDir('cardea-drill-repo-'), 'repo');
+      // The rclone place is a folder too: Google Drive differs only in what rclone does with it.
+      const rcloneConfig = join(tempDir('cardea-drill-rclone-'), 'rclone.conf');
+      writeFileSync(rcloneConfig, '[place]\ntype = local\n');
+      vi.stubEnv('RCLONE_CONFIG', rcloneConfig);
+      const repository = place === 'rclone' ? `rclone:place:${folder}` : folder;
+      const env = {
+        RCLONE_CONFIG: rcloneConfig,
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        CARDEA_RESTIC_BIN: bin,
+      };
+      const services = createStorageServices({ env, runner: spawnResticRunner(bin) });
+      const connected = await services.connect(
+        home,
+        { repository, secrets: typed({ PASSWORD }) },
+        {
+          actor: 'operator',
+          via: 'cli',
+          confirmedVia: 'prompt',
+        },
+      );
+      expect(connected.ok).toBe(true);
+
+      const first = await services.backupNow(home);
+      expect(first.snapshot).toMatch(/^[0-9a-f]{8}$/);
+      const listed = await services.backups(home);
+      expect(listed.adapter).toBe('storage.restic');
+      expect(listed.backups.map((b) => b.id)).toEqual([first.snapshot]);
+
+      // The clean machine: restic restore, then cardea's own restore from the copy cycle.
+      const target = tempDir('cardea-drill-restore-');
+      execFileSync(bin, ['restore', 'latest', '--no-cache', '--host', 'cardea', '--target', target], {
+        env: {
+          RCLONE_CONFIG: rcloneConfig,
+          RESTIC_REPOSITORY: repository,
+          RESTIC_PASSWORD: PASSWORD,
+          PATH: process.env.PATH ?? '',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const manifest = listFiles(target).find((f) => f.endsWith(`/front-desk/${MANIFEST_FILE}`));
+      expect(manifest).toBeDefined();
+      expect(listFiles(target).some((f) => f.includes('secrets.env'))).toBe(false);
+      const from = join(target, (manifest as string).slice(0, -MANIFEST_FILE.length - 1));
+
+      const clean = tempDir('cardea-drill-clean-') as HomePath;
+      const restored = await restoreReceptionist(clean, { from, via: 'cli', actor: 'operator' });
+      expect(restored).toMatchObject({ ok: true, slug: 'front-desk' });
+      const sys = await openSystemStore(clean);
+      const back = await openReceptionistStore(clean, 'front-desk' as Slug, sys);
+      try {
+        expect((await sys.listReceptionists()).map((r) => r.slug)).toEqual(['front-desk']);
+        expect(back.receptionistId).toBe(deskId);
+        expect(await back.installMemory?.get('select hex(vector) as bytes from conversation_vectors')).toEqual({
+          bytes: '1234',
+        });
+      } finally {
+        await back.close();
+        await sys.close();
+      }
+      expect(readFileSync(join(clean, 'receptionists', 'front-desk', 'recordings', 'call-001.wav'))).toEqual(
+        Buffer.from([82, 73, 70, 70, 9, 9]),
+      );
+
+      function typed(values: Record<string, string>) {
+        return new Map(Object.entries(values).map(([k, v]) => [k, Secret.of(v)]));
+      }
+    },
+    120_000,
+  );
 });

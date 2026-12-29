@@ -21,7 +21,7 @@ export function registerCommands(program: Command): void {
       {
         name: 'repository',
         field: 'repository',
-        description: 'the restic repository: s3:https://<endpoint>/<bucket>/<path> or sftp:<user>@<host>:<path>',
+        description: 'the restic repository: gs:<bucket>:/<path>, s3:https://<endpoint>/<bucket>/<path>, rclone:<name>:<path> or sftp:<user>@<host>:<path>',
       },
     ],
   });

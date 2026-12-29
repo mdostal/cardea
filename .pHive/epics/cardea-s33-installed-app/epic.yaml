@@ -69,6 +69,11 @@ stories:
   title: "A free public address that stays the same, as a choice in setup"
   complexity: medium
   depends_on: []
+- id: s33-backups-google
+  ticket: PANT-4119
+  title: "Backups to a Google Cloud Storage bucket, or to Google Drive"
+  complexity: low
+  depends_on: []
 - id: s33-call-sound
   ticket: PANT-3736
   title: "A Plivo call is recorded with both sides apart and plays on its page"
