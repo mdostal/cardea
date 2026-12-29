@@ -1,4 +1,4 @@
-// `approvals.human_review` (PANT-3807, cardea#726): files what Cardea wants to send in the owner's name with
+// `send_approvals.human_review` (PANT-3807, cardea#726): files what Cardea wants to send in the owner's name with
 // the owner's own Human Review service (github.com/mdostal/human-review), which shows the exact text and
 // applies Votum's rules when Votum is connected. A small client of its HTTP API; nothing else is sent there.
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
@@ -9,7 +9,7 @@ import {
   type ApprovalStatus,
   type ApprovalsClient,
   type ApprovedContent,
-} from '../contracts/approvals.js';
+} from '../contracts/send-approvals.js';
 
 const TOKEN = 'HUMAN_REVIEW_TOKEN';
 
@@ -134,9 +134,9 @@ export function humanReviewClient(
   };
 }
 
-export const humanReview: AdapterDescriptor<'approvals'> = {
-  id: 'approvals.human_review',
-  capability: 'approvals',
+export const humanReview: AdapterDescriptor<'send_approvals'> = {
+  id: 'send_approvals.human_review',
+  capability: 'send_approvals',
   descriptorVersion: 1,
   firstParty: true,
   title: 'Human Review',

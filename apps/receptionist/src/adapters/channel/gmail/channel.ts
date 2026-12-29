@@ -12,6 +12,7 @@ import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/auto
 import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
 import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import { type HeldDraftContent, NotSentError } from '../../../contracts/send-approvals.js';
 import type { ObserveReasonNote } from '../../../events/types.js';
 import type { RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
@@ -287,9 +288,44 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
    * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
    */
+  /**
+   * The held draft as Gmail holds it now, the operator's edits included (PANT-3807): what is filed with
+   * Human Review. Throws when the draft is gone.
+   */
+  async function heldDraft(held: string): Promise<HeldDraftContent> {
+    if (!api.draft) throw new Error('Manage this draft in your mail client');
+    if (!prefix) await open();
+    const item = waiting.find((w) => w.held === held);
+    if (!item) throw new Error('This draft is no longer waiting in Gmail');
+    const message = await api.draft(item.draft);
+    if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
+    const { text, recipients } = outgoing(message.payload);
+    const subject = header(message.payload, 'subject');
+    return { text, to: recipients, ...(subject ? { subject } : {}) };
+  }
+
+  /**
+   * `sendHeld` for an approval given in Human Review (PANT-3807): sends only when the draft is still exactly
+   * the approved text to the approved recipients and nothing new was heard in the thread. Every refusal
+   * before the send is a `NotSentError`; an error from the send itself may come after the mail left.
+   */
+  async function sendApproved(held: string, exact: HeldDraftContent): Promise<{ text: string }> {
+    let sending = false;
+    try {
+      return await sendHeld(held, undefined, exact, () => {
+        sending = true;
+      });
+    } catch (error) {
+      if (sending || error instanceof NotSentError) throw error;
+      throw new NotSentError(error instanceof Error ? error.message : 'not sent');
+    }
+  }
+
   async function sendHeld(
     held: string,
     auto?: { expected: string; stillAllowed: () => Promise<boolean> },
+    exact?: HeldDraftContent,
+    sending?: () => void,
   ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
     if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
@@ -332,6 +368,14 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       )
         throw new Error('This draft needs operator approval');
     }
+    if (exact) {
+      const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+      const sameTo = [...recipients].sort().join('\n') === [...exact.to].sort().join('\n');
+      if (text !== exact.text || !sameTo) throw new NotSentError('The draft in Gmail is not the text approved');
+      if (item.parent !== '' && latest !== answered) throw new NotSentError('A new message came in the thread');
+      if (stop.signal.aborted) throw new NotSentError('This connection is stopped');
+    }
+    sending?.();
     await api.send(item.draft);
     waiting = waiting.filter((w) => w.held !== held);
     await save();
@@ -535,7 +579,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     parts,
     hold,
     poll,
-    sendHeld,
+    sendHeld: (held: string, auto?: { expected: string; stillAllowed: () => Promise<boolean> }) => sendHeld(held, auto),
+    heldDraft,
+    sendApproved,
     compose,
     toSelf,
     taken,

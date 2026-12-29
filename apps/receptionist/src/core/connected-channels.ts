@@ -10,6 +10,7 @@
 // It reads the settings, so it lives with the composition and not under `channels/`, which the
 // visitor-facing model reaches (B5.27). Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
 // adapter's own error message; nothing a party wrote is kept.
+
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
 import { type Autonomy, effectiveAutonomy } from '../channels/autonomy.js';
 import { type ChannelContext, channelKindOf, type OutboundDraft } from '../channels/kind.js';
@@ -18,10 +19,12 @@ import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
+import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
+import { noteHeard } from '../replies/review-store.js';
 import { channelProblem } from '../settings/channels.js';
 import {
   type Audience,
@@ -81,6 +84,10 @@ export interface ChannelInstance {
    * the text that left. Throws, with nothing sent, when it may not go.
    */
   sendHeld?(heldId: string): Promise<{ text: string }>;
+  /** A held mail draft as the mailbox holds it now (PANT-3807). */
+  heldDraft?(heldId: string): Promise<HeldDraftContent>;
+  /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
+  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -303,6 +310,16 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       // Another account of the adapter reads its own secrets under the adapter's names (PANT-2937).
       const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
+      // Every message heard changes its conversation's state, so an approval given in Human Review before it
+      // no longer counts (PANT-3807). Only the reference and a count are kept, never the text.
+      const heardStore = scope.storage ? storeForScopeStorage(scope.storage) : undefined;
+      if (heardStore) {
+        context.taken = (event) => {
+          noteHeard(heardStore, key, event.thread.id, event.messageRef, new Date(clock.now())).catch((error) =>
+            warn(error, 'a heard message could not be noted for Human Review'),
+          );
+        };
+      }
       if ((adapter.id === 'channel.gmail' || adapter.id === 'channel.imap') && scope.storage) {
         const store = storeForScopeStorage(scope.storage);
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);

@@ -5,7 +5,7 @@
 // pipeline's suggestion for the value rating, never a CRM Cardea keeps (D87). `lookup` (s24-research) reads one
 // company homepage for the call screen on the operator's press; only a host leaves the install. `phone_agent`
 // (s28-phone-agent) is a voice agent another company runs on a number: optional, none by default. The earlier ids
-// `calls` and `meetings` do not exist. `approvals` (PANT-3807) files what Cardea
+// `calls` and `meetings` do not exist. `send_approvals` (PANT-3807) files what Cardea
 // would send in the owner's name with an approval service such as Human Review: optional, none by default.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
@@ -28,7 +28,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'crm',
   'lookup',
   'phone_agent',
-  'approvals',
+  'send_approvals',
   'host',
 ] as const);
 

@@ -187,7 +187,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
-  'approvals.human_review': {
+  'send_approvals.human_review': {
     label: 'Human Review',
     about:
       'Shows you what it would send in your name, word for word, and sends it only once you approve that exact text.',
@@ -346,7 +346,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
-  approvals: { label: 'Approvals', about: 'Where you approve what it sends in your name.' },
+  send_approvals: { label: 'Send approvals', about: 'Where you approve what it sends in your name.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
   host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
   secrets: { label: 'Key store', about: 'Where your keys are kept.' },
