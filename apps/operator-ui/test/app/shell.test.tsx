@@ -21,7 +21,9 @@ const LABELS = [
   'Settings',
 ];
 
-const chosen = () => document.querySelector<HTMLElement>('.who > summary');
+/** The title without whose page it is, which Conversations adds for several receptionists (s34). */
+const title = () => screen.getByRole('heading', { level: 1 }).firstChild?.textContent;
+const chosen = () => document.querySelector<HTMLElement>('.who-open');
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -35,10 +37,12 @@ describe('UI.24 shell layout', () => {
     const shell = narrow.container.firstElementChild as HTMLElement;
     expect(shell.dataset.layout).toBe('one-column');
     expect(shell.classList.contains('wide')).toBe(false);
+    await waitFor(() => expect(chosen()).toBeTruthy());
     // The navigation sits at the bottom, after the screen.
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
     // First the link that skips the frame for a keyboard.
-    expect(children).toEqual(['a', 'header', 'main', 'nav']);
+    // With several receptionists the bar that says whose page it is stands over the screen.
+    expect(children).toEqual(['a', 'header', 'button', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
     // On a phone the bar holds the first four entries, and More the rest (PANT-2739, test/app/phone-nav).
     expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
@@ -48,29 +52,31 @@ describe('UI.24 shell layout', () => {
     expect(within(main).getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
     const tabs = screen.getByRole('navigation', { name: 'Conversations screens' });
     expect(within(tabs).getByRole('link', { name: 'Live' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
+    expect(title()).toBe('Live');
     narrow.unmount();
 
     const wide = renderApp({ width: 1200, path: '/calls' });
     const wideShell = wide.container.firstElementChild as HTMLElement;
+    await waitFor(() => expect(chosen()).toBeTruthy());
     expect(wideShell.dataset.layout).toBe('two-pane');
     expect(wideShell.classList.contains('wide')).toBe(true);
     expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual([
       'a',
       'header',
       'aside',
+      'div',
       'main',
     ]);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Conversations');
+    expect(title()).toBe('Conversations');
   });
 
   it('every screen renders under its entry and an unknown path goes to Home', async () => {
     const user = userEvent.setup();
     const { location } = renderApp({ path: '/nowhere' });
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home'));
+    await waitFor(() => expect(title()).toBe('Home'));
     expect(location.history.at(-1)).toBe('/home');
     for (const section of sections) {
       // On a phone an entry outside the bar is in More's sheet.
@@ -81,19 +87,14 @@ describe('UI.24 shell layout', () => {
       for (const route of section.screens) {
         if (section.screens.length > 1) {
           if (section.path === '/calls' && route.path === '/inbox') continue;
-          const conversations = section.path === '/calls';
-          const group = conversations && ['/live', '/waiting'].includes(route.path);
-          if (conversations && !group) await user.click(screen.getByRole('link', { name: 'All' }));
-          const tabs = screen.getByRole('navigation', {
-            name: conversations && !group ? 'Conversation kinds' : `${section.label} screens`,
-          });
+          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
           await user.click(
             within(tabs).getByRole('link', {
-              name: route.path === '/waiting' ? /^Waiting/ : route.path === '/calls' ? 'Calls' : route.label,
+              name: route.path === '/waiting' ? /^Waiting \d/ : route.label,
             }),
           );
         }
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
+        expect(title()).toBe(route.label);
       }
     }
   });
@@ -109,7 +110,7 @@ describe('UI.24 shell layout', () => {
     });
     renderApp({ path: '/calls', width: 390, services: fakeServices({ client }) });
     await waitFor(() => expect(calls.some((c) => c.name === 'channels.list')).toBe(true));
-    const kinds = within(screen.getByRole('navigation', { name: 'Conversation kinds' }));
+    const kinds = within(screen.getByRole('navigation', { name: 'Conversations screens' }));
     if (offered) expect(await kinds.findByText('Mail threads')).toBeTruthy();
     else expect(kinds.queryByText('Mail threads')).toBeNull();
   });
@@ -126,8 +127,8 @@ describe('UI.24 shell layout', () => {
   it('every old address still opens its screen', async () => {
     for (const route of routes) {
       const app = renderApp({ path: route.path });
-      await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label));
-      expect(app.location.history.at(-1)).toBe(route.path);
+      await waitFor(() => expect(title()).toBe(route.label));
+      expect(app.location.history.at(-1)?.split('?')[0]).toBe(route.path);
       app.unmount();
     }
   });

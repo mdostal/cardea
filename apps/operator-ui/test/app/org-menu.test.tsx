@@ -1,7 +1,7 @@
-// s29-org-menu (PANT-3663, D140): on the computer Cardea runs on, the menu at the top shows this Cardea's receptionists
-// "In this Cardea" and the other Cardeas of this computer under "Separate Cardeas", each a plain link to its own page.
-// "Add an organisation" makes an empty one and opens its setup. Where the server shows nothing, nothing is shown.
-import { screen, waitFor, within } from '@testing-library/react';
+// s29-org-menu (PANT-3663, D140; s34, PANT-3817): on the computer Cardea runs on, the chooser lists the companies of
+// this Cardea and, under "Kept apart", the other Cardeas of this computer, each a plain link to its own page.
+// "Add a company" makes an empty one and opens its setup. Where the server shows nothing, nothing is shown.
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
@@ -22,11 +22,11 @@ function services(person: Partial<PersonClient>, left: string[] = []) {
   return fakeServices({ person, leave: (url) => left.push(url) });
 }
 
-const summary = () => document.querySelector('.who > summary') as HTMLElement;
+const summary = () => document.querySelector('.who-open') as HTMLElement;
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(summary()).toBeTruthy());
   await user.click(summary());
-  return screen.findByRole('region', { name: 'Receptionists' });
+  return screen.findByRole('dialog');
 }
 
 describe('PANT-3663 the Cardeas of this computer in the menu', () => {
@@ -34,16 +34,15 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     const user = userEvent.setup();
     renderApp({ path: '/devices', width: 1200, services: services({ installs: async () => SHOWN }) });
     const panel = await open(user);
-    expect(await within(panel).findByRole('heading', { level: 2, name: 'In this Cardea' })).toBeTruthy();
-    const apart = within(panel).getByRole('region', { name: 'Separate Cardeas' });
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     const links = within(apart).getAllByRole('link');
     expect(links.map((one) => [one.textContent, one.getAttribute('href')])).toEqual([
-      ['Example Garden', 'http://127.0.0.1:8762/'],
-      ['Example Bakery', 'http://127.0.0.1:8772/'],
+      ['EExample GardenOpens its own page', 'http://127.0.0.1:8762/'],
+      ['EExample BakeryOpens its own page', 'http://127.0.0.1:8772/'],
     ]);
     // A plain link: the browser goes there itself, and that Cardea signs this computer in.
     expect(links[0]?.getAttribute('target')).toBeNull();
-    expect(within(apart).getByRole('button', { name: 'Add an organisation' })).toBeTruthy();
+    expect(within(apart).getByRole('button', { name: 'Add a company' })).toBeTruthy();
   });
 
   it('shows nothing of the others where the server shows nothing, or cannot be asked', async () => {
@@ -57,9 +56,8 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
       const app = renderApp({ path: '/devices', width: 1200, services: services({ installs }) });
       const panel = await open(user);
       await waitFor(() => expect(within(panel).getAllByRole('button').length).toBeGreaterThan(0));
-      expect(within(panel).queryByText('In this Cardea')).toBeNull();
-      expect(within(panel).queryByRole('region', { name: 'Separate Cardeas' })).toBeNull();
-      expect(within(panel).queryByText('Add an organisation')).toBeNull();
+      expect(within(panel).queryByRole('region', { name: 'Kept apart' })).toBeNull();
+      expect(within(panel).queryByText('Add a company')).toBeNull();
       app.unmount();
     }
   });
@@ -83,10 +81,10 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     };
     renderApp({ path: '/devices', width: 1200, services: services(person, left) });
     const panel = await open(user);
-    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     expect(within(apart).getByText('None yet. Each one shares nothing with this one.')).toBeTruthy();
-    await user.click(within(apart).getByRole('button', { name: 'Add an organisation' }));
-    const field = within(apart).getByRole('textbox', { name: 'Name of the organisation' });
+    await user.click(within(apart).getByRole('button', { name: 'Add a company' }));
+    const field = within(apart).getByRole('textbox', { name: 'Name of the company' });
     expect(document.activeElement).toBe(field);
     await user.type(field, '  Example Garden {Enter}');
     await waitFor(() => expect(left).toEqual(['http://127.0.0.1:8762/ui/start']));
@@ -115,8 +113,8 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     };
     renderApp({ path: '/devices', width: 1200, services: services(person, left) });
     const panel = await open(user);
-    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
-    await user.click(within(apart).getByRole('button', { name: 'Add an organisation' }));
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
+    await user.click(within(apart).getByRole('button', { name: 'Add a company' }));
     await user.type(within(apart).getByRole('textbox'), 'Example Studio{Enter}');
     expect(await within(apart).findByText('The organisation could not be added. Try again.')).toBeTruthy();
     expect((within(apart).getByRole('textbox') as HTMLInputElement).value).toBe('Example Studio');
@@ -134,22 +132,26 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     // A summary opens on Enter natively; jsdom does not, so it is clicked as in receptionist-names.
     const panel = await open(user);
     expect(document.querySelector('.shell')?.classList.contains('wide')).toBe(false);
-    const add = await within(panel).findByRole('button', { name: 'Add an organisation' });
-    // Tab reaches each link, then Add an organisation.
+    const add = await within(panel).findByRole('button', { name: 'Add a company' });
+    // Tab reaches each link, then Add a company.
     const reached: string[] = [];
     while (document.activeElement !== add) {
       await user.tab();
       reached.push(document.activeElement?.textContent ?? '');
-      if (reached.length > 30) throw new Error('Add an organisation was never reached');
+      if (reached.length > 30) throw new Error('Add a company was never reached');
     }
-    expect(reached).toEqual(expect.arrayContaining(['Example Garden', 'Example Bakery']));
+    expect(reached).toEqual(
+      expect.arrayContaining(['EExample GardenOpens its own page', 'EExample BakeryOpens its own page']),
+    );
     await user.keyboard('{Enter}');
-    expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Name of the organisation' }));
+    expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Name of the company' }));
     await user.keyboard('{Escape}');
     expect(within(panel).queryByRole('textbox')).toBeNull();
-    expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Add an organisation' }));
-    await user.keyboard('{Escape}');
-    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Add a company' }));
+    // The browser closes a dialog on Escape; this DOM only gets the event.
+    act(() => panel.dispatchEvent(new Event('cancel', { cancelable: true })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(summary());
   });
 });
 
@@ -163,14 +165,14 @@ describe('PANT-3702 a separate Cardea that does not answer', () => {
     const person = { installs: async () => SHOWN, checkInstalls: () => checked };
     renderApp({ path: '/devices', width: 1200, services: services(person) });
     const panel = await open(user);
-    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     // The menu is not held up: both are links while the check is still out.
     expect(within(apart).getAllByRole('link')).toHaveLength(2);
     answer({ 'http://127.0.0.1:8762/': false, 'http://127.0.0.1:8772/': true });
     expect(await within(apart).findByText('not running')).toBeTruthy();
     const links = within(apart).getAllByRole('link');
-    expect(links.map((one) => one.textContent)).toEqual(['Example Bakery']);
-    expect(within(apart).queryByRole('link', { name: 'Example Garden' })).toBeNull();
+    expect(links.map((one) => one.textContent)).toEqual(['EExample BakeryOpens its own page']);
+    expect(within(apart).queryByRole('link', { name: /Example Garden/ })).toBeNull();
     expect(within(apart).getByText('Example Garden').closest('a')).toBeNull();
     expect(within(apart).getAllByRole('button', { name: /^Remove/ })).toHaveLength(1);
     expect(within(apart).queryByRole('button', { name: 'Remove Example Bakery from this list' })).toBeNull();
@@ -186,7 +188,7 @@ describe('PANT-3702 a separate Cardea that does not answer', () => {
     };
     renderApp({ path: '/devices', width: 1200, services: services(person) });
     const panel = await open(user);
-    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(within(apart).getAllByRole('link')).toHaveLength(2);
     expect(within(apart).queryByText('not running')).toBeNull();
@@ -208,7 +210,7 @@ describe('PANT-3702 a separate Cardea that does not answer', () => {
     };
     renderApp({ path: '/devices', width: 390, services: services(person) });
     const panel = await open(user);
-    const apart = await within(panel).findByRole('region', { name: 'Separate Cardeas' });
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     const remove = await within(apart).findByRole('button', { name: 'Remove Example Garden from this list' });
 
     // Keep: nothing is asked of the server.
@@ -226,7 +228,7 @@ describe('PANT-3702 a separate Cardea that does not answer', () => {
     expect(within(apart).getByRole('group', { name: 'Remove Example Garden?' })).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(within(apart).queryByRole('group')).toBeNull();
-    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(true);
+    expect(screen.getByRole('dialog')).toBe(panel);
     expect(forgotten).toEqual([]);
 
     // A refusal is said, and the entry stays.
@@ -243,7 +245,7 @@ describe('PANT-3702 a separate Cardea that does not answer', () => {
       within(apart)
         .getAllByRole('link')
         .map((one) => one.textContent),
-    ).toEqual(['Example Bakery']);
-    expect(document.activeElement).toBe(within(apart).getByRole('heading', { name: 'Separate Cardeas' }));
+    ).toEqual(['EExample BakeryOpens its own page']);
+    expect(document.activeElement).toBe(within(apart).getByRole('heading', { name: 'Kept apart' }));
   });
 });

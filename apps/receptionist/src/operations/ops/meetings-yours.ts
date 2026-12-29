@@ -80,6 +80,8 @@ const listOutput = z.strictObject({
       starts_at: z.string(),
       ends_at: z.string(),
       platform: MeetingPlatformSchema,
+      /** Why the receptionist cannot be sent to it, such as a Zoom link with no way in; null when it can. */
+      blocked: z.string().nullable(),
       /** What is planned for it or was done, or null: then nobody goes. */
       planned: z.strictObject({ id: z.string(), state: z.enum(MEETING_STORE_STATES) }).nullable(),
       title: outside().nullable(),
@@ -94,7 +96,7 @@ const listOutput = z.strictObject({
 export const meetingsYoursListOperation: Operation<typeof slugInput, typeof listOutput> = {
   name: 'meetings.yours.list',
   description:
-    'List the meetings with a video link on your own chosen calendars in the next seven days, each once, and whether an assistant is going. They are read live and nothing of them is stored. Title, organiser and calendar name come back under untrusted.',
+    'List the meetings with a video link on your own chosen calendars in the next seven days, each once, whether an assistant is going, and why one cannot be sent. They are read live and nothing of them is stored. Title, organiser and calendar name come back under untrusted.',
   input: slugInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -111,6 +113,7 @@ export const meetingsYoursListOperation: Operation<typeof slugInput, typeof list
         starts_at: one.startsAt,
         ends_at: one.endsAt,
         platform: one.platform,
+        blocked: one.blocked,
         planned: one.meeting,
         title: one.title === '' ? null : one.title,
         organiser: one.organiser,

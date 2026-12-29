@@ -629,6 +629,7 @@ export function instanceServices(
       readiness: readinessWith(mechanism),
     }),
     yourCalendars: createYourCalendars({
+      registry: mechanism.registry,
       open: (home) => mechanism.open(home),
       kinds: mechanism.joinerKinds,
       settings: settingsServices,
@@ -1060,6 +1061,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
     yourCalendars: createYourCalendars({
+      registry: mechanism.registry,
       open: (h) => mechanism.open(h),
       kinds: mechanism.joinerKinds,
       settings: createSettingsServices({ registry: mechanism.registry }),

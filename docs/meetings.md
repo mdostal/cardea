@@ -90,6 +90,7 @@ A receptionist reads one calendar for its invitations. Your own meetings may be 
 
 - **Choose calendars** lists what the connected Google account can see. Each calendar has two boxes: show its meetings here, and count as busy when the receptionist offers times. The second writes `busy_calendars` of the [booking rules](booking.md); where there are none yet, it starts with Monday to Friday, 09:00 to 17:00. No longer counting a calendar as busy offers more of your time, so it waits for a person's approval.
 - **Nobody goes unless you press Send.** Then the meeting is planned as an invitation is: the same parser, limits, number policy and joiners, and the assistant this receptionist goes by. Pressing it twice, or sending to a meeting the receptionist was invited to as well, still plans one join. **Undo** takes it back until it goes in; it can be sent again.
+- **A meeting nobody can go into says so before you press.** A Zoom, Teams or Webex meeting has no Send button when the receptionist has no way into it: it reads "cannot go into Zoom yet" and what to do, dial in by phone or ask for a Google Meet link. Sending it with the command or the API is refused with the same words. The button is there when the invitation has a number and the receptionist has a phone channel, when a [hosted bot](#joining-by-link-with-a-hosted-bot) is set up, or, for Zoom and Teams, while the [joinly bot](#zoom-and-teams-with-joinly) answers on this machine.
 - **It follows the meeting.** The next read of the calendar looks at each meeting that was sent for: moved, it is joined at the new time; cancelled or gone, it is not joined. A calendar that cannot be read changes nothing.
 - **The same meeting is listed once**, however many of the calendars it is on: the same event at the same start, or the same link at the same time.
 - **Nothing of it is stored until you press Send.** The list is read from Google each time. A sent meeting is kept as an invitation is, with the calendar it came from.
@@ -825,6 +826,10 @@ Who is speaking is read from the participant tiles (`data-participant-id` with `
 ### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.
+
+#### Why Cardea does not open Zoom in its own Chrome
+
+Google Meet is joined with an ordinary Chrome; Zoom is not (checked 2026-12-28). Since 22 July 2026 Zoom has been switching on an [invisible CAPTCHA for everyone who joins from a browser as a guest](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067293); whoever it flags has to sign in. Other open-source bots report the page "Automated bots aren't allowed to join this meeting". Cardea does not get around such a check, so a join could fail in any meeting. Zoom's own ways for automated participants, an app that [joins on behalf of a signed-in user who is in the meeting](https://developers.zoom.us/blog/transition-to-obf-token-meetingsdk-apps/) or the host's media streams, need a Zoom account and an app, and for the streams the host. joinly also joins as a browser guest and meets the same check. So for Zoom: dial in, or ask for a Google Meet link.
 
 ### Setting it up
 

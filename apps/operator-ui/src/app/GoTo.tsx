@@ -20,6 +20,7 @@ import {
 import { RULES_PATH } from '../screens/YourRules';
 import { useReceptionists } from './receptionists';
 import { sections } from './routes';
+import { EVERYONE, GROUPS, groupOf, groupWho, useScope } from './scope';
 import { useSelection } from './services';
 
 /** Sent by the button in the top bar. */
@@ -35,6 +36,8 @@ interface Place {
   words: string;
   path?: string;
   receptionist?: string;
+  /** Conversations of everyone or a group, with the company's part of the address. */
+  scope?: { who: string; company: string };
 }
 
 const PLACES: readonly Place[] = [
@@ -89,7 +92,8 @@ function Finder({ onClose }: { onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [, navigate] = useLocation();
-  const { slug, select } = useSelection();
+  const { slug } = useSelection();
+  const { companies, several, choose } = useScope();
   const { list } = useReceptionists();
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
@@ -121,15 +125,41 @@ function Finder({ onClose }: { onClose(): void }) {
         words: `${one.organisation} receptionist switch`,
         receptionist: one.slug,
       }));
-    return [...PLACES, ...own, ...others];
-  }, [slug, list]);
+    const together = !several
+      ? []
+      : companies.flatMap((company) => {
+          if (company.receptionists.length < 2) return [];
+          const at = company.name ? ` at ${company.name}` : '';
+          const groups = GROUPS.map((group) => ({
+            ...group,
+            size: company.receptionists.filter((one) => groupOf(one) === group.id).length,
+          })).filter(({ size }) => size > 1 && size < company.receptionists.length);
+          return [{ who: EVERYONE, title: `Everyone${at}` }]
+            .concat(groups.map((group) => ({ who: groupWho(group.id), title: `${group.name}${at}` })))
+            .map(({ who, title }) => ({
+              id: `s:${company.key}:${who}`,
+              title,
+              about: 'Conversations together',
+              words: 'company conversations all',
+              scope: { who, company: company.key },
+            }));
+        });
+    return [...PLACES, ...own, ...others, ...together];
+  }, [slug, list, companies, several]);
   const found = findPlaces(places, typed);
   const chosen = Math.min(at, found.length - 1);
 
   const go = (place: Place | undefined) => {
     if (!place) return;
     onClose();
-    if (place.receptionist) select(place.receptionist);
+    if (place.receptionist) {
+      const company = companies.find((one) => one.receptionists.some((r) => r.slug === place.receptionist));
+      choose(place.receptionist, company);
+    } else if (place.scope)
+      choose(
+        place.scope.who,
+        companies.find((one) => one.key === place.scope?.company),
+      );
     else if (place.path) navigate(place.path);
   };
   const onKeyDown = (event: KeyPress<HTMLInputElement>) => {

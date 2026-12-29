@@ -64,6 +64,14 @@ export interface StoredCall {
   numberCheck?: NumberCheck | null;
   /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
   listedName?: string | null;
+  /** The number that called, in E.164 (PANT-3747, D157): outside data, for `read_sensitive` only. */
+  callerNumber?: string | null;
+  /** True when the caller's number was withheld; null off the phone or for an older call. */
+  numberWithheld?: boolean | null;
+  /** The id of the line that was dialled; null off the phone or for an older call. */
+  lineId?: string | null;
+  /** The assistant that answered; null when none was stored. */
+  assistant?: string | null;
   /** The kind of missed call it was (PANT-3654): a phone caller who got nobody and left no word; null otherwise. */
   missed?: MissedKind | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
@@ -177,6 +185,8 @@ export interface CallRecordsAccess {
     people: StoredPerson[];
     total: number;
   }>;
+  /** What the lists across receptionists read of this one file (PANT-3747). */
+  conversations?: import('./conversations.js').ConversationReads;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;

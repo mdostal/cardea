@@ -1,0 +1,17 @@
+id: s34-groups
+epic: cardea-s34-all-conversations
+title: 'Own groups'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-scope
+description: >-
+  Groups are labels: rename one, make one, move a receptionist.
+acceptance_criteria:
+- 'Moving one changes no rule, knowledge or routing.'
+- 'An empty group is not drawn.'
+- 'The same over CLI, API and MCP.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -1,0 +1,17 @@
+id: s34-other-pages
+epic: cardea-s34-all-conversations
+title: 'The other pages follow the scope'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-scope
+- s34-conversations-list
+description: >-
+  Meetings, Calendar and Contacts by scope; Talk, rules and voice ask which one on the page.
+acceptance_criteria:
+- 'The table Pages under Everyone in the design is true for each page.'
+- 'The address and the title never name two different receptionists.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

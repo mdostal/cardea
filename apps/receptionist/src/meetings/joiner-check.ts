@@ -3,6 +3,7 @@
 // j3-hosted-bot-join). Outside the contract on purpose: the runner never calls it. Setting a joiner up
 // and `cardea doctor` do.
 import type { Secret } from '@cardea/conversation';
+import type { MeetingPlatform } from '../contracts/meeting.js';
 
 /**
  * `ok`, or why not and what to do about it, in fixed words: never a service's own text. `says` is what
@@ -20,6 +21,11 @@ export interface CheckedJoiner {
   accountStatus?(signIn: boolean): Promise<import('./account.js').AccountStatus>;
   /** What the operator reads, and runs if it says so, before the joiner is added. Cardea runs none of it. */
   setup(): string;
+  /**
+   * Whether it can go into a meeting of this platform by its link as things stand now, where that depends on
+   * something outside Cardea. Absent: it can wherever its `canJoin` takes the link.
+   */
+  reaches?(platform: MeetingPlatform): Promise<boolean>;
   /** What a person has to agree to, in words of its own, before anything else is asked. */
   readonly acknowledge?: string;
   /** `typed` are secrets a person gave just now, not stored yet. */

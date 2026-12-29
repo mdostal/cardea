@@ -33,7 +33,7 @@ CARDEA_HOME="$HOME/cardea-annex" cardea where service remove    # removes that h
 
 Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program: an update of one replaces the program the other runs at its next restart.
 
-On the computer Cardea runs on, **Add an organisation** in the menu at the top makes such a second home with its service in one step, and the menu links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
+On the computer Cardea runs on, **Add a company**, where you choose a company, makes such a second home with its service in one step, and the list of companies links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
 
 ### macOS: keeps running after the window closes
 

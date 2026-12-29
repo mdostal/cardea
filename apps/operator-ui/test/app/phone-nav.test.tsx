@@ -76,11 +76,13 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     for (const start of routes) {
       for (const section of sections) {
         act(() => location.navigate(start.path));
-        await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(start.label));
+        await waitFor(() =>
+          expect(screen.getByRole('heading', { level: 1 }).firstChild?.textContent).toBe(start.label),
+        );
         const taps = await tapTo(user, section.label);
         most = Math.max(most, taps);
         expect(taps, `${start.label} to ${section.label}`).toBeLessThanOrEqual(2);
-        expect(location.history.at(-1)).toBe(section.path);
+        expect(location.history.at(-1)?.split('?')[0]).toBe(section.path);
         // The sheet closes behind the choice.
         expect(screen.queryByRole('dialog')).toBeNull();
       }
@@ -90,16 +92,11 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       for (const target of section.screens) {
         act(() => location.navigate(section.path));
         if (section.screens.length > 1) {
-          const kind = section.path === '/calls' && !['/waiting', '/live'].includes(target.path);
-          const tabs = screen.getByRole('navigation', {
-            name: kind ? 'Conversation kinds' : `${section.label} screens`,
-          });
-          await user.click(
-            await within(tabs).findByRole('link', { name: named(target.path === '/calls' ? 'Calls' : target.label) }),
-          );
+          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
+          await user.click(await within(tabs).findByRole('link', { name: named(target.label) }));
         }
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(target.label);
-        expect(location.history.at(-1)).toBe(target.path);
+        expect(screen.getByRole('heading', { level: 1 }).firstChild?.textContent).toBe(target.label);
+        expect(location.history.at(-1)?.split('?')[0]).toBe(target.path);
       }
     }
   });

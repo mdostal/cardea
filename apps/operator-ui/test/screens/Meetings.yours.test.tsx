@@ -84,6 +84,16 @@ describe('PANT-3758 on your calendars', () => {
     expect(within(row(ROW)).getByRole('button', { name: 'Send Emily' })).toBeTruthy();
   });
 
+  it('says before the press that nobody can go into a Zoom meeting, and offers no Send (PANT-3879)', async () => {
+    const server = withCalendars();
+    server.yours.coming = server.yours.coming.map((one) => (one.id === ROW ? { ...one, zoom: true as const } : one));
+    await renderMeetings(server);
+    await waitFor(() => expect(row(ROW).textContent).toContain('Emily cannot go into Zoom yet.'));
+    expect(row(ROW).textContent).toContain('ask for a Google Meet link');
+    expect(within(row(ROW)).queryByRole('button')).toBeNull();
+    expect(within(row(OTHER)).getByRole('button', { name: 'Send Emily' })).toBeTruthy();
+  });
+
   it('offers choosing calendars when none is chosen, and what counts as busy with it', async () => {
     const server = withCalendars();
     server.yours.calendars = server.yours.calendars.map((one) => ({ ...one, shown: false, busy: false }));

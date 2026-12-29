@@ -20,6 +20,8 @@ import { assistantNames, receptionistNames } from './plain-words.js';
 const listInput = z.strictObject({});
 const lineOutput = z.strictObject({
   number: z.string(),
+  /** The line's own id, as calls name it by `line_id` (PANT-3747); the same when the number moves. */
+  id: z.string(),
   label: untrusted(z.string(), { source: 'operator' }),
   /** The receptionist whose phone company account holds the number; it stays that one when the number moves. */
   account: z.string(),
@@ -54,6 +56,7 @@ export async function phoneNumbersOf(home: HomePath, can: (slug: string) => bool
     const problem = inside ? `${target} works for your team only, so it takes no calls.` : line.problem;
     found.push({
       number: line.number,
+      id: line.line_id,
       label: line.label,
       account,
       receptionist: target,

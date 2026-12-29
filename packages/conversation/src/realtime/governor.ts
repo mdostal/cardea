@@ -528,12 +528,15 @@ export function createRealtimeGovernor(
         const parsed = REALTIME_ARGUMENTS[name].safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const offered = new Set(cfg.allowedOptions?.(state()) ?? []);
-        if (!offered.has(parsed.data.optionId)) {
-          return result('not_offered', lines.invalidSelection === undefined ? {} : { line: lines.invalidSelection });
+        const asked = parsed.data.optionId;
+        const optionId = offered.has(asked) ? asked : cfg.resolveOption?.(asked, '');
+        if (optionId === undefined || !offered.has(optionId)) {
+          const line = (name === 'select' ? cfg.onInvalidSelect?.() : undefined) ?? lines.invalidSelection;
+          return result('not_offered', line === undefined ? {} : { line });
         }
         const handler = name === 'select' ? cfg.onSelect : cfg.onBookingReschedule;
         if (name === 'booking_reschedule' && !handler) return result('not_allowed');
-        const passed = gated({ type: name, optionId: parsed.data.optionId });
+        const passed = gated({ type: name, optionId });
         if (passed === null) return result('not_allowed');
         if (passed.type !== name) return turnedDown();
         if (!handler) return decided(passed);

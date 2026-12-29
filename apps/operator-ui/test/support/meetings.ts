@@ -165,7 +165,7 @@ export interface FakeFollowUp {
 export interface FakeYours {
   calendars: { id: string; name: string | null; shown: boolean; busy: boolean }[];
   /** On a shown calendar in the next week; `planned` is the id in `meetings` once somebody was sent. */
-  coming: { id: string; inMinutes: number; title: string; calendar: string; planned?: string }[];
+  coming: { id: string; inMinutes: number; title: string; calendar: string; planned?: string; zoom?: true }[];
   problem: CalendarsProblem | null;
   unread: number;
 }
@@ -505,13 +505,14 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           if (one.title !== '') untrusted[`meetings[${i}].title`] = outside(one.title);
           untrusted[`meetings[${i}].calendar`] = outside(one.calendar);
         });
-        const list = rows.map(({ id, inMinutes, planned }) => {
+        const list = rows.map(({ id, inMinutes, planned, zoom }) => {
           const known = server.meetings.find((one) => one.id === planned);
           return {
             id,
             starts_at: minutes(inMinutes),
             ends_at: minutes(inMinutes + 30),
-            platform: 'google_meet',
+            platform: zoom ? 'zoom' : 'google_meet',
+            blocked: zoom ? 'The assistant cannot go into Zoom yet.' : null,
             planned: known === undefined ? null : { id: known.id, state: known.state },
           };
         });

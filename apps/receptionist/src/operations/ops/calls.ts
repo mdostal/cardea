@@ -14,7 +14,7 @@ import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { itemFields, itemOf } from './calls-items.js';
 import { slugField } from './fields.js';
-import { callerText, limitField, listedText, recordIdField, summaryText } from './records.js';
+import { callerText, limitField, listedText, numberText, recordIdField, summaryText } from './records.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -29,7 +29,7 @@ const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ended'), why: z.string() }),
 ]);
 
-const callFields = {
+export const callFields = {
   id: z.string(),
   started_at: z.string(),
   ended_at: z.string(),
@@ -62,9 +62,30 @@ const callFields = {
    * lists a call Cardea never saw). Null for every other call.
    */
   missed: z.enum(MISSED_KINDS).nullable(),
+  /** True when a phone caller hid their number (PANT-3747); null off the phone or for an older call. */
+  number_withheld: z.boolean().nullable(),
+  /** The line that was dialled, as `numbers.list` names it by `id`; null off the phone or for an older call. */
+  line_id: z.string().nullable(),
 };
 
-function base(call: StoredCall) {
+/** What needs `read_sensitive` of a call in a list: who it was, from which number, and what about. */
+export const callerFields = {
+  caller_name: callerText(),
+  listed_as: listedText(),
+  caller_number: numberText(),
+  about: summaryText().nullable(),
+};
+
+export function callerView(call: StoredCall, sensitive: boolean) {
+  return {
+    caller_name: sensitive ? (call.callerName ?? null) : null,
+    listed_as: sensitive ? (call.listedName ?? null) : null,
+    caller_number: sensitive ? (call.callerNumber ?? null) : null,
+    about: sensitive ? aboutOf(call) : null,
+  };
+}
+
+export function callView(call: StoredCall) {
   return {
     id: call.id,
     started_at: call.startedAt,
@@ -82,6 +103,8 @@ function base(call: StoredCall) {
     vouched_by: vouchedByOf(call),
     number_check: call.numberCheck ?? null,
     missed: call.missed ?? null,
+    number_withheld: call.numberWithheld ?? null,
+    line_id: call.lineId ?? null,
   };
 }
 
@@ -91,10 +114,8 @@ const listOutput = z.strictObject({
   calls: z.array(
     z.strictObject({
       ...callFields,
-      /** Who it was and what about, both null without `read_sensitive` (PANT-3425). */
-      caller_name: callerText(),
-      listed_as: listedText(),
-      about: summaryText().nullable(),
+      /** Who it was and what about, null without `read_sensitive` (PANT-3425). */
+      ...callerFields,
     }),
   ),
 });
@@ -123,16 +144,16 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
+  // Five hundred rows with who called and what about are more than the usual cap.
+  outputByteCap: 1024 * 1024,
   async handler(ctx, { slug, limit, include_first_phone }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const sensitive = maySeeSensitive(ctx);
     return {
       ...(include_first_phone ? { first_phone_id: await records.firstPhoneId() } : {}),
       calls: (await records.listCalls({ limit })).map((call) => ({
-        ...base(call),
-        caller_name: sensitive ? (call.callerName ?? null) : null,
-        listed_as: sensitive ? (call.listedName ?? null) : null,
-        about: sensitive ? aboutOf(call) : null,
+        ...callView(call),
+        ...callerView(call, sensitive),
       })),
     };
   },
@@ -158,6 +179,8 @@ const showOutput = z.strictObject({
     caller_name: callerText(),
     /** The name the calling number is listed under at the phone company (PANT-3641): never proof of who called. */
     listed_as: listedText(),
+    /** The number that called (PANT-3747, D157), as the phone company sent it. */
+    caller_number: numberText(),
     summary: summaryText().nullable(),
     transcript: z
       .array(
@@ -235,7 +258,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
     }));
     return {
       call: {
-        ...base(call),
+        ...callView(call),
         rules_hash: call.rulesHash,
         counters: call.counters,
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
@@ -246,6 +269,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         sensitive_withheld: !sensitive,
         caller_name: sensitive ? (call.callerName ?? null) : null,
         listed_as: sensitive ? (call.listedName ?? null) : null,
+        caller_number: sensitive ? (call.callerNumber ?? null) : null,
         summary: sensitive ? call.summary : null,
         transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
         ...(shown && ctx.receptionists === undefined && call.meetingId

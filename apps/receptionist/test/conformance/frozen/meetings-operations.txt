@@ -6339,6 +6339,12 @@
                   "unknown"
                 ]
               },
+              "blocked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "planned": {
                 "anyOf": [
                   {
@@ -6395,6 +6401,7 @@
               "starts_at",
               "ends_at",
               "platform",
+              "blocked",
               "planned",
               "title",
               "organiser",

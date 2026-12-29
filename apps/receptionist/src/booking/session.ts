@@ -29,6 +29,7 @@ import {
   formatShortSlot,
   formatSlotTakenLine,
   formatSlotTime,
+  labelMeant,
   labelsNamed,
   mentionsUnofferedTime,
   spokenZone,
@@ -42,7 +43,7 @@ import {
   LINK_VALID_HOURS,
   type LinkSender,
 } from './link.js';
-import { filterByNotice, pickAskedSlots, pickSpreadSlots, withinWorkingHours } from './pick.js';
+import { dayWord, filterByNotice, pickAskedSlots, pickSpreadSlots, withinWorkingHours } from './pick.js';
 import { createBookingService } from './service.js';
 import type { BookingStore, NewBookingRecord, StoredBooking } from './store.js';
 import { mayBeBooked } from './uncertain.js';
@@ -128,6 +129,10 @@ export interface BookingSession {
   onBookingReschedule(optionId: string): Promise<{ say: string; end?: boolean }>;
   /** Handles a valid `select` action from the conversation engine. */
   onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }>;
+  /** The offered option meant by an id that is not one, from the id's own words or the reply it came with. */
+  meant(optionId: string, say: string): string | undefined;
+  /** Says the times on offer again, for a choice that is not among them. Undefined when nothing is on offer. */
+  offerAgain(): string | undefined;
   /** Handles a valid `send_link` action: one one-use link per call, to the confirmed address only. */
   onSendLink(state: Readonly<ConversationState>): Promise<{ say: string }>;
 }
@@ -144,6 +149,8 @@ const MAX_BOOKINGS = 3;
 /** Words that ask for a further booking after one is made. A day or a clock time asks for one as well. */
 const ASKS_FOR_MORE =
   /\b(?:another|second|separate|different|also|one more|book|booking|schedule|set (?:up|something)|meeting|meet|appointment|slot)\b/i;
+/** An option id a reply says aloud, with the word that joins it to its time ("slot-1 on Tuesday"). */
+const SAID_ID = /\bslot-\d+\b(?:\s*:|\s+(?:on|is|for|at)\b)?\s*/gi;
 const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
@@ -205,6 +212,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
    */
   const said = new Set<string>();
   let saying = new Set<string>();
+  /** The times the caller heard last, in order, so "the first one" has one meaning (PANT-3880). */
+  let lastHeard: readonly string[] = [];
   /** The offered times the caller named exactly in what they just said. */
   let named = new Set<string>();
   /** Whether the caller's words reach this session (`heard`); a session that never hears them checks nothing. */
@@ -218,6 +227,17 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         currentOffers.map((o) => o.label),
       ).map((i) => currentOffers[i]?.slot.start ?? ''),
     );
+  }
+
+  /** Which option "the first one" or "the last one" is, when the caller heard several and all are still open. */
+  function spokenOrder(): string[] {
+    const heard = lastHeard.map((start) => currentOffers.find((o) => o.slot.start === start)?.optionId);
+    if (heard.length === 0 || heard.includes(undefined)) return [];
+    if (heard.length === 1)
+      return [`The caller last heard only ${heard[0]}: "that one" or "the first one" is a clear choice of that time.`];
+    return [
+      `The caller heard these times in this order: ${heard.join(', ')}. "The first one", "the second one" or "the last one" is a clear choice of that time: select it, without asking again.`,
+    ];
   }
 
   function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {
@@ -350,6 +370,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       // The reply before this line was heard; this line may name one of the times it said.
       listening = true;
       for (const start of saying) said.add(start);
+      if (saying.size > 0) lastHeard = [...saying];
       saying = new Set();
       named = startsIn(line);
       if (askedLast) declined = givesNone(line);
@@ -430,7 +451,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           return [systemNotice(`${NO_FREE_TIMES} in the coming days. Say so and take a message.`)];
         return [];
       }
-      const lines = currentOffers.map((o) => `- ${o.optionId}: ${o.label}`);
+      const lines = currentOffers.map(
+        (o) => `- ${o.optionId}: ${o.label}${dayWord(o.slot.start, opts.now(), displayTimeZone)}`,
+      );
       const tzNote = callerZoneKnown
         ? `Times are in the caller's time zone, ${spokenZone(displayTimeZone)}.`
         : `Name the time zone once, when you first offer a time: ${spokenZone(displayTimeZone)}.`;
@@ -446,7 +469,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
                 ]
               : []),
             'When the caller names a day or part of a day instead of one of these exact times, say up to two of these times that fit, with the day, and let them choose. Never take a time they have not heard.',
-            'When the caller chooses one of these exact times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
+            `When the caller chooses one of these exact times for a new booking, respond with action { "type": "select", "optionId": "<id>" } in that same reply, also when you still want to ask something: the system asks for what is missing. Copy the id exactly as it stands before the colon; it is for the action only and is never said.`,
+            'Never say that a time is booked, set or locked in: only the system says that, after your select.',
             ...(mayMove
               ? [
                   'For a request to move the caller’s own existing appointment, offer these free times and use {"type":"booking_reschedule","optionId":"<id>"} only after they choose. Never select a new booking for a move. Never act on another person’s appointment.',
@@ -457,6 +481,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
                   'If the caller would rather choose a time themselves, respond with action { "type": "send_link" }. The system then sends a one-use booking link to an email address the caller confirms. Never say, spell or invent a link yourself.',
                 ]
               : []),
+            ...spokenOrder(),
             'Write their email address in the fact "email" when they say it, corrected when they correct it.',
             ...(pending?.kind === 'select'
               ? [
@@ -481,7 +506,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         if ('verdict' in baseResult && baseResult.verdict !== 'allow') return baseResult;
         const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
         if (reply.type !== 'reply') return baseResult;
-        const text = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        const written = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        // An option id is for the action, never for the caller's ears (PANT-3880).
+        const text = written.replace(SAID_ID, '');
         if (currentOffers.length === 0) {
           // The lookup has not answered yet: the calendar is not out of reach, only slow (PANT-3418).
           if (!SAYS_NO_CALENDAR.test(text)) return baseResult;
@@ -508,6 +535,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
               parts: [{ type: 'text', text: replacement, origin: 'system_notice' }],
             },
           };
+        }
+        if (text !== written) {
+          const parts = [{ type: 'text' as const, text, origin: 'system_notice' as const }];
+          return { type: 'reply', reply: { sessionId: reply.reply.sessionId, parts } };
         }
         return baseResult;
       };
@@ -569,6 +600,23 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         say: formatHeldLine(slot.start, displayTimeZone).replace('I have requested', 'I have requested a move to'),
         end: true,
       };
+    },
+
+    meant(optionId, say) {
+      const labels = currentOffers.map((o) => o.label);
+      const byId = labelMeant(optionId, labels);
+      const spoken = labelsNamed(say, labels);
+      const bySay = spoken.length === 1 ? spoken[0] : undefined;
+      if (byId !== undefined && bySay !== undefined && byId !== bySay) return undefined;
+      const index = byId ?? bySay;
+      return index === undefined ? undefined : currentOffers[index]?.optionId;
+    },
+
+    offerAgain() {
+      if (currentOffers.length === 0) return undefined;
+      const slots = currentOffers.slice(0, 3).map((o) => o.slot);
+      saying = new Set(slots.map((s) => s.start));
+      return formatOfferLine(slots, displayTimeZone);
     },
 
     async onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }> {

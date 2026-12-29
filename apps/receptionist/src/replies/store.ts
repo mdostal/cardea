@@ -16,7 +16,7 @@ export const HELD_REPLY_STATES = ['held', 'sent', 'dropped'] as const;
 export type HeldReplyState = (typeof HELD_REPLY_STATES)[number];
 
 /**
- * Where a held reply's approval in Human Review stands (PANT-3807, migration 0077):
+ * Where a held reply's approval in Human Review stands (PANT-3807, migration 0078):
  * `unavailable` the service could not be reached or is not set up, `refused` it refused the request,
  * `asked` waiting for the owner, `denied`/`expired`/`cancelled` as the owner or service left it, `stale` a new
  * message came in before it was filed, `thread_changed` one came in after, `used` the approval was taken and the

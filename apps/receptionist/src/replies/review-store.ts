@@ -1,4 +1,4 @@
-// What a held reply's approval in Human Review needs kept (PANT-3807, migration 0077): the request it was
+// What a held reply's approval in Human Review needs kept (PANT-3807, migration 0078): the request it was
 // filed as, the text and conversation it was filed for, and what came of it; and per conversation, the last
 // message heard, so an approval stops counting once someone writes again.
 import { createHash } from 'node:crypto';

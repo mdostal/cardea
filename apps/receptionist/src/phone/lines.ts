@@ -5,6 +5,8 @@
 // restarts and is not imported again from the account's settings.
 import { allowedAssistants } from '../assistants/model.js';
 import { assistantsIn, withRegistry } from '../assistants/store.js';
+import type { PhoneEnds } from '../contracts/caller-number.js';
+import type { ConversationHost } from '../contracts/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { OperationError } from '../operations/registry.js';
 import { createRouteBindings } from '../public/binding.js';
@@ -18,6 +20,8 @@ export const LINE_LABEL_MAX = 60;
 
 export interface PhoneEntry {
   number: string;
+  /** The line's own id (PANT-3747): random, and the same when the number moves or is taken again. */
+  line_id: string;
   /** The receptionist whose phone company account holds the number. */
   account: Slug;
   /** Who answers it; null once it was let go. */
@@ -62,6 +66,24 @@ export function byRoute(home: HomePath, route: string): Promise<PhoneEntry | und
 /** One number, also when it was let go. */
 export function byNumber(home: HomePath, number: string): Promise<PhoneEntry | undefined> {
   return withRegistry(home, (store) => store.get<PhoneEntry>(`${SELECT} where l.number = ?`, [number]));
+}
+
+/** The host with the dialled line's id beside each call's numbers, looked up without keeping the caller waiting. */
+export function withLineId<H extends ConversationHost>(home: HomePath, host: H): H {
+  return {
+    ...host,
+    begin: (init: Parameters<H['begin']>[0]) =>
+      host.begin(init.ends === undefined ? init : { ...init, ends: { ...init.ends, line: lineIdOf(home, init.ends) } }),
+  };
+}
+
+/** The id of the line a call dialled; undefined when it is not one of ours. Never rejects. */
+export async function lineIdOf(home: HomePath, ends: Pick<PhoneEnds, 'to'>): Promise<string | undefined> {
+  if (ends.to === undefined) return undefined;
+  return byNumber(home, ends.to).then(
+    (line) => line?.line_id,
+    () => undefined,
+  );
 }
 
 export interface NewLine {

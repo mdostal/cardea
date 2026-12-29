@@ -4,9 +4,14 @@ import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
+import type { Scope } from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { connectBot } from '../../../src/adapters/channel/meet-browser/client.js';
-import { checkBot } from '../../../src/adapters/channel/meet-browser/descriptor.js';
+import {
+  checkBot,
+  type MeetBrowserChannel,
+  meetBrowserDescriptor,
+} from '../../../src/adapters/channel/meet-browser/descriptor.js';
 import { createMeetBrowserJoiner } from '../../../src/adapters/channel/meet-browser/joiner.js';
 import {
   MEET_BROWSER_ID,
@@ -109,6 +114,22 @@ describe('where the meeting bot may be (J3.93)', () => {
       for (const [asked] of fetched.mock.calls) expect(String(asked).startsWith(`${botUrl}/`)).toBe(true);
       fetched.mockClear();
     }
+  });
+
+  it('goes into Zoom and Teams only while the bot runs, into Google Meet without it (PANT-3879)', async () => {
+    const reach = async (botUrl: string) => {
+      const scope = { id: SLUG, secrets: { get: () => undefined } } as unknown as Scope;
+      const made = (await meetBrowserDescriptor().create(scope, { loopback_url: botUrl })) as MeetBrowserChannel;
+      const said = await Promise.all(
+        (['google_meet', 'zoom', 'teams', 'webex'] as const).map((p) => made.reaches?.(p)),
+      );
+      await made.dispose();
+      return said;
+    };
+    const served = await fakeMeetBot().listen();
+    expect(await reach(served.url)).toEqual([true, true, true, false]);
+    await served.close();
+    expect(await reach(served.url)).toEqual([true, false, false, false]);
   });
 
   it('works over the real wire, with a name of any script in plain headers', async () => {

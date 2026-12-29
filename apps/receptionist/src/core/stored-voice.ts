@@ -33,7 +33,7 @@ import type { TriedAssistant } from '../contracts/channel.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { forwardTargetsFrom } from '../phone/forward-targets.js';
-import { byRoute, importLines, lines, markBound, recordCall } from '../phone/lines.js';
+import { byRoute, importLines, lines, markBound, recordCall, withLineId } from '../phone/lines.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
@@ -271,7 +271,11 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
         const current = await pending;
         await recordCall(home, line.route);
         labels = new Map((await current.screening()).forwardTargets.map(({ id, label }) => [id, label]));
-        return { salt: current.salt, host: current.host, targets: forwardTargetsFrom(() => current.screening()) };
+        return {
+          salt: current.salt,
+          host: withLineId(home, current.host),
+          targets: forwardTargetsFrom(() => current.screening()),
+        };
       },
       line: channel.line,
       bridge: channel.bridge,

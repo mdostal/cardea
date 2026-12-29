@@ -49,8 +49,9 @@ export function RenameReceptionist({ one, onDone }: { one: Receptionist; onDone(
       className="rename"
       onSubmit={submit}
       onKeyDown={(event) => {
-        // Escape leaves the form, not the menu around it.
+        // Escape leaves the form, not the chooser around it.
         if (event.key !== 'Escape') return;
+        event.preventDefault();
         event.stopPropagation();
         onDone(false);
       }}

@@ -1,7 +1,14 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
-import { operatorNameField, type ShownName } from '../../assistants/names.js';
-import { readAssistantsIfAny, readShownNames, writeOperatorName } from '../../assistants/store.js';
+import { ROLE_AUDIENCES } from '../../assistants/model.js';
+import { operatorNameField } from '../../assistants/names.js';
+import {
+  type ReceptionistCard,
+  readAssistantsIfAny,
+  readReceptionistCards,
+  readShownNames,
+  writeOperatorName,
+} from '../../assistants/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -175,6 +182,16 @@ const listOutput = z.strictObject({
       /** True when the operator gave the name; false for the usual one. */
       named: z.boolean(),
       state: receptionistStateField,
+      /** The role template it works as (`roles.templates`), worked out when none is stored; null for the setup helper. */
+      job: z.string().nullable(),
+      /** `outside` talks with guests; `inside` works for the team only. Null when it could not be read. */
+      audience: z.enum(ROLE_AUDIENCES).nullable(),
+      /** Who answers by default (PANT-3747); `picture` when its face has a still picture to draw. */
+      assistant: z
+        .strictObject({ id: z.string(), name: untrusted(z.string(), { source: 'operator' }), picture: z.boolean() })
+        .nullable(),
+      /** The phone lines it answers now, as `numbers.list` names them by `id`. */
+      line_ids: z.array(z.string()),
     }),
   ),
 });
@@ -183,7 +200,7 @@ const listOutput = z.strictObject({
 export const receptionistListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'receptionist.list',
   description:
-    'List the receptionists of the instance with their slug, brand, the name the operator calls each by, and state.',
+    'List the receptionists of the instance with their slug, brand, the name the operator calls each by, state, job, audience, who answers and whether they have a still picture, and the ids of their phone lines.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -191,15 +208,26 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   mutates: false,
   async handler(ctx) {
     const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
-    // Names that cannot be read leave each on its short name rather than taking the list away.
-    const names = await readShownNames(
+    // What cannot be read leaves each on its short name rather than taking the list away.
+    const cards = await readReceptionistCards(
       ctx.home,
       rows.map((row) => row.slug),
-    ).catch(() => new Map<string, ShownName>());
+    ).catch(() => new Map<string, ReceptionistCard>());
     return {
       receptionists: rows.map(({ slug, brand, state }) => {
-        const { name, named } = names.get(slug) ?? { name: slug, named: false };
-        return { slug, brand, name, named, state };
+        const card = cards.get(slug);
+        const assistant = card?.assistant ?? null;
+        return {
+          slug,
+          brand,
+          name: card?.name ?? slug,
+          named: card?.named ?? false,
+          state,
+          job: card?.job ?? null,
+          audience: card?.audience ?? null,
+          assistant: assistant && { id: assistant.slug, name: assistant.name, picture: assistant.picture },
+          line_ids: card?.lines ?? [],
+        };
       }),
     };
   },

@@ -25,7 +25,7 @@
 // it. The table is this adapter instance's, so the cap is per receptionist. A call the carrier stops
 // reporting on is released by the sweep when its deadline passes.
 import type { Clock, ContactRef } from '@cardea/conversation';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { callerNumberOf, type PhoneEnds } from '../../../contracts/caller-number.js';
 import {
   type ConversationHost,
   deriveContactId,
@@ -161,8 +161,7 @@ export function phoneContact(input: {
   signatureValid: boolean;
   callSid: string;
 }): ContactRef {
-  const parsed = input.from === undefined ? undefined : parsePhoneNumberFromString(input.from.trim());
-  const e164 = parsed?.isPossible() ? (parsed.number as string) : undefined;
+  const e164 = callerNumberOf(input.from) ?? undefined;
   const passed =
     input.numberCheck === undefined ? input.stirVerstat === VERIFIED_ATTESTATION : input.numberCheck === 'verified';
   const attested = input.signatureValid === true && e164 !== undefined && passed;
@@ -215,9 +214,9 @@ export interface PhoneCallDeps {
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   /**
    * A new call was answered busy and never reached a conversation (PANT-3654): it is stored as a missed call and
-   * the operator is told. Ids only, never the number. Never awaited by the answer; absent, nothing is kept.
+   * the operator is told. The number goes with it only to be stored (PANT-3747). Never awaited by the answer; absent, nothing is kept.
    */
-  missed?(call: { callId: string; contactId: string }): Promise<void>;
+  missed?(call: { callId: string; contactId: string; ends?: PhoneEnds }): Promise<void>;
   /**
    * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
    * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
@@ -266,6 +265,8 @@ interface Call {
   readonly numberCheck: NumberCheck;
   /** The name the number is listed under, set only when the number's name lookup is on (PANT-3641). */
   readonly listedName?: string;
+  /** Both numbers of the call, for the operator's record only (PANT-3747). */
+  readonly ends: PhoneEnds;
   phase: Phase;
   /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
   deadline?: number;
@@ -367,7 +368,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
   };
 
-  const admit = (callSid: string, contact: ContactRef, numberCheck: NumberCheck, listedName?: string): Call => {
+  const admit = (
+    callSid: string,
+    contact: ContactRef,
+    numberCheck: NumberCheck,
+    ends: PhoneEnds,
+    listedName?: string,
+  ): Call => {
     let resolveDone: () => void = () => {};
     const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
@@ -376,6 +383,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       callSid,
       contact,
       numberCheck,
+      ends,
       ...(listedName === undefined ? {} : { listedName }),
       phase: 'answered',
       deadline: clock.now() + STEP_WINDOW_MS,
@@ -518,8 +526,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   // --- voice -----------------------------------------------------------------
 
   /** A new call answered busy: refused, and kept as a missed call (PANT-3654). */
-  const busyMissed = (callId: string, contactId: string): PublicResponse => {
-    void deps.missed?.({ callId, contactId }).catch((error) => warn(error, 'a busy call was not kept as missed'));
+  const busyMissed = (callId: string, contactId: string, ends: PhoneEnds): PublicResponse => {
+    void deps.missed?.({ callId, contactId, ends }).catch((error) => warn(error, 'a busy call was not kept as missed'));
     return xml(busyAndHangup());
   };
 
@@ -557,6 +565,11 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       signatureValid: true,
       callSid,
     });
+    const to = callerNumberOf(formValue(auth.params, 'To'));
+    const ends: PhoneEnds = {
+      from: callerNumberOf(formValue(auth.params, 'From')),
+      ...(to === null ? {} : { to }),
+    };
     // The id may be another contact's; the assurance stays what this call's own carrier says.
     const contactId = (await deps.resolveContact?.(caller.contactId)) ?? caller.contactId;
     const contact: ContactRef = Object.freeze({ contactId, assurance: caller.assurance });
@@ -579,15 +592,15 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       announcement = await deps.recordingAnnouncement?.();
     } catch (error) {
       warn(error, 'a call was refused: the recording choice could not be read');
-      return busyMissed(callSid, contactId);
+      return busyMissed(callSid, contactId, ends);
     }
     const body = await relayTwiml(auth.base, req.routeId, 'screen', contact, announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
-      return busyMissed(callSid, contactId);
+      return busyMissed(callSid, contactId, ends);
     }
-    const call = admit(callSid, contact, numberCheck, listedName);
+    const call = admit(callSid, contact, numberCheck, ends, listedName);
     call.replay = { suffix: PHONE_ROUTES.voice, body };
     return xml(body);
   };
@@ -650,6 +663,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         contact: call.contact,
         mode,
         numberCheck: call.numberCheck,
+        ends: call.ends,
         ...(call.listedName === undefined ? {} : { listedName: call.listedName }),
       });
     } catch (error) {
