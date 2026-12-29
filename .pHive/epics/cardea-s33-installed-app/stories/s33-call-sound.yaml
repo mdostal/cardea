@@ -1,0 +1,138 @@
+id: s33-call-sound
+epic: cardea-s33-installed-app
+title: "A Plivo call is recorded with both sides apart and plays on its page"
+status: pending
+ticket: PANT-3736
+complexity: high
+methodology: tdd
+depends_on: ["s33-put-through-page"]
+description: |
+  The Plivo path keeps transcripts only, because only Twilio's carrier records. Every sound of a Plivo call passes
+  through Cardea's media stream, so Cardea writes it itself: one stereo file per call (caller left, Cardea right) under
+  the receptionist's recordings directory, behind the existing CallRecorder contract, played by the existing player.
+  Recording stays asked in the wizard and announced (D51); the adapter's guard that turns announced calls away is
+  replaced by speaking the announcement. Design section 3.4, proposed D153.
+acceptance_criteria:
+- "Given recording.audio_default on and a Plivo call, then the caller hears the announcement before the greeting and the call goes on; it is not counted as missed."
+- "Given the same on Sinch, which has no recorder, then the call is still turned away as before."
+- "Given a call with both sides speaking and a barge-in, then the file has the caller on the left and Cardea on the right, in step within 100 ms over 20 minutes on a fake clock, with only the played part of the cut-off reply."
+- "Given the call's page, when Play is pressed, then the file plays through the existing route with ranges, and a timed line jumps to its place."
+- "Given a caller put through, then the recording stops there and the page says so."
+- "Given the line dropping or Cardea stopping mid-call, then the file is closed or recovered as a short file and the call says recording cut short."
+- "Given recording.audio_default off, then no file is written and no announcement made."
+- "Given the retention days passed or the call erased, then the file is gone; given a data export, then the file is in it as data-handling already does."
+- "Given a token without read_sensitive, then the recording route refuses."
+- "Given Cardea's replies sent faster than real time, then Cardea's track is laid by wall clock from send time at 8 bytes per ms, confirmed by the checkpoint and cut at clearAudio; the caller's track is placed by payload timestamps (grill G1)."
+- "Given a Plivo receptionist on Gemini Live or LiveKit, which take the socket raw, then no file is written, the call keeps its transcript and the page says why; only the carrier-speech path records (G2)."
+- "Given one install with a Twilio and a Plivo receptionist, then recorder, playback and erase are chosen by each call's channelId at all three sites (G3)."
+- "Given a greeting spoken by the carrier's <Speak> and one spoken by Cardea, then the announcement is heard before each; busy-missed.test.ts:54 is rewritten to the new behaviour (G4)."
+- "Given the caller speaking before the first handled turn, then their first words are in the file: recording starts when the announcement ends, not at turns===1 (G5)."
+- "Given the caller asking to stop recording, then the file closes at once; given a failed put-through that returns to message-only, then the second stream continues the same file after a marked gap; the Plivo wording is recorded by Cardea on this computer (G6)."
+- "Given step one, then Plivo's documentation and one fake call settle whether a recording started over the API keeps the two sides on two channels, and what it costs; the answer is written in the story before any code (design 11.1)."
+- "Given Plivo keeps the sides apart, then Plivo records from the end of the announcement, stops on the caller's stop request, and the file is fetched after the call into the recordings directory; the carrier copy is deleted or kept by the D130 setting (PANT-3736)."
+- "Given Plivo keeps only a mixed file, then Cardea's stream recorder records the carrier-speech path, unless the operator answered Q7 otherwise (design 11.1)."
+- "Given the settings page, then it says what callers hear first and what the phone company charges as the carrier states it, or links to its price page (PANT-3736)."
+- "Given the real line, then one live call checks announcement, both sides apart, a caller's stop, playback and deletion, written in docs/live-checks.yaml (PANT-3736)."
+test_plan:
+- "Unit: the stereo writer, .part rename, recovery on start."
+- "Unit: two-leg timing with the played mark and a fake clock, barge-in, gaps."
+- "Unit: decideRecording gives audio for channel.phone-plivo with a recorder; Sinch unchanged."
+- "Adapter: the fake Plivo stream with recording on is answered and announced (the guard at adapter.ts:627 replaced)."
+- "Playback route over a local file with Range headers."
+- "Erase and retention on a local file."
+- "Built in three commits: timing, recorder choice per call, announcement and guard (G13)."
+- "scripts/verify"
+context:
+  key_files:
+  - path: apps/receptionist/src/recording/host.ts
+    purpose: "Lines 66-80 CallRecorder; lines 104-117 decideRecording"
+  - path: apps/receptionist/src/recording/paths.ts
+    purpose: "Line 31: AUDIO_CAPABLE_CHANNELS"
+  - path: apps/receptionist/src/recording/playback.ts
+    purpose: "Streams from recorder fetch"
+  - path: apps/receptionist/src/http/recording-playback.ts
+    purpose: "Line 21: the route"
+  - path: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+    purpose: "Line 352 stream; lines 419-560 dial; line 627 the guard"
+  - path: apps/receptionist/src/adapters/channel/phone-plivo/media.ts
+    purpose: "Lines 123, 282-294: playAudio, playedStream, inbound frames"
+  - path: apps/receptionist/src/room-sound/pcm.ts
+    purpose: "mulaw, resample, writeWav"
+  - path: apps/receptionist/src/data-handling/recordings.ts
+    purpose: "Lines 2-10: local recordings path"
+files_to_modify:
+- file: apps/receptionist/src/recording/paths.ts
+  change: "channel.phone-plivo is audio-capable when a stream recorder is wired"
+- file: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+  change: "Speak the announcement instead of turning the call away; feed both legs to the recorder; stop at the dial"
+- file: apps/receptionist/src/adapters/channel/phone-plivo/media.ts
+  change: "Tap inbound frames and played outbound frames"
+- file: apps/receptionist/src/room-sound/pcm.ts
+  change: "Stereo writer"
+- file: docs/recording.md
+  change: "What is stored and where (D153)"
+- file: docs/phone.md
+  change: "Line 86: the Plivo path records"
+- file: apps/receptionist/src/adapters/phone/stored.ts
+  change: "Choose recorder and runtimeAudioRecording per call channel and runtime, not per receptionist (G2, G3)"
+- file: apps/receptionist/src/core/main.ts
+  change: "Wire playback by call channelId (G3)"
+- file: apps/receptionist/src/core/data-handling.ts
+  change: "Erasers by channel include the local file (G3)"
+- file: apps/receptionist/src/recording/host.ts
+  change: "Start audio when the announcement ends, not at turns===1 (G5)"
+- file: apps/receptionist/test/adapters/phone/busy-missed.test.ts
+  change: "Line 54 rewritten: an announced Plivo call goes on (G4)"
+files_to_create:
+- "apps/receptionist/src/recording/stream-recorder.ts"
+cross_cutting:
+- concern: documentation
+  action: "docs/recording.md and docs/phone.md change in the same pull request."
+- concern: generic-core
+  action: "Test audio is generated tones and invented speech; no real call."
+- concern: trust-boundary
+  action: "The file is on the operator listener only, behind read_sensitive; never sent out."
+- concern: operation-parity
+  action: "No new operation; playback is the existing route."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the proof call of s33-proof."
+risks:
+- severity: high
+  description: "The two tracks drift."
+  mitigation: "Write Cardea's side by the played mark and fill silence; 20-minute fake-clock test."
+- severity: medium
+  description: "Every Plivo call becomes missed if the guard is not changed."
+  mitigation: "The adapter test with recording on is in the behaviour spec before any wiring."
+- severity: medium
+  description: "Disk use."
+  mitigation: "Retention days, a space note, nothing written when recording is off."
+references:
+- path: .pHive/epics/cardea-s33-installed-app/docs/design-discussion.md
+  relevant_excerpt: "Section 3.4; section 10 answers the grill."
+- path: .pHive/epics/cardea-s25-library/epic.yaml
+  relevant_excerpt: "D130 (proposed): carrier audio as local files; this story uses the same place"
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the headless browser walk for anything on a page (--workers=2, --disable-gpu, muted)"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]

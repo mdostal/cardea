@@ -1,0 +1,66 @@
+name: cardea-s33-installed-app
+title: "An installed app that tells you what happened, puts callers through and plays the call"
+status: in_progress   # s33-start-meeting done (PANT-3740); the rest waits for the operator's read of this plan
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s29-screeners-live
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D26
+- D27
+- D38
+- D41
+- D42
+- D51
+- D110
+- D133
+- D135
+- D141
+- D151
+proposed_decisions:
+- "D152: where callers are put through to is approval-required; the operator's D141 number is offered with no new call; no recording after a put-through"
+- "D153: Cardea may keep the sound of a call it carries as a file on the operator's computer, announced, kept for the retention days, never sent out"
+- "D154: the installed app is a launcher around the operator's own browser; no embedded browser, no visible address"
+- "D155: test talks are not calls: hidden from lists by default and never alert"
+- "D156: every finished real call makes one alert; when no alert can reach anyone, every screen says so"
+done_when: "A real call on the line alerts the operator's phone, the caller is put through to a number set on the page, the call's sound plays back on its page, test talks stay out of the lists and the alerts, and an icon opens Cardea in its own window."
+stories:
+- id: s33-start-meeting
+  title: "Start a meeting on this computer with no calendar, and get its notes"
+  complexity: medium
+  depends_on: []
+  status: done
+- id: s33-real-calls-only
+  ticket: PANT-3739
+  title: "The page shows real calls and messages; test talks stay behind a switch and never alert"
+  complexity: medium
+  depends_on: []
+- id: s33-tell-me
+  ticket: PANT-3737
+  title: "Cardea tells the operator a call happened, or says on every screen why it cannot"
+  complexity: high
+  depends_on: ["s33-real-calls-only"]
+- id: s33-put-through-page
+  ticket: PANT-3738
+  title: "Choose on the page which calls are put through, to which number, when, and for how long"
+  complexity: high
+  depends_on: []
+- id: s33-call-sound
+  ticket: PANT-3736
+  title: "A Plivo call is recorded with both sides apart and plays on its page"
+  complexity: high
+  depends_on: ["s33-put-through-page"]
+- id: s33-desktop-app
+  ticket: PANT-3570
+  title: "An icon opens Cardea in its own window, with no address or port to see"
+  complexity: high
+  depends_on: []
+- id: s33-proof
+  ticket: PANT-3753
+  title: "One real call: the phone is alerted, the caller is put through, the call plays back"
+  complexity: low
+  depends_on: ["s33-real-calls-only", "s33-tell-me", "s33-put-through-page", "s33-call-sound"]
