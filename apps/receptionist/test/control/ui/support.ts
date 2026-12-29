@@ -11,6 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { expect } from 'vitest';
 import { cliServices } from '../../../src/cli/services.js';
 import { createApiPlugin } from '../../../src/control/api/plugin.js';
+import { registerGuards } from '../../../src/control/guards.js';
 import { createOperatorUi } from '../../../src/control/ui/mount.js';
 import { recordUiAudit } from '../../../src/core/main.js';
 import type { HomePath } from '../../../src/home/resolve.js';
@@ -100,7 +101,14 @@ export function uiServer(
       port: 0,
       logger: opts.log ?? captureLogger().log,
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
-      control: createApiPlugin(operations, { home, services: cliServices() }),
+      // The guards the composition root puts in front of every route, so a test sees what a browser would.
+      control: Object.assign(
+        async (app: FastifyInstance) => {
+          registerGuards(app, { bindHost: '127.0.0.1', env: opts.env ?? {}, failedAuthLimit: 100_000 });
+          await app.register(createApiPlugin(operations, { home, services: cliServices() }));
+        },
+        { [Symbol.for('skip-override')]: true },
+      ),
       ui: createOperatorUi({
         person: {
           ops: operations,
@@ -141,3 +149,10 @@ export async function signIn(server: FastifyInstance, home: HomePath): Promise<{
   const { token, id } = response.json() as { token: string; id: string };
   return { token, id };
 }
+
+/** What a real browser sends when Google sends the person back: a cross-site, top-level page load. */
+export const FROM_GOOGLE = {
+  'sec-fetch-site': 'cross-site',
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': 'document',
+};

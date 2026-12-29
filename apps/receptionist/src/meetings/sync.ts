@@ -17,14 +17,24 @@ import {
   CalendarListResultSchema,
   CalendarReadError,
   type CalendarReader,
+  type CalendarWindow,
 } from '../contracts/calendar.js';
+import type { OtherCalendarRead } from '../contracts/other-calendars.js';
 import { invitationAgenda } from './cover/agenda.js';
 import { parseInvite } from './invite/parse.js';
 import { expectedPeople } from './people.js';
-import { decide } from './policy.js';
+import { decide, limitOf, type PolicyDay, type PolicyInvitation } from './policy.js';
 import type { JoinRules } from './rules.js';
+import type { SentFor } from './sent-for.js';
 import type { PublishMeeting } from './state-events.js';
-import { MEETING_STORE_STATES, type MeetingStore, type MeetingStoreState, type StoredMeeting } from './store.js';
+import {
+  MEETING_STORE_STATES,
+  type MeetingDecision,
+  type MeetingOccurrence,
+  type MeetingStore,
+  type MeetingStoreState,
+  type StoredMeeting,
+} from './store.js';
 import type { CalendarSyncState, SyncFailure } from './sync-state.js';
 
 /** How far ahead the calendar is read. */
@@ -61,6 +71,18 @@ export type SyncOutcome =
   /** No calendar is chosen, or the reading was stopped. */
   | { ok: false; reason: 'no_calendar' | 'stopped' };
 
+/** What the sync follows beside the receptionist's own invitations: only the meetings that were sent for. */
+export interface SentMeetings {
+  /** Those that end after `from` and may still change. */
+  list(from: string): Promise<SentFor[]>;
+  /** Whether a meeting is sent for right now; it can be while a read is under way. */
+  has(meetingId: string): Promise<boolean>;
+  /** Reads one of the operator's calendars. A failure leaves its meetings as they are. */
+  read(calendar: string, window: CalendarWindow, signal: AbortSignal): Promise<OtherCalendarRead>;
+  /** Follows a single event to its new start; returns the meeting it is now. */
+  follow(sent: SentFor, originalStart: string): Promise<string>;
+}
+
 export interface CalendarSyncDeps {
   /** The receptionist's calendar; undefined when none is chosen. Throws when it cannot be started. */
   reader(): Promise<CalendarReader | undefined>;
@@ -81,6 +103,8 @@ export interface CalendarSyncDeps {
    * event when this receptionist booked it. A failure here is said and changes nothing that was stored.
    */
   added?(meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void>;
+  /** The meetings the operator sent an assistant to from their own calendars (PANT-3758). */
+  sent?: SentMeetings;
   /** Says what went wrong in `added`. */
   warn?(error: unknown, message: string): void;
 }
@@ -94,11 +118,61 @@ export interface CalendarSync {
   stop(): Promise<void>;
 }
 
-const keyOf = (uid: string, originalStart: string): string => `${uid}\n${new Date(originalStart).toISOString()}`;
+export const keyOf = (uid: string, originalStart: string): string => `${uid}\n${new Date(originalStart).toISOString()}`;
 
 /** The uid as it is stored. One that is too long is named by its digest, so two never become one. */
-const uidOf = ({ uid }: CalendarEvent): string =>
+export const uidOf = ({ uid }: Pick<CalendarEvent, 'uid'>): string =>
   uid.length <= UID_MAX ? uid : `sha256:${createHash('sha256').update(uid).digest('hex')}`;
+
+/** One event as the store takes it, with what the join policy asks about it. Text of it is stored, never read. */
+export function occurrenceOf(
+  event: CalendarEvent,
+  rules: JoinRules,
+): { occurrence: MeetingOccurrence; invitation: PolicyInvitation } {
+  const { platform, link, dialIn, reason } = parseInvite(
+    {
+      ...(event.conference ? { conference: event.conference } : {}),
+      location: event.text.location,
+      description: event.text.description,
+    },
+    { allowedCountries: rules.countries },
+  );
+  const target = { ...(link === undefined ? {} : { link }), ...(dialIn === undefined ? {} : { dialIn }) };
+  const address = event.organiser?.address;
+  const organiser = address !== undefined && address.length <= ADDRESS_MAX ? { organiser: address } : {};
+  const title = event.text.summary.slice(0, TITLE_MAX);
+  const agenda = invitationAgenda(event.text.description);
+  return {
+    occurrence: {
+      origin: 'invitation',
+      eventUid: uidOf(event),
+      originalStart: event.originalStart,
+      sequence: event.sequence,
+      startsAt: event.start,
+      endsAt: event.end,
+      platform,
+      target,
+      ...organiser,
+      ...(agenda.length ? { agenda } : {}),
+      ...(title === '' ? {} : { title }),
+      ...expectedPeople(event, rules.settings),
+    },
+    invitation: {
+      ...organiser,
+      startsAt: Date.parse(event.start),
+      endsAt: Date.parse(event.end),
+      wayIn: reason === 'number_not_allowed' ? reason : rules.wayIn({ platform, ...target }),
+      cancelled: event.status === 'cancelled',
+    },
+  };
+}
+
+/** The operator sent for it: that is their yes, and the limits on joining still apply, as to an approval. */
+function decideSent(invitation: PolicyInvitation, rules: JoinRules, day: PolicyDay, now: number): MeetingDecision {
+  const limit = limitOf(invitation, rules.settings, day, now);
+  if (limit === undefined) return { act: 'join', reason: 'operator' };
+  return limit === 'daily_cap' ? { act: 'hold', reason: limit } : { act: 'skip', reason: limit };
+}
 
 const reasonOf = (error: unknown): SyncFailure => (error instanceof CalendarReadError ? error.reason : 'unavailable');
 
@@ -131,52 +205,14 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     known: StoredMeeting | undefined,
     rules: JoinRules,
     booked: ReadonlySet<string> | undefined,
+    sent: boolean,
   ): Promise<{ meeting: StoredMeeting; changed: boolean } | undefined> => {
     const cancelled = event.status === 'cancelled';
     // Cancelled before it was ever known: there is nothing to keep.
     if (cancelled && known === undefined) return undefined;
-    const { platform, link, dialIn, reason } = parseInvite(
-      {
-        ...(event.conference ? { conference: event.conference } : {}),
-        location: event.text.location,
-        description: event.text.description,
-      },
-      { allowedCountries: rules.countries },
-    );
-    const target = { ...(link === undefined ? {} : { link }), ...(dialIn === undefined ? {} : { dialIn }) };
-    const wayIn = reason === 'number_not_allowed' ? reason : rules.wayIn({ platform, ...target });
-    const organiser = event.organiser?.address;
-    const usableOrganiser = organiser !== undefined && organiser.length <= ADDRESS_MAX ? organiser : undefined;
-    const title = event.text.summary.slice(0, TITLE_MAX);
-    const agenda = invitationAgenda(event.text.description);
-    const { id } = await store.put(
-      {
-        origin: 'invitation',
-        eventUid: uidOf(event),
-        originalStart: event.originalStart,
-        sequence: event.sequence,
-        startsAt: event.start,
-        endsAt: event.end,
-        platform,
-        target,
-        ...(usableOrganiser === undefined ? {} : { organiser: usableOrganiser }),
-        ...(agenda.length ? { agenda } : {}),
-        ...(title === '' ? {} : { title }),
-        ...expectedPeople(event, rules.settings),
-      },
-      (day) =>
-        decide(
-          {
-            ...(usableOrganiser === undefined ? {} : { organiser: usableOrganiser }),
-            startsAt: Date.parse(event.start),
-            endsAt: Date.parse(event.end),
-            wayIn,
-            cancelled,
-          },
-          rules.settings,
-          day,
-          now(),
-        ),
+    const { occurrence, invitation } = occurrenceOf(event, rules);
+    const { id } = await store.put(occurrence, (day) =>
+      sent ? decideSent(invitation, rules, day, now()) : decide(invitation, rules.settings, day, now()),
     );
     const meeting = await store.get(id);
     if (meeting === undefined) return undefined;
@@ -194,6 +230,38 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
       known.startsAt !== meeting.startsAt ||
       known.endsAt !== meeting.endsAt;
     return { meeting, changed };
+  };
+
+  /**
+   * The events the operator sent for, by what they are known by, and the meetings whose calendar could not be
+   * read: those stay as they are. Everything else on those calendars is dropped here, unstored and unlogged.
+   */
+  const followSent = async (from: string, window: CalendarWindow) => {
+    const events = new Map<string, CalendarEvent>();
+    const unread = new Set<string>();
+    const wanted = (await deps.sent?.list(from)) ?? [];
+    const signal = AbortSignal.any([stopping.signal, AbortSignal.timeout(SYNC_READ_LIMIT_MS)]);
+    await Promise.all(
+      [...new Set(wanted.map(({ calendar }) => calendar))].map(async (calendar) => {
+        const ours = wanted.filter((one) => one.calendar === calendar);
+        const answer = await deps.sent?.read(calendar, window, signal).catch(() => undefined);
+        for (const one of ours) {
+          const same = answer?.events.filter(({ event }) => uidOf(event) === one.eventUid) ?? [];
+          const key = keyOf(one.eventUid, one.originalStart);
+          const found =
+            same.find(({ event }) => keyOf(uidOf(event), event.originalStart) === key) ??
+            same.find(({ event, series }) => !series && event.status !== 'cancelled');
+          if (found === undefined) {
+            if (answer?.complete !== true) unread.add(one.meetingId);
+            continue;
+          }
+          const now = keyOf(one.eventUid, found.event.originalStart);
+          if (now !== key) await deps.sent?.follow(one, found.event.originalStart);
+          events.set(now, found.event);
+        }
+      }),
+    );
+    return { events, unread, wanted: new Set(wanted.map(({ meetingId }) => meetingId)) };
   };
 
   const once = async (startedAt: number): Promise<SyncOutcome> => {
@@ -229,6 +297,9 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
       ...(booked === undefined ? {} : { booked }),
     });
     const complete = answer.complete && invitations.length <= SYNC_MAX_INVITATIONS;
+    const until = startedAt + SYNC_WINDOW_MS;
+    const sent = await followSent(readAt, { from: readAt, to: new Date(until).toISOString() });
+    if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
     const known = new Map(
       (await store.invitations(readAt)).map((meeting) => [keyOf(meeting.eventUid, meeting.originalStart), meeting]),
     );
@@ -236,11 +307,14 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const states = new Map<string, MeetingStoreState>();
     let changes = 0;
     const seen = new Set<string>();
-    for (const event of invitations.slice(0, SYNC_MAX_INVITATIONS)) {
+    const own = invitations.slice(0, SYNC_MAX_INVITATIONS);
+    const invited = new Set(own.map((event) => keyOf(uidOf(event), event.originalStart)));
+    const alsoSent = [...sent.events].filter(([key]) => !invited.has(key)).map(([, event]) => event);
+    for (const event of [...own, ...alsoSent]) {
       if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
       const key = keyOf(uidOf(event), event.originalStart);
       seen.add(key);
-      const taken = await take(event, known.get(key), rules, booked);
+      const taken = await take(event, known.get(key), rules, booked, sent.events.has(key));
       if (taken === undefined) continue;
       known.set(key, taken.meeting);
       states.set(key, taken.meeting.state);
@@ -250,9 +324,10 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     }
 
     if (complete) {
-      const until = startedAt + SYNC_WINDOW_MS;
       for (const [key, meeting] of known) {
-        if (seen.has(key) || Date.parse(meeting.startsAt) >= until) continue;
+        if (seen.has(key) || Date.parse(meeting.startsAt) >= until || sent.unread.has(meeting.id)) continue;
+        // Sent for after this read of the calendars began: the next one looks for it.
+        if (!sent.wanted.has(meeting.id) && (await deps.sent?.has(meeting.id)) === true) continue;
         const gone = await store.settle(meeting.id, ({ meeting: { state } }) =>
           state === 'held' || state === 'scheduled' || state === 'skipped'
             ? { to: 'cancelled', reason: 'cancelled' }

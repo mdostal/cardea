@@ -499,7 +499,21 @@ tickets:
     kind: fix
     status: done
     why: "An owner check that cannot run refuses instead of passing. Without process.getuid (Windows) an existing home is not adopted and the message says its owner could not be checked (apps/receptionist/src/core/init.ts), an existing header file does not count as Cardea's own (apps/receptionist/src/home/token.ts), and the browser on this computer is not trusted and gets the code screen (apps/receptionist/src/control/ui/this-computer.ts). Linux and macOS behave as before. Proved by apps/receptionist/test/core/init-failure.test.ts, apps/receptionist/test/cli/token.test.ts and apps/receptionist/test/control/ui/this-computer.test.ts."
+  PANT-3757:
+    kind: fix
+    status: done
+    why: "Connecting a real Google or Calendly account works. Google's redirect back to Cardea is a cross-site page load, which the guard refused before the return route saw it; now only a top-level page load reaches that one route (apps/receptionist/src/control/guards.ts), and the UI test server runs behind the real guards. A Calendly meeting type made as a shared link has no short name and no longer makes the whole account unreadable (apps/receptionist/src/adapters/booking/calendly/setup.ts). Proved by apps/receptionist/test/control/ui/google-install.test.ts and apps/receptionist/test/adapters/booking/calendly.setup.test.ts."
+  PANT-3762:
+    kind: fix
+    status: done
+    why: "A question is answered from the fact that answers it, in whatever words the caller asks. Public entries are matched as a whole list, with common words for the same thing (apps/receptionist/src/knowledge/relevance.ts), and the answering rules say to match by meaning and to read every entry given before saying that nothing is known (answers/4). Measured on 20 reworded questions to a newly set up company with the real model: 18 answered, 12 before. Also takes the clock out of one desk test that failed on a loaded machine. Proved by apps/receptionist/test/knowledge/best-matches.test.ts and apps/receptionist/test/answers/answer.test.ts."
   PANT-3731:
     kind: fix
     status: done
     why: "A pause in a meeting is never lost. When somebody spoke while the outside step was still at work, or the pause's timer fired a moment early, the ask waited until the next spoken line; now it is taken up when the step ends or the pause is really over. Nothing private was said in that state: the refusal was only recorded late. Found by a full check on a busy machine. Proved by apps/receptionist/test/companion/speak-up.test.ts."
+  PANT-3749:
+    kind: fix
+    why: "Meet sign-in reads the address Google shows now that the page no longer marks it, and a person at the terminal is asked for changes --yes may confirm."
+  PANT-3745:
+    kind: decision
+    why: "Named by an earlier commit title on the Meet sign-in branch; getting ready for the first partner call is worked from the ticket and is not a behaviour of its own."

@@ -71,6 +71,7 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.companion.room_line.approve',
   'meetings.capture.start',
   'meetings.leave',
+  'meetings.yours.unsend',
   'meetings.open',
   // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
   'character.flayr.link',

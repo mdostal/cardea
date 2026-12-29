@@ -16,8 +16,9 @@ import { type SettingsHome, settingsHome } from '../settings/helpers.js';
 import { slug } from '../store/fixtures.js';
 
 const person = { confirm: async () => true };
-const HI = { kind: 'hello' as const, text: 'Hi, {name} here.', on: true };
-const WHO = { kind: 'asks_who' as const, text: 'Who is this?', on: false };
+const HI = { kind: 'hello' as const, text: 'Hi, {name} here.', on: true, use: 'phone' as const };
+const WHO = { kind: 'asks_who' as const, text: 'Who is this?', on: false, use: 'phone' as const };
+const ROOM = { kind: 'hello' as const, text: 'Hello all, {name} here.', on: true, use: 'meeting' as const };
 
 async function home(): Promise<SettingsHome> {
   const h = await settingsHome();
@@ -53,7 +54,8 @@ describe('assistants.greetings.set', () => {
     const run = await h.run(
       [
         ...['assistants', 'greetings', 'set', 'ada', '--line', 'hello=Hi, {name} here.'],
-        ...['--line', 'asks_who:off=Who is this?', '--kind-off', 'extra'],
+        ...['--line', 'asks_who:off=Who is this?', '--line', 'hello@meeting=Hello all, {name} here.'],
+        ...['--kind-off', 'extra'],
       ],
       person,
     );
@@ -63,6 +65,7 @@ describe('assistants.greetings.set', () => {
       lines: [
         { ...HI, problem: null },
         { ...WHO, problem: null },
+        { ...ROOM, problem: null },
       ],
       off: ['extra'],
     });
@@ -70,7 +73,7 @@ describe('assistants.greetings.set', () => {
     expect(bad.err).toContain('Line 1 (hello) has no {name}');
     // Asked, not confirmed: nothing changes.
     await h.run(['assistants', 'greetings', 'set', 'ada'], { confirm: async () => false });
-    expect((await readGreetings(h.home, 'ada')).greetings?.lines).toHaveLength(2);
+    expect((await readGreetings(h.home, 'ada')).greetings?.lines).toHaveLength(3);
   });
 
   it('is one approval for the whole list, and says what is in it, off and taken out', async () => {
@@ -78,7 +81,11 @@ describe('assistants.greetings.set', () => {
     await setOp.handler(context(h), { assistant: slug('ada'), lines: [HI], off: [] });
     const input = setOp.input.parse({
       assistant: slug('ada'),
-      lines: [WHO, { kind: 'hello', text: '{name} speaking.' }, { kind: 'extra', text: 'Good day.' }],
+      lines: [
+        WHO,
+        { kind: 'hello', text: '{name} speaking.', use: 'both' },
+        { kind: 'extra', text: 'Good day.', use: 'meeting' },
+      ],
       off: ['extra'],
     });
     const asked: unknown[] = [];
@@ -93,9 +100,9 @@ describe('assistants.greetings.set', () => {
     expect(asked).toHaveLength(1);
     expect(await setOp.approvalSummary?.(input, check)).toBe('Ada: new greetings, 3 lines, 2 of them switched off');
     expect(await setOp.approvalDetails?.(input, check)).toEqual([
-      'Asks who is calling (switched off): "Who is this?"',
-      'Hello: "{name} speaking."',
-      'Extra line (switched off): "Good day."',
+      'Asks who is calling, on the phone (switched off): "Who is this?"',
+      'Hello, on the phone and in meetings: "{name} speaking."',
+      'Extra line, in meetings (switched off): "Good day."',
       'Never said: every line under Extra line',
       'Taken out: "Hi, {name} here."',
     ]);

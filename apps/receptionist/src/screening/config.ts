@@ -97,7 +97,7 @@ const TargetSchema = z.strictObject({
   }),
 });
 
-const DEFAULT_CLOSING_LINES = Object.freeze({
+export const DEFAULT_CLOSING_LINES = Object.freeze({
   forwarded: 'Thank you. I am putting you through now.',
   messageTaken: 'Thank you. I will pass your message on. Goodbye.',
   limit: 'I am sorry, I have to end the call now. Goodbye.',

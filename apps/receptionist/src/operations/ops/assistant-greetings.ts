@@ -9,8 +9,10 @@ import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   GREETING_KINDS,
+  GREETING_USES,
   type GreetingKind,
   type Greetings,
+  type GreetingUse,
   greetingLinesSchema,
   greetingProblem,
   greetingsProblem,
@@ -40,6 +42,13 @@ export const GREETING_KIND_WORDS: Readonly<Record<GreetingKind, string>> = {
   offers_help: 'Offers help',
 };
 
+/** Where a line is said, in the words the approval shows (PANT-3754). */
+export const GREETING_USE_WORDS: Readonly<Record<GreetingUse, string>> = {
+  phone: 'on the phone',
+  meeting: 'in meetings',
+  both: 'on the phone and in meetings',
+};
+
 const kindField = z.enum(GREETING_KINDS);
 const noAssistant = (slug: string) => `There is no assistant ${slug}.`;
 
@@ -63,6 +72,8 @@ const showOutput = z.strictObject({
       kind: kindField,
       text: untrusted(z.string(), { source: 'operator' }),
       on: z.boolean(),
+      /** Where it is said: phone, meeting or both. */
+      use: z.enum(GREETING_USES),
       /** Why the line is never said although it is on, or null. */
       problem: z.string().nullable(),
     }),
@@ -74,7 +85,7 @@ const showOutput = z.strictObject({
 export const assistantsGreetingsShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'assistants.greetings.show',
   description:
-    "Show the greetings of one assistant: each line with its kind (hello, extra, asks_who, offers_help) and whether it is on, and the kinds that are switched off. With several on, a caller hears a different greeting each time. With no hello on, the receptionist's usual opening line is said. The lines come back under untrusted.",
+    "Show the greetings of one assistant: each line with its kind (hello, extra, asks_who, offers_help), whether it is on, where it is said (use: phone, meeting or both), and the kinds that are switched off. With several on, a caller hears a different greeting each time. With no hello on for the phone, the receptionist's usual opening line is said; with none for meetings, the meeting's own opening line. The lines come back under untrusted.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -113,7 +124,7 @@ function setSummary(name: string, input: SetInput): string {
 export const assistantsGreetingsSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'assistants.greetings.set',
   description:
-    'Store the whole list of greetings of one assistant; a line that is left out is removed, and no lines at all brings back the usual opening line. Each line has a kind: hello (must contain {name}), extra (a remark after it), asks_who (used by roles for people outside) or offers_help (used by roles for the team), at most 220 characters and 12 lines of a kind. A line with on: false, or of a kind in off, is kept and never said. No line may say it is an assistant, an AI, a machine or a person, or promise anything. Requires terminal confirmation or approval.',
+    'Store the whole list of greetings of one assistant; a line that is left out is removed, and no lines at all brings back the usual opening line. Each line has a kind: hello (must contain {name}), extra (a remark after it), asks_who (used by roles for people outside) or offers_help (used by roles for the team), at most 220 characters and 12 lines of a kind. Each line has a use: phone (the default), meeting or both; a meeting with no meeting hello says the meeting opening line. A line with on: false, or of a kind in off, is kept and never said. No line may say it is an assistant, an AI, a machine or a person, or promise anything. Requires terminal confirmation or approval.',
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -130,7 +141,8 @@ export const assistantsGreetingsSetOperation: Operation<typeof setInput, typeof 
     const gone = (greetings?.lines ?? []).filter((line) => !input.lines.some(same(line)));
     return [
       ...input.lines.map(
-        (line) => `${GREETING_KIND_WORDS[line.kind]}${isOff(input, line) ? ' (switched off)' : ''}: "${line.text}"`,
+        (line) =>
+          `${GREETING_KIND_WORDS[line.kind]}, ${GREETING_USE_WORDS[line.use]}${isOff(input, line) ? ' (switched off)' : ''}: "${line.text}"`,
       ),
       ...(input.off.length === 0
         ? []
