@@ -1,0 +1,35 @@
+id: s33-message-on-hangup
+epic: cardea-s33-installed-app
+title: "A caller who gives the details and hangs up at once has left a message"
+status: done
+ticket: PANT-4102
+complexity: low
+methodology: bdd
+depends_on: ["s33-put-through-page"]
+description: |
+  Scripted callers of a personal line showed it: after a put-through nobody took, a hurried caller says their number
+  and email, says goodbye and hangs up before the receptionist's last reply. The call kept its summary, but no message
+  was made. The screening host now says what such a caller left, and every phone channel uses it.
+acceptance_criteria:
+- "Given a put-through nobody took and a caller who then gives a number or an email, or says at least five words, when they hang up before a message was taken, then a message is kept with the name and reason they stated and their own words, and the call is recorded as message_taken why forward_failed."
+- "Given a caller who only declines before hanging up, then no message is made."
+- "Given a time was held for the caller, then the request stands and no message is made beside it."
+- "Given the caller's words, then they are stored as caller text, after passphrases were taken out, and never as instructions."
+test_plan:
+- "apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts: details then a hang-up; a refusal then a hang-up; a held time."
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/channels/host.ts
+    purpose: "messageLeftBy: the one rule"
+  - path: apps/receptionist/src/contracts/channel.ts
+    purpose: "LiveConversation.messageLeft"
+files_to_modify:
+- file: apps/receptionist/src/channels/host.ts
+  change: "Say what the caller left"
+- file: apps/receptionist/src/adapters/channel/phone-plivo/adapter.ts
+  change: "Use it when the message-only conversation ends"
+- file: apps/receptionist/src/adapters/channel/phone-twilio/handlers.ts
+  change: "The same"
+proof:
+- "apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts"
