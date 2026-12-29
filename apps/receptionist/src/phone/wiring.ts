@@ -41,7 +41,7 @@ export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
   timers: RelayTimers;
   log?: RelayLog;
   /** The receptionist's recording (s1-recording-minimum): supplies the announcement spoken before the greeting. */
-  recording?: Pick<HostRecording, 'announcement'>;
+  recording?: Pick<HostRecording, 'announcement' | 'announced' | 'leaving'>;
 }
 
 /** What the caller hears when the operator could not be reached and the call returns to take a message. */
@@ -67,7 +67,13 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
           : await settings.answering(contact);
       return deps.greet === false ? undefined : renderGreeting(setup.greeting, setup.receptionistName);
     },
-    ...(recordingHooks === undefined ? {} : { recordingAnnouncement: () => recordingHooks.announcement() }),
+    ...(recordingHooks === undefined
+      ? {}
+      : {
+          recordingAnnouncement: () => recordingHooks.announcement(),
+          recordingAnnounced: (channelSessionRef: string) => recordingHooks.announced(channelSessionRef),
+          recordingLeaves: (channelSessionRef: string) => recordingHooks.leaving(channelSessionRef),
+        }),
     runtime: deps.runtime,
     clock: deps.clock,
     timers: deps.timers,

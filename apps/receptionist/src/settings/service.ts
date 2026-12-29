@@ -241,6 +241,7 @@ import {
   meetingNumberAllowed,
   meetingsOf,
   mentionFirstOf,
+  NEW_RECORDINGS_DAYS,
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -476,6 +477,11 @@ export function withChoices(
         from: auditValue(from),
         to: auditValue(to),
       });
+    }
+    // Asked about sound at all, it keeps the sound for a month; one set up before keeps what it had.
+    if (retentionOf(document).recordings_days === null) {
+      document = { ...document, retention: { ...retentionOf(document), recordings_days: NEW_RECORDINGS_DAYS } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'retention.recordings_days', to: String(NEW_RECORDINGS_DAYS) });
     }
   }
   for (const [capability, choice] of Object.entries(choices.adapters ?? {})) {

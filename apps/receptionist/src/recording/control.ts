@@ -99,6 +99,11 @@ export interface RecordingSessions {
   takeLateStop(sessionId: string): boolean;
   /** True once the caller asked to stop: nothing starts a recording of this call again. */
   stoppedByCaller(sessionId: string): boolean;
+  /**
+   * The call leaves for the operator's phone: its sound is recorded no further, while the transcript goes on if the
+   * call comes back. Never rejects; a stop the carrier did not confirm is tried again.
+   */
+  endAudio(sessionId: string): Promise<void>;
   /** Why `resumeAudio` would refuse now; undefined when it would start. */
   resumeRefusal(sessionId: string): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined;
   /**
@@ -279,6 +284,18 @@ export function createRecordingSessions(
         return handle;
       })();
       await entry.audio;
+    },
+    async endAudio(sessionId) {
+      const entry = entries.get(sessionId);
+      if (!entry?.live || entry.state !== 'recording') return;
+      // One that has not started yet never does.
+      entry.audio ??= Promise.resolve(undefined);
+      try {
+        await stopAudio(entry);
+      } catch (error) {
+        warn(error, 'the recording was not confirmed as stopped before the call was put through');
+        this.retryStop(sessionId, () => {});
+      }
     },
     stoppedByCaller: (sessionId) => entries.get(sessionId)?.stoppedByCaller ?? false,
     resumeRefusal(sessionId) {

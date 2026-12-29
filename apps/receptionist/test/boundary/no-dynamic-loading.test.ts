@@ -31,6 +31,7 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('lifecycle', 'storage-copy.ts')]: 'backup and recording files copied to the install storage adapter',
   [join('adapters', 'storage', 'fs-store.ts')]: 'files stored in a local or folder storage adapter',
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
+  [join('recording', 'local-recordings.ts')]: 'the call recordings kept in a receptionist directory (sound, never code)',
   [join('room-sound', 'clips.ts')]:
     "the operator's own room sound clips of a kind in the install (WAV files, never code)",
   [join('update', 'source.ts')]: 'the release archives in a folder update source (data, verified before use)',

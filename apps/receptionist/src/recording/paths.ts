@@ -28,4 +28,7 @@ export const RECORDING_PATHS_TEXT = [
 ].join('\n');
 
 /** The channels whose carrier can record audio. Every other channel is transcript only. */
-export const AUDIO_CAPABLE_CHANNELS: readonly string[] = Object.freeze(['channel.phone-twilio']);
+export const AUDIO_CAPABLE_CHANNELS: readonly string[] = Object.freeze(['channel.phone-twilio', 'channel.phone-plivo']);
+
+/** The phone channels that can dial into a meeting and record it there. */
+export const MEETING_AUDIO_CHANNELS: readonly string[] = Object.freeze(['channel.phone-twilio']);

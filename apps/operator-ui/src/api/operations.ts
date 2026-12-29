@@ -287,6 +287,8 @@ export interface CallSummary {
   recording_state: 'on' | 'off' | 'stopped';
   /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
   recording_mode: 'audio' | 'transcript_only' | null;
+  /** The sound of a phone call can be played now. */
+  has_audio: boolean;
   /** How the conversation came in. Null: not known. */
   path: 'phone' | 'browser_voice' | 'terminal' | 'meeting' | null;
   /** The meeting it was held in, and why the receptionist left it; null for any other call. */

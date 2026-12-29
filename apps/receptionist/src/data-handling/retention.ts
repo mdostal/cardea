@@ -8,6 +8,7 @@ import { indexLine } from '../calls/recall-index.js';
 import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
 import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
+import { LocalRecordings } from '../recording/local-recordings.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
 import { type DataScope, eraseFound, NOTES } from './erase.js';
 import {
@@ -181,6 +182,16 @@ export async function sweep(
       held.length > 1 ? JSON.stringify(held.slice(1)) : null,
       call.id,
     ]);
+  }
+  if (periods.recordings_days !== null) {
+    // The sound of a call Cardea stopped in the middle of, before the call was written down.
+    const rows = await db.all<RecordedCallRow>(
+      `select id, channel_id, audio_recording_id, more_audio_recording_ids from calls
+       where audio_recording_id is not null or more_audio_recording_ids is not null`,
+    );
+    const known = new Set(rows.flatMap((row) => toRecordedCall(row).recordingIds));
+    const cutoff = now.getTime() - periods.recordings_days * DAY_MS;
+    report.recordings.deleted += new LocalRecordings(scope.dir).deleteStrays(cutoff, known);
   }
   if (report.recordings.held > 0) {
     notes.push('Some recordings past their period are still held by the provider; their ids stay with the calls.');
