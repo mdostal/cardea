@@ -15,6 +15,9 @@ cardea meetings join studio --notes             # join one now only to take note
 cardea meetings leave studio <id>               # leave, or stop joining
 cardea meetings leave studio <id> --handed-over # leave because you are in it yourself now
 cardea meetings open studio <id>                # the link, or the number and digits, to join it yourself
+cardea meetings yours calendars studio          # your own calendars, and which are shown or count as busy
+cardea meetings yours list studio               # the coming video meetings on the ones you chose
+cardea meetings yours send studio <id>          # send the receptionist to one of them
 cardea meetings joiners add studio channel.meet-browser   # a way to join by link; a person sets it up at the terminal
 cardea meetings joiners add studio channel.meet-hosted    # another one: a paid service that hears the meeting
 cardea meetings joiners remove studio <adapter> # stop using it, and delete its secrets
@@ -23,7 +26,7 @@ cardea meetings chat import studio chat.txt --meeting <id>   # a saved chat, int
 cardea meetings chat list studio <id>           # the chat of one meeting
 ```
 
-Each is also on the operator API, and all but `decline`, `leave` and `open` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
+Each is also on the operator API, and all but `decline`, `leave`, `open` and `yours unsend` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
 
 - **Approving one meeting approves one meeting.** Each occurrence of a series has its own row and its own approval.
 - **A join by hand obeys the same limits as an invitation**: the same parser, the same number policy, the daily cap, and no overlap with another meeting. The link or the number and its digits are typed at the prompt or read with `--from <file>`, never given on the command line, which stays in the shell's history. The confirmation names the platform or the number, not the link or the digits.
@@ -37,6 +40,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Coming, then past.** Under Coming, held meetings come first, the next one on top, with the reason and the time left to decide; below them are the ones it is in now and the ones coming up. Under Past are the last ones that are over or were not joined, each with the reason in words.
 - **A past meeting has a page of its own**: "Notes and actions" on its row opens it. It shows what was decided and who does what, in this order: the summary, the decisions, the action items with a box to tick, the topics, and the transcript. A tick is kept by Cardea, so it is still there after a reload and on your other devices. **Copy** puts the notes on the clipboard as plain text, with no link back to this install and without the invitation's title. Everything said in the meeting is shown as text. A meeting the receptionist was not in has no notes, and its page says so.
 - **Approve and Decline** ask first, with the same text as the command. "Open the meeting" opens the link in a new tab, or hands the number and its digits to the phone app; neither is shown on the page.
+- **On your calendars** lists the coming video meetings of your own calendars, each with a button that sends the assistant to it ([Your own calendars](#your-own-calendars)).
 - **Join a meeting** takes a link, or a number with its digits, and forgets it once it is sent. A meeting that was missed and is still going on shows "Join now", which leads to this form: the link of a missed meeting is deleted, so it has to be pasted again.
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
@@ -79,6 +83,18 @@ What you decided yourself is not decided again: a declined meeting stays decline
 **When a receptionist is removed**, its calendar is no longer read and a join that waits at the door is let go at once.
 
 Every change is a `meeting.state` event with the meeting's id, its state and a fixed reason. An invitation that is not joined for a reason of the table below is published as `cancelled` with that reason.
+
+### Your own calendars
+
+A receptionist reads one calendar for its invitations. Your own meetings may be on others, so the Meetings page also has **On your calendars**: the meetings with a video link in the next seven days on the calendars you choose, with the time, the title and the calendar's name.
+
+- **Choose calendars** lists what the connected Google account can see. Each calendar has two boxes: show its meetings here, and count as busy when the receptionist offers times. The second writes `busy_calendars` of the [booking rules](booking.md); where there are none yet, it starts with Monday to Friday, 09:00 to 17:00. No longer counting a calendar as busy offers more of your time, so it waits for a person's approval.
+- **Nobody goes unless you press Send.** Then the meeting is planned as an invitation is: the same parser, limits, number policy and joiners, and the assistant this receptionist goes by. Pressing it twice, or sending to a meeting the receptionist was invited to as well, still plans one join. **Undo** takes it back until it goes in; it can be sent again.
+- **It follows the meeting.** The next read of the calendar looks at each meeting that was sent for: moved, it is joined at the new time; cancelled or gone, it is not joined. A calendar that cannot be read changes nothing.
+- **The same meeting is listed once**, however many of the calendars it is on: the same event at the same start, or the same link at the same time.
+- **Nothing of it is stored until you press Send.** The list is read from Google each time. A sent meeting is kept as an invitation is, with the calendar it came from.
+- **Titles, organisers and calendar names are private.** They need the `read_sensitive` scope and come back under `untrusted`; they are in no prompt, log line or event. Someone who asks the receptionist about your calendar can learn which times are free, and nothing else.
+- **Google has to allow listing calendars.** The one sign-in in the browser ([calendar.md](calendar.md#in-the-browser-one-sign-in-for-the-whole-install)) does; the older read-only permission does not, and the page then says so with a link to connect Google. That sign-in also makes the receptionist book on Google Calendar. Other calendar services have no list here yet.
 
 ### Which invitations are joined
 
@@ -917,6 +933,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). A meeting the receptionist booked itself is always one (see below). Other events are never stored. |
 | `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation except the meetings the receptionist booked. On a shared account use the receptionist's own plus address (`account+<slug>@domain`, D69); the calendar wizard proposes it at the prompt. |
 | `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. |
+| `meetings.your_calendars` | none | not typed: chosen on the Meetings page or with `meetings.yours.choose`; shown as how many | – | [Your own calendars](#your-own-calendars) whose meetings are listed; at most 20. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
@@ -938,7 +955,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
 | `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |
 | `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. Unset, it is the character's name (or the receptionist's, without a character) with "(AI assistant)". |
-| `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
+| `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve`, `meetings.join` and `meetings.yours.send`. |
 | `meetings.wait_for_people` | `true` | `true`, `false` | yes | In browser and hosted meetings, wait for a guest before announcing notes. If more are invited, wait up to two minutes. Say “start now” to begin sooner. Dial-in has no headcount and opens immediately. |
 | `meetings.greet_arrivals` | `true` | `true`, `false` | yes | Welcome people who join after the opening. Arrivals within the ten-second gap share one welcome. The recording notice still plays when this is off. |
 | `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, no title is said. |

@@ -2,6 +2,10 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## Unreleased
+
+- See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
+
 ## 0.1.0 (2026-12-28)
 
 The first version. Cardea is a receptionist you run on your own computer: it talks with people, finds out what they want, and then puts them through, books a time or takes a message (on the phone: not proven live).
@@ -23,7 +27,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 ### Conversation
 
 - Two models work together: a quick one talks, a stronger one thinks behind it. It is on by default, and you can choose either model or turn the second off (on a phone call or in a meeting: not proven live).
-- An assistant can vary how it says hello: switch lines on or off under Greetings on its Customize page, or ask for ideas in its own manner. The same caller does not hear the same greeting twice in a row (on a phone call or in a meeting: not proven live).
+- An assistant can vary how it says hello: switch lines on or off under Greetings on its Customize page, or ask for ideas in its own manner. The same caller does not hear the same greeting twice in a row (on a phone call or in a meeting: not proven live). Each line is for the phone, for meetings or both, so a meeting never hears a phone greeting and no goodbye in a meeting thanks anyone for calling.
 - An offer gets a few questions and a view with a reason, never a yes. The call does not end before the assistant asked how to reach the caller.
 
 ### Phone

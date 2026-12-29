@@ -307,6 +307,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'A live meeting is steered by a person: an AI client can be misled by what is said in it. It may send a receptionist in, never take it out (D50).',
   },
   {
+    name: 'meetings.yours.unsend',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator takes an assistant back out from the operator API and the CLI.',
+    why_not_mcp:
+      'Text in an invitation could talk an AI client into it. Only the operator takes a receptionist out of a meeting (D50).',
+  },
+  {
     name: 'meetings.open',
     cli: true,
     api: true,

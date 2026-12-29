@@ -1,5 +1,5 @@
-// The greetings of an assistant (PANT-3657): a list of lines of four kinds, each line and each kind with a switch,
-// and one of them put together for a call. Pure: storage and the pick kept for a caller are in greeting-picks.ts.
+// The greetings of an assistant (PANT-3657): a list of lines of four kinds, each line and each kind with a switch and
+// each line for the phone, meetings or both (PANT-3754), and one of them put together for a call or a meeting. Pure: storage and the pick kept for a caller are in greeting-picks.ts.
 //
 // The role decides which question is asked (an outside role asks who is calling, a role for the team offers help);
 // the assistant decides how. Without a hello that may be said there is no greeting, and today's line is said.
@@ -11,6 +11,17 @@ import type { RoleAudience } from './model.js';
 
 export const GREETING_KINDS = ['hello', 'extra', 'asks_who', 'offers_help'] as const;
 export type GreetingKind = (typeof GREETING_KINDS)[number];
+
+/**
+ * Where a line is said (PANT-3754): on the phone, in a meeting, or both. A line stored before there was a choice is a
+ * phone line: it was written for a caller.
+ */
+export const GREETING_USES = ['phone', 'meeting', 'both'] as const;
+export type GreetingUse = (typeof GREETING_USES)[number];
+/** Where a greeting is being said now. */
+export type GreetingPlace = Exclude<GreetingUse, 'both'>;
+
+export const usedIn = (use: GreetingUse, place: GreetingPlace): boolean => use === 'both' || use === place;
 
 export const GREETING_CAPS = Object.freeze({
   /** One line as it is written. */
@@ -57,6 +68,7 @@ const greetingLineSchema = z.strictObject({
   text: z.string().max(2000).transform(mannerLine),
   /** False keeps the line in the list and never says it. */
   on: z.boolean().default(true),
+  use: z.enum(GREETING_USES).default('phone'),
 });
 
 /** The lines of a list; whether each may be said is asked of `greetingsProblem`, which can tell why not. */
@@ -86,7 +98,9 @@ export type Greetings = z.infer<typeof greetingsSchema>;
 export type GreetingLine = Greetings['lines'][number];
 
 const storedSchema = z.object({
-  lines: z.array(z.object({ kind: z.string(), text: z.string(), on: z.boolean() })),
+  lines: z.array(
+    z.object({ kind: z.string(), text: z.string(), on: z.boolean(), use: z.enum(GREETING_USES).catch('phone') }),
+  ),
   off: z.array(z.string()).default([]),
 });
 
@@ -99,7 +113,7 @@ export function storedGreetings(json: string): Greetings | undefined {
   if (!parsed.success) return undefined;
   const known = (kind: string): kind is GreetingKind => (GREETING_KINDS as readonly string[]).includes(kind);
   return {
-    lines: parsed.data.lines.flatMap(({ kind, text, on }) => (known(kind) ? [{ kind, text, on }] : [])),
+    lines: parsed.data.lines.flatMap(({ kind, text, on, use }) => (known(kind) ? [{ kind, text, on, use }] : [])),
     off: parsed.data.off.filter(known),
   };
 }
@@ -117,9 +131,11 @@ export interface PickedGreeting {
   parts: GreetingParts;
 }
 
-/** Whom the greeting is for: the role's side of the wall, and the names filled in. */
+/** Whom the greeting is for: the role's side of the wall, where it is said, and the names filled in. */
 export interface GreetingSetting {
   audience: RoleAudience;
+  /** A phone call when absent. */
+  place?: GreetingPlace | undefined;
   receptionistName: string;
   assistantName?: string | undefined;
 }
@@ -127,11 +143,13 @@ export interface GreetingSetting {
 export const questionKind = (audience: RoleAudience): GreetingKind =>
   audience === 'inside' ? 'offers_help' : 'asks_who';
 
-/** The lines of one kind that may be said now: the kind is on, the line is on, and it keeps the rules. */
-function sayable(list: Greetings, kind: GreetingKind): string[] {
+/** The lines of one kind that may be said here: the kind is on, the line is on and for here, and it keeps the rules. */
+function sayable(list: Greetings, kind: GreetingKind, place: GreetingPlace): string[] {
   if (list.off.includes(kind)) return [];
   return list.lines
-    .filter((line) => line.kind === kind && line.on && greetingProblem(kind, line.text) === null)
+    .filter(
+      (line) => line.kind === kind && line.on && usedIn(line.use, place) && greetingProblem(kind, line.text) === null,
+    )
     .map((line) => line.text);
 }
 
@@ -144,9 +162,10 @@ export function sayGreeting({ hello, extra, question }: GreetingParts, to: Greet
 
 /** Every greeting the list can give for this role that is short enough; those with a question only, if any has one. */
 export function possibleGreetings(list: Greetings, to: GreetingSetting): PickedGreeting[] {
-  const extras = [...sayable(list, 'extra'), null];
-  const questions = [...sayable(list, questionKind(to.audience)), null];
-  const all = sayable(list, 'hello').flatMap((hello) =>
+  const place = to.place ?? 'phone';
+  const extras = [...sayable(list, 'extra', place), null];
+  const questions = [...sayable(list, questionKind(to.audience), place), null];
+  const all = sayable(list, 'hello', place).flatMap((hello) =>
     questions.flatMap((question) =>
       extras.map((extra): PickedGreeting => {
         const parts = { hello, extra, question };

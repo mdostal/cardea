@@ -144,6 +144,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'meetings.companion.room_line.approve',
     'meetings.capture.start',
     'meetings.leave',
+    'meetings.yours.unsend',
     'meetings.open',
     'character.flayr.link',
     'screen.note.add',

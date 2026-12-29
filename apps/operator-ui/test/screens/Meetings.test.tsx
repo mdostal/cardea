@@ -30,6 +30,7 @@ describe('J3.111 the Meetings screen', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Start a meeting',
       'Coming',
+      'On your calendars',
       'Past 7',
       'Join a meeting',
       'Import a meeting chat',

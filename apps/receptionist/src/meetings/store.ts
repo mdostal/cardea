@@ -8,6 +8,7 @@ import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform, PolicyReas
 import { newOpaqueId } from '../log/audit.js';
 import type { Store } from '../store/sqlite.js';
 import type { PolicyDay, PolicyDecision } from './policy.js';
+import { isWithdrawn } from './sent-for.js';
 import type { MeetingStorePort } from './store-port.js';
 
 export const MEETING_STORE_STATES = [
@@ -173,7 +174,7 @@ export interface MeetingStore extends MeetingStorePort {
    * again, so that a changed setting or a free hour counts; only the operator's own approval stands, until
    * the times, the organiser or the way in change. One that was declined, joined or is over stays as it
    * is, except that a cancelled one that is on the calendar again, and a missed one that was moved to a
-   * later time, are decided as new. An older sequence changes nothing.
+   * later time, are decided as new. One the operator took back stays cancelled. An older sequence changes nothing.
    * `within` runs for a new one, in the same transaction, before it commits.
    */
   put(
@@ -395,6 +396,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         const back = state === 'cancelled' || (state === 'missed' && next.startsAt > known.starts_at);
         // Joined, declined or over: the calendar has nothing left to change.
         if (next.sequence < known.sequence || !(open || back)) return { id, state };
+        // Taken back by the operator (PANT-3758): no calendar brings it back, only sending for it again.
+        if (state === 'cancelled' && (await isWithdrawn(tx, id))) return { id, state };
         const decision = decide(await dayFrom(tx, { id, startsAt: next.startsAt }));
         const decided = decidedState(decision);
         if (back && decided !== 'held' && decided !== 'scheduled') return { id, state };
