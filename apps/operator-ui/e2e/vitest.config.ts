@@ -46,5 +46,7 @@ export default defineConfig({
     setupFiles: [here('../../../test/setup.ts')],
     testTimeout: 180_000,
     hookTimeout: 60_000,
+    // Vitest's own second is less than a page takes to load on a busy machine; the pages wait 20 s too.
+    expect: { poll: { timeout: 20_000 } },
   },
 });

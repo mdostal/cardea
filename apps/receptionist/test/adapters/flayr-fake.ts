@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import https from 'node:https';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { afterEach, expect, vi } from 'vitest';
+import { expect, vi } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import { defaultCharacterDir } from '../../src/character/default.js';
 import { readInstalledCharacter } from '../../src/character/store.js';
 import { createOperationContext } from '../../src/operations/context.js';
@@ -14,12 +15,17 @@ import { scriptedPrompter } from '../wizard/support.js';
 
 export const KEY = 'example-sentinel-read-key';
 const base = '/api/v2/characters';
-afterEach(() => vi.restoreAllMocks());
+/** The test file that uses the fake now: only its spies are taken down here. */
+let usedBy: string | undefined;
+fixtureCleanup(() => {
+  if (usedBy !== undefined && usedBy === expect.getState().testPath) vi.restoreAllMocks();
+});
 
 // Flayr v2 response envelopes, at the HTTPS boundary so the real status,
 // redirect and streaming limits run without contacting a network.
 // Files are served at images.example by path. Other image paths return the default PNG.
 export function fakeFlayr(files: Record<string, Buffer> = {}) {
+  usedBy = expect.getState().testPath;
   const png = readFileSync(join(defaultCharacterDir(), 'idle.png'));
   const characters = [
     { id: 'one', name: 'Example One' },

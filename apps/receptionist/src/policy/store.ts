@@ -3,9 +3,10 @@
 // through a temp file renamed over it. Nothing else of the install reads it, and no other
 // receptionist's policy is ever loaded for a session.
 import { randomBytes } from 'node:crypto';
-import { closeSync, constants, fsyncSync, mkdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, constants, mkdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { syncToDisk } from '../home/durable.js';
 import { openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
@@ -65,7 +66,7 @@ export function writeCalendarPolicy(
   try {
     try {
       writeSync(fd, `${JSON.stringify(stored, null, 2)}\n`);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
