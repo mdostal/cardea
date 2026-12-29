@@ -49,6 +49,11 @@ stories:
   title: "Choose on the page which calls are put through, to which number, when, and for how long"
   complexity: high
   depends_on: []
+- id: s33-ring-on-own-calls
+  ticket: PANT-4151
+  title: "The caller stays with the receptionist while Cardea rings the phones itself"
+  complexity: high
+  depends_on: ["s33-put-through-page"]
 - id: s33-message-on-hangup
   ticket: PANT-4102
   title: "A caller who gives the details and hangs up at once has left a message"

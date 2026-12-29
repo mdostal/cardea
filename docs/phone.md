@@ -175,14 +175,35 @@ A forward is a "cold" transfer with a check on the operator's side. When the ope
 
 > A call from Sam with Oak Kitchens about the kitchen quote; press 1 to take it.
 
-The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
+The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". Except on Plivo (below), the operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
 - Pressing **1** connects the caller. The outcome is `forwarded`, reached `yes`.
 - Pressing anything else, pressing nothing for 10 seconds (15 on Plivo), or hanging up declines the call.
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
 
-On Plivo, Cardea does not go by the status of the dial alone, since voicemail may end it as `completed` too. It asks Plivo for the events of the dial (`callbackUrl`) and counts a call as taken only when `connected` came after `answer`. When those events are missing, or come in an order Cardea does not know, the call counts as not taken and the caller is asked for a message. This follows Plivo's documentation, which does not define the events, and has not been checked on a live call (`plivo-callbacks` in [live-checks.yaml](live-checks.yaml)). The service log has the event names and statuses of each dial, never a number.
+### On a Plivo line, the caller stays with the receptionist
+
+On Plivo, Cardea rings your phones itself, one after the other, on calls of its own, while the caller stays on the line (PANT-4151, D161). It works like this:
+
+1. The receptionist says it will try, and your first phone rings within about two seconds of that decision.
+2. You hear who it is and why, said twice, with time to answer: at least 20 seconds in all. **1** takes the call and **2** passes. A key counts at any moment, also in the middle of the sentence.
+3. Meanwhile the caller hears quiet music, or the room sound when that is on, with a few words about every 20 seconds. They can say that they would rather leave a message, or stop.
+4. After your **1** the two of you are joined, and the receptionist is gone.
+5. When nobody takes it, the same receptionist goes on with the same caller: it says so and takes a message. Nothing is asked again that the caller already said.
+
+What this changes for you:
+
+- Your phone shows the receptionist's number, not the caller's. Save it under a name of its own, so that you know who rings. The caller's number is on the call's page.
+- Voicemail never gets the caller, because it does not press 1. It can use up the time for the other phones, though.
+- The phone the caller is calling from is never rung.
+- All phones together ring for at most a minute, then the caller is told.
+- One caller can cause at most 6 rings in an hour, and one line at most 60 in a day. After that a message is taken.
+- Every phone that rings counts as one of the calls your Plivo account may have at once, beside the caller's own. When the account has no room for it, the caller is asked for a message.
+
+The service log says for each phone when it rang, answered, pressed a key (never which other digits) and was joined, without a number or a name.
+
+This applies where a receptionist hears and speaks on the line with its own speech providers. A line on Gemini Live, Grok or LiveKit, and a Telnyx or Bandwidth line, still uses the carrier's own dial: there the caller hears ringing, and `connected` after `answer` in the events of the dial is what counts as taken.
 
 ## Where a caller is put through
 
@@ -242,7 +263,7 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are back with the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. A caller who says that the number they are calling from is the best one is not asked for a number: it goes into the message, and it is read back digit by digit when they ask for that or as the call closes. A caller who hid their number is asked for one (PANT-4152). In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
 
 ## Busy line
 

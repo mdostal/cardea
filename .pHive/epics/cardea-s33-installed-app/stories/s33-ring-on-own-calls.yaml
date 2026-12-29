@@ -1,0 +1,35 @@
+id: s33-ring-on-own-calls
+epic: cardea-s33-installed-app
+title: "The caller stays with the receptionist while Cardea rings the phones itself"
+status: done
+ticket: PANT-4151
+tickets:
+- PANT-4152
+complexity: high
+methodology: bdd
+depends_on: ["s33-put-through-page"]
+description: |
+  Two real put-throughs failed with the carrier's own dial: the announcement was already running when the phone was
+  answered, a pressed 1 was lost, the phone the caller called from was rung, and the caller came back to a
+  receptionist who greeted them as new. On a Plivo line Cardea now rings each phone on a call of its own while the
+  caller stays on the stream (D161). The message taken afterwards knows the number the caller chose.
+acceptance_criteria:
+- "The first phone rings less than two seconds after the decision; phones ring one at a time, for a minute in all, and never the number the caller calls from."
+- "The person hears who calls and why, twice, with at least 20 seconds; a 1 counts at any moment; 2 or no key passes to the next phone."
+- "Voicemail never gets the caller."
+- "The caller hears unbroken sound with a few words about every 20 seconds, and can ask for a message or stop."
+- "After a 1 both are joined and either can end it; the outcome is forwarded, reached yes."
+- "When nobody takes it, the same conversation goes on: no opening line, nothing asked again, and the record holds the line the caller heard."
+- "A caller who hangs up stops the ringing; a carrier that refuses the second call leads to a message."
+- "'The number I called from' puts the real number in the message, read back digit by digit on request or at the close; a caller who only asks which number they call from is not told; a hidden number is asked for."
+- "The log has times and closed words only: no number, no name, no digit other than whether a 1 or a 2 came."
+proof:
+- apps/receptionist/test/adapters/phone-plivo/ring.test.ts
+- apps/receptionist/test/adapters/numbers/plivo-end-call.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts
+- apps/receptionist/test/screening/own-number.test.ts
+- apps/receptionist/test/screening/own-number-call.test.ts
+- apps/receptionist/test/boundary/operator-dial.test.ts
+result:
+- "Probed on two of our own numbers: keys at four moments, a lone caller in a room, taking back a ringing call. Not proven: two calls joined, a real person's phone, voicemail."
+- "Left for later: the music as a setting, keeping what a caller says while they wait, and the same on Gemini Live, Grok, LiveKit, Telnyx and Bandwidth."
