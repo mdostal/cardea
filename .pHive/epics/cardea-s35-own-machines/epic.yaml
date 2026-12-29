@@ -1,0 +1,22 @@
+name: cardea-s35-own-machines
+title: "One Cardea on several machines of your own, from a card you only plug in"
+status: in_progress   # s35-pi-kit first; the join key (PANT-4140) is planned and grilled before any code
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D9
+- D10
+- D41
+- D110
+done_when: "A Raspberry Pi with only power and a cable becomes a Cardea machine, and with a one-time key it joins an existing Cardea, stands by, and takes over a line when a person moves it there."
+stories:
+- id: s35-pi-kit
+  ticket: PANT-4139
+  title: "A card that makes a Raspberry Pi a Cardea machine with only power and a cable"
+  complexity: high
+  depends_on: []

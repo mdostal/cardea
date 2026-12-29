@@ -59,6 +59,8 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 
 Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64-bit system: Raspberry Pi OS on Debian 12 or 13, or plain Debian.
 
+**The short way is a card that sets itself up: [raspberry-pi.md](raspberry-pi.md).**
+
 - **Tried on 29 December 2026**, in an emulated Debian 13 on arm64: Cardea sets up a receptionist, starts and serves its page. Its compiled parts are built for the 16 KB memory pages a Raspberry Pi 5 uses.
 - **Not tried yet**: a real Raspberry Pi, building Cardea there, a phone call, a meeting and the speech models that run on the machine itself.
 - **Meetings in a browser window**: `cardea setup chrome` installs Google Chrome for arm64. Each meeting draws a face and needs over a gigabyte of memory.

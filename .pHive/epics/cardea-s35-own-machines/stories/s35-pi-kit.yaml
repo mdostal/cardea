@@ -1,0 +1,33 @@
+id: s35-pi-kit
+epic: cardea-s35-own-machines
+title: "A card that makes a Raspberry Pi a Cardea machine with only power and a cable"
+status: in_progress
+ticket: PANT-4139
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  The official Raspberry Pi OS Lite image stays as it is. A kit folder and one small file per device go on its boot
+  partition; the first start does the rest with nobody at the device and no large download.
+acceptance_criteria:
+- "Given a card with the kit and a device file, when the device starts, then it has its name, a login with the given key only, automatic security updates, Cardea as a service that restarts by itself, and it joined Tailscale."
+- "Given the power is cut during the first start, when it starts again, then it goes on and ends in the same state."
+- "Given no network at the first start, then everything but Tailscale is done, and Tailscale follows once the network is there."
+- "Given a missing, damaged or wrong device file or kit, then the result file on the card says in plain words what to do, and nothing half done answers."
+- "The device file is wiped once used. No secret is in the image, the kit, the result file or this repository."
+test_plan:
+- "test/scripts/pi-kit.test.ts: how the device file is read, what is refused, no secret in the result."
+- "By hand, the unchanged image and its kernel in a full arm64 emulation: first and second start, a power cut, no network at first."
+context:
+  key_files:
+  - path: packaging/pi/first-boot
+    purpose: "What the device does at its first start"
+  - path: scripts/pi-kit
+    purpose: "Makes the kit"
+files_to_modify:
+- file: scripts/install-server
+  change: "--at-home and --bundle"
+- file: scripts/install
+  change: "Takes a Cardea that was built elsewhere"
+proof:
+- "test/scripts/pi-kit.test.ts"
