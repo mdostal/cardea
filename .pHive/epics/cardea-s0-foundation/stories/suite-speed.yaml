@@ -1,0 +1,19 @@
+id: suite-speed
+epic: cardea-s0-foundation
+title: 'The full test run finishes in under ten minutes'
+status: in_progress
+complexity: medium
+methodology: tdd
+depends_on: []
+description: >-
+  Nearly all of a full run was SQLite waiting for the disk on every commit, and most of its
+  failures came from load or from ports taken by something else. PANT-4061.
+acceptance_criteria:
+- 'A full `npm run test:verify` finishes in under 10 minutes on the build machine.'
+- 'No test is deleted, skipped or weakened.'
+- 'An operator’s install still waits for the disk on every commit, proven by a test.'
+- 'Ports chosen in advance come from outside the range the system hands out, and no two test processes get the same one.'
+- 'Two full runs in a row have no failure caused by load or ports.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
