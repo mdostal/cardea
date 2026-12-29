@@ -93,7 +93,11 @@ export const storageBackupOperation: Operation<typeof backupInput, typeof backup
 };
 
 const connectInput = z.strictObject({
-  repository: z.string().trim().min(1, 'pass the restic repository, such as gs:<bucket>:/cardea or s3:https://<endpoint>/<bucket>').max(1024),
+  repository: z
+    .string()
+    .trim()
+    .min(1, 'pass the restic repository, such as gs:<bucket>:/cardea or s3:https://<endpoint>/<bucket>')
+    .max(1024),
 });
 
 const connectOutput = z.strictObject({ adapter: z.string(), lines: z.array(z.string()), next: z.string() });
