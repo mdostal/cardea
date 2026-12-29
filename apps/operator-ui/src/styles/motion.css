@@ -265,6 +265,14 @@
   }
 }
 
+@keyframes motion-ring {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+}
+
 @keyframes motion-live {
   50% {
     box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 30%, transparent);

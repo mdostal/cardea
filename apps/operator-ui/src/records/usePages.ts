@@ -18,6 +18,11 @@ export interface Pages<P> {
   /** Why it failed, for a refusal that is no fault. */
   error: unknown;
   retry(): void;
+  /**
+   * Reads the first page again without a word, for something new on top: the rows shown and the older pages stay. A row
+   * may then be on two pages; the first one is the newer.
+   */
+  refresh(): void;
   /** Null when there is no older page. */
   more: (() => void) | null;
   /** The older page could not be read; `more` asks again. */
@@ -36,6 +41,8 @@ export function usePages<P extends { next: string | null }>(
   const latest = useRef(read);
   latest.current = read;
   const wanted = useRef('');
+  const latestScope = useRef(scope);
+  latestScope.current = scope;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read the list again.
   useEffect(() => {
@@ -51,6 +58,20 @@ export function usePages<P extends { next: string | null }>(
       live = false;
     };
   }, [scope, key, round]);
+
+  const refresh = useCallback(() => {
+    const from = latest.current;
+    from(undefined).then(
+      (page) =>
+        wanted.current === key &&
+        setDone((old) =>
+          old?.key === key && old.scope === scope && latestScope.current === scope
+            ? { ...old, pages: old.pages.length === 1 ? [page] : [page, ...old.pages] }
+            : old,
+        ),
+      () => undefined,
+    );
+  }, [key, scope]);
 
   const loading = useRef(false);
   const own = done?.scope === scope ? done : null;
@@ -78,6 +99,7 @@ export function usePages<P extends { next: string | null }>(
     failed: failed?.key === key,
     error: failed?.error,
     retry: () => setRound((n) => n + 1),
+    refresh,
     more: next ? more : null,
     moreFailed,
   };

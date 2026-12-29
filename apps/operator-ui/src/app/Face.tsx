@@ -2,6 +2,7 @@
 // colour of its own when it has none, or until the picture is there. It is decoration: the name always stands beside it.
 import { useEffect, useState } from 'react';
 import type { OperationsClient } from '../api/client';
+import { useLiveNow } from './live-now';
 import { type Receptionist, useReceptionists } from './receptionists';
 import { twoLines } from './scope';
 import { useServices } from './services';
@@ -44,35 +45,58 @@ export function toneOf(id: string): number {
   return sum % TONES;
 }
 
-export function Face({ one, small = false }: { one: Receptionist; small?: boolean }) {
+/** `live` draws the ring of one in a conversation now; the words for it stand beside the face. */
+export function Face({ one, small = false, live = false }: { one: Receptionist; small?: boolean; live?: boolean }) {
   const { client } = useServices();
   const [picture, setPicture] = useState<string | null>(null);
   const { slug, assistant } = one;
   const id = assistant?.id ?? slug;
   const has = assistant?.picture === true;
   useEffect(() => {
-    let live = true;
+    let here = true;
     setPicture(null);
-    if (has) void pictureOf(client, slug, id).then((src) => live && setPicture(src));
+    if (has) void pictureOf(client, slug, id).then((src) => here && setPicture(src));
     return () => {
-      live = false;
+      here = false;
     };
   }, [client, slug, id, has]);
   return (
-    <span className={small ? 'face small-face' : 'face'} data-tone={toneOf(id)} aria-hidden="true">
+    <span
+      className={small ? 'face small-face' : 'face'}
+      data-tone={toneOf(id)}
+      data-live={live || undefined}
+      aria-hidden="true"
+    >
       {picture ? <img src={picture} alt="" /> : initialsOf(twoLines(one).name)}
     </span>
   );
 }
 
-/** Up to three faces, one over the other, for a group or everyone. */
+/** Up to three faces, one over the other, for a group or everyone; those in a conversation now come first. */
 export function Faces({ of }: { of: readonly Receptionist[] }) {
+  const { busy } = useLiveNow();
+  const first = [...of].sort((a, b) => Number(busy.has(b.slug)) - Number(busy.has(a.slug)));
   return (
     <span className="faces" aria-hidden="true">
-      {of.slice(0, 3).map((one) => (
-        <Face key={one.slug} one={one} small />
+      {first.slice(0, 3).map((one) => (
+        <Face key={one.slug} one={one} small live={busy.has(one.slug)} />
       ))}
     </span>
+  );
+}
+
+/** After a name in what a screen reader hears: that this one is in a conversation now. */
+export const LIVE_WORDS = ', in a conversation now';
+
+/** "live", or "2 live" for several, beside a name; nothing while nobody is in a conversation. */
+export function LiveWord({ of, count = false }: { of: readonly Receptionist[]; count?: boolean }) {
+  const { busy } = useLiveNow();
+  const n = of.filter((one) => busy.has(one.slug)).length;
+  return n === 0 ? null : (
+    <>
+      {' '}
+      <span className="live-word">{count ? `${n} live` : 'live'}</span>
+    </>
   );
 }
 

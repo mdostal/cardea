@@ -16,7 +16,7 @@ From the repository root (Node 24.15 or newer):
 | `npm test` | Every Vitest project, including `operator-ui` (happy-dom) |
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
-| `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
+| `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls, and calls to receptionists that are not chosen, in a browser against the real service (see below) |
 | `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
 | `npm run ui:e2e:demo -w @cardea/operator-ui` | The browser demo walked through set-up (see [demo.md](demo.md)) |
 | `npm run ui:e2e:site -w @cardea/operator-ui` | The built website under `/cardea/`: first screen, install cards, contrast, links and the demo at 390 and 1440 wide, light and dark (see [launch.md](launch.md#building-the-website)) |
@@ -304,18 +304,19 @@ and shows the offline screen, with the screen itself in `test/app/offline.test.t
 
 ## Call alerts
 
-`CallAlerts` (in the shell, above every screen) reads the event stream of the receptionist worked with.
+`CallAlerts` (in the shell, above every screen) hears every receptionist this device may reach, chosen or not.
 On `session.started`:
 
-- **In-page alert, always**: an accent banner ("A call has started on Ada, front desk.", with that face, a link to the live
-  panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
-  `session.ended` arrives. No permission is needed. While the live panel shows a call the banner is
-  only read out, because the panel itself says it.
-- **Notification, when allowed**: "Cardea: a call has started", the receptionist's slug as the body,
+- **In-page alert, always**: an accent banner ("A call has started on Ada, front desk.", with that face, and the company when
+  there are several; one line for each receptionist with a call; a link that opens that call with its
+  receptionist chosen, `/live/<session>?of=<slug>`; Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
+  `session.ended` arrives. No permission is needed. While the live panel shows a call, its own line is
+  only read out, because the panel itself says it. The operator's own test talk raises no alert.
+- **Notification, when allowed**: "Cardea: a call has started", the receptionist's name as the body,
   the app icon and the single-colour badge. Nothing from the event's `untrusted` field is read, so
   caller text never reaches a lock screen. One per call: a repeated `session.started` for the same
   session shows none, and a call older than two minutes (a replay on load) lights the banner only.
-  Clicking it focuses the window on the live panel. Where the page cannot construct a notification
+  Clicking it opens that call in the window. Where the page cannot construct a notification
   (Chrome on Android) the service worker shows it, and `public/notify-sw.js` handles the click.
 - **Tone, optional**: a short chime made with Web Audio (no audio file), off until turned on.
 
@@ -483,9 +484,15 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
 
 ## Event stream
 
-`openEventStream` reads `/api/v1/events/stream?slug=<slug>` with a fetch-based reader so the bearer
-can go in the header. Each frame's `id` is its `seq`. On `reset`, or when the connection drops, it
-reconnects with `Last-Event-ID` set to the highest `seq` seen. `createEventStore` keeps one entry per
+A tab holds one connection, `/api/v1/events/stream?receptionists=all`, however many receptionists there
+are: `shareStreams` (`src/api/shared-stream.ts`) hands each part of the page the events of the receptionist
+it asked for, or of all. The service decides whose events come. `LiveNowProvider` (`src/app/live-now.tsx`)
+keeps who is in a conversation now, for the alert, the faces and the list. After a break it asks for what
+it missed of each receptionist; the `live` frame then says which conversations still go on.
+
+`openEventStream` reads `/api/v1/events/stream` with a fetch-based reader so the bearer
+can go in the header. Given a `slug` it reads that one receptionist. On `reset`, or when the connection drops, it
+reconnects with `Last-Event-ID` set to the highest `seq` seen of each receptionist. `createEventStore` keeps one entry per
 `seq` in order, however the frames arrived; `useEvents` reads it from React.
 
 Besides `data`, `untrusted`, `at` and `sessionId`, a frame may carry `channel` (`phone` or `message`)
@@ -621,8 +628,11 @@ They show only what the operations return.
   line each for a company, with the number, the names they gave, how many times, who answered and the last time. The
   phone line and the time narrow it. Callers without a number are one line at the end. Pressing one opens their
   conversations.
-- **A receptionist that could not be read** is named above the list; the others are still shown. A call in progress of
-  the receptionist worked with comes from the event stream and is pinned on top.
+- **A receptionist that could not be read** is named above the list; the others are still shown.
+- **Going on now**: a conversation in progress of anyone listed is a row on top, marked "Live", with the caller's
+  last words and the time so far. It opens the live view. When it ends it says "Just ended" until its finished
+  row is in the list. In the row of receptionists and in the chooser, a face in a conversation has a ring and
+  the word "live"; a company says how many.
 - A row's link says whose conversation it is (`/calls/<id>?of=<receptionist>`), so it opens whoever is chosen, and Back
   returns to the same list. An address with the id alone asks `conversations.find` who holds it
   (`src/app/ForHolder.tsx`). A device without `read_sensitive` sees "Hidden for this device" and no summary.
