@@ -8,6 +8,7 @@ import type { CallNotes } from '../../src/calls/notes.js';
 import { createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-store.js';
 import type { TranscriptLine } from '../../src/contracts/meeting-transcript.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
+import { deletePerson } from '../../src/data-handling/person.js';
 import { deleteMeetings, type MeetingReason } from '../../src/meetings/store.js';
 import { type LookDeps, lookForTranscripts } from '../../src/meetings/transcripts/look.js';
 import { askForTranscript, transcriptStatus } from '../../src/meetings/transcripts/status.js';
@@ -350,6 +351,25 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await w.pass(HOUR);
     expect(w.service.asked).toEqual([]);
     expect(await w.status()).toMatchObject({ state: 'not_there', canAsk: false });
+  });
+
+  it('somebody in it was forgotten: their words do not come back from the service', async () => {
+    const w = await world();
+    await w.heard('own-1', [[1, 'Good morning.']]);
+    await w.over();
+    w.ready(lines([1, 'Good morning.']));
+    await w.db.transaction((tx) =>
+      deletePerson(
+        tx,
+        'example-salt',
+        { contactIds: ['contact-1'], nodeIds: [], localNodeIds: [], organisers: [] },
+        async () => undefined,
+      ),
+    );
+    expect(await w.calls()).toEqual([]);
+    await w.pass(HOUR);
+    expect(w.service.asked).toEqual([]);
+    expect(await w.status()).toMatchObject({ canAsk: false });
   });
 
   it('sent away with a goodbye, and cut off before it was out: that no is kept; a "wait" leaves none', async () => {

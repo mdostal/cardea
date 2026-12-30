@@ -441,7 +441,7 @@ const NOBODY: Record<string, string> = {
     'settings, and words the operator wrote for everybody',
   'install_knowledge kg_public kg_public_fts knowledge_reads knowledge_pages knowledge_facts knowledge_looks':
     "the business's own public facts",
-  'meeting_states meeting_targets meeting_networking meeting_intro meeting_assistants meeting_cover meeting_cover_say meeting_research meeting_companion meeting_companion_series meeting_sent_for meeting_notes_for meeting_note_claims note_deliveries meeting_runs meeting_phone meeting_phone_calls meeting_stance':
+  'meeting_states meeting_targets meeting_networking meeting_intro meeting_assistants meeting_cover meeting_cover_say meeting_research meeting_companion meeting_companion_series meeting_sent_for meeting_notes_for meeting_note_claims note_deliveries meeting_runs meeting_phone meeting_phone_calls meeting_stance meeting_objections meeting_way_live meeting_way_tries meeting_transcripts meeting_transcript_found':
     'how a meeting is run, by its id',
   'daily_routes daily_notices daily_brief_days daily_brief_requests reply_trust find_state dm_receipts':
     'counts, days and hashes of a message',

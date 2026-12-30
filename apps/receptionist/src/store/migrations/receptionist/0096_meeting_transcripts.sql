@@ -6,7 +6,7 @@
 -- `meeting_transcript_found` is each transcript that was stored, by the service's own id of it: the same one is stored
 -- once. What it said is in the call (`call_id`), and goes with the meeting: see 0097.
 -- `stopped`: the recording was stopped at some time in this meeting, by whomever, also when it went on later. What was
--- said then is in no gap and is asked for by nobody, so nothing is fetched for that meeting.
+-- said then is in no gap and is asked for by nobody, so nothing is fetched for that meeting. Set, too, when a person in it is forgotten: the service still has their words.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table meeting_transcripts (
   meeting_id text primary key references meetings (id) on delete cascade,

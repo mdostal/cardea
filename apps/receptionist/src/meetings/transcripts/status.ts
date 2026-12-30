@@ -33,7 +33,7 @@ const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
   unreachable: (s) => `${s} could not be reached within a day`,
   not_set_up: (s) => `nothing is connected that can read ${s}'s transcripts`,
   empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
-  off: () => 'recording was off or was stopped in this meeting',
+  off: () => 'recording was off or was stopped in this meeting, or somebody in it was forgotten since',
 };
 
 const mayAsk = (row: TranscriptRow, now: number): boolean =>

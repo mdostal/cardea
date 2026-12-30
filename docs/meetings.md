@@ -821,7 +821,7 @@ Some meeting services write a transcript themselves. With an adapter for it set 
 - **When.** From two minutes after the end of the meeting, at growing pauses (3 minutes at first, 2 hours at most), for 24 hours, also after a restart. When no way in worked, from the planned end. When the service names a longer wait, Cardea keeps to it.
 - **What.** Cardea heard the whole meeting: nothing is fetched, unless you press **Look for that transcript now**. It heard nothing: the notes are made from the service's transcript and say so. There is a marked gap: only the lines of that gap are put in. Each fetched line names its source.
 - **It is not there.** The page says why: transcription was off, there is no right to read it, the plan has none, or it was not ready within the day.
-- **After somebody's no,** "stop recording" or a right that was withdrawn, nothing is fetched. The same when you stopped the recording yourself, also if you started it again later: what was said in between stays out, so Cardea does not ask for that meeting at all.
+- **After somebody's no,** "stop recording" or a right that was withdrawn, nothing is fetched. The same when you stopped the recording yourself, also if you started it again later: what was said in between stays out, so Cardea does not ask for that meeting at all. And the same when you forget somebody who was in it.
 - **A setup interview** is never looked for.
 - **It is text from outside:** data in every prompt, under `untrusted` on the API and MCP. The notes go to you only.
 - **Deleting the meeting deletes what was fetched.** The file at the service stays; delete it there.
