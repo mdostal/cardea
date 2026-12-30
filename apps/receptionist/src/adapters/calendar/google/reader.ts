@@ -23,7 +23,7 @@ import {
   type OtherCalendars,
 } from '../../../contracts/other-calendars.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
-import { EventsPageSchema, eventOf, isOfSeries } from './events.js';
+import { type AnswerOf, EventsPageSchema, eventOf, isOfSeries } from './events.js';
 import { type GrantSeams, requestGrant } from './grant.js';
 import {
   GOOGLE_CALENDAR_LIST_URL,
@@ -66,10 +66,20 @@ const FreeBusyAnswerSchema = z.object({
 /** The calendars of an account, as the provider lists them: an id, the name, and the name its owner gave it here. */
 const CalendarListPageSchema = z.object({
   items: z
-    .array(z.object({ id: z.string().min(1), summary: z.string().default(''), summaryOverride: z.string().optional() }))
+    .array(
+      z.object({
+        id: z.string().min(1),
+        summary: z.string().default(''),
+        summaryOverride: z.string().optional(),
+        accessRole: z.string().optional(),
+        primary: z.boolean().optional(),
+      }),
+    )
     .default([]),
   nextPageToken: z.string().min(1).optional(),
 });
+/** A calendar that is no person's own: a further one of the account, or one that several people share. */
+const NOBODYS_CALENDAR = /@(?:[a-z0-9-]+\.)*calendar\.google\.com$/i;
 const CALENDAR_LIST_PAGES = 4;
 const CALENDAR_NAME_MAX = 200;
 
@@ -140,8 +150,16 @@ export function createGoogleReader(
     return ask(schema, url, await tokens.get(signal), signal, seen);
   };
 
+  /** The account's own address, which names its first calendar; known once the calendars were listed. */
+  let account: string | undefined;
+
   /** Every event of one calendar in the window; a later page that fails leaves it incomplete. */
-  const read = async (calendar: string, window: CalendarWindow, signal: AbortSignal) => {
+  const read = async (
+    calendar: string,
+    window: CalendarWindow,
+    signal: AbortSignal,
+    of: AnswerOf = NOBODYS_CALENDAR.test(calendar) ? { account } : 'calendar',
+  ) => {
     const events: OtherCalendarEvent[] = [];
     let skipped = 0;
     let next: string | undefined;
@@ -154,7 +172,7 @@ export function createGoogleReader(
         return { events, complete: false, skipped };
       }
       for (const item of answer.items) {
-        const event = eventOf(item);
+        const event = eventOf(item, of);
         if (event === 'skipped') skipped += 1;
         else if (event !== undefined) events.push({ event, series: isOfSeries(item) });
       }
@@ -180,8 +198,11 @@ export function createGoogleReader(
         const answer = await page(CalendarListPageSchema, url, signal, seen).catch((error: unknown) => {
           throw seen.status === 403 ? new CalendarListNotAllowedError() : error;
         });
-        for (const { id, summary, summaryOverride } of answer.items) {
-          if (isCalendarId(id)) found.push({ id, name: (summaryOverride ?? summary).slice(0, CALENDAR_NAME_MAX) });
+        for (const { id, summary, summaryOverride, accessRole, primary } of answer.items) {
+          if (primary === true) account = id;
+          if (!isCalendarId(id)) continue;
+          const name = (summaryOverride ?? summary).slice(0, CALENDAR_NAME_MAX);
+          found.push({ id, name, ...(accessRole === 'owner' ? { owned: true as const } : {}) });
         }
         next = answer.nextPageToken;
         if (next === undefined) break;
@@ -189,6 +210,8 @@ export function createGoogleReader(
       return found;
     },
     async read(calendar: string, window: CalendarWindow, signal: AbortSignal) {
+      // Who made an event on such a calendar is told only by comparing with the account's own address.
+      if (NOBODYS_CALENDAR.test(calendar) && account === undefined) await others.list(signal).catch(() => undefined);
       const { events, complete } = await read(calendar, window, signal);
       return { events, complete };
     },

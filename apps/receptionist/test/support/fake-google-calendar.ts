@@ -54,6 +54,8 @@ export interface FakeGoogle {
    * them is stored there, with the private properties it was sent with.
    */
   calendars: Map<string, GoogleItem[]>;
+  /** Of those, the ones the account owns; it can only read the others (PANT-4248). */
+  owned: Set<string>;
   /**
    * The account's own address. An event booked with a guest at it, or at one of its plus addresses, is
    * also put on `primary` as an invitation, without the private properties, as the provider does.
@@ -243,7 +245,12 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
         const next = at + google.pageSize;
         return json(200, {
           kind: 'calendar#calendarList',
-          items: ids.slice(at, next).map((id) => ({ id, summary: `Calendar ${id}`, accessRole: 'reader' })),
+          items: ids.slice(at, next).map((id) => ({
+            id,
+            summary: `Calendar ${id}`,
+            accessRole: google.owned.has(id) ? 'owner' : 'reader',
+            ...(id === google.account ? { primary: true } : {}),
+          })),
           ...(next < ids.length ? { nextPageToken: String(next) } : {}),
         });
       }
@@ -274,6 +281,7 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
     },
     items,
     calendars: new Map(),
+    owned: new Set(),
     written: [],
     pageSize: 2,
     granted: [],
