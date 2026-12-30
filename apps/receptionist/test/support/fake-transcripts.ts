@@ -67,7 +67,7 @@ export function fakeTranscripts(service: FakeTranscriptService): MeetingTranscri
         return { kind: 'failed', reason: why, ...(wait === undefined ? {} : { retryAfterMs: wait }) };
       }
       if (service.missing !== undefined) return { kind: 'not_there', reason: service.missing };
-      const there = service.held.filter((one) => one.link === link).map((one) => ({ came: [], ...one }));
+      const there = service.held.filter((one) => one.link === link).map((one) => ({ people: [], ...one }));
       const mine = ownSessions(own, there, service.now());
       if (mine.kind === 'none') return { kind: 'not_there', reason: mine.reason };
       if (mine.sessions.some(({ session }) => !session.ready)) return { kind: 'not_there', reason: 'not_ready' };

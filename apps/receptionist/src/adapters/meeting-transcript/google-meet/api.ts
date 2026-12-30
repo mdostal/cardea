@@ -67,6 +67,8 @@ const participants = z.object({
       z.object({
         name: z.string(),
         earliestStartTime: when.optional(),
+        // Unset while they are in it.
+        latestEndTime: when.optional(),
         signedinUser: named,
         anonymousUser: named,
         phoneUser: named,
@@ -252,10 +254,12 @@ export function googleMeetTranscripts(
       const people = await peopleOf(name, signal);
       sessions.push({
         name,
-        people,
+        who: people,
         from: startTime,
         to: endTime,
-        came: people.flatMap(({ earliestStartTime }) => earliestStartTime ?? []),
+        people: people.flatMap(({ earliestStartTime: came, latestEndTime: left }) =>
+          came === undefined ? [] : [{ came, left }],
+        ),
       });
     }
     return sessions;
@@ -292,14 +296,15 @@ export function googleMeetTranscripts(
       const pages = await all(transcripts, `${session.name}/transcripts`, { pageSize: PAGE }, signal);
       for (const { name, state } of pages.flatMap((page) => page.transcripts)) {
         if (state !== 'FILE_GENERATED') return none('not_ready');
-        listed.push({ name, people: session.people, from, to });
+        listed.push({ name, people: session.who, from, to });
       }
     }
     if (listed.length === 0) return none(settled ? 'transcription_off' : 'not_ready');
     const read: ServiceTranscript[] = [];
     for (const { name, people, from, to } of listed) {
-      const lines = await linesOf(name, people, signal);
-      read.push({ id: name, lines: lines.filter(({ at }) => at >= from && at < to) });
+      const all = await linesOf(name, people, signal);
+      const lines = all.filter(({ at }) => at >= from && at < to);
+      read.push({ id: name, lines, cut: lines.length < all.length });
     }
     return { kind: 'found', transcripts: read };
   }

@@ -581,6 +581,31 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     expect(await w.ask()).toMatchObject({ ok: false });
   });
 
+  it('a no that is written down after it was fetched takes the lines out again, and the notes made of them', async () => {
+    const alone = await world();
+    await alone.over('failed', 'unreachable');
+    alone.ready(lines([1, 'Good morning.']));
+    await alone.pass(3 * MINUTE);
+    expect(await alone.calls()).toHaveLength(1);
+    await objectTo(alone.db, alone.id, 'notetaker', alone.clock.now);
+    expect(await alone.calls()).toEqual([]);
+    expect(await alone.db.all('select * from call_notes')).toEqual([]);
+    expect(await alone.status()).toMatchObject({ state: 'objected', lines: null, stays: null, canAsk: false });
+
+    const beside = await world();
+    await beside.heard('own-1', [[1, 'Before.']]);
+    await openGap(beside.db, 'own-1', 5 * MINUTE, 'connection');
+    await beside.over();
+    beside.ready(lines([6, 'In the gap.']));
+    await beside.pass(3 * MINUTE);
+    await beside.notes();
+    await objectTo(beside.db, beside.id, 'notetaker', beside.clock.now);
+    expect(await beside.turns('own-1')).toEqual([['Before.', null]]);
+    expect(await beside.db.get('select state, result from call_notes')).toEqual({ state: 'waiting', result: null });
+    expect(await beside.notes()).toHaveLength(1);
+    expect(JSON.stringify(beside.requests)).not.toContain('In the gap.');
+  });
+
   it('it gives nothing for a day: the reason is what happened', async () => {
     for (const [why, says] of [
       ['busy', 'too many requests'],

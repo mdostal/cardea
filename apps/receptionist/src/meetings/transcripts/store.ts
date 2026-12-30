@@ -48,7 +48,8 @@ export interface TranscriptRow {
   meeting_id: string;
   link: string | null;
   state: TranscriptState;
-  reason: NoTranscript | null;
+  /** Of a found one only `cut`: a part of it was left out, as not of this meeting. */
+  reason: NoTranscript | 'cut' | null;
   asked: number;
   tries: number;
   over_at: string | null;
@@ -213,17 +214,12 @@ async function addLines(tx: Store, callId: string, startedAt: number, lines: rea
   }
 }
 
-/** The notes of a call are written again from all its lines, and go out again to where the operator has them sent. */
-async function notesFrom(tx: Store, meetingId: string, callId: string) {
-  await tx.run('delete from call_action_items where call_id = ?', [callId]);
-  const again = await tx.get("select 1 from call_notes where call_id = ? and state = 'written'", [callId]);
+/** The notes of a call are written again from all its lines. The ones there are stay until then (call-notes.ts). */
+async function notesFrom(tx: Store, callId: string) {
   await tx.run(
-    `insert into call_notes (call_id) values (?)
-       on conflict (call_id) do update set state = 'waiting', result = null, failures = 0`,
+    `insert into call_notes (call_id) values (?) on conflict (call_id) do update set state = 'waiting', failures = 0`,
     [callId],
   );
-  if (again !== undefined)
-    await tx.run('update note_deliveries set calls = max(calls - 1, 0) where meeting_id = ?', [meetingId]);
 }
 
 /**
@@ -262,6 +258,9 @@ export async function keepTranscripts(
     // Whatever the adapter handed over: only this meeting's own time, and nothing from after it was taken out.
     const notAfter = row.not_after === null ? own.to : Date.parse(row.not_after);
     const lines = cleanLines(fresh, own.from, Math.min(own.to, notAfter));
+    const left = fresh.some((one) => one.cut === true) || lines.length < fresh.flatMap((one) => one.lines).length;
+    // Of a gap that was over again only its own lines were wanted.
+    const cut = left && (missing.kind !== 'gaps' || missing.gaps.some(({ toMs }) => toMs === null));
     const [first] = lines;
     const lastLine = lines.at(-1);
     if (first === undefined || lastLine === undefined) return 'empty';
@@ -278,7 +277,7 @@ export async function keepTranscripts(
         });
         if (within.length === 0) continue;
         await addLines(tx, id, startedAt, within, adapterId);
-        await notesFrom(tx, meetingId, id);
+        await notesFrom(tx, id);
       }
     } else {
       callId = newOpaqueId();
@@ -303,7 +302,7 @@ export async function keepTranscripts(
       );
       await addLines(tx, callId, first.at, lines, adapterId);
       // Asked for beside Cardea's own words: the notes are made from those already, and are not made a second time.
-      if (missing.kind === 'all') await notesFrom(tx, meetingId, callId);
+      if (missing.kind === 'all') await notesFrom(tx, callId);
       await writeAudit(tx, {
         kind: 'call_recorded',
         actor: 'system',
@@ -323,9 +322,9 @@ export async function keepTranscripts(
       );
     }
     await tx.run(
-      `update meeting_transcripts set state = 'found', reason = null, link = null, next_at = null, updated_at = ?
+      `update meeting_transcripts set state = 'found', reason = ?, link = null, next_at = null, updated_at = ?
          where meeting_id = ?`,
-      [at, meetingId],
+      [cut ? 'cut' : null, at, meetingId],
     );
     return 'stored';
   });

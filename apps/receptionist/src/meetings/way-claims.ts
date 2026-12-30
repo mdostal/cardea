@@ -14,7 +14,7 @@ import { type ReceptionistStore, readReceptionistFile } from '../store/reception
 import type { Store } from '../store/sqlite.js';
 import { SETUP_INCOMPLETE } from '../store/system-store.js';
 import { roomKeys } from './rooms.js';
-import type { RoomEntry } from './transcripts/own.js';
+import { MAKES_ROOM_MS, type RoomEntry } from './transcripts/own.js';
 import { holdsNoMore, RENEW_MS, type Taken } from './ways-live.js';
 
 export type Objection = 'refused' | 'removed' | 'asked_to_leave' | 'stop_recording' | 'notetaker' | 'right_withdrawn';
@@ -59,9 +59,6 @@ async function roomsOfMeeting(store: ReceptionistStore, db: Store, meetingId: st
     ...(row.e164 === null || row.digits === null ? {} : { dialIn: { e164: row.e164, digits: row.digits } }),
   });
 }
-
-/** One joined by hand leaves for the next meeting only once that has begun: this long in it is not in it. */
-const MAKES_ROOM_MS = 30_000;
 
 /**
  * The other entries for one of these rooms at a time that overlaps, with the no to each and since when nothing said in
@@ -162,7 +159,8 @@ export async function entriesBeside(
     (file) =>
       file.all<{ origin: string; state: string; starts_at: string; ends_at: string; out_at: string; no: number }>(
         `select m.origin, m.state, m.starts_at, m.ends_at,
-             max(coalesce((select max(s.at) from meeting_states s where s.meeting_id = m.id and s.state = 'ended'), ''),
+             max(coalesce((select max(s.at) from meeting_states s where s.meeting_id = m.id
+                 and (s.state = 'ended' or (s.state = 'failed' and m.origin = 'operator'))), ''),
                coalesce((select max(coalesce(c.stopped_at, m.ends_at)) from meeting_captures c
                  where c.meeting_id = m.id), '')) as out_at,
              exists (select 1 from meeting_objections o where o.meeting_id = m.id) as no

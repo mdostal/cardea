@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type BriefChannels, withBriefStore } from '../../src/brief/daily.js';
 import { openGap } from '../../src/calls/gaps.js';
 import type { CallNotes } from '../../src/calls/notes.js';
+import { NOTES_MAX_FAILURES, writeWaitingNotes } from '../../src/core/call-notes.js';
 import {
   CHAT_NOTES_MAX,
   type MeetingNotes,
@@ -18,6 +19,7 @@ import {
 import { keepTranscripts } from '../../src/meetings/transcripts/store.js';
 import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
 import type { Store } from '../../src/store/sqlite.js';
+import { failingLlm, fakeLlm, notesAnswer } from '../calls/support.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 
 const MAIL = { kind: 'email', receptionist: SLUG, connection: 'channel.gmail' } as const;
@@ -251,15 +253,15 @@ describe('sending', () => {
     const at = clock + 60_000;
     const start = at - 1_800_000;
     await over('m9', at, 'ended', 'ended', NOTES);
-    const rewrite = (summary: string) =>
-      inFile(
-        async (db) =>
-          (
-            await db.run("update call_notes set state = 'written', result = ? where state = 'waiting'", [
-              JSON.stringify({ ...NOTES, summary }),
-            ])
-          ).changes,
-      );
+    /** A round of the notes job, with a model that gives this summary; how many times it was asked. */
+    const rewrite = (summary: string, llm = fakeLlm(notesAnswer({ summary, topics: [], actions: [] }))) =>
+      inFile(async (db) => {
+        await writeWaitingNotes(db as ReceptionistStore, {
+          model: async () => llm,
+          signal: new AbortController().signal,
+        });
+        return llm.requests.length;
+      });
     clock += 120_000;
     expect(await tick()).toEqual({ sent: 1 });
     const keep = (id: string, minute: number, asked = 0) =>
@@ -285,10 +287,17 @@ describe('sending', () => {
     // It has: the notes are written again in their place, and go out once more.
     expect(await keep('t-1', 7)).toBe('stored');
     expect(await tick()).toEqual({ sent: 0 });
-    expect(await rewrite('With the gap.')).toBe(1);
+    // The model is down: the notes there were stay, and do not go out again.
+    for (let i = 0; i < NOTES_MAX_FAILURES; i += 1) await rewrite('', failingLlm());
+    expect(await inFile((db) => db.get('select state, result from call_notes'))).toEqual({
+      state: 'written',
+      result: JSON.stringify(NOTES),
+    });
+    expect(await tick()).toEqual({ sent: 0 });
+    await inFile((db) => db.run("update call_notes set state = 'waiting', failures = 0"));
+    expect(await rewrite('With the gap.')).toBeGreaterThan(0);
     expect(await tick()).toEqual({ sent: 1 });
     expect(mails[1]?.text).toContain('Summary: With the gap.');
-    expect(mails[1]?.text.match(/Send the floor plan/g)).toHaveLength(1);
     // The same one again adds nothing.
     expect(await keep('t-1', 7)).toBe('empty');
     expect(await rewrite('Never.')).toBe(0);

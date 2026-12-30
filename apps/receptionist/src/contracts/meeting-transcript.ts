@@ -38,13 +38,15 @@ export interface ServiceTranscript {
   /** The service's own id of it: the same transcript has the same id each time. */
   id: string;
   lines: readonly TranscriptLine[];
+  /** It has more, which is left out because it is not from this meeting's own time. */
+  cut?: boolean;
 }
 
 /**
  * Why there is none. Only `not_ready` may change by itself. `withdrawn`: a right that was given for this meeting was
  * taken back, which is a person's no and ends everything for it. `sign_in_ended`: the operator's own permission is
  * missing or ran out, which is nobody's no. `api_off`: the service's API is not enabled for the operator's client.
- * `not_held`: the room was used, and nothing shows that it was for this meeting. `earlier_no`: somebody said no in the
+ * `not_held`: people were in the room, and nothing shows that they came for this meeting. `earlier_no`: somebody said no in the
  * meeting before it, and the room was never empty between the two.
  */
 export const TRANSCRIPT_MISSING = [
