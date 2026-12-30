@@ -57,7 +57,7 @@ describe('a busy answer is a missed call (PANT-3654)', () => {
         forwardTargets: { resolve: async () => undefined },
         openingLine: async () => 'Welcome to our studio.',
         // A Plivo line cannot say the recording notice yet: a recorded call is refused busy.
-        recordingAnnouncement: async () => 'This call is recorded.',
+        recordingAnnouncement: async () => ({ announcement: 'This call is recorded.' }),
         resolveLine: async () => undefined,
         missed: async (call: Missed) => {
           missed.push(call);

@@ -22,11 +22,10 @@ import {
   type TurnHandler,
 } from '@cardea/conversation';
 import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
-import { AUDIO_CAPABLE_CHANNELS, RECORDING_ANNOUNCEMENT } from './paths.js';
+import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
-
-export { RECORDING_ANNOUNCEMENT };
+import { type AnnouncedOpening, announceRecording, type RecordingWording, spokenOpening } from './wording.js';
 
 /**
  * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
@@ -116,13 +115,17 @@ export function decideRecording(receptionist: string, policy: RecordingPolicy, p
   return audio ? 'audio' : 'transcript_only';
 }
 
-/** The greeting as spoken: the announcement first whenever audio is recorded. It cannot be left out. */
-export function announcedGreeting(mode: RecordingMode, greeting: string | undefined): string | undefined {
-  if (mode !== 'audio') return greeting;
-  return greeting === undefined || greeting.trim() === ''
-    ? RECORDING_ANNOUNCEMENT
-    : `${RECORDING_ANNOUNCEMENT} ${greeting}`;
+/** The greeting as spoken: with the announcement in the chosen wording whenever audio is recorded. It cannot be left out. */
+export function announcedGreeting(
+  mode: RecordingMode,
+  greeting: string | undefined,
+  wording?: RecordingWording,
+): string | undefined {
+  return mode === 'audio' ? spokenOpening(announceRecording(wording, greeting)) : greeting;
 }
+
+/** How many answered calls whose conversation has not begun are remembered with what they were told. */
+const TOLD_MAX = 500;
 
 export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   /** The receptionist these sessions belong to, for messages. */
@@ -165,8 +168,15 @@ export interface SessionRecording {
 export interface HostRecording {
   /** How a new call on this path would be recorded; rejects with `RecordingNotChosenError`. */
   mode(): Promise<RecordingMode>;
-  /** What a channel that speaks its own greeting must say first for a new call: the announcement, or nothing. */
-  announcement(): Promise<string | undefined>;
+  /**
+   * What a channel that speaks its own greeting must say for a new call: the greeting with the announcement in it,
+   * or nothing when no audio is recorded. With the channel's reference of the call, the answer holds for that call:
+   * its record keeps these words, and a call that was told nothing is not recorded, whatever is chosen meanwhile.
+   */
+  announcement(call?: {
+    channelSessionRef?: string;
+    greeting?: string | undefined;
+  }): Promise<AnnouncedOpening | undefined>;
   /** What is being kept of a channel session now; undefined when no session of it is live. */
   kept(channelSessionRef: string): { notes: boolean; audio: boolean } | undefined;
   /** The caller has heard the announcement: the recording of this channel session may start. Never rejects. */
@@ -191,6 +201,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
   const owners = new Map<string, string>();
   /** The channel's own reference of each live session. */
   const refs = new Map<string, string>();
+  /** What each answered call was told before its conversation begins; `undefined` when it was told nothing. */
+  const told = new Map<string, AnnouncedOpening | undefined>();
   const canRecordAudio =
     deps.recorder !== undefined &&
     deps.runtimeAudioRecording &&
@@ -201,8 +213,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     return { recordingId, stop: () => recorder.stop(channelSessionRef, recordingId) };
   };
 
-  const mode = async (): Promise<RecordingMode> =>
-    decideRecording(deps.receptionist, await deps.policy(), {
+  const decide = (policy: RecordingPolicy): RecordingMode =>
+    decideRecording(deps.receptionist, policy, {
       channelId: deps.channelId,
       runtimeAudioRecording: deps.runtimeAudioRecording,
       hasRecorder: deps.recorder !== undefined,
@@ -210,8 +222,18 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     });
 
   return {
-    mode,
-    announcement: async () => announcedGreeting(await mode(), undefined),
+    mode: async () => decide(await deps.policy()),
+    async announcement({ channelSessionRef, greeting } = {}) {
+      const policy = await deps.policy();
+      const opening = decide(policy) === 'audio' ? announceRecording(policy.wording, greeting) : undefined;
+      if (channelSessionRef === undefined) return opening;
+      // Asked twice for one call, the first answer is the one that is said.
+      if (told.has(channelSessionRef)) return told.get(channelSessionRef);
+      const [oldest] = told.keys();
+      if (oldest !== undefined && told.size >= TOLD_MAX) told.delete(oldest);
+      told.set(channelSessionRef, opening);
+      return opening;
+    },
     kept(channelSessionRef) {
       const owner = owners.get(channelSessionRef);
       const state = owner === undefined ? undefined : sessions.state(owner);
@@ -237,7 +259,12 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     },
 
     async begin({ sessionId, channelSessionRef, cover }) {
-      const decided = await mode();
+      const policy = await deps.policy();
+      const answered = told.has(channelSessionRef);
+      const opening = told.get(channelSessionRef);
+      told.delete(channelSessionRef);
+      const wanted = decide(policy);
+      const decided = answered && opening === undefined ? 'transcript_only' : wanted;
       const owner = owners.get(channelSessionRef);
       const joins = owner !== undefined && sessions.state(owner) !== undefined;
       sessions.open(sessionId, { mode: decided, ...(joins ? { sharedWith: owner } : {}) });
@@ -327,7 +354,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           const spoken =
             joins || deps.ownAnnouncement === true
               ? line
-              : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
+              : opening !== undefined
+                ? spokenOpening(opening)
+                : (announcedGreeting(sessions.mode(sessionId) ?? decided, line, policy.wording) ?? line);
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
         },
