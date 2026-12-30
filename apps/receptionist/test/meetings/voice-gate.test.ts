@@ -114,6 +114,7 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
   for (const [asked, said] of [
     [`${NAME}, what does the example plan cost?`, true],
     ['Are you a real person?', true],
+    ['Please stop recording.', true],
     ['What does the example plan cost?', false],
   ] as const)
     it(`allowed to answer its name, "${asked}" is ${said ? 'still answered' : 'not answered any more'}`, async () => {

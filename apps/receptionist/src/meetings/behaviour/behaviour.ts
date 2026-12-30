@@ -12,6 +12,7 @@ import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
 import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
 import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
+import { detectStopRequest } from '../../recording/stop-detector.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { asksIfPerson } from '../companion/sit-in.js';
 import { agendaState, COVER_HEARD_MAX, type CoverHeard } from '../cover/hand-back.js';
@@ -172,7 +173,7 @@ export interface MeetingBehaviour {
   onListens(cb: () => void): () => void;
   /**
    * Whether an answer to these words may be said, asked again right before it is: only listening, one to its name or
-   * to "are you a person?", and one to a turn it took while it listened already. Told not to answer, none.
+   * to "are you a person?", that the recording was stopped, and one to a turn it took while it listened already. Told not to answer, none.
    */
   answerRight(text: string): () => boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
@@ -304,7 +305,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let hushes = 0;
   const answerRight = (text: string): (() => boolean) => {
     const from = hushes;
-    const asked = namesReceptionist(text, names.receptionistName) || asksIfPerson(text, names.receptionistName);
+    const asked =
+      namesReceptionist(text, names.receptionistName) ||
+      asksIfPerson(text, names.receptionistName) ||
+      detectStopRequest(text);
     return () => !listens() || (!silent() && (from === hushes || asked));
   };
   /** The last lines of the meeting, for the conversation after it left and came back: data, in memory only. */
