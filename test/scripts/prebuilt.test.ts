@@ -67,7 +67,7 @@ function signRelease(t: ReturnType<typeof checkout>, out: string, ...more: strin
   const file = join(out, 'cardea-1.2.0.tar.gz');
   const app = mkdtempSync(join(tmpdir(), 'cardea-prebuilt-app-'));
   execFileSync('tar', ['-xzf', file, '-C', app]);
-  return { app, archive: readFileSync(file), signature: readFileSync(`${file}.sig`, 'utf8') };
+  return { app, archive: readFileSync(file), signature: readFileSync(`${file}.sig`) };
 }
 
 const build = (app: string) =>
