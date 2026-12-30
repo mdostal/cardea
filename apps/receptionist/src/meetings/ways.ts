@@ -31,6 +31,10 @@ export function readHandJoin(text: string): HandWay | undefined {
   return reason === undefined ? way : undefined;
 }
 
+/** What giving a meeting the last call of the phone account means. */
+export const LAST_CALL_WARNING =
+  ' It may take the last call your phone account holds: whoever calls meanwhile gets no ring.';
+
 /** What the operator confirms: the platform or the number, never the link or the digits. */
 export function handJoinConfirmation(slug: string, way: HandWay | undefined, lastCall = false): string {
   const number = way?.dialIn === undefined ? undefined : `the number ${way.dialIn.e164}`;
@@ -38,10 +42,7 @@ export function handJoinConfirmation(slug: string, way: HandWay | undefined, las
   const by = [link, number].filter((part) => part !== undefined).join(' or ');
   const cost = number === undefined ? '' : ' Calling a number costs money.';
   // The word is of no use where nothing is called.
-  const last =
-    lastCall && number !== undefined
-      ? ' It may take the last call your phone account holds: whoever calls meanwhile gets no ring.'
-      : '';
+  const last = lastCall && number !== undefined ? LAST_CALL_WARNING : '';
   return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}${last}`;
 }
 

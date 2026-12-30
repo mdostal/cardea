@@ -143,7 +143,17 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
-  registerOperationCommand(meetings, meetingsApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(meetings, meetingsApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--last-call',
+        field: 'last_call',
+        description: 'it may take the last call your phone account holds; also for a meeting that is already planned',
+      },
+    ],
+  });
   registerOperationCommand(meetings, meetingsDeclineOperation, { name: 'decline', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsJoinOperation, {
     name: 'join',

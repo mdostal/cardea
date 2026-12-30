@@ -887,6 +887,8 @@ export interface ScreenListening {
 export interface MeetingRecord extends MeetingRow {
   link: string | null;
   number: string | null;
+  /** The operator let it take the last call their phone account holds (PANT-4256). */
+  last_call?: boolean;
   /** The recorded call it was held in, for its notes and action items (PANT-3658); null before it is held. */
   call_id?: string | null;
   history: { state: MeetingState; reason: string | null; at: string }[];
@@ -2168,7 +2170,7 @@ export interface Operations {
   };
   'meetings.list': { input: { slug: string; limit?: number }; output: { meetings: MeetingRow[] } };
   'meetings.show': { input: MeetingRef; output: { meeting: MeetingRecord } };
-  'meetings.approve': { input: MeetingRef; output: MeetingActed };
+  'meetings.approve': { input: MeetingRef & { last_call?: boolean }; output: MeetingActed };
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
   'meetings.join': { input: { slug: string; way_in: string; notes?: boolean }; output: MeetingActed };

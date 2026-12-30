@@ -4,6 +4,7 @@
 // process they are sent to it over the operator API. With no service running the command says so, and
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { MEET_BROWSER_ID } from '../adapters/index.js';
 import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -20,7 +21,7 @@ import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
-import { allowLastCall } from '../meetings/phone-line.js';
+import { allowLastCall, lastCallAllowed } from '../meetings/phone-line.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -52,7 +53,13 @@ import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ReadReadiness } from './meeting-readiness.js';
-import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import {
+  assertJoinable,
+  auditMeeting,
+  MeetingRefusal,
+  NO_CALL_TO_TAKE,
+  withReceptionistFile,
+} from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
 export interface MeetingsServicesDeps {
@@ -209,8 +216,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
   const { registry, kinds } = deps;
   const now = deps.now ?? Date.now;
 
-  const reading = <T>(home: HomePath, slug: Slug, read: (meetings: MeetingStore) => Promise<T>): Promise<T> =>
-    withReceptionistFile(home, slug, (store) => read(createMeetingStore(store, now)));
+  const reading = <T>(
+    home: HomePath,
+    slug: Slug,
+    read: (meetings: MeetingStore, store: ReceptionistStore) => Promise<T>,
+  ): Promise<T> => withReceptionistFile(home, slug, (store) => read(createMeetingStore(store, now), store));
 
   /** Runs one decision of the operator; a refusal leaves everything as it was. */
   const deciding = async (
@@ -299,31 +309,49 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     list: (home, slug, limit) => reading(home, slug, (meetings) => meetings.list(limit)),
 
     show: (home, slug, id) =>
-      reading(home, slug, async (meetings) => {
+      reading(home, slug, async (meetings, store) => {
         const meeting = await meetings.get(id);
         if (meeting === undefined) return undefined;
-        return { meeting, history: await meetings.history(id), target: await meetings.target(id) };
+        return {
+          meeting,
+          history: await meetings.history(id),
+          target: await meetings.target(id),
+          lastCall: await lastCallAllowed(store, id),
+        };
       }),
 
-    approve: (home, slug, id, by) =>
+    approve: (home, slug, id, by, lastCall = false) =>
       deciding(
         home,
         slug,
         async (meetings, store) => {
           const meeting = await found(meetings, slug, id);
-          if (meeting.state === 'scheduled') return { state: meeting.state, changed: false };
-          if (meeting.state !== 'held') {
+          if (meeting.state === 'scheduled' && !lastCall) return { state: meeting.state, changed: false };
+          if (meeting.state !== 'held' && meeting.state !== 'scheduled') {
             throw new MeetingRefusal(`Only a held meeting can be approved; this one is ${meeting.state}.`);
           }
           const { document } = await readSettings(store);
           const way = { platform: meeting.platform, ...(await meetings.target(id)) };
+          if (
+            lastCall &&
+            !(document.adapters.channel?.id === PLIVO && way.dialIn && usableWays(document, kinds).dialIn)
+          )
+            throw new MeetingRefusal(NO_CALL_TO_TAKE);
+          if (meeting.state === 'scheduled') {
+            if (await lastCallAllowed(store, id)) return { state: meeting.state, changed: false };
+            await store.transaction(async (tx) => {
+              await allowLastCall(tx, id, now());
+              await auditMeeting(tx, store.receptionistId, 'last_call', id, by);
+            });
+            return { state: meeting.state, changed: true };
+          }
           const approved = await meetings.move(id, 'scheduled', { reason: 'operator' }, async (tx) => {
             // Read in the same transaction, so two approvals cannot both take the last place of a day.
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
             assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
             // It waited because it takes the last call: this is the operator's yes to that, for this one.
-            if (meeting.reason === 'no_line_free') await allowLastCall(tx, id, now());
+            if (lastCall || meeting.reason === 'no_line_free') await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });
           return { state: approved.state, changed: true };

@@ -1213,8 +1213,18 @@ export interface MeetingsServices {
     home: HomePath,
     slug: Slug,
     id: string,
-  ): Promise<{ meeting: StoredMeeting; history: MeetingStateEntry[]; target: MeetingTarget | undefined } | undefined>;
-  approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  ): Promise<
+    | {
+        meeting: StoredMeeting;
+        history: MeetingStateEntry[];
+        target: MeetingTarget | undefined;
+        /** The operator let it take the last call of the phone account (PANT-4256). */
+        lastCall: boolean;
+      }
+    | undefined
+  >;
+  /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */
+  approve(home: HomePath, slug: Slug, id: string, by: ChangeBy, lastCall?: boolean): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   tool?(

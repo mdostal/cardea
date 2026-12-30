@@ -4,6 +4,7 @@
 // Scripted phone and calendar, invented names, no network.
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLIVO } from '../../src/adapters/channel/phone-plivo/adapter.js';
+import { allowLastCall } from '../../src/meetings/phone-line.js';
 import { CHAT } from '../channels/harness.js';
 import { newProbe, textChannel } from '../channels/support.js';
 import { person } from '../operations/meetings-home.js';
@@ -92,6 +93,66 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     await one.pass(MINUTE);
     expect((await one.states()).map(([state]) => state).toSorted()).toEqual(['held', 'scheduled']);
     expect(told()).toHaveLength(1);
+  });
+
+  it('can be given the last call while it is only planned', async () => {
+    const one = await home();
+    await one.addPhone({ adapter: PLIVO });
+    const service = await one.open();
+    // The account holds two, so nobody was asked.
+    one.calendar.events = [
+      numberOnly(one.in(10)),
+      numberOnly(one.in(100), { uid: 'event-0002@example.com' }),
+      invite(one.in(200), { uid: 'event-0003@example.com' }),
+    ];
+    await one.pass(6 * MINUTE);
+    await expect.poll(async () => (await one.states()).map(([state]) => state)).toEqual(Array(3).fill('scheduled'));
+    const planned = (await one.withStore((meetings) => meetings.list(50))).toSorted((a, b) =>
+      a.startsAt.localeCompare(b.startsAt),
+    );
+    const [first, second, linked] = planned.map(({ id }) => id);
+    const allow = (id: string | undefined) =>
+      service.confirmed('meetings.approve', { slug: SLUG, id, last_call: true });
+    const allowed = await allow(first);
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    expect(allowed.body.data).toEqual({ id: first, state: 'scheduled', changed: true });
+    expect((await allow(first)).body.data).toEqual({ id: first, state: 'scheduled', changed: false });
+    const shown = async (id: string | undefined) =>
+      (await service.confirmed('meetings.show', { slug: SLUG, id })).body.data.meeting.last_call;
+    expect([await shown(first), await shown(second)]).toEqual([true, false]);
+    // One with a link takes no call.
+    expect(JSON.stringify((await allow(linked)).body.error)).toContain('no call to allow');
+    expect(await shown(linked)).toBe(false);
+  });
+
+  it('is called with the last call when it was given it, and back in after a drop without asking', async () => {
+    const one = await home();
+    await one.addPhone();
+    const service = await one.open();
+    one.calendar.events = [numberOnly(one.in(30)), numberOnly(one.in(120), { uid: 'event-0002@example.com' })];
+    await one.pass(6 * MINUTE);
+    await expect.poll(async () => (await one.states()).map(([state]) => state)).toEqual(['scheduled', 'scheduled']);
+    const [first, second] = (await one.withStore((meetings) => meetings.list(50)))
+      .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map(({ id }) => id);
+    await one.withStore((_meetings, store) => allowLastCall(store, first ?? '', one.clock.now()));
+    const stateOf = async (id: string | undefined) =>
+      (await one.withStore((meetings) => meetings.get(id ?? '')))?.state;
+    await one.pass(24 * MINUTE);
+    await expect.poll(() => stateOf(first)).toBe('in_meeting');
+    expect([one.dial.joinCalls, one.dial.lastCall]).toEqual([1, true]);
+    await service.confirmed('meetings.leave', { slug: SLUG, id: first });
+    await expect.poll(() => stateOf(first)).toBe('ended');
+
+    // Nobody allowed it for the other: its first call leaves one free. The call it held is its own to take again.
+    await one.pass(90 * MINUTE);
+    await expect.poll(() => stateOf(second)).toBe('in_meeting');
+    expect([one.dial.joinCalls, one.dial.lastCall]).toEqual([2, false]);
+    phoneOf(one).signal('lost');
+    await one.quiet();
+    await one.pass(1_000);
+    await expect.poll(() => one.dial.joinCalls).toBe(3);
+    expect(one.dial.lastCall).toBe(true);
   });
 
   it('is joined without asking where the account holds two calls, which is what nobody chose means', async () => {

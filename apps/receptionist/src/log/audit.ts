@@ -154,6 +154,8 @@ export const MEETING_ACTIONS = [
   'warned',
   'removed',
   'approve',
+  // It may take the last call of the phone account (PANT-4256).
+  'last_call',
   'decline',
   'join',
   // From the operator's own calendars (PANT-3758): an assistant sent to a meeting, or taken back out.
