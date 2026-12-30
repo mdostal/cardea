@@ -120,14 +120,15 @@ export async function recordTie(
   address: { email?: string | null; phone?: string | null },
   at: string,
 ): Promise<void> {
-  for (const other of addressIds(salt, address)) {
-    if (other !== contactId)
-      await db.run('insert or ignore into address_ties (contact_id, other_id, at) values (?, ?, ?)', [
-        contactId,
-        other,
-        at,
-      ]);
-  }
+  for (const kind of ['email', 'phone'] as const)
+    for (const other of addressIds(salt, { [kind]: address[kind] })) {
+      if (other !== contactId)
+        await db.run(
+          `insert into address_ties (contact_id, other_id, at, kind) values (?, ?, ?, ?)
+             on conflict (contact_id, other_id) do update set kind = excluded.kind`,
+          [contactId, other, at, kind],
+        );
+    }
 }
 
 /** One row as a reader gets it. */

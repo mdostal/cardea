@@ -30,7 +30,7 @@ interface Detail {
   conversation: HeldReplyConversationLine[];
   untrusted: Untrusted;
   newer: { channel: string; at: string }[];
-  out: { channel: string; at: string; other_receptionist: boolean }[];
+  out: { channel: string; at: string; other_receptionist: boolean; by_hand?: boolean }[];
   unread: string[];
   yes: 'sends' | 'writes' | 'in_human_review' | 'by_hand' | null;
   seen: string | null;
@@ -330,7 +330,11 @@ export function WaitingReplies() {
                   <ul className="conversation-lines">
                     {detail.out.map((one, i) => {
                       const words = untrustedAt(detail.untrusted, `out[${i}].text`);
-                      const by = one.other_receptionist ? ' (another of your assistants)' : '';
+                      const by = one.by_hand
+                        ? ' (written by hand in your mailbox)'
+                        : one.other_receptionist
+                          ? ' (another of your assistants)'
+                          : '';
                       return (
                         <li key={`${one.channel}-${one.at}`}>
                           {words ? (

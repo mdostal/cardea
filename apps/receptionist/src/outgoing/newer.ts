@@ -8,6 +8,7 @@
 // on top of, any later one may not.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
+import { mailName, seenMail } from './mailboxes.js';
 import type { OutMessage } from './out.js';
 import { type InstallFile, personOf } from './person.js';
 import { threadKey } from './record.js';
@@ -33,6 +34,8 @@ export interface NewerMessage {
   readonly at: string;
   /** Heard by another receptionist of the install. */
   readonly other: boolean;
+  /** How a mark names it, for one that is on no record. */
+  readonly name?: string;
 }
 
 /** The message a held reply answers, or the moment it was written; undefined when there is no such reply. */
@@ -79,7 +82,7 @@ const signature = (salt: string, held: HeldFor, people: ReadonlySet<string>, row
 
 /**
  * The mark for everything on record now, for whoever approves this one reply. `sends` are those shown with it that no
- * record has.
+ * record has: sends, and mail found in a mailbox.
  */
 export async function seenMark(
   files: readonly InstallFile[],
@@ -104,9 +107,11 @@ export const SEEN_MARK = /^[0-9a-f]{12}-\d{1,15}(\.[0-9a-f]{12}-\d{1,15})*_[0-9a
 export interface Seen {
   row(receptionistId: string): number;
   has(out: OutMessage): boolean;
+  /** Whether it names this one, which is on no record. */
+  names(name: string): boolean;
   readonly people: ReadonlySet<string>;
 }
-const NOTHING_SEEN: Seen = { row: () => 0, has: () => false, people: new Set() };
+const NOTHING_SEEN: Seen = { row: () => 0, has: () => false, names: () => false, people: new Set() };
 
 /** What a mark names; nothing for one this install did not give for this reply and this person. */
 export async function readMark(
@@ -122,11 +127,13 @@ export async function readMark(
   if (!timingSafeEqual(Buffer.from(signed, 'hex'), Buffer.from(own, 'hex'))) return NOTHING_SEEN;
   const named = new Map(rows.split('.').map((part) => part.split('-') as [string, string]));
   const row = (receptionistId: string) => Number(named.get(keyOf(salt, receptionistId)) ?? 0);
+  const names = (name: string) => named.has(sendKey(salt, name));
   return {
     row,
+    names,
     has: (out) =>
       out.row === undefined
-        ? out.sendId !== undefined && named.has(sendKey(salt, out.sendId))
+        ? out.sendId !== undefined && names(out.sendId)
         : maybe.has(out.row.contactId) && out.row.seq <= row(out.receptionistId),
     people: maybe,
   };
@@ -154,6 +161,11 @@ export async function newerThan(
       [ids, seen.row(receptionistId), shown, bySeq ? (basis.seq as number) : basis.at],
     );
     found.push(...rows.map((row) => ({ ...row, other: receptionistId !== own })));
+    for (const mail of await seenMail(db, people)) {
+      const name = mailName(receptionistId, mail);
+      if (mail.direction === 'heard' && mail.at > basis.at && !seen.names(name))
+        found.push({ channelId: mail.channelId, at: mail.at, other: receptionistId !== own, name });
+    }
   }
   return found.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }

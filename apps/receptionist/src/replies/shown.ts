@@ -1,13 +1,12 @@
 // What a person sees of a waiting reply before they say yes to it (s46-approve, D180): what of ours is out to this
 // person without an answer, what they wrote since, and what could not be read. The mark names exactly that; a yes that
 // hands it back counts for that much and no more.
-import { DM } from '../adapters/channel/dm-bridge.js';
-import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import { StoppedError } from '../contracts/outgoing.js';
 import { installOf, withInstallFiles } from '../outgoing/files.js';
+import { MAIL_FAILED, readMail } from '../outgoing/mailboxes.js';
 import { basisOf, type NewerMessage, newerThan, seenMark } from '../outgoing/newer.js';
 import { type OutMessage, saidBetween, together } from '../outgoing/out.js';
-import { type InstallFile, personOf } from '../outgoing/person.js';
+import { personOf } from '../outgoing/person.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { StoredHeldReply } from './store.js';
@@ -19,37 +18,38 @@ export interface Shown {
   readonly newer: readonly NewerMessage[];
   /** What was not read, a sentence each. */
   readonly unread: readonly string[];
-  /** The mark that says all of this was seen; absent while a record cannot be read. */
+  /** The mark that says all of this was seen; absent while a record or a mailbox cannot be read. */
   readonly seen?: string;
 }
 
 export const NOTHING_SHOWN: Shown = { out: [], newer: [], unread: [] };
 
-const isMail = (channelId: string) => /^channel\.(gmail|imap)(:|$)/.test(channelId);
-const OTHER_MAIL =
-  'Other mail with this person was not read: only what Cardea itself heard and sent is known, not what you wrote by hand in another thread.';
-const BY_HAND = 'LinkedIn and pasted messages cannot be read: only what was pasted here is known.';
+/** A mailbox searched this recently is not searched again to show a reply; sending always looks again. */
+const FRESH_MS = 60_000;
+const AWAY = (channelIds: readonly string[]) =>
+  `Mail in ${channelIds.join(' and ')} was not searched just now, because this command has no connection to it. It is searched before anything is sent.`;
 
-/** What no record says, by the channels this person is on. */
-async function gaps(files: readonly InstallFile[], people: string, channelId: string): Promise<string[]> {
-  const on = new Set([channelId]);
-  for (const { db } of files)
-    for (const row of await db.all<{ channel: string }>(
-      'select distinct channel_id as channel from message_record where contact_id in (select value from json_each(?))',
-      [people],
-    ))
-      on.add(row.channel);
-  return [...([...on].some(isMail) ? [OTHER_MAIL] : []), ...(on.has(LINKEDIN) || on.has(DM) ? [BY_HAND] : [])];
-}
-
-export async function readShown(store: ReceptionistStore, reply: StoredHeldReply): Promise<Shown> {
+/** `serving`: this process holds the connections, so a mailbox without one cannot be read by anybody. */
+export async function readShown(
+  store: ReceptionistStore,
+  reply: StoredHeldReply,
+  { serving = false, now = Date.now() }: { serving?: boolean; now?: number } = {},
+): Promise<Shown> {
   const salt = await ensureContactSalt(store);
   const own = store.receptionistId;
   try {
     return await withInstallFiles(store, async (files) => {
       const basis = await basisOf(store, salt, reply.id);
       if (basis?.held === undefined) return NOTHING_SHOWN;
-      const { maybe } = await personOf(files, salt, [reply.contactId]);
+      const person = await personOf(files, salt, [reply.contactId]);
+      const { maybe } = person;
+      const mail = await readMail(
+        files,
+        salt,
+        { home: installOf(store).home, persons: [person], channelId: reply.channelId },
+        { maxAgeMs: FRESH_MS, now },
+      );
+      const failed = serving ? [...mail.failed, ...mail.away] : mail.failed;
       const line = {
         channelId: reply.channelId,
         thread: reply.threadId,
@@ -59,14 +59,22 @@ export async function readShown(store: ReceptionistStore, reply: StoredHeldReply
       const { outgoing } = installOf(store);
       // The mark names what is shown and nothing later: the sends are listed first, and a row written after the mark
       // has a higher number than it names.
-      const sends = (await saidBetween(files, outgoing, own, maybe, skip)).open.flatMap((one) => one.sendId ?? []);
+      const sends = [
+        ...(await saidBetween(files, outgoing, own, maybe, skip)).open.flatMap((one) => one.sendId ?? []),
+        ...(await newerThan(files, own, maybe, basis)).flatMap((one) => one.name ?? []),
+      ];
       const seen = await seenMark(files, salt, basis.held, sends);
       const { open } = await saidBetween(files, outgoing, own, maybe, skip);
       return {
         out: open,
         newer: await newerThan(files, own, maybe, basis),
-        unread: await gaps(files, JSON.stringify([...maybe]), reply.channelId),
-        seen,
+        unread: [
+          ...(failed.length > 0 ? [MAIL_FAILED(failed).replace(/^Not sent: /, '')] : []),
+          ...(!serving && mail.away.length > 0 ? [AWAY(mail.away)] : []),
+          ...mail.gaps,
+        ],
+        // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to.
+        ...(failed.length > 0 ? {} : { seen }),
       };
     });
   } catch (error) {

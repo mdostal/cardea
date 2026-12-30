@@ -6,6 +6,7 @@ import {
   type MailAuthResult,
   type RecipientIdentity,
 } from '../../../contracts/index.js';
+import type { FoundMail } from '../../../outgoing/found-mail.js';
 import type { MailSettings } from './settings.js';
 
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
@@ -282,5 +283,39 @@ export function mailIdentity(sender: string, meta: InboundMail): RecipientIdenti
     kind: 'mail',
     address: sender,
     authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
+  };
+}
+
+/** A mail as a search asks for it: its headers, and Gmail's own preview of it. */
+export const preview = z.object({
+  id,
+  threadId: id,
+  labelIds: z.array(z.string()).default([]),
+  internalDate: z.string().regex(/^\d{1,16}$/),
+  snippet: z.string().default(''),
+  payload: z.object({ headers }),
+});
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const PREVIEW_MAX = 300;
+
+/** What a found mail is between the mailbox and `who`; undefined for one that neither of the two wrote to the other. */
+export function between(mail: z.infer<typeof preview>, who: string): FoundMail | undefined {
+  const { labelIds } = mail;
+  const p: Part = { mimeType: '', headers: mail.payload.headers };
+  const left = labelIds.includes('SENT');
+  const ours = left && !labelIds.includes('DRAFT') && outgoing(p).recipients.includes(who);
+  const theirs =
+    !left && !labelIds.includes('SPAM') && senderOf(p) === who && /^(no)?$/i.test(header(p, 'auto-submitted'));
+  if (!ours && !theirs) return undefined;
+  return {
+    id: mail.id,
+    thread: mail.threadId,
+    at: new Date(Number(mail.internalDate)).toISOString(),
+    left,
+    words: mail.snippet
+      .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')
+      .replace(/[\p{C}\s]+/gu, ' ')
+      .trim()
+      .slice(0, PREVIEW_MAX),
   };
 }

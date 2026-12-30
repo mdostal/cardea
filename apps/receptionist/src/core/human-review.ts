@@ -80,7 +80,7 @@ export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> 
     await reviewHeldReplies(store, {
       client,
       sender: channelReviewSender(deps.instance),
-      shown: (reply) => readShown(store, reply),
+      shown: (reply) => readShown(store, reply, { serving: true, now: deps.now().getTime() }),
       sendsHere: (reply) => cardeaSends(store, deps.slug, reply.id, deps.mailConnections),
       notify: deps.notify,
       resume: (reply) => deps.instance(reply.channelId)?.resumeHeldReply?.(reply.sessionId),

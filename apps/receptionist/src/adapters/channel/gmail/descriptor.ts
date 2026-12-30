@@ -183,6 +183,8 @@ export function runMailbox(
     sendApproved: mail.sendApproved,
     /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
     compose: mail.compose,
+    /** The mail with one address, for the check before sending (s46-gmail). */
+    ...(api.search === undefined ? {} : { searchMail: api.search }),
     /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */
     toSelf: mail.toSelf,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {

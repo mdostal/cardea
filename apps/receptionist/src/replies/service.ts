@@ -382,7 +382,8 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
         const reply = await getHeldReply(store, id);
         if (reply === undefined) return undefined;
         // The mark first: a message that comes in while the lines are read is not named by it.
-        const shown = reply.state === 'held' ? await readShown(store, reply) : NOTHING_SHOWN;
+        const shown =
+          reply.state === 'held' ? await readShown(store, reply, { now: nowDate().getTime() }) : NOTHING_SHOWN;
         const conversation = await readConversationLines(store, reply);
         const yes = reply.state === 'held' ? await yesDoes(store, slug, reply, deps.mailConnections) : null;
         return { reply, conversation, ...shown, yes };

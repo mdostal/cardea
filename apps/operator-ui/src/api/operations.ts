@@ -2582,7 +2582,7 @@ export interface Operations {
       /** What they wrote after the reply was written, on any channel, newest first. */
       newer?: { channel: string; at: string }[];
       /** Our own messages to them, on any channel, that have no answer yet; the words are under `untrusted`. */
-      out?: { channel: string; at: string; other_receptionist: boolean; text?: null }[];
+      out?: { channel: string; at: string; other_receptionist: boolean; by_hand?: boolean; text?: null }[];
       /** What could not be read, a sentence each. */
       unread?: string[];
       /** Who a mail draft kept in Cardea goes to; the values are under `untrusted`. */

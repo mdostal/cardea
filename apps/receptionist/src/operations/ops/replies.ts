@@ -129,6 +129,7 @@ const showOutput = z.strictObject({
         channel: z.string(),
         at: z.string(),
         other_receptionist: z.boolean(),
+        by_hand: z.boolean().describe('found in the mailbox: written there by hand, not by Cardea'),
         text: untrusted(z.string(), { source: 'assistant' }).nullable(),
       }),
     )
@@ -173,10 +174,11 @@ export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput>
         at: line.at,
       })),
       newer: found.newer.map(({ channelId, at }) => ({ channel: channelId, at })),
-      out: found.out.map(({ channelId, at, other, words }) => ({
+      out: found.out.map(({ channelId, at, other, words, byHand }) => ({
         channel: channelId,
         at,
         other_receptionist: other,
+        by_hand: byHand === true,
         text: maySeeSensitive(ctx) ? words : null,
       })),
       mail:

@@ -1,6 +1,7 @@
 // What of ours is out to a person without an answer (s46-gate, s46-approve): read from the record of every receptionist
 // and from the install's list of sends. The gate stops on it, and `replies show` shows it, so that a yes can name it.
 import { createHmac } from 'node:crypto';
+import { isMail, isOurs, mailName, seenMail } from './mailboxes.js';
 import { FIXED_PARTS, type Outgoing, replyPart } from './message.js';
 import type { InstallFile } from './person.js';
 import { RECORD_COLUMNS, type RecordRow } from './record.js';
@@ -20,6 +21,8 @@ export interface OutMessage {
   readonly row?: { readonly seq: number; readonly contactId: string };
   /** The send, for one handed over that no record has. */
   readonly sendId?: string;
+  /** A search of the mailbox found it: the operator wrote it there. */
+  readonly byHand?: true;
 }
 
 export interface Between {
@@ -70,6 +73,8 @@ export async function saidBetween(
   let heard: { at: string; key: string } | undefined;
   const left: OutMessage[] = [];
   const recorded = new Set<string>();
+  /** When each mail of ours left. */
+  const sent: string[] = [];
   for (const { receptionistId, db } of files) {
     const rows = await db.all<RecordRow>(
       `select ${RECORD_COLUMNS} from message_record where contact_id in (select value from json_each(?))
@@ -82,6 +87,7 @@ export async function saidBetween(
     for (const row of rows) {
       if (row.direction !== 'left') continue;
       recorded.add(row.ref);
+      if (isMail(row.channelId)) sent.push(row.at);
       if (row.purpose === 'calendar' || skip.has(row.ref)) continue;
       // Within one file the order of writing decides; it also holds for two within one millisecond.
       if (last && (last.at > row.at || (last.at === row.at && last.seq > row.seq))) continue;
@@ -97,6 +103,30 @@ export async function saidBetween(
       });
     }
   }
+  // What the operator wrote by hand, and what came in that no conversation took: found in the mailbox (s46-gmail).
+  const listed = new Set<string>();
+  for (const { receptionistId, db } of files)
+    for (const mail of await seenMail(db, people)) {
+      const name = mailName(receptionistId, mail);
+      if (mail.direction === 'heard') {
+        if (heard === undefined || mail.at > heard.at) heard = { at: mail.at, key: name };
+        continue;
+      }
+      // One mailbox may serve two receptionists, and Cardea's own mail lies in it too.
+      if (listed.has(mail.ref) || isOurs(mail.at, sent)) continue;
+      listed.add(mail.ref);
+      const other = receptionistId !== own;
+      left.push({
+        ref: mail.ref,
+        channelId: mail.channelId,
+        at: mail.at,
+        receptionistId,
+        other,
+        words: other ? null : mail.words,
+        sendId: name,
+        byHand: true,
+      });
+    }
   // Handed over and not on any record yet: a crash, or another process.
   for (const send of await sends.leftTo(people)) {
     if (recorded.has(send.messageRef) || skip.has(send.messageRef) || skip.has(send.sendId)) continue;

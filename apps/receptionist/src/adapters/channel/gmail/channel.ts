@@ -136,6 +136,10 @@ export interface MailboxContext {
   random?(): number;
 }
 
+/** While a draft waits in the mailbox, the mail with its person is searched this often, for a few drafts each round. */
+const LOOK_AGAIN_MS = 15 * 60_000;
+const LOOKS_A_ROUND = 3;
+
 const KEPT_HERE =
   'It is kept in Cardea, not in your mailbox: edit it, drop it or approve it in Waiting replies (cardea replies show).';
 /** What a yes says on a connection that only drafts. */
@@ -146,8 +150,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'thread' | 'exists'> &
-  Partial<Pick<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose'>> & {
+export type MailApi = Omit<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'thread' | 'exists' | 'search'> &
+  Partial<Pick<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'search'>> & {
     exists(draft: string, parent: string): Promise<boolean>;
     thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
     namespace?: string;
@@ -176,7 +180,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
   const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
 
+  /** When the mail with the person of a waiting draft was last searched, by the reply. */
+  const looked = new Map<string, number>();
   async function reconcile() {
+    let looks = 0;
+    for (const held of looked.keys()) if (!waiting.some((w) => w.held === held)) looked.delete(held);
     for (const item of [...waiting]) {
       if (item.draft === '') {
         // Kept here: it was sent, dropped or ran out in Cardea.
@@ -187,7 +195,12 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         continue;
       }
       if (await api.exists(item.draft, item.parent)) {
-        await standsOnTop(item);
+        const look = looks < LOOKS_A_ROUND && Date.now() - (looked.get(item.held) ?? 0) >= LOOK_AGAIN_MS;
+        if (look) {
+          looks++;
+          looked.set(item.held, Date.now());
+        }
+        await standsOnTop(item, look);
         continue;
       }
       const messages = await api.thread(item.thread, item.parent);
@@ -228,7 +241,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * A draft in the mailbox that a later message of ours makes wrong could still be sent there by hand (s46-approve). It
    * is taken back when it is as Cardea wrote it; one that somebody changed is theirs, stays, and the operator is told.
    */
-  async function standsOnTop(item: Waiting) {
+  async function standsOnTop(item: Waiting, look: boolean) {
     const held = item.held;
     const kept = item.back === undefined ? undefined : await ctx.mailbox.kept(held);
     const draft = item.stamp === undefined ? undefined : await api.unchanged(item.draft, item.parent, item.stamp);
@@ -241,6 +254,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         to: { contactIds: [contactId], ...(to === undefined ? {} : { emails: [to] }) },
         replyId: held,
         seen: await ctx.mailbox.yes(held),
+        look,
       }));
     if (why === undefined || item.told === why) return;
     if (draft !== undefined && to !== undefined && item.stamp !== undefined) {

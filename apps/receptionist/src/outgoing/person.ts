@@ -20,6 +20,10 @@ export interface Person {
   readonly known: ReadonlySet<string>;
   /** `known` and every id that may be them. */
   readonly maybe: ReadonlySet<string>;
+  /** The mail addresses of `maybe` that stand somewhere in plain. */
+  readonly emails: readonly string[];
+  /** The ids in `maybe` of an address nobody can name, which may be a mail address. */
+  readonly unnamed: readonly string[];
 }
 
 type Pairs = Map<string, Set<string>>;
@@ -38,12 +42,21 @@ const join = (pairs: Pairs, a: string, b: string) => {
 const EMAIL_LINE = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>@]+@[^\s<>]+?)>?[.,;]?\s*(?:\n|$)/i;
 
 /** Everything the files say about which ids belong together. */
-async function readPairs(files: readonly InstallFile[], salt: string): Promise<{ same: Pairs; ties: Pairs }> {
+async function readPairs(
+  files: readonly InstallFile[],
+  salt: string,
+): Promise<{ same: Pairs; ties: Pairs; plain: Map<string, string | undefined>; given: Set<string> }> {
   const same: Pairs = new Map();
   const ties: Pairs = new Map();
+  /** Every id of an address that stands in plain, with the address when it is one of mail. */
+  const plain = new Map<string, string | undefined>();
+  /** The ids that are known from a tie to be a mail address, or may be. */
+  const given = new Set<string>();
   /** All ids of one address: they are the same address, whatever else is known. */
   const address = (of: { email?: string | null; phone?: string | null }): string | undefined => {
-    const [first, ...others] = addressIds(salt, of);
+    const ids = addressIds(salt, of);
+    for (const id of ids) plain.set(id, of.email?.trim().toLowerCase());
+    const [first, ...others] = ids;
     for (const other of others) join(same, first as string, other);
     return first;
   };
@@ -56,8 +69,20 @@ async function readPairs(files: readonly InstallFile[], salt: string): Promise<{
       'select alias_contact_id as a, contact_id as b from contact_links',
     ))
       join(same, link.a, link.b);
-    for (const tie of await db.all<{ a: string; b: string }>('select contact_id as a, other_id as b from address_ties'))
+    for (const tie of await db.all<{ a: string; b: string; kind: string | null }>(
+      'select contact_id as a, other_id as b, kind from address_ties',
+    )) {
       join(ties, tie.a, tie.b);
+      if (tie.kind !== 'phone') given.add(tie.b);
+    }
+    // Whom mail came from and is written to: their address in plain, so that the mailbox can be searched for it.
+    for (const { email } of await db.all<{ email: string }>(
+      `select sender_address as email from inbound_threads
+       union select sender_address from quarantine
+       union select json_extract(kept_mail, '$.to') from held_replies where kept_mail is not null
+       union select i.address from dispatch_items i join dispatches d on d.id = i.dispatch_id where d.channel = 'email'`,
+    ))
+      if (email?.includes('@')) address({ email });
     for (const b of await db.all<{ contact: string | null; email: string | null; phone: string | null }>(
       'select distinct contact_id as contact, attendee_email as email, attendee_phone as phone from booking_requests',
     ))
@@ -80,7 +105,7 @@ async function readPairs(files: readonly InstallFile[], salt: string): Promise<{
     }
     for (const ids of cards.values()) together(ids);
   }
-  return { same, ties };
+  return { same, ties, plain, given };
 }
 
 function closure(start: Iterable<string>, pairs: Pairs): Set<string> {
@@ -91,8 +116,14 @@ function closure(start: Iterable<string>, pairs: Pairs): Set<string> {
 
 /** The person behind an address, as far as the receptionists of this install can tell. */
 export async function personOf(files: readonly InstallFile[], salt: string, ids: readonly string[]): Promise<Person> {
-  const { same, ties } = await readPairs(files, salt);
+  const { same, ties, plain, given } = await readPairs(files, salt);
   const known = closure(ids, same);
   const tied = [...known].flatMap((id) => [...(ties.get(id) ?? [])]);
-  return { known, maybe: new Set([...known, ...closure(tied, same)]) };
+  const maybe = new Set([...known, ...closure(tied, same)]);
+  return {
+    known,
+    maybe,
+    emails: [...new Set([...maybe].flatMap((id) => plain.get(id) ?? []))],
+    unnamed: [...maybe].filter((id) => given.has(id) && !plain.has(id)),
+  };
 }

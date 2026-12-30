@@ -4,7 +4,7 @@
 import type { CallFacts } from '../calls/sqlite-store.js';
 import type { MessageRecord } from '../contracts/index.js';
 import type { Store } from '../store/sqlite.js';
-import { emailsIn } from './channel.js';
+import { emailsIn } from './emails.js';
 import { addressIds, recordHeard, recordTie } from './record.js';
 
 export async function recordConversation(

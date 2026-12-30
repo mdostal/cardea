@@ -2,11 +2,12 @@ import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
 import type { Handing, SendPermit } from '../../../contracts/outgoing.js';
 import { NotSentError } from '../../../contracts/send-approvals.js';
+import type { FoundMail } from '../../../outgoing/found-mail.js';
 import { handOver } from '../../../outgoing/permit.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
-import { compose, draft, id, type Mail, message } from './mail.js';
+import { between, compose, draft, id, type Mail, message, preview } from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
 
 const ref = z.object({ id, threadId: id });
@@ -24,6 +25,10 @@ const history = z.object({
     .default([]),
 });
 const list = z.object({ nextPageToken, messages: z.array(ref).default([]) });
+/** The most mails read of one search, and how often it asks for more when none of them says who wrote last. */
+const SEARCH_MAILS = 8;
+const SEARCH_PAGES = 3;
+const SEARCH_HEADERS = ['From', 'To', 'Cc', 'Bcc', 'Auto-Submitted'];
 const base = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 export function gmailApi(
   scope: Scope,
@@ -42,23 +47,24 @@ export function gmailApi(
   async function request<T>(
     path: string,
     schema: z.ZodType<T>,
-    params: Record<string, string> = {},
+    params: Record<string, string> | [string, string][] = {},
     body?:
       | ReturnType<typeof draft>
       | ReturnType<typeof compose>
       | { id: string; message?: { raw: string; threadId: string } }
       | { raw: string; threadId?: string }
       | 'delete',
+    stop: AbortSignal = signal,
   ): Promise<T | undefined> {
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
-    const token = await tokens.get(signal);
+    const token = await tokens.get(stop);
     let missing = false;
     let refused = false;
     try {
       const answer = await fetchIcsFeed(url, {
         ...limits,
-        signal,
+        signal: stop,
         maxRedirects: 0,
         statusReason(status) {
           missing = status === 404;
@@ -121,6 +127,45 @@ export function gmailApi(
         (await request('threads/' + id.parse(threadId), z.object({ messages: z.array(message) }), { format: 'full' }))
           ?.messages ?? []
       );
+    },
+    /**
+     * The newest mails between this mailbox and one address, in any thread and also those sent by hand: when, which
+     * way, and Gmail's own short preview. It asks for the headers only, a few mails at a time, and gives up when that
+     * does not say who wrote last. Spam is no answer, nor is a mail a machine sent back.
+     */
+    async search(address: string, within: AbortSignal): Promise<FoundMail[]> {
+      const who = address.toLowerCase();
+      if (!z.email().safeParse(who).success || /["\\\s]/.test(who)) throw new Error('Not a mail address');
+      const stop = AbortSignal.any([signal, within]);
+      const q = `{from:"${who}" to:"${who}" cc:"${who}" bcc:"${who}"} -in:drafts -in:chats`;
+      let pageToken: string | undefined;
+      for (let page = 0; page < SEARCH_PAGES; page++) {
+        const found = await request(
+          'messages',
+          list,
+          { q, maxResults: String(SEARCH_MAILS), includeSpamTrash: 'true', ...(pageToken ? { pageToken } : {}) },
+          undefined,
+          stop,
+        );
+        if (!found) throw new Error('Mailbox unavailable');
+        const mails = await Promise.all(
+          found.messages
+            .slice(0, SEARCH_MAILS)
+            .map((m) =>
+              request(
+                'messages/' + m.id,
+                preview,
+                [['format', 'metadata'], ...SEARCH_HEADERS.map((name): [string, string] => ['metadataHeaders', name])],
+                undefined,
+                stop,
+              ),
+            ),
+        );
+        const theirs = mails.flatMap((m) => (m === undefined ? [] : (between(m, who) ?? [])));
+        pageToken = found.nextPageToken;
+        if (theirs.length > 0 || !pageToken) return theirs;
+      }
+      throw new Error('Too much other mail with this address');
     },
     async exists(draftId: string) {
       return !!(await request('drafts/' + id.parse(draftId), z.object({ id }), { format: 'minimal' }));

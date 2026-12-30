@@ -368,6 +368,9 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
         await tx.run('update or replace address_ties set other_id = ? where other_id = ?', [newId, oldId]);
       }
     }
+    // What was read of a mailbox is read again.
+    for (const table of ['mail_seen', 'mail_looks'])
+      if (await hasTable(tx, table)) await tx.run(`delete from ${table}`);
 
     // 13. Mark migration complete and remove the obsolete per-receptionist salt.
     await tx.run('insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value', [

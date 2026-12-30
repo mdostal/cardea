@@ -220,7 +220,7 @@ describe('what an install has from before', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cardea-record-'));
     onCleanup(() => rmSync(dir, { recursive: true, force: true }));
     cpSync(RECEPTIONIST_MIGRATIONS, dir, { recursive: true });
-    rmSync(join(dir, '0091_message_record.sql'));
+    for (const file of ['0091_message_record.sql', '0098_mail_seen.sql']) rmSync(join(dir, file));
     const db = await openStore(':memory:');
     onCleanup(() => db.close());
     await migrate(db, dir);

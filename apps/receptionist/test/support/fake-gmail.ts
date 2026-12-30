@@ -69,6 +69,12 @@ export function fakeGmail() {
     reads: 0,
     beforeRead: () => {},
     queries: [] as URL[],
+    /** The searches by address, as Gmail was asked (s46-gmail). */
+    searches: [] as URL[],
+    /** Mail a search finds beside `messages` and `threads`. */
+    mailbox: [] as Message[],
+    /** Stands in for the answer to a search. */
+    onSearch: undefined as ((signal?: AbortSignal | null) => Promise<Response | undefined>) | undefined,
     writes: [] as string[],
     async fetchImpl(input: string | URL, init?: RequestInit) {
       const url = new URL(input);
@@ -113,8 +119,18 @@ export function fakeGmail() {
           fake.reads++;
           fake.beforeRead();
           return Response.json({ messages: fake.messages });
-        case 'messages':
-          return Response.json({ messages });
+        case 'messages': {
+          const q = url.searchParams.get('q') ?? '';
+          if (!q.startsWith('{')) return Response.json({ messages });
+          fake.searches.push(url);
+          const answer = await fake.onSearch?.(init?.signal);
+          if (answer) return answer;
+          const who = /from:"([^"]+)"/.exec(q)?.[1] ?? '';
+          const found = everything()
+            .filter((m) => m.payload.headers?.some((h) => /^(from|to|cc|bcc)$/i.test(h.name) && h.value.includes(who)))
+            .sort((a, b) => Number(b.internalDate ?? 0) - Number(a.internalDate ?? 0));
+          return Response.json({ messages: found.map(({ id, threadId }) => ({ id, threadId })) });
+        }
         case 'history':
           if (fake.expired) {
             fake.expired = false;
@@ -141,6 +157,14 @@ export function fakeGmail() {
               })
             : Response.json({ id: 'd1', message: { id: fake.edited ? 'dm9' : 'dm1' } });
         default: {
+          const one = everything().find((m) => path === `messages/${m.id}`);
+          if (one)
+            return Response.json({
+              ...one,
+              internalDate: one.internalDate ?? '1700000000000',
+              snippet: Buffer.from(one.payload.body?.data ?? '', 'base64url').toString(),
+              payload: { headers: one.payload.headers },
+            });
           const other = path?.startsWith('threads/') ? fake.threads[path.slice('threads/'.length)] : undefined;
           if (other) return Response.json({ messages: other });
           throw new Error('Unexpected Gmail path');
@@ -148,6 +172,7 @@ export function fakeGmail() {
       }
     },
   };
+  const everything = () => [...fake.messages, ...Object.values(fake.threads).flat(), ...fake.mailbox];
   return {
     fake,
     scope,

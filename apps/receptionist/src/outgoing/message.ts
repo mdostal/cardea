@@ -77,6 +77,8 @@ export interface HeldDraft {
   readonly to: OutgoingTo;
   readonly replyId: string;
   readonly seen?: string | undefined;
+  /** Search the mailboxes again; otherwise what the last search found is taken. */
+  readonly look?: boolean;
 }
 
 export interface OutgoingGate {

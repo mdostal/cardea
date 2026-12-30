@@ -3,6 +3,7 @@
 //
 // 1. everybody the message goes to is claimed for this one send, in the whole install;
 // 2. the record of every receptionist is read for what is out to them, on any channel;
+//    and the operator's own mailboxes are searched for them (`mailboxes.ts`);
 // 3. ours without an answer stops it, what they wrote after it was written stops it, what cannot be read stops it;
 // 4. just before the service is called it is all read once more, and the send is noted as handed over. From there on
 //    it counts as sent, unless the service surely refused it.
@@ -15,6 +16,7 @@ import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
+import { MAIL_FAILED, mustBeRead, readMail } from './mailboxes.js';
 import {
   type ChannelGate,
   idsOf,
@@ -46,13 +48,18 @@ export interface GateDeps {
   salt?: string;
   /** Waits before it looks again whether the person is free. */
   wait?(ms: number): Promise<void>;
+  /** How long the mailboxes may take to answer. */
+  mailWaitMs?: number;
   /** Tells the operator in words of ours, never of the conversation. */
   tell?(text: string): Promise<void> | void;
   warn?(error: unknown, message: string): void;
 }
 
-const MAIL_UNREAD =
-  'Not sent by itself: only this thread was read, not the other mail with this person. Read it and approve it yourself.';
+const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
+/** The second look, just before the service is called, takes the first one when it is not older than this. */
+const SAME_LOOK_MS = 30_000;
+/** A setting may try several at once. */
+const BY_ITSELF_MS = 60_000;
 const readIt = (purpose: Outgoing['purpose']) =>
   purpose === 'call'
     ? 'Read it first. To call anyway, put them on a new list.'
@@ -83,10 +90,37 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   const between = (files: InstallFile[], person: Person, skip: readonly string[]) =>
     saidBetween(files, install().outgoing, store.receptionistId, person.maybe, new Set(skip));
 
-  const onTopOf = ({ ref, channelId, at, other }: OutMessage): string =>
-    other
-      ? `another of your assistants wrote to this person on ${channelId} on ${DAY.format(new Date(at))}, and there is no answer yet`
-      : `our message ${ref} on ${channelId} of ${DAY.format(new Date(at))} has no answer yet`;
+  /** Reads the mailboxes for these people, where the last look is older than `maxAgeMs`. */
+  const mailOf = (
+    files: InstallFile[],
+    persons: Person[],
+    to: OutgoingTo,
+    channelId: string | undefined,
+    maxAgeMs?: number,
+  ) =>
+    readMail(
+      files,
+      salt(),
+      {
+        home: install().home,
+        persons,
+        emails: (to.emails ?? []).filter((email) => email.toLowerCase() !== to.own?.toLowerCase()),
+        ...(channelId === undefined ? {} : { channelId }),
+      },
+      {
+        now: now(),
+        warn,
+        ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
+        ...(deps.mailWaitMs === undefined ? {} : { waitMs: deps.mailWaitMs }),
+      },
+    );
+
+  const onTopOf = ({ ref, channelId, at, other, byHand }: OutMessage): string =>
+    byHand
+      ? `a mail from ${other ? 'the mailbox of another assistant' : 'your own mailbox'} (${channelId}) of ${DAY.format(new Date(at))} has no answer yet`
+      : other
+        ? `another of your assistants wrote to this person on ${channelId} on ${DAY.format(new Date(at))}, and there is no answer yet`
+        : `our message ${ref} on ${channelId} of ${DAY.format(new Date(at))} has no answer yet`;
 
   /** `live`: an answer, or the operator typing. It is not judged by what others said, so no other file can stop it. */
   async function people(to: OutgoingTo, live = false): Promise<{ ids: string[][]; persons: Person[] }> {
@@ -97,7 +131,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   }
 
   /** Throws when the message may not go; the state it was judged on otherwise. */
-  async function judge(message: Outgoing, persons: Person[], sendId: string): Promise<string> {
+  async function judge(message: Outgoing, persons: Person[], sendId: string, maxAgeMs: number): Promise<string> {
     const basis: Basis | undefined =
       message.replyId === undefined
         ? message.seenAt === undefined
@@ -106,6 +140,9 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
         : await basisOf(store, salt(), message.replyId);
     if (basis === undefined) throw new StoppedError(UNSAID);
     return withFiles(async (files) => {
+      const mail = await mailOf(files, persons, message.to, message.channelId, maxAgeMs);
+      mustBeRead(mail);
+      if (message.automatic && mail.gaps[0] !== undefined) throw new StoppedError(NOT_ALL_READ(mail.gaps[0]));
       // Only a person's yes names what it was given on top of; what a setting sends has none, whatever it carries.
       const seen = await readMark(files, salt(), basis.held, message.automatic ? undefined : message.seen);
       const skip = [...together(salt(), store.receptionistId, message, basis.partsLeft), sendId];
@@ -132,8 +169,11 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     say: (out: OutMessage) => string,
     held?: HeldFor,
     mark?: string,
+    mail?: (files: InstallFile[]) => Promise<string | undefined>,
   ): Promise<string | undefined> =>
     withFiles(async (files) => {
+      const unread = await mail?.(files);
+      if (unread !== undefined) return unread;
       const seen = await readMark(files, salt(), held, mark);
       for (const person of persons) {
         const out = (await between(files, person, skip)).open.find((one) => !seen.has(one));
@@ -184,7 +224,6 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const { purpose } = message;
     const asOperator = purpose === 'operator';
     const checked = !asOperator && purpose !== 'answer';
-    if (message.automatic && (message.to.emails?.length ?? 0) > 0) throw new StoppedError(MAIL_UNREAD);
     if (purpose === 'answer' && !(await heardIt(message)))
       throw new StoppedError(UNREADABLE('the message this answers'));
 
@@ -220,7 +259,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const free = () => outgoing.release(sendId).catch((error) => warn(error, 'a claimed send could not be freed'));
     let value: T;
     try {
-      const before = checked ? await judge(message, persons, sendId) : '';
+      const before = checked ? await judge(message, persons, sendId, message.automatic ? BY_ITSELF_MS : 0) : '';
       const permit = mintPermit({
         thread: message.thread,
         text: message.text,
@@ -228,7 +267,10 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           ? {}
           : { recipients: [...(message.to.emails ?? []), ...(message.to.phones ?? [])] }),
         async hand() {
-          if (checked && (await judge(message, persons, sendId)) !== before)
+          if (
+            checked &&
+            (await judge(message, persons, sendId, message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS)) !== before
+          )
             throw new StoppedError(`Not sent: a new message came in from this person just now. ${readIt(purpose)}`);
           if (!(await outgoing.hand(sendId, now())))
             throw new NotSentError('Not sent: it took too long to reach the service. Try again.');
@@ -269,16 +311,31 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       let note: string | undefined;
       if (message.replyId === undefined) {
         const skip = together(salt(), store.receptionistId, message);
-        note = await outTo(persons, skip, (out) => `As things stand Cardea will not send this: ${onTopOf(out)}.`);
-      } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '');
+        note = await outTo(
+          persons,
+          skip,
+          (out) => `As things stand Cardea will not send this: ${onTopOf(out)}.`,
+          undefined,
+          undefined,
+          async (files) => {
+            const { failed, away } = await mailOf(files, persons, message.to, message.channelId, BY_ITSELF_MS);
+            const missing = [...failed, ...away];
+            return missing.length > 0 ? MAIL_FAILED(missing) : undefined;
+          },
+        );
+      } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0);
       if (note !== undefined) return { note };
       const { thread, text } = message;
       return { value: await write(mintPermit({ thread, text, hand: async () => {} })) };
     },
-    async onTop({ to, replyId, seen: mark }) {
+    async onTop({ to, replyId, seen: mark, look }) {
       const { persons } = await people(to);
       const basis = await basisOf(store, salt(), replyId);
-      return outTo(persons, [], onTopOf, basis?.held, mark);
+      return outTo(persons, [], onTopOf, basis?.held, mark, async (files) => {
+        // A mailbox that does not answer says nothing about the draft: it stays where it is.
+        if (look) await mailOf(files, persons, to, undefined, 0);
+        return undefined;
+      });
     },
   };
 }
