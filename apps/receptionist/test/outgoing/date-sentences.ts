@@ -43,8 +43,8 @@ export const AGREED: readonly Row[] = [
   ['hold', 'Your appointment: 3/12/2026, 2 PM.', 'not sure which is the month', 'new'],
   ['hold', 'The invitation is for Thursday 12 March.', 'another day', 'new'],
   ['hold', 'I will send the invitation for Thursday 12 March at 2 PM.', 'the invitation names our day', 'new'],
-  ['leave', 'See you Tuesday at 2 PM.', 'the agreed one'],
-  ['leave', 'I look forward to it on Tuesday.', 'the agreed one'],
+  ['hold', 'See you Tuesday at 2 PM.', 'said on a Monday that is tomorrow, and the agreed one is a week later'],
+  ['hold', 'I look forward to it on Tuesday.', 'said on a Monday that is tomorrow'],
   ['leave', 'See you Tuesday the 10th at 2 PM.', 'the agreed one', 'new'],
   ['leave', 'See you next week.', 'the agreed one is in it', 'new'],
   // Ways to write a time.
@@ -66,7 +66,7 @@ export const AGREED: readonly Row[] = [
   ['leave', 'See you Tuesday 10 March at 3 PM ET.', 'the same moment'],
   ['leave', 'See you Tuesday 10 March at 14:00.', 'the agreed one', 'new'],
   ['leave', 'See you Tuesday 10 March at 1400.', 'the agreed one', 'new'],
-  ['leave', 'See you Tuesday at 2.', 'the agreed one', 'new'],
+  ['leave', 'See you Tuesday 10 March at 2.', 'the agreed one', 'new'],
   // Other dates and numbers beside it.
   ['leave', 'Nothing, see you then.', 'no date'],
   ['leave', 'See you Tuesday 10 March at 2 PM. Best, Jan', 'a name'],
@@ -90,7 +90,7 @@ export const AGREED: readonly Row[] = [
   ],
   ['leave', 'See you Tuesday 10 March at 2 PM.\n\nKind regards\nMay Lee', 'a name', 'new'],
   ['leave', 'You will have my answer to your question by Thursday.', 'another errand', 'new'],
-  ['leave', 'The invoice of 27 February is paid. See you Tuesday at 2 PM.', 'what was', 'new'],
+  ['leave', 'The invoice of 27 February is paid. See you Tuesday 10 March at 2 PM.', 'what was', 'new'],
 ];
 
 /** Nothing agreed, nothing asked. */

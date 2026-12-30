@@ -751,6 +751,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         purpose: item.parent !== '' ? 'reply' : (item.outbound ?? 0) > 0 ? 'follow_up' : 'first',
         thread: item.thread,
         text,
+        ...(item.parent === '' ? { subject: header(message.payload, 'subject') } : {}),
         to: { emails: recipients, own: address },
         replyId: held,
         ...how,
@@ -821,6 +822,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
           purpose: mail.parent !== '' ? 'reply' : (mail.outbound ?? 0) > 0 ? 'follow_up' : 'first',
           thread,
           text,
+          ...(mail.parent === '' ? { subject: mail.subject } : {}),
           to: { contactIds: [contactId], emails: recipients, own: address },
           replyId: held,
           ...how,
@@ -906,6 +908,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         {
           thread,
           text,
+          ...(mail.parent === '' ? { subject: mail.subject } : {}),
           to: { contactIds: [contactId], emails: [mail.to], own: address },
           replyId: held,
           ...(seen === undefined ? {} : { seen }),
@@ -961,7 +964,12 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const sentBefore = before.filter((m) => m.labelIds.includes('SENT')).length;
     const { compose: draft } = api;
     const { value, note } = await gate().draft(
-      { thread: message.thread ?? '', text, to: { contactIds: [message.contactId], emails: [message.to] } },
+      {
+        thread: message.thread ?? '',
+        text,
+        subject: message.subject,
+        to: { contactIds: [message.contactId], emails: [message.to] },
+      },
       (permit) => draft(message.to, address, message.subject, text, permit, message.thread),
     );
     // Stopped: no draft, and for a first mail no thread either, until somebody says yes to it.

@@ -9,13 +9,14 @@ import {
   daysToAsk,
   finding,
   judgeDates,
+  type LineRead,
   openDays,
   readLine,
   type SaidLine,
   TOO_FAR,
   talkedAbout,
 } from './date-judge.js';
-import { type Day, instantOf, type Read } from './date-words.js';
+import { type Day, instantOf } from './date-words.js';
 import { DIARY_DAYS, type Diary, readDiary } from './diary.js';
 import type { InstallFile, Person } from './person.js';
 
@@ -28,13 +29,33 @@ const PREVIEW = 300;
 /** Of so many newest lines each has to be known whole. */
 const NEWEST = 10;
 
-/** No longer at a stretch than this. */
+/** No longer at a stretch than this, beside the one line that is being read: live calls share this process. */
 const TURN_MS = 10;
+/** So many characters of a conversation are read for one send, the newest first; what lies beyond counts as not read. */
+const WORK_MAX = 400_000;
+/** A date costs as much as so many characters. */
+const DATE_WORK = 1_000;
+const TOO_LONG: LineRead = {
+  wanted: [],
+  refused: [],
+  asked: [],
+  change: false,
+  otherDay: false,
+  yes: false,
+  no: undefined,
+  asks: false,
+  dates: 0,
+  unsure: true,
+};
+/** The subject of an answer is that of the thread, and says nothing new. */
+const ANSWERED = /^\s*(?:re|aw|sv|fwd?|wg)\s*:/i;
 
 const NOT_ASKED: Diary = { connected: 1, failed: [], busy: [], meetings: [] };
 
 export interface DateCheckDeps {
   readonly home: string;
+  /** Of a new mail: checked like the text. */
+  readonly subject?: string | undefined;
   readonly waitMs?: number | undefined;
   warn?(error: unknown, message: string): void;
 }
@@ -89,24 +110,31 @@ export async function linesOf(files: readonly InstallFile[], ids: string): Promi
 export async function readLines(
   lines: readonly SaidLine[],
   zone: string,
-  known: Map<string, Read> = new Map(),
+  known: Map<string, LineRead> = new Map(),
 ): Promise<SaidLine[]> {
   const done: SaidLine[] = [];
   let began = performance.now();
-  for (const line of lines) {
-    const key = `${line.at} ${line.words}`;
+  let work = 0;
+  for (const line of [...lines].reverse()) {
+    if (line.words === null) {
+      done.push(line);
+      continue;
+    }
+    const key = `${line.at} ${line.other} ${line.left} ${line.words}`;
+    work += line.words.length;
     let read = known.get(key);
-    if (read === undefined && line.words !== null) {
+    if (read === undefined) {
       if (performance.now() - began > TURN_MS) {
         await new Promise((resolve) => setImmediate(resolve));
         began = performance.now();
       }
-      read = readLine(line, zone);
+      read = work > WORK_MAX ? TOO_LONG : readLine(line, zone);
       known.set(key, read);
     }
-    done.push(read === undefined ? line : { ...line, read });
+    work += read.dates * DATE_WORK;
+    done.push({ ...line, read });
   }
-  return done;
+  return done.reverse();
 }
 
 export async function bookingsOf(files: readonly InstallFile[], ids: string, emails: ReadonlySet<string>, now: number) {
@@ -144,9 +172,24 @@ async function hasCalendar(files: readonly InstallFile[]): Promise<boolean> {
 }
 
 /** Every person the text goes to is looked at with the same answer of the calendars. */
-export function createDateCheck(text: string, deps: DateCheckDeps): DateCheck {
-  const known = new Map<string, Read>();
-  let diary: Promise<Diary | 'none' | 'away'> | undefined;
+export function createDateCheck(body: string, deps: DateCheckDeps): DateCheck {
+  const { subject = '' } = deps;
+  const text = subject === '' || ANSWERED.test(subject) ? body : `${subject}\n\n${body}`;
+  const known = new Map<string, LineRead>();
+  /** The answer of the calendars, and the days it covers. */
+  let asked: { from: Day; to: Day; answer: Promise<Diary | 'none' | 'away'> } | undefined;
+  const calendarsOf = async (files: readonly InstallFile[], from: Day, to: Day, zone: string) => {
+    // A day on either side: a time may be named in another zone.
+    const window = {
+      from: new Date(instantOf(from - 1, 0, zone)).toISOString(),
+      to: new Date(instantOf(to + 2, 0, zone)).toISOString(),
+    };
+    const answer = await readDiary(deps.home, window, {
+      ...(deps.waitMs === undefined ? {} : { waitMs: deps.waitMs }),
+      ...(deps.warn === undefined ? {} : { warn: deps.warn }),
+    });
+    return answer ?? ((await hasCalendar(files)) ? ('away' as const) : ('none' as const));
+  };
   return {
     async look(files, persons, emails, now) {
       const [own] = files;
@@ -165,21 +208,14 @@ export function createDateCheck(text: string, deps: DateCheckDeps): DateCheck {
         people.push({ lines, booked, taken, emails: their });
       }
       const days = daysToAsk(read, now, zone, [...open]);
-      // Nothing in it is on one day ahead: no calendar is asked.
-      if (days !== undefined)
-        diary ??= (async () => {
-          // A day on either side: a time may be named in another zone.
-          const window = {
-            from: new Date(instantOf(days.from - 1, 0, zone)).toISOString(),
-            to: new Date(instantOf(Math.min(days.to, days.from + DIARY_DAYS) + 2, 0, zone)).toISOString(),
-          };
-          const answer = await readDiary(deps.home, window, {
-            ...(deps.waitMs === undefined ? {} : { waitMs: deps.waitMs }),
-            ...(deps.warn === undefined ? {} : { warn: deps.warn }),
-          });
-          return answer ?? ((await hasCalendar(files)) ? 'away' : 'none');
-        })();
-      const answered = (await diary) ?? NOT_ASKED;
+      // Nothing in it is on a day ahead: no calendar is asked. Once is enough, unless what they wrote since then means
+      // days that answer does not cover.
+      if (days !== undefined) {
+        const to = Math.min(days.to, days.from + DIARY_DAYS);
+        if (asked === undefined || days.from < asked.from || to > asked.to)
+          asked = { from: days.from, to, answer: calendarsOf(files, days.from, to, zone) };
+      }
+      const answered = (await asked?.answer) ?? NOT_ASKED;
       const found = people.flatMap((one) => judgeDates({ text, now, zone, ...one, diary: answered }, read));
       if (days !== undefined && days.to - days.from > DIARY_DAYS) found.push(finding('gap', TOO_FAR));
       return found.filter((one, n) => found.findIndex(({ name }) => name === one.name) === n);

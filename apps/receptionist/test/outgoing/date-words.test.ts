@@ -6,22 +6,21 @@ const ZONE = 'America/Chicago';
 const WEDNESDAY = Date.parse('2026-03-04T16:00:00.000Z'); // 10:00 there
 const day = (n: number | undefined) => (n === undefined ? '' : new Date(n * 86_400_000).toISOString().slice(5, 10));
 const clock = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-const show = ({ from, to, bound, time, over, not }: Mention) =>
+const show = ({ from, to, bound, time, over }: Mention) =>
   [
-    ...(not ? ['not'] : []),
     ...(over ? ['over'] : []),
     ...(bound ? [bound] : []),
     ...(from === undefined ? [] : [from === to ? day(from) : `${day(from)}..${day(to)}`]),
     ...(time === undefined
       ? []
       : [
-          `${time.bound ? `${time.bound} ` : ''}${clock(time.from)}${time.to === undefined ? '' : `-${clock(time.to)}`}`,
+          `${time.loose ? 'about ' : ''}${time.bound ? `${time.bound} ` : ''}${clock(time.from)}${time.to === undefined ? '' : `-${clock(time.to)}`}`,
         ]),
     ...(time?.zone === undefined ? [] : [time.zone]),
   ].join(' ');
 const read = (text: string) => {
   const { mentions, odd, foreign } = readDates(text, WEDNESDAY, ZONE);
-  return { all: mentions.map(show), odd, foreign };
+  return { all: mentions.map(show), odd: odd.map((one) => one.text), foreign };
 };
 
 it.each([
@@ -41,7 +40,7 @@ it.each([
   ['between Monday and Tuesday', ['03-09..03-10']],
   ['5-7 May', ['05-05..05-07']],
   ['I will send it by Friday.', ['before 03-06']],
-  ['I cannot do Tuesday, but Thursday is fine.', ['not 03-10', '03-05']],
+  ['I cannot do Tuesday, but Thursday is fine.', ['03-10', '03-05']],
   ['We spoke yesterday.', ['over 03-03']],
   ['Does 2 PM work?', ['14:00']],
   ['In 2 days', ['03-06']],
@@ -49,6 +48,26 @@ it.each([
   ['It is on 14/3 at 9 AM', ['03-14 9:00']],
   ['On 3 January we met.', ['01-03']],
   ['Tuesday the 10th', ['03-10']],
+  // Days and times written in other ways.
+  ['Tuesday 10 or Wednesday 11 March at 2 PM', ['03-10 14:00', '03-11 14:00']],
+  ['March 11/12 at 2 PM', ['03-11 14:00', '03-12 14:00']],
+  ['The 11th at 2 PM works.', ['03-11 14:00']],
+  ['See you on the twenty-first of March', ['03-21']],
+  ['11-Mar-2026, 2026/03/12 and 13March', ['03-11', '03-12', '03-13']],
+  ['Monday 3/9', ['03-09']],
+  ['Friday week, or a week on Tuesday', ['03-13', '03-17']],
+  ['Wednesday next week', ['03-11']],
+  ['any day next week except Wednesday', ['03-09..03-15', '03-11']],
+  ['See you tues at 14h30', ['03-10 14:30']],
+  ['Tuesday at 1600', ['03-10 16:00']],
+  ['Tuesday from 4 PM', ['03-10 after 16:00']],
+  ['Tuesday at 2', ['03-10 about 14:00']],
+  ['Tuesday at 2:30', ['03-10 about 14:30']],
+  ['Tuesday at half past two', ['03-10 about 14:30']],
+  ['Tuesday at a quarter to four', ['03-10 about 15:45']],
+  ['Tuesday between 4 and 5', ['03-10 about 16:00-17:00']],
+  ['Tuesday, 4 to 5', ['03-10 about 16:00-17:00']],
+  ['Last Tuesday it rained.', ['over 03-03']],
   ['Thursday at 2 PM on the phone, and 4 PM on Friday.', ['03-05 14:00', '03-06 16:00']],
 ] as const)('%s', (text, all) => {
   expect(read(text)).toEqual({ all: [...all], odd: [], foreign: false });
@@ -60,7 +79,13 @@ it.each([
   'We are here 24/7, version 2.10, call +1 512-555-0100.',
   'See https://example.com/2026/03/05/a and mail a.12:30@example.com',
   'Good morning Riley, good to hear from you.',
-  'We are open Mondays to Fridays from 9 AM to 5 PM.',
+  'We are at 12 March Street, 2nd floor, room 14.',
+  'Your order 12/10, version 10.2.24, see section 4:12.',
+  '9/10 of our customers stay. A share of 3/4 clients too.',
+  'Call +49 30 12-34-56 or 512-555-0100.',
+  'It is done.\n\nBest regards,\nApril',
+  'Best, Jan',
+  'We are on the 2nd and 3rd floor, for the 1st time.',
 ])('no date in: %s', (text) => {
   expect(read(text)).toEqual({ all: [], odd: [], foreign: false });
 });
@@ -71,14 +96,18 @@ it.each([
   ['5/6 at 2 PM', /which of the two is the month/],
   ['next Friday', /this week or the one after/],
   ['Wednesday at 2 PM', /same day or a week later/],
-  ['Tuesday at 2', /what time of day/],
-  ['Tuesday at 2:30', /what time of day/],
-  ['Tuesday at half past two', /what time of day/],
+  ['Tuesday at half three', /cannot read/],
+  ['Tuesday at lunchtime', /cannot read/],
+  ['See you in a fortnight', /cannot read/],
+  ['Friday after next', /cannot read/],
+  ['Next Friday', /this week or the one after/],
+  ['11.3. at 14:00', /cannot read/],
+  ['The 11th hour', /cannot read/],
+  ['Mondays at 9 AM', /come again/],
   ['Tuesday at 9 AM IST', /time zone/],
   ['Tuesday at 9 AM Dubai time', /time zone/],
   ['Tuesday at 9 AM your time', /time zone/],
   ['Tuesday at 9 AM, all in Singapore Time.', /time zone/],
-  ['Tuesday at 14h30', /does not understand/],
   ['on 05.06.26', /which of the two is the month/],
 ])('not sure: %s', (text, why) => {
   expect(read(text).odd.join('\n')).toMatch(why);

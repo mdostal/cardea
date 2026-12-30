@@ -55,12 +55,10 @@ export async function readShown(
         { maxAgeMs: FRESH_MS, now, patient: serving },
       );
       const emails = basis.held.address === undefined ? [] : [basis.held.address];
-      const dates = await createDateCheck(reply.editedText ?? reply.draftText, { home: installOf(store).home }).look(
-        files,
-        [person],
-        emails,
-        now,
-      );
+      const dates = await createDateCheck(reply.editedText ?? reply.draftText, {
+        home: installOf(store).home,
+        subject: basis.held.subject,
+      }).look(files, [person], emails, now);
       const noCalendar = dates.some(({ kind }) => kind === 'failed');
       const failed = serving ? [...mail.failed, ...mail.away] : mail.failed;
       const line = {

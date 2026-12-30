@@ -129,8 +129,8 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     );
 
   /** What the text says of days and times, for one send or draft: the calendars are read once for it. */
-  const datesIn = (text: string): DateCheck =>
-    createDateCheck(text, { home: install().home, waitMs: deps.calendarWaitMs, warn });
+  const datesIn = ({ text, subject }: { text: string; subject?: string }): DateCheck =>
+    createDateCheck(text, { home: install().home, subject, waitMs: deps.calendarWaitMs, warn });
   const plainly = ({ emails = [], own: mine }: OutgoingTo) =>
     emails.filter((email) => email.toLowerCase() !== mine?.toLowerCase());
 
@@ -187,11 +187,15 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
         for (const { kind, text, name } of await dates.look(files, persons, plainly(message.to), now())) {
           if (kind === 'failed' || kind === 'away') throw new StoppedError(`Not sent: ${text}`);
           if (message.automatic) throw new StoppedError(NOT_ALL_READ(text));
-          // As with mail: a yes counts for what it was shown with. Without one, or in words the operator wrote into the
-          // draft in their mailbox, which are shown nowhere here, only what is wrong stops it.
+          // As with mail: a yes counts for what it was shown with. Without one, or in words that stand only in the
+          // draft in their mailbox (their own change, or its subject), only what is wrong stops it.
+          const { held } = basis;
+          const changed = isMail(message.channelId) && held !== undefined && held.text !== textOf(message.text);
           const inMailbox =
-            isMail(message.channelId) && basis.held !== undefined && basis.held.text !== textOf(message.text);
-          if (basis.held === undefined || inMailbox ? kind === 'wrong' : !seen.names(name))
+            changed ||
+            (isMail(message.channelId) && held !== undefined && (message.subject ?? '') !== (held.subject ?? ''));
+          if (!changed && held !== undefined && seen.names(name)) continue;
+          if (held === undefined || inMailbox ? kind === 'wrong' : true)
             throw new StoppedError(
               `Not sent: ${lower(text)} ${inMailbox ? 'Change it in your mailbox, or send it from there yourself.' : readIt(message.purpose)}`,
             );
@@ -281,7 +285,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const maxAgeMs = message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS;
     // The mailboxes are searched before the person is claimed: an answer in a running chat waits for a claim, and never
     // for a search. What comes in meanwhile the two looks below find on the record.
-    const dates = datesIn(message.text);
+    const dates = datesIn(message);
     if (checked)
       await withFiles(async (files) => {
         const [mail] = await Promise.all([
@@ -392,13 +396,12 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
         // What is only not known is said beside the draft in Cardea; it may still go into the mailbox.
         const odd =
           note === undefined
-            ? (await withFiles((files) => datesIn(message.text).look(files, persons, plainly(message.to), now()))).find(
+            ? (await withFiles((files) => datesIn(message).look(files, persons, plainly(message.to), now()))).find(
                 ({ kind }) => kind !== 'gap',
               )
             : undefined;
         if (odd !== undefined) note = `As things stand Cardea will not send this: ${lower(odd.text)}`;
-      } else
-        await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0, datesIn(message.text));
+      } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0, datesIn(message));
       if (note !== undefined) return { note };
       const { thread, text } = message;
       return { value: await write(mintPermit({ thread, text, hand: async () => {} })) };

@@ -62,7 +62,11 @@ export function freeDay(store: ReceptionistStore, input: FreeDayInput): Promise<
           : [...talked.agreed, ...talked.offered].map(({ day }) => day),
       ),
     ]
-      .filter((day) => day >= today && !talked.without.some(({ from, to }) => day >= from && day <= to))
+      .filter(
+        (day) =>
+          day >= today &&
+          !talked.without.some(({ from, to, mention }) => mention.time === undefined && day >= from && day <= to),
+      )
       .sort((a, b) => a - b);
     const [first] = days;
     const end = days.at(-1);
