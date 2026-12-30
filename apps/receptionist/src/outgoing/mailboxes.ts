@@ -10,7 +10,7 @@ import { readSettings } from '../settings/service.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { emailsIn } from './emails.js';
-import { type MailFound, type MailGap, type MailSearch, MailUnreadError } from './found-mail.js';
+import { gapFolder, type MailFound, type MailGap, type MailSearch, MailUnreadError } from './found-mail.js';
 import type { InstallFile, Person } from './person.js';
 import { addressIds, threadKey } from './record.js';
 
@@ -120,12 +120,14 @@ const GAP_ADDRESS =
   'This person has a mail address that was not searched, so other mail with them may exist that nobody read.';
 const GAP_UNCLEAR = (channelId: string) =>
   `In ${channelId} there is mail with this person that Cardea cannot tell apart, so a newer one may exist that was not read.`;
-const GAP_SAID: Readonly<Record<MailGap, (channelId: string) => string>> = {
+const GAP_SAID: Readonly<Record<Exclude<MailGap, `folder:${string}`>, (channelId: string) => string>> = {
   folders: (channelId) =>
     `Not every folder of ${channelId} could be searched, so mail with this person may lie in one that was not read.`,
   spelling: (channelId) =>
     `In ${channelId} mail with this person may stand under their address with other dots or a tag, which this mail server cannot be asked for.`,
 };
+const GAP_FOLDERS = (channelId: string, names: readonly string[]) =>
+  `In ${channelId} ${names.length === 1 ? 'the folder' : 'the folders'} ${names.map((name) => `"${name}"`).join(', ')} could not be read, so mail with this person may lie there.`;
 const GAP_HAND = 'LinkedIn and pasted messages cannot be read: only what was pasted here is known.';
 
 interface Connection {
@@ -369,8 +371,10 @@ export async function readMail(
         [channel, ids],
       );
       const said = [...new Set(odd.flatMap((one) => one.unclear.split(' ')))];
-      const apart = said.filter((one) => !(one in GAP_SAID));
+      const apart = said.filter((one) => !(one in GAP_SAID) && gapFolder(one) === undefined);
       if (apart.length > 0) gap(GAP_UNCLEAR(channel), apart.map((one) => ` ${one}`).join(''));
+      const named = said.flatMap((one) => gapFolder(one) ?? []).sort();
+      if (named.length > 0) gap(GAP_FOLDERS(channel, named));
       for (const name of ['folders', 'spelling'] as const) if (said.includes(name)) gap(GAP_SAID[name](channel));
     }
   }

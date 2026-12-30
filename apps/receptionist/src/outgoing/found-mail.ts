@@ -12,10 +12,15 @@ export interface FoundMail {
 
 /**
  * What a search says it left out, beside mail it could not tell apart: folders it did not get to, and other spellings of
- * an address that this server cannot be asked for.
+ * an address that this server cannot be asked for. A folder that would not open is named (`folderGap`).
  */
-export const MAIL_GAPS = ['folders', 'spelling'] as const;
-export type MailGap = (typeof MAIL_GAPS)[number];
+export type MailGap = 'folders' | 'spelling' | `folder:${string}`;
+const FOLDER = 'folder:';
+/** Without a space in it: gaps are kept in one row, side by side. */
+export const folderGap = (name: string): MailGap =>
+  `${FOLDER}${encodeURIComponent([...name.replace(/[\p{Cc}\p{Cs}]/gu, '')].slice(0, 100).join(''))}`;
+export const gapFolder = (gap: string): string | undefined =>
+  gap.startsWith(FOLDER) ? decodeURIComponent(gap.slice(FOLDER.length)) : undefined;
 
 /** Why a mailbox could not be read, where it said so. */
 export type MailTrouble = 'sign_in' | 'connections' | 'folder';

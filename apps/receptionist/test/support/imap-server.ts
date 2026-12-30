@@ -25,6 +25,12 @@ export async function imapServer() {
     refusal: 'NO [UNAVAILABLE] too many connections',
     /** Flags of folders, such as `\\All`. */
     flags: {} as Record<string, string>,
+    /** What the server says of whose folders are whose, as it stands in its answer to NAMESPACE. */
+    namespace: undefined as undefined | string,
+    /** Prefixes whose folders are listed only when asked for by that prefix; a refused one is not listed at all. */
+    apart: {} as Record<string, 'listed' | 'refused'>,
+    /** Folders that never answer once they are opened. */
+    stuck: [] as string[],
     /** Called before each command is answered. */
     on: undefined as undefined | ((command: string) => void),
     /** Rows of these numbers are left out of what a header fetch gives, or come without a header. */
@@ -39,6 +45,7 @@ export async function imapServer() {
     const refused = state.open >= state.most;
     state.open++;
     sockets.add(socket);
+    socket.setNoDelay(true);
     let box: ServedMail[] = [];
     let idling = '';
     let rest = '';
@@ -53,17 +60,27 @@ export async function imapServer() {
       const name = command.toUpperCase();
       state.commands.push(`${mine} ${name}${name === 'LOGIN' ? '' : ` ${args}`}`.trim());
       state.on?.(`${name} ${args}`);
+      const [, reference = ''] = /^"?([^" ]*)"? /.exec(args) ?? [];
+      if (name === 'LIST' && state.apart[reference] === 'refused') return say(`${tag} NO not allowed`);
       if (name === 'LIST' && !args.endsWith('""'))
         for (const path of Object.keys(folders))
-          if (/[*]/.test(args) || args.includes(path)) say(`* LIST (${state.flags[path] ?? ''}) "/" "${path}"`);
-      if (name === 'CAPABILITY') say('* CAPABILITY IMAP4rev1 IDLE');
+          if (
+            Object.keys(state.apart).every((prefix) => prefix === reference || !path.startsWith(prefix)) &&
+            path.startsWith(reference) &&
+            (/[*]/.test(args) || args.includes(path))
+          )
+            say(`* LIST (${state.flags[path] ?? ''}) "/" "${path}"`);
+      if (name === 'CAPABILITY') say(`* CAPABILITY IMAP4rev1 IDLE${state.namespace ? ' NAMESPACE' : ''}`);
+      if (name === 'NAMESPACE') say(`* NAMESPACE ${state.namespace}`);
       if (name === 'LOGIN' && refused) return say(`${tag} ${state.refusal}`);
       if (name === 'IDLE') {
         idling = tag;
         return say('+ idling');
       }
       if (name === 'EXAMINE' || name === 'SELECT') {
-        const found = folders[args.replaceAll('"', '')];
+        const path = args.replaceAll('"', '');
+        if (state.stuck.includes(path)) return;
+        const found = folders[path];
         if (!found) return say(`${tag} NO [NONEXISTENT] no such folder`);
         box = found;
         say(`* ${box.length} EXISTS`);
@@ -124,7 +141,7 @@ export async function imapServer() {
       state.open--;
       sockets.delete(socket);
     });
-    say('* OK [CAPABILITY IMAP4rev1 IDLE] ready');
+    say(`* OK [CAPABILITY IMAP4rev1 IDLE${state.namespace ? ' NAMESPACE' : ''}] ready`);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as { port: number };

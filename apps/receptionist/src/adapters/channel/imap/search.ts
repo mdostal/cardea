@@ -1,14 +1,17 @@
 // The mail with one person for the check before sending (s46-imap, D180), on a connection of its own: the first one
 // waits for new mail for minutes, and one connection can only do one thing. The whole mailbox is searched, as at Gmail:
 // the sent folder and the one Cardea works from, then the folder that holds all mail where there is one, otherwise every
-// other folder but junk, trash and drafts. All are opened for reading only, so nothing on the server changes and no mail
+// other folder of this mailbox's own but junk, trash and drafts. Only the first two have to be read: one of the others
+// that is slow or refused is named, and holds up nothing else. All are opened for reading only, so nothing on the server changes and no mail
 // is marked as read. What the search did not reach or could not tell is said, never taken for nothing.
 import { createHash } from 'node:crypto';
 import type { ImapFlow, SearchObject } from 'imapflow';
+import { specialUse } from 'imapflow/lib/special-use.js';
 import PostalMime from 'postal-mime';
 import { mailAddress, mailboxOf, oneMailbox } from '../../../contracts/mail-address.js';
 import {
   type FoundMail,
+  folderGap,
   type MailFound,
   type MailGap,
   type MailSearch,
@@ -28,7 +31,13 @@ const MAILS = 8;
 export const DATES_READ = 2000;
 /** The most folders looked into. After `FOLDERS_MS`, counted from when the search was asked for, no further one is begun. */
 export const FOLDERS = 40;
-const FOLDERS_MS = 6_000;
+const FOLDERS_MS = 5_000;
+/** One folder may take this long, the two that have to be read apart. */
+export const FOLDER_MS = 2_000;
+/** When the others took longer than this, the first two are read once more: what was just sent must not be missed. */
+const AGAIN_MS = 2_000;
+/** So many folders are named one by one. */
+const NAMED = 5;
 /** Mail at Google can be written with other dots, which no search finds: so many mails at Google are looked through. */
 export const GOOGLE_READ = 300;
 /** A mail whose own date is further than this from when the server got it does not say when it was written. */
@@ -51,6 +60,59 @@ const HEADERS = [
 ];
 const uid = { uid: true } as const;
 const NOT_SEARCHED = /^\\(?:junk|trash|drafts|flagged|important)$/i;
+
+type Folder = Awaited<ReturnType<ImapFlow['list']>>[number];
+const same = (a: string, b: string) => a === b || (/^inbox$/i.test(a) && /^inbox$/i.test(b));
+/** As the server marks it, or as the library knows it by its name. */
+const isFor = (one: Folder, what: RegExp) => [one.specialUse ?? '', ...one.flags].some((flag) => what.test(flag));
+
+/**
+ * Whether a folder belongs to this mailbox, by the longest prefix the server gave out: a colleague's folders and shared
+ * ones hold mail that is neither ours nor sent to us.
+ */
+function isOwn({ path }: Folder, { personal, other, shared }: NonNullable<ImapFlow['namespaces']>): boolean {
+  if (/^inbox$/i.test(path)) return true;
+  const longest = (spaces: readonly { prefix: string; delimiter?: string | null | undefined }[] | false) =>
+    Math.max(
+      -1,
+      ...(spaces || []).map(({ prefix, delimiter }) => {
+        const bare = delimiter && prefix.endsWith(delimiter) ? prefix.slice(0, -delimiter.length) : prefix;
+        // "~" stands in front of the name of a colleague: "~jo/Mail".
+        const inside = path.startsWith(/[\p{L}\p{N}]$/u.test(bare) ? prefix : bare);
+        return inside || path === bare ? prefix.length : -1;
+      }),
+    );
+  return longest(personal) > Math.max(longest(other), longest(shared));
+}
+
+/** Junk, trash or drafts, by its role or its usual name in any language the library knows, or a folder inside one. */
+function isLeftOut(one: Folder, folders: ReadonlyMap<string, Folder>, drafts: string): boolean {
+  const parts = one.delimiter ? one.path.split(one.delimiter) : [one.path];
+  return parts.some((name, n) => {
+    const path = parts.slice(0, n + 1).join(one.delimiter);
+    const above = folders.get(path);
+    return (
+      path === drafts ||
+      (above !== undefined && isFor(above, NOT_SEARCHED)) ||
+      NOT_SEARCHED.test(specialUse(false, { flags: new Set(), name }).flag ?? '')
+    );
+  });
+}
+
+/** The answer, or an error after so long: a command that is under way cannot be taken back. */
+async function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('the folder did not answer in time')), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** The first mail of the thread, as this one names it. */
 export const rootOf = (p: Part): string | undefined =>
@@ -76,17 +138,33 @@ const newestFirst = (a: { at: string }, b: { at: string }) => (a.at < b.at ? 1 :
 interface Hit {
   readonly n: number;
   readonly mail: FoundMail;
-  readonly messageId?: string | undefined;
+  /** The mail itself, wherever it lies: a later one under the same Message-ID has a date of its own. */
+  readonly it: string;
 }
 
-async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], until: number): Promise<MailFound> {
+/** What `list` itself calls; the library has no other way to list below a prefix. */
+interface Lister {
+  run(command: 'LIST', reference: string, pattern: string): Promise<Folder[]>;
+}
+
+interface Line {
+  open(): Promise<ImapFlow>;
+  drop(): void;
+}
+
+async function look(
+  line: Line,
+  s: ImapConfig,
+  names: readonly string[],
+  until: number,
+  within: AbortSignal,
+): Promise<MailFound> {
   const who = new Set(names.map((name) => mailboxOf(mailAddress(name) ?? name)));
   const own = mailboxOf(mailAddress(s.address) ?? s.address.toLowerCase());
   const atGoogle = names.some((name) => oneMailbox(mailAddress(name) ?? name));
   /** By the mail itself, so that one that lies in two folders is one. */
   const sent = new Map<string, FoundMail>();
-  const heard: FoundMail[] = [];
-  const known = new Set<string>();
+  const heard = new Map<string, FoundMail>();
   const gaps = new Set<MailGap>();
   /** When the newest came that could not be read; a word sorts after every time. */
   let odd: string | undefined;
@@ -94,7 +172,10 @@ async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], u
     odd = odd !== undefined && odd > what ? odd : what;
   };
 
-  async function search(query: SearchObject): Promise<number[]> {
+  let named = 0;
+  const missed = (folder: string) => gaps.add(named++ < NAMED ? folderGap(folder) : 'folders');
+
+  async function search(client: ImapFlow, query: SearchObject): Promise<number[]> {
     const found = await client.search(query, { ...uid, strict: true });
     if (!found) throw new Error('Mailbox search failed');
     return found;
@@ -107,10 +188,12 @@ async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], u
   ];
 
   /** The mails of the folder now open that may be with them, no more than `HEADERS_READ` or `GOOGLE_READ`. */
-  async function matches(folder: string): Promise<{ uids: number[]; cut: boolean }> {
-    const exact = await search({ or: names.flatMap((name) => fields(folder, name)) });
+  async function matches(client: ImapFlow, folder: string): Promise<{ uids: number[]; cut: boolean }> {
+    const exact = await search(client, { or: names.flatMap((name) => fields(folder, name)) });
     if (atGoogle) {
-      const near = await search({ or: ['@gmail.com', '@googlemail.com'].flatMap((name) => fields(folder, name)) });
+      const near = await search(client, {
+        or: ['@gmail.com', '@googlemail.com'].flatMap((name) => fields(folder, name)),
+      });
       const all = new Set([...exact, ...near]);
       if (all.size <= GOOGLE_READ) return { uids: [...all], cut: false };
       gaps.add('spelling');
@@ -127,9 +210,9 @@ async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], u
     return { uids: byDay.slice(0, HEADERS_READ).map((row) => row.n), cut: true };
   }
 
-  async function read(folder: string): Promise<void> {
+  async function read(client: ImapFlow, folder: string): Promise<void> {
     const validity = String((await client.mailboxOpen(folder, { readOnly: true })).uidValidity);
-    const { uids, cut } = await matches(folder);
+    const { uids, cut } = await matches(client, folder);
     if (uids.length === 0) return;
     const rows = await client.fetchAll(uids, { flags: true, internalDate: true, headers: HEADERS }, uid);
     // A server that gives less than it was asked for has not said everything.
@@ -184,14 +267,17 @@ async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], u
       else {
         if (far) unclear(mail.at);
         // An answer has to have come when it says; one of ours is held against the send either way.
-        if (!far || mail.left) hits.push({ n: row.uid, mail, messageId });
+        if (!far || mail.left)
+          hits.push({ n: row.uid, mail, it: messageId === undefined ? mail.id : `${messageId} ${wrote || got}` });
       }
     }
     if (cut && hits.length === 0) unclear('many');
-    // The same mail as in a folder before this one: the row Cardea knows it by stays.
-    const fresh = hits.filter(({ mail, messageId }) => mail.left || messageId === undefined || !known.has(messageId));
-    for (const { mail, messageId } of fresh) if (!mail.left && messageId !== undefined) known.add(messageId);
-    const kept = fresh.sort((a, b) => newestFirst(a.mail, b.mail)).slice(0, MAILS);
+    // The same mail as in a folder before this one: the row Cardea knows it by stays. Of one of ours that was sent
+    // again under the same id, the newer one is what waits for an answer.
+    const kept = hits
+      .filter(({ mail, it }) => (mail.left ? (sent.get(mail.id)?.at ?? '') < mail.at : !heard.has(it)))
+      .sort((a, b) => newestFirst(a.mail, b.mail))
+      .slice(0, MAILS);
     if (kept.length === 0) return;
     const sources = await client.fetchAll(
       kept.map(({ n }) => n),
@@ -199,48 +285,108 @@ async function look(client: ImapFlow, s: ImapConfig, names: readonly string[], u
       uid,
     );
     const source = new Map(sources.map((row) => [row.uid, row.source]));
-    for (const { n, mail } of kept) {
+    for (const { n, mail, it } of kept) {
       const one = { ...mail, words: await wordsOf(source.get(n)) };
-      if (!mail.left) heard.push(one);
-      // Sent again under the same id: the newer one is what waits for an answer.
-      else if ((sent.get(mail.id)?.at ?? '') < mail.at) sent.set(mail.id, one);
+      if (!mail.left) {
+        if (!heard.has(it)) heard.set(it, one);
+      } else if ((sent.get(mail.id)?.at ?? '') < mail.at) sent.set(mail.id, one);
     }
   }
 
-  const folders = await client.list();
-  const open = (folder: (typeof folders)[number]) =>
-    ![...folder.flags].some((flag) => /^\\(?:noselect|nonexistent)$/i.test(flag));
-  const paths = (one: (typeof folders)[number]) => one.path;
-  /** What a folder is for: as the server marks it, or as the library knows it by its name. */
-  const isFor = (one: (typeof folders)[number], what: RegExp) =>
-    [one.specialUse ?? '', ...one.flags].some((flag) => what.test(flag));
-  const same = (a: string, b: string) => a === b || (/^inbox$/i.test(a) && /^inbox$/i.test(b));
-  const all = folders.filter((one) => isFor(one, /^\\all$/i) && open(one)).map(paths);
-  const others = folders
-    .filter((one) => open(one) && !isFor(one, NOT_SEARCHED) && !same(one.path, s.drafts))
-    .sort((a, b) => Number(isFor(b, /^\\archive$/i)) - Number(isFor(a, /^\\archive$/i)))
-    .map(paths);
   const first = [s.sent, s.label];
-  const rest = (all.length > 0 ? all : ['INBOX', ...others]).filter(
-    (path, n, every) => !first.some((one) => same(one, path)) && every.findIndex((one) => same(one, path)) === n,
-  );
-  for (const folder of first)
-    await read(folder).catch((error) => {
-      throw (error as { mailboxMissing?: boolean }).mailboxMissing ? new MailUnreadError('folder', folder) : error;
-    });
-  for (const [n, folder] of rest.entries()) {
-    if (n + first.length >= FOLDERS || Date.now() >= until) {
+  async function readFirst(): Promise<void> {
+    const client = await line.open();
+    for (const folder of first)
+      await read(client, folder).catch((error) => {
+        throw (error as { mailboxMissing?: boolean }).mailboxMissing ? new MailUnreadError('folder', folder) : error;
+      });
+  }
+
+  /** The other folders to look into. */
+  async function others(client: ImapFlow): Promise<string[]> {
+    const spaces = client.namespaces;
+    // Whose folders they are is not known: only the inbox is this mailbox's for sure.
+    if (spaces === undefined) {
       gaps.add('folders');
-      break;
+      return first.some((one) => same(one, 'INBOX')) ? [] : ['INBOX'];
     }
+    // A folder set as "Sent" is opened as "INBOX/Sent" where everything lies below the inbox.
+    const below = spaces.personal[0]?.prefix ?? '';
+    const listed = await client.list();
+    for (const { prefix } of spaces.personal.slice(1)) {
+      if (listed.some(({ path }) => path.startsWith(prefix))) continue;
+      try {
+        // The library puts the first prefix in front of every other one, so nothing beside it can be reached.
+        if (below !== '') throw new Error('this part of the mailbox cannot be listed');
+        listed.push(...(await (client as unknown as Lister).run('LIST', prefix, '*')));
+      } catch (error) {
+        if (!client.usable) throw error;
+        missed(prefix);
+      }
+    }
+    const full = (path: string) => (/^inbox$/i.test(path) || path.startsWith(below) ? path : below + path);
+    const folders = new Map(listed.map((one) => [one.path, one]));
+    const own = [...folders.values()].filter(
+      (one) => ![...one.flags].some((flag) => /^\\(?:noselect|nonexistent)$/i.test(flag)) && isOwn(one, spaces),
+    );
+    const all = own.filter((one) => isFor(one, /^\\all$/i));
+    const rest = own
+      .filter((one) => !isLeftOut(one, folders, full(s.drafts)))
+      .sort((a, b) => Number(isFor(b, /^\\archive$/i)) - Number(isFor(a, /^\\archive$/i)));
+    const paths = all.length > 0 ? all.map(({ path }) => path) : ['INBOX', ...rest.map(({ path }) => path)];
+    return paths.filter(
+      (path, n) => !first.some((one) => same(full(one), path)) && paths.findIndex((one) => same(one, path)) === n,
+    );
+  }
+
+  async function readOthers(): Promise<void> {
+    const client = await line.open();
+    /** False when the connection is lost with it, and so every folder after this one. */
+    const goesOn = (error: unknown): boolean => {
+      if (within.aborted) throw error;
+      if (client.usable && !late) return true;
+      line.drop();
+      return false;
+    };
+    let late = false;
+    const each = async <T>(work: Promise<T>): Promise<T> => {
+      late = true;
+      const done = await inTime(
+        work.finally(() => {
+          late = false;
+        }),
+        FOLDER_MS,
+      );
+      return done;
+    };
+    let folders: string[] = [];
     try {
-      await read(folder);
+      folders = await each(others(client));
     } catch (error) {
-      if (!client.usable) throw error;
       gaps.add('folders');
+      if (!goesOn(error)) return;
+    }
+    for (const [n, folder] of folders.entries()) {
+      if (n + first.length >= FOLDERS || Date.now() >= until) {
+        gaps.add('folders');
+        return;
+      }
+      try {
+        await each(read(client, folder));
+      } catch (error) {
+        missed(folder);
+        if (goesOn(error)) continue;
+        if (n + 1 < folders.length) gaps.add('folders');
+        return;
+      }
     }
   }
-  const mails = [...sent.values(), ...heard].sort(newestFirst);
+
+  await readFirst();
+  const from = Date.now();
+  await readOthers();
+  if (Date.now() - from > AGAIN_MS) await readFirst();
+  const mails = [...sent.values(), ...heard.values()].sort(newestFirst);
   const newest = mails[0]?.at;
   return {
     mails,
@@ -320,7 +466,7 @@ export function mailSearch(s: ImapConfig, connect: () => ImapFlow): { search: Ma
         // Nobody waits for the answer any more: a slow server must not keep the next search waiting.
         within.addEventListener('abort', drop, { once: true });
         try {
-          return await look(await open(), s, names, until);
+          return await look({ open, drop }, s, names, until, within);
         } catch (error) {
           drop();
           throw reasonOf(error);

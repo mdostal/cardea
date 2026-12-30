@@ -1,12 +1,14 @@
 // s46-gmail (PANT-4341, D180): before anything goes out to somebody, the operator's own mailboxes are searched for the
 // mail with them. What was written by hand counts, a mailbox that cannot be read stops it, and what no search covers is
 // said. The mailbox is a function here; the real search is in test/adapters/channel/gmail/search.test.ts.
+
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { imapApi } from '../../src/adapters/channel/imap/api.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import type { FoundMail, MailFound, MailSearch } from '../../src/outgoing/found-mail.js';
+import { folderGap } from '../../src/outgoing/found-mail.js';
 import { createGate, type GateDeps } from '../../src/outgoing/gate.js';
 import { MAIL_ADDRESSES, readMail, serveMailbox, sweep } from '../../src/outgoing/mailboxes.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
@@ -409,6 +411,7 @@ it('an IMAP mailbox is read like Gmail: its hand-written mail stops, and refused
 it.each([
   ['folders', /Not every folder of channel\.gmail could be searched/],
   ['spelling', /with other dots or a tag/],
+  [folderGap('Old mail, 2025'), /the folder "Old mail, 2025" could not be read/],
 ] as const)(
   'a search that says it left out %s is a gap: a setting waits, a yes that saw it sends',
   async (left, why) => {
