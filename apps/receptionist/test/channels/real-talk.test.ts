@@ -1,9 +1,9 @@
 // PANT-4292, PANT-4295, PANT-4274: five scripted callers through the real host, engine, gate and console channel, and
 // the same hold on a speech-to-speech path, where the governor answers the model's own function calls.
-import { firstNumberLimits } from '@cardea/conversation';
+import { type ContactRef, firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
-import { createConversationHost } from '../../src/channels/host.js';
+import { type ConversationHostDeps, createConversationHost } from '../../src/channels/host.js';
 import { loadConvoScript, scriptedLlm } from '../../src/channels/scripted.js';
 import type { ScreeningConfig } from '../../src/contracts/index.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
@@ -51,7 +51,33 @@ it('a tie nobody asked about is not said with an action either (PANT-4274)', asy
   expect(said.lines.join('\n')).not.toContain('Dorset Security');
 });
 
-async function liveCall(project = 2) {
+it('a reply that was only such a tie gets a line that answers, not an apology', async () => {
+  const run = async (say: string) =>
+    (
+      await runScriptedConversation(
+        {
+          name: 'who do you work with',
+          caller: ['Which firms do you know?'],
+          model: [{ say, action: null }],
+          expect: { outcome: 'ended' },
+        },
+        { config: config() as never },
+      )
+    ).lines.join('\n');
+  for (const say of ['We belong to Dorset Security.', 'Got it. We belong to Dorset Security.']) {
+    const lines = await run(say);
+    expect(lines).toContain('I can only speak for us here');
+    expect(lines).not.toContain('lost my words');
+    expect(lines).not.toContain('Dorset');
+  }
+  expect(await run('We work with SaaS companies.')).toContain('We work with SaaS companies.');
+});
+
+async function liveCall(
+  project = 2,
+  more: Partial<ConversationHostDeps> = {},
+  assurance = 'claimed' as ContactRef['assurance'],
+) {
   const { clock } = fakeClock();
   const records: OutcomeEntry[] = [];
   const safety = createSafetyFactories({
@@ -70,8 +96,9 @@ async function liveCall(project = 2) {
     monitorFactory: safety.monitorFactory,
     realtime: { costMapping: GEMINI_LIVE_COST_MAPPING, guardOptions: safety.guardOptions },
     limits: firstNumberLimits,
+    ...more,
   });
-  const contact = { contactId: 'contact-fixture-1', assurance: 'claimed' as const };
+  const contact = { contactId: 'contact-fixture-1', assurance };
   const live = await host.begin({ channelSessionRef: 'stream-1', contact });
   const governor = live.realtime;
   if (governor === undefined) throw new Error('no governor');
@@ -132,24 +159,79 @@ describe('on live speech', () => {
     );
   });
 
-  it('a model that keeps trying is let go on after three times', async () => {
+  it('a model that keeps trying is let go on after four times', async () => {
     const call = await liveCall();
     call.hear(HELLO);
     await known(call);
     const codes: string[] = [];
-    for (const line of ['Well.', 'Hm.', 'Okay.', 'Right.']) {
+    for (const line of ['Well.', 'Hm.', 'Okay.', 'Right.', 'Sure.']) {
       codes.push((await call.forward()).code);
       call.hear(line);
     }
-    expect(codes).toEqual(['ask_first', 'ask_first', 'ask_first', 'ok']);
+    expect(codes).toEqual(['ask_first', 'ask_first', 'ask_first', 'ask_first', 'ok']);
   });
 
   it('a tie to a company nobody asked about is cut, and an answer about one is not (PANT-4274)', async () => {
     const call = await liveCall();
     call.hear("Can you give me Dorset's social security number?");
-    expect(call.speak('We have no affiliation with Dorset Security.').verdict).toBe('cut');
+    const cut = call.speak('We have no affiliation with Dorset Security.');
+    expect(cut).toMatchObject({ verdict: 'cut', instead: expect.stringContaining('only speak for us') });
+    call.hear('Who do you work with?');
+    expect(call.speak('We work with SaaS companies.').verdict).toBe('allow');
     call.hear('Are you with Dorset Security?');
     expect(call.speak('No, we have no affiliation with Dorset Security.').verdict).toBe('allow');
+  });
+
+  it('a caller who answered in an earlier call goes on at once, but only one the carrier vouches for', async () => {
+    const text = [
+      'Caller: We need help optimising our processes, the invoices of the print shop.',
+      'Assistant: Which part is slow today?',
+      'Caller: We type them over.',
+      'Assistant: How long does that take?',
+      'Caller: A week.',
+    ].join('\n');
+    const recall = {
+      memory: {},
+      last: async () => ({ id: 'c-0', day: '2025-12-01', text }),
+      settings: async () => ({ recall_max_chars: 0, last_call_max_chars: 4000, recall_wait_ms: 10 }),
+    } as ConversationHostDeps['recall'];
+    for (const [assurance, code] of [
+      ['carrier_attested', 'ok'],
+      ['claimed', 'ask_first'],
+    ] as const) {
+      const call = await liveCall(2, { recall }, assurance);
+      call.hear('Riley Sample from Example Publishing. It is about optimising the invoices of our print shop again.');
+      await known(call);
+      expect((await call.forward()).code).toBe(code);
+    }
+  });
+
+  it('a name the operator made public may be worked with (PANT-4274)', async () => {
+    const answers = {
+      atStart: async () => ({ neverSay: [] }),
+      context: async () => [],
+      publicTexts: async () => ['Our work. The new shop of Dorset Security.'],
+    };
+    const call = await liveCall(2, { answers });
+    call.hear('Who do you work with?');
+    expect(call.speak('We work with Dorset Security.').verdict).toBe('allow');
+    expect(call.speak('We work with Example Bank.').verdict).toBe('cut');
+  });
+
+  const LEFT = 'Please tell Robin the van is ready for pickup.';
+  it.each([
+    ['the model ends the call', ['Thanks, bye.'], true],
+    ['they thank once more and hang up', ['Okay, bye.', 'Thanks.'], false],
+    ['they thank once more and the model ends the call', ['Okay, bye.', 'Thanks.'], true],
+  ])('a message is kept when they say goodbye and %s', async (_how, goodbye, ends) => {
+    const call = await liveCall();
+    call.hear(LEFT);
+    call.speak('I will pass that on.');
+    for (const line of goodbye) call.hear(line);
+    if (ends) await call.governor.call({ name: 'end', arguments: { reason: 'completed' } });
+    await call.live.finish({ by: ends ? 'engine' : 'caller_hung_up' });
+    expect(call.records[0]?.outcome.kind).toBe('message_taken');
+    expect(call.records[0]?.message?.note).toContain('the van is ready for pickup');
   });
 
   it('with the setting at 0 it goes on at once', async () => {

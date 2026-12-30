@@ -186,7 +186,9 @@ export function createSipLine(opts: SipLineOptions): SipLine {
           result: await forward(room, caller.identity, targetId, destination.targets, called),
         };
       } else if (keepRoom(room)) {
-        // A forward with no caller left to put through.
+        // A forward with no caller left to put through: nobody took it, and the operator is told.
+        if (end.by === 'engine' && targetId !== undefined)
+          how = { by: 'forward_result', result: { targetId, mode: 'cold', reached: 'no' } };
         await control.deleteRoom(room).catch(() => {});
       }
       wiring.onOutcome?.(await conversation.finish(how));

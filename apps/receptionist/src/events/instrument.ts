@@ -288,7 +288,7 @@ function instrumentConversation(
       } finally {
         // A finished conversation's usage goes with its record, ahead of `session.ended` (PANT-2889, D8).
         if (result !== undefined && !ended) publishUsage();
-        publishEnded(endedData(result, how, elapsed(), turns));
+        publishEnded(endedData(result, inner.endedAs?.() ?? how, elapsed(), turns));
       }
     },
     // Not finished, so there is no call record of its own: only the live view is told it is over.

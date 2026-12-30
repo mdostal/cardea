@@ -45,7 +45,7 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
-import { onlyGoodbye, saysGoodbye } from './goodbye.js';
+import { onlyGoodbye, saidGoodbye } from './goodbye.js';
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
@@ -126,6 +126,8 @@ export interface ScriptedLines {
   emptyReply?: string;
   /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
   emptyClose?: Partial<Record<DecisionAction['type'], string>>;
+  /** In place of a reply `groundReply` left no words of (PANT-4274); `emptyReply` when absent. The conversation goes on. */
+  ungrounded?: string;
   /** In place of a reply that was only another holding line (PANT-3537). */
   keepTalking?: string;
   /** Added to a closing line that leaves a question open without saying so (PANT-3537). */
@@ -775,7 +777,9 @@ export async function createConversation(
 
   async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
-    const leaving = cfg.onLeaving !== undefined && saysGoodbye(party);
+    const leaving =
+      cfg.onLeaving !== undefined &&
+      saidGoodbye([...history.filter((line) => line.role === 'party').map((line) => line.text), party]);
 
     /** Ends the conversation with a scripted line: one reply, then the end event. */
     function* close(
@@ -999,7 +1003,10 @@ export async function createConversation(
         return say;
       }
     };
-    decision = { ...decision, say: grounded(decision.say) };
+    const proposed = decision.say;
+    decision = { ...decision, say: grounded(proposed) };
+    /** The whole reply was a sentence that may not be said: the model did not lose its words, and nobody is told so. */
+    const nothingLeft = decision.say.trim() === '' && proposed.trim() !== '';
     /** The gate withheld the proposed action: the conversation goes on without it. */
     const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
@@ -1156,6 +1163,11 @@ export async function createConversation(
 
     // A fixed line or a hook's line in place of the model's: the model's thought did not reach the caller.
     if (text !== decision.say) ownWords = false;
+
+    if (action === null && nothingLeft && ownWords && lines.ungrounded !== undefined) {
+      text = lines.ungrounded;
+      ownWords = false;
+    }
 
     // Never two holding lines running, and never the same one twice (PANT-3537).
     if (action === null && holding && ownWords) {

@@ -7,6 +7,7 @@ import {
   defaultLimits,
   onlyGoodbye,
   type RealtimeGovernorConfig,
+  saidGoodbye,
   saysGoodbye,
   type Turn,
 } from '../../src/index.js';
@@ -19,15 +20,41 @@ const left = { type: 'take_message', message: { note: 'left' } } as const;
 describe('a goodbye', () => {
   it.each([
     'Goodbye.',
+    'Good bye!',
     'Okay, thanks, bye.',
     'thanks so much bye bye',
     'Bye Robin!',
+    'Bye for now.',
+    'Bye everyone, thank you.',
     'Great. Bye. Thank you so much.',
     'Tell him the van is ready. Goodbye.',
     'Can you pass that on? Thanks, bye.',
+    'Tell him the van is ready bye',
     'I have to go now.',
+    'Sorry, I have to go.',
+    "Okay, I've got to run.",
+    'Gotta go, thanks.',
+    "I'm afraid I have to go.",
+    'We need to leave now, thank you.',
     'No, have a nice day.',
+    'Have a good one.',
+    'You have a great day.',
+    'Thank you, have a lovely evening.',
+    'thank you for your help have a good day',
+    'Okay thanks have a great weekend Robin',
     'All right, talk to you later.',
+    'Speak soon.',
+    "I'll talk to you tomorrow.",
+    'See you.',
+    'See you on Tuesday then.',
+    'Okay, see you later, thanks.',
+    "We'll see you tomorrow.",
+    'Take care.',
+    'Thanks, take care now.',
+    'Good night.',
+    'That is it from me, take care.',
+    'Yes, that works. See you next week.',
+    'Cheers, bye. You too.',
   ])('is "%s"', (said) => expect(saysGoodbye(said)).toBe(true));
 
   it.each([
@@ -35,15 +62,57 @@ describe('a goodbye', () => {
     'One question before I say goodbye.',
     'Bye, oh wait, what are your hours?',
     'Bye?',
+    'Bye the way, do you open on Monday',
+    'Bye the way',
     'I need to leave a message.',
     'I have to go to the bank first, then I can pay.',
+    'I have to go over the numbers with him.',
     'I am calling from Bye Bakery.',
+    'This is Bye Bakery.',
+    'How do you spell goodbye',
+    'He left without saying goodbye.',
     'Can we talk later?',
+    'Can we talk later',
     'I would like to talk to you later this week.',
     'That is all.',
     'Take care of the invoice, please.',
+    'We already have a good one.',
+    'We already have a good one, thanks.',
+    'Thank you, we have a good one.',
+    'Our nurses take care.',
+    'Our nurses take care, that is what we do.',
+    'Can I come and see you this week',
+    'Can I see you tomorrow',
+    'I would like to see you.',
+    'Where do I have to go',
+    'Which floor do I have to go',
+    'Where do I have to go, thanks.',
+    'Tell me when I have to go.',
+    'It is the report we need to run',
+    'It is the report that we need to run.',
+    'We need to run it every day.',
+    'If nobody answers, I have to go.',
+    'When nobody is there, I have to go.',
+    'See, you have a problem there.',
+    'Did you have a good day',
+    'I want him to have a good one.',
+    'They said we must leave.',
+    'How do you take care',
+    'Do you take care',
+    'She works at good night shifts.',
+    'Thanks, one more question.',
+    'Okay.',
     '',
   ])('is not "%s"', (said) => expect(saysGoodbye(said)).toBe(false));
+
+  it('is still one after a thanks on a line of its own, and not after anything else', () => {
+    expect(saidGoodbye(['The van is ready.', 'Okay, bye.', 'Thanks.'])).toBe(true);
+    expect(saidGoodbye(['Bye.', 'Okay, thank you so much.', 'You too.'])).toBe(true);
+    expect(saidGoodbye(['Bye.', 'Oh wait, one thing.', 'Thanks.'])).toBe(false);
+    expect(saidGoodbye(['Bye.', 'Okay, the van is blue.'])).toBe(false);
+    expect(saidGoodbye(['Thanks.'])).toBe(false);
+    expect(saidGoodbye([])).toBe(false);
+  });
 
   it('leaves no question in a reply, and ends it with a goodbye', () => {
     expect(onlyGoodbye('Thank you. What is your number? Goodbye.')).toBe('Thank you. Goodbye.');

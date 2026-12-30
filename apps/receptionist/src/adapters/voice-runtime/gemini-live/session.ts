@@ -143,6 +143,8 @@ const PLAY_CHUNK_BYTES = 8000;
 const CALLER_BUFFER_FRAMES = 100;
 /** Frames kept for a Live session that is not ready yet. */
 const OUTBOX_MAX = 256;
+/** Fewer words of ours than this before a cut are no answer ("I see."): the caller gets the fixed line too. */
+const HEARD_ENOUGH_WORDS = 4;
 
 const NORMAL_CLOSE = 1000;
 const POLICY_CLOSE = 1008;
@@ -547,7 +549,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         refuse(verdict.line, key);
         return;
       case 'cut':
-        if (key !== undefined) cutResponse(key);
+        if (key !== undefined) cutResponse(key, verdict.instead);
         return;
       case 'end':
       case 'handoff':
@@ -575,15 +577,20 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   /**
    * The screening holds back the rest of the reply (a question it may not ask again): cut as a refusal
-   * cuts, with nothing said instead, so the turn ends. What the caller heard of it is kept and reported.
+   * cuts, so the turn ends. What the caller heard of it is kept and reported. `instead` is said when they
+   * heard next to nothing, so nobody is left in silence (PANT-4274).
    * Live goes on generating the reply; the rest of it is dropped as it comes.
    */
-  const cutResponse = (key: string): void => {
+  const cutResponse = (key: string, instead?: string): void => {
     const gate = gates.get(key);
     const heard = gate === undefined ? '' : heardOf(gate);
     governor.observe({ type: 'interrupted', responseId: key, heardText: heard });
     if (heard !== '') history.push({ role: 'model', text: heard });
     dropResponse(key);
+    if (instead !== undefined && !ended && (heard.match(/\p{L}+/gu)?.length ?? 0) < HEARD_ENOUGH_WORDS) {
+      sayFixed(instead);
+      governor.observe({ type: 'said', line: instead });
+    }
     noticeDue = true;
   };
 

@@ -7,9 +7,9 @@
 // same thing. Their words are read here and go nowhere: the notice for the model is fixed text with a count in it.
 //
 // Not held up: somebody urgent, somebody on the always-through list, somebody who asks for a person or a time a second
-// time, and somebody who will not answer. Nobody is held up more often than one time over the number of questions, so
-// this can never loop.
-import { type GateHold, type HistoryMessage, saysGoodbye } from '@cardea/conversation';
+// time, and somebody who will not answer. Nobody is held up for longer than four turns of theirs, whatever was asked and
+// however it was counted, so this can never go on without end.
+import { type GateHold, type HistoryMessage, saidGoodbye, saysGoodbye } from '@cardea/conversation';
 import type { EnquiryKind, HeardKind, HouseRules } from '../contracts/index.js';
 import { leftSomething } from './something-left.js';
 
@@ -23,7 +23,7 @@ const sentences = (text: string): string[] =>
 const WANTS =
   /\b(?:(?:we|i)(?:'d|’d| would)?(?: really| also| just)? (?:need|want|like|plan|hope|could use)|(?:we|i)(?:'re|’re| are|'m|’m| am) (?:looking|hoping|planning|trying|thinking)|looking (?:for|to|into)|(?:can|could|would|do) you(?: guys| maybe| also)? (?:help|build|make|do|design|develop|automate|offer)|help (?:us|me|with|to|optimi[sz]ing|improving|building|automating)|(?:hire|work with) (?:you|someone|somebody|an? \w+))\b/i;
 const WORK =
-  /\b(?:optimi[sz]\w*|improv\w+|automat\w+|streamlin\w+|speed(?:ing)? up|build(?:ing)?|develop\w*|redesign\w*|design\w*|migrat\w+|integrat\w+|implement\w*|moderni[sz]\w*|digiti[sz]\w*|consult\w*|(?<!your )(?:web ?site|app|software|system|process(?:es)?|workflows?|online shop|web ?shop|platform|strategy))\b/i;
+  /\b(?:optimi[sz]\w*|improv\w+|automat\w+|streamlin\w+|speed(?:ing)? up|build|(?<!\b(?:the|a|an|our|my|your|his|her|their|this|that) )building(?! (?:permits?|sites?|managers?|management|inspect\w+|owners?|works?|materials?|regulations?)\b)|develop\w*|redesign\w*|design\w*|migrat\w+|integrat\w+|implement\w*|moderni[sz]\w*|digiti[sz]\w*|consult\w*|(?<!\b(?:your|his|her) )(?:web ?site|app|software|system|process(?:es)?|workflows?|online shop|web ?shop|platform|strategy))\b/i;
 const HAS_PROJECT =
   /\b(?:have|got|with|about|for|on|discuss|start(?:ing)?|new|bring) (?:an? |our |my |this |the )?(?:\w+ ){0,2}?project\b/i;
 const QUOTE = /\b(?:an? (?:quote|estimate|proposal)|what (?:it|that|this) would cost)\b/i;
@@ -38,6 +38,13 @@ const PARTNER =
 const SELLS =
   /\b(?:we (?:offer|sell|provide|help (?:companies|businesses|clients|firms|teams|people))|i (?:sell|offer|represent)|our (?:service|product|agency|solution)s? (?:can|could|helps?|will|is|are)\b|special (?:price|offer)|free (?:trial|demo|audit))\b/i;
 
+/** Wanting to speak to somebody is no wish for work done: what it is about says that, if anything does. */
+const WANTS_TO_SPEAK =
+  /\b(?:(?:i|we)(?:'d|’d| would|'m|’m| am|'re|’re| are)?(?: really| also| just)* (?:need|want|wanted|like|love|prefer|hope|hoping|have|trying|looking)|(?:can|could|may) (?:i|we)(?: please)?)(?: to)? (?:speak|talk|chat|get (?:in touch|hold)|be (?:put through|connected)|reach)\b(?: (?:to|with|of))?[^.,;!?]*?(?=\b(?:about|regarding|because|and|so)\b|[.,;!?]|$)/gi;
+/** "... about building a website", "about a new website for us". */
+const ABOUT_WORK =
+  /\b(?:about|regarding) (?:(?:building|developing|designing|redesigning|creating|making|automating|optimi[sz]ing|improving|streamlining|speeding up|moderni[sz]ing|digiti[sz]ing|migrating|integrating|implementing) (?:an?|our|my|the|some|new)\b|(?:an? |some )?new (?:\w+ )?(?:web ?site|app|software|system|online shop|web ?shop|platform)\b)/i;
+
 /** The kind one line of theirs says, if it says one. */
 function kindIn(line: string): EnquiryKind | 'running' | undefined {
   const fresh = NEW_ONE.test(line);
@@ -46,24 +53,28 @@ function kindIn(line: string): EnquiryKind | 'running' | undefined {
     if (JOB.test(sentence) && !HAS_PROJECT.test(sentence)) return 'job';
     if (PARTNER.test(sentence)) return 'partner';
     if (SELLS.test(sentence)) return 'other';
-    if (HAS_PROJECT.test(sentence) || QUOTE.test(sentence) || (WANTS.test(sentence) && WORK.test(sentence)))
-      return 'project';
+    if (HAS_PROJECT.test(sentence) || QUOTE.test(sentence) || ABOUT_WORK.test(sentence)) return 'project';
+    const wish = sentence.replace(WANTS_TO_SPEAK, ' ');
+    if (WANTS.test(wish) && WORK.test(wish)) return 'project';
   }
   return undefined;
 }
 
 // ---- Questions and answers ----
 
-/** Asked of everybody, or about the call itself: no question about what they need. */
+/**
+ * Asked of everybody, or about the call itself: no question about what they need. Narrow on purpose: "what else slows
+ * you down?", "which company handles your invoices?" and "how do customers reach you?" are about their work.
+ */
 const ROUTINE = [
-  /\b(?:your|the|full|last|first|sur|a) ?names?\b|\bwho (?:am i|is this|is calling|are you|do i have)\b|\bspell\b/i,
-  /\b(?:what|which) (?:company|business|firm|organi[sz]ation)\b|\bname of (?:the|your)\b|\bcalling from\b|\bwho are you with\b/i,
-  /\b(?:your|best|good) (?:e-?mail|phone|telephone|mobile)\b|\b(?:e-?mail|phone|telephone|mobile|call ?back|contact) (?:address|number|details?)\b|\breach you\b|\bget back to you\b|\b(?:best|good|right|your|that|this) (?:\w+ )?number (?:to|for|is|you)\b|\b(?:your|what) number\b(?! (?:should|do you want|would you like|matters|needs|are you))|\bcall you (?:back|on|at)\b/i,
-  /\b(?:is|was|did i get|have i got|do i have) (?:that|this|it)(?: all)? (?:right|correct)\b|\b(?:right|correct|yes)\?$/i,
-  /\bhow (?:can|may|could) (?:i|we) (?:help|assist)\b|\bwhat can (?:i|we) do\b|\bwhat brings you\b|\b(?:what|which) (?:is|'s|’s|are)? ?(?:this|the|your|it) ?(?:call|enquiry|matter)?(?: is)? ?(?:about|regarding|concerning)\b|\bwhat(?:'s| is|’s) (?:it|this|that) (?:about|regarding|for)\b|\bcalling about\b|\breason for\b/i,
-  /\b(?:anything|something|what) else\b/i,
-  /\b(?:shall|should|may|can|could) i\b|\b(?:would|do) you (?:like|want|prefer) (?:to (?:speak|talk|book|leave|schedule|wait|be (?:put|connected|transferred))|me to|a (?:call|time|meeting|message))\b|\bwant me to\b/i,
-  /\b(?:what|which) (?:day|time|date|slot)s? (?:works?|suits?|would|is (?:best|good)|do you|should|are you)\b|\bwhen (?:are you (?:free|available)|works|suits|can you (?:talk|meet|speak))\b|\b(?:does|would|is|how about|what about)\b[^?]*\b(?:tomorrow|morning|afternoon|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b[^?]*\b(?:works?|suits?|good|ok(?:ay)?|free|better)\b/i,
+  /\b(?:your|full|last|first|sur) ?names?\b(?! of)|\b(?:an?|the|what) name\b(?! of)|\bwho (?:am i|is calling|are you|do i have)\b|\bwho is this\W*$|\bspell\b/i,
+  /\b(?:what|which) (?:company|business|firm|organi[sz]ation)\b(?=\W*$| (?:are you|is (?:this|that|it))\W*$| (?:are you|is (?:this|that|it)|do you)\b[^?]*\b(?:with|from|for|represent|calling)\b)|\bname of (?:the|your) (?:company|business|firm|organi[sz]ation)\b|\bcalling from\b|\bwho are you with\b/i,
+  /\b(?:your|best|good) (?:e-?mail|phone|telephone|mobile)\b(?! (?:system|volume|traffic|list|campaign|marketing|support|team|calls?|line|bill))|\b(?:e-?mail|phone|telephone|mobile|call ?back|contact) (?:address|number|details?)\b|\b(?:(?:i|we|he|she|they|somebody|someone) (?:(?:can|could|may|should) )?|(?:can|could|may|should) \w+ |to )reach you\b(?! (?:goal|target))|\bget back to you\b|\b(?:best|good|right|your|that|this) (?:\w+ )?number (?:to|for|is|you)\b|\b(?:your|what) number\b(?! (?:should|do you want|would you like|matters|needs|are you|of))|\bcall you (?:back|on|at)\b/i,
+  /\b(?:is|was|did i get|have i got|do i have) (?:that|this|it)(?: all)? (?:right|correct)\b|(?:^|[,;:]\s*)(?:is that )?(?:right|correct|yes)\?$|^(?:so |and )?you(?:'re|’re| are)\b.*\b(?:right|correct)\?$/i,
+  /\bhow (?:can|may|could) (?:i|we) (?:help|assist)\b|\bwhat can (?:i|we) do(?: for you)?(?: today)?\W*$|\bwhat brings you\b|\b(?:what|which) (?:is|'s|’s|are)? ?(?:this|it|(?:this|the|your) (?:call|enquiry|matter))(?: is)? (?:about|regarding|concerning)\b|\bwhat(?:'s| is|’s) (?:it|this|that) (?:about|regarding|for)\b|\bcalling about\b|\breason for (?:your|the|this) (?:call|enquiry|calling)\b/i,
+  /\b(?:anything|something) else\b(?! that\b)(?=\W*$| (?:i|we|for (?:you|me|us|today)|today|to (?:add|pass|say|tell|note)|you (?:need|want|would like|(?:want|need|like) to (?:add|say|tell|ask|pass)))\b)(?![^?]*\b(?:slows?|improve|chang|automat|take|cost))|\bwhat else can (?:i|we) (?:do|help)\b/i,
+  /^(?:(?:and|so|ok(?:ay)?|thanks|great|well|then|would it help if|or)[,\s]+)*(?:shall|should|may|can|could) i (?:please )?(?:put|connect|transfer|book|schedule|arrange|set up|take|pass|have|get|help|call|send|offer|let|leave|tell|give|ask (?:who|your|what your|for)|find (?:you|out who)|check (?:his|her|the|a) )|\b(?:would|do) you (?:like|want|prefer) (?:to (?:speak|talk|book|leave|schedule|wait|be (?:put|connected|transferred))|me to|a (?:call|time|meeting|message))\b|\bwant me to\b/i,
+  /\b(?:what|which) (?:day|time|date|slot)s? (?:works?|suits?|would (?:suit|work|be (?:good|best))|is (?:best|good)|do you (?:prefer|want|like)|should (?:i|we)|are you (?:free|available))\b|\bwhen (?:are you (?:free|available)|works|suits|can you (?:talk|meet|speak))\b|\b(?:does|would|is|how about|what about)\b[^?]*\b(?:tomorrow|morning|afternoon|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b[^?]*\b(?:works?|suits?|good|ok(?:ay)?|free|better)\b/i,
   /\b(?:are you (?:still )?there|can you hear|hear me|repeat that|say that again|once more)\b/i,
 ];
 
@@ -119,6 +130,19 @@ export function answers(question: string, reply: string): boolean {
 
 const URGENT =
   /\b(?:emergency|outage|as soon as possible|asap|can(?:'t|’t|not) wait|stopped working|deadline is (?:today|tonight|tomorrow)|due today)\b|\bneed (?:\w+ ){1,3}(?:right away|right now|immediately)\b|\b(?:systems?|(?:web ?)?sites?|servers?|network|phones?|apps?|shop|everything|it|line)(?:'s|’s| is| are| went| has gone)(?: completely| all)? (?:down|offline)\b(?! to)|\b(?:systems?|(?:web ?)?sites?|servers?|network|phones?|apps?|shop|everything|line)(?: is| are)?(?: not|n't|n’t) working\b(?! (?:well|with|for|as))|\bnothing works\b|(?<!\b(?:not|no|isn't|isn’t|nothing|never|that|too|very)(?: \w+)? )\burgent(?:ly)?\b|(?<!not )\bvery urgent\b/i;
+/** Something is wrong right now: broken into, broken down, or dangerous. A caller with one of these never waits. */
+const EMERGENCIES = [
+  /\b(?:hacked|hijacked|ransomware|data breach|security breach|been (?:breached|compromised|robbed|attacked|stolen)|broken into|break-?in|under attack)\b/i,
+  /\b(?:(?:has|have|just|is|are|keeps?|kept|'s|’s) (?:just )?crash(?:ed|ing)|crashed)\b(?! (?:course|test))/i,
+  /\b(?:customers?|clients?|users?|patients?|guests?|people|staff|nobody|no one|we|i)\b[^.?!]{0,20}\b(?:can|cannot|can't|can’t|unable to|not able to)\b (?:\w+ )?(?:order|pay|buy|log ?in|sign in|check out|reach us|call us|get in|work|access)\b[^.?!]*\b(?:any ?more|right now|at the moment|since|today|suddenly|now)\b/i,
+  /\b(?:there(?:'s|’s| is| was| has been)|we have|we've got|we’ve got|i have) (?:an? |another )?(?:\w+ )?(?:fire|flood(?:ing)?|gas leak|water leak|leak|burst pipe|explosion|accident|power cut|smoke|break-?in|robbery|intruder)\b(?! (?:alarm|safety|station|door|insurance|protection|extinguisher|lead|page))/i,
+  /\b(?:is|are|'s|’s|caught) (?:on fire|burning|flooded|flooding)\b|\bsmells? (?:of|like) (?:gas|smoke|burning)\b|\b(?:call|need) an? ambulance\b|\b(?:is|are|was|got|been) (?:badly |seriously )?(?:injured|hurt|unconscious|bleeding)\b|\bnot breathing\b/i,
+];
+const NOT_NOW =
+  /\b(?:no|not|never|isn't|isn’t|wasn't|wasn’t|haven't|haven’t|hasn't|hasn’t) (?:\w+ ){0,2}(?:hacked|crashed|fire|flood|leak|injured|hurt|breach|on fire|been)\b|\b(?:in case|what if|prevent|avoid|protect|before we (?:are|get)|so (?:that )?we (?:don't|don’t|never)|last (?:year|month|week)|years? ago|months? ago)\b/i;
+const isEmergency = (line: string): boolean =>
+  sentences(line).some((one) => !NOT_NOW.test(one) && EMERGENCIES.some((sign) => sign.test(one)));
+
 const PLAIN = new Set(
   'a an and are as at be by for has have in is it now of on or our right so that the their there they this to was we with'.split(
     ' ',
@@ -129,7 +153,7 @@ const contentOf = (text: string): string[] =>
 
 /** Whether they sound urgent: the usual words, or most of the words of a sign the operator wrote. */
 export function soundsUrgent(line: string, signs: readonly string[] = []): boolean {
-  if (URGENT.test(line)) return true;
+  if (URGENT.test(line) || isEmergency(line)) return true;
   if (/\b(?:not|no|isn't|isn’t|nothing)\b/i.test(line)) return false;
   const said = new Set(contentOf(line));
   return signs.some((sign) => {
@@ -140,8 +164,12 @@ export function soundsUrgent(line: string, signs: readonly string[] = []): boole
 
 // ---- Where the talk stands ----
 
+/** The most turns of theirs anybody is held for, from the one after it was clear what they bring. */
+export const HELD_TURNS_MAX = 4;
+
 export interface TalkAnswer {
-  question: string;
+  /** Absent: they said it without being asked. */
+  question?: string;
   answer: string;
 }
 
@@ -154,6 +182,44 @@ export interface TalkState {
   answered: readonly TalkAnswer[];
   /** Their last line answered one. */
   justAnswered: boolean;
+  /** They answered such questions about the same thing in an earlier conversation, and those count (code's word only). */
+  toldBefore: boolean;
+}
+
+/** What a caller says about their work without being asked, one per thing the questions are after. */
+const TELLS = [
+  // How it goes today, with what makes it slow: a duration, or by hand.
+  /\b(?:by hand|manual(?:ly)?|takes? (?:\p{L}+ ){0,4}?(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|half|several|many|whole|all|hours|days|weeks) ?(?:\p{L}+ )?(?:minutes?|hours?|days?|weeks?|months?|day|week)?|(?:spend|lose|waste)(?:s|ing)? (?:\p{L}+ ){0,3}(?:minutes?|hours?|days?|weeks?))\b/iu,
+  // How far it should move.
+  /\b(?:(?:down|up|back) to|(?:cut|reduce|bring|get|lower|raise|increase|grow)(?: \p{L}+){0,4} (?:to|by|under|below|in half)|under|less than|at most|at least|no more than|should (?:be|take)|instead of|halve|double)\b[^.?!]{0,20}(?:\d|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|half|percent|minutes?|hours?|days?|weeks?)\b)|\b(?:halve|double) (?:it|that|our|the)\b|\bin half\b/iu,
+] as const;
+
+const COMMON = new Set(
+  'about again also because been call called calling can could does doing from good have hello help just know last like look looking make more need new now our please really said same some something speak spoke still talk talked tell thank thanks that their them there they thing think this time today want wanted was were what when which will with work working would yes yesterday you your'.split(
+    ' ',
+  ),
+);
+/** The words that say what somebody is on about, cut to their stem's length. */
+const matter = (text: string): Set<string> =>
+  new Set(
+    (text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((word) => !COMMON.has(word)).map((word) => word.slice(0, 6)),
+  );
+const REFERS_BACK =
+  /\b(?:as (?:i|we) (?:said|told|discussed|mentioned)|(?:i|we) (?:already |just )?(?:called|rang|phoned|spoke|talked|told you|explained)\b[^.?!]*\b(?:before|earlier|yesterday|already|last|this morning|about (?:it|this|that))|calling (?:back|again)|call(?:ed|ing)? you back|last time|(?:our|my) (?:last|previous|earlier) (?:call|conversation|talk))\b/i;
+
+/** Whether this call is about what the earlier one was: they say so, or they use the same words for it. */
+function sameMatter(now: string, before: string): boolean {
+  if (REFERS_BACK.test(now)) return true;
+  const earlier = matter(before);
+  return [...matter(now)].filter((word) => earlier.has(word)).length >= 2;
+}
+
+/** A conversation as it is kept, one line per turn (`Caller: …`, `Assistant: …`), as the lines it was made of. */
+export function linesOfTranscript(text: string): HistoryMessage[] {
+  return text.split('\n').flatMap((line): HistoryMessage[] => {
+    const said = /^(Caller|Assistant): (.+)$/.exec(line.trim());
+    return said === null ? [] : [{ role: said[1] === 'Caller' ? 'party' : 'assistant', text: said[2] as string }];
+  });
 }
 
 /** Lines of the same side in a row as one: live speech reports one turn in pieces. */
@@ -173,6 +239,8 @@ export function talkState(
   lines: readonly HistoryMessage[],
   /** What the seller limits heard, where they run: somebody who sells never becomes a project. */
   brings?: HeardKind,
+  /** Their last conversation, where we may remember it. */
+  earlier: readonly HistoryMessage[] = [],
 ): TalkState {
   const answered: TalkAnswer[] = [];
   let kind: EnquiryKind | undefined;
@@ -185,6 +253,9 @@ export function talkState(
   /** Answered before it was clear what they bring: they count only for somebody whose kind stays unclear. */
   const early: TalkAnswer[] = [];
   let said = '';
+  /** Their turns since it was clear what they bring. */
+  let since = 0;
+  const told = new Set<number>();
   for (const { role, text } of exchanges(lines)) {
     if (role === 'assistant') {
       const question = leftSomething([said]) ? sentences(text).findLast(asksAboutTheirWork) : undefined;
@@ -193,6 +264,7 @@ export function talkState(
       continue;
     }
     justAnswered = false;
+    if (kind !== undefined) since += 1;
     if (soundsUrgent(text, rules.urgent?.signs)) free = true;
     if (asksForSomebody(text)) requests += 1;
     if (open !== undefined) {
@@ -201,6 +273,11 @@ export function talkState(
         justAnswered = !open.early;
       } else if (refusesToAnswer(text) || asksForSomebody(text)) free = true;
     }
+    // What they told without being asked is not asked again; an answer to a question counts once at least.
+    const fresh = TELLS.flatMap((tells, i) => (!told.has(i) && tells.test(text) ? [i] : []));
+    for (const i of fresh) told.add(i);
+    for (let i = justAnswered ? 1 : 0; i < fresh.length; i += 1) answered.push({ answer: text });
+    if (fresh.length > 0) justAnswered = true;
     open = undefined;
     said = `${said} ${text}.`;
     const brought = kindIn(text);
@@ -212,9 +289,17 @@ export function talkState(
     kind = 'other';
   if (kind === undefined) answered.push(...early);
   const needed = rules.questionsFirst?.[kind ?? 'other'] ?? 0;
+  // What they answered about the same thing in an earlier conversation counts: nobody is asked all of it again.
+  const before = earlier.length === 0 || needed === 0 ? undefined : talkState(rules, earlier);
+  const toldBefore =
+    before !== undefined &&
+    before.answered.length > 0 &&
+    sameMatter(said, earlier.flatMap((line) => (line.role === 'party' ? [line.text] : [])).join(' '));
+  const counted = answered.length + (toldBefore ? before.answered.length : 0);
   // Asked more often than needed and still short of answers: they are not going to give them.
-  if (requests >= 2 || asked > needed + 1 || saysGoodbye(lines.at(-1)?.text ?? '')) free = true;
-  return { kind, left: free ? 0 : Math.max(0, needed - answered.length), answered, justAnswered };
+  if (requests >= 2 || asked > needed + 1 || since >= HELD_TURNS_MAX) free = true;
+  if (saidGoodbye(lines.flatMap((line) => (line.role === 'party' ? [line.text] : [])))) free = true;
+  return { kind, left: free ? 0 : Math.max(0, needed - counted), answered, justAnswered, toldBefore };
 }
 
 // ---- What the model is told ----
@@ -247,6 +332,12 @@ const count = (n: number): string => (n === 1 ? 'one more real question' : `${n}
 
 /** What the notice says this turn; nothing when nothing is held and nothing was just finished. */
 export function talkNotice(talk: TalkState, lines: readonly HistoryMessage[]): string | undefined {
+  // Said for as long as nothing was asked in this call.
+  if (
+    talk.toldBefore &&
+    !lines.some((line) => line.role === 'assistant' && sentences(line.text).some(asksAboutTheirWork))
+  )
+    return `They answered questions about this in an earlier conversation. Do not ask them again: in one short question ask only whether anything changed since.${talk.left > 0 ? ' Do not put them through, offer it, or offer a time before they answered that.' : ''}`;
   if (talk.left > 0) {
     const topics = talk.kind === 'project' ? openTopics(lines).map((topic) => topic.about) : [];
     const about = topics.length === 0 ? '' : ` Not talked about yet: ${topics.join('; ')}.`;
@@ -282,6 +373,9 @@ const OFFERS = [
     'i',
   ),
 ];
+/** "He is away, so I can't book a time today": an honest no is no offer. */
+const TURNS_DOWN =
+  /\b(?:can't|can’t|cannot|can not|couldn't|couldn’t|won't|won’t|will not|(?:not|un)(?: be)? ?able to|(?:'m|’m|am|are|is) not)(?: \w+){0,4} (?:put|putting|connect|connecting|transfer|transferring|patch|book|booking|schedule|set up|arrange|offer|find)\b|\b(?:nothing|no (?:\w+ )?(?:time|slot|appointment)s?)\b[^.?!]*\b(?:free|open|available)\b/i;
 /** "Before I put you through, …" asks first, which is what is wanted. */
 const FIRST = /\b(?:before|first|once|after|until)\b/i;
 
@@ -294,7 +388,7 @@ export function withoutOffers(text: string, ask: string): string {
   const all = text.match(/[^.!?]+[.!?]*["')\]]*\s*/g) ?? [];
   let dropped = false;
   const kept = all.filter((sentence) => {
-    const offers = !FIRST.test(sentence) && OFFERS.some((offer) => offer.test(sentence));
+    const offers = !FIRST.test(sentence) && !TURNS_DOWN.test(sentence) && OFFERS.some((offer) => offer.test(sentence));
     dropped = offers || (dropped && ABOUT_THE_OFFER.test(sentence));
     return !dropped;
   });
@@ -316,6 +410,8 @@ export function notTakenNote(who: string | undefined, about: string | undefined,
   if (who) parts.push(`Name given: "${short(who, 60)}".`);
   if (about) parts.push(`About: "${short(about, 120)}".`);
   for (const { question, answer } of talk.answered.slice(0, 3))
-    parts.push(`Asked "${short(question, 60)}", they said "${short(answer, 80)}".`);
+    parts.push(
+      `${question === undefined ? 'They' : `Asked "${short(question, 60)}", they`} said "${short(answer, 80)}".`,
+    );
   return parts.join(' ');
 }

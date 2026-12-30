@@ -20,7 +20,7 @@
 import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
 import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
-import { onlyGoodbye, saysGoodbye } from '../loop/goodbye.js';
+import { onlyGoodbye, saidGoodbye } from '../loop/goodbye.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import { createQuietWatch } from '../loop/quiet.js';
 import {
@@ -115,6 +115,9 @@ interface Response {
 }
 
 const CUT: RealtimeVerdict = Object.freeze({ verdict: 'cut' });
+/** A cut, with what to say if the caller heard nothing of the reply; never once the conversation is over. */
+const cutWith = (instead: string, over: boolean): RealtimeVerdict =>
+  over || instead.trim() === '' ? CUT : Object.freeze({ verdict: 'cut', instead });
 
 /**
  * Creates the governor for one conversation with one contact. Throws `RangeError` on invalid limits,
@@ -287,7 +290,11 @@ export function createRealtimeGovernor(
     const read = held || line.length === 0 ? {} : (cfg.heardFacts?.(line, state()) ?? {});
     if (line.length > 0) history.push({ role: 'party', text: line });
     quiet.heard(line);
-    leaving = cfg.onLeaving !== undefined && !held && saysGoodbye(line);
+    // A thanks after a goodbye, on a line of its own, takes nothing back.
+    leaving =
+      cfg.onLeaving !== undefined &&
+      !held &&
+      saidGoodbye(history.filter((one) => one.role === 'party').map((one) => one.text));
     for (const [key, value] of Object.entries(read)) {
       const said = history.filter((one) => one.role === 'party').map((one) => one.text);
       if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
@@ -355,11 +362,11 @@ export function createRealtimeGovernor(
   };
 
   /** The application's check of the text so far: how far it may be released, or `cut`. Throwing holds nothing back. */
-  const checked = (text: string): number | 'cut' => {
+  const checked = (text: string): number | 'cut' | { instead: string } => {
     if (!cfg.checkReply) return text.length;
     try {
       const answer = cfg.checkReply(text, state());
-      if (answer === 'cut') return 'cut';
+      if (answer === 'cut' || typeof answer === 'object') return answer;
       return typeof answer === 'number' && Number.isFinite(answer)
         ? Math.max(0, Math.min(text.length, answer))
         : text.length;
@@ -382,9 +389,9 @@ export function createRealtimeGovernor(
     }
     if (finding) return refuseResponse(response, finding);
     const releasable = checked(response.text);
-    if (releasable === 'cut') {
+    if (typeof releasable !== 'number') {
       response.state = 'cut';
-      return CUT;
+      return releasable === 'cut' ? CUT : cutWith(releasable.instead, current !== undefined);
     }
     return Object.freeze({ verdict: 'allow', guardedChars: Math.min(response.stream.checkedChars, releasable) });
   };
@@ -399,9 +406,10 @@ export function createRealtimeGovernor(
       finding = { check: 'unreadable_output', reason: 'policy_violation' };
     }
     if (finding) return refuseResponse(response, finding);
-    if (!current && checked(response.text) === 'cut') {
+    const whole = current ? response.text.length : checked(response.text);
+    if (typeof whole !== 'number') {
       response.state = 'cut';
-      return CUT;
+      return whole === 'cut' ? CUT : cutWith(whole.instead, false);
     }
     response.state = 'done';
     const text = response.text;

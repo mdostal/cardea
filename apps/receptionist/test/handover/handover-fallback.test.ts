@@ -65,6 +65,24 @@ describe('a live handover (S12.12)', () => {
     expect(rig.forwarded).toEqual([]);
   });
 
+  it('a caller who hangs up without a message is a put-through nobody took, and one a device took is not (PANT-4292)', async () => {
+    for (const waited of [5_000, 20_000]) {
+      const { rig } = handoverRig([FORWARD]);
+      const call = await rig.begin();
+      await call.say('I am Alex Example from Northwind Press, put me through.');
+      rig.time.elapse(waited);
+      for (let i = 0; i < 5; i += 1) await settled();
+      expect(await call.live.finish({ by: 'caller_hung_up' })).toMatchObject({ kind: 'ended', why: 'completed' });
+      expect(rig.ofType('session.ended').at(-1)?.data).toMatchObject({ endedBy: 'forward_result', outcome: 'ended' });
+    }
+    const { rig } = handoverRig([FORWARD]);
+    const call = await rig.begin();
+    await call.say('I am Alex Example from Northwind Press, put me through.');
+    await rig.service.take(call.sessionId, OPERATOR);
+    await call.live.finish({ by: 'caller_hung_up' });
+    expect(rig.ofType('session.ended').at(-1)?.data).toMatchObject({ endedBy: 'caller_hung_up' });
+  });
+
   it('a device that takes the conversation within the wait has the caller', async () => {
     const { rig, states } = handoverRig([FORWARD]);
     const call = await rig.begin();

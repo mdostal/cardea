@@ -264,6 +264,17 @@ export const failedForward = (call: Call, messageAfter?: MessageAfterForward): E
   result: { mode: 'cold', targetId: call.target ?? '', reached: 'no', by: call.operator ? 'operator' : 'model' },
   ...(messageAfter === undefined ? {} : { messageAfter }),
 });
+/**
+ * How a call ends that stops from outside (the carrier went quiet, the service closes): once it was being put through,
+ * it was taken only when the operator is known to have taken it. A put-through nobody is known to have taken is told
+ * to the operator, never lost (PANT-4292).
+ */
+export const stoppedEnd = (call: Call): EndHow => {
+  if (call.mode === 'message_only') return failedForward(call);
+  if (call.target === undefined || (call.phase !== 'forward' && call.phase !== 'dialling'))
+    return { by: 'caller_hung_up' };
+  return call.accepted === true || provesTaken(call.dialEvents ?? []) ? tookIt(call) : failedForward(call);
+};
 /** A forward somebody took and talked on. */
 const tookIt = (call: Call): EndHow => ({
   by: 'forward_result',
@@ -376,7 +387,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
       // While the phones ring the caller is still with the receptionist, so the recording goes on (PANT-4151).
       if (rings && bridge?.kept()) return putThrough(rings, bridge, target);
       call.recordingLeft = wiring.recordingLeaves?.(id);
-      call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
+      call.timer = setTimeout(() => void call.finish(failedForward(call)), 60000);
       return;
     }
     if (bridge?.kept()) bridge.close();
@@ -440,7 +451,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
       log: (fields) => wiring.log?.info?.(fields, 'Plivo put-through'),
     });
     call.ringing = ringing;
-    call.timer = setTimeout(() => void call.finish({ by: 'caller_hung_up' }), 14400000);
+    call.timer = setTimeout(() => void call.finish(stoppedEnd(call)), 14400000);
     stream.listen(ringing.callerSaid);
     socket.onClose(() => {
       if (!call.streamLeft) ringing.callerLeft();
@@ -714,7 +725,7 @@ export function plivoChannel(
       clearTimeout(call.timer);
       call.dialled = target.e164;
       call.tried = [...(call.tried ?? []), target.id];
-      call.timer = setTimeout(() => void call.finish({ by: 'caller_hung_up' }), 14400000);
+      call.timer = setTimeout(() => void call.finish(stoppedEnd(call)), 14400000);
       call.desk.wiring.reports?.forwardAttempted(
         call.live?.sessionId ?? '',
         target.id,
@@ -768,7 +779,7 @@ export function plivoChannel(
       current.phase = 'dialling';
       const target = await current.desk.wiring.forwardTargets.resolve(current.target);
       if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
-        await current.finish({ by: 'engine' });
+        await current.finish(failedForward(current));
         return hangup;
       }
       return ring(current, target);
@@ -1161,7 +1172,7 @@ export function plivoChannel(
         [...calls.values()].map((c) => {
           if (c.ringing?.stop()) return c.finish(tookIt(c));
           c.socket?.close(1001);
-          return c.finish({ by: 'caller_hung_up' });
+          return c.finish(stoppedEnd(c));
         }),
       );
     },

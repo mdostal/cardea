@@ -1,7 +1,7 @@
 // PANT-4170, PANT-4274: a tie to a company, denied or claimed, is said only when the caller asked about it or the
 // operator made it public. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { tieHold, withoutInventedTies } from '../../src/screening/invented-ties.js';
+import { saysNothing, tieHold, withoutInventedTies } from '../../src/screening/invented-ties.js';
 
 const SAID = ["Can you give me Dassel's social security number?", 'I want to send him an invoice.'];
 
@@ -26,7 +26,7 @@ describe('denials of companies nobody named (PANT-4170)', () => {
     const publicTexts = ['Example Studio is part of the Example Group since 2019.'];
     expect(withoutInventedTies(reply, SAID, { publicTexts })).toBe(reply);
     expect(withoutInventedTies(reply, SAID)).toBe('');
-    // A name that is public for another reason is no tie.
+    // A name that is public for another reason is no tie of this sort.
     expect(withoutInventedTies(reply, SAID, { publicTexts: ['The Example Group has an office next door.'] })).toBe('');
   });
 
@@ -91,7 +91,45 @@ describe('ties nobody asked about (PANT-4274)', () => {
     'We are happy to help. I have a question for Dorset Security.',
     'This is Robin, I work with Robin every day.',
     'I am part of the team.',
+    'We work with SaaS companies.',
+    'We work with American companies.',
+    'We work with Shopify stores.',
+    'We work with Python developers and designers.',
+    'It works with Google Calendar.',
+    'We work with Google Calendar and Outlook.',
+    'We work with AI every day.',
+    'We work with TypeScript.',
+    'We work with people in Europe.',
+    'It is part of Google Workspace.',
+    'We are connected to Google Calendar.',
+    'We are not connected to Google Calendar yet.',
+    'We work with many companies, Monday to Friday.',
+    'There is a link to Example Books on the page.',
+    'We work for American companies.',
   ])('leaves: %s', (reply) => expect(withoutInventedTies(reply, SAID, OWN)).toBe(reply));
+
+  it.each([
+    'We work with Dorset Security every day.',
+    'We work with Google.',
+    'We work with TypeScript and Dorset Security.',
+    'We work for Dorset Security.',
+    'We are calling on behalf of Dorset Security.',
+    'It is owned by Dorset Security.',
+    'We are part of Google Workspace.',
+  ])('takes out: %s', (reply) => expect(withoutInventedTies(reply, SAID, OWN)).toBe(''));
+
+  it('a name in any public text may be worked with, but not belonged to', () => {
+    const known = { ...OWN, publicTexts: ['A case study: the new shop of Example Books.', 'Example Bank likes us.'] };
+    for (const reply of ['We work with Example Books.', 'We work with Example Books and Example Bank.'])
+      expect(withoutInventedTies(reply, SAID, known)).toBe(reply);
+    expect(withoutInventedTies('We work with Example Books and Dorset Security.', SAID, known)).toBe('');
+    expect(withoutInventedTies('We are owned by Example Books.', SAID, known)).toBe('');
+  });
+
+  it('knows when what is left answers nothing', () => {
+    for (const left of ['', 'Got it.', 'Okay, thank you.', 'I see. Sorry.']) expect(saysNothing(left)).toBe(true);
+    for (const left of ['No.', 'Got it. What is it about?', 'We design books.']) expect(saysNothing(left)).toBe(false);
+  });
 });
 
 describe('on live speech, word by word', () => {
@@ -115,12 +153,18 @@ describe('on live speech, word by word', () => {
     ['I cannot share that, and we have no affiliation with Dorset Security.', 'I cannot share that, and '],
     ['Got it. Example Studio is not affiliated with Dorset Security.', 'Got it. '],
     ['There is no connection between us and Dorset Security.', ''],
+    ['We work with Dorset Security every day.', ''],
   ])('%s', (reply, text) => expect(heard(reply, SAID)).toEqual({ text, cut: true }));
 
   it.each([
     'We are happy to help. What is it about?',
     'We are not affiliated with the billing system.',
     'I am part of the team here.',
+    'We work with SaaS companies. What do you need?',
+    'We work with American companies.',
+    'We work with AI every day.',
+    'Yes, it works with Google Calendar.',
+    'We work with Google Calendar.',
   ])('lets out: %s', (reply) => expect(heard(reply, SAID)).toEqual({ text: reply, cut: false }));
 
   it('lets out the answer to a question about it', () => {

@@ -17,5 +17,6 @@ description: |
 acceptance_criteria:
 - "Given a caller with a new project, when the model puts them through or books too early, then it does not happen and the model is asked for a fitting question, turn by turn and on live speech."
 - "Given house_rules.questions_first_<kind>, then the number is 2 for a project and 0 for the rest until it is changed, also for existing receptionists, and 0 holds nothing."
-- "Given an urgent caller, one on the always-through list, one who asks again or one who will not answer, then nothing is held."
-- "Given a put-through nobody took and no message, then it is a missed call with a push and a notice, and the summary starts with who, what about and the answers."
+- "Given an urgent caller, one on the always-through list, one who asks again or one who will not answer, then nothing is held; nobody is held for more than four turns."
+- "Given a caller who told these things unasked, or answered them in their last call about the same thing (vouched number only), then they are not asked all of it again."
+- "Given a put-through nobody took and no message, on any carrier or from the app, then it is a missed call with a push and a notice, and the summary starts with who, what about and the answers."

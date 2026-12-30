@@ -83,6 +83,17 @@ describe('a caller who says goodbye', () => {
     expect(record?.message?.note).toContain('the van is ready');
   });
 
+  it('keeps the message when the model answers the goodbye by ending the call', async () => {
+    const { said, record } = await call(
+      ['Please tell Robin the van is ready for pickup.', 'Thanks, bye.'],
+      [say('I will pass that on.'), say('Goodbye.', { type: 'end', reason: 'completed' })],
+    );
+    expect(said[1]).toBe('Goodbye.');
+    expect(record?.outcome.kind).toBe('message_taken');
+    expect(record?.message).toMatchObject({ callbackNumber: FROM });
+    expect(record?.message?.note).toContain('the van is ready for pickup');
+  });
+
   it('is asked how to reach them when they did not say goodbye, and hanging up over it keeps the message', async () => {
     const { said, record } = await call(['Riley here, the van is ready for Robin.', 'That is all.'], [asks, take]);
     expect(said[1]).toMatch(/reach you/);

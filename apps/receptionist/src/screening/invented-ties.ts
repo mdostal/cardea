@@ -1,8 +1,12 @@
 // A name the receptionist misheard is not a company (PANT-4170, PANT-4274). On a real call "we are not affiliated with
-// ..." named a company nobody had spoken of. Such a sentence, and one that says we do belong to or work with somebody,
-// can sound like a claim about a real business. So it is said only when the caller asked whether we are, belong to or
-// work with that name, or when the operator made the tie public. Otherwise code takes it out of the reply, or, on live
-// speech, cuts the reply before it. English wordings only.
+// ..." named a company nobody had spoken of. Such a sentence, and one that says we do belong to somebody, can sound like
+// a claim about a real business. So it is said only when the caller asked whether we are, belong to or work with that
+// name, or when the operator made the tie public. Otherwise code takes it out of the reply, or, on live speech, cuts the
+// reply before it. English wordings only.
+//
+// Most sentences with "work with" are true and harmless ("we work with American companies", "it works with Google
+// Calendar"), and a true answer that is cut is worse than none. So those are held only for a name that looks like one
+// company and that stands in no public text at all.
 
 /** What a tie may rest on, besides the caller's own question. */
 export interface KnownTies {
@@ -15,11 +19,13 @@ export interface KnownTies {
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 
-const NOT = "(?:\\s+not|n['’]t|\\s+in\\s+no\\s+way)?";
+const NOT = "(?:\\s+not|n['’]t|\\s+in\\s+no\\s+way)";
 const HOW =
   '(?:\\s+(?:in\\s+any\\s+way|at\\s+all|directly|officially|formally|currently|actually|also|an?|the|any|no|proud|official))*';
-const TIED =
-  '(?:affiliated?|associated?|connected|linked|related|tied|partnered|partners?|part|owned|member|subsidiary|branch|division|affiliates?)';
+/** Belongs to somebody, or somebody's partner: a claim about a real business, said or denied. */
+const TIED = '(?:affiliated?|associated?|partnered|partners?|part|owned|member|subsidiary|branch|division|affiliates?)';
+/** "We are connected to your calendar" is said of anything; only its denial is about a company. */
+const LINKED = '(?:connected|linked|related|tied)';
 const TIE = '(?:affiliations?|connections?|ties?|relationships?|relations?|associations?|links?|partnerships?)';
 const NAME_WORD = "\\p{Lu}[\\p{L}\\p{N}'’&-]*";
 const NAME = `(?<name>${NAME_WORD}(?:\\s+(?:(?:of|and|&|de|the|for)\\s+)?${NAME_WORD})*)`;
@@ -39,9 +45,9 @@ const ownName = (own: readonly string[]): string => {
 const plain = (source: string): string => `(?i:${source})`;
 
 /** Built once per set of own names: live speech asks for them with every word. */
-const built = new Map<string, RegExp[]>();
+const built = new Map<string, Clause[]>();
 
-function clausesOf(own: readonly string[]): RegExp[] {
+function clausesOf(own: readonly string[]): Clause[] {
   const key = JSON.stringify(own);
   const known = built.get(key);
   if (known !== undefined) return known;
@@ -51,28 +57,89 @@ function clausesOf(own: readonly string[]): RegExp[] {
   return made;
 }
 
-function buildClauses(own: readonly string[]): RegExp[] {
-  const names = ownName(own);
-  const we = `(?:we|i|this|they|it|our\\s+(?:company|team|office|firm|business|studio)${names})`;
-  const us = `(?:us|our\\s+(?:company|team|office|firm|business)${names})`;
-  const be = `(?:\\s+(?:are|am|is|were|was)|['’](?:re|m|s))`;
-  return [
-    // We are (not) affiliated with X; we are part of X.
-    `${plain(`${LEAD}${we}${be}${NOT}${HOW}\\s+${TIED}\\s+(?:with|to|of|by)`)}${plain(CALLED)}${NAME}${plain(REST)}`,
-    // We have no connection with X; we do not have ties to X.
-    `${plain(`${LEAD}${we}(?:\\s+do(?:es)?${NOT})?\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to)`)}${plain(CALLED)}${NAME}${plain(REST)}`,
-    // We (do not) work with X; we belong to X.
-    `${plain(`${LEAD}${we}(?:\\s+do(?:es)?${NOT}|${be}${NOT})?${HOW}\\s+(?:(?:work|partner|collaborat|cooperat)(?:e|es|s|ing)?(?:\\s+(?:together|closely))?\\s+(?:with|for)|belong(?:s|ing)?\\s+to|represent(?:s|ing)?)`)}${plain(CALLED)}${NAME}${plain(REST)}`,
-    // There is no connection between us and X.
-    `${plain(`${LEAD}there(?:\\s+is|['’]s)${NOT}${HOW}\\s+${TIE}\\s+(?:between\\s+${us}\\s+and|with|to)`)}${plain(CALLED)}${NAME}${plain(REST)}`,
-    // X is not affiliated with us; X has no connection with us.
-    `${plain(`${LEAD}(?:the\\s+)?`)}${NAME}${plain(`(?:${be}${NOT}${HOW}\\s+${TIED}\\s+(?:with|to|of|by)|(?:\\s+do(?:es)?${NOT})?\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to))\\s+${us}\\b${REST}`)}`,
-  ].map((source) => new RegExp(source, 'gu'));
+/** A clause, and whether it speaks of working together, which is mostly true and harmless (`loose`). */
+interface Clause {
+  pattern: RegExp;
+  loose: boolean;
 }
 
-/** "German customers", "Monday": a capital that names nobody. */
-const NOBODY =
-  /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|english|spanish|french|german|italian|dutch|portuguese|i)$/i;
+function buildClauses(own: readonly string[]): Clause[] {
+  const names = ownName(own);
+  const we = `(?:we|i|our\\s+(?:company|team|office|firm|business|studio)${names})`;
+  const it = '(?:this|they|it)';
+  const us = `(?:us|our\\s+(?:company|team|office|firm|business)${names})`;
+  const be = `(?:\\s+(?:are|am|is|were|was)|['’](?:re|m|s))`;
+  const doNot = `(?:\\s+do(?:es)?${NOT}?)?`;
+  const named = (source: string) => `${plain(source)}${plain(CALLED)}${NAME}${plain(REST)}`;
+  const strict = [
+    // We are (not) affiliated with X; we are part of X.
+    named(`${LEAD}${we}${be}${NOT}?${HOW}\\s+${TIED}\\s+(?:with|to|of|by)`),
+    // "It is part of the plan" is about anything; "it is not affiliated with X" is not.
+    named(`${LEAD}${it}${be}${NOT}?${HOW}\\s+(?:affiliated|associated|owned)\\s+(?:with|to|by)`),
+    // We partner with X; we work for X; we belong to X; we call on behalf of X.
+    named(
+      `${LEAD}${we}(?:${doNot}|${be}${NOT}?)${HOW}\\s+(?:partner(?:s|ing)?\\s+with|work(?:s|ing)?\\s+for|belong(?:s|ing)?\\s+to|represent(?:s|ing)?|(?:(?:act|speak|call|work|answer)(?:s|ing)?\\s+)?on\\s+behalf\\s+of)`,
+    ),
+    // There is no connection between us and X.
+    named(`${LEAD}there(?:\\s+is|['’]s)${NOT}?${HOW}\\s+${TIE}\\s+between\\s+${us}\\s+and`),
+    // X is not affiliated with us; X has no connection with us.
+    `${plain(`${LEAD}(?:the\\s+)?`)}${NAME}${plain(`(?:${be}${NOT}?${HOW}\\s+(?:${TIED}|${LINKED})\\s+(?:with|to|of|by)|${doNot}\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to))\\s+${us}\\b${REST}`)}`,
+  ];
+  const loose = [
+    // We are not connected to X.
+    named(`${LEAD}${we}${be}${NOT}${HOW}\\s+${LINKED}\\s+(?:with|to)`),
+    // We have no connection with X; we do not have ties to X.
+    named(`${LEAD}${we}${doNot}\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to)`),
+    named(`${LEAD}there(?:\\s+is|['’]s)(?:${NOT}|\\s+no)${HOW}\\s+${TIE}\\s+(?:with|to)`),
+    // We (do not) work with X.
+    named(
+      `${LEAD}${we}(?:${doNot}|${be}${NOT}?)${HOW}\\s+(?:work|collaborat|cooperat)(?:e|es|s|ing)?(?:\\s+(?:together|closely))?\\s+with`,
+    ),
+  ];
+  return [
+    ...strict.map((source) => ({ pattern: new RegExp(source, 'gu'), loose: false })),
+    ...loose.map((source) => ({ pattern: new RegExp(source, 'gu'), loose: true })),
+  ];
+}
+
+const set = (text: string): ReadonlySet<string> => new Set(text.split(/\s+/).filter(Boolean));
+
+/** Words with a capital that name no company: days, months, places, peoples and the usual short forms. */
+const NOBODY = set(`
+  i monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays friday fridays saturday saturdays sunday
+  sundays january february march april may june july august september october november december christmas easter
+  english spanish french german italian dutch portuguese polish swedish danish norwegian finnish greek turkish russian
+  ukrainian chinese japanese korean indian arabic hebrew hindi irish scottish welsh british american americans canadian
+  canadians mexican mexicans australian australians european europeans asian african latin swiss austrian belgian
+  brazilian israeli jewish christian muslim europe asia africa america australia canada mexico india china japan germany
+  france italy spain england ireland scotland wales britain london paris berlin york texas california florida nebraska
+  north south east west northern southern eastern western united states kingdom new us usa uk eu uae
+  ai ml it hr pr ui ux seo ppc crm erp cms api apis saas paas b2b b2c d2c sme smes smb smbs ngo ngos nonprofit nonprofits
+  startup startups ceo ceos cto ctos cfo cfos pdf pdfs csv sms ivr voip sip pos kpi kpis iot vr ar llm llms gdpr hipaa
+  fortune`);
+/** Names of tools: "we work with Google Calendar" is no tie. The bare name of a maker is one (`MAKERS`). */
+const TOOLS = set(`
+  calendar meet workspace drive sheets docs maps ads analytics cloud gmail outlook teams office excel word powerpoint
+  sharepoint azure windows aws react angular vue node python java javascript typescript kotlin swift rust go php ruby
+  rails laravel django kubernetes docker linux android ios mac macos iphone wordpress woocommerce shopify magento webflow
+  squarespace wix figma sketch photoshop illustrator indesign canva notion airtable asana trello jira slack zoom calendly
+  cal com zapier make hubspot salesforce mailchimp quickbooks xero stripe paypal twilio plivo whatsapp telegram signal
+  chatgpt claude gemini copilot sql mysql postgres postgresql mongodb firebase supabase github gitlab sap oracle`);
+const MAKERS = set('google microsoft apple amazon meta adobe facebook');
+/** After a name these make it a sort of customer: "SaaS companies", "Shopify stores", "Python developers". */
+const A_SORT =
+  /^\s+(?!(?:as|is|was|this|us|always|sometimes|nowadays|across|perhaps|does|has|yes|plus|besides)\b)\p{Ll}[\p{Ll}-]*s\b/u;
+const SORT_WORD =
+  /^\s+(?:people|clientele|software|code|data|staff|folk|technology|and\s+\p{Ll}|or\s+\p{Ll}|(?:\p{Ll}+\s+)?(?:companies|businesses|clients|customers|firms|brands|startups|teams|stores|apps))\b/u;
+const isASort = (after: string): boolean => A_SORT.test(after) || SORT_WORD.test(after);
+
+/** Whether these words name one company, as far as a list can tell. */
+function namesACompany(name: readonly string[], loose: boolean): boolean {
+  if (name.every((word) => NOBODY.has(word))) return false;
+  if (!loose) return true;
+  const known = (word: string) => NOBODY.has(word) || TOOLS.has(word);
+  return !(name.some((word) => TOOLS.has(word)) && name.every((word) => known(word) || MAKERS.has(word)));
+}
 
 const TIE_WORD =
   /\b(?:affiliat\w*|associat\w*|connect\w*|relat\w*|link\w*|tie[ds]?|partner\w*|part of|owned|belongs?|member|subsidiary|branch|group|works? (?:with|for)|working (?:with|for)|clients?|represents?)\b/i;
@@ -106,29 +173,44 @@ function askedAbout(name: readonly string[], said: readonly string[]): boolean {
   return false;
 }
 
-function mayBeSaid(name: string, said: readonly string[], { publicTexts = [], own = [] }: KnownTies): boolean {
-  const parts = words(name.replace(/['’]s$/, ''));
-  if (parts.length === 0 || (parts.length === 1 && NOBODY.test(parts[0] as string))) return true;
-  if (own.some((mine) => nameAt(parts, mine) >= 0 || nameAt(words(mine), name) >= 0)) return true;
-  if (askedAbout(parts, said)) return true;
-  return publicTexts.some((text) =>
-    sentences(text).some((sentence) => {
-      const at = nameAt(parts, sentence);
-      if (at < 0) return false;
-      // Without the name itself: "Example Group" is a name, not a tie.
-      const flat = words(sentence).join(' ');
-      return TIE_WORD.test(`${flat.slice(0, at)} ${flat.slice(at + parts.join(' ').length)}`);
-    }),
-  );
+/** `after`: what follows the name in the reply. */
+function mayBeSaid(
+  name: string,
+  after: string,
+  loose: boolean,
+  said: readonly string[],
+  { publicTexts = [], own = [] }: KnownTies,
+): boolean {
+  const mayName = (one: string): boolean => {
+    const parts = words(one.replace(/['’]s$/, ''));
+    if (parts.length === 0 || !namesACompany(parts, loose)) return true;
+    if (own.some((mine) => nameAt(parts, mine) >= 0 || nameAt(words(mine), one) >= 0)) return true;
+    if (askedAbout(parts, said)) return true;
+    return publicTexts.some((text) =>
+      loose
+        ? nameAt(parts, text) >= 0
+        : sentences(text).some((sentence) => {
+            const at = nameAt(parts, sentence);
+            if (at < 0) return false;
+            // Without the name itself: "Example Group" is a name, not a tie.
+            const flat = words(sentence).join(' ');
+            return TIE_WORD.test(`${flat.slice(0, at)} ${flat.slice(at + parts.join(' ').length)}`);
+          }),
+    );
+  };
+  if (isASort(after) || mayName(name)) return true;
+  // "Example Bank and Example Books" are two names.
+  const several = name.split(/\s+(?:and|&)\s+/);
+  return several.length > 1 && several.every(mayName);
 }
 
 /** `text` without its denials and claims of a tie that nobody asked about and that is not public. */
 export function withoutInventedTies(text: string, said: readonly string[], known: KnownTies = {}): string {
   let out = text;
-  for (const clause of clausesOf(known.own ?? [])) {
-    out = out.replace(clause, (whole, ...rest) => {
+  for (const { pattern, loose } of clausesOf(known.own ?? [])) {
+    out = out.replace(pattern, (whole: string, ...rest) => {
       const { lead = '', name = '' } = rest.at(-1) as Record<string, string>;
-      if (mayBeSaid(name, said, known)) return whole;
+      if (mayBeSaid(name, whole.slice(whole.lastIndexOf(name) + name.length), loose, said, known)) return whole;
       return /^[.!?]/.test(lead) ? `${lead.slice(0, 1)}${REMOVED}` : lead.trim() === '' ? REMOVED : '';
     });
   }
@@ -152,7 +234,7 @@ const REMOVED = '\u0000';
 
 /** The words a tie is made of before its name comes, besides our own names. */
 const ON_THE_WAY = new Set(
-  'we i this they it our company team office firm business studio us are am is were was re m s not isn aren don doesn t in no way any at all directly officially formally currently actually also a an the proud official affiliated affiliate affiliates associated associate connected linked related tied partnered partner partners partnering part owned member subsidiary branch division with to of by have has do does affiliation affiliations connection connections tie ties relationship relationships relation relations association associations link links partnership partnerships there between and work works working collaborate collaborates collaborating cooperate cooperates cooperating together closely for belong belongs belonging represent represents representing your called named please note that just so you know'.split(
+  'we i this they it our company team office firm business studio us are am is were was re m s not isn aren don doesn t in no way any at all directly officially formally currently actually also a an the proud official affiliated affiliate affiliates associated associate connected linked related tied partnered partner partners partnering part owned member subsidiary branch division with to of by have has do does affiliation affiliations connection connections tie ties relationship relationships relation relations association associations link links partnership partnerships there between and work works working collaborate collaborates collaborating cooperate cooperates cooperating together closely for belong belongs belonging represent represents representing your called named on behalf act acting speak speaking call calling answer answering please note that just so you know'.split(
     ' ',
   ),
 );
@@ -165,12 +247,15 @@ export function tieHold(text: string, said: readonly string[], known: KnownTies 
   const own = known.own ?? [];
   // A name can still grow while it is the last thing said.
   const settled = text.replace(/[\p{L}\p{N}'’&-]+\s*$/u, '');
-  for (const clause of clausesOf(own)) {
-    for (const match of text.matchAll(clause)) {
+  for (const { pattern, loose } of clausesOf(own)) {
+    for (const match of text.matchAll(pattern)) {
       const { name = '' } = match.groups ?? {};
-      if (mayBeSaid(name, said, known)) continue;
       const nameEnd = match.index + match[0].lastIndexOf(name) + name.length;
-      if (nameEnd <= settled.length) return 'cut';
+      const after = text.slice(nameEnd);
+      if (mayBeSaid(name, after, loose, said, known)) continue;
+      // "... with Dorset comp": the next word may still make it a sort of customer.
+      const growing = /^\s+\p{Ll}[\p{L}'’-]*$/u.test(after);
+      if (nameEnd <= settled.length && !growing) return 'cut';
       return match.index + (match.groups?.lead?.length ?? 0);
     }
   }
@@ -203,3 +288,16 @@ export function tieHold(text: string, said: readonly string[], known: KnownTies 
   }
   return text.length;
 }
+
+// ---- When nothing is left ----
+
+/** Words that agree or thank and answer nothing. */
+const ONLY_A_NOD =
+  /^\W*(?:(?:ok(?:ay)?|got it|i see|i understand|understood|thanks?|thank you|sure|all right|alright|right|great|well|sorry|of course)\W*)*$/i;
+
+/** Whether what is left of a reply says anything. */
+export const saysNothing = (left: string): boolean => ONLY_A_NOD.test(left);
+
+/** Said when such a sentence was the whole answer: true, and it moves the call on. */
+export const ONLY_FOR_US_LINE =
+  'I can only speak for us here, not about other companies. Tell me what you need, and I will help you with it.';

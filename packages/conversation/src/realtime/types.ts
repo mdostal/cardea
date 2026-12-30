@@ -54,13 +54,14 @@ export type RealtimeInput =
  *   or the conversation is over.
  * - `cut`: the application holds back what the response goes on to say (`checkReply`, PANT-3009).
  *   Release nothing more of it and say nothing instead: the turn ends there. The runtime then reports
- *   what the caller heard of it with `interrupted`, as for a barge-in.
+ *   what the caller heard of it with `interrupted`, as for a barge-in. With `instead`, and only when the
+ *   caller heard next to nothing, it speaks that line word for word and reports it with `said` (PANT-4274).
  */
 export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
   | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
   | { readonly verdict: 'drop' }
-  | { readonly verdict: 'cut' };
+  | { readonly verdict: 'cut'; readonly instead?: string };
 
 /** A function call as the model made it. `arguments` is an object, or the JSON text of one. */
 export interface RealtimeFunctionCall {
@@ -153,9 +154,10 @@ export interface RealtimeGovernorConfig
    * speech-to-speech counterpart of `shapeReply`, which cannot take words out of audio already made.
    * It gets the reply's text so far and returns how many of its characters may be released now, or
    * `cut` when the reply goes on to say something the application holds back (a question it may not
-   * ask again). It never adds words. A hook that throws holds nothing back.
+   * ask again). With `instead` it names the fixed line for a caller who would otherwise hear nothing. A hook that
+   * throws holds nothing back.
    */
-  checkReply?: (text: string, state: Readonly<ConversationState>) => number | 'cut';
+  checkReply?: (text: string, state: Readonly<ConversationState>) => number | 'cut' | { instead: string };
   /**
    * Told each line the other party heard from the model, or from the governor on the application's
    * behalf: a reply that passed, the part of one heard before a cut or an interruption, and an

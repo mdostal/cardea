@@ -31,7 +31,7 @@ import {
   type QuietLines,
   type RealtimeCostMapping,
   type ScriptedLines,
-  saysGoodbye,
+  saidGoodbye,
   type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
@@ -40,7 +40,7 @@ import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
+import { lastConversationText, type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
 import {
   type ConversationHost,
@@ -72,13 +72,21 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
-import { type KnownTies, tieHold, withoutInventedTies } from '../screening/invented-ties.js';
+import {
+  type KnownTies,
+  ONLY_FOR_US_LINE,
+  saysNothing,
+  tieHold,
+  withoutInventedTies,
+} from '../screening/invented-ties.js';
 import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { leftMessage, leftSomething } from '../screening/something-left.js';
 import {
   fallbackQuestion,
+  HELD_TURNS_MAX,
+  linesOfTranscript,
   notTakenNote,
   type TalkState,
   talkHold,
@@ -495,6 +503,7 @@ export function hostScriptedLines(
     notForwarded: `I cannot put you through right now, but I will take a message for ${config.receptionistName}.`,
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
     emptyReply: NEVER_SILENT_LINES.empty,
+    ungrounded: ONLY_FOR_US_LINE,
     emptyClose: Object.freeze({
       forward: config.closingLines.forwarded,
       take_message: config.closingLines.messageTaken,
@@ -682,10 +691,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         deps.threadHistory === undefined &&
         inbound === undefined &&
         deps.farewell === undefined;
-      /** Actions held back because they came too early. */
-      let heldBack = 0;
-      const holdsAllowed = (kind: EnquiryKind | undefined): number =>
-        config.houseRules?.questionsFirst?.[kind ?? 'other'] ?? 0;
+      /** What they told in their last conversation: a caller is not asked all of it again. Read by code only. */
+      const earlier =
+        !talksFirst || deps.recall === undefined
+          ? []
+          : linesOfTranscript((await lastConversationText(deps.recall, contact).catch(() => undefined)) ?? '');
+      /** On which line of theirs an action was held back because it came too early. */
+      const heldOn = new Set<number>();
       /** The conversation with their last line: the turn loop adds that to its history after the turn, Live before. */
       const linesNow = (
         state: Readonly<ConversationState>,
@@ -699,12 +711,29 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         lines: readonly HistoryMessage[],
       ): TalkState | undefined =>
         talksFirst && config.houseRules && !policy.takingPart && (forwardTargets.length > 0 || booking !== undefined)
-          ? talkState(config.houseRules, lines, sellers?.kind ?? (sellers?.pitch === true ? 'seller' : undefined))
+          ? talkNow(lines)
           : undefined;
+      /** The one word on it for the gate, the notice and the reply, so that they never disagree. */
+      const talkNow = (lines: readonly HistoryMessage[]): TalkState => {
+        const talk = talkState(
+          config.houseRules ?? {},
+          lines,
+          sellers?.kind ?? (sellers?.pitch === true ? 'seller' : undefined),
+          earlier,
+        );
+        // Live speech may report many lines of theirs with no word of ours between them, which count as one turn.
+        const held = [...heldOn].filter((line) => line < partySaid.length).length;
+        return held >= HELD_TURNS_MAX ? { ...talk, left: 0 } : talk;
+      };
+      /** Whether this reply lost a sentence about another company. */
+      let tieCut = false;
       /** Public entries of this conversation so far: what they say of a tie may be said in any later turn. */
       const madePublic = new Set<string>();
+      /** Everything the operator made public, looked up or not: a name in it is no invented one. */
+      const publicKnown = (await deps.answers?.publicTexts?.().catch(() => [])) ?? [];
       const knownTies = (): KnownTies => ({
         publicTexts: [
+          ...publicKnown,
           ...madePublic,
           ...brainTexts,
           ...config.operatorSegments,
@@ -981,8 +1010,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               // The gate said yes; whether it is too early for it is decided here (PANT-4292).
               const lines = linesNow(state);
               const talk = talkOf(effective, bookingSession, lines);
-              const hold = talk && heldBack <= holdsAllowed(talk.kind) ? talkHold(talk, lines) : undefined;
-              if (hold !== undefined) heldBack += 1;
+              const hold = talk && talkHold(talk, lines);
+              if (hold !== undefined) heldOn.add(partySaid.length);
               return hold ?? passed;
             },
             factKeys: [
@@ -1037,12 +1066,15 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               ? {
                   onLeaving: (state, how, proposed) => {
                     const heard = partySaid.length > 0 ? partySaid : state.history.flatMap(partyLines);
-                    if (proposed !== null && proposed.type !== 'take_message') return proposed;
-                    if (how === 'hung_up' && proposed === null && !saysGoodbye(heard.at(-1) ?? '')) return undefined;
-                    const taken = proposed === null || Object.keys(proposed.message).length === 0 ? null : proposed;
+                    // A message they left is kept, also when the model only said goodbye and ended the call.
+                    if (proposed !== null && proposed.type !== 'take_message' && proposed.type !== 'end')
+                      return proposed;
+                    if (how === 'hung_up' && proposed === null && !saidGoodbye(heard)) return undefined;
+                    const taken =
+                      proposed?.type !== 'take_message' || Object.keys(proposed.message).length === 0 ? null : proposed;
                     // A seller who was turned down left nothing to pass on, and one who was heard out is filed.
                     if (taken === null && (sellers?.pitch === true || !leftMessage(heard)))
-                      return { type: 'end', reason: 'caller_request' };
+                      return proposed?.type === 'end' ? proposed : { type: 'end', reason: 'caller_request' };
                     leftWithoutAsk = true;
                     const facts = { ...contactBefore, ...state.facts };
                     return (
@@ -1065,11 +1097,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const lines = linesNow(state, party);
               const talk = talkOf(effective, bookingSession, lines);
               const progress = policy.progressNotice(state.facts, known, weighing, talk && talkNotice(talk, lines));
-              const goodbye = endsOnGoodbye && saysGoodbye(party) ? GOODBYE_NOTICE : undefined;
+              const leaves = endsOnGoodbye && saidGoodbye(lines.flatMap(partyLines));
+              const goodbye = leaves ? GOODBYE_NOTICE : undefined;
               return [progress, ...(goodbye === undefined ? [turn] : [goodbye])].filter(Boolean).join(' ');
             },
             // A tie to a company nobody asked about is not said, whatever the reply does besides (PANT-4274).
-            groundReply: (text) => (policy.takingPart ? text : withoutInventedTies(text, partySaid, knownTies())),
+            groundReply: (text) => {
+              const kept = policy.takingPart ? text : withoutInventedTies(text, partySaid, knownTies());
+              tieCut = kept !== text;
+              return kept;
+            },
             shapeReply: (text, state, party) => {
               if (policy.takingPart) return text;
               // The model kept no name, so its line was written for something else: thanks, and on.
@@ -1079,7 +1116,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               // A put-through or a time that is not coming yet is not offered either.
               const lines = linesNow(state, party);
               const talk = talkOf(effective, bookingSession, lines);
-              const next = talk && talk.left > 0 ? withoutOffers(goesOn, fallbackQuestion(talk.kind, lines)) : goesOn;
+              const asks = talk && talk.left > 0 ? withoutOffers(goesOn, fallbackQuestion(talk.kind, lines)) : goesOn;
+              // "Got it." is all that was left of the answer: the caller gets one that says something.
+              const next = tieCut && saysNothing(asks) ? `${asks} ${ONLY_FOR_US_LINE}`.trim() : asks;
               return own?.reply(next, party) ?? next;
             },
             context: combinedContextHook,
@@ -1138,7 +1177,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                   checkReply: (text, state) => {
                     const repeated = speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text);
                     const tie = policy.takingPart ? text.length : tieHold(text, partySaid, knownTies());
-                    return repeated === 'cut' || tie === 'cut' ? 'cut' : Math.min(repeated, tie);
+                    if (repeated === 'cut') return 'cut';
+                    return tie === 'cut' ? { instead: ONLY_FOR_US_LINE } : Math.min(repeated, tie);
                   },
                   noteSaid: (text) => asked.noteSaid(text),
                   // The transcript keeps what the caller said and heard, as the handler does on the turn path.
@@ -1243,6 +1283,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           const left = messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid);
           return left && withWayBack(own ? own.complete(left) : left, partySaid, callingFrom);
         },
+        endedAs: () => live.endedAs?.(),
         discard: (how?: EndHow) => {
           live.discard?.(how);
           void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
