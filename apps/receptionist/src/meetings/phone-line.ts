@@ -72,11 +72,13 @@ export async function clearCalls(db: Store, meetingId: string): Promise<void> {
   await db.run('delete from meeting_phone_calls where meeting_id = ?', [meetingId]);
 }
 
-/** The calls an earlier run of the service left, the oldest first. */
-export const openCalls = async (db: Store): Promise<string[]> =>
-  (await db.all<{ call_id: string }>('select call_id from meeting_phone_calls order by placed_at, rowid')).map(
-    ({ call_id }) => call_id,
-  );
+/** The calls an earlier run of the service left, the oldest first; not those another Cardea holds now (PANT-4311). */
+export const openCalls = async (db: Store, elsewhere?: ReadonlySet<string>): Promise<string[]> =>
+  (
+    await db.all<{ call_id: string; meeting_id: string }>(
+      'select call_id, meeting_id from meeting_phone_calls order by placed_at, rowid',
+    )
+  ).flatMap(({ call_id, meeting_id }) => (elsewhere?.has(meeting_id) === true ? [] : [call_id]));
 
 /** The meetings an earlier run of the service had called. */
 export const calledMeetings = async (db: Store): Promise<Set<string>> =>

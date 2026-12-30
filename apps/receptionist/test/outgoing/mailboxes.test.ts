@@ -392,10 +392,41 @@ it('an IMAP mailbox is read like Gmail: its hand-written mail stops, and refused
   onTestFinished(() => again().catch(() => {}));
   for (const channelId of ['channel.slack', 'channel.gmail'])
     expect(await r.send({ channelId, to: { emails: ['jo@example.com'] } })).toMatch(
-      /^Not sent: channel\.imap could not be read just now/,
+      /^Not sent: channel\.imap could not be read just now.*allows no further connection just now.*Close another mail program/,
     );
+  server.refusal = 'NO [AUTHENTICATIONFAILED] Invalid credentials';
+  expect(await r.send({ to: { emails: ['jo@example.com'] } })).toMatch(
+    /refused the sign-in\. Enter the app password again/,
+  );
+  server.most = 9;
+  delete server.folders.Sent;
+  expect(await r.send({ to: { emails: ['jo@example.com'] } })).toMatch(
+    /channel\.imap has no folder "Sent"\. Set the exact name/,
+  );
   expect(r.left).toEqual(['channel.gmail']);
 });
+
+it.each([
+  ['folders', /Not every folder of channel\.gmail could be searched/],
+  ['spelling', /with other dots or a tag/],
+] as const)(
+  'a search that says it left out %s is a gap: a setting waits, a yes that saw it sends',
+  async (left, why) => {
+    const r = await rig();
+    r.box.search = async () => ({ mails: [], unclear: '2026-02-01T09:00:00.000Z', gaps: [left] });
+    expect(await r.send({ automatic: true })).toMatch(/^Not sent by itself\./);
+    const read = await readMail(
+      [{ receptionistId: r.store.receptionistId, db: r.store }],
+      r.salt,
+      { home: r.store.install?.home ?? '', persons: [], emails: [MAIL] },
+      { now: r.time.now },
+    );
+    expect(read.gaps.map(({ text }) => text)).toEqual([
+      expect.stringMatching(/cannot tell apart/),
+      expect.stringMatching(why),
+    ]);
+  },
+);
 
 it('an address nobody can name, or one too many, is said and never counts as read', async () => {
   const r = await rig();

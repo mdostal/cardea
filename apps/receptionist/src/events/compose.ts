@@ -52,6 +52,8 @@ export interface RecordCallsDeps {
   /** What the host gathered in memory about the session. */
   facts(sessionId: string): CallFacts;
   now(): string;
+  /** True when the call is not this program's to write any more. */
+  skip?(): boolean;
   /** Told of each outcome once its call is written; a rejection fails the finish, as a failed write does. */
   onStored?(entry: OutcomeEntry): Promise<void>;
 }
@@ -134,6 +136,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     const listedName = listed.get(sessionId);
     const ends = await storedEnds(phoneEnds.get(sessionId));
     const facts = deps.facts(entry.sessionId);
+    if (deps.skip?.() === true) return;
     await recordCall(
       deps.store,
       {

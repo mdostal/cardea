@@ -1168,6 +1168,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       offered: false,
     },
   },
+  'meetings.transcript.fetch': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: {
+      receptionist: 'studio',
+      meeting: 'meeting-1',
+      state: 'waiting',
+      says: 'Looking for it.',
+      stays: null,
+      tries: 0,
+      next_at: null,
+      until: null,
+      lines: null,
+      call_id: null,
+      can_ask: true,
+    },
+  },
   'meetings.chat.live': {
     input: {
       slug: 'studio',

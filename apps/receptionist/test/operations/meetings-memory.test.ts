@@ -24,7 +24,12 @@ describe('meetings held for memory (PANT-2888)', () => {
     // The receptionist may be in three meetings at once and the install in five: memory is the limit here.
     await h.must(['settings', 'set', SLUG, 'meetings.max_concurrent_meetings', '3'], person);
     const service = await h.start();
-    const join = () => service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+    // Each a meeting of its own: two ways into the same one are never live at once (PANT-4311).
+    let room = 0;
+    const join = () => {
+      room += 1;
+      return service.confirmed('meetings.join', { slug: SLUG, way_in: LINK.replace('/j/0', `/j/${room}`) });
+    };
 
     const ids: string[] = [];
     for (const _ of [1, 2]) {

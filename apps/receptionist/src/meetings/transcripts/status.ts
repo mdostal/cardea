@@ -1,0 +1,133 @@
+// What the operator reads of a meeting's transcript at its service, and asking for it by hand (PANT-4312, s45-after).
+// Fixed words, times and counts only: what the transcript says is in the call it is stored in.
+
+import type { MeetingPlatform } from '../../contracts/meeting.js';
+import type { Store } from '../../store/sqlite.js';
+import { serviceName } from '../platform-names.js';
+import { objectionTo } from '../way-claims.js';
+import { OBJECTION_TEXT } from '../ways-list.js';
+import { ASK_AGAIN_MS, type NoTranscript, type TranscriptRow, type TranscriptState, transcriptOf } from './store.js';
+
+export interface TranscriptStatus {
+  state: TranscriptState | 'none';
+  /** The state in the operator's words. */
+  says: string;
+  /** What deleting the meeting does not delete; null while nothing was fetched. */
+  stays: string | null;
+  tries: number;
+  nextAt: string | null;
+  until: string | null;
+  /** How many lines were stored, and the call they are in; null when nothing was fetched. */
+  lines: number | null;
+  callId: string | null;
+  /** The operator may have it looked for now. */
+  canAsk: boolean;
+}
+
+const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
+  transcription_off: (s) =>
+    `transcription was off in ${s} for this meeting. Whoever runs the meeting turns it on there`,
+  no_right: (s) => `the account you connected may not read ${s}'s transcript of this meeting`,
+  plan_has_none: (s) => `the ${s} plan of this meeting makes no transcripts`,
+  not_in_time: (s) => `${s} did not have it ready within a day`,
+  unreachable: (s) => `${s} could not be reached within a day`,
+  not_set_up: (s) => `nothing is connected that can read ${s}'s transcripts`,
+  empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
+  another_entry: () =>
+    'nothing is fetched for this entry of the meeting: something else of yours was in there, or somebody there said no',
+  not_checked: () =>
+    'the records of another of your receptionists could not be read within a day, so whether somebody said no is not known',
+  off: () => 'recording was off or was stopped in this meeting, or somebody in it was forgotten since',
+};
+
+const mayAsk = (row: TranscriptRow, now: number): boolean =>
+  row.link !== null &&
+  (row.state === 'waiting' || row.state === 'own_words' || (row.state === 'not_there' && row.reason !== 'off')) &&
+  (row.until === null || now < Date.parse(row.until));
+
+export async function transcriptStatus(
+  db: Pick<Store, 'get'>,
+  meeting: { id: string; platform: MeetingPlatform },
+  now: number,
+): Promise<TranscriptStatus> {
+  const service = serviceName(meeting.platform);
+  const row = await transcriptOf(db, meeting.id);
+  const objection = await objectionTo(db, meeting.id);
+  const found = await db.get<{ call_id: string | null; lines: number }>(
+    `select max(f.call_id) as call_id, (select count(*) from call_turns t join calls c on c.id = t.call_id
+        where c.meeting_id = ?1 and t.source is not null) as lines from meeting_transcript_found f where f.meeting_id = ?1`,
+    [meeting.id],
+  );
+  const fetched = found?.call_id !== null && found?.call_id !== undefined;
+  const until =
+    row?.not_after == null || row.state === 'planned' || row.reason === 'off' || row.reason === 'another_entry'
+      ? ''
+      : ' Nothing is fetched from after it was taken out, or had to go by your settings.';
+  const say = (): string => {
+    if (row === undefined)
+      return objection === undefined
+        ? `${upper(service)}'s own transcript is not looked for: nothing was set up for it when the meeting was joined.`
+        : OBJECTION_TEXT[objection];
+    switch (row.state) {
+      case 'planned':
+        return `Once the meeting is over, ${service}'s own transcript is looked for if Cardea missed anything.`;
+      case 'waiting':
+        return `Cardea is looking for ${service}'s own transcript, for up to a day after the meeting.${until}`;
+      case 'found':
+        return Number(found?.lines) === 0
+          ? `${upper(service)}'s own transcript was read. It has nothing for what Cardea missed.${until}`
+          : `What Cardea did not hear is from ${service}'s own transcript. Each of those lines says so.${until}`;
+      case 'own_words':
+        return `Cardea heard this meeting itself, so ${service}'s own transcript was not fetched.${until}`;
+      case 'objected':
+        return objection === undefined ? OBJECTION_TEXT.refused : OBJECTION_TEXT[objection];
+      case 'not_there':
+        return `There is no transcript from ${service}: ${WHY[row.reason ?? 'not_in_time'](service)}.`;
+    }
+  };
+  return {
+    state: row?.state ?? 'none',
+    says: say(),
+    stays: fetched
+      ? `Deleting this meeting deletes what was fetched here. The file at ${service} stays until it is deleted there.`
+      : null,
+    tries: Number(row?.tries ?? 0),
+    nextAt: row?.state === 'waiting' ? row.next_at : null,
+    until: row?.state === 'waiting' ? row.until : null,
+    lines: fetched ? Number(found?.lines) : null,
+    callId: fetched ? (found?.call_id ?? null) : null,
+    canAsk: row !== undefined && objection === undefined && mayAsk(row, now),
+  };
+}
+
+const upper = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+
+/** Has it looked for at the next round. It asks no oftener than every few minutes, and never after a person's no. */
+export async function askForTranscript(
+  db: Store,
+  meeting: { id: string; platform: MeetingPlatform },
+  now: number,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  return db.transaction(async (tx) => {
+    const status = await transcriptStatus(tx, meeting, now);
+    if (!status.canAsk) {
+      const late = status.state === 'own_words' || status.state === 'not_there' || status.state === 'waiting';
+      return {
+        ok: false,
+        reason: `${status.says}${late ? ' It cannot be asked for any more.' : ''}`,
+      };
+    }
+    const row = await transcriptOf(tx, meeting.id);
+    if (row === undefined) return { ok: false, reason: status.says };
+    const since = now - Date.parse(row.updated_at);
+    if ((Number(row.tries) > 0 || Number(row.asked) === 1) && since < ASK_AGAIN_MS)
+      return { ok: false, reason: 'It was asked for a moment ago. Ask again in five minutes.' };
+    const at = new Date(now).toISOString();
+    await tx.run(
+      `update meeting_transcripts set state = 'waiting', reason = null, asked = 1, next_at = ?, updated_at = ?
+         where meeting_id = ?`,
+      [at, at, meeting.id],
+    );
+    return { ok: true };
+  });
+}

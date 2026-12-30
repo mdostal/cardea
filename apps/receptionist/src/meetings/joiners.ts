@@ -1,29 +1,55 @@
 // Which adapters of this build join meetings for a receptionist, and in which order
 // (j3-meetings-store-policy-ops, meetings plan 4.1, 4.6). A joiner is a channel adapter on the list of
 // joiner-ids.ts. One that joins by link is an entry of `meetings.joiners`; the dial-in joiner is the
-// receptionist's own phone channel, because the call goes out on its number. `meetings.order` says
-// which kinds are tried, and in which order; a kind that is left out is not used.
+// receptionist's own phone channel, because the call goes out on its number. The order of the meeting's service
+// (`meetings.orders`, else `meetings.order`) says which kinds are tried, and in which order; a kind that is left out is
+// not used. A meeting service's transcript adapter is an entry of `meetings.joiners` too, of the kind `afterwards`: it
+// joins nothing (PANT-4312). `this_computer` has no adapter.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { MeetingJoiner, MeetingPlatform } from '../contracts/meeting.js';
-import { type JoinKind, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import { type MeetingService, meetingsOf, type SettingsDocument, type WayKind } from '../settings/schema.js';
 import { checkJoinerDeclaration, MEETING_JOINER_IDS } from './joiner-ids.js';
 import type { Ways } from './policy.js';
 import type { OrderedJoiner } from './runner.js';
 
 /** The way in of each joiner adapter. One that is not on MEETING_JOINER_IDS joins nothing in this build. */
-export const JOINER_KINDS: Readonly<Record<string, JoinKind>> = Object.freeze({
+export const JOINER_KINDS: Readonly<Record<string, WayKind>> = Object.freeze({
   'channel.phone-twilio': 'dial_in',
   'channel.phone-plivo': 'dial_in',
   'channel.meet-browser': 'browser',
   'channel.meet-hosted': 'hosted',
 });
 
+/** The meeting services an adapter is only for; one that is not here takes any link, and refuses for itself. */
+export const JOINER_SERVICES: Readonly<Record<string, readonly MeetingService[]>> = Object.freeze({});
+
 /** The way in of a joiner adapter, or undefined for any other adapter. Tests pass their own. */
-export type JoinerKinds = (adapterId: string) => JoinKind | undefined;
+export interface JoinerKinds {
+  (adapterId: string): WayKind | undefined;
+  /** The services it is only for; undefined for any. Default: JOINER_SERVICES. */
+  services?(adapterId: string): readonly MeetingService[] | undefined;
+}
+
+export const servesPlatform = (kinds: JoinerKinds, id: string, platform: MeetingPlatform | undefined): boolean => {
+  const only = kinds.services === undefined ? JOINER_SERVICES[id] : kinds.services(id);
+  return platform === undefined || only === undefined || only.some((service) => service === platform);
+};
+
+/** A way that is in the meeting, or beside it, while it runs: one the runner tries. */
+export const isLiveWay = (kind: WayKind): boolean => kind !== 'this_computer' && kind !== 'afterwards';
+
+/** The order of the ways to a meeting of this service; of no service in particular, every way that is in any order. */
+export function orderFor(document: Pick<SettingsDocument, 'meetings'>, platform?: MeetingPlatform): readonly WayKind[] {
+  const { order, orders } = meetingsOf(document);
+  if (platform === undefined) return [...new Set([...order, ...Object.values(orders).flat()])];
+  return (platform === 'unknown' ? undefined : orders[platform]) ?? order;
+}
 
 export const buildJoinerKinds: JoinerKinds = (id) =>
-  MEETING_JOINER_IDS.includes(id) && Object.hasOwn(JOINER_KINDS, id) ? JOINER_KINDS[id] : undefined;
+  Object.hasOwn(JOINER_KINDS, id) && (JOINER_KINDS[id] === 'afterwards' || MEETING_JOINER_IDS.includes(id))
+    ? JOINER_KINDS[id]
+    : undefined;
 
 /**
  * Who hears and who speaks for the receptionist in a meeting, for its usage record (PANT-2889). The
@@ -34,7 +60,7 @@ export const buildJoinerKinds: JoinerKinds = (id) =>
  */
 export async function meetingSpeech(
   joinerId: string,
-  kind: JoinKind | undefined,
+  kind: WayKind | undefined,
   platform: MeetingPlatform,
   voice: () => Promise<string | undefined>,
   listener: () => Promise<string | undefined> = async () => undefined,
@@ -61,7 +87,7 @@ type JoinerDocument = Pick<SettingsDocument, 'meetings' | 'adapters'>;
 /** One joiner a receptionist can use now. */
 export interface JoinerChoice {
   id: string;
-  kind: JoinKind;
+  kind: WayKind;
   settings: Record<string, unknown>;
 }
 
@@ -73,34 +99,49 @@ export const dialInAllowed = (document: JoinerDocument): boolean =>
   meetingsOf(document).dial_in.allowed ?? document.adapters.channel?.id === 'channel.phone-twilio';
 
 /** Whether its phone line could call a meeting if it were allowed: what is left to say is how to allow it. */
-export const dialInNotAllowed = (document: JoinerDocument, kinds: JoinerKinds): boolean => {
+export const dialInNotAllowed = (document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform): boolean => {
   const phone = document.adapters.channel;
   return (
     !!phone &&
     kinds(phone.id) === 'dial_in' &&
-    meetingsOf(document).order.includes('dial_in') &&
+    orderFor(document, platform).includes('dial_in') &&
     !dialInAllowed(document)
   );
 };
 
-/** The receptionist's joiners in the order they are tried. */
-export function joinerChoices(document: JoinerDocument, kinds: JoinerKinds): JoinerChoice[] {
-  const { joiners, order } = meetingsOf(document);
+/** What a receptionist has set up for the ways to a meeting of this service, in the order they are tried. */
+export function wayChoices(document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform): JoinerChoice[] {
+  const { joiners } = meetingsOf(document);
   const phone = document.adapters.channel;
-  return order.flatMap((kind) =>
+  return orderFor(document, platform).flatMap((kind) =>
     (kind === 'dial_in' ? (phone && dialInAllowed(document) ? [phone] : []) : joiners)
-      .filter((choice) => kinds(choice.id) === kind)
+      .filter((choice) => kinds(choice.id) === kind && servesPlatform(kinds, choice.id, platform))
       .map((choice) => ({ id: choice.id, kind, settings: choice.settings })),
   );
 }
 
+/** The receptionist's joiners in the order they are tried. */
+export const joinerChoices = (document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform) =>
+  wayChoices(document, kinds, platform).filter(({ kind }) => isLiveWay(kind));
+
+/** The adapters that fetch the service's own transcript after a meeting, when that is in its order (PANT-4312). */
+export const transcriptChoices = (document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform) =>
+  wayChoices(document, kinds, platform).filter(({ kind }) => kind === 'afterwards');
+
+/** The ways in the order that nothing is set up for: they are passed over, and that is no failure (PANT-4311). */
+export function notSetUp(document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform): WayKind[] {
+  const there = new Set(wayChoices(document, kinds, platform).map(({ kind }) => kind));
+  return orderFor(document, platform).filter((kind) => kind !== 'this_computer' && !there.has(kind));
+}
+
 /** The ways in the receptionist has a joiner for. */
-export function usableWays(document: JoinerDocument, kinds: JoinerKinds): Ways {
-  const choices = joinerChoices(document, kinds);
+export function usableWays(document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform): Ways {
+  const choices = joinerChoices(document, kinds, platform);
   return {
     link: choices.some((choice) => choice.kind !== 'dial_in'),
     dialIn: choices.some((choice) => choice.kind === 'dial_in'),
-    ...(dialInNotAllowed(document, kinds) ? { dialInOff: true } : {}),
+    ...(transcriptChoices(document, kinds, platform).length > 0 ? { afterwards: true } : {}),
+    ...(dialInNotAllowed(document, kinds, platform) ? { dialInOff: true } : {}),
   };
 }
 

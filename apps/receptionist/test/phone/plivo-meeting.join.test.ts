@@ -157,7 +157,7 @@ describe('dialling into a meeting on Plivo (PANT-4256)', () => {
     await rig.pass((ADMIT_WAIT_SECONDS - 30) * 1000);
     expect(result).toBeUndefined();
     await rig.pass(40_000);
-    expect(result).toMatchObject({ reason: 'not_admitted' });
+    expect(result).toMatchObject({ reason: 'waited_out' });
     expect(call.ended).toBe(true);
     expect(rig.calls).toHaveLength(1);
     await rig.stop();

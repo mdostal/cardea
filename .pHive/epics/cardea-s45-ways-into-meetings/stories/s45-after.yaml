@@ -1,8 +1,13 @@
 id: s45-after
 epic: cardea-s45-ways-into-meetings
 title: "The service's own transcript, after the meeting"
-status: pending
+status: done
 ticket: PANT-4312
+proof:
+- apps/receptionist/test/meetings/transcripts.test.ts
+- apps/receptionist/test/operations/meetings-transcript.test.ts
+- apps/receptionist/test/conformance/meeting-transcript.test.ts
+- apps/operator-ui/test/meeting-ways-page.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: ["s45-order"]

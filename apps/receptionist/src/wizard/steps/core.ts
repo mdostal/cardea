@@ -208,7 +208,8 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'host' && capability !== 'storage' && capability !== 'room_sound';
+  // `meeting_transcript` is a way into meetings, added with `meetings.joiners.add` (PANT-4312).
+  return !['secrets', 'host', 'storage', 'room_sound', 'meeting_transcript'].includes(capability);
 }
 
 /**

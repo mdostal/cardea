@@ -175,7 +175,7 @@ async function signIn(): Promise<Page> {
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
   // A page opened before the sign-in is through would be the sign-in again.
-  await page.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor({ state: 'detached' });
   return page;
 }
 

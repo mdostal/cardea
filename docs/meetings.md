@@ -110,7 +110,8 @@ A switch at the top of **On your calendars**. Turn it on, choose the calendars i
 - **More of it waits for a person.** Turning it on, one more calendar and a higher number of meetings a day (`meetings.max_joins_per_day`, 20 is proposed) are approved by a person, whoever asks. Fewer calendars, a lower number and turning it off need no approval, and what was planned for them is taken back at once.
 - **Do not use `meetings.select` `every_event` for this.** That setting is for the receptionist's own calendar: it sends the receptionist as a participant and not only to take notes, and has none of the choices above.
 
-- **Meetings that have only a phone number** are left out, until you allow that as well: `cardea settings set <slug> meetings.dial_in.notes true`, an approval of its own, beside `meetings.dial_in.allowed` ([Joining by phone](#joining-by-phone)). Then it calls the Zoom, Teams and other meetings of yours that name a number it may call; Google Meet is still joined by its link. Each is a phone call you pay for.
+- **Zoom, Teams and Webex** are left out until you say yes to each: on **Settings → Ways into meetings**, or `cardea settings set <slug> meetings.notes_services google_meet,zoom`. A meeting is planned only when [a way into that service](#the-ways-into-a-meeting) is set up.
+- **Meetings that have only a phone number** are left out, until you allow that as well: `cardea settings set <slug> meetings.dial_in.notes true`, an approval of its own, beside `meetings.dial_in.allowed` ([Joining by phone](#joining-by-phone)). Without that yes none of your meetings is called, also when its service is on the list above and `dial_in` is first in its order. With it, it calls the Zoom, Teams and other meetings of yours that name a number it may call; Google Meet is still joined by its link. Each is a phone call you pay for.
 
 On the command line: `cardea meetings yours notes <slug> --calendars <ids> [--per-day <n>]`, with the ids from `cardea meetings yours calendars <slug>`; `--calendars none` turns it off.
 
@@ -182,7 +183,7 @@ After the call, `cardea meetings test-call-result <slug> <call>` marks each thin
 ### What is stored, and for how long
 
 - **Title and organiser are text from outside.** They come back under `untrusted` from the API and MCP, and are never model input, never in a log line and never in an event.
-- **The link and the digits** are in a table of their own. `list` and `show` give the platform and the last two digits of the number; only `meetings.open` returns the rest. They are deleted as soon as the meeting is over, declined, skipped, missed or cancelled, and they are left out of every backup, so a restored receptionist cannot join a meeting from its backup. What was deleted can stay readable in the database's write-ahead log, a file beside it with the same permissions, until later writes take its place; it is gone when `cardea start` is stopped.
+- **The link and the digits** are in a table of their own. `list` and `show` give the platform and the last two digits of the number; only `meetings.open` returns the rest. They are deleted as soon as the meeting is over, declined, skipped, missed or cancelled (a copy of the link stays for up to a day while [the service's own transcript](#the-services-own-transcript) is looked for), and they are left out of every backup, so a restored receptionist cannot join a meeting from its backup. What was deleted can stay readable in the database's write-ahead log, a file beside it with the same permissions, until later writes take its place; it is gone when `cardea start` is stopped.
 - **Nothing is encrypted at rest.** A meeting's title, its organiser and, until it is over, its link are in the receptionist's own database file, which only your user account can read. Use disk encryption if that is not enough.
 - **A past meeting stays until you set a period**: its title, history, transcript and notes. With `meetings.keep_days` set, a meeting is deleted with its history that many days after its end, by the daily sweep (`cardea retention run`). Before PANT-4255 the period was 30 days by itself; one you had set to another number stays as it was. `cardea settings set <slug> meetings.keep_days keep` takes a period off again.
 - **What was said in it can be found** from the search box on the Conversations page and with `cardea conversations search` ([data-handling.md](data-handling.md#finding-what-was-said)).
@@ -626,7 +627,7 @@ Every other stance leaves by the table alone.
 Being removed and losing the connection are told apart (PANT-2764):
 
 - **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
-- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again. It says its opening again, and it stays one meeting: one transcript, one set of notes written when the meeting is over, with the gap marked. A second drop is not rejoined, except [by phone on a Plivo line](#joining-by-phone), where it dials again up to three times and as long as the wait to be let in takes. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
+- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again. It says its opening again, and it stays one meeting: one transcript, one set of notes written when the meeting is over, with the gap marked. After a second drop, or a rejoin that fails, the next [way in](#the-ways-into-a-meeting) takes over. That one goes on as the same assistant: how it is in the meeting stays, also when you chose it for this one meeting a moment ago, and it does not introduce itself or say again that it takes notes (running the meeting, it says that it is back). Somebody who came meanwhile is told; where the way in names nobody, the notice is said once more to be sure, and by phone its usual later notice does that. [By phone on a Plivo line](#joining-by-phone) it first dials again up to three times and as long as the wait to be let in takes. When nothing gets back in, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
 
 #### When Cardea is cut off
 
@@ -773,6 +774,70 @@ How it may use them is in the fixed host rules above. It speaks of a finding as 
 After the call, `cardea calls show <slug> <id>` lists under `research` the findings the call had, each with its source. `used` says whether the assistant mentioned it, and `reply` gives the guest's next words after that. The match is rough: a turn of the assistant's that names the source's site or shares two of the finding's own words. `reply` is withheld like the transcript. The claim, the source and the reply are marked as outside text.
 
 
+## The ways into a meeting
+
+Each meeting service (Google Meet, Zoom, Teams, Webex) has its own order of ways in (PANT-4311). Cardea tries them from the top, one at a time, until one of them works. **Settings → Ways into meetings** shows the orders; so does `cardea meetings ways <slug>`, with what each way still needs.
+
+| Way | What it is |
+|---|---|
+| `browser` | It joins by the link in a browser: [Google Meet in Chrome](#google-meet-in-chrome), or [the bot for Zoom and Teams](#zoom-and-teams-with-joinly). |
+| `dial_in` | It calls the meeting's phone number ([Joining by phone](#joining-by-phone)). |
+| `hosted` | A [paid bot service](#joining-by-link-with-a-hosted-bot) joins by the link. |
+| `feed` | The service hands over what is said while the meeting runs. It only listens, so it is used only where the receptionist [just takes notes](#only-taking-notes-it-stays-to-the-end). No adapter does this yet. |
+| `this_computer` | [Local capture](#local-capture-on-your-own-machine). It never starts by itself: when nothing before it worked you are asked, once. |
+| `afterwards` | [The service's own transcript](#the-services-own-transcript), after the meeting. No adapter does this yet. |
+
+A new receptionist gets the recommended orders:
+
+| Service | Order |
+|---|---|
+| Google Meet | `browser,dial_in,hosted,afterwards` |
+| Zoom | `dial_in,hosted,this_computer,afterwards` |
+| Teams | `dial_in,browser,hosted,this_computer,afterwards` |
+| Webex | `dial_in,hosted,this_computer` |
+
+**A receptionist you already have goes on as before**, by `meetings.order`. The page offers it the new orders, and each waits for your yes. A service with an order of its own no longer looks at `meetings.order`.
+
+```bash
+cardea meetings ways studio
+cardea settings set studio meetings.orders.zoom dial_in,hosted
+cardea settings set studio meetings.orders.zoom default      # by meetings.order again
+```
+
+- **A way that is not set up is passed over.** That is no failure; the meeting's page says so.
+- **A way that breaks, or a wait at the door nobody answered,** gives over to the next one, down the whole list. So does a lost sign-in, and you are told.
+- **A connection that drops** is taken up again by the same way as often as it allows, then by the next one. It stays one meeting with one transcript, and the gap is marked.
+- **Leaving to hear again is no broken way.** When it [hears nobody](#when-it-cannot-hear) in a meeting it runs, it comes back the same way at once. That is counted apart from dropped connections and is not listed as a failure. Only when it does not get back in does the next way have its turn, and you are told only when none gets in.
+- **A person's no is for good.** When somebody turns it away, removes it, asks it to leave or locks the meeting, nothing else is tried in that meeting, also not after a restart, and no transcript is fetched afterwards. Asked to leave, that holds from its goodbye on, whatever else ends the meeting in that moment; a "wait" that keeps it takes the no back. After "stop recording" the way that is in may come back after a dropped connection, and writes nothing down.
+- **It counts for the room, not only for that one entry.** A second calendar entry for the same room at an overlapping time stays out too, with any receptionist of the install; it ends as `kept_out`. What counts is the planned time of both, so the next meeting on the same link is not touched when the one before it runs a little late. One joined by hand counts until it was over. Next week's meeting on the same standing link is a new one. When the records of another receptionist cannot be read, Cardea goes in all the same and tells you.
+- **Never two at once.** A way is written down before it starts, and the next one starts only when it is out: also after a crash, with two programs on the same data, and with local capture, for as long as something listens there. A way that cannot say it is out ends the list. The room is what counts, however the link is written: with or without the passcode, `zoom.us` or `us02web.zoom.us`. Two meetings of one Teams channel are two rooms. When Cardea cannot find out whether something is in there, it asks again for about a minute, and then the meeting ends as `not_checked`.
+- **Never two of your receptionists in one meeting either.** The first to go in has it. The other stays out, its meeting ends as `already_there`, and you get a message that says who is in there. It does not go in by itself later: take the first one out and send the other by hand.
+- **After a crash** Cardea waits until the copy that was in the meeting has not been heard of for 30 seconds, looks once more 10 seconds later, and then [goes back in](#when-cardea-is-cut-off). A computer or container with a new name makes no difference. A copy that was only paused and wakes up after that leaves without a word and writes nothing more about the meeting. **The limit:** while a copy is paused, a browser it opened may go on by itself, so for that time two of yours can be in the meeting. Cardea cannot see that from outside.
+- **The meeting's page** and `cardea meetings show` list each way that was tried and what came of it (`ways_tried`), and why nothing more is tried (`nothing_more`).
+
+A second join by hand of the same link, after somebody said no, is a new meeting: you asked for it.
+
+### The service's own transcript
+
+Some meeting services write a transcript themselves. With an adapter for it set up and `afterwards` in the order, Cardea looks for it when it lacks words of its own (PANT-4312). **No service has an adapter yet**: Google Meet, Zoom and Teams come one by one.
+
+- **When.** From two minutes after the end of the meeting, at growing pauses (3 minutes at first, 2 hours at most), for 24 hours, also after a restart. When no way in worked, from the planned end. When the service names a longer wait, Cardea keeps to it.
+- **What.** Cardea heard the whole meeting: nothing is fetched, unless you press **Look for that transcript now**. It heard nothing: the notes are made from the service's transcript and say so. There is a marked gap: only the lines of that gap are put in. Each fetched line names its source.
+- **It is not there.** The page says why: transcription was off, there is no right to read it, the plan has none, or it was not ready within the day.
+- **You took it out, or it had to go by your settings** (`meetings.max_minutes`, or the planned end): only what it missed before that is fetched, and nothing that was said afterwards, also when you ask for it by hand. The same when you took over from it. It counts for every calendar entry for that room at that time.
+- **An entry that stayed out** because something else of yours was in there, or because somebody there said no (`already_there`, `kept_out`), fetches nothing of its own. While the records of another of your receptionists cannot be read, Cardea waits and looks again, for up to the day.
+- **After somebody's no,** "stop recording" or a right that was withdrawn, nothing is fetched. The same when you stopped the recording yourself, also if you started it again later: what was said in between stays out, so Cardea does not ask for that meeting at all. And the same when you forget somebody who was in it.
+- **A setup interview** is never looked for.
+- **It is text from outside:** data in every prompt, under `untrusted` on the API and MCP. The notes go to you only.
+- **Deleting the meeting deletes what was fetched.** The file at the service stays; delete it there.
+
+```bash
+cardea meetings transcript status studio <id>
+cardea meetings transcript fetch studio <id>      # look for it now
+```
+
+The link of such a meeting is kept until the transcript was found or the day after the meeting is over, and is then deleted, whatever came of the looking. When there is nothing to look for, because recording was off or was stopped, it goes at the first look.
+
 ## Joining by phone
 
 Most meeting services have a dial-in number. A receptionist that answers the phone can use it: it calls that number from its own number, sends the meeting id and the passcode as tones, and then talks and listens as on any call. It works on a Twilio and on a Plivo line (PANT-4256; on Plivo not proven live, [the run sheet](testing/dial-in-plivo.md) says what a check has to show). It needs a number bought or taken over with a carrier account Cardea holds; `cardea doctor` says when it cannot dial in, and why.
@@ -845,7 +910,7 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 | The meeting is locked, full or over | `refused`, `locked` |
 | The number is not allowed | `refused`, `number_not_allowed`; no call is placed |
 | The account has no call left for it | `failed`, `no_line_free`; no call is placed |
-| Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `not_admitted` |
+| Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `waited_out` |
 
 ### The sound of a meeting
 
@@ -854,7 +919,7 @@ With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it join
 **A computer that has too much to do can lose a sentence of the sound.** Google Meet itself then does not hear it, so nobody listening on that computer would have. The words usually still come, some seconds late, because Google writes the captions. A meeting by phone and one captured on your own computer are not proven live.
 
 - **It does not matter how the meeting is heard.** With captions it is recorded all the same, and no speech service is used for it.
-- **Everyone is told first.** The opening says that the audio is recorded and how to stop it; recording starts when that has been said. Without a voice nothing is recorded.
+- **Everyone is told first.** The opening says that the audio is recorded and how to stop it; recording starts when that has been said. When a way in without sound breaks and the next one can record it, the receptionist says so first, also where it only listens; people who were told already are not told twice. Without a voice nothing is recorded.
 - **"Stop recording", said by anybody, stops it for good and deletes the sound so far.** The transcript up to there stays, and you are told at once, with the words that did it. Stopping it yourself, or the end of the meeting, keeps what there is.
 - **One meeting is one file**, an MP3 in `recordings/` in the receptionist's folder, readable by you only: about 22 MB an hour. When Cardea drops out and gets back in, the same file goes on, silent in between. When the service is killed, all but the last seconds is there.
 - **Play it from any line** of the transcript, on the meeting's page or the call's page. When the sound broke off while the words went on, the page says since when.
@@ -972,7 +1037,7 @@ Who is speaking is read from the participant tiles (`data-participant-id` with `
 
 ### Zoom and Teams with joinly
 
-**Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.
+**Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, [the order of the ways in](#the-ways-into-a-meeting) says which is tried first.
 
 #### Why Cardea does not open Zoom in its own Chrome
 
@@ -1016,7 +1081,7 @@ You confirm it, and the command prints what to start: one `docker run` line with
 | The host said no | `refused`, `not_admitted` |
 | The meeting is locked | `refused`, `locked` |
 | Anything else, or it stops while joining | `failed`, `provider_error` |
-| Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `not_admitted` |
+| Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `waited_out` |
 
 joinly 0.5.4 does not tell a sign-in page, a locked meeting or a host who says no apart from other failures. Until a release does, a sign-in page shows as `provider_error`, and a host who says no as a wait that runs out. The bot's own words are in no result, event or log line.
 
@@ -1088,7 +1153,9 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.your_calendars` | none | not typed: chosen on the Meetings page or with `meetings.yours.choose`; shown as how many | – | [Your own calendars](#your-own-calendars) whose meetings are listed; at most 20. |
 | `meetings.notes_calendars` | none | not typed: switched on the Meetings page or with `meetings.yours.notes`; shown as how many | yes, for one more | The calendars [Take notes in my meetings](#take-notes-in-my-meetings) is on for; at most 20. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
-| `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
+| `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried, for a meeting service without an order of its own. One that is left out is not used. |
+| `meetings.orders.google_meet`, `.zoom`, `.teams`, `.webex` | [recommended](#the-ways-into-a-meeting) (existing receptionists: as `meetings.order`) | one or more of `browser`, `dial_in`, `hosted`, `feed`, `this_computer`, `afterwards`, separated by commas; or `default` | yes | The order for the meetings of that service. After `this_computer` only `afterwards` may come, and that is last. |
+| `meetings.notes_services` | Google Meet | one or more of `google_meet`, `zoom`, `teams`, `webex`; `none`; or `default` | yes | The services whose meetings [Take notes in my meetings](#take-notes-in-my-meetings) is for. |
 | `meetings.record_audio` | not chosen, which keeps none | `true`, `false` | yes | Whether the sound of meetings is kept. It does not follow the setting for calls. |
 | `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio without name hints after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
@@ -1097,7 +1164,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.answer_to_name` | `true` | `true`, `false` | only for `true` | Whether it answers when it is spoken to by name while it only listens (`notes`). `false`: not a word after its first line. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | Running a meeting, how long it hears nobody, at the least, before it says so and joins again (never before about 35 seconds: 20 to be certain and 15 to mend it). `0`: it does neither. See [When it cannot hear](#when-it-cannot-hear). |
 | `meetings.dial_in.allowed` | not chosen | `true`, `false` | yes | Whether it may call a meeting's phone number. Not chosen, a Twilio line may and a Plivo line may not. |
-| `meetings.dial_in.notes` | `false` | `true`, `false` | yes | Whether "Take notes in my meetings" also calls the meetings that have only a number. |
+| `meetings.dial_in.notes` | `false` | `true`, `false` | yes | Whether "Take notes in my meetings" may call a number at all. Off, nothing of yours is called, whatever `meetings.notes_services` or an order says. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
 | `meetings.sync_minutes` | 5 | 1 to 60 | no | How often the calendar is read. |
@@ -1269,7 +1336,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 - **`MeetingJoinTarget`**: `{ platform, link?, dialIn?: { e164, digits }, displayName }`. The runner builds `displayName` from `meetings.display_name` when set, or `<receptionist name> (AI assistant)` by default; callers cannot override it.
 - **`JoinResult`**: strict discriminated union—no platform text or extra fields may cross:
   - `{ state: 'joined', media: MeetingMedia }`
-  - `{ state: 'refused', reason: JoinRefusal }` (`not_admitted` | `locked` | `sign_in_required` | `number_not_allowed`)
+  - `{ state: 'refused', reason: JoinRefusal }` (`not_admitted` | `locked` | `waited_out` | `sign_in_required` | `number_not_allowed`). `not_admitted` and `locked` are a person's no; `waited_out` is nobody's
   - `{ state: 'failed', reason: JoinFailure }` (`unreachable` | `provider_error` | `bad_target`)
   - `waiting` is reported via `onWaiting()` while `join` is running; it is never a `JoinResult`.
 - **`MeetingMedia`**:
@@ -1282,15 +1349,15 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 `createMeetingRunner` (`apps/receptionist/src/meetings/runner.ts`) is the only code that calls a `MeetingJoiner` and connects it to `ConversationHost`:
 
 1. Filters joiners by `canJoin(target)` (offline, no platform calls) and tries them in configured order.
-2. Falls back to the next joiner **at most once**, and only on `failed` with `unreachable` or `provider_error`. Any `refused` or `failed: bad_target` is final.
-3. Bounds the wait to be admitted with `admit_wait_seconds`, aborting and calling `leave(meetingId, 'not_admitted')` on timeout.
+2. Goes on to the next joiner after any `failed` or `refused`, down the whole list, except after a person's no (`not_admitted`, `locked`). It asks `mayEnter` before each one, so nothing goes in after an objection or beside another live way (`way-claims.ts`), and passes over one with the ability `listens_only` unless only notes are taken.
+3. Bounds the wait to be admitted with `admit_wait_seconds`, aborting and calling `leave` on timeout; the reason is then `waited_out`.
 4. On `joined`, calls `ConversationHost.begin` (no model call) with a `meeting` contact (`assurance: 'claimed'`, derived per receptionist from the event UID or normalised link/number) and sets the fixed announcement as the opening line. If `begin` refuses, closes the media and leaves without speaking.
 5. When the conversation's outcome is a forward and the media has `forward`, brings the operator in. While they are in the meeting nothing but the operator ends it. On a text media the operator is asked instead (`operator_asked`), and the runner waits for a leave with `handed_over`. If they were not reached, begins a message-only conversation with a fixed line. The meeting has one record either way. A conversation in which nobody said a word is recorded as `ended`, without a message.
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
 8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, follows `deaf.ts` for what comes next (tell the operator, join again, or say so and join again), publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
 9. Follows a media that counts people (`onPeople`, how many are there besides the receptionist): with `meetings.stance` `auto` the count decides host or guest. It is optional; without it the runner goes by who joins and how many voices are heard.
-10. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. The next conversation goes on with the same call record. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
+10. Rejoins after the joiner reports `lost` (never after `removed`, nor when the meeting is over): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner as often as it allows (once by default), bounded by `rejoin_seconds`, then with the next ones. The next conversation goes on with the same call record. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
 11. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner

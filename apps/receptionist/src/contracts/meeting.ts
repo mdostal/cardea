@@ -16,15 +16,31 @@ import type { LiveConversation } from './channel.js';
 export const MeetingPlatformSchema = z.enum(['zoom', 'google_meet', 'teams', 'webex', 'unknown']);
 export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
 
-/** The meeting said no: final, never a reason to try another joiner. */
-export const JoinRefusalSchema = z.enum(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed']);
+/**
+ * It was not let in this way. `not_admitted` and `locked` are a person's no and end every way into the meeting for
+ * good. After the others the next way is tried (PANT-4311): `waited_out`, nobody answered at the door in time, which
+ * a way that cannot tell it from a no says too; `sign_in_required`, its sign-in is gone; `number_not_allowed`.
+ */
+export const JoinRefusalSchema = z.enum([
+  'not_admitted',
+  'locked',
+  'waited_out',
+  'sign_in_required',
+  'number_not_allowed',
+]);
 export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
 
+/** A person's no. */
+export const PERSON_REFUSALS: readonly JoinRefusal[] = Object.freeze(['not_admitted', 'locked']);
+
 /**
- * The way in is broken. Every failure but `bad_target` lets the next joiner try. The four after
+ * The way in is broken, and the next one is tried. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
  * no Chrome found, no hidden display, the profile open in another Chrome, no voice set. `no_line_free`: a call
- * to the meeting would leave the phone account no call for a caller (PANT-4256).
+ * to the meeting would leave the phone account no call for a caller (PANT-4256). `already_there`: another way into
+ * this meeting is live, on this computer or in another Cardea; `kept_out`: somebody said no to another entry for it;
+ * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner
+ * (PANT-4311).
  */
 export const JoinFailureSchema = z.enum([
   'unreachable',
@@ -35,6 +51,9 @@ export const JoinFailureSchema = z.enum([
   'profile_in_use',
   'no_voice',
   'no_line_free',
+  'already_there',
+  'kept_out',
+  'not_checked',
 ]);
 export type JoinFailure = z.infer<typeof JoinFailureSchema>;
 
@@ -54,6 +73,7 @@ export const LeaveReasonSchema = z.enum([
   'operator',
   'handed_over',
   'not_admitted',
+  'waited_out',
   'cancelled',
   'drain',
   /** It was sent to a breakout room, or back to the main room, and did not get there. */
@@ -62,7 +82,7 @@ export const LeaveReasonSchema = z.enum([
 ]);
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
 
-/** The failures after which the runner tries the next joiner, once. */
+/** The failures after which a way that was in the meeting is tried again: a wrong link does not get right. */
 export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
   'unreachable',
   'provider_error',
@@ -272,6 +292,8 @@ export const JoinerAbilitiesSchema = z.strictObject({
   can_wait: z.boolean(),
   labels_speakers: z.boolean(),
   reports_participants: z.boolean(),
+  /** It hears the meeting and cannot say a word in it: used only where the receptionist takes notes (PANT-4311). */
+  listens_only: z.boolean().optional(),
 });
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
 

@@ -1,7 +1,7 @@
-// J3.03: the runner tries joiners in order and falls back to the next only when the way in is broken
-// (`failed` with `unreachable` or `provider_error`), once. A refusal or `bad_target` is final.
+// J3.03: the runner tries joiners in order, down the whole list (PANT-4311; more in runner.ways.test.ts). A person's
+// no is final.
 import { describe, expect, it } from 'vitest';
-import type { JoinFailure, JoinRefusal } from '../../src/contracts/index.js';
+import type { JoinRefusal } from '../../src/contracts/index.js';
 import { type ScriptedJoinStep, scriptedJoiner } from '../support/scripted-joiner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig } from './rig.js';
 
@@ -18,17 +18,26 @@ function three(first: ScriptedJoinStep) {
 }
 
 describe('meeting runner order (J3.03)', () => {
-  it('one fallback, only when the way in is broken', async () => {
-    // The first is unreachable: the second is tried, and only the second, even though it fails too.
-    for (const reason of ['unreachable', 'provider_error'] as const) {
-      const { a, b, c, rig } = three({ state: 'failed', reason });
+  it('the next one after a way that did not get in, and none after a person said no', async () => {
+    // The first does not get in: the second is tried, and then the third.
+    const passing: ScriptedJoinStep[] = [
+      { state: 'failed', reason: 'unreachable' },
+      { state: 'failed', reason: 'provider_error' },
+      { state: 'failed', reason: 'bad_target' },
+      { state: 'refused', reason: 'waited_out' },
+      { state: 'refused', reason: 'sign_in_required' },
+      { state: 'refused', reason: 'number_not_allowed' },
+    ];
+    for (const step of passing) {
+      const { a, b, c, rig } = three(step);
+      c.script({ state: 'failed', reason: 'unreachable' });
       const result = await rig.runner.start({
         meetingId: MEETING_ID,
         source: { eventUid: 'evt-1' },
         target: LINK_TARGET,
       }).done;
-      expect([a.joinCalls, b.joinCalls, c.joinCalls]).toEqual([1, 1, 0]);
-      expect(result).toEqual({ state: 'failed', reason: 'unreachable', joinerId: 'channel.meeting-b' });
+      expect([a.joinCalls, b.joinCalls, c.joinCalls]).toEqual([1, 1, 1]);
+      expect(result).toEqual({ state: 'failed', reason: 'unreachable', joinerId: 'channel.meeting-c' });
       expect(rig.store.latest(MEETING_ID)).toMatchObject({ state: 'failed', reason: 'unreachable' });
     }
     // The fallback joins: the run is in the meeting through the second joiner.
@@ -40,13 +49,10 @@ describe('meeting runner order (J3.03)', () => {
       expect([a.joinCalls, b.joinCalls, c.joinCalls]).toEqual([1, 1, 0]);
       await run.leave('operator');
     }
-    // Any refusal, or a bad target: no other joiner is tried, and no leave is called.
-    const finals: ScriptedJoinStep[] = [
-      ...(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed'] as JoinRefusal[]).map(
-        (reason): ScriptedJoinStep => ({ state: 'refused', reason }),
-      ),
-      { state: 'failed', reason: 'bad_target' as JoinFailure },
-    ];
+    // A person's no: no other joiner is tried, and no leave is called.
+    const finals = (['not_admitted', 'locked'] as JoinRefusal[]).map(
+      (reason): ScriptedJoinStep => ({ state: 'refused', reason }),
+    );
     for (const step of finals) {
       const { a, b, c, rig } = three(step);
       const result = await rig.runner.start({
