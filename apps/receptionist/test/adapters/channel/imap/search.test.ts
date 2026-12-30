@@ -5,11 +5,13 @@ import { firstMessageId } from '../../../../src/adapters/channel/gmail/mail.js';
 import { imapApi } from '../../../../src/adapters/channel/imap/api.js';
 import {
   DATES_READ,
+  FOLDER_MS,
   FOLDERS,
   GOOGLE_READ,
   HEADERS_READ,
   KEEP_MS,
 } from '../../../../src/adapters/channel/imap/search.js';
+import { folderGap, gapFolder } from '../../../../src/outgoing/found-mail.js';
 import { config } from '../../../support/fake-imap.js';
 import { imapServer } from '../../../support/imap-server.js';
 
@@ -184,13 +186,13 @@ it('folders it does not get to are said: too many, one that cannot be opened, no
     if (command === 'LIST "" "*"') return;
     if (/EXAMINE "?Closed/.test(command)) delete server.folders.Closed;
   };
-  expect((await search()).gaps).toEqual(['folders']);
+  expect((await search()).gaps).toEqual([folderGap('Closed')]);
   server.on = undefined;
   expect((await search()).gaps).toBeUndefined();
   for (let n = 0; n < FOLDERS; n++) server.folders[`Client ${n}`] = [];
   server.commands.length = 0;
   expect((await search()).gaps).toEqual(['folders']);
-  expect(server.commands.filter((one) => one.includes('EXAMINE'))).toHaveLength(FOLDERS);
+  expect(new Set(looked(server)).size).toBe(FOLDERS);
   // The time the search before it took counts.
   const now = vi.spyOn(Date, 'now');
   onTestFinished(() => now.mockRestore());
@@ -200,6 +202,104 @@ it('folders it does not get to are said: too many, one that cannot be opened, no
   expect((await one).gaps).toEqual(['folders']);
   expect((await two).gaps).toEqual(['folders']);
   expect(server.commands.filter((command) => command.includes('EXAMINE'))).toHaveLength(4);
+});
+
+const looked = (server: { commands: string[] }) =>
+  server.commands.flatMap((one) => /EXAMINE "?([^"]+)"?$/.exec(one)?.[1] ?? []);
+
+it('only folders of this mailbox are searched: never those of a colleague or shared ones', async () => {
+  const { server, search } = await rig();
+  server.namespace =
+    '(("" "/")("#own/" "/")("#closed/" "/")) (("~" "/")("Other Users/" "/")) (("Shared Folders/" "/"))';
+  server.apart = { '#own/': 'listed', '#closed/': 'refused' };
+  const theirs = ['~jo/Mail', 'Other Users/jo', 'Other Users/jo/Sent', 'Shared Folders/Team', 'Shared Folders'];
+  for (const folder of theirs) server.folders[folder] = [heard(1, '09'), sent(2, '10')];
+  server.folders['Shared notes'] = [heard(1, '02')];
+  server.folders['#own/Old'] = [heard(1, '03')];
+  const { mails, gaps } = await search();
+  expect(looked(server).sort()).toEqual(['#own/Old', 'INBOX', 'Sent', 'Shared notes']);
+  expect(mails.map(({ at }) => at.slice(8, 10))).toEqual(['03', '02']);
+  expect(gaps).toEqual([folderGap('#closed/')]);
+});
+
+it('where everything of the mailbox lies below the inbox, a folder outside is not taken for ours', async () => {
+  const { server, search } = await rig();
+  server.namespace = '(("INBOX/" "/")) NIL (("" "/"))';
+  server.folders['INBOX/Clients'] = [heard(1, '02')];
+  server.folders['INBOX/Sent'] = [sent(5, '01')];
+  delete server.folders.Sent;
+  server.folders.Team = [heard(1, '09')];
+  expect((await search()).mails).toHaveLength(2);
+  expect(looked(server)).toEqual(['INBOX/Sent', 'INBOX', 'INBOX/Clients']);
+  // A second part of the mailbox that cannot be reached there is said.
+  const again = await rig();
+  again.server.namespace = '(("INBOX/" "/")("#own/" "/")) NIL NIL';
+  again.server.folders['INBOX/Sent'] = [];
+  expect(await again.search()).toEqual({ mails: [], gaps: [folderGap('#own/')] });
+});
+
+it('every junk, trash and drafts folder is left out, by role or usual name, with what lies in it', async () => {
+  const { server, search } = await rig();
+  server.flags.Bulk = '\\Junk';
+  const out = ['Junk', 'Spam', 'Trash', 'Deleted Items', 'Bulk', 'Papierkorb', 'INBOX/Spam'];
+  for (const folder of [...out, ...out.map((one) => `${one}/2025`), 'Drafts/old'])
+    server.folders[folder] = [heard(1, '09')];
+  server.folders['Clients/Riley'] = [heard(1, '02')];
+  expect((await search()).mails.map(({ at }) => at.slice(8, 10))).toEqual(['02']);
+  expect(looked(server).sort()).toEqual(['Clients/Riley', 'INBOX', 'Sent']);
+});
+
+it('one slow folder is named and holds nothing else up; the next search works', async () => {
+  const { server, search } = await rig();
+  server.folders.Sent = [sent(5, '01')];
+  server.folders.Archive = [heard(1, '02')];
+  server.folders['Slow one'] = [];
+  server.folders.Zulu = [];
+  server.flags.Archive = '\\Archive';
+  server.stuck = ['Slow one'];
+  const began = performance.now();
+  const { mails, gaps } = await search();
+  expect(performance.now() - began).toBeLessThan(FOLDER_MS + 1_500);
+  expect(mails.map(({ left }) => left)).toEqual([false, true]);
+  expect(gaps).toEqual([folderGap('Slow one'), 'folders']);
+  expect(gapFolder(gaps?.[0] ?? '')).toBe('Slow one');
+  expect(gaps?.[0]).not.toContain(' ');
+  server.stuck = [];
+  expect((await search()).gaps).toBeUndefined();
+  // The two that have to be read are waited for, as long as the caller waits.
+  server.stuck = ['Sent'];
+  const stop = new AbortController();
+  const work = search([MAIL], stop.signal);
+  setTimeout(() => stop.abort(), 100);
+  await expect(work).rejects.toThrow();
+});
+
+it('a newer mail of theirs under an id already used counts, a copy of the same one does not', async () => {
+  const { server, search } = await rig();
+  const on = (day: string) => [`Date: ${day} Mar 2026 09:00:00 +0000`];
+  server.folders.INBOX = [heard(1, '02', MAIL, on('2'))];
+  server.folders.Filed = [
+    { ...heard(1, '05', MAIL, on('5')), uid: 7 },
+    { ...heard(1, '02', MAIL, on('2')), uid: 8 },
+  ];
+  const { mails } = await search();
+  expect(mails.map(({ at }) => at.slice(8, 10))).toEqual(['05', '02']);
+  expect(mails[1]?.id).toBe('7_1');
+});
+
+it('when the other folders took long, what was sent meanwhile is still found', async () => {
+  const { server, search } = await rig();
+  server.folders.Filed = [];
+  const start = Date.now();
+  const now = vi.spyOn(Date, 'now').mockImplementation(() => start);
+  onTestFinished(() => now.mockRestore());
+  server.on = (command) => {
+    if (!/EXAMINE "?Filed/.test(command)) return;
+    server.folders.Sent = [sent(5, '06')];
+    now.mockImplementation(() => start + 2_500);
+  };
+  expect((await search()).mails).toMatchObject([{ left: true, at: '2026-03-06T09:00:00.000Z' }]);
+  expect(looked(server)).toEqual(['Sent', 'INBOX', 'Filed', 'Sent', 'INBOX']);
 });
 
 it('half an answer of the server is unclear, never nothing', async () => {

@@ -74,7 +74,9 @@ describe('R0.4 forward migrations on an existing home', () => {
     // F5 starts: every receptionist opens and is migrated in place.
     const registry = await openSystemStore(home);
     const stores = new ReceptionistStores(home, registry);
-    expect(await stores.loadAll()).toEqual({ ready: [a.slug, b.slug], blocked: [] });
+    const loaded = await stores.loadAll();
+    // Two made in the same millisecond come back in either order.
+    expect({ ...loaded, ready: [...loaded.ready].sort() }).toEqual({ ready: [a.slug, b.slug].sort(), blocked: [] });
     const store = await stores.get(a.slug);
     expect(await versions(store)).toEqual([
       '0001',
