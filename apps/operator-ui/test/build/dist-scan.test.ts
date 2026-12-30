@@ -63,7 +63,9 @@ beforeAll(async () => {
 
 describe('UI.23 dist scan', () => {
   it('the app has one style sheet, its parts in the order main.tsx imports them (PANT-4315)', () => {
-    const sheets = [...readFileSync(join(outDir, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"/g)];
+    const sheets = [
+      ...readFileSync(join(outDir, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"/g),
+    ];
     expect(sheets).toHaveLength(1);
     const css = readFileSync(join(outDir, sheets[0]?.[1] ?? ''), 'utf8');
     // One name that only that file has, for each: tokens.css, base.css, motion.css.

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { expect, it } from 'vitest';
-import { FRAME_HEADERS, PANEL_PAGE, PANEL_ROUTES } from '../../../src/control/ui/panel-route.js';
 import { createPanelAsks, MOST_AT_ONCE } from '../../../src/control/ui/panel-asks.js';
+import { FRAME_HEADERS, PANEL_PAGE, PANEL_ROUTES } from '../../../src/control/ui/panel-route.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
 import {

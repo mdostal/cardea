@@ -4,8 +4,8 @@
 // (operations/interactive/ui-pair.ts, listed in operations/exclusions.ts).
 import { z } from 'zod';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
-import { withdrawApprovedBy } from '../../panel/passes.js';
 import { listUiSessions, revokeUiSession, setUiSessionPush, UI_SCOPES } from '../../home/token.js';
+import { withdrawApprovedBy } from '../../panel/passes.js';
 import { ensureVapidKeys } from '../../push/vapid.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
