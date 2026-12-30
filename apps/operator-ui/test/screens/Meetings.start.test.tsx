@@ -37,7 +37,7 @@ describe('Start a meeting (PANT-3740)', () => {
             id: 'm-here',
             tracks: 'room_and_mic',
             notice: 'aloud',
-            sound: false,
+            sound: true,
             confirm: expect.any(String),
           },
         },
@@ -53,7 +53,7 @@ describe('Start a meeting (PANT-3740)', () => {
     await waitFor(() =>
       expect(actions(server).at(-1)).toEqual({
         name: 'meetings.capture.start',
-        input: { slug: SLUG, id: 'm-here', tracks: 'mic', sound: false, confirm: expect.any(String) },
+        input: { slug: SLUG, id: 'm-here', tracks: 'mic', sound: true, confirm: expect.any(String) },
       }),
     );
   });

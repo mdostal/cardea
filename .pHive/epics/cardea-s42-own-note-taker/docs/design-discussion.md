@@ -10,7 +10,7 @@ notes, and finds later what was said. This is shown side by side with the paid t
 
 ## Which parts are needed to cancel
 
-| | Google Meet only | Also Zoom or Teams |
+| | Google Meet first | Zoom next, Teams last |
 |---|---|---|
 | Nothing lost, my meetings, stay to the end, notes to me, trial | needed | needed |
 | Old notes | needed, before the account with the paid tool is closed | same |
@@ -132,7 +132,7 @@ Video, questions to all meetings at once, notes to the other people, Zoom or Tea
 
 ## Questions, with the default taken
 
-1. **Which services do the operator's meetings use?** Default: Google Meet only. Zoom and Teams decide whether part 7 is needed and which way.
+1. **Which services do the operator's meetings use?** Answered 29 Dec: Google Meet and Zoom, both needed before the paid tool can go; Teams last.
 2. Which calendars, and how many meetings at the same time? Default: none until chosen; one at a time.
 3. Keep the sound? Default: yes for this operator, 30 days. In a new install it is asked.
 4. Where do the notes go? Default: their own mailbox.

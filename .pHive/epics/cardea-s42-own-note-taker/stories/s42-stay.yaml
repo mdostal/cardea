@@ -2,6 +2,11 @@ id: s42-stay
 epic: cardea-s42-own-note-taker
 title: "Only notes, and to the end"
 status: done
+proof:
+- apps/receptionist/test/meetings/notes-stay.test.ts
+- apps/receptionist/test/meetings/behaviour.leave-rules.test.ts
+- apps/receptionist/test/meetings/join-notes.test.ts
+- apps/operator-ui/test/screens/Meetings.join.test.tsx
 ticket: PANT-4249
 complexity: medium
 methodology: bdd
@@ -16,10 +21,3 @@ acceptance_criteria:
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.
-proof:
-- "Ten silent minutes and the scheduled end: apps/receptionist/test/meetings/notes-stay.test.ts, 'ten silent minutes and the planned end do not end it while others are there'."
-- "The others have left: same file, 'leaves within a minute of the others having left, though they never said a word'."
-- "The next meeting begins: same file, 'leaves a meeting that runs over when the next begins, and joins that' and 'stays when nothing is next'."
-- "Any other stance: same file, 'any other stance leaves as it did: after five silent minutes, and five past the planned end', and the unchanged apps/receptionist/test/meetings/behaviour.leave-rules.test.ts."
-- "The join form: apps/operator-ui/test/screens/Meetings.join.test.tsx, 'only take notes (PANT-4249): chosen for one meeting, said before it goes, and off again after'; the server side in apps/receptionist/test/meetings/join-notes.test.ts."
-- "Not proven live: no run in a real meeting, and the form was not looked at in a browser."

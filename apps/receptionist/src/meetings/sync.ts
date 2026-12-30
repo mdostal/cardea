@@ -289,12 +289,13 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
 
     const readAt = new Date(startedAt).toISOString();
     const rules = await deps.rules();
-    const { select, invite_address } = rules.settings;
+    const { select, invite_address, trusted_organisers } = rules.settings;
     // Booked means joined (PANT-3220): an event this receptionist booked is kept whatever `select` says,
     // and then goes through the same policy, limits and dismissals as any other invitation.
     const booked = deps.receptionist === undefined ? undefined : await deps.booked?.();
     const invitations = selectInvitations(answer.events, {
       select,
+      trusted: trusted_organisers,
       ...(invite_address === undefined ? {} : { inviteAddress: invite_address }),
       ...(deps.receptionist === undefined ? {} : { receptionist: deps.receptionist }),
       ...(booked === undefined ? {} : { booked }),

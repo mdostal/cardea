@@ -212,6 +212,8 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     await meetingContacts(h.mechanism).extract(h.home, STUDIO, id, CLI);
     await sendOne(h);
     expect((await outbox(h)).map((row) => row.state).sort()).toEqual(['sent', 'waiting', 'waiting']);
+    const period = { slug: STUDIO, key: 'meetings.keep_days', value: '30' };
+    expect((await h.service.setSetting(h.home, period, { ...CLI, confirmedVia: 'prompt' })).ok).toBe(true);
     const access = await dataHandling(h);
     try {
       expect((await access.retention({ dryRun: true }, CLI)).meetings.deleted).toBe(1);

@@ -2,6 +2,11 @@ id: s42-sound
 epic: cardea-s42-own-note-taker
 title: "The sound of a meeting"
 status: done
+proof:
+- apps/receptionist/test/meetings/sound.test.ts
+- apps/receptionist/test/recording/sound-file.test.ts
+- apps/receptionist/test/adapters/meet-browser/page-sound.test.ts
+- apps/operator-ui/test/meeting-page.test.tsx
 ticket: PANT-4250
 complexity: high
 methodology: bdd

@@ -1170,7 +1170,7 @@ export function snapshot() {
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
   const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
-  const captionsOn = region !== null || labelled(/^turn off captions/i);
+  const captionsOn = region !== null || labelled(/^turn off (?:live )?captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
@@ -1300,11 +1300,11 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
-    const on = button(/^turn off captions/i)
-      .or(item(/^turn off captions/i))
+    const on = button(/^turn off (?:live )?captions/i)
+      .or(item(/^turn off (?:live )?captions/i))
       .first();
-    const off = button(/^turn on captions/i)
-      .or(item(/^turn on captions/i))
+    const off = button(/^turn on (?:live )?captions/i)
+      .or(item(/^turn on (?:live )?captions/i))
       .first();
     // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
     const menu = button(/^captions and translation/i)
@@ -1322,7 +1322,7 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       await off.or(on).first().waitFor({ timeout: 5000 });
       if (await off.isVisible()) await off.click({ timeout: 3000 });
     } finally {
-      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+      if ((await page.getByRole('dialog', { name: /^captions and translation/i }).count()) || (await on.isVisible()))
         await page.keyboard.press('Escape');
     }
   };
@@ -1490,8 +1490,14 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
         const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
         if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
         if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
-        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
-        return 'lost' as const;
+        const dialog = page.getByRole('dialog');
+        if (!(await dialog.first().isVisible())) return 'lost' as const;
+        // A hint of Meet's lies over the call, which hides the whole bar from a lookup by role. It is still in the
+        // call while the button is there: it goes on hearing, and puts a hint with nothing to decide away.
+        const hint = dialog.getByRole('button', { name: /^got it$/i }).first();
+        if (await hint.isVisible()) await hint.click({ timeout: 1000 }).catch(() => {});
+        const there = page.locator('button[aria-label="Leave call" i]').first();
+        if (!(await there.isVisible())) return 'overlay' as const;
       }
       return page.evaluate(snapshot);
     },

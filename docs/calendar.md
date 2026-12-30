@@ -29,7 +29,7 @@ Cardea is built first for **Cal.com** (`calendar.calcom`) and **Calendly** (`cal
 `apps/receptionist/src/calendar/select.ts` applies `meetings.select`:
 
 - `attendee` (default): keeps only events where `meetings.invite_address` appears in `attendees` (case-insensitive). Every other event on the calendar is dropped before anything is stored, logged or published.
-- `every_event`: keeps every event on the calendar, intended for a dedicated calendar that belongs only to the receptionist. **It also joins events that strangers add to that calendar.** To have notes taken in your own meetings, use [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) instead, which joins only what you organised or accepted.
+- `every_event`: also keeps what the calendar's account organised or accepted, and events of an organiser on `meetings.trusted_organisers`. **An event somebody else puts on the calendar is dropped until it is accepted.** A feed does not say what was accepted: there only trusted organisers count, and entries with no organiser and no guests. Intended for a calendar that belongs only to the receptionist. To have notes taken in your own meetings, use [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) instead, which joins only what you organised or accepted.
 
 Both `meetings.select` and `meetings.invite_address` are protected settings and require a person in the terminal to change.
 

@@ -94,6 +94,8 @@ export interface GoogleMeetLiveKit {
 
 type Controls = ReturnType<typeof meetPage>;
 
+/** A look at the page that takes longer than this counts as one that failed; the next one is a new look. */
+const LOOK_LIMIT_MS = 10_000;
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
@@ -209,17 +211,33 @@ export function mediaFor(
     }
   }
 
+  /** One look at the page; one that never answers must not end the listening. */
+  async function look() {
+    let limit: unknown;
+    const late = new Promise<'lost'>((resolve) => {
+      limit = clock.setTimeout(() => resolve('lost'), LOOK_LIMIT_MS);
+    });
+    try {
+      return await Promise.race([page.read().catch(() => 'lost' as const), late]);
+    } finally {
+      clock.clearTimeout(limit);
+    }
+  }
+
   async function poll() {
     try {
       reads += 1;
       if (movers.size > 0 && (rooms.moving() || reads % ROOMS_EVERY === 0)) await lookForRooms();
       if (left.aborted) return;
-      const sample = await page.read().catch(() => 'lost' as const);
+      const sample = await look();
       if (left.aborted) return;
       if (typeof sample === 'string') {
         // Require a stable exit heading. Give unrecognised overlays longer to clear.
         if (rooms.moving() || sample === 'overlay') {
           misses = 0;
+          // Nothing said reaches it from behind a page it does not know; after a while it says so.
+          if (!rooms.moving())
+            for (const cb of hearingListeners) cb({ captionsOn: false, othersSpeaking: false, othersCaptioned: false });
         } else {
           misses = sample === missing ? misses + 1 : 1;
           missing = sample;

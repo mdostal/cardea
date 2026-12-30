@@ -497,9 +497,9 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'You name its address next. Every other event is dropped unread.',
     },
     every_event: {
-      label: 'Every event on the calendar',
+      label: 'Every event you made or accepted',
       about:
-        'Only for a calendar that belongs to the receptionist alone. It also joins events that strangers put on it. For your own meetings, use "Take notes in my meetings" on the Meetings page.',
+        'Every event its account made or accepted, or that somebody on your list of trusted organisers made. An event a stranger puts there is left alone. For notes in your own meetings, use "Take notes in my meetings" on the Meetings page.',
     },
   },
   'accounts.min_assurance': {
