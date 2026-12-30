@@ -7,6 +7,7 @@
 //   update.source                   github:<owner>/<repo> (default github:mdostal/cardea) | folder:<path>
 //   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
 //   update.failed                   the release auto last failed to install: auto does not try it again
+//   update.tries                    a release that could not be made ready, and how often: `<version> <times>`
 // The read-only token of a private repository is the install secret `update.github` TOKEN.
 //
 // notify and auto run from a systemd user timer, cardea-update.timer, beside cardea.service: stopping
@@ -58,6 +59,7 @@ export const UPDATE_KEYS = {
   window: 'update.meeting_window_minutes',
   available: 'update.available',
   failed: 'update.failed',
+  tries: 'update.tries',
 } as const;
 export const MEETING_WINDOW_MINUTES = { default: 60, min: 0, max: 1440 } as const;
 export const UPDATE_TOKEN_ADAPTER = 'update.github';
@@ -184,21 +186,24 @@ async function askLiveCalls(home: HomePath): Promise<number> {
   return live;
 }
 
-/** What a release is built with: the whole workspace, as scripts/install builds it, operator UI included. */
+/**
+ * What a release is made ready with, as scripts/install does it. A release that brings its compiled program
+ * (scripts/prebuilt.mjs, PANT-4303) gets only what it runs with, and nothing is compiled on this device; any other is
+ * built whole, operator UI included. With a lower priority: a caller on the line goes first.
+ */
 export function nodeBuildScript(nodeDir: string): string {
   return [
     `export PATH=${shQuote(nodeDir)}:"$PATH"`,
-    '(cd app.new && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build)',
+    '(cd app.new',
+    'if [ -f prebuilt.json ]; then set -- --omit=dev; else set --; fi',
+    'nice -n 10 npm ci "$@" --ignore-scripts --no-audit --no-fund --loglevel=error && nice -n 10 npm run -s build)',
   ].join('\n');
 }
 
 /** Outcomes after which auto leaves a release to a person: trying it every hour would fail every hour. */
-const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
-  'refused',
-  'build_failed',
-  'rolled_back',
-  'rollback_failed',
-]);
+const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set(['refused', 'rolled_back', 'rollback_failed']);
+/** How often auto tries to make one release ready: one network fault must not keep a device on an old version. */
+const BUILD_TRIES = 3;
 
 /**
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
@@ -824,7 +829,15 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       const { failed } = await settings(home);
       const result = await apply(home, { whenQuiet: true }, failed === undefined ? {} : { skip: failed });
       if (result.outcome !== 'waiting') await store(home, UPDATE_KEYS.available, '', undefined);
-      if (FAILED_OUTCOMES.has(result.outcome) && result.to !== undefined) {
+      let given = FAILED_OUTCOMES.has(result.outcome);
+      if (result.outcome === 'build_failed' && result.to !== undefined) {
+        const [version, times] = ((await stored(home))[UPDATE_KEYS.tries] ?? '').split(' ');
+        const tries = version === result.to ? Number(times) + 1 : 1;
+        await store(home, UPDATE_KEYS.tries, `${result.to} ${tries}`, undefined);
+        given = !(tries < BUILD_TRIES);
+        if (!given) result.lines.push(`The next hourly check tries ${result.to} again (${tries} of ${BUILD_TRIES}).`);
+      }
+      if (given && result.to !== undefined) {
         await store(home, UPDATE_KEYS.failed, result.to, undefined);
         result.lines.push(`Automatic updates skip ${result.to} from now on; cardea update apply tries it again.`);
       }

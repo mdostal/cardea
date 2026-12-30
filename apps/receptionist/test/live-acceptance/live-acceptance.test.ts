@@ -131,7 +131,10 @@ describe('the ledger a live run writes', () => {
       date: '2026-12-19',
       evidence: 'run x',
     });
-    expect(checks.filter((c) => c.status !== 'not_run').map((c) => c.id)).toEqual(['s11-16-one-phone']);
+    const before = (parse(text) as { checks: { id: string }[] }).checks;
+    expect(checks.filter((c) => c.id !== 's11-16-one-phone')).toEqual(
+      before.filter((c) => c.id !== 's11-16-one-phone'),
+    );
     expect(out.split('\n').length).toBe(text.split('\n').length);
     expect(out.startsWith(text.slice(0, text.indexOf('checks:')))).toBe(true);
     expect(() => recordCheck(text, 'no-such-check', { status: 'passed', date: '2026-12-19', evidence: '' })).toThrow();

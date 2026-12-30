@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // release-sign (PANT-3318): makes the two files `cardea update` installs from one release tag.
 //
-//   cardea-<version>.tar.gz      `git archive` of the tag, with no folder prefix: the files sit at the
-//                                root of the archive, as `cardea update apply` unpacks them into app.new.
+//   cardea-<version>.tar.gz      the files of the tag and the program compiled from them here (prebuilt.json,
+//                                scripts/prebuilt.mjs), so that nobody's device has to compile. No folder prefix:
+//                                the files sit at the root, as `cardea update apply` unpacks them into app.new.
+//                                It needs npm and some minutes; --sources-only leaves the compiled program out.
 //   cardea-<version>.tar.gz.sig  base64 Ed25519 signature over
 //                                "cardea release <version> sha256:<hex of the archive>\n".
 //
@@ -14,16 +16,19 @@
 // and the server's own hourly check installs them. It needs a built CLI (npm run build). A server that
 // cannot be reached is named and the script exits 1; the files written here stay as they are.
 //
-//   node scripts/release-sign.mjs <tag> --key <private-key.pem> [--out <dir>] [--send <host>]...
+//   node scripts/release-sign.mjs <tag> --key <private-key.pem> [--out <dir>] [--sources-only] [--send <host>]...
 //   node scripts/release-sign.mjs --new-key <private-key.pem> <public-key.pem>   # makes a key pair
 //
 // The tag is vX.Y.Z and its version must match the root package.json at that tag.
 
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { writePrebuilt } from './prebuilt.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -46,10 +51,12 @@ if (args[0] === '--new-key') {
 let tag;
 let keyPath;
 let out = '.';
+let compiled = true;
 const sends = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--key') keyPath = args[++i];
   else if (args[i] === '--out') out = args[++i];
+  else if (args[i] === '--sources-only') compiled = false;
   else if (args[i] === '--send') sends.push(args[++i] ?? fail('--send needs a host'));
   else if (tag === undefined) tag = args[i];
   else fail(`unknown argument: ${args[i]}`);
@@ -60,7 +67,7 @@ if (sends.length > 0 && !existsSync(cli)) fail(`--send needs the built CLI at ${
 const version = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag)?.[1];
 if (version === undefined) fail(`${tag} is not a release tag (vX.Y.Z)`);
 
-const git = (...argv) => execFileSync('git', ['-C', root, ...argv]);
+const git = (...argv) => execFileSync('git', ['-C', root, ...argv], { maxBuffer: 1 << 30 });
 const pkg = JSON.parse(git('show', `${tag}:package.json`).toString('utf8'));
 if (pkg.version !== version) fail(`package.json at ${tag} says ${pkg.version}, not ${version}`);
 
@@ -69,7 +76,44 @@ if (key.asymmetricKeyType !== 'ed25519') fail('the key is not an Ed25519 private
 
 mkdirSync(out, { recursive: true });
 const name = `cardea-${version}.tar.gz`;
-git('archive', '--format=tar.gz', '-o', resolve(out, name), tag);
+if (compiled) {
+  const work = mkdtempSync(join(tmpdir(), 'cardea-release-'));
+  try {
+    execFileSync('tar', ['-x', '-C', work], { input: git('archive', '--format=tar', tag), maxBuffer: 1 << 30 });
+    const npm = (...argv) => execFileSync('npm', argv, { cwd: work, stdio: ['ignore', 'inherit', 'inherit'] });
+    process.stdout.write(`Compiling ${tag}.\n`);
+    npm('ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error');
+    npm('run', '-s', 'compile');
+    // What only a developer reads, and what would tell the compiler that there is nothing to do.
+    for (const file of readdirSync(work, { recursive: true, encoding: 'utf8' }))
+      if (/^(?:apps|packages)\/[^/]+\/dist\/.*(?:\.map|\.d\.ts|\.tsbuildinfo)$/.test(file)) rmSync(join(work, file));
+    writePrebuilt(work, version);
+    const day = git('log', '-1', '--format=%ct', tag).toString('utf8').trim();
+    const plain = execFileSync(
+      'tar',
+      [
+        '--sort=name',
+        `--mtime=@${day}`,
+        '--owner=0',
+        '--group=0',
+        '--numeric-owner',
+        // Fetched again by each device for its own processor; and the face the website shows.
+        ...['node_modules', 'dist-site-face'].map((name) => `--exclude=${name}`),
+        '-c',
+        '-C',
+        work,
+        '--',
+        ...readdirSync(work).sort(),
+      ],
+      { maxBuffer: 1 << 30 },
+    );
+    writeFileSync(join(out, name), gzipSync(plain, { level: 9 }));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+} else {
+  git('archive', '--format=tar.gz', '-o', resolve(out, name), tag);
+}
 const archive = readFileSync(join(out, name));
 const digest = createHash('sha256').update(archive).digest('hex');
 const signature = sign(null, Buffer.from(`cardea release ${version} sha256:${digest}\n`, 'utf8'), key);

@@ -18,7 +18,7 @@ Add `--host <ssh host>` to `check` and `apply` to update a server set up by `car
 ## What `cardea update apply` does
 
 1. Fetches the newest release from the update source and refuses it unless it is signed by a trusted key (below).
-2. Unpacks and builds it beside the running version (`app.new` next to `app`): `npm ci` and the whole build, operator UI included, as `scripts/install` does, for the systemd service, plus `podman build` for the Podman service. Nothing stops while it builds; a failed build changes nothing.
+2. Unpacks it beside the running version (`app.new` next to `app`) and makes it ready as `scripts/install` does: `npm ci` fetches the packages it runs with, and since 0.1.1 the release brings its compiled program, so nothing is compiled on your device. A release without one is built whole, operator UI included. Both run with a lower priority than a call. For the Podman service it runs `podman build`. Nothing stops while it builds; a failed build changes nothing.
 3. Checks again that no call is live and no meeting is held (on the server, with `--host`); if one is, it stops there and says so. A receptionist whose database cannot be opened might hold a meeting: the timer waits, while a person running `cardea update apply` goes on after a warning, so the release that fixes that database can still be installed. Then it stops the service and copies every database of the home aside (`update-backup/` in the install folder).
 4. Puts the new version in place, keeping the old one as `app.old`, and runs its migrations on every database.
 5. Starts the service and waits for its health check.
@@ -60,7 +60,7 @@ How it restarts depends on what runs it: systemd restarts the home's own service
 - while a call is live, or a meeting is being joined or held;
 - within the meeting window (`update.meeting_window_minutes`, default 60) before a scheduled meeting.
 
-When it is not quiet, it tries again at the next hourly run. A release it fails to install (refused, did not build, rolled back) is recorded as `update.failed` and not tried again by the timer, so a broken release never restarts Cardea every hour; `cardea update apply` tries it, and a successful install clears the mark. If an update's rollback failed, the timer leaves the install alone until a person runs `cardea update apply`. `update.auto`, what the timer runs, is approval-required over the API and MCP: the service serving them is the one an update stops. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
+When it is not quiet, it tries again at the next hourly run. A release it cannot make ready (a download that broke off, a step that took longer than 30 minutes) is tried at three hourly checks; a release that is refused or rolled back is tried once. After that it is recorded as `update.failed` and not tried again by the timer, so a broken release never restarts Cardea every hour; `cardea update apply` tries it, and a successful install clears the mark. If an update's rollback failed, the timer leaves the install alone until a person runs `cardea update apply`. `update.auto`, what the timer runs, is approval-required over the API and MCP: the service serving them is the one an update stops. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
 
 Updates run from an install laid out by `scripts/install` or `cardea where move` (`<install folder>/app`). They are refused from a git checkout you develop in, and from inside the Cardea container: the code cannot replace itself there. For a Podman service on a server, run `cardea update apply --host <host>` from your own machine.
 
@@ -76,13 +76,15 @@ cardea update source github:mdostal/cardea   # asks for the token; press Enter f
 
 ## Verified releases
 
-A release is two files, `cardea-<version>.tar.gz` (the source of the tag, with no folder prefix) and `cardea-<version>.tar.gz.sig`, a base64 Ed25519 signature over the version and the SHA-256 of the archive (the exact text is in `scripts/release-sign.mjs`), so a signed archive cannot pass as another version. Cardea installs a release only when one of the public keys in `release-keys/*.pem` of the running code signed it; with no key there, every release is refused.
+A release is two files, `cardea-<version>.tar.gz` (the source of the tag and the program compiled from it, with no folder prefix) and `cardea-<version>.tar.gz.sig`, a base64 Ed25519 signature over the version and the SHA-256 of the archive (the exact text is in `scripts/release-sign.mjs`), so a signed archive cannot pass as another version. Cardea installs a release only when one of the public keys in `release-keys/*.pem` of the running code signed it; with no key there, every release is refused.
 
 To publish a release, tag it, then sign it and upload both files as assets of the GitHub release of that tag:
 
 ```sh
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
+
+It compiles the tag in a folder of its own first, which takes some minutes, and writes `prebuilt.json` into the archive with a checksum of the sources. An install compiles again only when its sources no longer match that checksum. `--sources-only` leaves the compiled program out.
 
 `scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. When the folder also holds the Windows bundle and its signature (below), they are checked and added too, and `SHA256SUMS` names them. It uploads nothing; attach the files it lists (six, or eight with the Windows bundle) to the GitHub release yourself.
 

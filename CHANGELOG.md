@@ -11,6 +11,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - Notes of a long meeting cover all of it, to the last minute. What does not fit is counted and said (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
+- An update no longer compiles anything on your device: each release brings its finished program, so a small computer that takes calls is ready for it in minutes and needs little memory. If a download breaks off, the next hourly check tries again (tried in an emulated device: not proven live).
 - When several Cardeas on one computer share a program folder, an update leaves the ones you switched off switched off (tried with stand-in services: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
 - Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.

@@ -564,6 +564,9 @@ tickets:
   PANT-4166:
     kind: fix
     why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
+  PANT-4303:
+    kind: fix
+    why: "A release brings its compiled program, so a small device that takes calls compiles nothing when it updates; and the timer tries a release it could not make ready three times. Proved by test/scripts/prebuilt.test.ts and apps/receptionist/test/update/approval.test.ts."
   PANT-4304:
     kind: fix
     why: "An update of the shared program folder starts again only the homes that were running before it; proved by apps/receptionist/test/update/two-homes.test.ts."
