@@ -3,6 +3,26 @@
 Plan for the operator, 29 December 2026, second version, after the grill (`grill-record.md`, answers at the end). Nothing is built
 before it is read.
 
+## Changed on 30 December by epic s35
+
+The operator wants a test side and a real side over all machines ([plan](../../cardea-s35-own-machines/docs/design-discussion.md), grilled on 30 December).
+Where the text below says otherwise, this holds:
+
+- **The mark belongs to the machine**, Test or Real, and each company carries its side for good. `s41-role` comes first and no longer waits for the signed pass.
+- **A test company may be a copy** of a receptionist: its rules, manner and what it may say. Its callers and calls stay invented.
+- **No phone on a Test machine at first.** The phone adapter goes on the short list with `s41-phone-check`, and then only with **a phone account or sub-account of its own**. The keys
+  of a real company's account never go there. Without that, talks come through the page and a pass says "no phone call".
+- **A person says yes to each version.** No timer and no set hours in the first slices: real machines stand on `notify`, also after a pass. An urgent repair is the same yes, at once.
+- **A pass says what it did not try**, and the page shows it.
+
+### Later on the test side (outline, no stories yet)
+
+- **A test calendar, mailbox, chat or Google account for meetings.** Each an account of its own, given on purpose, reaching only people on the Test machine's list. When the real
+  side comes by, it says yes or no to one named item: is it in use here? It is asked when the item is connected and at each later visit; the last answer holds in between, and a no
+  stops the item. A Test machine may ask ten times a day and never gets a list.
+- **Taking a change over.** The page of the real company shows what was changed in a test copy, old and new words side by side; a person ticks what goes. Never conversations,
+  callers, memory or suggestions made from test talks. A change the real version does not know waits for the update.
+
 ## Goal
 
 A test receptionist that is always there. Every new version goes to it first, by the normal update, on a real device, with real models and
@@ -16,7 +36,7 @@ Today one feed updates every install within the hour, so the real line is the fi
 2. `scripts/try-release <version>` installs that version on the **test** install and runs the checks. The test install never updates by
    itself, so nothing changes under a run.
 3. All required checks passed: the script writes a signed **pass** beside the version and sends all three files to the **real** devices,
-   the pass last. They install it in their set hours, when nobody is on a call.
+   the pass last. They offer it; a person's yes installs it, when nobody is on a call.
 4. One failed: it writes a signed **fail**, sends nothing, and the operator is told which check it was.
 
 ## Two roles
@@ -39,7 +59,7 @@ Today one feed updates every install within the hour, so the real line is the fi
 
 A person who runs `scripts/install` at a terminal can still install anything. That is not an update and is not closed.
 
-Role, number list, `only_tested` off and the set hours need a yes at the terminal (D41).
+Role, number list and `only_tested` off need a yes at the terminal (D41).
 
 ## The pass
 
@@ -97,7 +117,7 @@ A second account at the phone company, video calls, trying a version with a few 
 
 ## Questions, with the default taken
 
-1. May real installs update by themselves after a pass? Default: yes, between 02:00 and 05:00. Today it is any hour without a call.
+1. May real installs update by themselves after a pass? Default since 30 December: no, a person says yes.
 2. Buy a test number, and raise the limit of the account to ten calls? Default: neither, until the operator says yes. Without them a pass
    says "no phone call".
 3. Is the second Pi for tests or for standing by? Default: tests, as ordered.
@@ -117,4 +137,4 @@ A second account at the phone company, video calls, trying a version with a few 
 | U4 who calls, busy lines | The script, started by somebody; the remaining risk is stated. |
 | U5 standby | A real install that updates first; not the test Pi. |
 | C1 approvals, D163 | Protected settings that stay on the machine; proposed D169. |
-| V1 quiet hour | A new setting for the hours. |
+| V1 quiet hour | No hours since 30 December: a person's yes. |

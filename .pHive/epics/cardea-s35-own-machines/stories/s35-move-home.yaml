@@ -1,0 +1,29 @@
+id: s35-move-home
+epic: cardea-s35-own-machines
+title: "One command moves a company to another Linux machine"
+status: pending
+ticket: PANT-4555
+complexity: high
+methodology: bdd
+depends_on: ["s35-one-runs", "s35-copy-home"]
+description: "`cardea machines move <company> --to <user@host>` goes on after the trial: wait for a quiet moment, stop, send what changed, set the place, start held, hand over, prove. Each step is written down on both sides. `--from` does the same when only the other machine can be reached."
+acceptance_criteria:
+- "Given two Linux machines and a pretend phone company, when it ends well, then all numbers ring at the new one, conversations, keys, coming meetings and waiting approvals are there, the old one is locked and does not run, and an own update folder of the old one is no longer the source."
+- "Given a failure at each single step and each single number, then the end is the one of that row in the design discussion; a move that waits for a person where the row names a machine is a failure of the test."
+- "Given the first start there, then public address, ports and update source were set before it, and the held start asked no phone company, calendar, mailbox or meeting for anything."
+- "Given a check that fails after the numbers moved, with the line up and with the line cut, then the new one stopped before it pointed a number back, the old one answers, and conversations of that time stay readable and are named."
+- "Given a call, a meeting or one that starts soon, then it waits up to two hours and then gives up, with the old one answering; no update of either machine starts meanwhile."
+- "Given callers in the silent seconds, then they are listed as missed calls on the new one, and the length is shown."
+- "Given a company with two numbers and a yes that names the call, then one call between them was made and is in no list; given a no or one number, then the result says not proven by a call."
+- "Given the old copy, then it is locked and deleted after 7 days or on a person's word; using it needs a yes that names since when things are lost."
+- "Given a move there and back, then the company is on the first machine with everything from both."
+- "Given an API or MCP client, then a move becomes a request that a person approves."
+context:
+  notes: "where/whole-install.ts (whileStopped, startsAgain), update/quiet.ts judgeQuiet, phone/start-hook.ts (binds in a loop), phone/line-keeper.ts, phone/unseen.ts, core/main.ts start hooks, D163"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: operation-parity
+  action: "Each new action is one operation on the command line, the API and MCP; the changing ones ask a person there."
+- concern: documentation
+  action: "docs/machines.md and docs/where-it-runs.md."

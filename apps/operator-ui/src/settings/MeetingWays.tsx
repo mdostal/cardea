@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { MeetPanel } from '../meetings/MeetPanel';
 import { WAY_LABELS } from '../meetings/way-labels';
 import { Result, useSaved } from './saved';
 
@@ -162,6 +163,7 @@ export function MeetingWays({ slug, set }: { slug: string; set: Set }) {
           changed={() => void load().catch(() => setRows(null))}
         />
       ))}
+      <MeetPanel slug={slug} />
     </>
   );
 }

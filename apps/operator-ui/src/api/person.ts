@@ -14,6 +14,8 @@ export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
 export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
+/** Approves the code a Google Meet side panel shows (PANT-4315). */
+export const PANEL_ROUTE = '/api/v1/ui/panel';
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
 export const INSTALLS_ROUTE = '/api/v1/ui/installs';
 
@@ -372,6 +374,8 @@ export interface PersonClient {
   ): Promise<string[]>;
   /** A one-time code for another device, with the page it opens. */
   addDevice(): Promise<NewDevice>;
+  /** Gives the browser whose Google Meet panel shows this code a pass for one receptionist's panel. */
+  approvePanel(receptionist: string, code: string): Promise<void>;
   /** The other Cardeas of this computer, for the company menu. */
   installs(): Promise<Installs>;
   /** Makes a new, empty Cardea for another organisation on this computer. */
@@ -497,6 +501,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
 
   return {
     addDevice: () => post<NewDevice>(DEVICE_ROUTE, {}),
+    approvePanel: async (receptionist, code) => void (await post(PANEL_ROUTE, { receptionist, code })),
     installs: () => post<Installs>(INSTALLS_ROUTE, {}),
     addOrganisation: async (name) => {
       const answer = await post<{ shown: false } | { shown: true; added: NewOrganisation }>(INSTALLS_ROUTE, {

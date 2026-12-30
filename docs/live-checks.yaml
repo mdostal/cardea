@@ -1250,6 +1250,21 @@ checks:
     evidence: null
     claims:
       - Google Meet's own transcript, for a meeting
+  - id: google-meet-side-panel
+    tickets: [PANT-4315]
+    where: docs/meetings.md (Cardea in Google Meet's side panel); apps/operator-ui/e2e/meet-panel.e2e.ts (stand-ins for Google Meet and its script)
+    title: The side panel in a real Google Meet
+    criterion: >-
+      With a paid Workspace account of our own and Cardea on a private https address: the add-on is installed by the steps
+      on the settings page, word for word, without publishing it. In a real meeting Chrome asks whether meet.google.com
+      may reach the local network, and what it asks is written down; after a yes the panel shows a code, after typing it
+      the meeting. "Take notes now" sends the receptionist in, the lines and the notes grow, a question is answered and
+      "Stop" ends it. Withdrawn, the panel shows a code again. The same once with a no to Chrome's question.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Cardea in the side panel of Google Meet
   - id: mail-read-before-sending
     tickets: [PANT-4341]
     where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)

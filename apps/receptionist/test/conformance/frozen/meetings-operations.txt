@@ -3967,6 +3967,10 @@
                   "additionalProperties": false
                 }
               },
+              "from_panel": {
+                "type": "boolean",
+                "const": true
+              },
               "title": {
                 "type": [
                   "string",
@@ -4330,6 +4334,228 @@
     }
   },
   {
+    "name": "meetings.panel.set",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "project_number": {
+          "type": "string",
+          "pattern": "^[0-9]{6,20}$"
+        }
+      },
+      "required": [
+        "project_number"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "project_number": {
+          "type": "string"
+        },
+        "filed_as": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_number",
+        "filed_as"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.panel.show",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "project_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "opens": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "detail",
+              "opens"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "manifest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from_google": {
+          "type": "string"
+        },
+        "passes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "device": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "device",
+              "created_at",
+              "expires_at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "receptionist",
+        "address",
+        "needs",
+        "project_number",
+        "steps",
+        "manifest",
+        "from_google",
+        "passes"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.panel.withdraw",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "string",
+          "pattern": "^panel_[0-9a-f]{16}$"
+        }
+      },
+      "required": [
+        "slug",
+        "pass"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "pass": {
+          "type": "string"
+        },
+        "withdrawn": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "pass",
+        "withdrawn"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.research",
     "surfaces": {
       "cli": true,
@@ -4660,6 +4886,10 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "from_panel": {
+              "type": "boolean",
+              "const": true
             },
             "title": {
               "type": [

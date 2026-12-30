@@ -76,6 +76,11 @@ import {
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
 import { meetingsNotesToSetOperation, meetingsNotesToShowOperation } from '../../operations/ops/meetings-notes-to.js';
+import {
+  meetingsPanelSetOperation,
+  meetingsPanelShowOperation,
+  meetingsPanelWithdrawOperation,
+} from '../../operations/ops/meetings-panel.js';
 import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
 import { meetingsStanceOperation, meetingsStanceStatusOperation } from '../../operations/ops/meetings-stance.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
@@ -540,6 +545,16 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(transcript, meetingsTranscriptAutoOperation, {
     name: 'auto',
     arguments: [slug, id, { name: 'state', field: 'state', description: 'on or off; asks a person at this terminal' }],
+  });
+  const panel = meetings.command('panel').description("Cardea in Google Meet's side panel.");
+  registerOperationCommand(panel, meetingsPanelShowOperation, { name: 'show', arguments: [slug] });
+  registerOperationCommand(panel, meetingsPanelSetOperation, {
+    name: 'set',
+    arguments: [{ name: 'project-number', field: 'project_number', description: 'the number of your Google project' }],
+  });
+  registerOperationCommand(panel, meetingsPanelWithdrawOperation, {
+    name: 'withdraw',
+    arguments: [slug, { name: 'pass', field: 'pass', description: 'the id of the pass, from panel show' }],
   });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
   const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;

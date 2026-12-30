@@ -199,6 +199,8 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
         <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
       ) : meeting.reason === 'started_here' ? (
         <p className="small muted">You started it on this computer; nobody joined the call for you.</p>
+      ) : meeting.from_panel ? (
+        <p className="small muted">It was sent in from a Google Meet panel.</p>
       ) : meeting.origin === 'operator' ? (
         <p className="small muted">You had it joined by hand.</p>
       ) : null}

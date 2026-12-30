@@ -1,0 +1,18 @@
+id: s48-let-them-finish
+epic: cardea-s48-meeting-manners
+title: "It waits until a sentence is over"
+status: pending
+ticket: PANT-4536
+complexity: high
+methodology: bdd
+depends_on: ["s48-first-rehearsal"]
+description: "A turn that stops without an end is held for a moment, counted from the last sound of a voice; the rest joins it, and an answer made for half of it is thrown away. For runtimes that work with text."
+acceptance_criteria:
+- "Given a sentence cut after a whole word whose rest comes within 2.5 seconds, then it is one turn with one answer."
+- "Given the rest comes before the first sound of the answer, then the old answer is not spoken and not kept as said."
+- "Given an end mark, then the first sound comes at most 100 ms later at the median than before; given none, at most 600 ms; both measured before and after."
+- "Given a recognizer that writes no end marks, then nothing is held."
+- "Given two people with names, or two others without, then their pieces are never joined."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

@@ -1,0 +1,18 @@
+id: s48-chat-commands
+epic: cardea-s48-meeting-manners
+title: "The operator tells it in the meeting's chat"
+status: pending
+ticket: PANT-4532
+complexity: medium
+methodology: bdd
+depends_on: ["s48-first-rehearsal"]
+description: "The small commands work as a line in the meeting's own chat. Everybody in the call reads that chat, and the page says so."
+acceptance_criteria:
+- "Given the operator writes 'Robin, quiet' in the chat, then it is quiet within five seconds, says nothing about it and writes nothing."
+- "Given a guest writes the same, then nothing happens."
+- "Given a long message with such words in it, or a pasted text, then it is no command."
+- "Given lines written before it joined, or read twice after a return, then they are not carried out."
+- "Given a service without a readable chat, then the help text names the page and the voice."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

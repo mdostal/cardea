@@ -1,0 +1,20 @@
+id: s35-read-line
+epic: cardea-s35-own-machines
+title: "Cardea can ask the phone company where a number points"
+status: pending
+ticket: PANT-4553
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "The numbers adapters get one reading question: at which address does this number ring now? Plivo answers it from the application it reads already. An adapter that cannot says so. Nothing is changed by asking."
+acceptance_criteria:
+- "Given a Plivo number with an application, then the answer is its address; given none, then the answer is that it points nowhere."
+- "Given a number that points at something Cardea did not write, then the answer says so and nothing is changed."
+- "Given an adapter that cannot tell, then its descriptor says it, and the look before a move names it."
+- "Given the phone company does not answer in time, then the result is unknown, never not here."
+- "Given a number that points at this machine and one that points at another, then the two answers differ and name each address."
+context:
+  notes: "contracts/numbers.ts (boundTo is optional), adapters/numbers/plivo/adapter.ts bind and list, the conformance suite of the numbers adapters, phone/line-keeper.ts"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.

@@ -15,9 +15,12 @@
 // (PANT-3554). `test/pwa/service-worker.test.ts` reads the generated worker and
 // `test/app/service-worker.test.ts` runs it.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type ProxyOptions } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 const DEV_HEADER_FILE = 'CARDEA_UI_DEV_HEADER_FILE';
 
@@ -87,6 +90,8 @@ export default defineConfig(({ command }) => ({
     // Every asset is a file of its own, so the CSP needs no `data:` script or style.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    // The page of Google Meet's side panel is a second page beside the app, with nothing of the app in it (PANT-4315).
+    rollupOptions: { input: { index: here('index.html'), panel: here('panel.html') } },
   },
   server: command === 'serve' ? { host: '127.0.0.1', proxy: devProxy() } : undefined,
 }));

@@ -1,0 +1,64 @@
+name: cardea-s49-cast
+title: "Ten characters to choose from, and a background for each assistant"
+status: planned
+ticket: PANT-4580
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D8", "D9", "D27", "D65", "D66", "D67"]
+proposed_decisions:
+- "D212: D66 changes in one point: beside the Doorway the core ships ten finished characters, made in Flayr; Cardea still makes none, calls nothing that spends and has no paid step"
+- "D213: the ten are CC0, adults, of no real person and no known character, each with a dated record of the check, and say how they were made"
+- "D214: 3D files are never part of the install, one is fetched on a press; those of the ten are published only after the operator's yes, because that cannot be taken back"
+- "D215: a background belongs to the assistant, not to the character; the standard is dark and neutral; own pictures stay in the install's own storage"
+done_when: "On a fresh install without internet somebody presses one of the shipped faces, gives it a background, and sees both the same on the page, in Talk and in a meeting of our own; every shipped character has its licence and its record."
+stories:
+- id: s49-format
+  ticket: PANT-4614
+  title: "Say the licence and how it was made"
+  complexity: medium
+  depends_on: []
+- id: s49-check
+  ticket: PANT-4615
+  title: "One check that says what a character has and what is missing"
+  complexity: medium
+  depends_on: ["s49-format"]
+- id: s49-export
+  ticket: PANT-4616
+  title: "Read Flayr's export whole"
+  complexity: high
+  depends_on: ["s49-check"]
+- id: s49-ship
+  ticket: PANT-4617
+  title: "The ten in the box"
+  complexity: medium
+  depends_on: ["s49-check", "s49-bg-defaults"]
+- id: s49-choose-cast
+  ticket: PANT-4618
+  title: "Pick a look"
+  complexity: medium
+  depends_on: ["s49-ship", "s47-choose"]
+- id: s49-get-3d
+  ticket: PANT-4619
+  title: "Fetch the 3D version of a look"
+  complexity: medium
+  depends_on: ["s49-choose-cast"]
+- id: s49-bg-assistant
+  ticket: PANT-4620
+  title: "A background for each assistant"
+  complexity: medium
+  depends_on: ["s47-frame"]
+- id: s49-bg-defaults
+  ticket: PANT-4621
+  title: "Six quiet backgrounds, and a face that stays readable"
+  complexity: medium
+  depends_on: ["s49-bg-assistant"]
+- id: s49-bg-own
+  ticket: PANT-4622
+  title: "An own picture as background"
+  complexity: high
+  depends_on: ["s49-bg-assistant", "s47-bring"]

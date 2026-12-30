@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Cardea in Google Meet</title>
+  </head>
+  <body class="meet-panel">
+    <main>
+      <h1>Cardea</h1>
+      <p id="says" role="status">One moment.</p>
+      <section id="asking" hidden>
+        <p>Open Cardea in your own browser. Under Settings, Ways into your meetings, type this code:</p>
+        <p id="code" class="panel-code"></p>
+        <p class="muted small">Once for this browser. Only you can approve it.</p>
+      </section>
+      <section id="meeting" hidden>
+        <div class="panel-actions">
+          <button type="button" id="notes" class="btn btn-primary" hidden>Take notes now</button>
+          <button type="button" id="stop" class="btn btn-danger" hidden>Stop</button>
+        </div>
+        <p id="problem" role="alert"></p>
+        <div id="confirm" hidden>
+          <p id="confirm-text"></p>
+          <div class="panel-actions">
+            <button type="button" id="yes" class="btn btn-primary">Send it in</button>
+            <button type="button" id="no" class="btn btn-secondary">Not now</button>
+          </div>
+        </div>
+        <section id="noted" aria-labelledby="noted-h" hidden>
+          <h2 id="noted-h">Noted</h2>
+          <ul id="points"></ul>
+        </section>
+        <section id="heard" aria-labelledby="heard-h" hidden>
+          <h2 id="heard-h">What was said</h2>
+          <ol id="lines" aria-labelledby="heard-h"></ol>
+        </section>
+        <form id="ask" hidden>
+          <label for="question">Ask Cardea. The others in the meeting do not see the answer.</label>
+          <input id="question" name="question" maxlength="500" autocomplete="off" />
+          <button type="submit" id="send" class="btn btn-secondary">Ask</button>
+          <p id="answer" role="status"></p>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="/src/panel/main.ts"></script>
+  </body>
+</html>

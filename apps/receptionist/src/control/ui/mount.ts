@@ -19,6 +19,7 @@ import { createConsents, GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerGoogleRoute } from './google-route.js';
 import { registerInstallsRoute } from './installs-route.js';
 import { registerOperatorPhoneRoute } from './operator-phone-route.js';
+import { PANEL_OPEN_ROUTES, registerPanelRoutes } from './panel-route.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { phonePage } from './phone-page.js';
 import { registerPhoneRoute } from './phone-route.js';
@@ -54,6 +55,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
     reason:
       "Google's consent answer for Gmail, the Google read and booking calendars and the install's one Google sign-in (PANT-3413, PANT-3414, PANT-3661): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
+  ...PANEL_OPEN_ROUTES,
 ];
 
 export interface OperatorUiOptions {
@@ -150,6 +152,14 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerOperatorPhoneRoute(app, { home: opts.home, policy, services: opts.person.services });
+      registerPanelRoutes(app, {
+        home: opts.home,
+        policy,
+        ops: opts.person.ops,
+        services: opts.person.services,
+        ...(opts.dist === undefined ? {} : { dist: opts.dist }),
+        ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
         ...(opts.bus ? { bus: opts.bus } : {}),

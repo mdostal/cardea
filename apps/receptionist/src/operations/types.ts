@@ -1283,6 +1283,8 @@ export interface MeetingsServices {
   waysIn?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlyMap<string, WayIn>>;
   /** Which of these meetings can still be given the last call of the phone account; absent in a stub. */
   canTakeLastCall?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlySet<string>>;
+  /** The meetings a Google Meet panel sent the receptionist into (PANT-4315); absent in a stub. */
+  fromPanel?(home: HomePath, slug: Slug): Promise<ReadonlySet<string>>;
   /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy, lastCall?: boolean): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
@@ -1431,6 +1433,8 @@ export interface OperationContext {
   readonly receptionists?: readonly string[];
   /** Why a waiting approval of `operation` can never apply any more; the registry sets it (PANT-3520). */
   readonly outdated?: (operation: string, input: unknown) => Promise<string | undefined>;
+  /** What comes back is shown on a page others may see (the Google Meet panel, PANT-4315): `screen.ask` keeps private sources out. */
+  readonly sharedPage?: true;
 }
 
 /** The surface whose limits apply to this call: the one it was asked for on, when it was approved later. */
