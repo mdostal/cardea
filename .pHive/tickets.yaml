@@ -573,3 +573,6 @@ tickets:
   PANT-4273:
     kind: decision
     why: "The epic of s43 (the right path for each call): so far a plan only; each behaviour has a story and a ticket of its own. The plan of s44 came with it."
+  PANT-4269:
+    kind: decision
+    why: "The epic of s46 (read the conversation before every message): so far a plan only; each behaviour has a story and a ticket of its own."

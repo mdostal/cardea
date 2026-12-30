@@ -256,6 +256,9 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 164. **D176 — the ways into a meeting are ordered per service, one live way at a time (PROPOSED 2026-12-29, epic s45; nothing built).** A way that breaks gives over to the next; a wait at the door that ran out does too. A person's no ends all of them for that meeting. Nobody's order changes at an update. Plan: [design discussion](../../.pHive/epics/cardea-s45-ways-into-meetings/docs/design-discussion.md).
 165. **D177 — a transcript the service made is fetched afterwards, as a named source (PROPOSED 2026-12-29, epic s45; nothing built).** It is never mixed into Cardea's own words, and not fetched after an objection.
 166. **D178 — each operator makes the meeting app in their own account (PROPOSED 2026-12-29, epic s45; nothing built).** The wizard walks through it and files the manifest. Cardea ships no shared app (D8).
+167. **D179 — every message to an outside person passes one gate (PROPOSED 2026-12-29, epic s46; nothing built).** A channel's sending function takes the gate's permit, made for one text, thread and set of recipients, and refuses without it.
+168. **D180 — nothing goes on top of an unanswered message of ours without a yes that names it (operator's rule, 2026-12-29, epic s46; nothing built).** On any channel. Automatic sending never gives that yes. Invitations of a calendar service do not count (default).
+169. **D181 — what cannot be read stops the message (operator's rule, 2026-12-29, epic s46; nothing built).** The channel or calendar is named. A send whose end is unknown counts as sent.
 
 ## Decision History (D3–D7 as presented at kickoff)
 
