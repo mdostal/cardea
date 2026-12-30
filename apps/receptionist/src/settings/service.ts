@@ -39,6 +39,7 @@ import {
 import { isChannel } from '../channels/kind.js';
 import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { MEETING_TRANSCRIPT_CAPABILITY } from '../contracts/meeting-transcript.js';
 import { HANDOVER_RINGS, type HandoverRing, PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
@@ -3072,7 +3073,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           throw new SettingsError(`a receptionist has at most ${JOINERS_MAX} meeting joiners`);
         }
         const adapter = registry.get(adapterId);
-        if (adapter === undefined || !isChannel(adapter)) {
+        // One that joins, or one that fetches the meeting service's own transcript afterwards (PANT-4312).
+        if (adapter === undefined || !(isChannel(adapter) || adapter.capability === MEETING_TRANSCRIPT_CAPABILITY)) {
           throw new SettingsError(`${named} is not a channel adapter; run cardea adapters list`);
         }
         const parsed = adapter.settingsSchema.safeParse(change.settings);
