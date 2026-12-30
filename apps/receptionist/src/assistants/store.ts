@@ -11,6 +11,7 @@ import { characterLibraryMigrated, migrateCharacterLibrary } from '../character/
 import { characterDirOf, readInstalledCharacter } from '../character/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { SETUP_HELPER_SLUG } from '../setup-chat/helper.js';
+import { personOf } from '../store/answers-for.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
@@ -186,7 +187,7 @@ async function state(home: HomePath, store: Store): Promise<AssistantsState> {
     .filter((row) => !known.has(row.slug) && pairings.some((p) => allowedAssistants(p).includes(row.slug)))
     .map((row) => ({
       slug: row.slug,
-      name: row.brand,
+      name: personOf(row.brand) || row.brand,
       personality: {},
       character: receptionistCharacterId(home, row.slug),
       derived: true,

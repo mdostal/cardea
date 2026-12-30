@@ -1,0 +1,21 @@
+id: s42-sound
+epic: cardea-s42-own-note-taker
+title: "The sound of a meeting"
+status: pending
+ticket: PANT-4250
+complexity: high
+methodology: bdd
+depends_on: ["s42-nothing-lost"]
+description: "Sound of Google Meet and local capture kept here and played on the page, whatever the way of hearing."
+acceptance_criteria:
+- "Given meeting sound was never answered, then none is kept and the Meetings page asks."
+- "Given it is on and Cardea hears by captions, then the sound is recorded and no speech service is used."
+- "Given it is on, then the opening says that sound is kept."
+- "Given the service is killed, then all but the last ten seconds can be played."
+- "Given stop recording is said, in a joined meeting or a local capture, then recording stops, the sound is deleted, the transcript so far stays and the operator is told."
+- "Given the sound stops while the transcript goes on, then the page says from when."
+- "Given a line of the transcript is pressed, then it plays from there."
+- "Given an hour of sound, then its size is recorded in the pull request."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

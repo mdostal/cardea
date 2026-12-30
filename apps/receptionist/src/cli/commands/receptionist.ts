@@ -4,6 +4,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { tryAfterSetup } from '../../operations/interactive/try-it.js';
+import { receptionistAnswersForOperation } from '../../operations/ops/answers-for.js';
 import {
   receptionistBackupOperation,
   receptionistRemoveOperation,
@@ -54,6 +55,21 @@ export function registerCommands(program: Command): void {
         field: 'name',
         optional: true,
         description: 'the name you see for it; callers never hear it. Left out, it goes back to the usual name',
+      },
+    ],
+  });
+  registerOperationCommand(receptionist, receptionistAnswersForOperation, {
+    name: 'answers-for',
+    arguments: [
+      { name: 'slug', field: 'slug', description: 'the slug of the receptionist' },
+      { name: 'name', field: 'name', optional: true, description: 'the company, or with --personal your own name' },
+    ],
+    options: [
+      { flags: '--personal', field: 'personal', description: 'it answers for a person, not a company' },
+      {
+        flags: '--together',
+        field: 'together',
+        description: 'change every receptionist that answers for the same one',
       },
     ],
   });

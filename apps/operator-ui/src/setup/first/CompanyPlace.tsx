@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../../api/client';
 import { useServices } from '../../app/services';
+import { isPersonal, WhomField } from '../../app/whom';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../../components/UntrustedText';
@@ -230,67 +231,87 @@ export function CompanyPlace() {
   const keepAll = (topic: string, keep: boolean) =>
     change((old) => ({ facts: old.facts.map((fact) => (fact.topic === topic ? { ...fact, keep } : fact)) }));
 
+  const personal = isPersonal(state.company);
+  /** The company's part of the page, put aside while Personal is chosen and back as it was (PANT-4260). */
+  const aside = useRef<{ company: string; facts: FirstFact[]; site: string } | null>(null);
+  const choose = (whom: string) => {
+    if (isPersonal(whom)) {
+      if (!personal) {
+        stop.current?.abort();
+        spoken.hush();
+        aside.current = { company: state.company, facts: state.facts, site: state.site };
+        change({ company: whom, facts: [], site: '' });
+        setLines([]);
+        setError(null);
+      } else change({ company: whom });
+    } else if (personal) change(aside.current ?? { company: '' });
+  };
   const kept = state.facts.filter((fact) => fact.keep).length;
   return (
     <section aria-labelledby="company-title" className="first-place">
-      <h2 id="company-title">Your company</h2>
-      <p>Cardea reads your website and tells you what it found. Nothing is made until you say so.</p>
-      <form className="first-ask" onSubmit={submit} aria-label="Where to read about your company">
-        {without ? (
-          <>
+      <h2 id="company-title">{personal ? 'For you' : 'Your company'}</h2>
+      <WhomField value={state.company} onChange={choose} companyLabel={null} />
+      {personal ? null : (
+        <p>Cardea reads your website and tells you what it found. Nothing is made until you say so.</p>
+      )}
+      {personal ? null : (
+        <form className="first-ask" onSubmit={submit} aria-label="Where to read about your company">
+          {without ? (
+            <>
+              <label>
+                Company name
+                <input
+                  className="field"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  autoComplete="organization"
+                />
+              </label>
+              <label>
+                What you do, your hours and your prices, in a few words
+                <textarea className="field" rows={4} value={about} onChange={(event) => setAbout(event.target.value)} />
+              </label>
+            </>
+          ) : (
             <label>
-              Company name
+              Your web address
               <input
                 className="field"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                autoComplete="organization"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                inputMode="url"
+                autoComplete="url"
+                placeholder="example.com"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'company-problem' : undefined}
+                spellCheck={false}
               />
             </label>
-            <label>
-              What you do, your hours and your prices, in a few words
-              <textarea className="field" rows={4} value={about} onChange={(event) => setAbout(event.target.value)} />
+          )}
+          <div className="first-actions">
+            <Button type="submit" className="btn-call" disabled={busy}>
+              {without ? READ_WORDS : READ_SITE}
+            </Button>
+            <label className="first-aloud">
+              <input type="checkbox" checked={listen} onChange={(event) => setListen(event.target.checked)} />
+              {READ_ALOUD}
             </label>
-          </>
-        ) : (
-          <label>
-            Your web address
-            <input
-              className="field"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              inputMode="url"
-              autoComplete="url"
-              placeholder="example.com"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'company-problem' : undefined}
-              spellCheck={false}
-            />
-          </label>
-        )}
-        <div className="first-actions">
-          <Button type="submit" className="btn-call" disabled={busy}>
-            {without ? READ_WORDS : READ_SITE}
-          </Button>
-          <label className="first-aloud">
-            <input type="checkbox" checked={listen} onChange={(event) => setListen(event.target.checked)} />
-            {READ_ALOUD}
-          </label>
-        </div>
-        <div className="first-actions">
-          <button type="button" className="btn btn-quiet" onClick={() => setWithout(!without)}>
-            {without ? 'I have a website' : NO_WEBSITE}
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            disabled={busy}
-            onClick={() => void read({ name: DEMO_FILE, text: DEMO_PAGE }, 'the demo company', false, DEMO_NAME)}
-          >
-            {TRY_DEMO}
-          </button>
-        </div>
-      </form>
+          </div>
+          <div className="first-actions">
+            <button type="button" className="btn btn-quiet" onClick={() => setWithout(!without)}>
+              {without ? 'I have a website' : NO_WEBSITE}
+            </button>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={busy}
+              onClick={() => void read({ name: DEMO_FILE, text: DEMO_PAGE }, 'the demo company', false, DEMO_NAME)}
+            >
+              {TRY_DEMO}
+            </button>
+          </div>
+        </form>
+      )}
       {error ? (
         <StatusLine tone="bad" id="company-problem">
           {error}

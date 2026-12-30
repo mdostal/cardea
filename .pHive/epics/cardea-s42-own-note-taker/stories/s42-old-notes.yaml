@@ -1,0 +1,17 @@
+id: s42-old-notes
+epic: cardea-s42-own-note-taker
+title: "The old notes come along"
+status: pending
+ticket: PANT-4254
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "One copy of the meetings of the paid tool, marked as imported."
+acceptance_criteria:
+- "Given an account with several pages of meetings, then all arrive once, also when the copy is broken off and started again."
+- "Given an imported meeting, then a period counts from the day of the copy."
+- "Given the end of the copy, then the page shows how many there were and how many arrived, and names what failed."
+- "Given text of an import, then it is untrusted data to API and MCP clients and never an instruction."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

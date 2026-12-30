@@ -1,0 +1,18 @@
+id: s41-try-release
+epic: cardea-s41-test-first
+title: "The checks against the test install"
+status: pending
+ticket: PANT-4242
+complexity: high
+methodology: bdd
+depends_on: ["s41-role", "s41-way-back"]
+description: "scripts/try-release: installs a named version on the test install, runs the checks that need no phone number, signs and sends."
+acceptance_criteria:
+- "Given two real installs on different versions, then the update is tried from both."
+- "Given one required check fails twice, then a signed fail is written, nothing is sent and the check is named."
+- "Given the test install reports another version or hash than asked, then there is no pass."
+- "Given a check that could not run, then it is written as not run."
+- "Given a real install is on a call on the same machine, then the checks wait."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

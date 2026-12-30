@@ -1,0 +1,18 @@
+id: s42-find
+epic: cardea-s42-own-note-taker
+title: "Find what was said"
+status: pending
+ticket: PANT-4255
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "Full-text search over transcripts and notes of meetings and calls."
+acceptance_criteria:
+- "Given a word said by a guest, then the search shows the line, the speaker and the time."
+- "Given a person was forgotten or a period has passed, then their words are not found any more."
+- "Given a role without that knowledge level, then its search does not show them."
+- "Given an API or MCP client, then hits come back under untrusted."
+- "Given no period was set, then title, transcript and notes stay."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

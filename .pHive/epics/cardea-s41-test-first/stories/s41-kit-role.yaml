@@ -1,0 +1,17 @@
+id: s41-kit-role
+epic: cardea-s41-test-first
+title: "The role in the device file"
+status: pending
+ticket: PANT-4243
+complexity: medium
+methodology: bdd
+depends_on: ["s41-role"]
+description: "ROLE=real or ROLE=test in cardea-device.conf, one image for both."
+acceptance_criteria:
+- "Given ROLE=test, then the device shows TEST and takes no version by itself."
+- "Given ROLE=real, then only_tested is on."
+- "Given no ROLE, then it is real."
+- "Given a kit made from a version without a pass, then a card for a real device is refused."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

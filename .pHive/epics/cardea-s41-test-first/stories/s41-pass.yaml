@@ -1,0 +1,21 @@
+id: s41-pass
+epic: cardea-s41-test-first
+title: "A real install takes only a version that passed"
+status: pending
+ticket: PANT-4239
+complexity: high
+methodology: bdd
+depends_on: []
+description: "The signed pass and fail beside a version, the setting that asks for them, the hours of an update, and sending all three files together."
+acceptance_criteria:
+- "Given update.only_tested and a newer version without a pass, then nothing is installed and update check says why."
+- "Given version 6 without and version 5 with a pass, then 5 is installed."
+- "Given a pass whose archive hash, signature, required checks or starting version do not fit, then it counts as no pass."
+- "Given homes that share a program folder and one with the setting on, then the rule holds for all."
+- "Given update send to a real device, then the three files arrive together, the pass last, and without a pass nothing is sent."
+- "Given set hours, then the timer installs only inside them and only when nothing is live."
+- "Given an install without the setting, then it updates as today."
+- "Given the setting is turned off over the API or MCP, then a pending approval is made."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

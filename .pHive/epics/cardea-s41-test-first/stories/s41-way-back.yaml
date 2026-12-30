@@ -1,0 +1,19 @@
+id: s41-way-back
+epic: cardea-s41-test-first
+title: "Back to the version before"
+status: pending
+ticket: PANT-4241
+complexity: medium
+methodology: bdd
+depends_on: ["s41-pass"]
+description: "cardea update back at the terminal, a withdrawn pass, and --untested that refuses a failed version."
+acceptance_criteria:
+- "Given a healthy update two days ago, when the operator goes back, then the program and databases from before answer again and the newer databases are set aside."
+- "Given calls since the update, then their number is said before the question."
+- "Given a live call, then nothing is stopped."
+- "Given the copy is older than 7 days, then it says that there is no way back."
+- "Given a withdrawn pass, then no real install takes the version."
+- "Given a version with a fail, then --untested refuses it unless it is named."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

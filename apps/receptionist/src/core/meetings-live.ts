@@ -95,6 +95,7 @@ import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocumen
 import { screenOf } from '../settings/screen.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
+import { spokenName } from '../store/answers-for.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -501,7 +502,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const paired = await pairedPresence(home, slug, assistant);
       const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
         receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
-          answersFor: row.brand,
+          answersFor: spokenName(row.brand),
           displayName: settings.display_name,
         }),
         displayName: settings.display_name,
@@ -518,7 +519,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         assistantFrom: pick?.from,
         receptionistName,
         ...(displayName === undefined ? {} : { displayName }),
-        answersFor: row.brand,
+        answersFor: spokenName(row.brand),
         salt,
         joiners: joiners.joiners,
         opened,
