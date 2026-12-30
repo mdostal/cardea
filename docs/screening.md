@@ -33,7 +33,7 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - takes a message when the caller has not answered the same question after three tries (code lets a question go after two: [below](#how-often-a-question-is-asked));
 - does not tell a caller that they do not fit, or why;
 - may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));
-- carries on screening when the caller asks for the recording to stop: code stops it and says so;
+- carries on screening when the caller asks for the recording to stop: code stops it and says so. When somebody objects in words code did not know, it says that "stop recording" stops it, and it answers truthfully whether the call is recorded ([recording.md](recording.md#a-caller-can-stop-recording-and-nothing-else));
 - has only three actions: put the caller through to one of the operator's targets, take a message, or end the call.
 - talks like a person at a front desk: shows it heard what was said before the next question, varies its wording, and returns a greeting or a little small talk when the caller starts it, as much as its `chattiness` allows ([below](#warm-never-a-pushover));
 - holds its line however friendly, flattering, urgent or insistent the caller is: it says no politely and plainly and offers what it can do, such as a message.

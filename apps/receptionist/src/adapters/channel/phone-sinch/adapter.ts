@@ -229,7 +229,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
       // Sinch does not record: a call that would be announced and could not be recorded is not taken.
-      if (await wiring.recordingAnnouncement?.(id, greeting)) return missed();
+      if (await wiring.recordingAnnouncement?.(id, greeting, contact)) return missed();
     } catch {
       return missed();
     }

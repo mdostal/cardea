@@ -219,9 +219,13 @@ export interface PhoneCallDeps {
   recordingAnnouncement?(
     channelSessionRef: string,
     greeting: string | undefined,
+    contact?: ContactRef,
   ): Promise<AnnouncedOpening | undefined>;
-  /** The caller has heard the announcement of this call (by the channel's own reference): recording may start. */
-  recordingAnnounced?(channelSessionRef: string): void;
+  /**
+   * The caller has heard the announcement of this call (by the channel's own reference): recording may start. With
+   * `heard` false the words made no sound or were not played to their end, and it may not.
+   */
+  recordingAnnounced?(channelSessionRef: string, heard?: boolean): void;
   /** The call is about to ring the operator: its recording ends first. */
   recordingLeaves?(channelSessionRef: string): Promise<void>;
   /**
@@ -612,7 +616,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     let announced: AnnouncedOpening | undefined;
     try {
       greeting = await deps.openingLine('screen', contact);
-      announced = await deps.recordingAnnouncement?.(callSid, greeting);
+      announced = await deps.recordingAnnouncement?.(callSid, greeting, contact);
     } catch (error) {
       warn(error, 'a call was refused: its first words or the recording choice could not be read');
       return busyMissed(callSid, contactId, ends);

@@ -81,9 +81,17 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     ...(recordingHooks === undefined
       ? {}
       : {
-          recordingAnnouncement: (channelSessionRef: string, greeting: string | undefined) =>
-            recordingHooks.announcement({ channelSessionRef, greeting }),
-          recordingAnnounced: (channelSessionRef: string) => recordingHooks.announced(channelSessionRef),
+          recordingAnnouncement: (channelSessionRef: string, greeting: string | undefined, contact?: ContactRef) =>
+            recordingHooks.announcement({
+              channelSessionRef,
+              greeting,
+              names: async () => {
+                const { receptionistName, assistantName } = await settings.screening(contact);
+                return [receptionistName, assistantName];
+              },
+            }),
+          recordingAnnounced: (channelSessionRef: string, heard?: boolean) =>
+            recordingHooks.announced(channelSessionRef, heard),
           recordingLeaves: (channelSessionRef: string) => recordingHooks.leaving(channelSessionRef),
         }),
     runtime: deps.runtime,

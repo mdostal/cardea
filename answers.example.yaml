@@ -80,7 +80,7 @@ recording.audio_default: true
 # How callers are told: short (part of the greeting), long (a full sentence first) or own.
 # What the law of your place and your callers' asks for is up to you (docs/recording.md).
 recording.wording: short
-# recording.own_sentence: "This call is recorded so that we get your order right."
+# recording.own_sentence: "This call is recorded for quality and training."
 
 # --- How people reach it. false: the terminal only, and nothing below is needed. ---
 # true also asks for the speech provider, its key file and the local server (voice_runtime.livekit.*).

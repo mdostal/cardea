@@ -357,7 +357,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
         void bridge
           .sayWhole(() => session.speak(announcement))
           .then((heard) => {
-            if (heard) wiring.recordingAnnounced?.(id);
+            if (heard || socket.isOpen()) wiring.recordingAnnounced?.(id, heard);
           });
     }
     if (own && call.greeting && socket.isOpen()) session.speak(call.greeting);
@@ -899,7 +899,7 @@ export function plivoChannel(
       // as the one picked for this caller (PANT-3386).
       contact = await callerOf(desk, from, id, numberCheck);
       greeting = await desk.wiring.openingLine('screen', contact);
-      const announced = await desk.wiring.recordingAnnouncement?.(id, greeting);
+      const announced = await desk.wiring.recordingAnnouncement?.(id, greeting, contact);
       if (announced !== undefined) {
         // Only the real Plivo records; a call that would be announced and could not be is not taken.
         if (dialect || !desk.wiring.recordingAnnounced) return missed(desk);

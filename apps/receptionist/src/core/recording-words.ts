@@ -62,6 +62,7 @@ export async function readRecordingWords(
   const worn =
     paired === undefined || paired.pairing.mix !== undefined ? setup : wearAssistant(setup, paired.assistant);
   const { receptionistName, assistantName } = worn;
+  const names = [receptionistName, assistantName];
   const list = await readGreetingList(home, paired?.assistant.slug ?? slug);
   const own =
     list === undefined
@@ -83,9 +84,9 @@ export async function readRecordingWords(
   const shown = greetings.filter((_, i) => i % step === 0).slice(0, EXAMPLES);
   return {
     wording: wordingKind(wording),
-    first_words: shown.map((greeting) => spokenOpening(announceRecording(wording, greeting))),
+    first_words: shown.map((greeting) => spokenOpening(announceRecording(wording, greeting, names))),
     greetings: greetings.length,
-    later: standaloneAnnouncement(wording),
-    long_added: longIsAdded(wording),
+    later: standaloneAnnouncement(wording, names),
+    long_added: longIsAdded(wording, names),
   };
 }

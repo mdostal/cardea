@@ -163,11 +163,14 @@ export function mediaBridge(
   };
   let closing = false;
   let playback = Promise.resolve();
-  let completed: (() => void) | undefined;
+  /** Ends the wait for the line being played; `played` when the carrier says that it was. */
+  let completed: ((played?: boolean) => void) | undefined;
   let sequence = 0;
   let queued = 0;
   /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
   let held = false;
+  /** The parts of that line, and how many of them the carrier played to their end. */
+  let whole = { parts: 0, played: 0 };
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -187,6 +190,8 @@ export function mediaBridge(
   const play = (part: string) => {
     if (++queued > 32) return fail();
     const turn = generation;
+    const line = held ? whole : undefined;
+    if (line) line.parts++;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
     const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
@@ -229,7 +234,8 @@ export function mediaBridge(
         // Delay the stream close (and subsequent Redirect) until the closing line has played.
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => completed?.(), Math.ceil(sent / 8) + 2000);
-          completed = () => {
+          completed = (played) => {
+            if (played && line) line.played++;
             clearTimeout(timer);
             completed = undefined;
             resolve();
@@ -367,13 +373,18 @@ export function mediaBridge(
       socket.close(1000);
     },
     roomSound: startBed,
-    /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
+    /**
+     * Runs `say` and waits until what it said has been heard whole. False when the call ended first, when a part made
+     * no sound, or when the carrier did not say that it was played.
+     */
     async sayWhole(say: () => void): Promise<boolean> {
       held = true;
+      whole = { parts: 0, played: 0 };
+      const line = whole;
       try {
         say();
         await playback;
-        return !closing && socket.isOpen();
+        return line.parts > 0 && line.played === line.parts && !closing && socket.isOpen();
       } finally {
         held = false;
       }
@@ -382,7 +393,7 @@ export function mediaBridge(
       try {
         const frame = JSON.parse(text);
         if (frame.streamId !== streamId) return socket.close(1008);
-        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.();
+        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.(true);
         if (closing) return;
         if (frame.event === 'stop') return socket.close(1000);
         if (frame.event === 'dtmf') deliver(JSON.stringify({ type: 'dtmf', digit: frame.dtmf.digit }));

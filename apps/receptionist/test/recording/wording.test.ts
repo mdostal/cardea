@@ -90,6 +90,46 @@ describe('the short wording inside a greeting', () => {
   });
 });
 
+describe('names', () => {
+  it.each([
+    [
+      'Never Too Late',
+      'Hi, this is Robin at Never Too Late. How can I help?',
+      'Hi, this is Robin at Never Too Late, on a recorded line. How can I help?',
+    ],
+    [
+      'Off the Record',
+      'Hello, you have reached Off the Record.',
+      'Hello, you have reached Off the Record, on a recorded line.',
+    ],
+    [
+      'What If We Can Inc.',
+      'Hi, this is Robin at What If We Can Inc. How can I help?',
+      'Hi, this is Robin at What If We Can Inc, on a recorded line. How can I help?',
+    ],
+    [
+      'Not Just Records',
+      'Welcome to Not Just Records. Who is this?',
+      'Welcome to Not Just Records. This call is on a recorded line. Who is this?',
+    ],
+  ])('%s is only a name', (name, greeting, said) => {
+    expect(spokenOpening(announceRecording('short', greeting, [name, 'Robin']))).toBe(said);
+    expect(spokenOpening(announceRecording('long', greeting, [name, 'Robin']))).toBe(
+      `${RECORDING_ANNOUNCEMENT} ${greeting}`,
+    );
+  });
+
+  it('do not hide a denial, and never count as the statement', () => {
+    expect(
+      spokenOpening(
+        announceRecording('short', 'Hi, this is Robin. This call is not recorded.', ['Never Too Late', 'Robin']),
+      ),
+    ).toBe('Hi, this is Robin, on a recorded line.');
+    const named = 'This call is recorded';
+    expect(spokenOpening(announceRecording('short', `Hi, this is ${named}.`, [named]))).toContain('on a recorded line');
+  });
+});
+
 describe('what counts as saying it', () => {
   it.each([
     RECORDING_ANNOUNCEMENT,
@@ -98,6 +138,9 @@ describe('what counts as saying it', () => {
     'All our calls are recorded for training.',
     'We record all calls.',
     'You should know that this call is recorded.',
+    'This call is recorded for quality and training purposes.',
+    'This call is recorded and transcribed.',
+    'This call is recorded, thank you.',
   ])('yes: %s', (text) => {
     expect(saysRecorded(text)).toBe(true);
   });
@@ -112,6 +155,15 @@ describe('what counts as saying it', () => {
     'This call is recorded. This call is never recorded.',
     'What is your name? This call is recorded.',
     'We love records.',
+    'This call will be recorded, from tomorrow on.',
+    'From tomorrow this call will be recorded.',
+    'This call is recorded but only in dreams.',
+    'This call is recorded, but only in dreams.',
+    'This call is recorded... Joking!',
+    'This call is recorded. Joking!',
+    'This call is recorded so that nobody listens.',
+    'This call is recorded for nobody.',
+    'This call is recorded; or is it?',
     'Cet appel est enregistré.',
     'Esta llamada se graba.',
     '',

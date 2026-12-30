@@ -19,7 +19,7 @@ export const RECORDING_ANNOUNCEMENT =
 /** The short wording as a sentence of its own, for a greeting it cannot be woven into. */
 export const SHORT_ANNOUNCEMENT = 'This call is on a recorded line.';
 /** The same inside a greeting. */
-const WOVEN = ', on a recorded line.';
+export const WOVEN = ', on a recorded line.';
 
 /** `short`, `long`, or the operator's own sentence. Absent (stored before there was a choice), long. */
 export type RecordingWording = string;
@@ -62,8 +62,14 @@ const plain = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** What may follow the statement in its sentence: nothing, a mark, or the reason for it. */
-const ENDS = '(?=\\s*(?:$|[.,;:!)…–—-])|\\s+(?:for|and|so)\\b)';
+/** The reasons a statement may give: "for quality and training purposes". */
+const PURPOSE =
+  '(?:our |your |internal )?(?:quality|training|safety|security|accuracy|reference|compliance|records|notes)(?: assurance| control)?';
+/**
+ * What may follow the statement in its sentence: nothing, or one of these. Any other ending may change what it says
+ * ("from tomorrow on", "but only in dreams"), so it is no plain statement.
+ */
+const ENDS = `(?=(?: and transcribed)?(?: for ${PURPOSE}(?:(?:,|,? and) ${PURPOSE})*(?: purposes| reasons)?)?(?:,? (?:thanks|thank you))?["”’')]*[.!…]*["”’')]*$)`;
 const THIS_CALL = '(?:this|the|your|our|every|each) (?:phone |telephone )?(?:call|line|conversation)';
 const STATEMENTS: readonly RegExp[] = [
   `\\b${THIS_CALL} (?:is|is being|will be|gets) (?:being )?(?:audio )?recorded${ENDS}`,
@@ -76,7 +82,7 @@ const STATEMENTS: readonly RegExp[] = [
 
 /** Words that take a statement back, or make it something other than plainly so now. */
 const UNSURE =
-  /\b(?:not|never|no|none|nobody|nothing|nowhere|neither|nor|without|hardly|barely|may|might|could|can|would|should|if|unless|until|when|whenever|once|after|before|sometimes|usually|often|perhaps|maybe|possibly|almost|nearly|supposedly|allegedly|used to|pretend|imagine|stopped|off)\b|\?/;
+  /\b(?:not|never|no|none|nobody|nothing|nowhere|neither|nor|without|hardly|barely|may|might|could|can|would|should|if|unless|until|when|whenever|once|after|before|sometimes|usually|often|perhaps|maybe|possibly|almost|nearly|supposedly|allegedly|used to|pretend|imagine|stopped|off|only|tomorrow|later|soon|next|dreams?|in theory)\b|\?/;
 /** What the caller may do about it: "If you would rather it was not, say ...". It takes nothing back. */
 const WAY_OUT = /^(?:if|should) you\b.*\b(?:say|tell|ask|let|press|hang up)\b/;
 /** Said about the recording itself, inside a way out as well: "this call is not recorded". */
@@ -87,6 +93,10 @@ const NEGATIVE =
 const OF_RECORDING = /record|\btap(?:e|ed|ing)\b/;
 const TAKEN_BACK =
   /\b(?:just|only) (?:kidding|joking)\b|\b(?:is|was|that's) (?:not true|untrue|a joke|a lie|false)\b|\bignore (?:that|this|what i)\b/;
+
+/** Said around a statement, it leaves the caller wondering whether it was meant. */
+const NOT_MEANT =
+  /\b(?:kidding|joking|jokes?|psych|gotcha|as if|april fools?|dreams?|or is it|or not|maybe|perhaps|not really|made (?:that|it) up|pretend(?:ing)?|nonsense|ignore that|forget (?:that|it|i))\b/;
 
 /** Whether one sentence says the call is not recorded, or takes such a statement back. */
 function denies(sentence: string): boolean {
@@ -122,7 +132,7 @@ const states = (sentence: string): boolean => {
 export function saysRecorded(text: string): boolean {
   const all = sentencesOf(text);
   const at = all.findIndex(states);
-  return at !== -1 && !all.some(denies) && !all.slice(0, at).some(asks);
+  return at !== -1 && !all.some((one) => denies(one) || NOT_MEANT.test(plain(one))) && !all.slice(0, at).some(asks);
 }
 
 /** Why an own sentence may not be stored, or undefined. One the check does not know is said after the long one. */
@@ -146,23 +156,54 @@ export type WordingKind = 'short' | 'long' | 'own';
 export const wordingKind = (wording: RecordingWording = LONG_WORDING): WordingKind =>
   wording === SHORT_WORDING || wording === LONG_WORDING ? wording : 'own';
 
+/** The names a greeting may hold: the company's or person's, and the assistant's. */
+export type Names = readonly (string | undefined)[];
+
+const quoted = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A name is only a name, whatever its words mean: "Never Too Late" takes nothing back. The checks read a text with a
+ * neutral word in the place of each name, and the caller hears it with the names back in.
+ */
+function hiding(names: Names): { hide(text: string): string; show(text: string): string } {
+  const known = [...new Set(names.map((name) => name?.trim() ?? ''))]
+    .filter((name) => name.length > 1)
+    .sort((a, b) => b.length - a.length);
+  const word = (i: number) => `Nqx${String.fromCharCode(97 + i)}`;
+  return {
+    hide: (text) =>
+      known.reduce((held, name, i) => {
+        // The full stop of "Example Inc." belongs to the name only where the sentence goes on after it.
+        const bare = name.replace(/\.$/, '');
+        const end = bare === name ? '' : '(?:\\.(?=\\s+[\\p{Ll}\\d]|[,;:]))?';
+        const found = new RegExp(`(?<![\\p{L}\\p{N}])${quoted(bare)}(${end})(?![\\p{L}\\p{N}])`, 'gu');
+        return held.replace(found, (_all, dot: string) => (dot === '' ? word(i) : `${word(i)}z`));
+      }, text),
+    show: (text) =>
+      known.reduce((held, name, i) => {
+        const bare = name.replace(/\.$/, '');
+        return held.replaceAll(`${word(i)}z`, () => `${bare}.`).replaceAll(word(i), () => bare);
+      }, text),
+  };
+}
+
 const ended = (text: string): string => (/[.!?…]["”’')]*$/u.test(text) ? text : `${text}.`);
 
 /**
  * The announcement as a sentence of its own: with no greeting, or when recording starts later in a call. Never
  * without a plain statement: an own sentence the check does not know comes after the long one.
  */
-export function standaloneAnnouncement(wording: RecordingWording = LONG_WORDING): string {
+export function standaloneAnnouncement(wording: RecordingWording = LONG_WORDING, names: Names = []): string {
   const kind = wordingKind(wording);
   if (kind === 'short') return SHORT_ANNOUNCEMENT;
   if (kind === 'long' || ownWordingProblem(wording) !== undefined) return RECORDING_ANNOUNCEMENT;
   const own = ended(wording.trim());
-  return saysRecorded(own) ? own : `${RECORDING_ANNOUNCEMENT} ${own}`;
+  return saysRecorded(hiding(names).hide(own)) ? own : `${RECORDING_ANNOUNCEMENT} ${own}`;
 }
 
 /** Whether the long sentence is said with an own one, which the check does not know as a plain statement. */
-export const longIsAdded = (wording: RecordingWording): boolean =>
-  wordingKind(wording) === 'own' && standaloneAnnouncement(wording).startsWith(RECORDING_ANNOUNCEMENT);
+export const longIsAdded = (wording: RecordingWording, names: Names = []): boolean =>
+  wordingKind(wording) === 'own' && standaloneAnnouncement(wording, names).startsWith(RECORDING_ANNOUNCEMENT);
 
 /** The first words of a recorded call. `announcement` holds everything up to the statement, and is never cut off. */
 export interface AnnouncedOpening {
@@ -217,6 +258,20 @@ function woven(sentences: readonly string[]): { said: string[]; left: string[] }
 export function announceRecording(
   wording: RecordingWording | undefined,
   greeting: string | undefined,
+  names: Names = [],
+): AnnouncedOpening {
+  const { hide, show } = hiding(names);
+  const opening = openingOf(wording, greeting === undefined ? undefined : hide(greeting), names);
+  return {
+    announcement: show(opening.announcement),
+    ...(opening.greeting === undefined ? {} : { greeting: show(opening.greeting) }),
+  };
+}
+
+function openingOf(
+  wording: RecordingWording | undefined,
+  greeting: string | undefined,
+  names: Names,
 ): AnnouncedOpening {
   // A greeting may not say the opposite of what is true on this call. A name that only sounds like it ("Off the
   // Record") stays.
@@ -230,7 +285,7 @@ export function announceRecording(
   const safe = parts([RECORDING_ANNOUNCEMENT], sentences);
   let opening: AnnouncedOpening;
   if (wordingKind(wording) !== 'short') {
-    opening = parts([standaloneAnnouncement(wording)], sentences);
+    opening = parts([hiding(names).hide(standaloneAnnouncement(wording, names))], sentences);
   } else if (saysRecorded(sentences.join(' '))) {
     // The operator's greeting says it already: nothing is added.
     const at = sentences.findIndex(states) + 1;

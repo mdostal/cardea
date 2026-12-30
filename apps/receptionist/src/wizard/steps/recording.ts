@@ -10,6 +10,7 @@ import { RECORDING_PATHS_TEXT } from '../../recording/paths.js';
 import {
   announceRecording,
   LONG_WORDING,
+  type Names,
   OWN_WORDING_MAX,
   ownWordingProblem,
   SHORT_WORDING,
@@ -85,6 +86,7 @@ const ANNOUNCE_RULE = `${RECORDING_ANNOUNCE_KEY} cannot be false while audio rec
 /** What a caller of the receptionist in these answers hears first, in one wording. */
 function firstWords(answers: Answers, wording: string): string {
   let greeting: string | undefined;
+  let names: Names = [];
   try {
     const brand = answers[BRAND_KEY];
     const roles = normalizeRoleAnswers(answers);
@@ -98,11 +100,12 @@ function firstWords(answers: Answers, wording: string): string {
     const setup = parseScreeningConfig(block);
     const assistant = assistantsOf(all).find((one) => one.slug === role.assistant);
     const worn = assistant === undefined ? setup : wearAssistant(setup, assistant);
+    names = [worn.receptionistName, worn.assistantName];
     greeting = renderGreeting(worn.greeting, worn.receptionistName, worn.assistantName);
   } catch {
     // Answers the plan refuses anyway: the words are shown without a greeting.
   }
-  return spokenOpening(announceRecording(wording, greeting));
+  return spokenOpening(announceRecording(wording, greeting, names));
 }
 
 const given = (answers: Answers, key: string): string => {

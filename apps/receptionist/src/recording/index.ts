@@ -21,6 +21,7 @@ export {
   decideRecording,
   type HostRecording,
   type HostRecordingDeps,
+  RECORDING_NOW,
   type RecordingAudio,
   RecordingNotChosenError,
   type SessionRecording,
