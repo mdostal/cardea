@@ -105,8 +105,6 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.stance', 'host', { stance: 'host' }],
   ['meetings.stance', 'meeting', { stance: 'meeting' }],
   ['meetings.stance', 'auto', { stance: 'auto' }],
-  ['meetings.answer_to_name', 'false', { answer_to_name: false }],
-  ['meetings.answer_to_name', 'true', { answer_to_name: true }],
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat.
   [
     'meetings.networking.intro_text',

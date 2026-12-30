@@ -34,9 +34,12 @@ function choice(of: StanceOf, start: StanceView = USUAL) {
       if (input.answer_to_name !== undefined) now = { ...now, answer_to_name: input.answer_to_name === 'on' };
       return done({ meeting: now, changed: true });
     },
-    'settings.set': (input: unknown) => {
+    'settings.set': (input: { key: string; value: string }) => {
       asked.push(['settings.set', input]);
-      return PENDING;
+      if (input.value === 'notes') now = { ...now, stance: 'notes' };
+      else if (input.value === 'false') now = { ...now, answer_to_name: false };
+      else return PENDING;
+      return done({ receptionist: 'studio', setting: input.key, changed: true, revision: 2, next: '' });
     },
   } as unknown as Handlers);
   renderScreen(<MeetingStance slug="studio" of={of} label="In this meeting" />, {
@@ -75,7 +78,9 @@ describe('how it is in a meeting', () => {
     choice({ calendar: 'work@example.com' });
     const pick = (await screen.findByRole('combobox', { name: 'In this meeting' })) as HTMLSelectElement;
     await userEvent.setup().selectOptions(pick, 'Run the meeting');
-    expect(await screen.findByText(/waits for your yes/)).toBeTruthy();
+    expect(
+      await screen.findByText('“Run the meeting” starts after your yes. Until then nothing changes.'),
+    ).toBeTruthy();
     await waitFor(() => expect(pick.value).toBe('unset'));
   });
 
@@ -87,5 +92,19 @@ describe('how it is in a meeting', () => {
     await waitFor(() =>
       expect(asked).toEqual([['settings.set', { slug: 'studio', key: 'meetings.stance', value: 'meeting' }]]),
     );
+    expect(await screen.findByText(/“Take part” starts after your yes\./)).toBeTruthy();
+  });
+
+  it('for all its meetings, only quieter goes through at once and asks nothing', async () => {
+    choice(null);
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'In this meeting' }), 'Listen only');
+    const byName = await screen.findByRole('checkbox', { name: 'Answers when spoken to by name' });
+    await user.click(byName);
+    expect(await screen.findByText(/After its first line it says nothing at all\./)).toBeTruthy();
+    expect(screen.queryByText(/after your yes/)).toBeNull();
+    // Back to answering its name is asked for in those words.
+    await user.click(byName);
+    expect(await screen.findByText(/It answers to its name again after your yes\./)).toBeTruthy();
   });
 });

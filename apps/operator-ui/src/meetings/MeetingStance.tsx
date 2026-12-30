@@ -25,6 +25,12 @@ const NAMES: Record<Stance, string> = {
 };
 const CHOICES: readonly Stance[] = ['notes', 'meeting', 'host', 'auto'];
 
+/** What waits for a yes, in the words of what was asked. */
+const waits = (next: { stance: Stance | 'unset' } | { answer: boolean }): string => {
+  if ('answer' in next) return next.answer ? 'It answers to its name again' : 'It stops answering to its name';
+  return next.stance === 'unset' ? 'It goes back to the usual way' : `“${NAMES[next.stance]}” starts`;
+};
+
 const DOES: Record<Stance, string> = {
   notes: 'It takes notes in the background.',
   meeting: 'It answers and talks along, like a guest.',
@@ -57,7 +63,7 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
   const { ask, sheet } = useAsk();
   const [view, setView] = useState<StanceView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [approval, setApproval] = useState<PendingApproval | null>(null);
+  const [approval, setApproval] = useState<{ asked: PendingApproval; waits: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useId();
   const id = of !== null && 'id' in of ? of.id : undefined;
@@ -83,7 +89,12 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
     setBusy(true);
     setProblem(null);
     const confirm = ask({
-      title: 'answer' in next ? 'Let it answer to its name?' : 'Change how it is in meetings?',
+      title:
+        'answer' in next
+          ? next.answer
+            ? 'Let it answer to its name?'
+            : 'Stop it answering to its name?'
+          : 'Change how it is in meetings?',
       detail: 'Everyone there is still told that it takes notes and records.',
       action: 'Change it',
     });
@@ -106,8 +117,11 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
               },
               { confirm },
             );
-      if (result.kind === 'pending_approval') setApproval(result.approval);
-      else await load();
+      if (result.kind === 'pending_approval') setApproval({ asked: result.approval, waits: waits(next) });
+      else {
+        setApproval(null);
+        await load();
+      }
     } catch (error) {
       if (!declined(error)) setProblem(refusal(error));
     } finally {
@@ -155,10 +169,10 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
         </label>
       ) : null}
       {approval ? (
-        <div className="pending-approval" data-approval={approval.id}>
-          <StatusLine tone="warn">It may speak more than before, so this waits for your yes.</StatusLine>
+        <div className="pending-approval" data-approval={approval.asked.id}>
+          <StatusLine tone="warn">{approval.waits} after your yes. Until then nothing changes.</StatusLine>
           <ApproveHere
-            id={approval.id}
+            id={approval.asked.id}
             onApproved={() => {
               setApproval(null);
               void load();

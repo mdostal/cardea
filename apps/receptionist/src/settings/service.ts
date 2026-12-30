@@ -167,6 +167,7 @@ import {
   isCoverOn,
   isHumanReviewOff,
   isKeepPeriod,
+  isQuieter,
   isRepliesHoldKey,
   isRepliesHoldOff,
   protectedBlockOf,
@@ -2714,7 +2715,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
         const isProtected =
-          protectedBlockOf(key) !== undefined ||
+          (protectedBlockOf(key) !== undefined && !isQuieter(key, value)) ||
           isRepliesHoldOff(key, value) ||
           isHumanReviewOff(key, value) ||
           isCoverOn(key, value);
