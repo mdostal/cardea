@@ -38,16 +38,24 @@ export async function closeGaps(tx: Store, callId: string, toMs: number): Promis
 
 const minute = (ms: number): number => Math.floor(ms / 60_000) + 1;
 
-/** What the notes say of the gaps, in Cardea's own fixed words; empty when there are none. */
-export function gapsText(gaps: readonly CallGap[]): string {
-  return gaps
-    .map(({ fromMs, toMs }) => {
-      const from = minute(fromMs);
-      if (toMs === null)
-        return `Cardea dropped out in minute ${from} and did not get back in. Anything said later is missing.`;
-      const to = minute(toMs);
-      const when = from === to ? `in minute ${from}` : `from minute ${from} to minute ${to}`;
-      return `Cardea was out of the meeting ${when}. What was said then is missing.`;
-    })
-    .join(' ');
+/** The meeting service whose own transcript lines of this call are from; `whole`: every one of them. */
+export interface LinesFrom {
+  service: string;
+  whole: boolean;
+}
+
+/** What the notes say of the gaps and of what fills them, in Cardea's own fixed words; empty when there are none. */
+export function gapsText(gaps: readonly CallGap[], from?: LinesFrom): string {
+  if (from?.whole === true)
+    return `These notes are made from ${from.service}'s own transcript, not from what Cardea heard.`;
+  const texts = gaps.map(({ fromMs, toMs }) => {
+    const start = minute(fromMs);
+    if (toMs === null)
+      return `Cardea dropped out in minute ${start} and did not get back in.${from ? '' : ' Anything said later is missing.'}`;
+    const to = minute(toMs);
+    const when = start === to ? `in minute ${start}` : `from minute ${start} to minute ${to}`;
+    return `Cardea was out of the meeting ${when}.${from ? '' : ' What was said then is missing.'}`;
+  });
+  if (from !== undefined) texts.push(`What was said then is from ${from.service}'s own transcript.`);
+  return texts.join(' ');
 }

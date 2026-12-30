@@ -185,6 +185,8 @@ export const MEETING_ACTIONS = [
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
+  /** The meeting service's own transcript was asked for by hand (PANT-4312). */
+  'transcript_fetch',
   // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
   'cover_notes',
   'cover_cover',

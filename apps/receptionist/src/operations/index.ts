@@ -113,6 +113,7 @@ import { MEETING_NOTES_TO_OPERATIONS } from './ops/meetings-notes-to.js';
 import { meetingsResearchOperation } from './ops/meetings-research.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
+import { MEETINGS_TRANSCRIPT_OPERATIONS } from './ops/meetings-transcript.js';
 import { MEETINGS_YOURS_OPERATIONS } from './ops/meetings-yours.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
@@ -315,6 +316,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_COMPANION_REPLY_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETINGS_FALLBACK_OPERATIONS,
+  ...MEETINGS_TRANSCRIPT_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...BRIEF_OPERATIONS,

@@ -62,12 +62,15 @@ export function recordingWords(state: CallSummary['recording_state']): string {
 
 const minuteOf = (ms: number): number => Math.floor(ms / 60_000) + 1;
 
+/** Lines of the meeting service's own transcript stand in the gap (PANT-4312); each of them says so. */
+const FILLED = "What was said then is from the meeting service's own transcript.";
+
 /** What is missing from a meeting's transcript because Cardea was out of it (PANT-4247), one line for each time. */
-export function gapWords({ from_ms, to_ms }: CallRecord['gaps'][number]): string {
+export function gapWords({ from_ms, to_ms }: CallRecord['gaps'][number], filled = false): string {
   const from = minuteOf(from_ms);
   if (to_ms === null)
-    return `Cardea dropped out in minute ${from} and did not get back in. Anything said later is missing.`;
+    return `Cardea dropped out in minute ${from} and did not get back in. ${filled ? FILLED : 'Anything said later is missing.'}`;
   const to = minuteOf(to_ms);
   const when = from === to ? `in minute ${from}` : `from minute ${from} to minute ${to}`;
-  return `Cardea was out of the meeting ${when}. What was said then is missing.`;
+  return `Cardea was out of the meeting ${when}. ${filled ? FILLED : 'What was said then is missing.'}`;
 }

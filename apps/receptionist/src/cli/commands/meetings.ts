@@ -29,6 +29,7 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
   meetingsToolOperation,
+  meetingsWaysOperation,
 } from '../../operations/ops/meetings.js';
 import {
   meetingsCaptureStartOperation,
@@ -83,6 +84,10 @@ import {
   meetingsTestCallResultOperation,
   meetingsTestCallsOperation,
 } from '../../operations/ops/meetings-test-call.js';
+import {
+  meetingsTranscriptFetchOperation,
+  meetingsTranscriptStatusOperation,
+} from '../../operations/ops/meetings-transcript.js';
 import {
   meetingsYoursCalendarsOperation,
   meetingsYoursChooseOperation,
@@ -143,6 +148,7 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
+  registerOperationCommand(meetings, meetingsWaysOperation, { name: 'ways', arguments: [slug] });
   registerOperationCommand(meetings, meetingsApproveOperation, {
     name: 'approve',
     arguments: [slug, id],
@@ -480,6 +486,11 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(fallback, meetingsFallbackDismissOperation, { name: 'dismiss', arguments: [slug, id] });
   registerOperationCommand(fallback, meetingsFallbackStatusOperation, { name: 'status', arguments: [slug, id] });
+  const transcript = meetings
+    .command('transcript')
+    .description('The transcript a meeting service made itself, for what a receptionist did not hear.');
+  registerOperationCommand(transcript, meetingsTranscriptStatusOperation, { name: 'status', arguments: [slug, id] });
+  registerOperationCommand(transcript, meetingsTranscriptFetchOperation, { name: 'fetch', arguments: [slug, id] });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
   const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
   registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });

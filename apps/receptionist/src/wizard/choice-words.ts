@@ -31,6 +31,10 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     name: 'Meeting notes service',
     purpose: 'Compares recordings with the notes of a service you already use.',
   },
+  meeting_transcript: {
+    name: 'Transcripts of meeting services',
+    purpose: 'Fetches what a meeting service wrote down itself, for a meeting your receptionist could not hear.',
+  },
   character: {
     name: 'Face',
     purpose: 'A picture and a voice, made in another tool and brought in here.',

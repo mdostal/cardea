@@ -4,9 +4,8 @@
 // masked; a typed one goes out once and is shown whole only in the approval.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
-import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
+import type { CallResult, Confirm } from '../api/client';
 import type { ForwardPhone, SettingsView } from '../api/operations';
-import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -14,7 +13,7 @@ import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { YourOwnPhone } from '../screens/YourOwnPhone';
 import { RULES_PATH } from '../screens/YourRules';
-import { WAITING } from '../wizard/Review';
+import { Result, useSaved } from './saved';
 
 const MOST = 3;
 const RINGS = ['10', '15', '20', '25', '30', '45', '60'];
@@ -29,42 +28,6 @@ const UNANSWERED = [
   ['message', 'Go back to the caller', 'It says you could not take the call, then offers a time or takes a message.'],
   ['next', 'Try the next phone first', 'Then it goes back to the caller. Not every phone company can do this.'],
 ] as const;
-
-type Saved =
-  | { kind: 'idle' }
-  | { kind: 'saved' }
-  | { kind: 'pending'; approval: PendingApproval }
-  | { kind: 'failed'; message: string };
-
-const words = (error: unknown) => (error instanceof OperationError ? error.message : 'Not saved; try again.');
-
-/** What came of a change: it waits for a yes here, it was refused, or it is saved. */
-function Result({ saved, changed }: { saved: Saved; changed(): void }) {
-  if (saved.kind === 'failed') return <StatusLine tone="bad">{saved.message}</StatusLine>;
-  if (saved.kind === 'saved') return <StatusLine tone="ok">Saved</StatusLine>;
-  if (saved.kind === 'idle') return null;
-  return (
-    <div className="pending-approval" data-approval={saved.approval.id}>
-      <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
-      <ApproveHere id={saved.approval.id} onApproved={changed} />
-    </div>
-  );
-}
-
-function useSaved() {
-  const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
-  const run = async (send: () => Promise<CallResult<unknown>>): Promise<boolean> => {
-    try {
-      const result = await send();
-      setSaved(result.kind === 'pending_approval' ? { kind: 'pending', approval: result.approval } : { kind: 'saved' });
-      return true;
-    } catch (error) {
-      setSaved({ kind: 'failed', message: words(error) });
-      return false;
-    }
-  };
-  return { saved, run, clear: () => setSaved({ kind: 'idle' }) };
-}
 
 type Set = (key: string, value: string, confirm: Confirm) => Promise<CallResult<unknown>>;
 

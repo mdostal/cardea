@@ -59,7 +59,7 @@ type Outcome = 'done' | 'failed' | 'gone';
 
 /** SQL conditions on a call `c`: its caller was vouched for, and something the caller said is kept. */
 export const VOUCHED = `c.caller_assurance in ('carrier_attested', 'verified')`;
-export const HAS_TURNS = `exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party')`;
+export const HAS_TURNS = `exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party' and t.source is null)`;
 const PRIVATE = { visibility: 'private', provenance: 'summary' } as const;
 
 export function createCardQueue(deps: CardQueueDeps): CardQueue {
@@ -124,7 +124,7 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
     await store.run('update card_updates set attempts = attempts + 1 where call_id = ?', [callId]);
     try {
       const turns = await store.all<StoredTurn>(
-        'select idx, role, text from call_turns where call_id = ? order by idx',
+        'select idx, role, text from call_turns where call_id = ? and source is null order by idx',
         [callId],
       );
       if (!turns.some((turn) => turn.role === 'party')) {

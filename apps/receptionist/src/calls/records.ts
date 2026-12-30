@@ -1,9 +1,10 @@
 // The stored calls and messages of one receptionist as its readers see them (s1-call-records-ops).
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
+
 import type { ContactRef } from '@cardea/conversation';
 import type { NumberCheck } from '../contracts/channel.js';
-import type { LeaveReason } from '../contracts/meeting.js';
+import type { LeaveReason, MeetingPlatform } from '../contracts/meeting.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
@@ -130,6 +131,8 @@ export interface StoredTurn {
   speaker?: string;
   /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
   atMs?: number;
+  /** The adapter whose transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+  source?: string;
 }
 
 /** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */
@@ -173,6 +176,8 @@ export interface StoredCallScore {
 export interface CallRecordsAccess {
   /** The stretches Cardea was out of a meeting's call (PANT-4247); none for a call that ran through. */
   gaps?(id: string): Promise<import('./gaps.js').CallGap[]>;
+  /** The meeting service whose own transcript lines of this call are from (PANT-4312); undefined when none are. */
+  linesFrom?(id: string): Promise<{ platform: MeetingPlatform } | undefined>;
   companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;

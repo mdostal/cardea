@@ -17,6 +17,7 @@ import { MeetingCompanion } from './MeetingCompanion';
 import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { meetingPagePath } from './MeetingPage';
+import { MeetingRecords } from './MeetingRecords';
 import { MeetingText } from './MeetingText';
 import {
   fixCommand,
@@ -117,6 +118,7 @@ function Details({ slug, id }: { slug: string; id: string }) {
             {shown.meeting.last_call ? (
               <p className="small">It may take the last call your phone account holds.</p>
             ) : null}
+            <MeetingRecords slug={slug} meeting={shown.meeting} />
             <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
             <MeetingFollowUp slug={slug} id={id} />

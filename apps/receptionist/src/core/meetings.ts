@@ -31,7 +31,10 @@ import {
 } from '../meetings/store.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
+import { askForTranscript, transcriptStatus } from '../meetings/transcripts/status.js';
+import { objectionTo, triesOf } from '../meetings/way-claims.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { servicesWays } from '../meetings/ways-list.js';
 import {
   CompanionReplyAnswerSchema,
   CompanionRoomLineAnswerSchema,
@@ -171,7 +174,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
-      if (joiners.length > 0) findings.push(pictureFinding(home, slug));
+      if (joiners.some(({ id }) => deps.kinds(id) !== 'afterwards')) findings.push(pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {
@@ -314,13 +317,37 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       reading(home, slug, async (meetings, store) => {
         const meeting = await meetings.get(id);
         if (meeting === undefined) return undefined;
+        const objection = await objectionTo(store, id);
         return {
           meeting,
           history: await meetings.history(id),
           target: await meetings.target(id),
           lastCall: await lastCallAllowed(store, id),
+          tries: await triesOf(store, id),
+          ...(objection === undefined ? {} : { objection }),
         };
       }),
+
+    ways: (home, slug) =>
+      reading(home, slug, async (_meetings, store) =>
+        servicesWays(slug, (await readSettings(store)).document, kinds, deps.registry),
+      ),
+
+    transcript: {
+      status: (home, slug, id) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          return meeting === undefined ? undefined : transcriptStatus(store, meeting, now());
+        }),
+      fetch: (home, slug, id, by) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          if (meeting === undefined) return undefined;
+          const asked = await askForTranscript(store, meeting, now());
+          if (asked.ok) await auditMeeting(store, store.receptionistId, 'transcript_fetch', id, by);
+          return asked.ok ? { ok: true, status: await transcriptStatus(store, meeting, now()) } : asked;
+        }),
+    },
 
     canTakeLastCall: (home, slug, listed) =>
       reading(home, slug, async (_meetings, store) => {

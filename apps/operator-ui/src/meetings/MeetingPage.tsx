@@ -15,6 +15,7 @@ import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
 import { when } from '../records/text';
 import { turnEvents } from '../records/turns';
 import { MeetingCapture } from './MeetingCapture';
+import { MeetingRecords } from './MeetingRecords';
 import { MeetingText } from './MeetingText';
 import { byPhone, NOBODY_NAMED, platformText, refusal } from './text';
 
@@ -136,6 +137,7 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
             <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time>, {placeOf(meeting)}
           </h2>
           <MeetingText untrusted={shown.untrusted} at="meeting" own={meeting.reason === 'started_here'} />
+          <MeetingRecords slug={slug} meeting={meeting} />
           {callId ? (
             <>
               <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} meeting />

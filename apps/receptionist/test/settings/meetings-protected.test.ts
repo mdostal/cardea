@@ -6,7 +6,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
-import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { meetingsOf, RECOMMENDED_ORDERS, type SettingsDocument } from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
 
@@ -21,6 +21,7 @@ const DEFAULTS = {
   your_calendars: [],
   notes_calendars: [],
   order: ['dial_in', 'browser', 'hosted'],
+  orders: RECOMMENDED_ORDERS,
   record_audio: false,
   record_audio_chosen: false,
   say_title: true,
@@ -123,6 +124,19 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
   ['meetings.order', 'dial_in', { order: ['dial_in'] }],
+  // The order for one service, and the services notes are taken in (PANT-4311).
+  [
+    'meetings.orders.zoom',
+    'dial_in,this_computer',
+    { orders: { ...RECOMMENDED_ORDERS, zoom: ['dial_in', 'this_computer'] } },
+  ],
+  [
+    'meetings.orders.zoom',
+    'default',
+    { orders: Object.fromEntries(Object.entries(RECOMMENDED_ORDERS).filter(([service]) => service !== 'zoom')) },
+  ],
+  ['meetings.notes_services', 'google_meet, zoom', { notes_services: ['google_meet', 'zoom'] }],
+  ['meetings.notes_services', 'none', { notes_services: [] }],
   ['meetings.max_minutes', '240', { max_minutes: 240 }],
   ['meetings.max_minutes', '5', { max_minutes: 5 }],
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],

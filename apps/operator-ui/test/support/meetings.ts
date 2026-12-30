@@ -471,6 +471,24 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         if (held !== undefined && held.answer === null) held.answer = 'dismissed';
         return { data: fallbackOf(String(input.id), false), untrusted: {} };
       }
+      case 'meetings.transcript.status':
+      case 'meetings.transcript.fetch':
+        return {
+          data: {
+            receptionist: 'studio',
+            meeting: input.id,
+            state: 'none',
+            says: 'Nothing was set up for it.',
+            stays: null,
+            tries: 0,
+            next_at: null,
+            until: null,
+            lines: null,
+            call_id: null,
+            can_ask: false,
+          },
+          untrusted: {},
+        };
       case 'meetings.fallback.status':
         return { data: fallbackOf(String(input.id), false), untrusted: {} };
       case 'meetings.cover': {
@@ -691,6 +709,7 @@ export const actions = (server: MeetingsServer): Ran[] =>
         'meetings.followup.show',
         'meetings.capture.status',
         'meetings.fallback.status',
+        'meetings.transcript.status',
         'meetings.cover.status',
         'meetings.companion.status',
         'meetings.yours.list',

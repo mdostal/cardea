@@ -12,6 +12,7 @@ import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
+import { MEETING_SERVICES } from '../../settings/schema.js';
 import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { itemFields, itemOf } from './calls-items.js';
@@ -165,6 +166,9 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
 };
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
+/** The services a line of a call may be from. */
+const LINE_SOURCES = [...MEETING_SERVICES, 'unknown'] as const;
+
 const showOutput = z.strictObject({
   call: z.strictObject({
     ...callFields,
@@ -210,6 +214,8 @@ const showOutput = z.strictObject({
           speaker: untrusted(z.string().nullable(), { source: 'party' }).optional(),
           /** Milliseconds from the start of the call to when the line was said; null for a call stored before this was kept. */
           at_ms: z.number().int().nonnegative().nullable(),
+          /** The meeting service whose own transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+          source: z.enum(LINE_SOURCES).optional(),
         }),
       )
       .nullable(),
@@ -266,11 +272,14 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
     // The session of a meeting's later part leads to the one call of that meeting (PANT-4247).
     const { id } = call;
     const gaps = (await records.gaps?.(id)) ?? [];
+    const service = (await records.linesFrom?.(id))?.platform ?? 'unknown';
     const sensitive = maySeeSensitive(ctx);
     const shown = sensitive && call.recordingState !== 'off';
     // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
     const replyAfter = (at: number | undefined): string | null =>
-      !shown || at === undefined ? null : (turns.find((t) => t.idx > at && t.role === 'party')?.text ?? null);
+      !shown || at === undefined
+        ? null
+        : (turns.find((t) => t.idx > at && t.role === 'party' && t.source === undefined)?.text ?? null);
     const research = ((await records.research?.(id)) ?? []).map(({ claim, source, saidAt }) => ({
       claim,
       source,
@@ -294,7 +303,13 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         listed_as: sensitive ? (call.listedName ?? null) : null,
         caller_number: sensitive ? (call.callerNumber ?? null) : null,
         summary: sensitive ? call.summary : null,
-        transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        transcript: shown
+          ? turns.map(({ atMs, source, ...t }) => ({
+              ...t,
+              at_ms: atMs ?? null,
+              ...(source === undefined ? {} : { source: service }),
+            }))
+          : null,
         ...(shown && ctx.receptionists === undefined && call.meetingId
           ? { companion: (await records.companion?.(id)) ?? [] }
           : {}),

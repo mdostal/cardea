@@ -31,7 +31,7 @@ export interface JoinerKinds {
   services?(adapterId: string): readonly MeetingService[] | undefined;
 }
 
-const serves = (kinds: JoinerKinds, id: string, platform: MeetingPlatform | undefined): boolean => {
+export const servesPlatform = (kinds: JoinerKinds, id: string, platform: MeetingPlatform | undefined): boolean => {
   const only = kinds.services === undefined ? JOINER_SERVICES[id] : kinds.services(id);
   return platform === undefined || only === undefined || only.some((service) => service === platform);
 };
@@ -47,7 +47,9 @@ export function orderFor(document: Pick<SettingsDocument, 'meetings'>, platform?
 }
 
 export const buildJoinerKinds: JoinerKinds = (id) =>
-  MEETING_JOINER_IDS.includes(id) && Object.hasOwn(JOINER_KINDS, id) ? JOINER_KINDS[id] : undefined;
+  Object.hasOwn(JOINER_KINDS, id) && (JOINER_KINDS[id] === 'afterwards' || MEETING_JOINER_IDS.includes(id))
+    ? JOINER_KINDS[id]
+    : undefined;
 
 /**
  * Who hears and who speaks for the receptionist in a meeting, for its usage record (PANT-2889). The
@@ -113,7 +115,7 @@ export function wayChoices(document: JoinerDocument, kinds: JoinerKinds, platfor
   const phone = document.adapters.channel;
   return orderFor(document, platform).flatMap((kind) =>
     (kind === 'dial_in' ? (phone && dialInAllowed(document) ? [phone] : []) : joiners)
-      .filter((choice) => kinds(choice.id) === kind && serves(kinds, choice.id, platform))
+      .filter((choice) => kinds(choice.id) === kind && servesPlatform(kinds, choice.id, platform))
       .map((choice) => ({ id: choice.id, kind, settings: choice.settings })),
   );
 }

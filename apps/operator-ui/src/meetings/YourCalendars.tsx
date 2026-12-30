@@ -225,7 +225,7 @@ function notesText(notes: YourMeetingRow['notes'], who: string): { tone: Tone; t
     case 'unknown':
       return { tone: 'info', text: 'No notes: your calendar does not say that you accepted it' };
     case 'no_meet_link':
-      return { tone: 'info', text: 'No notes: it is not on Google Meet' };
+      return { tone: 'info', text: 'No notes: notes are not switched on for the service it is on' };
     default:
       return null;
   }

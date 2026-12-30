@@ -39,6 +39,7 @@ import { BookingSetting } from '../meetings/BookingMode';
 import { NotesDestination } from '../meetings/NotesDestination';
 import { NotesTo } from '../meetings/NotesTo';
 import { hasBrowserJoiner } from '../meetings/text';
+import { MeetingWays } from '../settings/MeetingWays';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { PutThrough } from '../settings/PutThrough';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
@@ -75,6 +76,8 @@ export const BOOKINGS_PATH = `${SETTINGS_PATH}/bookings`;
 export const PUT_THROUGH_PATH = `${SETTINGS_PATH}/put-through`;
 /** Whether calls are recorded, what callers hear and how long the sound is kept (PANT-3736). */
 export const RECORDING_PATH = `${SETTINGS_PATH}/recording`;
+/** For each meeting service, the ways into its meetings in the order they are tried (PANT-4311). */
+export const MEETING_WAYS_PATH = `${SETTINGS_PATH}/meeting-ways`;
 export const THINKING_PATH = `${SETTINGS_PATH}/thinking`;
 /** What it is connected to: the phone, the calendar, the model and the rest. */
 export const CONNECTIONS_PATH = `${SETTINGS_PATH}/connections`;
@@ -214,6 +217,7 @@ const AREAS = {
   bookings: 'Bookings',
   'put-through': 'Put through',
   recording: 'Call recording',
+  'meeting-ways': 'Ways into your meetings',
   thinking: 'How it thinks',
   connections: 'Connections',
   share: 'Improve for others',
@@ -301,6 +305,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
       />
     );
   }
+  if (area === 'meeting-ways') return <MeetingWays key={`ways-${slug}`} slug={slug} set={setOne} />;
   if (area === 'thinking') return <ThinkingPart key={`thinking-${slug}`} slug={slug} />;
   if (area === 'share') return <ImproveForOthers key={`share-${slug}`} slug={slug} />;
   if (area === 'connections') {
@@ -486,6 +491,9 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
             </AreaLink>
             <AreaLink href={RECORDING_PATH} title="Call recording">
               Whether calls are recorded, what callers hear and how long the sound is kept.
+            </AreaLink>
+            <AreaLink href={MEETING_WAYS_PATH} title="Ways into your meetings">
+              For Google Meet, Zoom, Teams and Webex: what is tried first, and what comes next when it fails.
             </AreaLink>
             <AreaLink href={THINKING_PATH} title="How it thinks">
               A quick model, with or without a deeper one behind it.

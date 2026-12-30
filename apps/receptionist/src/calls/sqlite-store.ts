@@ -27,6 +27,7 @@ import type { CompanionEvent } from '../events/types.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import { readCompanion, writeCompanion } from '../meetings/companion/record.js';
 import { findingUses } from '../meetings/findings.js';
+import { sourceOf, TRANSCRIPT_CHANNEL } from '../meetings/transcripts/store.js';
 import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -53,6 +54,7 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
+import { placed } from './sourced.js';
 import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
@@ -627,8 +629,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     async callOfMeeting(meetingId) {
       const row = await store.get<{ id: string }>(
-        'select id from calls where meeting_id = ? order by ended_at desc, rowid desc limit 1',
-        [meetingId],
+        // What Cardea heard itself comes before what a meeting service wrote down (PANT-4312).
+        'select id from calls where meeting_id = ? order by channel_id = ?, ended_at desc, rowid desc limit 1',
+        [meetingId, TRANSCRIPT_CHANNEL],
       );
       return row?.id;
     },
@@ -638,18 +641,24 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;
       const turns = await store.all<
-        Omit<StoredTurn, 'speaker' | 'atMs'> & { speaker: string | null; at_ms: number | null }
-      >('select idx, role, text, speaker, at_ms from call_turns where call_id = ? order by idx', [id]);
+        Omit<StoredTurn, 'speaker' | 'atMs' | 'source'> & {
+          speaker: string | null;
+          at_ms: number | null;
+          source: string | null;
+        }
+      >('select idx, role, text, speaker, at_ms, source from call_turns where call_id = ? order by idx', [id]);
       return {
         call: toStoredCall(row),
-        turns: turns.map(({ speaker, at_ms, ...turn }) => ({
+        turns: placed(turns).map(({ speaker, at_ms, source, ...turn }) => ({
           ...turn,
           ...(speaker === null ? {} : { speaker }),
           ...(at_ms === null ? {} : { atMs: at_ms }),
+          ...(source === null ? {} : { source }),
         })),
       };
     },
     gaps: (id) => listGaps(store, id),
+    linesFrom: (id) => sourceOf(store, id),
     companion: (id) => readCompanion(store, id),
     async research(id) {
       const rows = await store.all<{ claim: string; source: string; said_at: number | null }>(
