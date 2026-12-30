@@ -103,7 +103,9 @@ describe('the message', () => {
   });
 
   it.each<[string, Partial<MeetingNotes>, string]>([
-    ['not let in', { state: 'failed', reason: 'not_admitted', calls: [] }, 'because nobody let it in'],
+    ['not let in', { state: 'failed', reason: 'not_admitted', calls: [] }, 'because somebody did not let it in'],
+    ['the wait ran out', { state: 'failed', reason: 'waited_out', calls: [] }, 'because nobody let it in'],
+    ['its transcript is looked for', { calls: [], transcript: 'Cardea is looking for it.' }, 'Cardea is looking for it.'],
     ['nobody spoke', { calls: [{ recording: 'on', notes: null, failed: false }] }, 'heard nobody speak'],
     ['removed', { reason: 'removed', calls: [{ recording: 'on', notes: null, failed: false }] }, 'somebody removed it'],
     ['recording off', { calls: [{ recording: 'off', notes: null, failed: false }] }, 'recording was off'],
@@ -247,7 +249,7 @@ describe('sending', () => {
     expect(await tick()).toEqual({ sent: 0 });
     clock += 120_000;
     expect(await tick()).toEqual({ sent: 1 });
-    expect(chats[0]).toContain('Cardea was not in the meeting, because nobody let it in.');
+    expect(chats[0]).toContain('Cardea was not in the meeting, because somebody did not let it in.');
   });
 
   it('tries a failed send again, a few times, and never says what the provider said', async () => {

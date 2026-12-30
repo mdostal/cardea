@@ -70,6 +70,7 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_live_lines',
       'meeting_networking',
       'meeting_notes_for',
+      'meeting_objections',
       'meeting_phone',
       'meeting_phone_calls',
       'meeting_research',
@@ -77,6 +78,10 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_sent_for',
       'meeting_states',
       'meeting_targets',
+      'meeting_transcript_found',
+      'meeting_transcripts',
+      'meeting_way_live',
+      'meeting_way_tries',
       'meetings',
     ]);
     expect(await store.all('select * from calls')).toEqual(

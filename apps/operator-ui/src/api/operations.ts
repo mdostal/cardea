@@ -924,7 +924,7 @@ export interface ServiceWaysRow {
     adapter: string | null;
     set_up: boolean;
     needs: string | null;
-    passed_over: string | null;
+    skipped_because: string | null;
   }[];
   recommended: MeetingWay[];
   offered: boolean;

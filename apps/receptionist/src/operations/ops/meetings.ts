@@ -614,7 +614,7 @@ const waysOutput = z.strictObject({
           adapter: z.string().nullable(),
           set_up: z.boolean(),
           needs: z.string().nullable(),
-          passed_over: z.string().nullable(),
+          skipped_because: z.string().nullable(),
         }),
       ),
       recommended: z.array(z.enum(WAY_KINDS)),
@@ -650,7 +650,7 @@ export const meetingsWaysOperation: Operation<typeof waysInput, typeof waysOutpu
           adapter,
           set_up: setUp,
           needs,
-          passed_over: passedOver,
+          skipped_because: passedOver,
         })),
       })),
     };

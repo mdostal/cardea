@@ -22,7 +22,7 @@ const way = (
   adapter: needs === null ? 'channel.example' : null,
   set_up: needs === null,
   needs,
-  passed_over: passed,
+  skipped_because: passed,
 });
 const SERVICES: ServiceWaysRow[] = [
   {

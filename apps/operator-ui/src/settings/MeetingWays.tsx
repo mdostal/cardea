@@ -64,7 +64,7 @@ function Service({
                 {fact === undefined ? 'New in this order' : fact.set_up ? 'Set up' : 'Not set up, so it is skipped'}
               </span>
               {fact?.needs ? <p className="small muted">It needs: {fact.needs}</p> : null}
-              {fact?.passed_over ? <p className="small muted">{fact.passed_over}</p> : null}
+              {fact?.skipped_because ? <p className="small muted">{fact.skipped_because}</p> : null}
               {way === 'this_computer' ? (
                 <p className="small muted">It never starts by itself: you are asked, and you start it.</p>
               ) : null}
