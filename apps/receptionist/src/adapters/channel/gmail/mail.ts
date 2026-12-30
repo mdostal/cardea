@@ -10,6 +10,20 @@ import { mailAddress, mailboxOf, readAddresses, writableAddress } from '../../..
 import type { FoundMail } from '../../../outgoing/found-mail.js';
 import type { MailSettings } from './settings.js';
 
+/**
+ * A request to the mail server that brought nothing usable. `reason` is a closed code or a status number, never the
+ * address asked or anything the server wrote. `passing`: the same request may well work later.
+ */
+export class MailRequestError extends Error {
+  constructor(
+    readonly reason: string,
+    readonly passing: boolean,
+  ) {
+    super(`Gmail request failed (${reason})`);
+    this.name = 'MailRequestError';
+  }
+}
+
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
 export interface Part {
   mimeType: string;
@@ -40,6 +54,8 @@ export const message = z.object({
   payload: part,
 });
 export type Message = z.infer<typeof message>;
+/** A message asked for without its text: the headers and labels, which say whose thread it is. */
+export const outline = message.extend({ payload: z.object({ mimeType: z.string().default(''), headers }) });
 
 /**
  * The first message id (`<something@somewhere>`) in a header. Whoever writes a mail writes this too, so it is read in one

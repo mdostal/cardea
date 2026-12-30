@@ -31,7 +31,7 @@ it('retries a failed write without repeating the model turn or logging provider 
     f.failWrite = true;
   });
   onTestFinished(() => r.close());
-  expect(r.errors.map(String)).toEqual(['Error: Gmail synchronization failed']);
+  expect(r.errors.map(String)).toEqual(['Error: Gmail synchronization failed (status 503)']);
   r.fake.failWrite = false;
   await r.advance();
   expect(r.model.requests).toHaveLength(1);

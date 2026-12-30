@@ -612,3 +612,9 @@ tickets:
   PANT-4582:
     kind: epic
     why: "Ticket for a background per assistant; so far a plan only, its work is in the s49-bg stories of cardea-s49-cast."
+  PANT-4633:
+    kind: fix
+    why: "One mail that cannot be read is left out and noted, and the rest of the mailbox is read; test/adapters/channel/gmail/unreadable-thread.test.ts."
+  PANT-4634:
+    kind: fix
+    why: "A mail that is only read is no live call; test/events/live-observed.test.ts and the operator UI's test/live/panel-observed.test.tsx."

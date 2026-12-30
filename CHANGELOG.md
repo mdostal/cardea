@@ -4,6 +4,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- One mail that cannot be read no longer stops the whole mailbox. It is left out, you are told, and the rest is read; the log says why, without a word of the mail. A thread too long for one answer is read from its newest mail. Before, the first read of a full mailbox could start over for ever and miss everything behind that one mail (**not proven live**).
+- Mails your receptionist only reads no longer count as live calls. They kept updates and restarts waiting, and filled the live page; you find them under the conversations.
 - Cardea in the side panel of Google Meet: what was said and noted, "Take notes now", "Stop" and a question whose answer the others in the meeting do not see. It is a private add-on you install for your own Google Workspace account, and needs an https address of yours; Settings names each step. Each browser opens it after you typed its code in Cardea, for 30 days, and you can withdraw it (**not proven live**).
 - A booking by a guest in another time zone now shows both hours, yours and the guest's. Before, the page put the name of the guest's time zone beside your hour, so 9:00 AM could be read as nine o'clock in Paris.
 - A small computer now takes the video meetings it has room for: Cardea counts 800 MB of memory for each one instead of 1300. On a Raspberry Pi a meeting took 515 to 638 MB. If yours take more, raise `meeting_seat_mb` (**not proven live**).

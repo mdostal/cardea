@@ -34,6 +34,7 @@ export const HANDLED_TYPES = [
   'memory.skipped',
   'elevation.state',
   'thought.changed',
+  'channel.note',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -139,6 +140,8 @@ export interface SessionInfo {
 }
 
 export interface SessionView {
+  /** Its messages are only read and never answered (a mail in a mailbox Cardea watches): no live call. */
+  observed: boolean;
   characterState?: string;
   /** Whether a live copy of the character's meeting camera can be fetched now; null until the stream says. */
   camera: boolean | null;
@@ -215,6 +218,7 @@ function channelOf(event: StreamEvent): SessionInfo['channel'] {
 
 function emptyView(event: StreamEvent): SessionView {
   return {
+    observed: false,
     session: { id: event.sessionId, firstSeq: event.seq, startedAt: null, controls: [] },
     camera: null,
     room: null,
@@ -294,6 +298,7 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'reply.spoken': {
       const text = textOf(event, 'text');
       if (!text) return;
+      view.observed = false;
       const operator = data.by === 'operator' || text.source === 'operator';
       view.lines.push({ ...base, kind: operator ? 'operator' : 'receptionist', text, stored: stored(event) });
       return;
@@ -477,6 +482,9 @@ function apply(view: SessionView, event: StreamEvent) {
       if (line) line.translation = { language, text };
       return;
     }
+    case 'channel.note':
+      if (data.note === 'observed') view.observed = true;
+      return;
     default:
       // Unknown types are ignored so later stories can add events.
       return;
@@ -505,9 +513,9 @@ export function reduceEvents(events: readonly StreamEvent[]): LiveState {
   return { sessions };
 }
 
-/** Sessions still in progress, oldest first. */
+/** Sessions still in progress, oldest first. A mail that is only read is none. */
 export function liveSessions(state: LiveState): SessionView[] {
-  return state.sessions.filter((view) => view.outcome === null);
+  return state.sessions.filter((view) => view.outcome === null && !view.observed);
 }
 
 /**
@@ -517,5 +525,5 @@ export function liveSessions(state: LiveState): SessionView[] {
 export function selectSession(state: LiveState, chosen: string | null): SessionView | null {
   const live = liveSessions(state);
   const picked = chosen ? live.find((view) => view.session.id === chosen) : undefined;
-  return picked ?? live.at(-1) ?? state.sessions.at(-1) ?? null;
+  return picked ?? live.at(-1) ?? state.sessions.findLast((view) => !view.observed) ?? null;
 }

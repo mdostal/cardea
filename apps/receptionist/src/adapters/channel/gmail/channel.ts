@@ -11,6 +11,7 @@ import type { ScopeStorage } from '@cardea/conversation';
 import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/autonomy.js';
 import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
 import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
+import { CalendarReadError } from '../../../contracts/calendar.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
 import { mailAddress } from '../../../contracts/mail-address.js';
 import {
@@ -34,6 +35,7 @@ import {
   header,
   inspect,
   type Mail,
+  MailRequestError,
   mailIdentity,
   metadata,
   nameless,
@@ -89,6 +91,11 @@ interface Writing {
   /** The operator changed the first draft before Cardea found it: it is theirs, and still there. */
   changed?: true;
 }
+
+/** How long a thread the server does not give is asked for again before it is left out. */
+const GIVE_UP_MS = 60 * 60 * 1000;
+/** So many threads refused one after the other: it is the server, not the mail. */
+const SERVER_AWAY = 3;
 
 /** A mail of a thread that someone else sent: neither ours nor a draft. */
 const heardIn = (messages: readonly { labelIds: readonly string[] }[]): number =>
@@ -216,6 +223,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   const announcing = new Set<Promise<void>>();
   /** Mails whose sender cannot be read, until the operator is told. */
   const unread = new Set<string>();
+  /** Since when the server does not give a thread, by its id. */
+  const misses = new Map<string, number>();
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
   const stored = async <T>(key: string, none: T): Promise<T> => {
     const raw = await storage.get(prefix + key);
@@ -1017,20 +1026,31 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!changes) throw new Error('Mail history unavailable');
     if (drafts()) await flush();
     await reconcile();
+    const late = new Map<string, MailRequestError>();
+    let inARow = 0;
     for (const thread of new Set(changes.refs.values())) {
       if (stop.signal.aborted) return;
-      const seen = await look(thread);
+      let seen: Awaited<ReturnType<typeof look>>;
+      try {
+        seen = await look(thread);
+        inARow = 0;
+        misses.delete(thread);
+      } catch (error) {
+        if (!(error instanceof MailRequestError)) throw error;
+        if (!error.passing) await leaveOut(thread, changes.refs, error);
+        else if (++inARow < SERVER_AWAY) late.set(thread, error);
+        else {
+          misses.clear();
+          throw error;
+        }
+        continue;
+      }
       for (const ref of unread) {
         unread.delete(ref);
         const key = `${prefix}seen/${ref}`;
         if (!changes.refs.has(ref) || (await storage.get(key))) continue;
         await storage.set(key, '1');
-        const told = `${prefix}unreadable`;
-        if (Date.now() - Number((await storage.get(told)) ?? 0) < UNREADABLE_AGAIN_MS) continue;
-        await storage.set(told, String(Date.now()));
-        await ctx.tell?.(
-          'A mail came in whose sender Cardea cannot read, or cannot write to. Nothing was done with it: look at it in your mailbox. You get this notice once a day at most, so there may be more of them.',
-        );
+        await tellUnreadable('A mail came in whose sender Cardea cannot read, or cannot write to.');
       }
       if (!seen || !changes.refs.has(seen.mail.ref)) continue;
       const { mail } = seen;
@@ -1090,7 +1110,39 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       if (why === undefined || why === 'context_ask') await flush();
       await storage.set(seenKey, '1');
     }
-    await storage.set(key, changes.checkpoint ?? profile.historyId);
+    // Asked for again in the next poll, so the place in the mailbox is not kept yet; what was read is not read twice.
+    let again = false;
+    for (const [thread, error] of late) {
+      const since = misses.get(thread) ?? Date.now();
+      misses.set(thread, since);
+      if (Date.now() - since < GIVE_UP_MS) again = true;
+      else await leaveOut(thread, changes.refs, error);
+    }
+    if (!again) await storage.set(key, changes.checkpoint ?? profile.historyId);
+  }
+
+  /** The operator hears of mail that cannot be read, once a day at most. */
+  async function tellUnreadable(what: string): Promise<void> {
+    const told = `${prefix}unreadable`;
+    if (Date.now() - Number((await storage.get(told)) ?? 0) < UNREADABLE_AGAIN_MS) return;
+    await storage.set(told, String(Date.now()));
+    await ctx.tell?.(
+      `${what} Nothing was done with it: look at it in your mailbox. You get this notice once a day at most, so there may be more of them.`,
+    );
+  }
+
+  /**
+   * One thread that cannot be read is left out, noted and told; what comes after it is read. Its mails do not count as
+   * read, so nothing is ever sent on top of them.
+   */
+  async function leaveOut(thread: string, refs: ReadonlyMap<string, string>, error: MailRequestError): Promise<void> {
+    misses.delete(thread);
+    const last = [...refs].findLast(([, of]) => of === thread)?.[0] ?? thread;
+    const noted = `${prefix}left-out/${last}`;
+    if (await storage.get(noted)) return;
+    await storage.set(noted, '1');
+    ctx.onError(new Error(`A mail thread could not be read and was left out (${error.reason})`));
+    await tellUnreadable('A mail came in that Cardea cannot read.');
   }
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
@@ -1137,7 +1189,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
             ctx.onError(
               error instanceof StoppedError
                 ? error
-                : new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'),
+                : new Error(
+                    api.namespace
+                      ? 'IMAP synchronization failed'
+                      : `Gmail synchronization failed${error instanceof MailRequestError || error instanceof CalendarReadError ? ` (${error.reason})` : ''}`,
+                  ),
             );
         }
         if (running.aborted) return;

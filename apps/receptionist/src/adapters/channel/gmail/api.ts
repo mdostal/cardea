@@ -1,5 +1,6 @@
 import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import { CalendarReadError } from '../../../contracts/calendar.js';
 import { mailAddress, mailboxOf } from '../../../contracts/mail-address.js';
 import type { Handing, SendPermit } from '../../../contracts/outgoing.js';
 import { NotSentError } from '../../../contracts/send-approvals.js';
@@ -8,7 +9,19 @@ import { handOver } from '../../../outgoing/permit.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
-import { addressee, between, compose, draft, id, type Mail, type Message, message, preview } from './mail.js';
+import {
+  addressee,
+  between,
+  compose,
+  draft,
+  id,
+  type Mail,
+  MailRequestError,
+  type Message,
+  message,
+  outline,
+  preview,
+} from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
 
 const ref = z.object({ id, threadId: id });
@@ -36,6 +49,16 @@ export interface FoundDraft {
   readonly stamp: string;
   readonly message: Message;
 }
+/** Refusals that say "not now" rather than "not this": the sign-in, a limit on how often it may be asked. */
+const NOT_NOW = [401, 403, 408, 429];
+
+/** Why a request failed, as a code only. */
+function failed(error: unknown, status: number | undefined): MailRequestError {
+  if (status !== undefined) return new MailRequestError(`status ${status}`, status >= 500 || NOT_NOW.includes(status));
+  const reason = error instanceof CalendarReadError ? error.reason : 'unknown';
+  return new MailRequestError(reason, reason !== 'size_cap' && reason !== 'provider_error');
+}
+
 const base = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 export function gmailApi(
   scope: Scope,
@@ -66,17 +89,15 @@ export function gmailApi(
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
     const token = await tokens.get(stop);
-    let missing = false;
-    let refused = false;
+    let status: number | undefined;
     try {
       const answer = await fetchIcsFeed(url, {
         ...limits,
         signal: stop,
         maxRedirects: 0,
-        statusReason(status) {
-          missing = status === 404;
-          refused = status >= 400 && status < 500 && status !== 408;
-          if (status === 401) tokens.refused(token);
+        statusReason(said) {
+          status = said;
+          if (said === 401) tokens.refused(token);
           return 'http_error';
         },
         request: {
@@ -86,10 +107,11 @@ export function gmailApi(
         },
       });
       return parseAnswer(schema, body === 'delete' ? { ...answer, text: '{}' } : answer);
-    } catch {
-      if (missing && !body) return;
+    } catch (error) {
+      if (status === 404 && !body) return;
       // An answer that says no is one: nothing was made or sent.
-      throw refused && body ? new NotSentError('Gmail refused the request') : new Error('Gmail request failed');
+      const refused = status !== undefined && status >= 400 && status < 500 && status !== 408;
+      throw refused && body ? new NotSentError('Gmail refused the request') : failed(error, status);
     }
   }
   return {
@@ -129,11 +151,22 @@ export function gmailApi(
       } while (pageToken);
       return { refs, checkpoint };
     },
-    async thread(threadId: string) {
-      return (
-        (await request('threads/' + id.parse(threadId), z.object({ messages: z.array(message) }), { format: 'full' }))
-          ?.messages ?? []
-      );
+    /**
+     * A thread too long for one answer is read without its texts, and its newest mail in full: who wrote what is known
+     * from the headers, and only the newest is read.
+     */
+    async thread(threadId: string): Promise<Message[]> {
+      const path = 'threads/' + id.parse(threadId);
+      try {
+        return (await request(path, z.object({ messages: z.array(message) }), { format: 'full' }))?.messages ?? [];
+      } catch (error) {
+        if (!(error instanceof MailRequestError) || error.reason !== 'size_cap') throw error;
+      }
+      const all = (await request(path, z.object({ messages: z.array(outline) }), { format: 'metadata' }))?.messages;
+      const last = all?.at(-1);
+      if (all === undefined || last === undefined) return [];
+      const newest = await request('messages/' + last.id, message, { format: 'full' });
+      return newest === undefined ? [] : [...all.slice(0, -1), newest];
     },
     /**
      * The newest mails between this mailbox and one address, in any thread and also those sent by hand: when, which
