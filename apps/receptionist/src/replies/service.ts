@@ -7,6 +7,9 @@ import { type Autonomy, draftsIn, effectiveAutonomy, sendsOnApproval, storedAuto
 import { connectionKey } from '../channels/connection.js';
 import type { ThreadRef } from '../contracts/channel.js';
 import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
+import { withInstallFiles } from '../outgoing/files.js';
+import { basisOf, carryMark } from '../outgoing/newer.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -300,6 +303,30 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     return reply === undefined ? { ok: false as const, reason: `No held reply ${id}.` } : { ok: true as const, reply };
   }
 
+  /** The yes as it counts for the text given with it, which whoever gave it saw what was shown for. */
+  const withText = (
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    text: string | undefined,
+    how: SendHow,
+  ): Promise<SendHow> =>
+    text === undefined || how.seen === undefined
+      ? Promise.resolve(how)
+      : withStore(home, slug, async (store) => {
+          const salt = await ensureContactSalt(store);
+          const { seen: mark, ...rest } = how;
+          const held = (await basisOf(store, salt, id))?.held;
+          const seen =
+            held === undefined || mark === undefined
+              ? undefined
+              : // A record that cannot be read stops the send itself, with its reason.
+                await withInstallFiles(store, (files) => carryMark(files, salt, held, mark, text)).catch(
+                  () => undefined,
+                );
+          return seen === undefined ? rest : { ...rest, seen };
+        });
+
   /**
    * Sends one approved Gmail draft, once: claimed first, so a second approval finds it taken. With `write` the mail is
    * one Cardea kept on a connection that only drafts: it goes into the mailbox and the reply waits on, saying so.
@@ -316,13 +343,14 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     const { sendHeld, writeHeld } = deps;
     if (sendHeld === undefined || (write && writeHeld === undefined))
       return { ok: false, reason: 'The receptionist service must be running to send an approved reply.' };
+    const carried = await withText(home, slug, id, text, how);
     const claimed = await withStore(home, slug, (store) =>
       claimHeldReplyForSend(store, id, { ...(text === undefined ? {} : { editedText: text }), now: nowDate() }),
     );
     if (!claimed.ok) return claimed;
     if (write && writeHeld !== undefined) {
       try {
-        await writeHeld(slug, claimed.reply, how);
+        await writeHeld(slug, claimed.reply, carried);
       } catch (error) {
         return notSent(home, slug, claimed.reply, error);
       }
@@ -331,7 +359,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     }
     let sent: string;
     try {
-      ({ text: sent } = await sendHeld(slug, claimed.reply, how));
+      ({ text: sent } = await sendHeld(slug, claimed.reply, carried));
     } catch (error) {
       return notSent(home, slug, claimed.reply, error);
     }
@@ -413,13 +441,14 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
       const forwarded = await byService(home, slug, id, text, how.seen);
       if (forwarded !== undefined) return forwarded;
       const now = nowDate();
+      const carried = await withText(home, slug, id, text, how);
       const claimed = await changeLocal(home, slug, id, (store) =>
         claimHeldReplyForSend(store, id, { ...(text === undefined ? {} : { editedText: text }), now }),
       );
       if (!claimed.ok) return claimed;
 
       try {
-        await deps.deliver(slug, claimed.reply, claimed.textToSend, how);
+        await deps.deliver(slug, claimed.reply, claimed.textToSend, carried);
       } catch (error) {
         return notSent(home, slug, claimed.reply, error);
       }

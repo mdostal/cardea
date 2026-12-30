@@ -2,7 +2,7 @@
 // past the check. It waits in Cardea, can be edited and dropped there, and a yes sends it, or writes it where the
 // connection only drafts. A draft that is in the mailbox when something later goes out is taken back while nobody
 // changed it.
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import type { Autonomy } from '../../../../src/channels/autonomy.js';
 import { contactIdFor } from '../../../../src/knowledge/contact-id.js';
 import { recordHeard, recordLeft } from '../../../../src/outgoing/record.js';
@@ -200,4 +200,73 @@ it('a first mail that was stopped has no thread until a yes sends it, and is in 
   await r.channel.sendHeld(made.held, { seen });
   expect(r.fake.posted).toEqual([{ raw: expect.stringContaining('Subject: The proposal'), threadId: undefined }]);
   expect((await r.replies()).find((one) => one.id === made.held)?.threadId).toBe('tnew1');
+});
+
+it('a draft that cannot be taken back is told once, tried again, and never forgotten when its reply goes out', async () => {
+  const r = await rig('approve_before_send', false);
+  r.fake.failDelete = true;
+  await r.left('out-1');
+  await r.advance();
+  await r.advance();
+  expect(r.errors).toEqual([]);
+  expect(r.told).toEqual([expect.stringMatching(/could not be taken out of your mailbox yet.*Do not send it there/)]);
+  // The copy in Cardea is what goes out; the old draft could still be sent there by hand.
+  expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
+  expect(r.fake.posted).toHaveLength(1);
+  expect(r.told).toHaveLength(2);
+  expect(r.told[1]).toMatch(/An older draft .* could not be deleted from your mailbox.*do not send it there/);
+  await r.advance();
+  expect(r.told).toHaveLength(2);
+  expect(r.fake.exists).toBe(true);
+  r.fake.failDelete = false;
+  await r.advance();
+  expect(r.fake.writes.at(-1)).toBe('delete drafts/d1');
+  expect(r.fake.exists).toBe(false);
+  const { length } = r.fake.writes;
+  await r.advance();
+  expect(r.fake.writes).toHaveLength(length);
+  expect(r.errors).toEqual([]);
+});
+
+it('one dropped in Cardea while it could not be taken back is taken out all the same', async () => {
+  const r = await rig('approve_before_send', false);
+  r.fake.failDelete = true;
+  await r.left('out-1');
+  await r.advance();
+  expect(await r.drop()).toMatchObject({ ok: true });
+  r.fake.failDelete = false;
+  await r.advance();
+  expect(r.fake.exists).toBe(false);
+  expect(r.fake.posted).toEqual([]);
+});
+
+/** The mailbox makes the draft and Cardea never hears of it. */
+async function lost() {
+  const r = await rig('draft_only');
+  const seen = (await r.show())?.seen;
+  r.fake.loseAnswer = true;
+  expect(await r.approve(seen)).toMatchObject({ ok: false });
+  r.fake.loseAnswer = false;
+  expect(r.fake.writes).toEqual(['drafts']);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+  onTestFinished(() => clock.mockRestore());
+  return { ...r, seen };
+}
+
+it('a stop after the mailbox made the draft leads to no second one at the next yes', async () => {
+  const r = await lost();
+  expect(await r.approve(r.seen)).toMatchObject({ ok: true });
+  expect(r.fake.writes).toEqual(['drafts']);
+  expect(await r.held()).toMatchObject({ state: 'held', keptMail: null });
+});
+
+it('and the next look at the mailbox finds it without a yes', async () => {
+  const r = await lost();
+  await r.advance();
+  expect(r.errors).toEqual([]);
+  expect(await r.held()).toMatchObject({
+    keptMail: null,
+    stopReason: expect.stringMatching(/Written into your mailbox/),
+  });
+  expect(r.fake.writes).toEqual(['drafts']);
 });

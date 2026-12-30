@@ -1,13 +1,14 @@
 import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import { mailAddress, mailboxOf } from '../../../contracts/mail-address.js';
 import type { Handing, SendPermit } from '../../../contracts/outgoing.js';
 import { NotSentError } from '../../../contracts/send-approvals.js';
-import type { FoundMail } from '../../../outgoing/found-mail.js';
+import type { FoundMail, MailFound } from '../../../outgoing/found-mail.js';
 import { handOver } from '../../../outgoing/permit.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
-import { between, compose, draft, id, type Mail, message, preview } from './mail.js';
+import { addressee, between, compose, draft, id, type Mail, type Message, message, preview } from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
 
 const ref = z.object({ id, threadId: id });
@@ -29,6 +30,12 @@ const list = z.object({ nextPageToken, messages: z.array(ref).default([]) });
 const SEARCH_MAILS = 8;
 const SEARCH_PAGES = 3;
 const SEARCH_HEADERS = ['From', 'To', 'Cc', 'Bcc', 'Auto-Submitted'];
+/** A draft in the mailbox, with the version it is. */
+export interface FoundDraft {
+  readonly draft: string;
+  readonly stamp: string;
+  readonly message: Message;
+}
 const base = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 export function gmailApi(
   scope: Scope,
@@ -130,15 +137,20 @@ export function gmailApi(
     },
     /**
      * The newest mails between this mailbox and one address, in any thread and also those sent by hand: when, which
-     * way, and Gmail's own short preview. It asks for the headers only, a few mails at a time, and gives up when that
-     * does not say who wrote last. Spam is no answer, nor is a mail a machine sent back.
+     * way, and Gmail's own short preview. It asks for the headers only, a few mails at a time. Spam is no answer, nor is
+     * a mail a machine sent back.
      */
-    async search(address: string, within: AbortSignal): Promise<FoundMail[]> {
-      const who = address.toLowerCase();
-      if (!z.email().safeParse(who).success || /["\\\s]/.test(who)) throw new Error('Not a mail address');
+    async search(spellings: readonly string[], within: AbortSignal): Promise<MailFound> {
+      const names = spellings.filter((name) => /^[^\s"\\(){}<>]+@[^\s"\\(){}<>]+$/.test(name));
+      const [first] = names;
+      if (first === undefined) return { mails: [], unclear: true };
+      const who = mailboxOf(mailAddress(first) ?? first);
       const stop = AbortSignal.any([signal, within]);
-      const q = `{from:"${who}" to:"${who}" cc:"${who}" bcc:"${who}"} -in:drafts -in:chats`;
+      const any = names.flatMap((name) => ['from', 'to', 'cc', 'bcc'].map((field) => `${field}:"${name}"`));
+      const q = `{${any.join(' ')}} -in:drafts -in:chats`;
       let pageToken: string | undefined;
+      /** The newest one that could not be read. */
+      let odd: string | undefined;
       for (let page = 0; page < SEARCH_PAGES; page++) {
         const found = await request(
           'messages',
@@ -148,7 +160,7 @@ export function gmailApi(
           stop,
         );
         if (!found) throw new Error('Mailbox unavailable');
-        const mails = await Promise.all(
+        const read = await Promise.all(
           found.messages
             .slice(0, SEARCH_MAILS)
             .map((m) =>
@@ -161,11 +173,35 @@ export function gmailApi(
               ),
             ),
         );
-        const theirs = mails.flatMap((m) => (m === undefined ? [] : (between(m, who) ?? [])));
+        const mails: FoundMail[] = [];
+        for (const one of read) {
+          const what = one && between(one, who);
+          if (what === undefined) continue;
+          if ('unclear' in what) odd = odd !== undefined && odd > what.unclear ? odd : what.unclear;
+          else mails.push(what);
+        }
         pageToken = found.nextPageToken;
-        if (theirs.length > 0 || !pageToken) return theirs;
+        const newest = mails
+          .map((mail) => mail.at)
+          .sort()
+          .at(-1);
+        if (newest !== undefined || !pageToken)
+          return { mails, ...(odd !== undefined && (newest === undefined || odd >= newest) ? { unclear: true } : {}) };
       }
-      throw new Error('Too much other mail with this address');
+      return { mails: [], unclear: true };
+    },
+    /** The drafts to one person that lie in the mailbox now: to find again one that was made just before a stop. */
+    async drafts(to: string, _parent: string): Promise<FoundDraft[]> {
+      const ids = z.object({ drafts: z.array(z.object({ id })).default([]) });
+      const found = await request('drafts', ids, { q: `to:"${addressee(to)}"`, maxResults: '20' });
+      if (!found) throw new Error('Mailbox unavailable');
+      const all = await Promise.all(
+        found.drafts.map(async (one) => {
+          const message = await this.draft(one.id);
+          return message && { draft: one.id, stamp: message.id, message };
+        }),
+      );
+      return all.filter((one) => one !== undefined);
     },
     async exists(draftId: string) {
       return !!(await request('drafts/' + id.parse(draftId), z.object({ id }), { format: 'minimal' }));

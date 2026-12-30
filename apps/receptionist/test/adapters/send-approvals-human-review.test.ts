@@ -156,10 +156,36 @@ describe('what is out on other channels (s46-approve)', () => {
     ]);
   });
 
-  it('never makes the reason longer than the service takes', () => {
-    const many = Array.from({ length: 9 }, () => ({ ...one, text: 'x'.repeat(5000) }));
-    const text = whyOf({ why, elsewhere: { unanswered: many, newer: [], unread: ['y'.repeat(3000)] } });
+  it('names every message the yes counts for: shorter words when there are more, theirs by number', () => {
+    const many = Array.from({ length: 9 }, (_, n) => ({
+      ...one,
+      at: `2026-03-0${n + 1}T10:15:00.000Z`,
+      text: 'x'.repeat(5000),
+    }));
+    const newer = [1, 2, 3].map((n) => ({ channel: 'channel.slack', at: `2026-03-10T10:1${n}:00.000Z` }));
+    const text = whyOf({ why, elsewhere: { unanswered: many, newer, unread: ['Other mail was not read.'] } });
     expect(text.length).toBeLessThanOrEqual(2000);
-    expect(text).toContain('And 6 more without an answer.');
+    for (const { at: when } of many) expect(text).toContain(when.slice(0, 10));
+    expect(text).toContain('They wrote 3 times since on channel.slack, the last 2026-03-10 10:13 UTC.');
+    expect(text.endsWith('Other mail was not read.')).toBe(true);
+  });
+
+  it('files nothing when they cannot all be named', async () => {
+    const { impl, seen } = fakeFetch(() => ({ status: 200, body: status }));
+    const client = humanReviewClient('http://127.0.0.1:7806', Secret.of('token'), { fetchImpl: impl });
+    const unanswered = Array.from({ length: 60 }, () => one);
+    await expect(
+      client.ask({
+        key: 'k',
+        channel: 'c',
+        account: 'a',
+        to: ['t'],
+        body: 'b',
+        why,
+        contactType: 'other',
+        elsewhere: { unanswered, newer: [], unread: [] },
+      }),
+    ).rejects.toMatchObject({ code: 'too-much-open' });
+    expect(seen).toEqual([]);
   });
 });

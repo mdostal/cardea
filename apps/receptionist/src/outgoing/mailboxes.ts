@@ -4,12 +4,13 @@
 // look. A search is bounded: ten seconds for all of them together, a few addresses, a few mails each. A live answer and
 // what the operator types themselves never come here.
 import { connectionKey } from '../channels/connection.js';
+import { mailAddress, mailboxOf, spellingsOf } from '../contracts/mail-address.js';
 import { StoppedError } from '../contracts/outgoing.js';
 import { readSettings } from '../settings/service.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { emailsIn } from './emails.js';
-import type { FoundMail, MailSearch } from './found-mail.js';
+import type { MailFound, MailSearch } from './found-mail.js';
 import type { InstallFile, Person } from './person.js';
 import { addressIds, threadKey } from './record.js';
 
@@ -21,9 +22,19 @@ export const MAIL_ADDRESSES = 4;
 export const MAIL_KEPT_MS = 24 * 60 * 60_000;
 const SWEEP_MS = 60 * 60_000;
 
+/** A search nobody waits for is tried again after this long, twice as long each time it fails, up to the most. */
+export const PAUSE_MS = 30_000;
+export const PAUSE_MAX_MS = 5 * 60_000;
+/** The most ways to write one address that are asked for. */
+const SPELLINGS = 12;
+
 interface Served {
   readonly store: ReceptionistStore;
   readonly search: MailSearch;
+  /** Of the people whose search failed: how often, and when it is tried again. */
+  readonly pauses: Map<string, { times: number; until: number }>;
+  /** Searches under way, for those who may share one. */
+  readonly running: Map<string, Promise<void>>;
 }
 const served = new Map<string, Served>();
 const keyOf = (home: string, receptionistId: string, channelId: string) =>
@@ -33,7 +44,7 @@ const keyOf = (home: string, receptionistId: string, channelId: string) =>
 export function serveMailbox(store: ReceptionistStore, channelId: string, search: MailSearch): () => Promise<void> {
   if (store.install === undefined) return async () => {};
   const key = keyOf(store.install.home, store.receptionistId, channelId);
-  const mine: Served = { store, search };
+  const mine: Served = { store, search, pauses: new Map(), running: new Map() };
   served.set(key, mine);
   const tidy = () => void sweep(store, Date.now()).catch(() => {});
   // What a process that was killed left behind.
@@ -42,10 +53,16 @@ export function serveMailbox(store: ReceptionistStore, channelId: string, search
   timer.unref?.();
   return async () => {
     clearInterval(timer);
+    // First, so that a search still under way writes nothing more; what it wrote just before goes with the rest.
     if (served.get(key) === mine) served.delete(key);
-    for (const table of ['mail_seen', 'mail_looks'])
-      await store.run(`delete from ${table} where channel_id = ?`, [channelId]);
+    await store.transaction((tx) => clearMail(tx, channelId));
   };
+}
+
+/** Takes out what searches found: of one connection, or all of it (at a start, and from a copy). */
+export async function clearMail(store: Store, channelId?: string): Promise<void> {
+  for (const table of ['mail_seen', 'mail_looks'])
+    await store.run(`delete from ${table} where channel_id = coalesce(?, channel_id)`, [channelId ?? null]);
 }
 
 /** Takes out what was read more than a day ago. */
@@ -82,6 +99,8 @@ const GAP_MAIL =
   'Other mail with this person was not read: only what Cardea itself heard and sent is known, not what you wrote by hand in another thread.';
 const GAP_ADDRESS =
   'This person has a mail address that was not searched, so other mail with them may exist that nobody read.';
+const GAP_UNCLEAR = (channelId: string) =>
+  `In ${channelId} there is mail with this person that Cardea cannot tell apart, so a newer one may exist that was not read.`;
 const GAP_HAND = 'LinkedIn and pasted messages cannot be read: only what was pasted here is known.';
 
 interface Connection {
@@ -102,39 +121,56 @@ async function connections(files: readonly InstallFile[]): Promise<Connection[]>
   return found;
 }
 
+/** One mailbox's name (`mailboxOf`) with the ways it is written: they are searched together. */
+interface Address {
+  readonly name: string;
+  /** The ids of those that are known, which the rows are kept under. */
+  readonly ids: readonly string[];
+  readonly spellings: readonly string[];
+}
+
 async function replace(
-  served: Served,
+  reader: Served,
+  key: string,
   salt: string,
   channelId: string,
-  address: string,
-  mails: readonly FoundMail[],
+  { ids }: Address,
+  { mails, unclear }: MailFound,
   now: number,
 ) {
-  const [contactId] = addressIds(salt, { email: address });
-  await sweep(served.store, now);
-  await served.store.transaction(async (tx) => {
-    await tx.run('delete from mail_seen where channel_id = ? and contact_id = ?', [channelId, contactId]);
-    for (const mail of mails)
-      await tx.run(
-        `insert or replace into mail_seen (channel_id, contact_id, ref, thread_id, direction, at, words)
-           values (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          channelId,
-          contactId,
-          threadKey(salt, channelId, mail.id),
-          threadKey(salt, channelId, mail.thread),
-          mail.left ? 'left' : 'heard',
-          mail.at,
-          mail.words === '' ? null : mail.words,
-        ],
-      );
-    await tx.run('insert or replace into mail_looks (channel_id, contact_id, at) values (?, ?, ?)', [
-      channelId,
-      contactId,
-      new Date(now).toISOString(),
-    ]);
+  await sweep(reader.store, now);
+  await reader.store.transaction(async (tx) => {
+    // The connection may have been closed while this waited.
+    if (served.get(key) !== reader) throw new Error('the mailbox was disconnected');
+    for (const contactId of ids) {
+      await tx.run('delete from mail_seen where channel_id = ? and contact_id = ?', [channelId, contactId]);
+      for (const mail of mails)
+        await tx.run(
+          `insert or replace into mail_seen (channel_id, contact_id, ref, mail, thread_id, direction, at, words)
+             values (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            channelId,
+            contactId,
+            threadKey(salt, channelId, mail.id),
+            mailKey(salt, mail.id),
+            threadKey(salt, channelId, mail.thread),
+            mail.left ? 'left' : 'heard',
+            mail.at,
+            mail.words === '' ? null : mail.words,
+          ],
+        );
+      await tx.run('insert or replace into mail_looks (channel_id, contact_id, at, unclear) values (?, ?, ?, ?)', [
+        channelId,
+        contactId,
+        new Date(now).toISOString(),
+        unclear === true ? 1 : 0,
+      ]);
+    }
   });
 }
+
+/** How a mail of a mailbox is named here, whichever connection it was seen on. */
+export const mailKey = (salt: string, id: string): string => threadKey(salt, 'mail', id);
 
 /** Rejects when `work` takes longer, and lets it know. */
 async function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -160,6 +196,8 @@ export interface MailLook {
   readonly maxAgeMs?: number;
   readonly now: number;
   readonly waitMs?: number;
+  /** Nobody waits for it: a search that failed is not tried again before its pause is over, and one under way is shared. */
+  readonly patient?: boolean;
   warn?(error: unknown, message: string): void;
 }
 
@@ -173,15 +211,13 @@ export async function readMail(
     emails = [],
     channelId,
   }: { home: string; persons: readonly Person[]; emails?: readonly string[]; channelId?: string },
-  { maxAgeMs, now, waitMs = MAIL_WAIT_MS, warn = () => {} }: MailLook,
+  { maxAgeMs, now, waitMs = MAIL_WAIT_MS, patient = false, warn = () => {} }: MailLook,
 ): Promise<MailRead> {
   const maybe = new Set(persons.flatMap((person) => [...person.maybe]));
   const ids = JSON.stringify([...maybe]);
   const on = new Set<string>(channelId === undefined ? [] : [channelId]);
   const mailIds = new Set(persons.flatMap((person) => [...person.unnamed]));
-  const known = new Set(
-    [...emails, ...persons.flatMap((person) => [...person.emails])].map((e) => e.trim().toLowerCase()),
-  );
+  const known = new Set([...emails, ...persons.flatMap((person) => [...person.emails])]);
   for (const { db } of files) {
     for (const row of await db.all<{ channel: string; contact: string }>(
       `select distinct channel_id as channel, contact_id as contact from message_record
@@ -203,14 +239,30 @@ export async function readMail(
         [ids],
       ))
         for (const email of emailsIn(words))
-          if (addressIds(salt, { email }).some((id) => mailIds.has(id))) known.add(email.toLowerCase());
+          if (addressIds(salt, { email }).some((id) => mailIds.has(id))) known.add(email);
   have = covered();
 
   const gaps: string[] = [];
   const failed = new Set<string>();
   const away = new Set<string>();
-  const addresses = [...known].slice(0, MAIL_ADDRESSES);
-  const unsearched = known.size > addresses.length || [...mailIds].some((id) => !have.has(id));
+  const written = new Map<string, Set<string>>();
+  let unsearched = [...mailIds].some((id) => !have.has(id));
+  for (const email of known) {
+    const address = mailAddress(email);
+    // One no mailbox can be asked for is said, and holds nobody up for good.
+    if (address === undefined) unsearched = true;
+    else written.set(mailboxOf(address), (written.get(mailboxOf(address)) ?? new Set()).add(address));
+  }
+  const addresses: Address[] = [...written].slice(0, MAIL_ADDRESSES).map(([name, as]) => {
+    const spellings = [...new Set([...as, ...[...as].flatMap(spellingsOf)])];
+    if (spellings.length > SPELLINGS) unsearched = true;
+    return {
+      name,
+      ids: [...new Set([...as].flatMap((email) => addressIds(salt, { email }).slice(0, 1)))],
+      spellings: spellings.slice(0, SPELLINGS),
+    };
+  });
+  if (written.size > addresses.length) unsearched = true;
   if (known.size > 0 || mailIds.size > 0) {
     const all = await connections(files);
     const searchable = all.filter((one) => isGmail(one.channelId));
@@ -220,44 +272,75 @@ export async function readMail(
     } else if (gaps.length === 0 && (emails.length > 0 || [...on].some(isMail))) gaps.push(GAP_MAIL);
     if (maxAgeMs !== undefined && searchable.length > 0 && addresses.length > 0) {
       const oldest = new Date(now - maxAgeMs).toISOString();
-      const open = new Set<string>();
+      const open = new Map<string, () => void>();
+      const look = async ({ channelId: channel, file }: Connection, address: Address, signal: AbortSignal) => {
+        const rows = await file.db.all<{ at: string }>(
+          'select at from mail_looks where channel_id = ? and contact_id in (select value from json_each(?))',
+          [channel, JSON.stringify(address.ids)],
+        );
+        if (rows.length === address.ids.length && rows.every(({ at }) => at >= oldest)) return;
+        const key = keyOf(home, file.receptionistId, channel);
+        const reader = served.get(key);
+        if (reader === undefined) {
+          away.add(channel);
+          return;
+        }
+        const { pauses, running } = reader;
+        const { name } = address;
+        const failure = pauses.get(name);
+        if (patient && failure !== undefined && failure.until > now) {
+          failed.add(channel);
+          return;
+        }
+        const lost = () => {
+          failed.add(channel);
+          const times = (failure?.times ?? 0) + 1;
+          pauses.set(name, { times, until: now + Math.min(PAUSE_MS * 2 ** (times - 1), PAUSE_MAX_MS) });
+        };
+        const one = `${file.receptionistId} ${channel} ${name}`;
+        open.set(one, lost);
+        try {
+          const shared = patient ? running.get(name) : undefined;
+          const work =
+            shared ??
+            (async () => {
+              const found = await reader.search(address.spellings, signal);
+              // Given up meanwhile: what comes late is not written down.
+              if (signal.aborted) throw new Error('the search was given up');
+              await replace(reader, key, salt, channel, address, found, now);
+            })();
+          if (shared === undefined) running.set(name, work);
+          try {
+            await work;
+          } finally {
+            if (running.get(name) === work) running.delete(name);
+          }
+          if (signal.aborted) return;
+          open.delete(one);
+          pauses.delete(name);
+        } catch (error) {
+          if (signal.aborted) return;
+          open.delete(one);
+          lost();
+          warn(error, 'a mailbox could not be searched before sending');
+        }
+      };
       try {
         await within(waitMs, (signal) =>
-          Promise.all(
-            searchable.flatMap(({ channelId: channel, file }) =>
-              addresses.map(async (address) => {
-                const last = await file.db.get<{ at: string }>(
-                  'select at from mail_looks where channel_id = ? and contact_id = ?',
-                  [channel, addressIds(salt, { email: address })[0]],
-                );
-                if (last !== undefined && last.at >= oldest) return;
-                const reader = served.get(keyOf(home, file.receptionistId, channel));
-                if (reader === undefined) {
-                  away.add(channel);
-                  return;
-                }
-                const key = `${file.receptionistId} ${channel} ${address}`;
-                open.add(key);
-                try {
-                  const mails = await reader.search(address, signal);
-                  // Given up meanwhile: what comes late is not written down.
-                  if (signal.aborted) return;
-                  await replace(reader, salt, channel, address, mails, now);
-                  open.delete(key);
-                } catch (error) {
-                  if (signal.aborted) return;
-                  open.delete(key);
-                  failed.add(channel);
-                  warn(error, 'a mailbox could not be searched before sending');
-                }
-              }),
-            ),
-          ),
+          Promise.all(searchable.flatMap((at) => addresses.map((address) => look(at, address, signal)))),
         );
       } catch (error) {
         warn(error, 'a mailbox did not answer in time before sending');
-        for (const key of open) failed.add(key.split(' ')[1] as string);
+        for (const lost of open.values()) lost();
       }
+    }
+    for (const { channelId: channel, file } of searchable) {
+      const ids = JSON.stringify(addresses.flatMap((address) => address.ids));
+      const odd = await file.db.get(
+        'select 1 from mail_looks where unclear = 1 and channel_id = ? and contact_id in (select value from json_each(?))',
+        [channel, ids],
+      );
+      if (odd !== undefined) gaps.push(GAP_UNCLEAR(channel));
     }
   }
   if ([...on].some((one) => BY_HAND.test(one))) gaps.push(GAP_HAND);
@@ -270,32 +353,57 @@ export function mustBeRead({ failed, away }: MailRead): void {
   if (missing.length > 0) throw new StoppedError(MAIL_FAILED(missing));
 }
 
-/** A row of `mail_seen` that no record has. */
+/** A mail a search found; one that the record already has as heard is left out. */
 export interface SeenMail {
   readonly channelId: string;
   readonly ref: string;
+  /** The mail itself, whichever connection found it. */
+  readonly mail: string;
   readonly direction: 'heard' | 'left';
   readonly at: string;
   readonly words: string | null;
 }
 
-/** What was found in the mailboxes of one receptionist, newest first; without what its record already has as heard. */
+/** What was found in the mailboxes of one receptionist, newest first. */
 export const seenMail = (db: Store, people: Iterable<string>): Promise<SeenMail[]> =>
   db.all<SeenMail>(
-    `select m.channel_id as channelId, m.ref, m.direction, m.at, m.words from mail_seen m
+    `select m.channel_id as channelId, m.ref, m.mail, m.direction, m.at, m.words from mail_seen m
       where m.contact_id in (select value from json_each(?))
         and not exists (select 1 from message_record r where r.channel_id = m.channel_id
           and r.direction = 'heard' and m.direction = 'heard' and r.message_ref = m.ref)
-      order by m.at desc`,
+      group by m.channel_id, m.ref order by m.at desc`,
     [JSON.stringify([...people])],
   );
 
+/** A mail that left in Cardea's name; `known` when it is known which one of the mailbox it is. */
+export interface OwnMail {
+  readonly at: string;
+  readonly known: boolean;
+}
+const SAME_SEND_MS = 5 * 60_000;
+
 /**
- * Whether a mail found in the mailbox is one Cardea sent: the record names its own by another id, so a mail of ours to
- * this person that left within five minutes of it is taken for the same one.
+ * Those the operator wrote by hand. Cardea's own are known by their id (`own`). Of a send whose id is not known, because
+ * nobody can say how it ended or an earlier version sent it, the one mail nearest to it is taken for it, within five
+ * minutes.
  */
-export const isOurs = (at: string, sent: readonly string[]): boolean =>
-  sent.some((ours) => Math.abs(Date.parse(ours) - Date.parse(at)) <= 5 * 60_000);
+export function byHand(found: readonly SeenMail[], own: ReadonlySet<string>, sent: readonly OwnMail[]): SeenMail[] {
+  const left = found.filter((mail) => mail.direction === 'left' && !own.has(mail.mail));
+  const taken = new Set<string>();
+  const far = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b));
+  for (const { at } of sent.filter((one) => !one.known)) {
+    const [near] = left
+      .filter((mail) => !taken.has(mail.mail) && far(mail.at, at) <= SAME_SEND_MS)
+      .sort((a, b) => far(a.at, at) - far(b.at, at));
+    if (near) taken.add(near.mail);
+  }
+  return left.filter((mail) => !taken.has(mail.mail));
+}
+
+/** Notes which mail of the mailbox a reply became. */
+export async function noteMail(db: Store, salt: string, replyId: string, id: string): Promise<void> {
+  await db.run('update held_replies set mail_ref = ? where id = ?', [mailKey(salt, id), replyId]);
+}
 
 /** How a mail found by a search is named in a mark. */
 export const mailName = (receptionistId: string, { channelId, ref }: Pick<SeenMail, 'channelId' | 'ref'>): string =>

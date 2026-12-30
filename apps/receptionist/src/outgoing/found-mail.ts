@@ -9,5 +9,15 @@ export interface FoundMail {
   readonly words: string;
 }
 
-/** The newest mails with one address, however they got into the mailbox. Throws when it cannot say. */
-export type MailSearch = (address: string, signal: AbortSignal) => Promise<readonly FoundMail[]>;
+export interface MailFound {
+  /** Newest first. */
+  readonly mails: readonly FoundMail[];
+  /** A newer one may be there that could not be read, or too many others stood before it. */
+  readonly unclear?: boolean;
+}
+
+/**
+ * The newest mails with one person, asked for by the spellings of one address (`spellingsOf`), however they got into
+ * the mailbox. Throws when the mailbox does not answer.
+ */
+export type MailSearch = (spellings: readonly string[], signal: AbortSignal) => Promise<MailFound>;

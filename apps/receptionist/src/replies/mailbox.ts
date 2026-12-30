@@ -1,6 +1,7 @@
 // A mailbox owns its drafts. Give the adapter only the two transitions for its own channel.
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import { type KeptDraft, type KeptMail, SendUnknownError } from '../contracts/outgoing.js';
+import { noteMail } from '../outgoing/mailboxes.js';
 import { recordTie } from '../outgoing/record.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
@@ -127,7 +128,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
       await markHeldReplySent(store, id, sent.text, new Date(), { automatic: true });
       return true;
     },
-    async finish(id: string, sent: boolean, text?: string, at?: Date) {
+    async finish(id: string, sent: boolean, text?: string, at?: Date, mail?: string) {
       const now = new Date().toISOString();
       const salt = await ensureContactSalt(store);
       // The operator may have rewritten the draft. Never claim the generated text was sent.
@@ -138,7 +139,10 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
             : "UPDATE held_replies SET state='dropped', dropped_at=?,updated_at=?,drop_reason=CASE WHEN channel_id LIKE 'channel.imap%' THEN 'imap' ELSE 'gmail' END WHERE channel_id=? AND id=? AND state='held'",
           sent ? [text ?? null, at?.toISOString() ?? now, now, channelId, id] : [now, now, channelId, id],
         );
-        if (sent && changes > 0) await recordSentReply(tx, salt, id);
+        if (sent && changes > 0) {
+          if (mail !== undefined) await noteMail(tx, salt, id, mail);
+          await recordSentReply(tx, salt, id);
+        }
         if (changes > 0) await tidyReply(tx, salt, id);
       });
     },

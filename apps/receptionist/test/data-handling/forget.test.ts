@@ -129,10 +129,10 @@ describe('contacts.forget (M5.70)', () => {
     // What a search of the mailbox found of them before a message was sent (s46-gmail).
     const [mail] = addressIds(r.salt, { email: EMAIL });
     await r.store.run(
-      "insert into mail_seen values ('channel.gmail', ?, 'g1', 't1', 'left', '2026-01-01T00:00:00Z', 'Hello')",
+      "insert into mail_seen values ('channel.gmail', ?, 'g1', 'g1', 't1', 'left', '2026-01-01T00:00:00Z', 'Hello')",
       [mail],
     );
-    await r.store.run("insert into mail_looks values ('channel.gmail', ?, '2026-01-01T00:00:00Z')", [mail]);
+    await r.store.run("insert into mail_looks values ('channel.gmail', ?, '2026-01-01T00:00:00Z', 0)", [mail]);
     const data = await r.open();
     const result = await data.forget({ email: 'Jordan@Example.com' }, { actor: 'operator', via: 'cli' });
     await data.close();

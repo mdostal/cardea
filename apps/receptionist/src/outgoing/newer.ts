@@ -2,11 +2,12 @@
 // message it answers, not against the moment it is approved: whoever approves may not have seen what came in between.
 // They say that they have with the mark `replies.show` gives, which names the last row of every record at that moment.
 // The mark is signed with the install's own key for that one reply and that person, with every account that was known as
-// theirs: a changed number, a mark of another reply, or one from before an account was linked says nothing.
+// theirs, and for the text it had then: a changed number or text, a mark of another reply, or one from before an account
+// was linked says nothing.
 //
 // The same mark names what of ours was out then (s46-approve): a message of ours the approver was shown may be written
 // on top of, any later one may not.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 import { mailName, seenMail } from './mailboxes.js';
 import type { OutMessage } from './out.js';
@@ -27,7 +28,10 @@ export interface Basis {
 export interface HeldFor {
   readonly replyId: string;
   readonly contactId: string;
+  /** A digest of the text it has in Cardea. */
+  readonly text: string;
 }
+const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export interface NewerMessage {
   readonly channelId: string;
@@ -48,14 +52,15 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
     at: string;
     contact: string;
     left: number;
+    text: string;
   }>(
     `select channel_id as channel, thread_id as thread, in_reply_to as answers, record_seq as seq, created_at as at,
-            contact_id as contact, parts_left as left
+            contact_id as contact, parts_left as left, coalesce(edited_text, draft_text) as text
        from held_replies where id = ?`,
     [replyId],
   );
   if (reply === undefined) return undefined;
-  const of = { held: { replyId, contactId: reply.contact }, partsLeft: Number(reply.left) };
+  const of = { held: { replyId, contactId: reply.contact, text: textOf(reply.text) }, partsLeft: Number(reply.left) };
   const heard =
     reply.answers === null
       ? undefined
@@ -77,7 +82,7 @@ const sendKey = (salt: string, sendId: string) =>
 
 const signature = (salt: string, held: HeldFor, people: ReadonlySet<string>, rows: string): string =>
   createHmac('sha256', salt)
-    .update(JSON.stringify(['seen', held.replyId, held.contactId, [...people].sort(), rows]), 'utf8')
+    .update(JSON.stringify(['seen', held.replyId, held.contactId, held.text, [...people].sort(), rows]), 'utf8')
     .digest('hex');
 
 /**
@@ -139,6 +144,23 @@ export async function readMark(
   };
 }
 
+/**
+ * The mark for the same yes given with another text: whoever approves a reply and changes its text in one go has seen
+ * what was shown with it. Undefined for a mark that says nothing.
+ */
+export async function carryMark(
+  files: readonly InstallFile[],
+  salt: string,
+  held: HeldFor,
+  mark: string,
+  text: string,
+): Promise<string | undefined> {
+  if ((await readMark(files, salt, held, mark)) === NOTHING_SEEN) return undefined;
+  const [rows] = mark.split('_') as [string];
+  const { maybe } = await personOf(files, salt, [held.contactId]);
+  return `${rows}_${signature(salt, { ...held, text: textOf(text) }, maybe, rows)}`;
+}
+
 /** Everything heard from these ids after `basis` that `seen` does not name, newest first. */
 export async function newerThan(
   files: readonly InstallFile[],
@@ -157,7 +179,7 @@ export async function newerThan(
         where contact_id in (select value from json_each(?)) and direction = 'heard'
           and not (seq <= ? and contact_id in (select value from json_each(?)))
           and ${bySeq ? 'seq > ?' : 'at > ?'}
-        order by seq desc limit 20`,
+        order by seq desc limit 200`,
       [ids, seen.row(receptionistId), shown, bySeq ? (basis.seq as number) : basis.at],
     );
     found.push(...rows.map((row) => ({ ...row, other: receptionistId !== own })));

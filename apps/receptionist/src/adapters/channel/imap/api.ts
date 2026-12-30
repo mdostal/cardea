@@ -141,6 +141,17 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       if (sent.some((row) => header(row.payload, 'in-reply-to') === id)) return [...sent, ...drafts];
       return [...sent, ...drafts, m];
     },
+    async drafts(_to, parent) {
+      await select(s.drafts);
+      const found = await search({ deleted: false, header: { 'in-reply-to': parent } });
+      const box = await select(s.drafts);
+      const all = [];
+      for (const n of found) {
+        const message = await read(n);
+        if (message) all.push({ draft: randomUUID(), stamp: `${box.uidValidity}:${n}`, message });
+      }
+      return all;
+    },
     async exists(_ref, parent) {
       await select(s.drafts);
       return (await search({ deleted: false, header: { 'in-reply-to': parent } })).length > 0;

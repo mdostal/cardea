@@ -47,7 +47,7 @@ export async function readShown(
         files,
         salt,
         { home: installOf(store).home, persons: [person], channelId: reply.channelId },
-        { maxAgeMs: FRESH_MS, now },
+        { maxAgeMs: FRESH_MS, now, patient: serving },
       );
       const failed = serving ? [...mail.failed, ...mail.away] : mail.failed;
       const line = {

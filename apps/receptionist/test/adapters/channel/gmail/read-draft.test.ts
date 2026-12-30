@@ -77,3 +77,34 @@ it.for(['sent', 'dropped'])('S6.24 records a draft as %s', async (state, { onTes
   expect((await r.replies()).map((row) => row.state)).toEqual([state]);
   expect(r.fake.writes).toEqual(['drafts']);
 });
+
+it.for(['"Guest, Alex" <guest@example.com>', 'Guest, Alex <guest@example.com>', 'guest@example.com (Alex)'])(
+  'a mail from %s is read and answered like any other',
+  async (from, { onTestFinished }) => {
+    const r = await mailRig((f) => {
+      const [first] = f.messages;
+      if (first?.payload.headers?.[0]) first.payload.headers[0].value = from;
+    });
+    onTestFinished(() => r.close());
+    expect(r.errors).toEqual([]);
+    expect(r.fake.drafts[0]?.raw).toContain('To: guest@example.com\r\n');
+    expect(await r.replies()).toHaveLength(1);
+  },
+);
+
+it('a mail whose sender cannot be read is not lost in silence', async ({ onTestFinished }) => {
+  const told: string[] = [];
+  const r = await mailRig(
+    (f) => {
+      const [first] = f.messages;
+      if (first?.payload.headers?.[0]) first.payload.headers[0].value = 'Alex <guest@example.com';
+    },
+    {},
+    undefined,
+    { tell: (text) => void told.push(text) },
+  );
+  onTestFinished(() => r.close());
+  await r.advance();
+  expect(r.fake.writes).toEqual([]);
+  expect(told).toEqual([expect.stringMatching(/whose sender Cardea cannot read/)]);
+});

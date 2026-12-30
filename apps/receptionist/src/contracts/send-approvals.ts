@@ -75,6 +75,9 @@ export interface ApprovedContent {
 
 export type ApprovalOutcome = 'sent' | 'failed' | 'unknown';
 
+/** The code of an ask that was never filed: more is open with this person than the service can show. */
+export const TOO_MUCH_OPEN = 'too-much-open';
+
 /** A refusal or failure of the approval service; `unreachable` when it could not be reached at all. */
 export class ApprovalError extends Error {
   constructor(

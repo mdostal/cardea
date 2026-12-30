@@ -8,6 +8,7 @@ import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { clearMail } from './mailboxes.js';
 import { recordLeft } from './record.js';
 import type { OutgoingSend, OutgoingSends } from './sends.js';
 
@@ -33,6 +34,8 @@ export async function recoverSends(
     try {
       const file = await openReceptionistFile(home, slug);
       try {
+        // A look belongs to the run that made it, and its mailbox may be gone by now.
+        await clearMail(file.store);
         await finishCut(file.store, outgoing, now);
         await tidyFinished(file.store, await ensureContactSalt(file.store));
       } finally {

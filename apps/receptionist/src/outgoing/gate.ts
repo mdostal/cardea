@@ -16,7 +16,7 @@ import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
-import { MAIL_FAILED, mustBeRead, readMail } from './mailboxes.js';
+import { isMail, MAIL_FAILED, mustBeRead, noteMail, readMail } from './mailboxes.js';
 import {
   type ChannelGate,
   idsOf,
@@ -58,8 +58,10 @@ export interface GateDeps {
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
 /** The looks after that search, the last one just before the service is called, take it when it is not older than this. */
 const SAME_LOOK_MS = 30_000;
-/** A setting may try several at once. */
-const BY_ITSELF_MS = 60_000;
+/** What a setting sends is searched for right before it goes: only the call to the service lies between. */
+const BY_ITSELF_MS = 2_000;
+/** A draft is no send. */
+const DRAFT_MS = 60_000;
 const readIt = (purpose: Outgoing['purpose']) =>
   purpose === 'call'
     ? 'Read it first. To call anyway, put them on a new list.'
@@ -67,6 +69,12 @@ const readIt = (purpose: Outgoing['purpose']) =>
 const UNSAID = 'Not sent: it does not say up to where the conversation was read.';
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** The id a mailbox gave the mail that left, by which a later search knows it. */
+const mailId = ({ channelId }: Outgoing, value: unknown): string | undefined => {
+  const { id } = (typeof value === 'object' && value !== null ? value : {}) as { id?: unknown };
+  return isMail(channelId) && typeof id === 'string' && id !== '' ? id : undefined;
+};
 
 /** A call has no reply that could be approved; everything else can be let go by a yes given with this shown. */
 const stays = (purpose: Outgoing['purpose']) =>
@@ -126,7 +134,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   async function people(to: OutgoingTo, live = false): Promise<{ ids: string[][]; persons: Person[] }> {
     const ids = idsOf(salt(), to);
     if (ids.length === 0) throw new StoppedError('Not sent: it names nobody it could go to.');
-    const found = (files: InstallFile[]) => Promise.all(ids.map((of) => personOf(files, salt(), of)));
+    const found = (files: InstallFile[]) => Promise.all(ids.map((of) => personOf(files, salt(), of, to.emails)));
     return { ids, persons: await (live ? found([own]) : withFiles(found)) };
   }
 
@@ -233,9 +241,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     // The mailboxes are searched before the person is claimed: an answer in a running chat waits for a claim, and never
     // for a search. What comes in meanwhile the two looks below find on the record.
     if (checked)
-      await withFiles(async (files) =>
-        mustBeRead(await mailOf(files, persons, message.to, message.channelId, message.automatic ? BY_ITSELF_MS : 0)),
-      );
+      await withFiles(async (files) => mustBeRead(await mailOf(files, persons, message.to, message.channelId, 0)));
     const sendId =
       purpose === 'answer' && message.answers !== undefined
         ? answerId(salt(), store.receptionistId, message, message.answers.ref, message.answers.part ?? replyPart(0))
@@ -294,13 +300,20 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       await Promise.resolve(deps.tell?.(unknown.message)).catch(() => {});
       throw unknown;
     }
-    await note(message, sendId, ids, 'sent');
+    await note(message, sendId, ids, 'sent', mailId(message, value));
     return value;
   }
 
   /** What left is not taken back by a record that failed: the send then stays as handed over. */
-  async function note(message: Outgoing, sendId: string, ids: string[][], state: 'sent' | 'unknown'): Promise<void> {
+  async function note(
+    message: Outgoing,
+    sendId: string,
+    ids: string[][],
+    state: 'sent' | 'unknown',
+    mail?: string,
+  ): Promise<void> {
     try {
+      if (mail !== undefined && message.replyId !== undefined) await noteMail(store, salt(), message.replyId, mail);
       await record(message, sendId, ids);
       await install().outgoing.settle(sendId, state, now());
     } catch (error) {
@@ -322,7 +335,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           undefined,
           undefined,
           async (files) => {
-            const { failed, away } = await mailOf(files, persons, message.to, message.channelId, BY_ITSELF_MS);
+            const { failed, away } = await mailOf(files, persons, message.to, message.channelId, DRAFT_MS);
             const missing = [...failed, ...away];
             return missing.length > 0 ? MAIL_FAILED(missing) : undefined;
           },

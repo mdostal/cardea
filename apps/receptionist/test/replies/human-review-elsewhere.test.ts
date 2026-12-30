@@ -56,7 +56,7 @@ async function rig() {
     ...hr,
     id: made.reply.id,
     left,
-    heard: (ref: string) => recordHeard(r.store, salt, { ...SLACK, ref, at: later() }),
+    heard: (ref: string, on: object = {}) => recordHeard(r.store, salt, { ...SLACK, ref, at: later(), ...on }),
     tick: () =>
       reviewHeldReplies(r.store, {
         client: hr.client,
@@ -130,4 +130,18 @@ it('an answer on another channel after it was asked stops it too, and the next r
   expect(r.texts('t1')).toEqual([]);
   await r.tick();
   expect(r.asks[1]?.elsewhere?.newer).toEqual([{ channel: 'channel.slack', at: expect.any(String) }]);
+});
+
+it('names what they wrote since in the same conversation too, because its yes counts for that', async () => {
+  const r = await rig();
+  await r.tick();
+  const again = { channelId: TEXT_CHANNEL_ID, threadId: 't1' };
+  await r.heard('m2', again);
+  await r.heard('m3', again);
+  r.approve('req-1');
+  await r.tick();
+  expect(r.texts('t1')).toEqual([]);
+  await r.tick();
+  expect(r.asks[1]?.elsewhere?.newer).toHaveLength(2);
+  expect(r.asks[1]?.elsewhere?.newer[0]?.channel).toBe(TEXT_CHANNEL_ID);
 });

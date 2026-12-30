@@ -171,3 +171,19 @@ it('says that other mail was not read, for a person who has mail here', async ()
   await r.heard('m1');
   expect((await r.show(await r.hold()))?.unread).toEqual([expect.stringMatching(/^Other mail with this person/)]);
 });
+
+it('the yes counts for the text it was shown with; one changed in the same yes is its own', async () => {
+  const r = await rig();
+  await r.heard('m1');
+  const id = await r.hold();
+  await r.left('out-1', { channelId: 'channel.slack', threadId: 'D1' });
+  const seen = (await r.show(id))?.seen;
+  await r.replies.edit(r.home, r.slug, id, 'Something else.');
+  expect(await r.approve(id, seen)).toMatchObject({ ok: false });
+  expect(r.texts('t1')).toEqual([]);
+  const now = (await r.show(id))?.seen;
+  expect(await r.replies.approve(r.home, r.slug, id, 'Wednesday works.', { seen: now as string })).toMatchObject({
+    ok: true,
+  });
+  expect(r.texts('t1')).toEqual(['Wednesday works.']);
+});

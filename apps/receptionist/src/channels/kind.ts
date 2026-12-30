@@ -76,8 +76,8 @@ export interface ChannelContext
       id: string,
       send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,
     ): Promise<boolean>;
-    /** `at`: when it was sent, where the mailbox says so. */
-    finish(id: string, sent: boolean, text?: string, at?: Date): Promise<void>;
+    /** `at`: when it was sent, where the mailbox says so. `mail`: the id of the sent mail there. */
+    finish(id: string, sent: boolean, text?: string, at?: Date, mail?: string): Promise<void>;
     /** Whether it still waits for somebody (or is being sent). */
     waits(id: string): Promise<boolean>;
     /** A draft Cardea keeps itself, with the operator's edits; undefined for one in the mailbox. */

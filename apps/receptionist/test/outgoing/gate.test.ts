@@ -10,7 +10,7 @@ import { NotSentError } from '../../src/contracts/send-approvals.js';
 import { calendarWrite } from '../../src/outgoing/calendar.js';
 import { ANSWER_WAIT_MS, createGate, type GateDeps } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
-import { seenMark } from '../../src/outgoing/newer.js';
+import { basisOf, type HeldFor, seenMark } from '../../src/outgoing/newer.js';
 import { calendarText, handOver } from '../../src/outgoing/permit.js';
 import { addressIds, recordHeard, recordOf } from '../../src/outgoing/record.js';
 import { recoverSends, settleSend, unknownSends } from '../../src/outgoing/settle.js';
@@ -254,7 +254,10 @@ it('what another assistant heard after the reply was written stops it too', asyn
   await r.heard('m2', 'D1', r.other);
   expect(await why(r.send({ replyId: id }))).toMatch(/a new message came in from this person on channel\.slack/);
   const files = [r.store, r.other].map((db) => ({ receptionistId: db.receptionistId, db }));
-  await r.send({ replyId: id, seen: await seenMark(files, r.salt, { replyId: id, contactId: r.id }) });
+  await r.send({
+    replyId: id,
+    seen: await seenMark(files, r.salt, (await basisOf(r.store, r.salt, id))?.held as HeldFor),
+  });
   expect(r.left).toEqual(['Tuesday works.']);
 });
 

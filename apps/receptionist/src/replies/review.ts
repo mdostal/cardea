@@ -17,6 +17,7 @@ import {
   type ApprovedContent,
   type HeldDraftContent,
   NotSentError,
+  TOO_MUCH_OPEN,
 } from '../contracts/send-approvals.js';
 import { threadKey } from '../outgoing/record.js';
 import type { HumanReviewKind } from '../settings/protected.js';
@@ -183,7 +184,7 @@ async function ask(
   // A follow-up of a dispatch is written into the thread of the earlier mail: that conversation is filed with
   // it, and a reply there makes its approval stop counting. Only a first mail in a new thread has none.
   const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.any));
-  const elsewhere = shown === undefined ? undefined : elsewhereOf(shown, reply.channelId);
+  const elsewhere = shown === undefined ? undefined : elsewhereOf(shown);
   // Another list of what is out is another request, for the same text too.
   const beside = elsewhere !== undefined && elsewhere.unanswered.length + elsewhere.newer.length > 0;
   const request: ApprovalAsk = {
@@ -227,9 +228,21 @@ async function ask(
     if (unreachable(error)) {
       await move(store, reply, record, deps, 'unavailable', 'Human Review could not be reached.', { textHash });
     } else {
-      await move(store, reply, record, deps, 'refused', `Human Review refused the request (${codeOf(error)}).`, {
-        textHash,
-      });
+      // Never filed: it is asked as soon as everything its yes would count for can be shown.
+      if (codeOf(error) === TOO_MUCH_OPEN)
+        await move(
+          store,
+          reply,
+          record,
+          deps,
+          'unavailable',
+          'more is open with this person than one request can show. Settle some of it first.',
+          { textHash },
+        );
+      else
+        await move(store, reply, record, deps, 'refused', `Human Review refused the request (${codeOf(error)}).`, {
+          textHash,
+        });
     }
     return;
   }
@@ -504,7 +517,7 @@ async function conversationOf(store: Store, reply: StoredHeldReply, kind: HumanR
 }
 
 /** What the approver has to know beside the thread: our own messages that wait for an answer, and theirs elsewhere. */
-function elsewhereOf({ out, newer, unread }: Shown, channelId: string): ApprovalElsewhere {
+function elsewhereOf({ out, newer, unread }: Shown): ApprovalElsewhere {
   return {
     unanswered: out.map(({ channelId: channel, at, other, words }) => ({
       channel,
@@ -512,7 +525,8 @@ function elsewhereOf({ out, newer, unread }: Shown, channelId: string): Approval
       byAnother: other,
       ...(words === null ? {} : { text: words }),
     })),
-    newer: newer.filter((one) => one.channelId !== channelId).map(({ channelId: channel, at }) => ({ channel, at })),
+    // Those in its own conversation too: their words may not be kept, and the yes counts for them.
+    newer: newer.map(({ channelId: channel, at }) => ({ channel, at })),
     unread,
   };
 }

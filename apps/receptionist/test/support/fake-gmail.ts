@@ -66,6 +66,10 @@ export function fakeGmail() {
     exists: true,
     expired: false,
     failWrite: false,
+    /** Deleting a draft fails, as when Gmail is not reached. */
+    failDelete: false,
+    /** A draft is made and its answer never arrives, as when Cardea stops just then. */
+    loseAnswer: false,
     reads: 0,
     beforeRead: () => {},
     queries: [] as URL[],
@@ -83,6 +87,7 @@ export function fakeGmail() {
       fake.queries.push(url);
       const path = url.pathname.split('/me/')[1];
       if (init?.method === 'DELETE') {
+        if (fake.failDelete) return new Response('outside error', { status: 503 });
         fake.writes.push(`delete ${path}`);
         fake.exists = false;
         return new Response(null, { status: 204 });
@@ -106,6 +111,8 @@ export function fakeGmail() {
         if (fake.failWrite) return new Response('outside error', { status: 503 });
         const { message } = JSON.parse(String(init.body));
         fake.drafts.push({ ...message, raw: Buffer.from(message.raw, 'base64url').toString() });
+        fake.exists = true;
+        if (fake.loseAnswer) return new Response('outside error', { status: 502 });
         return Response.json({
           id: 'd' + fake.drafts.length,
           message: { id: 'dm' + fake.drafts.length, threadId: message.threadId ?? 'tnew' + fake.drafts.length },
@@ -125,9 +132,13 @@ export function fakeGmail() {
           fake.searches.push(url);
           const answer = await fake.onSearch?.(init?.signal);
           if (answer) return answer;
-          const who = /from:"([^"]+)"/.exec(q)?.[1] ?? '';
+          const who = [...q.matchAll(/from:"([^"]+)"/g)].map((one) => one[1]?.toLowerCase() ?? '');
           const found = everything()
-            .filter((m) => m.payload.headers?.some((h) => /^(from|to|cc|bcc)$/i.test(h.name) && h.value.includes(who)))
+            .filter((m) =>
+              m.payload.headers?.some(
+                (h) => /^(from|to|cc|bcc)$/i.test(h.name) && who.some((name) => h.value.toLowerCase().includes(name)),
+              ),
+            )
             .sort((a, b) => Number(b.internalDate ?? 0) - Number(a.internalDate ?? 0));
           return Response.json({ messages: found.map(({ id, threadId }) => ({ id, threadId })) });
         }
@@ -140,6 +151,8 @@ export function fakeGmail() {
             historyId: '11',
             history: [{ messagesAdded: messages.map((message) => ({ message })) }],
           });
+        case 'drafts':
+          return Response.json(fake.exists && fake.drafts.length > 0 ? { drafts: [{ id: 'd1' }] } : {});
         case 'drafts/d1':
           if (!fake.exists) return new Response(null, { status: 404 });
           if (url.searchParams.get('format') === 'raw')

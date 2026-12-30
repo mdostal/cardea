@@ -6,6 +6,7 @@
 //   no further, so a shared line does not make everybody behind it one person.
 //
 // All of this only stops messages. It opens no memory, and words are shown for `known` addresses only, never for a tie.
+import { mailAddress, oneMailbox, spellingsOf } from '../contracts/mail-address.js';
 import type { Store } from '../store/sqlite.js';
 import { addressIds } from './record.js';
 
@@ -45,6 +46,7 @@ const EMAIL_LINE = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>@]+@[^\s<>]+?)>?[.,;]?\s*(
 async function readPairs(
   files: readonly InstallFile[],
   salt: string,
+  emails: readonly string[],
 ): Promise<{ same: Pairs; ties: Pairs; plain: Map<string, string | undefined>; given: Set<string> }> {
   const same: Pairs = new Map();
   const ties: Pairs = new Map();
@@ -58,12 +60,20 @@ async function readPairs(
     for (const id of ids) plain.set(id, of.email?.trim().toLowerCase());
     const [first, ...others] = ids;
     for (const other of others) join(same, first as string, other);
+    // Another way to write it: at Google the same mailbox, elsewhere likely theirs.
+    const written = of.email ? mailAddress(of.email) : undefined;
+    for (const spelling of written === undefined ? [] : spellingsOf(written))
+      for (const id of addressIds(salt, { email: spelling })) {
+        join(written !== undefined && (spelling === written || oneMailbox(written)) ? same : ties, first as string, id);
+        if (!plain.has(id)) plain.set(id, spelling);
+      }
     return first;
   };
   const together = (ids: readonly (string | null | undefined)[]) => {
     const [first, ...others] = ids.filter((id): id is string => typeof id === 'string' && id !== '');
     for (const other of others) join(ties, first as string, other);
   };
+  for (const email of emails) address({ email });
   for (const { db } of files) {
     for (const link of await db.all<{ a: string; b: string }>(
       'select alias_contact_id as a, contact_id as b from contact_links',
@@ -114,9 +124,17 @@ function closure(start: Iterable<string>, pairs: Pairs): Set<string> {
   return found;
 }
 
-/** The person behind an address, as far as the receptionists of this install can tell. */
-export async function personOf(files: readonly InstallFile[], salt: string, ids: readonly string[]): Promise<Person> {
-  const { same, ties, plain, given } = await readPairs(files, salt);
+/**
+ * The person behind an address, as far as the receptionists of this install can tell. `emails`: addresses a message goes
+ * to in plain, so that another spelling of one is found too.
+ */
+export async function personOf(
+  files: readonly InstallFile[],
+  salt: string,
+  ids: readonly string[],
+  emails: readonly string[] = [],
+): Promise<Person> {
+  const { same, ties, plain, given } = await readPairs(files, salt, emails);
   const known = closure(ids, same);
   const tied = [...known].flatMap((id) => [...(ties.get(id) ?? [])]);
   const maybe = new Set([...known, ...closure(tied, same)]);

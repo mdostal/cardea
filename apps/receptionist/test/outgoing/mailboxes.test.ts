@@ -5,13 +5,15 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
-import type { FoundMail, MailSearch } from '../../src/outgoing/found-mail.js';
+import type { FoundMail, MailFound, MailSearch } from '../../src/outgoing/found-mail.js';
 import { createGate, type GateDeps } from '../../src/outgoing/gate.js';
-import { MAIL_ADDRESSES, serveMailbox, sweep } from '../../src/outgoing/mailboxes.js';
+import { MAIL_ADDRESSES, readMail, serveMailbox, sweep } from '../../src/outgoing/mailboxes.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
 import { saidBetween } from '../../src/outgoing/out.js';
 import { handOver } from '../../src/outgoing/permit.js';
-import { addressIds, recordHeard, recordTie } from '../../src/outgoing/record.js';
+import { personOf } from '../../src/outgoing/person.js';
+import { addressIds, recordHeard, recordLeft, recordTie } from '../../src/outgoing/record.js';
+import { recoverSends } from '../../src/outgoing/settle.js';
 import { createRepliesService } from '../../src/replies/service.js';
 import { readShown } from '../../src/replies/shown.js';
 import { holdReply } from '../../src/replies/store.js';
@@ -56,11 +58,13 @@ async function rig(channels: string[] = ['channel.gmail']) {
   /** The mailbox: the mail with each address, and who was asked for. */
   const mailbox: Record<string, FoundMail[]> = {};
   const asked: string[] = [];
-  const box = { search: (async (address) => mailbox[address] ?? []) as MailSearch };
+  const box = {
+    search: (async (spellings) => ({ mails: spellings.flatMap((one) => mailbox[one] ?? []) })) as MailSearch,
+  };
   const serve = (on = store) => {
-    const close = serveMailbox(on, 'channel.gmail', (address, signal) => {
-      asked.push(address);
-      return box.search(address, signal);
+    const close = serveMailbox(on, 'channel.gmail', (spellings, signal) => {
+      asked.push(spellings[0] as string);
+      return box.search(spellings, signal);
     });
     onTestFinished(() => close().catch(() => {}));
     return close;
@@ -256,13 +260,13 @@ it('a mailbox that does not answer in time stops it on every channel and is name
 
 it('a search that answers after the time is not written down, and one that fails counts as not read', async () => {
   const r = await rig();
-  let late: (mails: FoundMail[]) => void = () => {};
+  let late: (found: MailFound) => void = () => {};
   r.box.search = () =>
     new Promise((resolve) => {
       late = resolve;
     });
   expect(await r.send({}, { mailWaitMs: 20 })).toMatch(/could not be read/);
-  late([HAND]);
+  late({ mails: [HAND] });
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(await r.count('mail_seen')).toBe(0);
   expect(await r.count('mail_looks')).toBe(0);
@@ -287,7 +291,7 @@ it('an answer in a running conversation and what the operator types never wait f
 it('an answer goes out while another message to the same person still waits for the mailbox', async () => {
   const r = await rig();
   await r.heard('m1');
-  let answer: (mails: FoundMail[]) => void = () => {};
+  let answer: (found: MailFound) => void = () => {};
   const searching = new Promise<void>((begun) => {
     r.box.search = () =>
       new Promise((resolve) => {
@@ -298,7 +302,7 @@ it('an answer goes out while another message to the same person still waits for 
   const other = r.send({ channelId: 'channel.gmail' });
   await searching;
   expect(await r.send({ purpose: 'answer', answers: { ref: 'm1' } })).toBe('it left');
-  answer([]);
+  answer({ mails: [] });
   // It left meanwhile, so the other one is on top of it.
   expect(await other).toMatch(/has no answer yet/);
   expect(r.left).toEqual(['channel.slack']);
@@ -393,3 +397,120 @@ it('what was read goes after a day, and with the connection', async () => {
   await r.close();
   expect([await r.count('mail_seen'), await r.count('mail_looks')]).toEqual([0, 0]);
 });
+
+it('an address with marks around it is searched without them, and one no search can take is a gap a yes accepts', async () => {
+  const r = await rig();
+  await r.heard('m1');
+  r.time.now += 60_000;
+  for (const typed of ['a&b@example.com', 'a/b@example.com', 'a=b@example.com', 'jörg@example.com'])
+    expect(await r.send({ to: { emails: [typed] } })).toBe('it left');
+  expect(r.asked.slice(0, 1)).toEqual(['a&b@example.com']);
+  expect(await r.send({ automatic: true, to: { emails: ['"a b"@example.com'] } })).toMatch(/was not searched/);
+  expect(await r.send({ to: { emails: ['"a b"@example.com'] } })).toBe('it left');
+});
+
+it('what the mailbox cannot tell apart is a gap as well', async () => {
+  const r = await rig();
+  r.box.search = async () => ({ mails: [answered], unclear: true });
+  expect(await r.send({ automatic: true })).toMatch(
+    /^Not sent by itself\. In channel\.gmail there is mail with this person/,
+  );
+  expect(await r.send()).toBe('it left');
+});
+
+it.each([
+  ['Ri.Ley+news@gmail.com', 'riley@googlemail.com'],
+  ['riley+news@example.com', 'riley@example.com'],
+])('%s and %s are one person', async (to, known) => {
+  const r = await rig();
+  r.mailbox[known] = [HAND];
+  expect(await r.send({ to: { emails: [to] } })).toMatch(/from your own mailbox/);
+  r.mailbox[known] = [];
+  const [contactId] = addressIds(r.salt, { email: known });
+  r.time.now += 60_000;
+  await recordLeft(r.store, r.salt, {
+    contactId: contactId as string,
+    channelId: 'channel.slack',
+    ref: 'out-1',
+    purpose: 'reply',
+    at: new Date(r.time.now).toISOString(),
+  });
+  expect(await r.send({ to: { emails: [to] } })).toMatch(/our message out-1/);
+});
+
+it('what a setting sends is searched for right before each send, a yes for the moment it is given', async () => {
+  const r = await rig();
+  r.mailbox[MAIL] = [answered];
+  expect(await r.send({ automatic: true })).toBe('it left');
+  await r.heard('m2', { at: new Date(r.time.now + 500).toISOString() });
+  // Seconds later, with mail of theirs or of the operator in between.
+  r.mailbox[MAIL] = [{ ...HAND, id: 'g9', at: new Date(r.time.now + 800).toISOString() }];
+  expect(await r.send({ automatic: true })).toMatch(/from your own mailbox/);
+  expect(r.asked).toHaveLength(2);
+});
+
+it('a search still running when the connection closes writes nothing', async () => {
+  const r = await rig();
+  let late: (found: MailFound) => void = () => {};
+  const searching = new Promise<void>((begun) => {
+    r.box.search = () =>
+      new Promise((resolve) => {
+        late = resolve;
+        begun();
+      });
+  });
+  const send = r.send();
+  await searching;
+  await r.close();
+  late({ mails: [HAND] });
+  expect(await send).toMatch(/could not be read/);
+  expect([await r.count('mail_seen'), await r.count('mail_looks')]).toEqual([0, 0]);
+});
+
+it('a start clears what the run before found, also of a mailbox that is no longer connected', async () => {
+  const r = await rig();
+  r.mailbox[MAIL] = [HAND];
+  await r.send();
+  expect(await r.count('mail_seen')).toBe(1);
+  await r.connect(r.store, []);
+  const { outgoing } = r.registry;
+  await recoverSends(
+    r.home,
+    outgoing,
+    [r.slugs.studio as Slug],
+    () => r.time.now,
+    () => {},
+  );
+  expect([await r.count('mail_seen'), await r.count('mail_looks')]).toEqual([0, 0]);
+});
+
+it('a failed search is shared by all who only wait, and its pause grows to five minutes; a yes asks at once', async () => {
+  const r = await rig();
+  r.box.search = async () => {
+    throw new Error('503');
+  };
+  const persons = await personsOf(r);
+  const look = (patient: boolean) =>
+    readMail(
+      [{ receptionistId: r.store.receptionistId, db: r.store }],
+      r.salt,
+      { home: r.home, persons },
+      { maxAgeMs: 60_000, now: r.time.now, patient },
+    );
+  const failed = { failed: ['channel.gmail'] };
+  // An hour of looks every 15 seconds, by three waiting replies.
+  for (let n = 0; n < 240; n++, r.time.now += 15_000)
+    for (let reply = 0; reply < 3; reply++) expect(await look(true)).toMatchObject(failed);
+  expect(r.asked.length).toBeGreaterThan(10);
+  expect(r.asked.length).toBeLessThan(18);
+  const before = r.asked.length;
+  expect(await look(false)).toMatchObject(failed);
+  expect(r.asked).toHaveLength(before + 1);
+  r.box.search = async () => ({ mails: [] });
+  await look(false);
+  expect(await look(true)).toMatchObject({ failed: [] });
+});
+
+const personsOf = async (r: Awaited<ReturnType<typeof rig>>) => [
+  await personOf([{ receptionistId: r.store.receptionistId, db: r.store }], r.salt, [r.id], [MAIL]),
+];

@@ -2,6 +2,10 @@
 // wrote there by hand; and a real mail reply that is approved, stopped by it, or changed in the mailbox meanwhile.
 import { expect, it, onTestFinished, vi } from 'vitest';
 import type { Message } from '../../../../src/adapters/channel/gmail/mail.js';
+import { readMail } from '../../../../src/outgoing/mailboxes.js';
+import { saidBetween } from '../../../../src/outgoing/out.js';
+import { personOf } from '../../../../src/outgoing/person.js';
+import { addressIds } from '../../../../src/outgoing/record.js';
 import { createRepliesService } from '../../../../src/replies/service.js';
 import { createTriage, mailTriage } from '../../../../src/triage/index.js';
 import { fakeGmail, incoming } from '../../../support/fake-gmail.js';
@@ -33,17 +37,19 @@ it('finds what was written either way in any thread, by address, and reads the h
     // They only stand in it beside others: nobody of the two wrote to the other.
     mail('others', 'else@example.com', `${OWN}, ${GUEST}`, 5),
   ];
-  expect(await api.search('Guest@Example.com', never)).toEqual([
-    { id: 'copy', thread: 'thread-copy', at: '2026-03-04T09:00:00.000Z', left: true, words: 'Words of copy & more' },
-    { id: 'hand', thread: 'thread-hand', at: '2026-03-03T09:00:00.000Z', left: true, words: 'Words of hand & more' },
-    {
-      id: 'theirs',
-      thread: 'thread-theirs',
-      at: '2026-03-02T09:00:00.000Z',
-      left: false,
-      words: 'Words of theirs & more',
-    },
-  ]);
+  expect(await api.search([GUEST], never)).toEqual({
+    mails: [
+      { id: 'copy', thread: 'thread-copy', at: '2026-03-04T09:00:00.000Z', left: true, words: 'Words of copy & more' },
+      { id: 'hand', thread: 'thread-hand', at: '2026-03-03T09:00:00.000Z', left: true, words: 'Words of hand & more' },
+      {
+        id: 'theirs',
+        thread: 'thread-theirs',
+        at: '2026-03-02T09:00:00.000Z',
+        left: false,
+        words: 'Words of theirs & more',
+      },
+    ],
+  });
   const [search, ...rest] = fake.queries.filter((url) => url.pathname.includes('/messages'));
   expect(search?.searchParams.get('q')).toBe(
     `{from:"${GUEST}" to:"${GUEST}" cc:"${GUEST}" bcc:"${GUEST}"} -in:drafts -in:chats`,
@@ -63,7 +69,7 @@ it('spam, a machine’s own reply and a mail that never left are no answer and n
     mail('away', GUEST, OWN, 3, { 'Auto-Submitted': 'auto-replied' }),
     mail('draft', OWN, GUEST, 4, {}, ['DRAFT']),
   ];
-  expect((await api.search(GUEST, never)).map((one) => one.id)).toEqual(['hand']);
+  expect((await api.search([GUEST], never)).mails.map((one) => one.id)).toEqual(['hand']);
 });
 
 it('looks further a few times when the newest mail says nothing, and then gives up; an odd address is no query', async () => {
@@ -73,15 +79,56 @@ it('looks further a few times when the newest mail says nothing, and then gives 
   const page = (id: string, nextPageToken: string) => async () =>
     Response.json({ messages: [{ id, threadId: `thread-${id}` }], nextPageToken });
   fake.onSearch = () => (fake.searches.length === 1 ? page('others', 'two') : page('hand', 'three'))();
-  expect((await api.search(GUEST, never)).map((one) => one.id)).toEqual(['hand']);
+  expect((await api.search([GUEST], never)).mails.map((one) => one.id)).toEqual(['hand']);
   expect(fake.searches.map((url) => url.searchParams.get('pageToken'))).toEqual([null, 'two']);
   fake.searches = [];
   fake.onSearch = page('others', 'more');
-  await expect(api.search(GUEST, never)).rejects.toThrow('Too much other mail');
+  expect(await api.search([GUEST], never)).toEqual({ mails: [], unclear: true });
   expect(fake.searches).toHaveLength(3);
   fake.searches = [];
-  for (const odd of ['a"b@example.com', 'x} in:anywhere', '']) await expect(api.search(odd, never)).rejects.toThrow();
+  for (const odd of ['a"b@example.com', 'x} in:anywhere', ''])
+    expect(await api.search([odd], never)).toEqual({ mails: [], unclear: true });
   expect(fake.searches).toEqual([]);
+});
+
+it.each([
+  ['a comma in the quoted name', '"Guest, Alex" <guest@example.com>'],
+  ['a comma nobody quoted', 'Guest, Alex <guest@example.com>'],
+  ['an encoded name', '=?UTF-8?Q?Guest=2C_J=C3=B6rg?= <Guest@Example.com>'],
+  ['a comment', 'guest@example.com (Alex, at work)'],
+  ['another address as the name', '"else@example.com" <guest@example.com>'],
+])('knows a mail of theirs with %s', async (_, from) => {
+  const { fake, api } = fakeGmail();
+  fake.messages = [];
+  fake.mailbox = [mail('theirs', from, OWN, 2)];
+  expect((await api.search([GUEST], never)).mails).toMatchObject([{ id: 'theirs', left: false }]);
+});
+
+it('a mail whose sender cannot be read is not called read, unless a newer one says who wrote last', async () => {
+  const { fake, api } = fakeGmail();
+  fake.messages = [];
+  fake.mailbox = [mail('odd', `Alex <guest@example.com`, OWN, 3), mail('hand', OWN, GUEST, 2)];
+  expect(await api.search([GUEST], never)).toMatchObject({ mails: [{ id: 'hand' }], unclear: true });
+  fake.mailbox.push(mail('later', OWN, GUEST, 4));
+  expect((await api.search([GUEST], never)).unclear).toBeUndefined();
+});
+
+it('looks for an address with a plus tag with and without it', async () => {
+  const { fake, api } = fakeGmail();
+  fake.messages = [];
+  fake.mailbox = [mail('tag', 'guest+work@example.com', OWN, 3), mail('none', GUEST, OWN, 2)];
+  const found = await api.search(['guest+work@example.com', GUEST], never);
+  expect(found.mails.map((one) => one.id)).toEqual(['tag', 'none']);
+});
+
+it('a mail to several names is theirs too, and a name that looks like an address is none', async () => {
+  const { fake, api } = fakeGmail();
+  fake.messages = [];
+  fake.mailbox = [
+    mail('group', OWN, `Team: "Else, Kim" <else@example.com>, "Guest, Alex" <${GUEST}>;`, 2),
+    mail('name', OWN, `"${GUEST}" <else@example.com>`, 3),
+  ];
+  expect((await api.search([GUEST], never)).mails.map((one) => one.id)).toEqual(['group']);
 });
 
 /** A mail reply that waits in the mailbox of a connection that sends on a yes. */
@@ -186,4 +233,30 @@ it('a draft is kept in Cardea while the mailbox cannot be searched, and nothing 
   r.fake.onSearch = undefined;
   expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
   expect(r.fake.posted).toHaveLength(1);
+});
+
+it('its own mail is known by its id, so one written by hand a minute later stands beside it', async () => {
+  const r = await rig();
+  r.time.elapse(61_000);
+  expect(await r.approve()).toMatchObject({ ok: true });
+  const at = r.now();
+  // The mail that left, and one the operator wrote themselves in another thread.
+  r.fake.mailbox.push({ ...mail('s1', OWN, GUEST, 1), internalDate: String(at) });
+  const people = addressIds(r.salt, { email: GUEST });
+  const open = async () => {
+    const files = [{ receptionistId: r.store.receptionistId, db: r.store }];
+    await readMail(
+      files,
+      r.salt,
+      { home: r.home, persons: [await personOf(files, r.salt, people)] },
+      { maxAgeMs: 0, now: r.now() },
+    );
+    const none = { leftTo: async () => [] } as unknown as Parameters<typeof saidBetween>[1];
+    return (await saidBetween(files, none, r.store.receptionistId, people)).open;
+  };
+  r.time.elapse(60_000);
+  expect((await open()).map((one) => one.byHand ?? false)).toEqual([false]);
+  r.fake.mailbox.push({ ...mail('hand', OWN, GUEST, 1), internalDate: String(at + 60_000) });
+  r.time.elapse(60_000);
+  expect((await open()).map((one) => one.byHand ?? false).sort()).toEqual([false, true]);
 });
