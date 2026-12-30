@@ -54,8 +54,7 @@ function checkout() {
   const keys = generateKeyPairSync('ed25519');
   const key = join(mkdtempSync(join(tmpdir(), 'cardea-prebuilt-key-')), 'release.pem');
   writeFileSync(key, keys.privateKey.export({ type: 'pkcs8', format: 'pem' }));
-  const publicKey = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  return { root, key, publicKey };
+  return { root, key, publicKey: keys.publicKey };
 }
 
 function signRelease(t: ReturnType<typeof checkout>, out: string, ...more: string[]) {
