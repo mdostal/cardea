@@ -110,13 +110,20 @@ describe('UI.32 the operator UI shell', () => {
 
   it('public listener has no ui', async () => {
     const open = track(createPublicServer());
-    for (const url of ['/ui', '/ui/', '/ui/index.html', '/ui/devices']) {
+    for (const url of ['/ui', '/ui/', '/ui/index.html', '/ui/devices', '/meet-panel']) {
       expect((await open.inject({ method: 'GET', url })).statusCode, url).toBe(404);
     }
     expect(
       (await open.inject({ method: 'POST', url: '/api/v1/ui/session', headers: SAME_ORIGIN, payload: '{}' }))
         .statusCode,
     ).toBe(404);
+
+    for (const name of ['code', 'pass', 'meeting', 'notes', 'stop', 'ask'])
+      expect(
+        (await open.inject({ method: 'POST', url: `/api/v1/panel/${name}`, headers: SAME_ORIGIN, payload: '{}' }))
+          .statusCode,
+        name,
+      ).toBe(404);
 
     // The running service, with the public listener on: the UI is on the operator listener only. The
     // public listener starts only when an adapter declares routes, so one fake channel adapter does.
@@ -138,7 +145,7 @@ describe('UI.32 the operator UI shell', () => {
     });
     try {
       expect(service.publicUrl).toBeDefined();
-      expect((await fetch(`${service.publicUrl}/ui/`)).status).toBe(404);
+      for (const at of ['/ui/', '/meet-panel']) expect((await fetch(`${service.publicUrl}${at}`)).status, at).toBe(404);
       expect((await fetch(`${service.operatorUrl}/ui/`)).status).toBe(200);
     } finally {
       await service.close();

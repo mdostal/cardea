@@ -889,6 +889,33 @@ The link of such a meeting is kept until the transcript was found or the day aft
 - **When something is wrong,** the meeting's page says what to do: give the right again, enable the API, or that Google was busy. Cardea asks again only within the day, at growing pauses, and waits as long as Google asks it to.
 - **Stop reading transcripts** on the Google card takes it away from every receptionist, and the calendar goes on. Google lists the permission until you press **Remove Google**: giving one up at Google would end the calendar's too.
 
+## Cardea in Google Meet's side panel
+
+A panel beside your own Google Meet (PANT-4315; **not proven live**: tested with stand-ins for Google Meet and for Google's script). It shows what was said and noted in this meeting, takes notes when Cardea is not there yet, stops them, and answers a question only you see. It is a control, not ears: Cardea still hears the meeting by one of [the ways in](#the-ways-into-a-meeting).
+
+**What you need**
+
+- An https address that your own browser reaches ([Private address](operator-ui.md#signing-in)). Google Meet frames no other. Nobody else has to reach it, and the panel is never on the public listener. Without one, the page says that first and nothing else.
+- A Google Workspace account. A private add-on is for the people of one organisation; an account ending in `@gmail.com` can only publish to everybody.
+- One yes in Chrome. Your address is a private one, so Chrome (142 and newer) asks whether `meet.google.com` may reach your local network. If you say no, the panel stays empty. That Google Meet's page lets this question come up is **not proven live**.
+
+**Set it up.** Open **Settings → Ways into your meetings → Cardea inside Google Meet**. It names each step in Google's console with its link, takes the number of your Google project, and has the text to paste there with your address filled in. `cardea meetings panel show <slug>` prints the same, and `cardea meetings panel set <number>` files the text as `meet-panel-deployment.json` in Cardea's folder. Cardea opens nothing at Google and signs in nowhere. Do not publish the add-on: **Install** in the list of deployments is enough.
+
+**Opening it.** The first time, the panel shows a code and nothing about the meeting. Type the code on the same settings page, for the receptionist it is for. Type only a code you see in your own Google Meet: whoever has that panel can then use it. The code works once, for 10 minutes.
+
+**What that browser may do then.** It has a pass, stored hashed, which ends after 30 days, is listed on the settings page and can be withdrawn there. Signing out the browser that approved it withdraws it at once; when that sign-in only runs out, the pass goes on to its own end. Without a pass the panel clears itself and shows a code again. The pass opens the panel's own few routes, for one receptionist: the lines and notes of a meeting, take notes, stop, ask. Settings, approvals, callers and every other operation refuse it.
+
+- **Which meeting** it is, the panel learns from Google's script in your browser, and Cardea cannot check that. So a browser with a pass can **send this receptionist into any Google Meet whose code it knows**, and read, stop and ask in any one that receptionist is in at that moment. A meeting a panel sent it into says so in the list of meetings.
+- **Take notes now** sends Cardea in like "Join" on the Meetings page, with the same sentence about telling everybody, which you confirm first.
+- **Stop** is your stop on the page: Cardea leaves, or stops hearing the meeting on this computer.
+- **What it shows and answers** can be seen by others when you share your whole screen. So it holds only what was said, the points noted, and what was agreed or is open; a question is answered from these alone. The private notes of an assistant sitting in, your own notes, the brief and your knowledge are in neither. Ask about those on the call screen.
+
+**What is loaded from Google.** While the panel is open in Google Meet, its page loads one script from Google, `https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js`, because Google closes a panel that does not use it. Cardea gives it the number of your Google project and asks it for the meeting's code. No other page of Cardea loads it, and opened outside Google Meet the panel loads nothing. Google does not allow pinning the file by its hash, so you trust Google with this page:
+
+- The script runs inside the page. If it were changed to do harm, it could read what the panel shows and hand it to Google Meet's page, which it talks to anyway, or put it into the address it loads from Google.
+- It could also use the pass while the panel is open: read, send the receptionist in, stop and ask, as above.
+- It cannot reach the rest of Cardea: the page has no sign-in, may ask only the panel's routes, opens no window or other frame, and does not leave its address. That is what the browser is told; it is a fence, not a proof.
+
 ## Joining by phone
 
 Most meeting services have a dial-in number. A receptionist that answers the phone can use it: it calls that number from its own number, sends the meeting id and the passcode as tones, and then talks and listens as on any call. It works on a Twilio and on a Plivo line (PANT-4256; on Plivo not proven live, [the run sheet](testing/dial-in-plivo.md) says what a check has to show). It needs a number bought or taken over with a carrier account Cardea holds; `cardea doctor` says when it cannot dial in, and why.

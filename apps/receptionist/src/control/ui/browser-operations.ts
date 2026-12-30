@@ -195,6 +195,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.transcript.fetch': 'run',
   // Having Google write one by itself (PANT-4313) changes a meeting there: it waits for Approve.
   'meetings.transcript.auto': 'request',
+  // Google Meet's side panel (PANT-4315): what it needs, the project number, and withdrawing a browser's pass. The yes
+  // to a panel's code is the person route /api/v1/ui/panel, never an operation.
+  'meetings.panel.show': 'run',
+  'meetings.panel.set': 'run',
+  'meetings.panel.withdraw': 'run',
   // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',

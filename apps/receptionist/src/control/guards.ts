@@ -119,6 +119,20 @@ function isReturnFromAnotherSite(request: FastifyRequest): boolean {
   );
 }
 
+/** Route config of the one page Google Meet may show in its frame (D197); the page's own rules name who may. */
+export const FRAMED_ROUTE = Object.freeze({ framedByGoogleMeet: true });
+
+/** True for the load of that page in a frame: a GET page load, never a fetch or a form post. */
+function isFramedPage(request: FastifyRequest): boolean {
+  const config = request.routeOptions.config as { framedByGoogleMeet?: boolean } | undefined;
+  return (
+    config?.framedByGoogleMeet === true &&
+    request.method === 'GET' &&
+    request.headers['sec-fetch-mode'] === 'navigate' &&
+    request.headers['sec-fetch-dest'] === 'iframe'
+  );
+}
+
 /**
  * Pure scope filter (B6b.6): returns the operations in `registry` that are exposed on `surface`
  * (not excluded) and whose declared scopes are all held in `scopes`.
@@ -227,7 +241,8 @@ export function registerGuards(app: FastifyInstance, deps: GuardDeps): void {
     if (
       typeof secFetchSite === 'string' &&
       secFetchSite.toLowerCase() === 'cross-site' &&
-      !isReturnFromAnotherSite(request)
+      !isReturnFromAnotherSite(request) &&
+      !isFramedPage(request)
     ) {
       request.log.warn({ method: request.method, route: request.routeOptions.url }, 'refused cross-site request');
       return apiError(reply, 'forbidden');

@@ -54,6 +54,17 @@ function page() {
     'settings.show': () => ok({ receptionist: SLUG, revision: 1, knowledge_entries: [], settings: [], adapters: [] }),
     'settings.install.show': () => ok({}),
     'meetings.ways': () => ok({ receptionist: SLUG, services: SERVICES }),
+    'meetings.panel.show': () =>
+      ok({
+        receptionist: SLUG,
+        address: null,
+        needs: [],
+        project_number: null,
+        steps: [],
+        manifest: null,
+        from_google: '',
+        passes: [],
+      }),
     'settings.set': (input: unknown) => {
       sent.push(input);
       return pending('ap-0009');

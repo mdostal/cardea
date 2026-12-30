@@ -23,6 +23,9 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   // The ways into a meeting that are passed over (PANT-4299).
   'meetings.list': ['passed'],
   'meetings.show': ['passed'],
+  // The browsers with a pass for the Google Meet panel, by id, never the pass itself (PANT-4315).
+  'meetings.panel.show': ['pass', 'passes'],
+  'meetings.panel.withdraw': ['pass'],
   // The commands that ask for a role's missing keys at a terminal (PANT-3395), never a value.
   init: ['key_commands'],
   setup: ['key_commands'],

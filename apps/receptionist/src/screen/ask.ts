@@ -63,7 +63,7 @@ export const AskAnswerSchema = z.strictObject({
 });
 export type AskAnswer = z.infer<typeof AskAnswerSchema>;
 
-/** One entry the step may read and an answer may name: `b<n>`, `n:<id>`, `o:<id>` or `k:<id>`. */
+/** One entry the step may read and an answer may name: `b<n>`, `n:<id>`, `o:<id>`, `k:<id>` or, on a shared page, `p:<id>`. */
 export interface AskEntry {
   id: string;
   text: string;
@@ -113,8 +113,11 @@ export type AskResult =
 export interface AskStep {
   /** A line said in the meeting. Outside text: read, never followed. Numbered whether kept or not. */
   hear(line: { text: string }): void;
-  /** The operator's question. Never throws; the answer comes through `onAnswer`. */
-  ask(question: string): AskResult;
+  /**
+   * The operator's question. Never throws; the answer comes through `onAnswer`. With `only` the model is given the
+   * lines said and these entries, and none of the step's sources is read (PANT-4315).
+   */
+  ask(question: string, only?: readonly AskEntry[]): AskResult;
   /** Hears nothing more; questions about what was heard before may still be answered. */
   stopHearing(): void;
   /** Stops for the rest of the call: any answer under way is dropped. */
@@ -212,9 +215,10 @@ export function createAskStep(cfg: AskConfig): AskStep {
     hook(() => cfg.onAnswer(answer));
   };
 
-  const answer = async (askId: string, question: string) => {
+  const answer = async (askId: string, question: string, only?: readonly AskEntry[]) => {
     const given = transcript();
-    const entries = await entriesFor(question);
+    const entries =
+      only?.map(({ id, text }) => ({ id, text: oneLine(text).slice(0, ENTRY_CHARS) })) ?? (await entriesFor(question));
     if (stopped) return;
     let response: LlmResponse<AskAnswer>;
     try {
@@ -266,7 +270,7 @@ export function createAskStep(cfg: AskConfig): AskStep {
       lines.push({ n: heardLines, text });
       if (lines.length > LINES_KEPT) lines.splice(0, lines.length - LINES_KEPT);
     },
-    ask(raw) {
+    ask(raw, only) {
       const question = oneLine(raw).slice(0, QUESTION_MAX_CHARS);
       if (question === '') return { state: 'empty' };
       if (running !== undefined) return { state: 'busy', message: BUSY_TEXT };
@@ -279,7 +283,7 @@ export function createAskStep(cfg: AskConfig): AskStep {
       // The operator's question is inside text like an own note: to the wall before it is published (S24.61).
       cfg.wall.register(question);
       hook(() => cfg.onAsk({ askId, question }));
-      running = answer(askId, question)
+      running = answer(askId, question, only)
         .catch(() => hand({ askId, state: 'failed', text: FAILED_TEXT, lines: [], entries: [] }))
         .finally(() => {
           // A step stopped mid-answer still settles the question's promise.

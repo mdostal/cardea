@@ -15,6 +15,7 @@ import { phonePage } from '../../control/ui/phone-page.js';
 import { approveView } from '../../control/ui/view-approval.js';
 import { resolveListenConfig } from '../../core/listen-config.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
+import { runningService } from '../../home/run-file.js';
 import { UI_DEVICE_LABEL } from '../../home/token.js';
 import type { OperationServices } from '../types.js';
 
@@ -28,12 +29,17 @@ export interface UiPairIo {
 
 const WILDCARDS = new Set(['0.0.0.0', '::']);
 
-/** The address the browser opens: the operator listener's `/ui/`. */
-export function uiAddress(env: NodeJS.ProcessEnv): { url: string; everyAddress: boolean } {
+/**
+ * The address the browser opens: the operator listener's `/ui/`. A running service wrote down where it listens; the
+ * environment of this terminal may name another home's port, and counts only while nothing runs (PANT-4559).
+ */
+function uiAddress(home: HomePath, env: NodeJS.ProcessEnv): { url: string; everyAddress: boolean; running: boolean } {
   const { host, port } = resolveListenConfig(env).operator;
   const everyAddress = WILDCARDS.has(host);
   const name = everyAddress ? '127.0.0.1' : host.includes(':') ? `[${host}]` : host;
-  return { url: `http://${name}:${port}/ui/`, everyAddress };
+  const service = runningService(home);
+  const url = service === undefined ? `http://${name}:${port}/ui/` : new URL('/ui/', service.operatorUrl).href;
+  return { url, everyAddress, running: service !== undefined };
 }
 
 /** The QR code of `payload`, in terminal block characters. Its only input is the address. */
@@ -71,7 +77,7 @@ export async function runUiPair(
   if (unknown.length > 0) {
     throw new Error(`No receptionist ${unknown.join(', ')}. Run \`cardea receptionist list\` to see them.`);
   }
-  const { url, everyAddress } = uiAddress(io.env);
+  const { url, everyAddress, running } = uiAddress(home, io.env);
   const phone = await phonePage(home, io.services);
   // Built before the code exists, from the address alone.
   const qr = phone === undefined ? undefined : addressQr(phone);
@@ -79,6 +85,7 @@ export async function runUiPair(
   io.write(
     `Open ${url} and sign in with this code:\n\n    ${formatCode(code)}\n\n` +
       `It works once, within ${PAIRING_TTL_MS / 60_000} minutes, for ${chosen.length === 0 ? 'no receptionist' : chosen.join(', ')}.\n` +
+      (running ? '' : 'This Cardea is not running, so nothing answers there yet: start it first.\n') +
       (everyAddress
         ? "The operator listener answers on every address: from another device, use this machine's network address instead of 127.0.0.1.\n"
         : '') +

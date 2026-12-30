@@ -99,6 +99,8 @@ const meetingFields = {
   can_take_last_call: z.boolean(),
   /** What the receptionist still lacks for this meeting, before it is over; empty when it is ready. */
   missing: z.array(z.strictObject({ piece: z.enum(READY_PIECES), says: z.string(), fix: z.string() })),
+  /** Sent in from a Google Meet panel (PANT-4315). */
+  from_panel: z.literal(true).optional(),
   title: outside(),
   organiser: outside(),
 };
@@ -147,6 +149,7 @@ interface RowFacts {
   missing: readonly MissingPiece[];
   lastCalls: ReadonlySet<string>;
   ways: ReadonlyMap<string, WayIn>;
+  fromPanel: ReadonlySet<string>;
 }
 
 /** What a row says beside what is stored of the meeting. */
@@ -158,10 +161,11 @@ const factsOf = async (
   missing: await missingFor(ctx, slug, meetings),
   lastCalls: await lastCallsOf(ctx, slug, meetings),
   ways: (await meetingsOf(ctx).waysIn?.(ctx.home, slug, meetings)) ?? new Map(),
+  fromPanel: (await meetingsOf(ctx).fromPanel?.(ctx.home, slug)) ?? new Set(),
 });
 
 const row =
-  (slug: string, { missing, lastCalls, ways }: RowFacts) =>
+  (slug: string, { missing, lastCalls, ways, fromPanel }: RowFacts) =>
   (meeting: StoredMeeting) => ({
     id: meeting.id,
     origin: meeting.origin,
@@ -176,6 +180,7 @@ const row =
     joiner: meeting.joinerId,
     can_take_last_call: lastCalls.has(meeting.id),
     missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
+    ...(fromPanel.has(meeting.id) ? { from_panel: true as const } : {}),
     title: meeting.title ?? null,
     organiser: meeting.organiser ?? null,
   });

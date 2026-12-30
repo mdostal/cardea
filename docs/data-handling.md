@@ -25,6 +25,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
 | Recordings | a Twilio line: the carrier, under your account; a Plivo line: `recordings/` on this machine, the carrier's copy being deleted; a meeting: `recordings/` on this machine | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
+| Passes of Google Meet panels | `meet-panel.json` in Cardea's own folder, for the whole install | for each browser with [the panel](meetings.md#cardea-in-google-meets-side-panel): a hash of its pass, the receptionist, the browser's kind ("Chrome on Linux"), who approved it by session id, and from when to when; and the number of your Google project. Nothing of a meeting. A pass goes when it is withdrawn, or with the next new one after its 30 days |
 
 Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
 
@@ -109,6 +110,7 @@ A line then goes when the transcript of every call that said it is deleted, and 
 
 ## What Cardea cannot erase
 
+- **What Google's script saw.** While the [side panel in Google Meet](meetings.md#cardea-in-google-meets-side-panel) is open, its page runs one script from Google, which can read what the panel shows: names, words and notes of that meeting. Google's own terms hold for it. Without the panel nothing of this is loaded.
 - **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore. The database copies an update kept on this machine (see [updates](updates.md)) are deleted with the person, except the copy of an update that has not ended yet; the command says so.
 - **Recordings held by the provider** when it offers no deletion or refuses. The command counts them and lists their ids, so you can delete them in the provider's console.
 - **Logs held by the provider**: the carrier's own call log, and what a speech or model provider keeps.
