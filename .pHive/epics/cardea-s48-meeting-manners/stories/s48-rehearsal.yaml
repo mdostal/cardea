@@ -1,0 +1,17 @@
+id: s48-rehearsal
+epic: cardea-s48-meeting-manners
+title: "A meeting of our own shows that it behaves"
+status: pending
+ticket: PANT-0
+complexity: medium
+methodology: bdd
+depends_on: ["s48-opening", "s48-language-once", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]
+description: "Two of our own accounts and played, invented voices, once with the operator there and once without. The first part runs before the assistant joins an outsider's meeting again."
+acceptance_criteria:
+- "Given the four stories s48-with-me, s48-opening, s48-not-mine and s48-language-once are merged, then a first rehearsal of ten minutes with the operator there has no word of the assistant after its opening except to its name."
+- "Given the whole epic, then a second rehearsal of twenty minutes, half of it with the operator away, has every line under the right name or an honest 'Speaker', every long silence explained, and no half sentence answered."
+- "Given each fault in the research brief, then an invented sentence of its shape stands in the played script and in the suite that runs against every runtime."
+- "Given the rehearsal, then nobody from outside is in it, nothing opens on the desktop, and nothing is heard there."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

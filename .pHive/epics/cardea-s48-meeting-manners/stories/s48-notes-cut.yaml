@@ -1,0 +1,17 @@
+id: s48-notes-cut
+epic: cardea-s48-meeting-manners
+title: "Notes that say where they stop, and tasks that are tasks"
+status: pending
+ticket: PANT-0
+complexity: medium
+methodology: bdd
+depends_on: ["s48-who-spoke"]
+description: "The notes begin with when and why they end early. A remark on somebody's own set-up is no task."
+acceptance_criteria:
+- "Given it was removed, cut off or asked to leave before the others were done, then the first line of the notes and the message to the operator say when and why."
+- "Given 'my headset is acting up today' at the start, then there is no action item; given 'I will send you the right link afterwards', then there is one."
+- "Given it was removed by a person, then it does not come back by itself."
+- "Given the notes rules change, then the notes tests of real requests and complaints still find every one of theirs."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

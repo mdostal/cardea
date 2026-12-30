@@ -1,0 +1,67 @@
+name: cardea-s48-meeting-manners
+title: "Manners in a meeting: listen, wait for its name, and say who spoke"
+status: planned
+ticket: PANT-0
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D38", "D51", "D170"]
+proposed_decisions:
+- "D198: when the operator is in the meeting, or expected there, the assistant only listens and takes notes, and speaks only when called by name; a stance chosen by the operator wins"
+- "D199: in a meeting code alone says which languages the assistant speaks, once"
+done_when: "In a meeting of our own with two accounts, the assistant opens with one short line, says nothing more until its name is said, and its notes name both people and say where and why they begin, pause and end."
+stories:
+- id: s48-with-me
+  ticket: PANT-0
+  title: "Quiet when the operator is in the meeting"
+  complexity: high
+  depends_on: []
+- id: s48-opening
+  ticket: PANT-0
+  title: "One short line to begin with"
+  complexity: medium
+  depends_on: ["s48-with-me"]
+- id: s48-not-mine
+  ticket: PANT-0
+  title: "A question for somebody else is not answered"
+  complexity: high
+  depends_on: ["s48-with-me"]
+- id: s48-language-once
+  ticket: PANT-0
+  title: "The language line once, and never to somebody who speaks the language"
+  complexity: medium
+  depends_on: ["s48-with-me"]
+- id: s48-let-them-finish
+  ticket: PANT-0
+  title: "It waits until a sentence is over"
+  complexity: high
+  depends_on: ["s48-not-mine"]
+- id: s48-refusal
+  ticket: PANT-0
+  title: "A refusal says something that fits, and why it came is known"
+  complexity: medium
+  depends_on: ["s48-let-them-finish"]
+- id: s48-who-spoke
+  ticket: PANT-0
+  title: "Who said it"
+  complexity: high
+  depends_on: ["s48-with-me"]
+- id: s48-quiet-or-deaf
+  ticket: PANT-0
+  title: "Two silent minutes are explained"
+  complexity: medium
+  depends_on: ["s48-who-spoke"]
+- id: s48-notes-cut
+  ticket: PANT-0
+  title: "Notes that say where they stop, and tasks that are tasks"
+  complexity: medium
+  depends_on: ["s48-who-spoke"]
+- id: s48-rehearsal
+  ticket: PANT-0
+  title: "A meeting of our own shows that it behaves"
+  complexity: medium
+  depends_on: ["s48-opening", "s48-language-once", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]
