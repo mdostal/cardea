@@ -131,7 +131,7 @@ describe('J3.129 settings: the meetings block', () => {
     const h = await settingsHome();
     const refused = await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3']);
     expect(refused.code).toBe(1);
-    expect((await h.stored('studio')).document.meetings).not.toHaveProperty('keep_days');
+    expect((await h.stored('studio')).document).not.toHaveProperty('meetings.keep_days');
     expect((await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3', '--yes'])).code).toBe(0);
     expect((await h.stored('studio')).document).toMatchObject({ meetings: { keep_days: 3 } });
     // A period that was stored before the default changed (PANT-4255) stays.

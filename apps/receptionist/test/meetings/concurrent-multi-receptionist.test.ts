@@ -361,6 +361,8 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         wayIn: () => 'usable',
         notesByPhone: false,
         takesLastCall: () => false,
+        notesPossible: false,
+        forNotes: () => undefined,
       },
       startsAt,
     );
