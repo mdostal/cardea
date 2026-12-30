@@ -10,8 +10,11 @@ export const SILENT_MS = 5 * MINUTE;
 /** How long it stays once everybody who was there has gone (recorders do not count as people). */
 export const DESERTED_MS = 30_000;
 export const DEFAULT_MAX_MINUTES = 60;
-/** How long it stays by phone where nothing is heard and nobody knows when the meeting is over. */
-export const UNCOUNTED_SILENT_MS = 15 * MINUTE;
+/**
+ * How long it stays by phone where nothing is heard and nobody knows when the meeting is over. Shorter than the time
+ * between two announcements (`REPEAT_EVERY_MS`): its own lines count as sound, and it would never leave.
+ */
+export const UNCOUNTED_SILENT_MS = 12 * MINUTE;
 
 export interface StayFacts {
   /** When it was let in. */

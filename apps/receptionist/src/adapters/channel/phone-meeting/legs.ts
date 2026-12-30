@@ -103,6 +103,8 @@ export interface LegTableDeps {
   /** Says which keys (a leg id, a call id) this channel instance answers for. */
   claim(key: string): void;
   unclaim(key: string): void;
+  /** The phone company named the call of this leg. */
+  called?(leg: Leg, callId: string): void;
   /** Remembers a leg that is over, for a request of it that comes late. */
   ended(legId: string, callId: string): void;
   warn(error: unknown, msg: string): void;
@@ -500,6 +502,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
   const known = (leg: Leg, callId: string): void => {
     leg.callId = callId;
     deps.claim(callId);
+    deps.called?.(leg, callId);
     leg.onCall?.(callId);
   };
 

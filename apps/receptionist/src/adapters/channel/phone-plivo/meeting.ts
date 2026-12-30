@@ -12,7 +12,13 @@
 // - Once the bridge is through its questions, what it asks for again is pressed on the stream (`sendDTMF`). That it is
 //   heard there, and that the tones before the stream are, was read in Plivo's documentation and not tried.
 import { randomBytes } from 'node:crypto';
-import type { JoinRequest, MeetingJoiner, MeetingSound, PublicSocket } from '../../../contracts/index.js';
+import type {
+  JoinRequest,
+  MeetingJoiner,
+  MeetingJoinTarget,
+  MeetingSound,
+  PublicSocket,
+} from '../../../contracts/index.js';
 import { createCarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { createLegTable, type Leg, type PhoneMeetingConfig, STEP_WINDOW_MS } from '../phone-meeting/legs.js';
 import { isBridgeSpeech } from '../phone-meeting/phrases.js';
@@ -76,8 +82,8 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
   const dialer = config === undefined ? undefined : createPlivoMeetingDialer(config.numbers);
   /** What this file keeps about a leg besides the table's own: its voice, its ticket, its sound, its ids. */
   const own = new Map<string, { speech: Speech; ticket: string; tap: SoundTap; ids: Set<string> }>();
-  /** The voice of a join that is about to be placed, by meeting. */
-  const voices = new Map<string, Speech>();
+  /** The voice of a join that is about to be placed. */
+  const voices = new WeakMap<MeetingJoinTarget, Speech>();
 
   /** A caller may just be ending: it looks again for a while, and stops when nobody wants the meeting any more. */
   const lineCameFree = async (req: JoinRequest): Promise<boolean> => {
@@ -112,7 +118,7 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
       const speech = await deps.speech().catch(() => undefined);
       if (speech === undefined) return 'provider_error';
       if (!(await lineCameFree(req))) return 'no_line_free';
-      voices.set(req.meetingId, speech);
+      voices.set(req.target, speech);
       return undefined;
     },
     lineGone: 'lost',
@@ -120,8 +126,9 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
     forwards: false,
     refusing: deps.refusing,
     changed: deps.changed,
-    // Ids are claimed below: a call is known by the request's id first and by its own once it is answered.
+    // A call is known by the request's id first and by its own once it is answered: both are claimed, for its leg.
     claim() {},
+    called: (leg, callId) => named(leg, callId),
     unclaim(key) {
       const mine = own.get(key);
       if (mine === undefined) return;
@@ -137,8 +144,7 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
   const mineOf = (leg: Leg) => {
     let mine = own.get(leg.id);
     if (mine === undefined) {
-      const speech = voices.get(leg.meetingId);
-      voices.delete(leg.meetingId);
+      const speech = voices.get(leg.target);
       if (speech === undefined) return undefined;
       mine = {
         speech,
@@ -208,20 +214,6 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
     joiner: {
       ...joiner,
       canJoin: (target) => config !== undefined && joiner.canJoin(target),
-      async join(req) {
-        try {
-          return await joiner.join({
-            ...req,
-            onCall: (callId) => {
-              const leg = table.byMeeting(req.meetingId);
-              if (leg !== undefined) named(leg, callId);
-              req.onCall?.(callId);
-            },
-          });
-        } finally {
-          voices.delete(req.meetingId);
-        }
-      },
       sound,
       // As long as the bridge makes anybody wait, and its phone rings: this is not the short way back of a browser.
       rejoins: { times: REDIALS, waitSeconds: (config?.admitWaitSeconds ?? 0) + (config?.settleSeconds ?? 0) + 60 },
@@ -244,7 +236,6 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
       if (leg === undefined) return '<Hangup/>';
       if (/^[-a-f\d]{32,36}$/i.test(call) && leg.callId !== call) {
         table.known(leg, call);
-        named(leg, call);
       }
       return answered(leg);
     },

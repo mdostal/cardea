@@ -30,11 +30,11 @@ describe('a meeting with nobody in it (J3.135)', () => {
       await rig.elapse(30_000);
     }
     expect(over).toBe(false);
-    // Nobody speaks and nobody knows when it is over: it leaves after a quarter of an hour, counted from the
+    // Nobody speaks and nobody knows when it is over: it leaves after twelve minutes, counted from the
     // announcement and not from a prompt. By phone five silent minutes say nothing about who is there (PANT-4256).
     for (let i = 0; i < 5; i += 1) await rig.elapse(60_000);
     expect(over).toBe(false);
-    for (let i = 0; i < 11 && !over; i += 1) await rig.elapse(60_000);
+    for (let i = 0; i < 8 && !over; i += 1) await rig.elapse(60_000);
 
     await rig.twilio.last().call?.sessionEnded();
     expect(await run.done).toMatchObject({ state: 'ended', reason: 'silent' });
