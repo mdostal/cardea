@@ -9,8 +9,8 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { MeetPanel } from '../meetings/MeetPanel';
 import { WAY_LABELS } from '../meetings/way-labels';
-import { MeetPanel } from './MeetPanel';
 import { Result, useSaved } from './saved';
 
 const ALL = Object.keys(WAY_LABELS) as MeetingWay[];
