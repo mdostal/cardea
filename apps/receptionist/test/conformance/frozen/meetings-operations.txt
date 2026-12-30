@@ -3828,6 +3828,9 @@
                   "null"
                 ]
               },
+              "can_take_last_call": {
+                "type": "boolean"
+              },
               "missing": {
                 "type": "array",
                 "items": {
@@ -3884,6 +3887,7 @@
               "platform",
               "way_in",
               "joiner",
+              "can_take_last_call",
               "missing",
               "title",
               "organiser"
@@ -4428,6 +4432,9 @@
                 "null"
               ]
             },
+            "can_take_last_call": {
+              "type": "boolean"
+            },
             "missing": {
               "type": "array",
               "items": {
@@ -4543,6 +4550,7 @@
             "platform",
             "way_in",
             "joiner",
+            "can_take_last_call",
             "missing",
             "title",
             "organiser",
