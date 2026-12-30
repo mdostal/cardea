@@ -1,0 +1,31 @@
+id: s45-order
+epic: cardea-s45-ways-into-meetings
+title: "An order of ways in for each meeting service"
+status: done
+ticket: PANT-4311
+proof:
+- apps/receptionist/test/operations/meetings-ways.test.ts
+- apps/receptionist/test/meetings/runner.ways.test.ts
+- apps/receptionist/test/meetings/way-claims.test.ts
+- apps/receptionist/test/meetings/notes-mine.test.ts
+- apps/receptionist/test/meetings/fallback/fallback.test.ts
+- apps/operator-ui/test/meeting-ways-page.test.tsx
+complexity: high
+methodology: bdd
+depends_on: []
+description: "meetings.order becomes an order per service, with new kinds for a feed and for a transcript afterwards. The runner takes the next way after a failure and never runs two live ways at once."
+acceptance_criteria:
+- "Given a service, then the operator reads and changes its order on the page, in the CLI, the API and MCP, and sees which ways are not set up and what they would need."
+- "Given the update, then every receptionist joins in the order it did before, also one that never set any and one that uses the hosted way; the new order is offered as a change to approve."
+- "Given a way that is not set up, then it is skipped with its reason and is no failure."
+- "Given a way that breaks before the meeting, then the next one is tried, down the whole list."
+- "Given a way that drops in the middle, then the same way is tried again as often as it allows, then the next; the gap is marked, and it stays one meeting with one transcript. Given the meeting is over, then that is not taken for a drop."
+- "Given the wait at the door ran out, then that is told apart from a person who said no, and the next way is tried; given a lost sign-in, the same, and the operator is told."
+- "Given a person denied it, removed it or asked it to leave, or locked the meeting, then no other way is tried in that meeting, also not the transcript afterwards."
+- "Given any stance but notes, then ways that only listen are passed over, and the page says why."
+- "Given 'Take notes in my meetings', then it plans meetings of each service with a way set up, each service approved by itself."
+- "Given a restart while a way is live, then the old one is ended before another starts, and a test proves that two are never live, a capture on this computer included."
+- "Given this computer is next, then it only asks."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

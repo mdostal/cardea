@@ -1,0 +1,18 @@
+id: s36-compare
+epic: cardea-s36-call-trust
+title: "Does it tell you anything? The results against your marks"
+status: pending
+ticket: PANT-4182
+complexity: medium
+methodology: bdd
+depends_on: ["s36-wanted", "s36-backed"]
+description: "Insights counts wanted, not wanted and spam for each result, through the filters of conversations.list."
+acceptance_criteria:
+- "Under twenty marked calls it says how many are missing and shows no figures."
+- "Every figure opens the calls behind it."
+- "Marks set by an AI client are left out."
+- "Given fifty marked calls and less than twenty points between backed and nothing behind it, then it says that it tells little and offers to hide it."
+- "It says how many of the calls were marked at all."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

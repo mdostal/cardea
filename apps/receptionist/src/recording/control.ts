@@ -20,7 +20,13 @@ export type RecordingMode = 'audio' | 'transcript_only';
 /** A carrier recording that is running: its id and the one thing that can be done to it. */
 export interface AudioHandle {
   recordingId: string;
+  /** When it began, when that was before now: a meeting's recording that is gone on with. */
+  beganAtMs?: number;
   stop(): Promise<void>;
+  /** Ends it and deletes it, for a stop somebody asked for. Absent, the recording so far is kept. */
+  discard?(): Promise<void> | undefined;
+  /** Since when nothing is recorded any more. */
+  lostAtMs?(): number | undefined;
 }
 
 /** What the call record keeps about a session's recording; merged into the call's `CallFacts`. */
@@ -34,6 +40,10 @@ export interface RecordingFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How far after the session opened the first carrier recording began, in ms: what a turn's `atMs` is offset by in the audio. */
   audioLeadMs?: number;
+  /** When the sound stopped before the session did, in ms from its start; absent when it did not, or is not known. */
+  audioEndMs?: number;
+  /** Somebody had said "stop recording" before the session began. */
+  beganStopped?: true;
   /** The turns kept: every turn up to and including the one that asked to stop, and those after the operator started again. */
   turns: readonly StoredTurn[];
 }
@@ -58,14 +68,33 @@ export type ResumeResult =
   | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live'; unconfirmed?: true }
   | { result: 'failed'; audioError: unknown };
 
+/** Told of what a session keeps as it is kept (PANT-4247): synchronous, never awaited, and only what the transcript has. */
+export interface RecordingSink {
+  /** `openedAt` in the clock's ms: every turn's `atMs` counts from it. Not told of a session that shares another's. */
+  opened(sessionId: string, openedAt: number): void;
+  turn(sessionId: string, turn: StoredTurn): void;
+  /** Nothing from turn `atTurn` on is kept; told again when the caller makes the operator's stop final. */
+  stopped(sessionId: string, atTurn: number, by: 'caller' | 'operator'): void;
+  /** The operator started recording again: turns are kept from here on. */
+  resumed(sessionId: string): void;
+}
+
 export interface RecordingSessions {
-  /** Starts tracking a session. With `sharedWith`, the session joins that live session's recording (one call, two sessions). */
-  open(sessionId: string, init: { mode: RecordingMode; sharedWith?: string }): void;
+  /**
+   * Starts tracking a session. With `sharedWith`, the session joins that live session's recording (one call, two
+   * sessions). `stopped`: somebody had said "stop recording" before it began, so it keeps nothing from the start.
+   */
+  open(
+    sessionId: string,
+    init: { mode: RecordingMode; sharedWith?: string; stopped?: 'caller' | 'operator' | undefined },
+  ): void;
   /** `recording` or `stopped` for a live session; undefined for one that is not live here. */
   state(sessionId: string): 'recording' | 'stopped' | undefined;
   mode(sessionId: string): RecordingMode | undefined;
+  /** True while the recording that was started is not getting any sound. */
+  audioLost(sessionId: string): boolean;
   /** Keeps one line of the transcript, stamped with its offset from the session's start; a no-op once recording stopped. */
-  noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string): void;
+  noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string, saidAt?: number): void;
   /**
    * Starts the carrier recording for a session, once, unless recording already stopped. A start
    * that fails leaves the session transcript only. Resolves when the start settled; never rejects.
@@ -99,6 +128,11 @@ export interface RecordingSessions {
   takeLateStop(sessionId: string): boolean;
   /** True once the caller asked to stop: nothing starts a recording of this call again. */
   stoppedByCaller(sessionId: string): boolean;
+  /**
+   * The call leaves for the operator's phone: its sound is recorded no further, while the transcript goes on if the
+   * call comes back. Never rejects; a stop the carrier did not confirm is tried again.
+   */
+  endAudio(sessionId: string): Promise<void>;
   /** Why `resumeAudio` would refuse now; undefined when it would start. */
   resumeRefusal(sessionId: string): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined;
   /**
@@ -126,9 +160,12 @@ interface Entry {
   /** When the session opened, in the clock's milliseconds: each turn's `atMs` counts from here. */
   openedAt: number;
   stoppedAtTurn?: number;
+  beganStopped?: true;
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
   audioRecordingIds: string[];
+  /** The recording last started, for what it knows about itself. */
+  handle?: AudioHandle | undefined;
   /** When the first of them started, by the clock. */
   audioStartedAtMs?: number;
   notice?: RecordingChange['reason'];
@@ -170,6 +207,8 @@ export function createRecordingSessions(
     clock?: { now(): number };
     /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
     onAudioFailed?(sessionId: string): void;
+    /** Where a running meeting's words are written as they are kept; absent for a call. */
+    sink?: RecordingSink;
   } = {},
 ): RecordingSessions {
   const entries = new Map<string, Entry>();
@@ -178,15 +217,25 @@ export function createRecordingSessions(
   const later = opts.later ?? realLater;
   const clock = opts.clock ?? { now: () => Date.now() };
   const noteAudio = (entry: Entry, handle: AudioHandle): void => {
-    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = clock.now();
+    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = handle.beganAtMs ?? clock.now();
     entry.audioRecordingIds.push(handle.recordingId);
+    entry.handle = handle;
+  };
+
+  /** Ends one recording. One that was asked to stop is deleted where it can be, and the record names it no more. */
+  const endOne = async (entry: Entry, handle: AudioHandle): Promise<void> => {
+    if (entry.state !== 'stopped' || handle.discard === undefined) return handle.stop();
+    await handle.discard();
+    entry.audioRecordingIds = entry.audioRecordingIds.filter((id) => id !== handle.recordingId);
+    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = undefined;
+    if (entry.handle === handle) entry.handle = undefined;
   };
 
   const stopAudio = async (entry: Entry): Promise<void> => {
     const handle = await entry.audio;
     if (handle === undefined) return;
     try {
-      await handle.stop();
+      await endOne(entry, handle);
     } catch (error) {
       entry.unconfirmed.add(handle);
       throw error;
@@ -197,7 +246,7 @@ export function createRecordingSessions(
   const tryAgain = async (entry: Entry): Promise<void> => {
     for (const handle of [...entry.unconfirmed]) {
       try {
-        await handle.stop();
+        await endOne(entry, handle);
         entry.unconfirmed.delete(handle);
       } catch (error) {
         warn(error, 'the carrier still did not confirm that a recording stopped');
@@ -228,34 +277,44 @@ export function createRecordingSessions(
         entries.set(sessionId, shared);
         return;
       }
+      const openedAt = clock.now();
       entries.set(sessionId, {
         mode: init.mode,
-        state: 'recording',
+        state: init.stopped === undefined ? 'recording' : 'stopped',
+        ...(init.stopped === undefined ? {} : { stoppedAtTurn: 0, beganStopped: true as const }),
         live: true,
         turns: [],
-        openedAt: clock.now(),
+        openedAt,
         owner: sessionId,
         audioRecordingIds: [],
-        stoppedByCaller: false,
+        stoppedByCaller: init.stopped === 'caller',
         stopRequests: 0,
         resuming: false,
         unconfirmed: new Set(),
         lateStop: false,
       });
+      opts.sink?.opened(sessionId, openedAt);
     },
     state: (sessionId) => {
       const entry = entries.get(sessionId);
       return entry?.live ? entry.state : undefined;
     },
     mode: (sessionId) => entries.get(sessionId)?.mode,
-    noteTurn(sessionId, role, text, speaker) {
+    audioLost: (sessionId) => entries.get(sessionId)?.handle?.lostAtMs?.() !== undefined,
+    noteTurn(sessionId, role, text, speaker, saidAt) {
       const entry = entries.get(sessionId);
       if (!entry?.live || entry.state !== 'recording' || text === '') return;
-      // A line is stamped when the runtime hands it over (a text channel: when it arrived), and never
+      // A line is stamped when it was begun to be said, where the channel knows (captions of a meeting come
+      // seconds later), else when the runtime hands it over (a text channel: when it arrived), and never
       // earlier than the line before it, so the times rise with the order even when the clock steps back.
       const last = entry.turns.at(-1)?.atMs ?? 0;
-      const atMs = Math.max(last, Math.round(clock.now() - entry.openedAt));
-      entry.turns.push({ idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs });
+      const atMs = Math.max(
+        last,
+        Math.round(Math.min(clock.now(), saidAt ?? Number.POSITIVE_INFINITY) - entry.openedAt),
+      );
+      const turn = { idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs };
+      entry.turns.push(turn);
+      opts.sink?.turn(entry.owner, turn);
     },
     async startAudio(sessionId, start) {
       const entry = entries.get(sessionId);
@@ -274,11 +333,23 @@ export function createRecordingSessions(
         noteAudio(entry, handle);
         // Stopped, or over, while the start was in flight: the recording must not outlive that.
         if (entry.state === 'stopped' || !entry.live) {
-          await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
+          await endOne(entry, handle).catch((error) => warn(error, 'a carrier recording could not be stopped'));
         }
         return handle;
       })();
       await entry.audio;
+    },
+    async endAudio(sessionId) {
+      const entry = entries.get(sessionId);
+      if (!entry?.live || entry.state !== 'recording') return;
+      // One that has not started yet never does.
+      entry.audio ??= Promise.resolve(undefined);
+      try {
+        await stopAudio(entry);
+      } catch (error) {
+        warn(error, 'the recording was not confirmed as stopped before the call was put through');
+        this.retryStop(sessionId, () => {});
+      }
     },
     stoppedByCaller: (sessionId) => entries.get(sessionId)?.stoppedByCaller ?? false,
     resumeRefusal(sessionId) {
@@ -301,7 +372,7 @@ export function createRecordingSessions(
       }
       noteAudio(entry, handle);
       if (entry.stopRequests !== asked || !entry.live) {
-        await handle.stop().catch((error) => {
+        await endOne(entry, handle).catch((error) => {
           entry.unconfirmed.add(handle);
           warn(error, 'a carrier recording could not be stopped');
         });
@@ -317,6 +388,7 @@ export function createRecordingSessions(
       entry.stoppedAtTurn = undefined;
       // The stop the model was to be told about no longer holds.
       entry.notice = undefined;
+      opts.sink?.resumed(entry.owner);
       return { result: 'started', from };
     },
     unconfirmed: (sessionId) => (entries.get(sessionId)?.unconfirmed.size ?? 0) > 0,
@@ -358,10 +430,14 @@ export function createRecordingSessions(
       entry.stopRequests += 1;
       const nowFinal = reason === 'caller_request' && !entry.stoppedByCaller;
       if (nowFinal) entry.stoppedByCaller = true;
-      if (entry.state === 'stopped') return { result: 'already_stopped', ...(nowFinal ? { nowFinal } : {}) };
+      if (entry.state === 'stopped') {
+        if (nowFinal) opts.sink?.stopped(entry.owner, entry.stoppedAtTurn ?? entry.turns.length, 'caller');
+        return { result: 'already_stopped', ...(nowFinal ? { nowFinal } : {}) };
+      }
       // The state flips before anything is awaited: a second request finds it stopped.
       entry.state = 'stopped';
       entry.stoppedAtTurn = entry.turns.length;
+      opts.sink?.stopped(entry.owner, entry.stoppedAtTurn, reason === 'operator' ? 'operator' : 'caller');
       try {
         await stopAudio(entry);
       } catch (audioError) {
@@ -407,15 +483,18 @@ export function createRecordingSessions(
       const entry = entries.get(sessionId);
       if (entry === undefined) return undefined;
       const [firstId, ...moreIds] = entry.audioRecordingIds;
+      const lostAtMs = entry.handle?.lostAtMs?.();
       return {
         recordingMode: entry.mode,
         recordingState: entry.state === 'stopped' ? 'stopped' : 'on',
         ...(entry.stoppedAtTurn === undefined ? {} : { transcriptStoppedAtTurn: entry.stoppedAtTurn }),
+        ...(entry.beganStopped === undefined ? {} : { beganStopped: entry.beganStopped }),
         ...(firstId === undefined ? {} : { audioRecordingId: firstId }),
         ...(moreIds.length === 0 ? {} : { moreAudioRecordingIds: moreIds }),
         ...(entry.audioStartedAtMs === undefined
           ? {}
           : { audioLeadMs: Math.max(0, Math.round(entry.audioStartedAtMs - entry.openedAt)) }),
+        ...(lostAtMs === undefined ? {} : { audioEndMs: Math.max(0, Math.round(lostAtMs - entry.openedAt)) }),
         turns: entry.turns.map((turn) => ({ ...turn })),
       };
     },

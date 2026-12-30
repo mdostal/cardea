@@ -1,0 +1,23 @@
+id: s42-nothing-lost
+epic: cardea-s42-own-note-taker
+title: "A meeting survives a crash"
+status: done
+proof:
+- apps/receptionist/test/meetings/nothing-lost.test.ts
+- apps/receptionist/test/meetings/live-transcript.test.ts
+- apps/receptionist/test/meetings/capture/captured-notes.test.ts
+- apps/receptionist/test/adapters/meet-browser-attach-chrome.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx
+ticket: PANT-4247
+complexity: high
+methodology: bdd
+depends_on: []
+description: "The words of a joined meeting are written while it runs; a restart or a rejoin stays one meeting with one set of notes."
+acceptance_criteria:
+- "Given a Google Meet meeting with 50 turns, when the service is killed, then after the start the turns are stored and notes are written."
+- "Given the connection drops and it gets in again, then there is one meeting, one transcript and one set of notes, with the gap marked."
+- "Given a local capture, when the service is killed, then its notes are written after the next start."
+- "Given stop recording was said, then nothing after it is written, also after a restart."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

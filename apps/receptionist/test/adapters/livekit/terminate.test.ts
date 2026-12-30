@@ -76,3 +76,19 @@ describe('livekit terminate', () => {
     expect(rooms.deleted).toEqual(['talk-example-2']);
   });
 });
+
+it('a turn that still waited when the call ended is handed on (PANT-4295)', async () => {
+  const time = fakeClock();
+  const runtime = createLiveKitRuntime({ rooms: fakeRoomService(), timers: time.timers });
+  const worker = new FakeVoiceWorker();
+  const conversation = createScriptedConversation(() => new Promise(() => {}));
+  const last: string[] = [];
+  (conversation as { lastWords?: (text: string) => void }).lastWords = (text) => void last.push(text);
+  runtime.bindLink('call-3', worker.link, 'talk-example-3');
+  await runtime.attach({ sessionId: 'call-3', contact: CONTACT, conversation, onEvent: () => {} });
+  worker.say('Hello?');
+  worker.say('Tell Robin the gate is open.');
+  await settle();
+  await runtime.terminate('call-3', 'shutdown');
+  expect(last).toEqual(['Tell Robin the gate is open.']);
+});

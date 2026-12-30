@@ -25,7 +25,7 @@ describe('S1.115 the recording default', () => {
     expect(refused.relayNode).toBeUndefined();
     expect(blocked.channel.activeCalls()).toBe(0);
     expect(unanswered.started).toEqual([]);
-    expect(blocked.warnings).toEqual(['a call was refused: the recording choice could not be read']);
+    expect(blocked.warnings).toEqual(['a call was refused: its first words or the recording choice could not be read']);
     // The host refuses a session too, whatever the channel: nothing is created.
     const wired = wireRecording(home, 'phone', unanswered.recorder);
     const begin = wired.recording.begin({ sessionId: 's-1', channelSessionRef: 'call-1' });

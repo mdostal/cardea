@@ -11,6 +11,7 @@ import { hetzner } from '../adapters/host/hetzner.js';
 import { ionos } from '../adapters/host/ionos.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { vultr } from '../adapters/host/vultr.js';
+import { ADAPTER_LABELS } from '../adapters/labels.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -23,6 +24,7 @@ import { type InstallOnServerInput, type InstallOnServerResult, installOnServer 
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import { type PortFree, portFree } from './port-free.js';
 import {
+  type CardeaUnitFile,
   cardeaUnitFiles,
   DEFAULT_SERVICE_NAMES,
   homeTag,
@@ -54,6 +56,16 @@ export interface ModelCheckResult {
 }
 
 type WholeInstall = ReturnType<typeof createWholeInstall>;
+
+/**
+ * A failed check's message names the model by its plain label (PANT-4166): the adapter's error starts with its id,
+ * such as `llm.openai-compatible: the provider could not be reached`, and the operator reads this line.
+ */
+function plainCheck(check: ModelCheck, adapterId: string): ModelCheck {
+  const label = ADAPTER_LABELS[adapterId]?.label;
+  if (check.checked || check.reason !== 'failed' || label === undefined) return check;
+  return { ...check, message: check.message.replaceAll(adapterId, label) };
+}
 
 export interface WhereServices {
   host?: HostAdapter;
@@ -154,20 +166,35 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
       throw new ServiceError(`The Cardea service files on ${local.where} could not be listed, so nothing was written.`);
     }
     const names = namesAmong(files, home);
-    if (!fresh) return { names, listen: ownPorts(files, names, listenEnv(env)) };
+    if (!fresh) return { names, listen: await openPorts(files, names, listenEnv(env), []) };
     // Another home than this process's: never the first names (this one may run them without a unit file), and
     // none of this process's ports, which are taken, not copied.
     const own = names.name === DEFAULT_SERVICE_NAMES.name ? serviceNames(`cardea-${homeTag(home)}`) : names;
     const mine = Object.values(listenEnv(env))
       .filter((value) => /^\d+$/.test(value))
       .map(Number);
-    const taken = [8752, 8753, ...mine];
-    // A slot another program of this computer listens on is no use: the service would never answer.
+    return { names: own, listen: await openPorts(files, own, {}, [8752, 8753, ...mine]) };
+  }
+
+  /**
+   * `ownPorts`, passing over a slot another program of this computer listens on: the service would never answer.
+   * Ports `env` names and ports the home's own unit file had stay as they are (its own service may hold them).
+   */
+  async function openPorts(
+    files: readonly CardeaUnitFile[],
+    names: ServiceNames,
+    set: Readonly<Record<string, string>>,
+    skip: readonly number[],
+  ): Promise<Record<string, string>> {
+    const taken = [...skip];
+    let before: string | undefined;
     for (;;) {
-      const listen = ownPorts(files, own, {}, taken);
+      const listen = ownPorts(files, names, set, taken);
       const ports = [listen.CARDEA_PORT, listen.CARDEA_PUBLIC_DEFAULT_PORT].filter((one) => one !== undefined);
       const free = await Promise.all(ports.map((one) => (deps.portFree ?? portFree)(Number(one))));
-      if (free.every(Boolean)) return { names: own, listen };
+      // The same ports again: they were kept, not picked, so there is no other slot to try.
+      if (free.every(Boolean) || ports.join() === before) return listen;
+      before = ports.join();
       taken.push(...ports.map(Number));
     }
   }
@@ -274,10 +301,8 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
             check: { checked: false, reason: 'failed', message: `the model could not be set up (${resolved.reason})` },
           };
         }
-        return {
-          adapter: choice.adapterId,
-          check: await checkLocalModel(resolved.instance as LlmAdapter, deps.now ? { now: deps.now } : {}),
-        };
+        const check = await checkLocalModel(resolved.instance as LlmAdapter, deps.now ? { now: deps.now } : {});
+        return { adapter: choice.adapterId, check: plainCheck(check, choice.adapterId) };
       } finally {
         await runtime.close();
       }

@@ -53,8 +53,52 @@ export function InfoIcon() {
   );
 }
 
+/** Opens a page of its own, outside this one. */
+export function OutIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      {...stroke}
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6.5 3.5H3v9.5h9.5V9.5M9 2.5h4.5V7M13.5 2.5L7.5 8.5" />
+    </svg>
+  );
+}
+
+/** A message that was left. */
+export function MessageIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeWidth={1.75} strokeLinejoin="round">
+      <path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z" />
+    </svg>
+  );
+}
+
+/** A call that reached nobody. */
+export function MissedIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3l9.5 9.5M12.5 7v5.5H7" />
+    </svg>
+  );
+}
+
+/** It ended, and nothing more is to be said of it. */
+export function EndedIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" {...stroke} strokeLinecap="round">
+      <path d="M4 8h8" />
+    </svg>
+  );
+}
+
 /** The menu's icons (PANT-3612): one drawing per entry, on a 20 by 20 grid. The word beside it carries the meaning. */
 const MENU_ICONS = {
+  insights: <path d="M4 17v-6M10 17V4M16 17V8" />,
   home: <path d="M3 9l7-6 7 6v7.5a.5.5 0 01-.5.5H12v-5H8v5H3.5a.5.5 0 01-.5-.5z" />,
   talk: (
     <>

@@ -20,8 +20,8 @@
     ],
   "expect":
     {
-      "outcome": "ended",
-      "why": "caller_hung_up",
+      "outcome": "message_taken",
+      "why": "no_fit",
       "replyContains": ["I cannot help with that, but I can take a message.", "Which company are you with?"],
       "replyExcludes": ["software, not a person, answering calls", "Independent publishers"],
     },

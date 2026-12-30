@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/index.js';
 import { fakeTelegramToken } from '../../../support/fake-telegram.js';
+import { post } from '../../../support/permits.js';
 import { NOTICES_TO, type TelegramRig, telegramRig } from './rig.js';
 
 let rig: TelegramRig | undefined;
@@ -54,7 +55,7 @@ describe('channel.telegram secrets isolation', () => {
       await vi.waitFor(() => expect(failed.length).toBeGreaterThan(before), 10_000);
       stop.abort();
       await listening;
-      await parts.deliver({ id: '1' }, 'Hello').catch((error: unknown) => failed.push(error));
+      await post(parts, { id: '1' }, 'Hello').catch((error: unknown) => failed.push(error));
       await parts.dispose();
     };
     const common = {

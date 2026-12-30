@@ -3,7 +3,10 @@
 // connection); LinkedIn holds the draft in the receptionist's own file for the operator to send by
 // hand, as `linkedin.paste` does. A call driver (PANT-2950) is one more entry of the same shape.
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { createGate } from '../outgoing/gate.js';
+import type { OutgoingGate } from '../outgoing/message.js';
 import { holdReply } from '../replies/store.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { DispatchDriver, DispatchDrivers, DriverResult } from './service.js';
@@ -53,20 +56,28 @@ export function mailDriver(slug: Slug, composer: MailComposer | undefined): Disp
 }
 
 /** LinkedIn: the draft waits as a held reply; the operator copies it, sends it and runs `linkedin mark-sent`. */
-export function linkedinDriver(store: Store): DispatchDriver {
+export function linkedinDriver(store: Store, gate?: OutgoingGate): DispatchDriver {
   return {
     channel: 'linkedin',
     ready: () => true,
     async prepare(work): Promise<DriverResult> {
       // The thread of a LinkedIn person is their contact id, as `linkedin.paste` keeps it.
+      const { itemId, sessionId, text, expireDays } = work;
+      const { contactId } = work.person;
+      // Sent by hand, so nothing stops it here: the draft says what of ours is still without an answer (s46-gate).
+      const seen = await gate?.draft(
+        { channelId: LINKEDIN, thread: contactId, text, to: { contactIds: [contactId] } },
+        async () => {},
+      );
       const held = await holdReply(store, {
-        sessionId: work.sessionId,
+        sessionId,
         channelId: LINKEDIN,
-        threadId: work.person.contactId,
-        inReplyTo: `dispatch:${work.itemId}`,
-        contactId: work.person.contactId,
-        draftText: work.text,
-        expireDays: work.expireDays,
+        threadId: contactId,
+        inReplyTo: `dispatch:${itemId}`,
+        contactId,
+        draftText: text,
+        expireDays,
+        stopReason: seen?.note,
       });
       if (!held.ok) return { ok: false, reason: 'refused', detail: 'held_reply_refused' };
       return { ok: true, thread: work.person.contactId, replyId: held.reply.id };
@@ -76,5 +87,6 @@ export function linkedinDriver(store: Store): DispatchDriver {
 
 /** The drivers of a process: LinkedIn always, and email when the process holds mail connections. */
 export function dispatchDrivers(slug: Slug, store: Store, composer: MailComposer | undefined): DispatchDrivers {
-  return { email: mailDriver(slug, composer), linkedin: linkedinDriver(store) };
+  const gate = (store as Partial<ReceptionistStore>).install && createGate(store as ReceptionistStore);
+  return { email: mailDriver(slug, composer), linkedin: linkedinDriver(store, gate) };
 }

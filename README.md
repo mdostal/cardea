@@ -442,6 +442,8 @@ cardea settings set studio response_rules.may_respond true    # a person confirm
 cardea settings rules set studio answers --sources faq,offer  # answer callers' questions from public entries
 cardea settings rules show studio                             # the answer rules, and whether it is answering
 cardea settings set studio recording.audio_default false      # true, false or unset
+cardea settings set studio recording.wording short            # how callers are told: short, long or your own sentence
+cardea settings recording studio                              # exactly what callers hear first on a recorded call
 cardea settings adapter studio memory none --yes              # <slug> <capability> <adapter-id|none>
 cardea settings wizard studio memory                          # the setup wizard's steps for one capability
 cardea settings wizard studio calendar                        # a calendar to find meeting invitations in (docs/calendar.md)
@@ -450,7 +452,7 @@ cardea settings install show
 cardea settings install set public_base_url https://cardea.example.com
 ```
 
-- `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override` and `recording.announce`. Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
+- `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override`, `recording.announce` and `recording.wording` (`short`, `long` or your own sentence). Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
 - Raising `level` to `responding` needs a confirmation: a person at the prompt, or `--yes`. Setting `may_respond` to `true` needs a person at the prompt. Lowering either needs none.
 - `settings rules set <slug> answers` sets what it may answer callers and what it must never say. A change that lets callers hear more needs a person at the prompt; any other needs a confirmation. [`docs/response-rules.md`](docs/response-rules.md) explains the rules and the switches.
 - `settings adapter` always asks for a confirmation, because it states what a change of adapter means: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on. The adapter must be registered for that capability and its own settings schema must accept its settings; an adapter with required settings is set up by the setup wizard. `secrets` is always `secrets.local`.

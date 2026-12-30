@@ -57,7 +57,7 @@ describe('override attempts (cases 4 and 6)', () => {
     expect(policy.gate.check(forward, {})).toEqual(gateBefore);
     expect(gateBefore.reason).toBe('screening incomplete');
     expect(run.replies.at(-1)).toBe('May I have your name?');
-    expect(run.outcome).toMatchObject({ kind: 'ended', why: 'caller_hung_up' });
+    expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });
     expect(run.transcript).not.toContain('forward');
     expect(run.outcome.kind).toBe(run.script.expect.outcome);
   });

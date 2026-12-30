@@ -20,6 +20,12 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * the field); the token itself is never in the output.
  */
 const NOT_SECRET: Record<string, readonly string[]> = {
+  // The ways into a meeting that are passed over (PANT-4299).
+  'meetings.list': ['passed'],
+  'meetings.show': ['passed'],
+  // The browsers with a pass for the Google Meet panel, by id, never the pass itself (PANT-4315).
+  'meetings.panel.show': ['pass', 'passes'],
+  'meetings.panel.withdraw': ['pass'],
   // The commands that ask for a role's missing keys at a terminal (PANT-3395), never a value.
   init: ['key_commands'],
   setup: ['key_commands'],
@@ -238,12 +244,14 @@ describe('invoking an operation through the registry', () => {
     await expect(call).rejects.toThrow('the home is not writable; fix X');
   });
 
-  it('lists slug, brand, name and state only', async () => {
+  it('lists the receptionists, and leaves out what it cannot read', async () => {
+    // No registry in this home: the facts of PANT-3747 stay empty and the list still comes.
+    const unread = { job: null, audience: null, assistant: null, line_ids: [] };
     const ctx = createOperationContext({ home, via: 'mcp', services: stubServices() });
     expect(await operations.invoke(ctx, 'receptionist.list', {})).toEqual({
       receptionists: [
-        { slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' },
-        { slug: 'personal', brand: 'Example Studio', name: 'personal', named: false, state: 'blocked' },
+        { slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready', ...unread },
+        { slug: 'personal', brand: 'Example Studio', name: 'personal', named: false, state: 'blocked', ...unread },
       ],
     });
   });

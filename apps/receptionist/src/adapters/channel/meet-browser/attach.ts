@@ -9,13 +9,15 @@
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
 // - D102: only the hidden sign-in driver may enter a scoped password. Never copy a profile.
+// - A Chrome a killed service left behind sits in the meeting and holds the profile. Cardea writes down which Chrome
+//   is its own (OWNER_FILE), and closes that one, and only when the service that started it is gone (PANT-4247).
 // - Chrome draws on the service's hidden display (display.ts), never on the operator's desktop unless the
 //   operator chose `desktop` at the terminal. It starts with an environment written out in full (that
 //   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
 //   notifications, so it shows nothing, plays nothing and asks nothing on the desktop. A hidden display is
 //   not headless mode: it is the same ordinary Chrome, drawing where nobody looks.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +28,8 @@ import { type DisplayHold, NoDisplayError } from './display.js';
 export const DEBUG_ADDRESS = '127.0.0.1';
 /** Chrome writes the port it chose, and the browser's path, to this file in the profile. */
 export const PORT_FILE = 'DevToolsActivePort';
+/** Beside it: the browser path of the Chrome Cardea started there, and the process that started it. */
+export const OWNER_FILE = 'cardea-owner.json';
 const START_MS = 30_000;
 const STOP_MS = 5_000;
 const PROBE_MS = 1_500;
@@ -156,6 +160,66 @@ export function loopbackOnly(port: number): boolean {
   return true;
 }
 
+/** The Chromes this process started and has not closed. */
+const ours = new Set<string>();
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // It is there, and belongs to somebody else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
+/** Whether the Chrome answering at `path` is one Cardea started and whose service is gone. */
+function leftBehind(dir: string, path: string): boolean {
+  try {
+    const owner = JSON.parse(readFileSync(join(profileOf(dir), OWNER_FILE), 'utf8')) as {
+      path?: unknown;
+      pid?: unknown;
+    };
+    if (owner.path !== path || typeof owner.pid !== 'number' || !Number.isInteger(owner.pid) || owner.pid < 1)
+      return false;
+    return owner.pid === process.pid ? !ours.has(path) : !alive(owner.pid);
+  } catch {
+    return false;
+  }
+}
+
+/** Quits a Chrome a killed service left behind, which also takes it out of the meeting; false when it stays. */
+async function closeLeftBehind(dir: string, address: string, endpoint: Endpoint): Promise<boolean> {
+  try {
+    const browser = await chromium.connectOverCDP(`ws://${hostOf(address)}:${endpoint.port}${endpoint.path}`, {
+      timeout: START_MS,
+      noDefaults: true,
+    });
+    const cdp = await browser.newBrowserCDPSession();
+    await cdp.send('Browser.close').catch(() => {});
+    await browser.close().catch(() => {});
+  } catch {
+    // Nothing to talk to any more, or it does not listen: looked at below.
+  }
+  // Chrome lets go of the profile last.
+  const lock = join(profileOf(dir), 'SingletonLock');
+  const locked = () => lstatSync(lock, { throwIfNoEntry: false }) !== undefined;
+  const until = Date.now() + STOP_MS;
+  while (Date.now() < until) {
+    if (!(await answers(address, endpoint)) && !locked()) return true;
+    await sleep(100);
+  }
+  return !(await answers(address, endpoint));
+}
+
+/** Closes the Chrome a killed service left on this profile, and so in its meeting; false when it stays (PANT-4311). */
+export async function closeOldChrome(dir: string): Promise<boolean> {
+  const endpoint = readEndpoint(dir);
+  if (endpoint === undefined || !leftBehind(dir, endpoint.path)) return true;
+  if (!(await answers(DEBUG_ADDRESS, endpoint))) return true;
+  return closeLeftBehind(dir, DEBUG_ADDRESS, endpoint);
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const gone = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 
@@ -204,9 +268,14 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   const address = opts.address ?? DEBUG_ADDRESS;
   let child: ChildProcess | undefined;
   let endpoint = readEndpoint(dir);
-  if (endpoint && (await answers(address, endpoint))) {
-    if (opts.ownedOnly) throw new ProfileInUseError();
-  } else {
+  let open = endpoint !== undefined && (await answers(address, endpoint));
+  if (open && endpoint && opts.ownedOnly) {
+    if (!leftBehind(dir, endpoint.path) || !(await closeLeftBehind(dir, address, endpoint))) {
+      throw new ProfileInUseError();
+    }
+    open = false;
+  }
+  if (!endpoint || !open) {
     // A file left by a Chrome that is gone names a port somebody else may have now.
     rmSync(join(profileOf(dir), PORT_FILE), { force: true });
     // The environment is the display's, in full: nothing of the service's is inherited.
@@ -218,6 +287,10 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
       child.kill('SIGKILL');
       throw error;
     }
+    ours.add(endpoint.path);
+    writeFileSync(join(profileOf(dir), OWNER_FILE), JSON.stringify({ path: endpoint.path, pid: process.pid }), {
+      mode: 0o600,
+    });
   }
   const { port, path } = endpoint;
   // A Chrome found open on the profile may have been started by hand on another address.
@@ -255,6 +328,8 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
         while (Date.now() < until && (await answers(address, endpoint))) await sleep(100);
       }
       rmSync(join(profileOf(dir), PORT_FILE), { force: true });
+      if (child) rmSync(join(profileOf(dir), OWNER_FILE), { force: true });
+      ours.delete(path);
     })();
     return closing;
   };

@@ -9,10 +9,12 @@
 // call is written after `session.ended`: the sink only takes the outcome, and the finish wrapper
 // writes the call, its message and the session's journal (`journal.drain`) in the call's one
 // end-of-call transaction, with its usage facts (`call_usage`). `finish` still waits for the write, and a failed write still fails it.
+
 import type { RecordingControl } from '@cardea/conversation';
 import { missedKindOf } from '../calls/missed.js';
 import { type CallFacts, type InCallTransaction, markMissed, recordCall } from '../calls/sqlite-store.js';
 import { usageOf, writeUsage } from '../calls/usage.js';
+import { type PhoneEnds, storedEnds } from '../contracts/caller-number.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -22,7 +24,10 @@ import type {
   OutcomeSink,
   RuntimeEvent,
 } from '../contracts/index.js';
+import { recordConversation } from '../outgoing/calls.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Store } from '../store/sqlite.js';
 import type { ConversationEventBus } from './bus.js';
 import {
   type EventingHost,
@@ -47,6 +52,8 @@ export interface RecordCallsDeps {
   /** What the host gathered in memory about the session. */
   facts(sessionId: string): CallFacts;
   now(): string;
+  /** True when the call is not this program's to write any more. */
+  skip?(): boolean;
   /** Told of each outcome once its call is written; a rejection fails the finish, as a failed write does. */
   onStored?(entry: OutcomeEntry): Promise<void>;
 }
@@ -101,17 +108,24 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   const checks = new Map<string, NumberCheck>();
   // The name each live call's number is listed under (PANT-3641): outside text, kept for the operator only.
   const listed = new Map<string, string>();
+  // The two numbers of each live phone call (PANT-3747, D157): for the operator's record and nothing else.
+  const phoneEnds = new Map<string, PhoneEnds>();
   const events = createSqliteEventStore(deps.store);
-  const writeEvents: InCallTransaction = async (tx, callId) => {
-    const kept = deps.journal.drain(callId);
-    await events.writeAll(tx, callId, kept?.events ?? [], kept?.stoppedBefore);
-    // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
-    await writeUsage(tx, callId, usageOf(kept?.events ?? []));
-    // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
-    const ended = kept?.events.find((e) => e.type === 'session.ended');
-    const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
-    if (missed !== undefined) await markMissed(tx, callId, missed);
-  };
+  const writeEvents =
+    (beganStopped: boolean, heard: (tx: Store, spoke: boolean) => Promise<void>): InCallTransaction =>
+    async (tx, sessionId, continued) => {
+      const kept = deps.journal.drain(sessionId);
+      const callId = continued?.callId ?? sessionId;
+      const stoppedBefore = beganStopped || kept?.stoppedBefore === true;
+      await events.writeAll(tx, callId, kept?.events ?? [], stoppedBefore, continued?.eventsAfter);
+      // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
+      await writeUsage(tx, callId, usageOf(kept?.events ?? []));
+      // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
+      const ended = kept?.events.find((e) => e.type === 'session.ended');
+      const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
+      if (missed !== undefined) await markMissed(tx, callId, missed);
+      await heard(tx, kept?.events.some((e) => e.type === 'turn.heard') === true);
+    };
 
   const persist = async (sessionId: string) => {
     const found = pending.get(sessionId);
@@ -120,6 +134,9 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     const { entry, endedAt } = found;
     const numberCheck = checks.get(sessionId);
     const listedName = listed.get(sessionId);
+    const ends = await storedEnds(phoneEnds.get(sessionId));
+    const facts = deps.facts(entry.sessionId);
+    if (deps.skip?.() === true) return;
     await recordCall(
       deps.store,
       {
@@ -128,15 +145,23 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         callerAssurance: entry.callerAssurance,
         ...(numberCheck === undefined ? {} : { numberCheck }),
         ...(listedName === undefined ? {} : { listedName }),
+        ...(ends === undefined ? {} : { ends }),
         outcome: entry.outcome,
         endedAt,
-        facts: deps.facts(entry.sessionId),
+        facts,
         ...(entry.message ? { message: entry.message } : {}),
         ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
         ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
       },
       'system',
-      writeEvents,
+      writeEvents(facts.beganStopped === true, async (tx, spoke) =>
+        recordConversation(tx, deps.store.contactSalt ?? (await ensureContactSalt(tx)), {
+          ...entry,
+          endedAt,
+          facts,
+          spoke,
+        }),
+      ),
     );
     await deps.onStored?.(entry);
   };
@@ -162,6 +187,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         pending.delete(inner.sessionId);
         checks.delete(inner.sessionId);
         listed.delete(inner.sessionId);
+        phoneEnds.delete(inner.sessionId);
       }
     },
   });
@@ -177,6 +203,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         const conversation = await host.begin(init);
         if (init.numberCheck !== undefined) checks.set(conversation.sessionId, init.numberCheck);
         if (init.listedName !== undefined) listed.set(conversation.sessionId, init.listedName);
+        if (init.ends !== undefined) phoneEnds.set(conversation.sessionId, init.ends);
         return wrapConversation(conversation);
       },
     }),

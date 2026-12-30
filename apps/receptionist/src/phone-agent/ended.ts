@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
 import type { StoredTurn } from '../calls/records.js';
+import type { StoredEnds } from '../contracts/caller-number.js';
 import { deriveContactId } from '../contracts/contact.js';
 import type { EndHow } from '../contracts/index.js';
 import type { CallOutcome } from '../contracts/outcome.js';
@@ -90,7 +91,7 @@ export function endedCall(input: {
 export async function finishEnded(
   hosted: HostedCalls,
   ended: EndedCall,
-  facts: { rulesHash: string; modelId: string },
+  facts: { rulesHash: string; modelId: string; ends?: StoredEnds },
 ): Promise<CallOutcome> {
   const outcome: ConversationOutcome =
     ended.message !== undefined
@@ -114,6 +115,7 @@ export async function finishEnded(
       modelId: facts.modelId,
       turns: ended.turns,
       messageOnly: true,
+      ...(facts.ends === undefined ? {} : { ends: facts.ends }),
     },
   );
 }

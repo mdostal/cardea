@@ -64,6 +64,7 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
       const [program, ...args] = argv;
       if (program === 'tar' && opts.tar === true) return real.run(argv, runOpts);
       if (program === 'podman') return opts.podman === true ? ok('podman version 5.0.0\n') : fail(127, 'not found');
+      if (program === 'systemd-run') return systemd ? ok() : fail(1, 'Failed to connect to bus');
       if (program === 'systemctl') {
         if (!systemd) return fail(1, 'Failed to connect to bus');
         const verb = args[1];
@@ -84,6 +85,7 @@ export function fakeHost(opts: FakeHostOptions = {}): FakeHost {
             if (file === undefined) return fail(1, `Unit ${unit} not found.`);
             host.enabled.add(unit ?? '');
             return ok();
+          case 'start':
           case 'restart':
             if (file === undefined) return fail(5, `Unit ${unit} not found.`);
             host.active.add(unit ?? '');

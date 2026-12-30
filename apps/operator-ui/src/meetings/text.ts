@@ -38,12 +38,18 @@ export const REASONS: Record<string, string> = {
   auto_join_off: 'joining by itself is turned off',
   no_way_in: 'it has no link or number that this receptionist can use',
   number_not_allowed: 'this receptionist may not call its number',
+  dial_in_off:
+    'calling meetings is not allowed to this receptionist yet; Settings, under Meetings, says how to allow it',
   daily_cap: 'the day already has as many meetings as it may join',
   busy: 'another meeting is at the same time',
   too_late: 'it had started too long ago',
   cancelled: 'the organiser cancelled it',
   // why it did not get in
-  not_admitted: 'nobody let it in',
+  not_admitted: 'somebody did not let it in',
+  waited_out: 'nobody let it in',
+  already_there: 'something else of yours was already in it',
+  kept_out: 'somebody said no to another entry for the same meeting',
+  not_checked: 'Cardea could not check whether something else of yours was in it',
   locked: 'the meeting was locked',
   sign_in_required: 'the meeting asks for a sign-in',
   unreachable: 'the meeting could not be reached',
@@ -53,6 +59,7 @@ export const REASONS: Record<string, string> = {
   no_display: 'Chrome has no hidden display to draw on',
   profile_in_use: "the receptionist's Chrome profile is open in another window",
   no_voice: 'the receptionist has no voice set',
+  no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   // why it left
   outcome: 'the conversation was finished',
   scheduled_end: 'its time was over',
@@ -71,6 +78,7 @@ export const REASONS: Record<string, string> = {
   captions_off: 'the captions are off, so nothing anybody says reaches it',
   speech_not_captioned: 'somebody is speaking but none of their words reach it',
   // why it waits although it would be joined
+  your_meeting: 'you organised or accepted it, and notes are taken in your meetings',
   not_ready: 'the receptionist is not ready for it, and you chose that it waits',
   // why the internal assistant stopped listening, or could not sit in
   stop_recording: 'somebody asked it to stop recording',
@@ -102,6 +110,18 @@ export const FIXES: Record<string, string> = {
   no_display: 'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
   no_voice: 'Choose a voice for the receptionist: open Settings, then How it runs.',
+  already_there:
+    'Only one of yours is ever in a meeting. End the recording of it on this computer, or take the other receptionist or the other Cardea out, to let this one in.',
+  kept_out:
+    'Somebody said no to another entry for this meeting, so nothing goes in by itself. If they agree now, send the receptionist there by hand.',
+  not_admitted:
+    'Only the organiser can let it in. It goes under its own name and does not try again. Ask them to let it in, then send the receptionist there by hand.',
+  waited_out:
+    'Only the organiser can let it in, and nobody did in time. Ask them to look for it at the door, then send the receptionist there by hand.',
+  locked: 'The organiser has to unlock the meeting. Then send the receptionist there by hand.',
+  not_checked: 'Send the receptionist to this meeting by hand. If that fails too, restart Cardea.',
+  no_line_free:
+    'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 };
 
 /** The kept terminal command after a fix, shown under a closed "At a terminal" line (PANT-3649). */
@@ -171,9 +191,15 @@ export const hasBrowserJoiner = (value: string) => value.split(', ').includes(BR
 /** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
 const JOINERS: Record<string, string> = {
   'channel.phone-twilio': 'dial-in',
+  'channel.phone-plivo': 'dial-in',
   [BROWSER_JOINER]: 'browser',
   'channel.meet-hosted': 'hosted bot',
 };
+
+/** Why the transcript of a meeting joined by phone names nobody (PANT-4256). */
+export const NOBODY_NAMED =
+  'Joined by phone: everybody is heard over one line, so nobody can be told apart and no names are shown.';
+export const byPhone = (joiner: string | null): boolean => joiner !== null && JOINERS[joiner] === 'dial-in';
 
 export const joinerText = (id: string): string => JOINERS[id] ?? id;
 

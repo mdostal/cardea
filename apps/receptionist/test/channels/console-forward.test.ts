@@ -14,8 +14,10 @@ describe('console forward', () => {
 
     const digits = run.transcript.replace(/\D/g, '');
     for (const target of config.forwardTargets) {
-      expect(run.transcript).not.toContain(target.e164);
-      expect(digits).not.toContain(target.e164.replace(/\D/g, ''));
+      const { e164 = '' } = target;
+      expect(e164).not.toBe('');
+      expect(run.transcript).not.toContain(e164);
+      expect(digits).not.toContain(e164.replace(/\D/g, ''));
     }
     expect(run.transcript).not.toMatch(/\+\d{6,}/);
   });

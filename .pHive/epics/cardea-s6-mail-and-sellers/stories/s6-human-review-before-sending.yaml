@@ -1,0 +1,36 @@
+id: s6-human-review-before-sending
+epic: cardea-s6-mail-and-sellers
+title: Ask Human Review before sending in the owner's name
+status: done
+ticket: PANT-3807
+proof:
+- apps/receptionist/test/replies/human-review.test.ts
+- apps/receptionist/test/replies/human-review-approve.test.ts
+- apps/receptionist/test/adapters/send-approvals-human-review.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s6-replies-that-wait
+description: |
+  WHAT. With `human_review.<kind>` on, a held reply Cardea would send in the owner's name is filed with Human Review
+  (github.com/mdostal/human-review, mirrored as cardea#726) with its exact text, recipient and conversation, and goes
+  out only after an approval for that exact text, once. The general form of `ca-02-one-yes` in cardea#646.
+
+  IN SCOPE.
+  - A `send_approvals` capability with the adapter `send_approvals.human_review` (address and token).
+  - Settings `human_review.reply` and `human_review.new_message`, off by default; turning one off is protected (D41).
+  - A ticker that files held replies, follows their requests, sends an approved one exactly once and reports the
+    result (sent, failed or unknown) back; the state is kept on the reply and shown over the CLI, API and MCP.
+  - An edit asks again; a message heard in the conversation before sending voids the approval; an unreachable
+    service sends nothing and tells the owner on the operator's notice channels, never in the conversation.
+  - Approving in Cardea does not send a gated reply. Without Human Review, Cardea works as before.
+acceptance_criteria:
+- 'With the setting on, a held reply is filed with its exact text, recipient and conversation. Test:
+  `apps/receptionist/test/replies/human-review.test.ts`'
+- 'It goes out only after an approval for that exact text, once; one changed character asks again. Test:
+  `apps/receptionist/test/replies/human-review.test.ts`'
+- 'A new message in the conversation first voids the approval. Test: `apps/receptionist/test/replies/human-review.test.ts`'
+- 'Human Review unreachable: nothing is sent and the owner is told. Test: `apps/receptionist/test/replies/human-review.test.ts`'
+- 'The result goes back to Human Review and shows on the reply. Test: `apps/receptionist/test/replies/human-review.test.ts`'
+- 'A setting per kind; without Human Review, approving works as before. Test:
+  `apps/receptionist/test/replies/human-review-approve.test.ts`'

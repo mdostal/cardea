@@ -4,8 +4,10 @@
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
 import { sameName } from '../../character/meeting-name.js';
+import { fillAnswersFor } from '../../store/answers-for.js';
 import type { MeetingAbout } from './about.js';
 import type { Stance } from './stance.js';
+import { sentencesOf } from './turns.js';
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -43,11 +45,10 @@ const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean => sa
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
 export function renderOpeningLine(template: string, names: MeetingNames): string {
   const { receptionistName, answersFor } = names;
-  return (template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template)
+  const line = template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template;
+  return fillAnswersFor(line, answersFor)
     .replaceAll('{name}', receptionistName)
-    .replaceAll('{receptionistName}', receptionistName)
-    .replaceAll('{answers_for}', answersFor)
-    .replaceAll('{answersFor}', answersFor);
+    .replaceAll('{receptionistName}', receptionistName);
 }
 
 /** What is said when audio is recorded; the wizard quotes it (`wizard/steps/recording.ts`). */
@@ -62,6 +63,29 @@ export function meetingRecordingNotice({ notes, audio }: Kept): string {
   if (notes) return 'I take notes. Say "stop recording" and I stop.';
   return 'Nothing said here is being recorded.';
 }
+
+/**
+ * The part of an opening line for whoever comes later: up to the sentence that says who speaks. An opening may go
+ * on with a joke or a question, and said again at every arrival that stops the meeting. Undefined, for the
+ * default line, where it never says who speaks.
+ */
+export function helloOf(names: MeetingNames): string | undefined {
+  if (names.openingLine === undefined) return undefined;
+  const sentences = sentencesOf(renderOpeningLine(names.openingLine, names));
+  const says = (sentence: string) =>
+    [names.receptionistName, names.answersFor].some((name) => name.trim() !== '' && sentence.includes(name));
+  const at = sentences.findIndex((sentence) => says(sentence));
+  return at === -1
+    ? undefined
+    : sentences
+        .slice(0, at + 1)
+        .join(' ')
+        .trim();
+}
+
+/** The first words of a receptionist that is in again after it was cut off: that it was, and who it is. */
+export const backAgainLine = (names: MeetingNames): string =>
+  `I was cut off for a moment and am back. ${helloOf(names) ?? renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names)}`;
 
 /**
  * Says the opening line (operator's or default) followed by what is kept. It is also all that is said again for
@@ -164,8 +188,16 @@ export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
   'Shall I ask the team to get back to you?',
 ];
 
-/** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
-export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
+/** Said once each time by whoever runs a meeting and hears nobody, before it leaves and comes back (PANT-4301). */
+export const MEETING_AUDIO_REJOIN_LINE = "My audio isn't working. Let me rejoin.";
+
+/** Its first words back in a meeting it runs. Everybody there was told before that it takes notes. */
+export const meetingBackLine = (): string => 'I am back. Please go on from where we were.';
+
+export const MEETING_AUDIO_GAVE_UP_START = 'I still cannot hear anyone, so I cannot go on.';
+/** It ran the meeting and hears nobody after coming back twice: its last words. */
+export const meetingGaveUpLine = (answersFor: string): string =>
+  `${MEETING_AUDIO_GAVE_UP_START} ${answersFor} will follow up with you. Goodbye.`;
 
 /**
  * The answer to a goodbye (PANT-3314): a short thanks and goodbye, by name where one was given. It promises
@@ -247,14 +279,6 @@ export function roomPictureAllowedLine(name: string, answersFor: string): string
 /** Said when the operator could not be reached: the meeting can still leave a message. */
 export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
-}
-
-/**
- * Said once a meeting, when nothing anybody says reaches the receptionist (PANT-2804): the room knows it
- * cannot hear them, and that the operator is told.
- */
-export function meetingCannotHearLine(answersFor: string): string {
-  return `Sorry, I cannot hear anyone in this meeting right now. I am letting ${answersFor} know.`;
 }
 
 /** Said before leaving, where the receptionist can still speak. */

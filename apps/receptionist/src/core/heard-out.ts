@@ -14,6 +14,7 @@ import { withDispatch } from '../dispatch/open.js';
 import type { DispatchEngine } from '../dispatch/service.js';
 import type { HomePath } from '../home/resolve.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
+import { recordTie } from '../outgoing/record.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -74,7 +75,12 @@ export async function fileHeardOutCaller(
     deps.warn(error, 'a heard-out caller could not be filed');
   }
   const { email } = heard;
-  if (!call.onePager || email === undefined) return;
+  if (email === undefined) return;
+  // The address they gave is most likely theirs: a mail to it is talk with the person who called (s46-record).
+  await ensureContactSalt(store)
+    .then((salt) => recordTie(store, salt, call.contactId, { email }, deps.now()))
+    .catch((error) => deps.warn(error, 'the address of a heard-out caller could not be noted'));
+  if (!call.onePager) return;
   try {
     const made = await withDispatch(deps.home, deps.slug, {}, dispatchSettings, (engine: DispatchEngine) =>
       holdOnePager(engine, { sessionId: call.sessionId, kind: heard.kind, to: email, name: heard.name }),

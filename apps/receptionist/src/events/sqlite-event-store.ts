@@ -1,6 +1,6 @@
 // The conversation events of a finished call, in the receptionist's own file (ui-event-store-ops).
 // `writeAll` runs inside the end-of-call transaction of `recordCall`, so a call and its events are
-// written together or not at all; nothing is written while the call is live. Events that carry
+// written together or not at all; no event is written while the call is live. Events that carry
 // text after a recording stop are marked `stored: false` and never reach the disk.
 import type { Store } from '../store/sqlite.js';
 import type { ConversationEvent, ConversationEventType } from './types.js';
@@ -52,8 +52,17 @@ export function isKept(event: Pick<CallEvent, 'type'>, stopped: boolean): boolea
 }
 
 export interface EventStore {
-  /** Writes the call's kept events inside `tx`, the call's end-of-call transaction. Returns how many. */
-  writeAll(tx: Store, callId: string, events: readonly ConversationEvent[], stoppedBefore?: boolean): Promise<number>;
+  /**
+   * Writes the call's kept events inside `tx`, the call's end-of-call transaction. Returns how many. `after` is the
+   * last number the call has already, when these go on with it (PANT-4247).
+   */
+  writeAll(
+    tx: Store,
+    callId: string,
+    events: readonly ConversationEvent[],
+    stoppedBefore?: boolean,
+    after?: number,
+  ): Promise<number>;
   /** The kept events of `callId` with `seq > afterSeq`, oldest first, at most `limit`. */
   list(callId: string, afterSeq: number, limit: number): Promise<CallEvent[]>;
 }
@@ -84,7 +93,7 @@ function readUntrusted(json: string | null): Record<string, UntrustedText> | und
 
 export function createSqliteEventStore(store: Store): EventStore {
   return {
-    async writeAll(tx, callId, events, stoppedBefore) {
+    async writeAll(tx, callId, events, stoppedBefore, after = 0) {
       let written = 0;
       for (const event of markStored(events, stoppedBefore)) {
         if (!event.stored) continue;
@@ -95,7 +104,7 @@ export function createSqliteEventStore(store: Store): EventStore {
           'insert into call_events (call_id, seq, at, type, data_json, untrusted_json) values (?, ?, ?, ?, ?, ?)',
           [
             callId,
-            event.seq,
+            after + event.seq,
             event.at,
             event.type,
             JSON.stringify(event.data),

@@ -159,7 +159,8 @@ function Standing({ shown }: { shown: WhereShown }) {
           <ul aria-label="Keys to paste again">
             {shown.keys.map((key) => (
               <li key={`${key.receptionist}-${key.adapter}-${key.name}`}>
-                {key.receptionist}: <code>{key.name}</code> for {key.adapter}
+                {key.receptionist === '_install' ? 'Every receptionist' : key.receptionist}: <code>{key.name}</code> for{' '}
+                {key.adapter}
               </li>
             ))}
           </ul>
@@ -547,12 +548,16 @@ function Backup({ slug }: { slug: string }) {
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p>
-        Every night, encrypted, off the server (needs restic there), then restore into an empty home. Backups off the
-        server take the storage's keys, so no page sets them up.
+        Every night, encrypted, to a place away from this machine (needs restic there). It takes the keys of that place,
+        so it is set up at a terminal. Pick one and put your own names in:
       </p>
       <Command>
-        {'cardea storage connect <repository>\ncardea storage backups\ncardea receptionist restore --from <dir>'}
+        {
+          '# Google Cloud Storage\ncardea storage connect gs:<bucket>:/cardea\n# Google Drive, once rclone config knows it as gdrive\ncardea storage connect rclone:gdrive:cardea\n# Backblaze B2 or another bucket\ncardea storage connect s3:https://<endpoint>/<bucket>/cardea'
+        }
       </Command>
+      <p>Then look at the backups, and restore one into an empty home:</p>
+      <Command>{'cardea storage backups\ncardea receptionist restore --from <dir>'}</Command>
     </Step>
   );
 }

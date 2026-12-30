@@ -1,8 +1,8 @@
 // S13.18 (PANT-3241, D103, D88, D38, G3, G4, G7): a suspected arrival goes to a cautious screener, which may
 // only draft one fixed question, record a clarification and hold for the operator. Three endings: the
 // operator's own check finds a scam (quarantined and reported), stays unsure (held), or confirms it
-// independently (handed off once to the follow-up receptionist with a private note, then a thank-you draft
-// for the sender). Replays, a failing or revoked target, a screener as follow-up, observe-only and a timeout
+// independently (handed off once to the follow-up receptionist with a private note; its reply is the only
+// draft for the sender). Replays, a failing or revoked target, a screener as follow-up, observe-only and a timeout
 // never send anything, never transfer twice and never leak the screener's memory or the sender's details.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +22,6 @@ import {
   DESK_SCREEN_TIMEOUT_MS,
   SCREENER_ACTIONS,
   SCREENER_QUESTION,
-  SCREENER_SENDER_NOTICE,
   ScreenerForbidden,
   screenerMay,
 } from '../../src/desk/screener.js';
@@ -172,7 +171,7 @@ describe('S13.18 cautious screener', () => {
     for (const action of ['send', 'book', 'dial', 'fetch_link', 'payment', 'read_knowledge', 'promote_inbox'])
       expect(() => screenerMay(action)).toThrow(ScreenerForbidden);
     // The question and the notice are fixed text: no link, number, payment or promise.
-    for (const text of [SCREENER_QUESTION, SCREENER_SENDER_NOTICE]) expect(text).not.toMatch(/https?:|\d|pay|\$/i);
+    expect(SCREENER_QUESTION).not.toMatch(/https?:|\d|pay|\$/i);
   });
 
   it('routes a suspect to the screener, which drafts one fixed question and nothing else', async () => {
@@ -230,7 +229,7 @@ describe('S13.18 cautious screener', () => {
     expect(world.delivered).toEqual([]);
   });
 
-  it('ending 3: an independent confirmation hands off once with a note, then drafts the sender a thank-you', async () => {
+  it('ending 3: an independent confirmation hands off once with a note, and the sender gets one draft, not two', async () => {
     const { world, deps } = receptionists();
     const desk = createDeskRouter(h.home, deps);
     const { item } = await desk.accept(arrival('vetted'));
@@ -242,14 +241,15 @@ describe('S13.18 cautious screener', () => {
       handoffs: 1,
       outcome: 'vetted_real',
       replyId: `reply:desk:${item.id}`,
-      noticeId: 'rpl_2',
+      noticeId: null,
     });
     expect(world.delivered).toHaveLength(1);
     expect(world.delivered[0]).toMatchObject({ slug: SLUG, ref: `desk:${item.id}` });
     expect(world.drafts.get(`desk:${item.id}:question`)?.state).toBe('dropped');
-    expect(world.drafts.get(`desk:${item.id}:notice`)).toMatchObject({ slug: SCREEN, text: SCREENER_SENDER_NOTICE });
+    // The question is dropped; what waits for this person is the reply of the receptionist that has the item now.
+    expect([...world.drafts.values()].filter((draft) => draft.state !== 'dropped')).toEqual([]);
     const events = (await readDeskItem(h.home, item.id))?.events ?? [];
-    expect(events.map((e) => e.type)).toEqual(['received', 'screening', 'asked', 'handed_off', 'delivered', 'notice']);
+    expect(events.map((e) => e.type)).toEqual(['received', 'screening', 'asked', 'handed_off', 'delivered']);
     const handed = events.find((e) => e.type === 'handed_off');
     expect(handed).toMatchObject({ actor: 'operator', reason: 'independent_confirmation' });
     expect(handed?.data).toEqual({
@@ -261,22 +261,31 @@ describe('S13.18 cautious screener', () => {
       generation: 1,
       note: 'Initially suspected impersonation. The published switchboard confirmed the request.',
     });
-    // The staged copy is gone once both drafts exist.
+    // The staged copy is gone.
     const row = await withDeskRegistry(h.home, (s) =>
       s.get<{ staged_json: string | null }>('select staged_json from desk_items where id = ?', [item.id]),
     );
     expect(row?.staged_json).toBeNull();
-    // Replays: no second hand-off, no second notice.
+    // One that an older version left half done is finished without a thank-you.
+    await withDeskRegistry(h.home, (s) =>
+      s.run("update desk_items set staged_json = '{}' where id = ?", [item.id]).then(() => undefined),
+    );
+    await desk.resume();
+    const settled = await withDeskRegistry(h.home, (s) =>
+      s.get<{ staged_json: string | null }>('select staged_json from desk_items where id = ?', [item.id]),
+    );
+    expect(settled?.staged_json).toBeNull();
+    expect(world.drafts.size).toBe(1);
+    // Replays: no second hand-off.
     await expect(desk.resolve(item.id, { finding: 'confirmed', check: 'published_directory' })).rejects.toThrow(
       /once already/,
     );
     expect((await desk.accept(arrival('vetted'))).duplicate).toBe(true);
     await desk.resume();
     expect(world.delivered).toHaveLength(1);
-    expect([...world.drafts.keys()].filter((k) => k.endsWith(':notice'))).toHaveLength(1);
   });
 
-  it('G3: a crash mid-transfer and two replays give one transfer, one delivery and one notice', async () => {
+  it('G3: a crash mid-transfer and two replays give one transfer and one delivery', async () => {
     const { world, deps } = receptionists();
     const desk = createDeskRouter(h.home, deps);
     const { item } = await desk.accept(arrival('race'));
@@ -294,12 +303,12 @@ describe('S13.18 cautious screener', () => {
     await Promise.all([resumed.resume(), createDeskRouter(h.home, deps).resume()]);
     await resumed.resume();
     const done = (await readDeskItem(h.home, item.id))?.item;
-    expect(done).toMatchObject({ state: 'delivered', handoffs: 1, noticeId: 'rpl_2' });
+    expect(done).toMatchObject({ state: 'delivered', handoffs: 1, noticeId: null });
     expect(world.delivered).toHaveLength(1);
     expect(question?.state).toBe('sent');
     const types = (await readDeskItem(h.home, item.id))?.events.map((e) => e.type) ?? [];
     expect(types.filter((t) => t === 'handed_off')).toHaveLength(1);
-    expect(types.filter((t) => t === 'notice')).toHaveLength(1);
+    expect(types).not.toContain('notice');
   });
 
   it('G3: a failing new target holds the vetted item; a refusal after the transfer never transfers again', async () => {
@@ -364,8 +373,8 @@ describe('S13.18 cautious screener', () => {
     expect(done).toMatchObject({ state: 'delivered', handoffs: 1, noticeId: null });
     expect(world.drafts.size).toBe(0);
     expect((await readDeskItem(h.home, item.id))?.events.at(-1)).toMatchObject({
-      type: 'notice',
-      reason: 'observe_only',
+      type: 'delivered',
+      reason: null,
     });
   });
 
@@ -409,7 +418,9 @@ describe('S13.18 cautious screener', () => {
     expect(Object.keys(world.delivered[0]?.arrival ?? {}).sort()).toEqual(['name', 'profile', 'text']);
     // A callback number from the message is never a check and never a target.
     const notes = (await readDeskItem(h.home, item.id))?.events.map((e) => JSON.stringify(e.data)).join(' ') ?? '';
-    expect(notes).not.toContain('555');
-    for (const d of world.drafts.values()) expect(d.text).not.toContain('555');
+    // The number in any spelling (555 0100, 555-0100, 5550100). A bare '555' would also match a random item id.
+    const callback = /555\D{0,3}0100/;
+    expect(notes).not.toMatch(callback);
+    for (const d of world.drafts.values()) expect(d.text).not.toMatch(callback);
   });
 });

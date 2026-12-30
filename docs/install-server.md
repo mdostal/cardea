@@ -55,14 +55,65 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 
 **Where it runs** shows from then on whether the public address answers.
 
-### While the repository is private
+### On a Raspberry Pi or another arm64 server
 
-The two downloads above need a public repository and a published release. Until then, copy three files to the server, the installer, a release archive and its signature, and name the archive:
+Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64-bit system: Raspberry Pi OS on Debian 12 or 13, or plain Debian.
+
+- **Tried on 29 December 2026**, in an emulated Debian 13 on arm64: Cardea sets up a receptionist, starts and serves its page. Its compiled parts are built for the 16 KB memory pages a Raspberry Pi 5 uses.
+- **Not tried yet**: a real Raspberry Pi, building Cardea there, a phone call, a meeting and the speech models that run on the machine itself.
+- **Meetings in a browser window**: `cardea setup chrome` installs Google Chrome for arm64. Each meeting draws a face and needs over a gigabyte of memory.
+- **An SD card** wears out and is slow. Use a USB or NVMe disk for the Cardea home where you can, and set up [backups](restore-drill.md) first.
+- **At home there is no public address.** Use the [free fixed address](phone.md#a-free-address-that-stays-the-same) instead of a domain; nothing has to be opened in the router.
+
+#### How much a small device carries
+
+`scripts/load-test.mjs` finds out on the device itself: how many quiet installs fit, how many calls at once before the first reply gets clearly slower, what a meeting costs beside calls, and what gives way first. It has run on a desktop computer only. **On a Raspberry Pi it is not proven live.**
+
+Run it at night, from the program folder (it has to be built), as the account Cardea runs under:
 
 ```sh
-scp scripts/install-server cardea-<version>.tar.gz cardea-<version>.tar.gz.sig root@<the server's address>:
-ssh root@<the server's address> bash install-server --from cardea-<version>.tar.gz
+node scripts/load-test.mjs --list                                      # the parts, in their order
+node scripts/load-test.mjs --live-home <the Cardea home> --only idle,calls-1
+node scripts/load-test.mjs --live-home <the Cardea home>               # everything, a quarter of an hour or more
 ```
+
+`<the Cardea home>` is the home of the install that answers your real calls. The meeting parts use the Chrome that `cardea setup chrome` put into a Cardea home of this account, or one on the `PATH`; name another with `--chrome`. On a machine without one, say `--no-live-home`. Closing the terminal ends the test, so start it inside `tmux` when you want to leave.
+
+**Your real calls come first.**
+
+- The live install is only read. Every 2 seconds the test asks it whether a call or a meeting is going on. If one is, or if there is no clear answer, everything the test started is ended at once.
+- It also stops with less than 700 MB of memory available, at 80 °C, and with less than 2 GB free on the disk.
+- For the first moment of such a call the machine can still be busy. That is why it belongs in the night.
+- The test's programs run at normal priority, or the figures would be too kind. When memory runs out, the system ends them first.
+- It makes its own throwaway installs in one folder and deletes them afterwards. After a crash or a power cut the next start clears what was left. A second run at the same time is refused.
+- Nobody is called and nothing is paid for: the phone company, the listening, the model and the voice are stand-ins on the same machine.
+
+**Reading the table**
+
+| Column | What it says |
+|---|---|
+| calls | calls at once; one install takes three, so four calls use two installs and eight use three |
+| reply, 95%, worst | from the caller's last word to the first sound of the answer: the middle one, one in twenty, the slowest. 500 ms of it are the stand-ins |
+| late | pieces of the caller's sound that came more than 60 ms after the one before |
+| silent | silences the caller hears inside an answer |
+| busy | the whole processor, all cores together |
+| Cardea | memory of the throwaway installs together |
+| free | the least memory that was available |
+| heat | the hottest moment; `-` when the machine does not say |
+| written | everything written to the disk or card that holds the test's folder |
+| verdict | `fine`, `slower` or `too much`, with the reasons below the table |
+
+Below it stand how many more idle installs fit, what one meeting takes (memory, and processor in percent of one core), and what gave way first. All limits are in `scripts/load/limits.mjs`. The figures go to a JSON file whose path is printed last; it also has the processor time and memory of each group of programs, swap, slowing down from heat, and how busy the disk was.
+
+**What it does not show**
+
+- Whose load it was. When other programs kept the processor more than 20% busy before the test, it says so; run it again when the machine is quiet.
+- Real providers answer slower or faster than 500 ms, and the internet connection is not tested.
+- A meeting is Chrome with the camera picture and a connection to itself. It is not joined to Google Meet, and Cardea is not talking in it.
+- `build-call` compiles a copy of the program over and over; the download of an update is not in it. Since 0.1.1 a release brings its compiled program and an update compiles nothing, so this part shows a program build beside a call, not an update. `backup-call` repeats the backup of a small throwaway install, so a large one writes more. Both parts are judged by the call, not by how busy the processor and disk were.
+- To test the disk your homes are on, name a folder there with `--work`.
+
+It ends with 0 when all parts ran, 1 when one went wrong, 2 when it refused to start, 3 when it stopped by itself, and 130 after Ctrl-C.
 
 ## Moving an install over
 
@@ -76,7 +127,7 @@ This takes everything at once: receptionists, their names, knowledge, contacts a
 6. If the server has no public address yet, do steps 7 and 8 above. Your numbers then ring the server by themselves.
 7. Delete the copied folders. They hold your callers' data, unencrypted.
 
-**Keys never travel.** The packed folder has none in it. **Where it runs** lists by name each key to paste again; it never shows a key. A key a machine already had is still there when the install comes back to it.
+**Keys never travel.** The packed folder has none in it. **Where it runs** lists by name each key to paste again; it never shows a key. Google is connected again on its page rather than pasted; a browser window that joins meetings signs in again too. A key a machine already had is still there when the install comes back to it.
 
 **Only one copy answers a number.** The copy you packed stops answering and says so on its page, also after a restart. If you change your mind before unpacking anywhere, `cardea where answer` makes it answer again. A copy made another way, by restoring a backup, holds its numbers until you say the same there. Say it on one machine only: two machines cannot see each other, so Cardea cannot stop you from telling both to answer.
 
@@ -131,6 +182,7 @@ A **seat** is one meeting joined in a browser: its own Chrome, with the characte
 | --- | --- | --- | --- | --- | --- |
 | Meet seat (Chrome with the camera) | 1166 MB | 1255 MB | 5% of one core | 12 | macOS, 14 cores, 36 GB; `--headless` proxy; RSS |
 | Service, idle (`cardea start`, nothing joined) | 305 MB | 306 MB | 0% | 1 | the same machine; RSS |
+| Meet seat (Chrome with the camera) | 515 to 638 MB | | | | Raspberry Pi, Linux |
 | Phone call (Plivo) | not measured yet | | | | needs a server with a Plivo number (PANT-2885) |
 
 Read these numbers with their limits:
@@ -139,11 +191,13 @@ Read these numbers with their limits:
 - **Headless is a proxy.** The machine measured has no display session, so Chrome ran with `--headless=new`. A real seat on a server is headful under Xvfb; measure it there and replace the row.
 - **A phone call runs inside the service.** It adds to the service's own memory rather than starting a process, so it is measured by sampling the service while a call is up (below). Until then the reserve covers it.
 
+The seat budget follows the Raspberry Pi, not the Mac: the Mac's count adds shared pages once for every process of Chrome, so it is too high. Up to 0.1.0 the budget was 1300 MB, which refused meetings that small machines hold. On a machine where a meeting takes more than 800 MB, measure it and raise the setting (below).
+
 The budget Cardea uses is rounded up from these:
 
 | Budget | MB | Where it comes from |
 | --- | --- | --- |
-| Seat | 1300 | above the measured peak; the install setting `meeting_seat_mb` changes it |
+| Seat | 800 | the most measured on a Raspberry Pi (638 MB) and a quarter on top; the install setting `meeting_seat_mb` changes it |
 | Idle service | 350 | above the measured idle |
 | Reserve | 512 | kept free for the system and for phone calls |
 
@@ -151,13 +205,13 @@ The budget Cardea uses is rounded up from these:
 
 A machine is sized for `floor((total − 350 − 512) / seat)` seats, with memory in MB. In a container the limit of the container is the total when it is below the machine's.
 
-| Memory | Seats at 1300 MB |
+| Memory | Seats at 800 MB |
 | --- | --- |
-| 2 GB | 0 (phone calls only) |
-| 4 GB | 2 |
-| 8 GB | 5 |
-| 16 GB | 11 |
-| 32 GB | 24 |
+| 2 GB | 1 |
+| 4 GB | 4 |
+| 8 GB | 9 |
+| 16 GB | 19 |
+| 32 GB | 39 |
 
 CPU is rarely the limit: a seat used about 5% of one core. Give a server at least two cores so a call and a seat never wait on each other.
 
@@ -165,8 +219,8 @@ CPU is rarely the limit: a seat used about 5% of one core. Give a server at leas
 
 Before a meeting is joined in a browser, Cardea counts the seats already running and checks two things: the machine is sized for one more, and what is free now holds one more seat with the reserve left over. When either fails, the join is held with a message and nothing is started:
 
-- `The meeting cannot be joined: this machine has memory for 2 meetings in a browser, and 2 are running (a seat needs 1300 MB; install setting meeting_seat_mb).`
-- `The meeting cannot be joined: 900 MB of memory is free, and a meeting in a browser needs 1300 MB with 512 MB left over (install setting meeting_seat_mb).`
+- `The meeting cannot be joined: this machine has memory for 2 meetings in a browser, and 2 are running (a seat needs 800 MB; install setting meeting_seat_mb).`
+- `The meeting cannot be joined: 900 MB of memory is free, and a meeting in a browser needs 800 MB with 512 MB left over (install setting meeting_seat_mb).`
 
 A join asked for by hand (`meetings.join` on the CLI, the API or MCP) returns that message as an error. A meeting from an invitation ends as `failed` with the reason `busy`, as it does when `max_concurrent_meetings` is reached. Once a meeting ends, its seat is free again.
 
@@ -177,7 +231,7 @@ A join asked for by hand (`meetings.join` on the CLI, the API or MCP) returns th
 `cardea doctor` has a **meeting seats** line:
 
 ```
-Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)
+Meeting seats: memory for 19 meetings in a browser, 14 fit now (12288 MB free of 16384 MB; a seat needs 800 MB)
 ```
 
 It warns when the machine has memory for no meeting in a browser, and notes when it is sized for fewer meetings than `max_concurrent_meetings` allows, since a join past that number is held.

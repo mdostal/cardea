@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { deriveContactId } from '../../../../src/contracts/contact.js';
 import { createRepliesService } from '../../../../src/replies/service.js';
 import { TEXT_SALT } from '../../../channels/text/rig.js';
@@ -76,4 +76,54 @@ it.for(['sent', 'dropped'])('S6.24 records a draft as %s', async (state, { onTes
   expect(r.errors).toEqual([]);
   expect((await r.replies()).map((row) => row.state)).toEqual([state]);
   expect(r.fake.writes).toEqual(['drafts']);
+});
+
+it.for(['"Guest, Alex" <guest@example.com>', 'Guest, Alex <guest@example.com>', 'guest@example.com (Alex)'])(
+  'a mail from %s is read and answered like any other',
+  async (from, { onTestFinished }) => {
+    const r = await mailRig((f) => {
+      const [first] = f.messages;
+      if (first?.payload.headers?.[0]) first.payload.headers[0].value = from;
+    });
+    onTestFinished(() => r.close());
+    expect(r.errors).toEqual([]);
+    expect(r.fake.drafts[0]?.raw).toContain('To: guest@example.com\r\n');
+    expect(await r.replies()).toHaveLength(1);
+  },
+);
+
+it('a mail whose sender cannot be read is not lost in silence', async ({ onTestFinished }) => {
+  const told: string[] = [];
+  const r = await mailRig(
+    (f) => {
+      const [first] = f.messages;
+      if (first?.payload.headers?.[0]) first.payload.headers[0].value = 'Alex <guest@example.com';
+    },
+    {},
+    undefined,
+    { tell: (text) => void told.push(text) },
+  );
+  onTestFinished(() => r.close());
+  await r.advance();
+  expect(r.fake.writes).toEqual([]);
+  expect(told).toEqual([expect.stringMatching(/whose sender Cardea cannot read/)]);
+});
+
+it('a heap of mails whose sender cannot be read is one notice a day', async ({ onTestFinished }) => {
+  const told: string[] = [];
+  const clock = vi.spyOn(Date, 'now');
+  onTestFinished(() => clock.mockRestore());
+  const r = await mailRig(undefined, {}, undefined, { tell: (text) => void told.push(text) });
+  onTestFinished(() => r.close());
+  const comes = async (id: string) => {
+    const odd = incoming('Hello', id);
+    if (odd.payload.headers?.[0]) odd.payload.headers[0].value = 'Alex <guest@example.com';
+    r.fake.messages = [odd];
+    await r.advance();
+  };
+  for (const id of ['odd1', 'odd2', 'odd3']) await comes(id);
+  expect(told).toEqual([expect.stringMatching(/whose sender Cardea cannot read.*once a day/)]);
+  clock.mockReturnValue(performance.timeOrigin + performance.now() + 25 * 3_600_000);
+  await comes('odd4');
+  expect(told).toHaveLength(2);
 });

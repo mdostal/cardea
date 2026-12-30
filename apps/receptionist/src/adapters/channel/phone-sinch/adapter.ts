@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { ContactRef } from '@cardea/conversation';
+import { callerNumberOf, type PhoneEnds } from '../../../contracts/caller-number.js';
 import {
   type ForwardResult,
   type LiveChannelAdapter,
@@ -21,6 +22,7 @@ import {
   type PlivoWiring,
   type Settings,
   speechOf,
+  stoppedEnd,
 } from '../phone-plivo/adapter.js';
 import type { Speech } from '../phone-plivo/media.js';
 import { FORWARD_TEST_LINE } from '../phone-twilio/handlers.js';
@@ -68,7 +70,16 @@ const nothing = () => svaml({ commands: [hangup()] });
  */
 export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Speech) {
   const calls = new Map<string, SinchCall>();
-  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, failed: new Map(), draining: false };
+  const self: Desk = {
+    settings,
+    wiring,
+    speech,
+    host: wiring.host,
+    calls,
+    failed: new Map(),
+    rung: [],
+    draining: false,
+  };
   /** Sessions the operator took, so the end of either leg hangs up the other; forgotten after four hours. */
   const bridged = new Map<string, number>();
   const bySession = (session: string) => [...calls.values()].find((c) => c.live?.sessionId === session);
@@ -111,12 +122,12 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       current.phase = 'dialling';
       const target = await wiring.forwardTargets.resolve(current.target);
       if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
-        await current.finish({ by: 'engine' });
+        await current.finish(failedForward(current));
         return svaml({ commands: [hangup(CALLER)] });
       }
       clearTimeout(current.timer);
       current.dialled = target.e164;
-      current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
+      current.timer = setTimeout(() => void current.finish(stoppedEnd(current)), 14400000);
       wiring.reports?.forwardAttempted(current.live?.sessionId ?? '', target.id, by(current));
       // The operator's phone shows the line's own number: Sinch places the leg from it.
       const whisper = whisperLine(current.live?.callerStated?.());
@@ -200,9 +211,10 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     if (calls.has(id)) return busy;
     if (!settings.numberE164 || international(event.call.to?.phone?.number) !== settings.numberE164) return refused;
     const from = international(event.call.from?.phone?.number);
+    const ends: PhoneEnds = { from: callerNumberOf(from), to: settings.numberE164 };
     // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
     const missed = () => {
-      busyMissed(self, from, id);
+      busyMissed(self, from, ends, id);
       return busy;
     };
     if (full(self)) return missed();
@@ -214,10 +226,11 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     let greeting: string | undefined;
     let contact: ContactRef;
     try {
-      if (await wiring.recordingAnnouncement?.()) return missed();
       // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
       contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
+      // Sinch does not record: a call that would be announced and could not be recorded is not taken.
+      if (await wiring.recordingAnnouncement?.(id, greeting, contact)) return missed();
     } catch {
       return missed();
     }
@@ -232,6 +245,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     const call: SinchCall = {
       id,
       from,
+      ends,
       contact,
       desk: self,
       owner: self,
@@ -327,7 +341,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       await Promise.all(
         [...calls.values()].map((c) => {
           c.socket?.close(1001);
-          return c.finish({ by: 'caller_hung_up' });
+          return c.finish(stoppedEnd(c));
         }),
       );
     },

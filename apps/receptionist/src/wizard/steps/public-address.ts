@@ -24,6 +24,7 @@ export const PublicAddressAnswerSchema = z.discriminatedUnion(
   'provider',
   [
     z.strictObject({ provider: z.literal('cloudflared') }),
+    z.strictObject({ provider: z.literal('tailscale') }),
     z.strictObject({ provider: z.literal('own_url'), url: z.string() }),
   ],
   { error: () => `public_address.provider must be one of: ${ALLOWED}` },

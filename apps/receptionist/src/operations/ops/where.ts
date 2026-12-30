@@ -24,7 +24,7 @@ import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
 import { hostInspect, hostQuote, hostRelease, hostRent } from './host.js';
-import { byName } from './plain-words.js';
+import { adapterName, byName } from './plain-words.js';
 
 function where(ctx: OperationContext): WhereServices {
   if (ctx.services.where === undefined) {
@@ -392,7 +392,9 @@ export const whereModelCheckOperation: Operation<typeof checkInput, typeof check
     }
     const lines = {
       none: [`${slug} has no model; choose one with cardea settings wizard ${slug} llm.`],
-      hosted: [`${adapter} is a hosted model: it is not timed here; cardea adapters check ${slug} llm checks its key.`],
+      hosted: [
+        `${adapterName(adapter ?? '')} is a hosted model: it is not timed here; cardea adapters check ${slug} llm checks its key.`,
+      ],
       failed: [`The check call failed: ${'message' in check ? check.message : 'no answer'}.`],
     }[check.reason];
     return { ...base, result: check.reason, lines };

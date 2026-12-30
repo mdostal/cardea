@@ -11,7 +11,9 @@ export type Fetcher = (
 ) => Promise<{ status: number; text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer> }>;
 
 export type Reachability =
-  { outcome: 'reachable' } | { outcome: 'wrong_service'; status: number } | { outcome: 'unreachable'; reason: string };
+  | { outcome: 'reachable' }
+  | { outcome: 'wrong_service'; status: number }
+  | { outcome: 'unreachable'; reason: string /** The name is not known in DNS. */; unknownName?: true };
 
 /** One attempt, bounded by `timeoutMs` (default 5 s). Never throws. */
 export async function checkReachable(
@@ -28,6 +30,10 @@ export async function checkReachable(
     return { outcome: 'wrong_service', status: response.status };
   } catch (error) {
     const name = error instanceof Error ? error.name : 'Error';
+    const cause = error instanceof Error ? (error.cause as { code?: unknown } | undefined) : undefined;
+    if (cause?.code === 'ENOTFOUND') {
+      return { outcome: 'unreachable', reason: 'its name is not known on the internet', unknownName: true };
+    }
     const reason = name === 'TimeoutError' || name === 'AbortError' ? `no answer within ${timeoutMs} ms` : name;
     return { outcome: 'unreachable', reason };
   }

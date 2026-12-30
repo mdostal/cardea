@@ -50,7 +50,7 @@ describe('phone channel message (S1.97)', () => {
     await call.connect();
     await call.say('Hi, this is Jordan Example.');
     await call.hangUp();
-    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'caller_hung_up' }]);
+    expect(rig.outcomes.map((entry) => entry.outcome)).toMatchObject([{ kind: 'message_taken', why: 'no_fit' }]);
     expect(rig.channel.activeCalls()).toBe(0);
     expect(call.answer.twiml?.children.map((c) => c.name)).toEqual(['Hangup']);
   });
@@ -64,7 +64,7 @@ describe('phone channel message (S1.97)', () => {
     await call.sessionEnded({ CallStatus: 'completed', SessionStatus: 'completed' });
     relay.hangUp();
     await eventually(() => rig.channel.activeCalls() === 0);
-    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'caller_hung_up' }]);
+    expect(rig.outcomes.map((entry) => entry.outcome)).toMatchObject([{ kind: 'message_taken', why: 'no_fit' }]);
   });
 
   it('a relay that fails while the call goes on is not recorded as a hang-up', async () => {

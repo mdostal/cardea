@@ -11,6 +11,7 @@
 // contract, so it passes the same conformance suite: `listen` reports each typed line as a direct
 // message in the one thread `console`, and `deliver` prints a line. `run` and `listen` read the
 // same lines; a caller uses one or the other.
+
 import type { ContactRef } from '@cardea/conversation';
 import {
   type CallOutcome,
@@ -20,6 +21,8 @@ import {
   type MessageChannelAdapter,
   type ThreadRef,
 } from '../../contracts/index.js';
+import type { SendPermit } from '../../contracts/outgoing.js';
+import { handOver } from '../../outgoing/permit.js';
 import { operatorLine, receptionistLine } from './render.js';
 import { type ConsoleSessionIo, runConsoleSession } from './session.js';
 
@@ -99,7 +102,8 @@ export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChanne
         void Promise.resolve(iterator.return?.()).catch(() => {});
       }
     },
-    async deliver(_to: ThreadRef, text: string) {
+    async deliver(to: ThreadRef, text: string, permit: SendPermit) {
+      await handOver(permit, { thread: to.id, text });
       opts.write(receptionistLine(text));
       return { messageRef: `console-out-${++nextRef}` };
     },

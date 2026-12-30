@@ -17,6 +17,11 @@ export interface HouseRulesSettings {
   never_through: readonly string[];
   urgent_signs: readonly string[];
   urgent_hours: string;
+  /** Real questions somebody answers before a put-through or a booking, per kind of enquiry (PANT-4292). */
+  questions_first_project: number;
+  questions_first_job: number;
+  questions_first_partner: number;
+  questions_first_other: number;
   delivery: DeliveryMode;
   delivery_score: number;
 }

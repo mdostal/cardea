@@ -11,6 +11,7 @@ export {
 } from './limits.js';
 export { TEXT_LINES } from './lines.js';
 export {
+  type HeldReplyDraft,
   runTextChannel,
   type TextAudience,
   type TextChannel,

@@ -38,6 +38,7 @@ import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { type PhoneStartHookDeps, phoneStartHook } from '../../src/phone/start-hook.js';
+import { CARDEA_PING_BODY } from '../../src/tunnel/check.js';
 import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
@@ -276,6 +277,12 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.keyCheckFetch === undefined ? {} : { keyCheckFetch: opts.keyCheckFetch }),
     ...(opts.phoneAgentFetch === undefined ? {} : { phoneAgentFetch: opts.phoneAgentFetch }),
     ...(opts.lookupGet === undefined ? {} : { lookupGet: opts.lookupGet }),
+    // A public address of a test answers with the ping of this Cardea.
+    addressFetch: async () => ({
+      status: 200,
+      text: async () => CARDEA_PING_BODY,
+      arrayBuffer: async () => new TextEncoder().encode(CARDEA_PING_BODY).buffer as ArrayBuffer,
+    }),
     ...(opts.talkVoice === undefined ? {} : { talkVoice: opts.talkVoice }),
     ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),
     hooks: [

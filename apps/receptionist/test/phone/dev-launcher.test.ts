@@ -98,7 +98,7 @@ describe('cardea dev-phone (S1.101)', () => {
     for (const line of [
       'Hello, my name is Riley Sample.',
       'I am calling from Example Publishing.',
-      'We have a book design project starting next month.',
+      'We have another phase of our current book design project, starting next month.',
     ]) {
       const before = relay.texts().length;
       relay.say(line);
@@ -165,7 +165,7 @@ describe('cardea dev-phone (S1.101)', () => {
     await waitFor(() => !relay.isOpen());
     expect(phone.channel.activeCalls()).toBe(0);
     expect(outcomes).toHaveLength(1);
-    expect(lines.some((line) => line.startsWith('ended ('))).toBe(true);
+    expect(lines.some((line) => line.startsWith('message taken ('))).toBe(true);
   });
 
   it('names the fix when something is missing, and takes no secret as a flag', async () => {

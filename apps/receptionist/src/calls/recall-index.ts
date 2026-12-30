@@ -62,7 +62,11 @@ interface KeptTurn {
 
 /** A call's kept turns from the caller's first words on, each as said by the caller or to them. */
 async function keptTurns(store: Store, callId: string, leaveOut: ReadonlySet<string> = new Set()) {
-  const turns = await store.all<KeptTurn>('select role, text from call_turns where call_id = ? order by idx', [callId]);
+  // What a meeting service wrote down is the operator's only (PANT-4312): no receptionist remembers it.
+  const turns = await store.all<KeptTurn>(
+    'select role, text from call_turns where call_id = ? and source is null order by idx',
+    [callId],
+  );
   const first = turns.findIndex((turn) => turn.role === 'party');
   if (first === -1) return [];
   return turns

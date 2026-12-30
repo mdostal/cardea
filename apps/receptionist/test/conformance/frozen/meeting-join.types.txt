@@ -1,5 +1,6 @@
 export interface MeetingUtterance {
   speechEnd?: number;
+  saidAt?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
@@ -27,11 +28,20 @@ export interface JoinRequest {
   target: MeetingJoinTarget;
   signal: AbortSignal;
   onWaiting: () => void;
+  keepSound?: boolean;
+  stayMinutes?: number;
+  lastCall?: boolean;
+  onCall?: (callId: string) => void;
 }
 
 export interface MeetingRecorder {
   start(meetingId: string): Promise<{ recordingId: string }>;
   stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+export interface MeetingSound {
+  possible(target: MeetingJoinTarget): boolean;
+  open(meetingId: string, heard: (samples: Int16Array, atMs: number) => void): Promise<() => void>;
 }
 
 export interface MeetingPcm {
@@ -94,12 +104,18 @@ welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 
-speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+speak: fn<(text: string, opts?: { last?: boolean; stands?: () => boolean }) => Promise<void>>().optional(),
 
 forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
+
+interrupt: fn<() => void>().optional(),
+
+announced: fn<() => Promise<boolean>>().optional(),
 
 canJoin: fn<(target: MeetingJoinTarget) => boolean>(),
 
 join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
 
 leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
+
+endCall: fn<(callId: string) => Promise<void>>().optional(),

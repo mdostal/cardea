@@ -117,7 +117,7 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
       }),
   },
   async handler(ctx, input) {
-    const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx)));
+    const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx), ctx.approvalId));
     // Database copies kept from earlier updates still hold the person: they go too (PANT-3318).
     const copies = result.found ? await discardUpdateCopies(ctx) : [];
     return {
@@ -212,7 +212,7 @@ const runOutput = z.strictObject({
   recordings: z.strictObject({ due: count, deleted: count, held_by_provider_not_erased: count }),
   contacts: z.strictObject({ people: count, calls: count, messages: count }),
   /** Meetings that ended longer ago than `meetings.keep_days`. */
-  meetings: z.strictObject({ keep_days: z.number().int().positive(), deleted: count }),
+  meetings: z.strictObject({ keep_days: period, deleted: count }),
   notes: z.array(z.string()),
 });
 

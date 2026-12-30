@@ -55,6 +55,13 @@ s3:*)
   ask_secret AWS_ACCESS_KEY_ID 'Bucket key id (Backblaze B2: keyID)'
   ask_secret AWS_SECRET_ACCESS_KEY 'Bucket secret key (Backblaze B2: applicationKey)'
   ;;
+gs:*)
+  [ -r "${GOOGLE_APPLICATION_CREDENTIALS:-}" ] ||
+    fail "set GOOGLE_APPLICATION_CREDENTIALS to the JSON key file of the service account"
+  ;;
+rclone:*)
+  command -v rclone >/dev/null 2>&1 || fail "rclone is not installed: install it and run rclone config first"
+  ;;
 esac
 
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/cardea-restore-drill.XXXXXX")"

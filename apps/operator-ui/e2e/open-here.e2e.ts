@@ -13,13 +13,13 @@ it('opens signed in on this computer, and stays out after Sign out until the but
     try {
       const page = await browser.newPage();
       await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
-      await page.locator('.shell-top .shell-who').waitFor();
+      await page.locator('.who-open').first().waitFor();
       expect(await page.getByLabel('Pairing code').count()).toBe(0);
 
       await page.locator('.account > summary').click();
       await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
       await page.getByRole('button', { name: 'Open Cardea' }).click();
-      await page.locator('.shell-top .shell-who').waitFor();
+      await page.locator('.who-open').first().waitFor();
     } finally {
       await browser.close();
     }

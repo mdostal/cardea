@@ -273,7 +273,6 @@ describe('S13.19 desk backlog', () => {
       ['asked', 'screener', null],
       ['handed_off', 'operator', 'independent_confirmation'],
       ['delivered', 'router', null],
-      ['notice', 'screener', null],
     ]);
     const seqs = row?.timeline.map((s) => s.seq) ?? [];
     expect([...seqs].sort((a, b) => a - b)).toEqual(seqs);

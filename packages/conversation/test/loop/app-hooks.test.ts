@@ -68,6 +68,25 @@ describe('application hooks of the turn loop', () => {
     expect(told.outcome()?.action.type).toBe('take_message');
   });
 
+  it('an action held as too early is one model call, and the question is said in place of its line (PANT-4292)', async () => {
+    const HOLD = { type: 'hold', notice: 'Too early: ask one thing.', ask: 'What is slow today?' } as const;
+    const llm = scriptedLlm([say('Connecting you.', forward)]);
+    const conversation = await start({ allowedTargets: DESK, gate: () => HOLD, llm });
+    expect(replies(await turn(conversation, 'We have a project'))).toEqual([HOLD.ask]);
+    expect(conversation.outcome()).toBeUndefined();
+    expect(llm.requests).toHaveLength(1);
+  });
+
+  it('checks the words of a reply with an action too (PANT-4274)', async () => {
+    const conversation = await start({
+      allowedTargets: DESK,
+      llm: scriptedLlm([say('We belong to them. One moment.', forward)]),
+      groundReply: (text) => text.replace('We belong to them. ', ''),
+    });
+    expect(replies(await turn(conversation, 'Put me through'))).toEqual(['One moment.']);
+    expect(conversation.outcome()?.action).toEqual(forward);
+  });
+
   it('records the facts of the named keys, and nothing for a key left null or left out', async () => {
     const llm = scriptedLlm([
       (req) => ({

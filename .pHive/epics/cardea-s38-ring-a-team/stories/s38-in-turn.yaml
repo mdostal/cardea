@@ -1,0 +1,18 @@
+id: s38-in-turn
+epic: cardea-s38-ring-a-team
+title: "A group is rung in turn"
+status: pending
+ticket: PANT-4215
+complexity: high
+methodology: bdd
+depends_on: ["s38-people"]
+description: "A receptionist's put-through may be a group. People who are free are rung in order within the time set, with limits per line, caller and person."
+acceptance_criteria:
+- "Given people who are off, outside their hours or on a call Cardea put through, then they are not rung."
+- "The page says how many people are reached in the time set."
+- "Given 60 rings on the line in a day, a person rung 20 times, or a pass in the last 10 minutes, then no more; also after a restart."
+- "Given a line without this way of ringing, then the first free person is rung and the page says so at the choice."
+- "Given nobody takes it, then the same conversation goes on."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

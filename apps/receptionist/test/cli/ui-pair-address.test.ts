@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { phoneAddress } from '../../src/control/ui/phone-page.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { removeRunFile, writeRunFile } from '../../src/home/run-file.js';
 import { addressQr } from '../../src/operations/interactive/ui-pair.js';
 import { OPERATOR_PROVIDER_KEY, OPERATOR_URL_KEY } from '../../src/operator-address/port.js';
 import { openSystemStore } from '../../src/store/system-store.js';
@@ -57,5 +58,22 @@ describe('S12.11 ui pair prints the operator address and its QR code', () => {
     await setAddress(home, 'none', '');
     const { out } = await pair(home);
     expect(out).not.toContain('On a phone');
+  });
+});
+
+describe('PANT-4559 ui pair gives the address of the home it is asked for', () => {
+  it('follows the service that runs from this home; without one it says that nothing answers', async () => {
+    const home = await initialised();
+    writeRunFile(home, { pid: process.pid, operatorUrl: 'http://127.0.0.1:8772' });
+    const first = (await pair(home)).out;
+    expect(first).toMatch(/^Open http:\/\/127\.0\.0\.1:8772\/ui\/ and sign in/);
+    expect(first).not.toContain('not running');
+    writeRunFile(home, { pid: process.pid, operatorUrl: 'http://0.0.0.0:8782' });
+    expect((await pair(home)).out).toMatch(/^Open http:\/\/127\.0\.0\.1:8782\/ui\/ and sign in/);
+
+    removeRunFile(home, process.pid);
+    const none = (await pair(home)).out;
+    expect(none).not.toContain(':8782');
+    expect(none).toContain('This Cardea is not running');
   });
 });

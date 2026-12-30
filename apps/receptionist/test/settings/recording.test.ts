@@ -209,6 +209,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The one-pager ask reads `house_rules.ask_one_pager` and `one_pager_auto_send` (PANT-3530).
       join('core', 'call-one-pager.ts'),
       join('core', 'caller-cards.ts'),
+      // How many calls the phone account holds, where a Plivo line may call meetings (PANT-4256): reads `meetings` only.
+      join('core', 'calls-at-once.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
@@ -217,6 +219,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
       // Inbound triage reads the `context_asks` lines for the context-first ask (PANT-2946).
+      // Human Review before sending (PANT-3807) reads the `human_review` switches and the `send_approvals` adapter.
+      join('core', 'human-review.ts'),
       join('core', 'inbound-triage.ts'),
       join('core', 'init.ts'),
       // The install storage choice (PANT-2887): `storage_adapter` and the restic repository, install settings only.
@@ -230,8 +234,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meeting-outbox.ts'),
       // Whether a receptionist is ready for a meeting (PANT-3284): these two read everything but `recording`.
       join('core', 'meeting-readiness.ts'),
+      // The adapters that fetch a meeting service's own transcript (PANT-4312) are entries of `meetings.joiners`.
+      join('core', 'meeting-transcripts.ts'),
       join('core', 'meetings-access.ts'),
+      join('core', 'meetings-capture.ts'),
       join('core', 'meetings-chat.ts'),
+      // Whether recording on this computer is in the order of a meeting's service (PANT-4311).
+      join('core', 'meetings-fallback.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
@@ -241,6 +250,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
       join('core', 'pairing-side.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // Shows what callers hear first on a recorded call, with the stored greeting and wording (PANT-4294).
+      join('core', 'recording-words.ts'),
       // Reads only the default of the install setting `meeting_seat_mb` (PANT-2888).
       join('core', 'seat-memory.ts'),
       join('core', 'start-warnings.ts'),
@@ -276,11 +287,18 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // One meeting's research override (PANT-3342) is checked against the `research` block's values.
       join('meetings', 'research.ts'),
       join('meetings', 'rules.ts'),
+      // Which transcript adapter serves a meeting (PANT-4312).
+      join('meetings', 'transcripts', 'plan.ts'),
+      // What the operator reads of the ways into each service's meetings (PANT-4311).
+      join('meetings', 'way-in.ts'),
+      join('meetings', 'ways-list.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
       // `cardea setup model` stores the install's own model (PANT-3397); it reads no receptionist's settings.
       join('operations', 'interactive', 'setup-model.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
+      // The names of the meeting services, for a line that one of them wrote down (PANT-4312).
+      join('operations', 'ops', 'calls.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Reads only the length caps of a persona, for the playbook an interview writes (PANT-3461).
@@ -290,8 +308,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
+      // The form of a calendar id, for the choice made for a calendar (PANT-4301).
+      join('operations', 'ops', 'meetings-stance.ts'),
       // The form of a calendar id and the most that may be chosen (PANT-3758).
       join('operations', 'ops', 'meetings-yours.ts'),
+      // The names of the meeting services and of the ways into their meetings (PANT-4311).
+      join('operations', 'ops', 'meetings.ts'),
       // The phone agent page (PANT-3646) reads the chosen phone agent's settings and voice runtime, and keeps the voice
       // and number chosen there.
       join('operations', 'ops', 'phone-agent.ts'),
@@ -303,6 +325,11 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
       join('operations', 'types.ts'),
+      // The date check (PANT-4343) reads the time zone and the free-day rules (PANT-4344) read `booking`, never `recording`.
+      join('outgoing', 'date-check.ts'),
+      join('outgoing', 'free-day.ts'),
+      // The check before sending reads which mailboxes are connected.
+      join('outgoing', 'mailboxes.ts'),
       // A phone agent's instructions (PANT-3630) are written from the screening settings; it never reads `recording`.
       join('phone-agent', 'services.ts'),
       // Who holds and who answers each phone number (PANT-3521); it reads `adapters` and never `recording`.
@@ -316,6 +343,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('push', 'delivery.ts'),
       join('push', 'service.ts'),
       READER,
+      // Whether a held reply needs Human Review reads the `human_review` switches only (PANT-3807).
+      join('replies', 'review.ts'),
       // Learn from my calls takes the caller-list form and the urgent-sign cap, to check a suggestion (PANT-3530).
       join('rules-learn', 'suggest.ts'),
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).

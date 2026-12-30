@@ -21,11 +21,14 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     message_id: outcome.kind === 'message_taken' ? outcome.messageId : null,
     recording_state: 'on',
     recording_mode: 'transcript_only',
+    has_audio: false,
     path: 'phone',
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
     number_check: null,
+    number_withheld: null,
+    line_id: null,
     missed: null,
   };
 }
@@ -43,6 +46,8 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     audio_recording_id: null,
     more_audio_recording_ids: [],
     audio_lead_ms: null,
+    audio_end_ms: null,
+    gaps: [],
     memory: null,
     sensitive_withheld: false,
     summary: null,

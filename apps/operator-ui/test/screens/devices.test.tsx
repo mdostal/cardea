@@ -23,7 +23,7 @@ describe('devices screen', () => {
     const user = userEvent.setup();
     let sessions = [row('ui_00000000000000aa', 'Phone', true, true), row('ui_00000000000000bb', 'Laptop')];
     const sentence = (id: string) =>
-      `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted.`;
+      `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted. Google Meet panels it approved close too.`;
     const { client, calls } = createFakeClient({
       'ui.sessions.list': () => ({ sessions }),
       'ui.sessions.revoke': async (input, options) => {

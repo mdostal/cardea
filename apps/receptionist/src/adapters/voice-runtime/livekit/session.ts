@@ -8,6 +8,7 @@
 // makes them `origin: "party"` parts.
 import type { ContactRef, GuardReasonCode } from '@cardea/conversation';
 import {
+  closingWords,
   type EndHow,
   type LiveConversation,
   NEVER_SILENT_LINES,
@@ -105,6 +106,7 @@ export function createVoiceSession(
   const finish = (end: VoiceEnd, closing: readonly string[] = []): void => {
     if (ended) return;
     ended = true;
+    for (const text of waitingTurns.values()) conversation.lastWords?.(text);
     timers.clear();
     inFlight?.abort();
     if (end.by !== 'caller') {
@@ -123,20 +125,25 @@ export function createVoiceSession(
         ? { by: 'forward_result', result: { targetId: outcome.action.targetId, mode: 'simulated', reached: 'unknown' } }
         : { by: 'engine' };
     // A conversation a limit or the monitor ended between turns had no turn to say its closing line from.
-    finish({ by: 'engine', reasonCode, how }, outcome?.finalLine ? [outcome.finalLine] : []);
+    finish({ by: 'engine', reasonCode, how }, closingWords(outcome, conversation.farewell));
   };
 
   const endForLimit = (reason: GuardReasonCode): void => {
-    const finalLine = conversation.outcome()?.finalLine;
-    finish({ by: 'engine', reasonCode: reason, how: { by: 'engine' } }, finalLine ? [finalLine] : []);
+    finish(
+      { by: 'engine', reasonCode: reason, how: { by: 'engine' } },
+      closingWords(conversation.outcome(), conversation.farewell),
+    );
   };
 
   const waits = waitLines();
+  /** Turns that wait for the one before: their words are kept when the call ends first (PANT-4295). */
+  const waitingTurns = new Map<number, string>();
   const runTurn = async (id: number, text: string): Promise<void> => {
     if (ended) {
       send({ t: 'turn_done', id });
       return;
     }
+    waitingTurns.delete(id);
     const abort = new AbortController();
     inFlight = abort;
     let end: VoiceEnd | undefined;
@@ -166,6 +173,7 @@ export function createVoiceSession(
   const onMessage = (message: WorkerMessage): void => {
     switch (message.t) {
       case 'turn':
+        waitingTurns.set(message.id, message.text);
         queue = queue.then(() =>
           runTurn(message.id, message.text).catch((error: unknown) => {
             log.warn({ err: (error as Error).message }, 'turn failed');
@@ -201,7 +209,9 @@ export function createVoiceSession(
       // "speaking" cannot keep the call open past it.
       if (speaking.agent || speaking.caller) conversation.noteActivity?.();
       const verdict = conversation.tick();
-      if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) endForLimit(verdict.reason);
+      if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) return endForLimit(verdict.reason);
+      const quiet = conversation.quietLine?.();
+      if (quiet !== undefined) send({ t: 'say', text: quiet });
     }, TICK_MS);
     let cleared = false;
     return {

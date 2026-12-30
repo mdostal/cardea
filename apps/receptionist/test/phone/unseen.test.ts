@@ -70,7 +70,9 @@ describe('calls Cardea never saw (PANT-3654)', () => {
       const calls = await createCallRecordsAccess(file.store).listCalls({ limit: 10 });
       expect(calls).toHaveLength(1);
       expect(calls[0]).toMatchObject({ missed: 'unseen', startedAt: '2026-03-04T09:00:00.000Z' });
-      expect(JSON.stringify(calls)).not.toContain('555');
+      // The number and the line are kept with the call, so it can be called back (PANT-3747).
+      expect(calls[0]).toMatchObject({ callerNumber: '+14155550123', numberWithheld: false, lineId: line.line_id });
+      expect(line.line_id).toMatch(/^ln_[0-9a-f]+$/);
     } finally {
       await file.close();
     }

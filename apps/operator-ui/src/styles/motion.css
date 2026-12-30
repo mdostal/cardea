@@ -43,6 +43,11 @@
     view-transition-name: tab-mark;
   }
 
+  .who-face[aria-current="true"]::after {
+    view-transition-name: who-mark;
+  }
+
+  ::view-transition-group(who-mark),
   ::view-transition-group(menu-mark),
   ::view-transition-group(tab-mark) {
     animation-duration: var(--motion-calm);
@@ -58,6 +63,10 @@
   .account-menu > *,
   .who-pick,
   .who-add,
+  .who-face,
+  .who-open,
+  .types .type,
+  .switch .side,
   .opt {
     transition:
       background-color var(--motion-quick) ease-out,
@@ -79,8 +88,7 @@
     animation: motion-sheet var(--motion-calm) var(--motion-out);
   }
 
-  .account[open] > .account-menu,
-  .who[open] > .who-menu {
+  .account[open] > .account-menu {
     transform-origin: top right;
     animation: motion-menu var(--motion-quick) var(--motion-out);
   }
@@ -111,8 +119,7 @@
     animation: motion-menu var(--motion-quick) var(--motion-out);
   }
 
-  .account::details-content,
-  .who::details-content {
+  .account::details-content {
     height: auto;
     overflow: visible;
     transition: none;
@@ -192,6 +199,29 @@
   .live-title .dot:not(.ended) {
     animation: motion-live 1.6s ease-in-out infinite;
   }
+
+  /* the bars of Insights grow once, when the page opens */
+  .chart-column a {
+    animation: motion-grow-up var(--motion-calm) var(--motion-out);
+    transform-origin: bottom;
+  }
+
+  .who-did-bar a {
+    animation: motion-grow-along var(--motion-calm) var(--motion-out);
+    transform-origin: left;
+  }
+}
+
+@keyframes motion-grow-up {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes motion-grow-along {
+  from {
+    scale: 0 1;
+  }
 }
 
 @keyframes motion-draw {
@@ -255,6 +285,14 @@
   from {
     opacity: 0;
     transform: scale(0.5);
+  }
+}
+
+@keyframes motion-ring {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 }
 
@@ -335,6 +373,36 @@
   .approval.leaving {
     overflow: clip;
     animation: motion-close 240ms var(--motion-out) forwards;
+  }
+
+  /* the chooser opens as the menus do and rises as a sheet on a phone; it goes back the same way */
+  .chooser[open] {
+    transform-origin: top left;
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
+  .chooser[data-leaving] {
+    animation: motion-leave var(--motion-quick) ease-in forwards;
+  }
+
+  @media (max-width: 699px) {
+    .chooser[open] {
+      animation: motion-sheet var(--motion-calm) var(--motion-out);
+    }
+
+    .chooser[data-leaving] {
+      animation: motion-sheet-back var(--motion-quick) ease-in forwards;
+    }
+  }
+
+  /* another choice: the list fades to the new one; while it is read the old one steps back */
+  .convos {
+    animation: motion-fade var(--motion-quick) ease-out both;
+    transition: opacity var(--motion-quick) ease-out;
+  }
+
+  .convos[aria-busy="true"] {
+    opacity: 0.6;
   }
 
   /* a sheet goes back down the way it came up, and its backdrop fades with it */

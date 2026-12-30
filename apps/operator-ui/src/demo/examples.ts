@@ -62,11 +62,14 @@ export function exampleCalls(now: () => number): { calls: CallSummary[]; untrust
     message_id: message,
     recording_state: 'off' as const,
     recording_mode: 'transcript_only' as const,
+    has_audio: false,
     path: 'phone' as const,
     meeting_id: null,
     leave_reason: null,
     vouched_by: null,
     number_check: 'verified' as const,
+    number_withheld: false,
+    line_id: 'ln_example',
     missed: null,
   });
   return {
@@ -117,6 +120,8 @@ const TRANSCRIPTS: Record<string, { role: 'party' | 'assistant'; text: string }[
   ],
 };
 
+export const exampleLines = (id: string) => TRANSCRIPTS[id] ?? [];
+
 function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.show'> {
   const { calls, untrusted } = exampleCalls(context.now);
   const index = calls.findIndex((call) => call.id === id);
@@ -132,6 +137,8 @@ function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.s
     meeting_id: MEETING_HELD,
     leave_reason: 'meeting ended',
     number_check: null,
+    number_withheld: null,
+    line_id: null,
   };
   const turns = TRANSCRIPTS[base.id] ?? [];
   const call: CallRecord = {
@@ -142,6 +149,7 @@ function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.s
     audio_recording_id: null,
     more_audio_recording_ids: [],
     audio_lead_ms: null,
+    gaps: [],
     memory: null,
     sensitive_withheld: false,
     summary: null,
@@ -309,6 +317,7 @@ export const EXAMPLES: Examples = {
   'meetings.yours.list': (_input, context) => ({
     data: {
       chosen: 2,
+      notes_calendars: 1,
       unread: 0,
       problem: null,
       meetings: [26, 50].map((hours, i) => ({
@@ -317,6 +326,7 @@ export const EXAMPLES: Examples = {
         ends_at: onTheHour(context, hours + 1),
         platform: 'google_meet',
         planned: null,
+        notes: i === 0 ? 'soon' : null,
       })),
     },
     untrusted: {
@@ -330,12 +340,25 @@ export const EXAMPLES: Examples = {
     data: {
       problem: null,
       calendars: [
-        { id: 'work', shown: true, busy: true },
-        { id: 'studio', shown: true, busy: false },
+        { id: 'work', shown: true, busy: true, notes: true, can_note: true },
+        { id: 'studio', shown: true, busy: false, notes: false, can_note: true },
       ],
+      joins_per_day: 20,
     },
     untrusted: { 'calendars[0].name': text('Work', 'party'), 'calendars[1].name': text('Studio', 'party') },
   }),
+  // The work calendar's meetings are the ones it only takes notes in; everywhere else it decides (PANT-4301).
+  'meetings.stance.status': (input) => {
+    const listens = input.calendar === 'work';
+    const meeting = {
+      ...(input.id === undefined ? {} : { id: input.id }),
+      stance: listens ? 'notes' : 'auto',
+      stance_from: listens ? 'calendar' : 'receptionist',
+      answer_to_name: true,
+      answer_to_name_from: 'receptionist',
+    } as const;
+    return { data: { meeting } };
+  },
   'meetings.show': (input, context) => {
     const { rows, untrusted } = meetings(context);
     const index = Math.max(
@@ -400,6 +423,7 @@ export const EXAMPLES: Examples = {
     },
   }),
   'replies.list': () => ({ data: { replies: [] } }),
+  'outgoing.list': () => ({ data: { sends: [] } }),
   'inbound.list': () => ({ data: { threads: [] } }),
   'channels.list': () => ({ data: { channels: [{ adapter: 'phone', state: 'ready' }] } }),
   'knowledge.list': () => ({ data: { count: FACTS.length } }),
@@ -532,6 +556,7 @@ export const EXAMPLES: Examples = {
     data: {
       numbers: [
         {
+          id: 'ln_example',
           number: '+15550142',
           account: EXAMPLE_SLUG,
           receptionist: EXAMPLE_SLUG,
@@ -559,6 +584,17 @@ export const EXAMPLES: Examples = {
           receptionists: input.slug ? 1 : 0,
         },
       ],
+    },
+  }),
+  'settings.recording': (input) => ({
+    data: {
+      receptionist: input.slug,
+      wording: 'short',
+      first_words: ['Hello, this is Nora with Example Studio, on a recorded line. Who am I speaking with?'],
+      greetings: 1,
+      later: 'This call is on a recorded line.',
+      long_added: false,
+      next: NEEDS_INSTALL,
     },
   }),
   'settings.thinking': (input) => ({

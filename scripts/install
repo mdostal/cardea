@@ -485,8 +485,11 @@ main() {
     fetch_release "$work/app" "$release" "$work" "$release_key"
     label="v$release"
   fi
-  say 'building Cardea (a few minutes the first time)'
-  (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
+  say 'making Cardea ready (a few minutes the first time)'
+  # A release brings its compiled program: then only what it runs with is fetched, and nothing is compiled.
+  local dev=()
+  [ ! -f "$work/app/prebuilt.json" ] || dev=(--omit=dev)
+  (cd "$work/app" && npm ci ${dev[@]+"${dev[@]}"} --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
     fail 'the build failed; the previous install, if any, is unchanged'
   # A running Cardea sees this stamp change and restarts on the new program (update/new-install.ts).
   printf '%s %s %s-%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label" "$$" "$RANDOM" >"$work/app/.cardea-install"

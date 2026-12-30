@@ -2,8 +2,8 @@
 // recorded pages (the PANT-2802 recordings replace them when imported) and drive the page function, the
 // Meet adapter and the real meeting runner:
 // - captions off, or showing only the receptionist's own lines while somebody else is shown speaking,
-//   for the set time: a `hearing_lost` event on the operator stream, one bounded line in the room, and no
-//   silent leave while somebody is talking;
+//   for the set time: a `hearing_lost` event on the operator stream, one notice to the owner, not a word in the
+//   room (PANT-4301), and no silent leave while somebody is talking;
 // - words coming through again: `hearing_restored`;
 // - the receptionist's own line played with a pronunciation hint and captioned under somebody else's
 //   name: never a turn.
@@ -19,10 +19,9 @@ import { snapshot } from '../../../src/adapters/channel/meet-browser/meet-page.j
 import { readRooms } from '../../../src/adapters/channel/meet-browser/rooms.js';
 import { createEchoGuard, echoMisses, wordEdits } from '../../../src/adapters/channel/meet-browser/speech.js';
 import { MEETING_STATE_SCHEMAS } from '../../../src/events/types.js';
-import { meetingCannotHearLine } from '../../../src/meetings/behaviour/lines.js';
 import { createHearingMonitor, HEARING_LOST_MS } from '../../../src/meetings/hearing.js';
 import { wrapTtsWithPronunciations } from '../../../src/speech/pronunciation.js';
-import { ANSWERS_FOR, MEETING_ID, meetingClock, meetingRig, settle } from '../../meetings/rig.js';
+import { MEETING_ID, meetingClock, meetingRig, settle } from '../../meetings/rig.js';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/hearing-${name}.html`, import.meta.url), 'utf8');
 const OWN_LINES = fixture('own-lines');
@@ -32,7 +31,6 @@ const ECHO = fixture('echo');
 const QUIET = fixture('quiet');
 const link = 'https://meet.google.com/abc-defg-hij';
 const target = { platform: 'google_meet' as const, link, displayName: 'Example Desk' };
-const CANNOT_HEAR = meetingCannotHearLine(ANSWERS_FOR);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -108,8 +106,11 @@ function meeting(opts: { pronunciations?: Record<string, string>; hearingLostSec
   const clock = meetingClock();
   const meet = googleMeet('/desk', async () => voice, clock, open);
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
+  const news: string[] = [];
   const rig = meetingRig([{ id: 'channel.meet-browser', joiner }], {
     clock,
+    rejoinSeconds: 0,
+    onDeaf: (one) => void news.push(one.kind),
     ...(opts.hearingLostSeconds === undefined ? {} : { hearingLostSeconds: opts.hearingLostSeconds }),
   });
   const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
@@ -125,7 +126,7 @@ function meeting(opts: { pronunciations?: Record<string, string>; hearingLostSec
       .filter((event) => event.data.state === 'hearing_lost' || event.data.state === 'hearing_restored')
       .map((event) => [event.data.state, event.data.reason]);
   const turns = () => rig.fake.conversations.flatMap((c) => c.turns.map((turn) => turn.parts));
-  return { win, show, pressed, written, voiced, rig, run, joiner, pass, states, hearing, turns };
+  return { win, show, pressed, written, voiced, rig, run, joiner, pass, states, hearing, turns, news };
 }
 
 type Meeting = ReturnType<typeof meeting>;
@@ -138,7 +139,7 @@ async function finish(m: Meeting) {
 }
 
 describe('PANT-2804 the receptionist cannot hear the meeting', () => {
-  it('captions show only its own lines while somebody is shown speaking: tells the operator and the room once, and stays', async () => {
+  it('captions show only its own lines while somebody is shown speaking: tells the owner once, says nothing in the room, and stays', async () => {
     const m = meeting();
     try {
       await settle();
@@ -154,9 +155,9 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       expect(m.hearing()).toEqual([['hearing_lost', 'speech_not_captioned']]);
       // The meeting carries on: deafness is told, not a state of its own the meeting is stuck in.
       expect(m.rig.store.latest(MEETING_ID)?.state).toBe('in_meeting');
-      await m.pass(1000);
-      expect(m.written.filter((line) => line === CANNOT_HEAR)).toHaveLength(1);
-      expect(CANNOT_HEAR.length).toBeLessThanOrEqual(120);
+      await m.pass(16_000);
+      expect(m.news).toEqual(['cannot_hear']);
+      expect(m.written).toHaveLength(1);
       // Its own lines on the captions are never turns.
       expect(m.turns()).toEqual([]);
 
@@ -169,15 +170,17 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       ]);
       expect(m.turns()).toEqual([[{ type: 'text', text: 'Hi, can you hear me now?', origin: 'party' }]]);
 
-      // Deaf again: the operator is told again, the room is not.
+      const said = m.written.length;
+      // Deaf again a moment later: the live page says it again, nobody is told twice.
       m.show(OWN_LINES);
       await m.pass(HEARING_LOST_MS + 1000);
       expect(m.hearing().map(([state]) => state)).toEqual(['hearing_lost', 'hearing_restored', 'hearing_lost']);
-      expect(m.written.filter((line) => line === CANNOT_HEAR)).toHaveLength(1);
+      expect(m.written).toHaveLength(said);
 
       // Somebody is talking all along: not a silent meeting, it does not leave after five minutes.
       await m.pass(6 * 60_000);
       expect(m.states()).not.toContain('left');
+      expect(m.news).toEqual(['cannot_hear']);
       // Once the meeting is really quiet it leaves as before.
       m.show(QUIET);
       await m.pass(5 * 60_000 + 2000);
@@ -205,7 +208,7 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       await m.pass(2000);
       expect(m.hearing()).toEqual([['hearing_lost', 'captions_off']]);
       await m.pass(1000);
-      expect(m.written.filter((line) => line === CANNOT_HEAR)).toHaveLength(1);
+      expect(m.written).toHaveLength(1);
 
       m.show(HEARD);
       await m.pass(400);
@@ -224,7 +227,8 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       await settle();
       await m.pass(30_000);
       expect(m.hearing()).toEqual([]);
-      expect(m.written).not.toContain(CANNOT_HEAR);
+      expect(m.written).toHaveLength(1);
+      expect(m.news).toEqual([]);
     } finally {
       await finish(m);
     }
@@ -302,12 +306,26 @@ describe('PANT-2804 the hearing monitor', () => {
     expect(monitor.heard()).toBeUndefined();
   });
 
+  it('a noise now and then never adds up to unheard speech (PANT-4301)', () => {
+    let now = 0;
+    const monitor = createHearingMonitor({ now: () => now });
+    for (let n = 0; n < 60; n++) {
+      monitor.sample(look(true, false));
+      now += 1000;
+      expect(monitor.sample(look(true, true))).toBeUndefined();
+      for (let s = 0; s < 62; s++) {
+        now += 1000;
+        expect(monitor.sample(look(true, false))).toBeUndefined();
+      }
+    }
+  });
+
   it('captions off is deaf whoever speaks; words heard while they are off do not restore it', () => {
     let now = 0;
     const monitor = createHearingMonitor({ now: () => now, lostAfterMs: 5000 });
     monitor.sample(look(false, false));
     now = 5000;
-    expect(monitor.sample(look(false, false))).toEqual({ kind: 'lost', cause: 'captions_off' });
+    expect(monitor.sample(look(false, false))).toEqual({ kind: 'lost', cause: 'captions_off', since: 0 });
     expect(monitor.heard()).toBeUndefined();
     now = 6000;
     expect(monitor.sample(look(true, false))).toEqual({ kind: 'restored' });

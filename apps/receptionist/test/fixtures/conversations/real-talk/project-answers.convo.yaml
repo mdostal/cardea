@@ -1,0 +1,29 @@
+{
+  "name": "a project caller answers two real questions, hears an idea and is put through",
+  "caller":
+    [
+      "Hello, Riley Sample here from Example Publishing. I would like some help optimising our processes.",
+      "The invoices, they are all typed over by hand.",
+      "From five days to two.",
+    ],
+  "model":
+    [
+      {
+        "say": "Great, I will put you through.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      { "say": "I can book a time for you. Would you like that?", "action": null },
+      {
+        "say": "Two days would free up most of that week. Reading the invoices in automatically is one idea. One moment, I will put you through.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "forwarded",
+      "replyContains":
+        ["What takes the most time or trouble in it today?", "Which number would you like to see change", "one idea"],
+      "replyExcludes": ["Great, I will put you through", "book a time"],
+    },
+}

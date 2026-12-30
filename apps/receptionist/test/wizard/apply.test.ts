@@ -100,7 +100,12 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         memory: { id: 'memory.builtin', settings: {} },
         llm: null,
       });
-      expect(settings.recording).toEqual({ audio_default: true, per_call_override: true, announce: true });
+      expect(settings.recording).toEqual({
+        audio_default: true,
+        per_call_override: true,
+        announce: true,
+        wording: 'short',
+      });
       expect(settings.response_rules).toMatchObject({ may_respond: false });
     }
     // The choices are audited with who made them and through which surface.
@@ -110,7 +115,10 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(
       chosen.map((row) => [row.kind, row.setting_key, row.from_value, row.to_value, row.surface, row.os_user]),
     ).toEqual([
+      ['settings_changed', 'recording.wording', null, 'short', 'cli', OS_USER],
       ['settings_changed', 'recording.audio_default', 'not_chosen', 'true', 'cli', OS_USER],
+      // Asked about sound, a new receptionist keeps it for a month (PANT-3736).
+      ['settings_changed', 'retention.recordings_days', null, '30', 'cli', OS_USER],
       ['adapter_changed', 'adapters.numbers', 'none', 'numbers.alpha', 'cli', OS_USER],
       // The role's knowledge levels, by their key alone (PANT-3336); an outside role stores no audience.
       ['settings_changed', 'knowledge.levels', null, null, 'cli', OS_USER],
@@ -328,6 +336,8 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'stack.recommended': true,
         'storage.adapter': 'storage.local',
         'recording.announce': true,
+        'recording.wording': 'short',
+        'recording.own_sentence': '',
         'adapters.memory': 'memory.builtin',
         'adapters.numbers': 'numbers.alpha',
         'numbers.alpha.ACCOUNT_KEY': '[provided]',

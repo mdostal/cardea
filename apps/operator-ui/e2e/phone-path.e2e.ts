@@ -151,7 +151,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   if (code === undefined) throw new Error(`no pairing code at the terminal: ${shown}`);
   await page.getByLabel('Pairing code').fill(code);
   await page.getByRole('button', { name: 'Sign in' }).tap();
-  await page.locator('.shell-top .shell-who').waitFor();
+  await page.locator('.who-open').first().waitFor();
 
   // The app subscribes to push with the install's key.
   await page.goto(new URL('/ui/devices', origin).href);
@@ -237,7 +237,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   phone.h.script([
     {
       say: 'I will put you through.',
-      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
       action: { type: 'forward', targetId: 'operator' },
     },
     { say: 'I will pass that on.', action: { type: 'take_message', message: { note: 'Please call back.' } } },
@@ -247,7 +247,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   const relay = await call.connect();
   await waitFor(() => relay.isOpen());
   const asking = Date.now();
-  relay.say('I am Riley Sample from Example Publishing, it is about a book design project. Please put me through.');
+  relay.say('I am Riley Sample from Example Publishing, it is about the book design proofs. Please put me through.');
   await waitFor(() => relay.spoken().some((line) => line.startsWith('Please hold on while I fetch ')));
   const sessionId = (await phone.live())[0]?.session_id ?? '';
   await until(async () => pushService.sent.length > before);

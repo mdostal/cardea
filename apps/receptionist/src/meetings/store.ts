@@ -6,8 +6,10 @@
 // Title, organiser and event uid are text from outside: stored as text, never interpreted here.
 import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform, PolicyReason } from '../contracts/meeting.js';
 import { newOpaqueId } from '../log/audit.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import type { PolicyDay, PolicyDecision } from './policy.js';
+import { roomKeys } from './rooms.js';
 import { isWithdrawn } from './sent-for.js';
 import type { MeetingStorePort } from './store-port.js';
 
@@ -47,10 +49,11 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
 /**
  * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
  * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
- * `not_ready` waits because the readiness check found something missing (PANT-3284).
+ * `not_ready` waits because the readiness check found something missing (PANT-3284); `your_meeting` is
+ * one of the operator's own, joined to take notes (PANT-4248).
  */
 export type MeetingReason =
-  PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready';
+  PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready' | 'your_meeting';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
@@ -158,8 +161,8 @@ const wayInText = ({ link, dialIn }: MeetingTarget): StoredMeeting['wayIn'] => {
 /** One form for every stored time, so times compare as text. */
 const iso = (time: string): string => new Date(time).toISOString();
 
-/** The policy's decision, or the operator's own: they asked to join now. */
-export type MeetingDecision = PolicyDecision | { act: 'join'; reason: 'operator' };
+/** The policy's decision, or the operator's own: they asked to join now, or for notes in their meetings. */
+export type MeetingDecision = PolicyDecision | { act: 'join'; reason: 'operator' | 'your_meeting' };
 
 const STATE_OF = { join: 'scheduled', hold: 'held', skip: 'skipped' } as const;
 const decidedState = (decision: MeetingDecision): MeetingStoreState =>
@@ -206,8 +209,15 @@ export interface MeetingStore extends MeetingStorePort {
    * to join it, one finds it scheduled. Undefined when `decide` moves nothing.
    */
   settle(id: string, decide: DecideStart): Promise<StoredMeeting | undefined>;
-  /** Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. */
-  closeAbandoned(): Promise<StoredMeeting[]>;
+  /**
+   * Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. A meeting
+   * `goesOn` answers true for goes back to `joining`, reason `lost`: it is walked into again (PANT-4247).
+   */
+  closeAbandoned(
+    goesOn?: (tx: Store, meeting: StoredMeeting, target: MeetingTarget | undefined) => Promise<boolean>,
+    /** Meetings another Cardea on the same data is in now: they are not abandoned (PANT-4311). */
+    elsewhere?: ReadonlySet<string>,
+  ): Promise<StoredMeeting[]>;
   /**
    * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
    * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
@@ -276,8 +286,14 @@ async function appendState(tx: Store, id: string, state: MeetingStoreState, reas
   if (!KEEPS_TARGET.includes(state)) await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
 }
 
-async function writeTarget(tx: Store, id: string, { link, dialIn }: MeetingTarget): Promise<void> {
+async function writeTarget(
+  tx: Store,
+  id: string,
+  { platform, target }: { platform: MeetingPlatform; target: MeetingTarget },
+): Promise<void> {
+  const { link, dialIn } = target;
   await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
+  await tx.run('delete from meeting_rooms where meeting_id = ?', [id]);
   if (link === undefined && dialIn === undefined) return;
   await tx.run('insert into meeting_targets (meeting_id, link, e164, digits) values (?, ?, ?, ?)', [
     id,
@@ -285,6 +301,8 @@ async function writeTarget(tx: Store, id: string, { link, dialIn }: MeetingTarge
     dialIn?.e164 ?? null,
     dialIn?.digits ?? null,
   ]);
+  for (const room of roomKeys(await ensureContactSalt(tx), platform, target))
+    await tx.run('insert into meeting_rooms (meeting_id, room) values (?, ?)', [id, room]);
 }
 
 async function readTarget(db: Store, id: string): Promise<MeetingTarget | undefined> {
@@ -385,7 +403,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [id, next.origin, next.eventUid, next.originalStart, state, decision.reason, at, ...facts],
           );
-          await writeTarget(tx, id, next.target);
+          await writeTarget(tx, id, next);
           await appendState(tx, id, state, decision.reason, at);
           await within?.(tx, id);
           return { id, state };
@@ -416,8 +434,10 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         // Unchanged, the operator's approval stands, and one whose start went by is the scheduler's to
         // close. Only a cancelled one moves.
         const stands = (state === 'scheduled' && known.reason === 'operator') || decision.reason === 'too_late';
+        // Asked and answered for another time, or another call (PANT-4256): both are asked anew.
+        if (changed) await tx.run('delete from meeting_phone where meeting_id = ?', [id]);
         if (!changed && stands && decided !== 'cancelled') return { id, state };
-        await writeTarget(tx, id, next.target);
+        await writeTarget(tx, id, next);
         if (decided !== state) await moveIn(tx, id, decided, { reason: decision.reason, at });
         else if (known.reason !== decision.reason) {
           await tx.run('update meetings set reason = ? where id = ?', [decision.reason, id]);
@@ -508,13 +528,17 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         return toMeeting(row);
       }),
 
-    closeAbandoned: () =>
+    closeAbandoned: (goesOn, elsewhere) =>
       db.transaction(async (tx) => {
-        const rows = await tx.all<{ id: string }>(
-          "select id from meetings where state in ('joining', 'in_meeting') order by starts_at, id",
+        const rows = await tx.all<Row>(
+          `select ${COLUMNS} from meetings where state in ('joining', 'in_meeting') order by starts_at, id`,
         );
         const closed: StoredMeeting[] = [];
-        for (const { id } of rows) closed.push(await moveIn(tx, id, 'failed', { reason: 'lost' }));
+        for (const row of rows) {
+          if (elsewhere?.has(row.id) === true) continue;
+          const again = (await goesOn?.(tx, toMeeting(row), await readTarget(tx, row.id))) === true;
+          closed.push(await moveIn(tx, row.id, again ? 'joining' : 'failed', { reason: 'lost' }));
+        }
         return closed;
       }),
   };
@@ -550,4 +574,5 @@ export async function deleteMeetings(db: Store, ids: readonly string[]): Promise
 /** Deletes every stored link and digit string: for the copy a backup makes. */
 export async function deleteAllTargets(db: Store): Promise<void> {
   await db.run('delete from meeting_targets');
+  await db.run('update meeting_transcripts set link = null');
 }

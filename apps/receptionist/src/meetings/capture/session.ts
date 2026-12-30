@@ -45,6 +45,8 @@ export interface CaptureSessionOptions {
   /** The names the meeting is known to have: the only names a remote speaker can be given. */
   participants: readonly string[];
   segment: (segment: CapturedSegment) => void;
+  /** Every sample of every track, with when its last one was heard: the sound that is kept (PANT-4250). */
+  sound?: (track: CaptureTrack, samples: Int16Array, atMs: number) => void;
   /** Called once, after the session stopped by itself (a track ended) or was stopped. */
   stopped: (reason: CaptureStopReason) => void;
   now?: () => number;
@@ -200,6 +202,7 @@ export function openCaptureSession(options: CaptureSessionOptions): CaptureSessi
         (chunk) => {
           if (stopped !== null) return;
           samples[track] += chunk.length;
+          options.sound?.(track, chunk, now());
           speech.get(track)?.push(chunk);
         },
         () => stop('source_ended'),

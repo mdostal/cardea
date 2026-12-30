@@ -1,0 +1,23 @@
+id: s47-bring
+epic: cardea-s47-faces
+title: "Bring an own face"
+status: pending
+ticket: PANT-4491
+complexity: high
+methodology: bdd
+depends_on: ["s47-default-2d"]
+description: "Layered pictures or a 3D model are dropped on the page, checked and shown moving there, and added after the approval a folder import needs."
+acceptance_criteria:
+- "Given files are dropped, then the checker lists each part as found or missing in plain words and shows the face moving, before anything is sent."
+- "Given 'Add', then the files go by a route of their own on the operator listener, within the limits of the format, into a waiting folder outside the library."
+- "Given no approval within a day, or a refusal, then the waiting files are deleted; given one, then a picture from the files is shown with it."
+- "Given files that are too large, too many, broken or not what they say, SVG, or an address inside a model, then nothing is kept and the reason is said; metadata of pictures is dropped."
+- "Given the operator says it shows a real person, then consent is asked for and checked as for a folder."
+- "Given the command line, the API or MCP, then the same operation takes the same files."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.
+- concern: trust-boundary
+  action: Uploaded files are data from outside; limits and container checks before anything is kept.

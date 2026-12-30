@@ -117,7 +117,12 @@ export function Inbox() {
             id: row.reply.id,
             ...(what.text === undefined ? {} : { text: what.text }),
           });
-          if (asked(res)) setNotice('Reply sent. The thread is under Sent.');
+          if (asked(res))
+            setNotice(
+              res.kind === 'done' && res.data.reply.state === 'held'
+                ? (res.data.reply.stop_reason ?? 'Not sent yet.')
+                : 'Reply sent. The thread is under Sent.',
+            );
           break;
         }
         case 'edit': {

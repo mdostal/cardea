@@ -2,10 +2,12 @@
 // 4.10). A join by hand goes through the invitation parser and the number policy, like an invitation.
 // What is shown of a way in is fixed text for its platform and the last digits of a number: never the
 // link, the rest of the number or the digits sent after it.
+
 import { getCountries } from 'libphonenumber-js';
 import type { MeetingPlatform } from '../contracts/meeting.js';
 import { allowed } from './invite/number-policy.js';
 import { type InviteResult, parseInvite } from './invite/parse.js';
+import { PLATFORM_NAMES } from './platform-names.js';
 import type { MeetingTarget } from './store.js';
 
 /** The most text `meetings.join` reads: the cap of an invitation's location, which it is parsed as. */
@@ -13,14 +15,6 @@ export const HAND_JOIN_MAX = 2_000;
 
 /** What the parser recognised in the text of a join by hand: a link, a number with digits, or both. */
 export type HandWay = Pick<InviteResult, 'platform' | 'link' | 'dialIn'>;
-
-const PLATFORM_NAMES: Readonly<Record<MeetingPlatform, string>> = Object.freeze({
-  zoom: 'Zoom',
-  google_meet: 'Google Meet',
-  teams: 'Microsoft Teams',
-  webex: 'Webex',
-  unknown: 'meeting',
-});
 
 /**
  * The way in of a join by hand, or undefined when the text holds none. Every country is read here, so
@@ -31,13 +25,19 @@ export function readHandJoin(text: string): HandWay | undefined {
   return reason === undefined ? way : undefined;
 }
 
+/** What giving a meeting the last call of the phone account means. */
+export const LAST_CALL_WARNING =
+  ' It may take the last call your phone account holds: whoever calls meanwhile gets no ring.';
+
 /** What the operator confirms: the platform or the number, never the link or the digits. */
-export function handJoinConfirmation(slug: string, way: HandWay | undefined): string {
+export function handJoinConfirmation(slug: string, way: HandWay | undefined, lastCall = false): string {
   const number = way?.dialIn === undefined ? undefined : `the number ${way.dialIn.e164}`;
   const link = way?.link === undefined ? undefined : `a ${PLATFORM_NAMES[way.platform]} link`;
   const by = [link, number].filter((part) => part !== undefined).join(' or ');
   const cost = number === undefined ? '' : ' Calling a number costs money.';
-  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}`;
+  // The word is of no use where nothing is called.
+  const last = lastCall && number !== undefined ? LAST_CALL_WARNING : '';
+  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}${last}`;
 }
 
 /** `way` without a number the receptionist may not call, and the policy's reason when nothing is left. */

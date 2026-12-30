@@ -14,13 +14,26 @@ import type { MeetingSettings } from '../settings/schema.js';
 /** Reasons the receptionist cannot or may not join; the policy then never answers `join`. */
 export type LimitReason = Extract<
   PolicyReason,
-  'no_way_in' | 'number_not_allowed' | 'daily_cap' | 'busy' | 'too_late' | 'cancelled'
+  'no_way_in' | 'number_not_allowed' | 'dial_in_off' | 'daily_cap' | 'busy' | 'too_late' | 'cancelled'
 >;
 
 export type PolicyDecision =
   | { act: 'join'; reason: 'trusted_organiser' | 'unknown_organiser' }
-  | { act: 'hold'; reason: 'unknown_organiser' | 'auto_join_off' | 'daily_cap' }
+  | { act: 'hold'; reason: 'unknown_organiser' | 'auto_join_off' | 'daily_cap' | 'no_line_free' }
   | { act: 'skip'; reason: Exclude<LimitReason, 'daily_cap'> };
+
+/** `dial_in_off`: it has a number, and calling meetings is not allowed to this receptionist (PANT-4256). */
+export type WayIn = 'usable' | 'no_way_in' | 'number_not_allowed' | 'dial_in_off';
+
+/** The ways in a receptionist has now. */
+export interface Ways {
+  link: boolean;
+  dialIn: boolean;
+  /** Nothing has to go in: the service's own transcript is fetched when it is over (PANT-4312). */
+  afterwards?: boolean;
+  /** Its phone line could call a meeting, and the operator has not allowed it. */
+  dialInOff?: boolean;
+}
 
 /** Times are milliseconds since the epoch. */
 export interface PolicyInvitation {
@@ -29,8 +42,10 @@ export interface PolicyInvitation {
   startsAt: number;
   endsAt: number;
   /** What `wayInOf` made of the parsed invitation and this receptionist's joiners. */
-  wayIn: 'usable' | 'no_way_in' | 'number_not_allowed';
+  wayIn: WayIn;
   cancelled: boolean;
+  /** Its only way in is a phone call, and that call is the last one the account holds (PANT-4256). */
+  takesLastCall?: boolean;
 }
 
 /** What the receptionist already has on the day of the meeting, the meeting itself left out. */
@@ -74,6 +89,7 @@ export function decide(
   const limit = limitOf(invitation, settings, day, now);
   if (limit === 'daily_cap') return { act: 'hold', reason: limit };
   if (limit !== undefined) return { act: 'skip', reason: limit };
+  if (invitation.takesLastCall === true) return { act: 'hold', reason: 'no_line_free' };
   if (settings.auto_join === 'off') return { act: 'hold', reason: 'auto_join_off' };
   const trusted = invitation.organiser !== undefined && settings.trusted_organisers.includes(invitation.organiser);
   if (trusted) return { act: 'join', reason: 'trusted_organiser' };
@@ -83,8 +99,13 @@ export function decide(
 /** Whether this receptionist has a joiner for one of the ways in an invitation gave. */
 export function wayInOf(
   parsed: { link?: unknown; dialIn?: unknown; reason?: 'no_way_in' | 'number_not_allowed' },
-  ways: { link: boolean; dialIn: boolean },
-): PolicyInvitation['wayIn'] {
-  if ((parsed.link !== undefined && ways.link) || (parsed.dialIn !== undefined && ways.dialIn)) return 'usable';
+  ways: Ways,
+): WayIn {
+  if (
+    (parsed.link !== undefined && (ways.link || ways.afterwards === true)) ||
+    (parsed.dialIn !== undefined && ways.dialIn)
+  )
+    return 'usable';
+  if (parsed.dialIn !== undefined && ways.dialInOff === true) return 'dial_in_off';
   return parsed.reason === 'number_not_allowed' ? 'number_not_allowed' : 'no_way_in';
 }

@@ -83,6 +83,8 @@ it('PANT-2937 a sent draft of Cardea’s does not hand the thread to the operato
   r.fake.exists = false;
   const sent = operatorReply();
   sent.id = 'm2';
+  sent.internalDate = String(r.time.clock.now());
+  r.time.elapse(1_000);
   r.fake.messages.push(sent, incoming('Thanks, and one more thing', 'm3'));
   await r.advance();
   expect(r.errors).toEqual([]);

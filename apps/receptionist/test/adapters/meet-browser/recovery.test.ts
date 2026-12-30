@@ -141,7 +141,8 @@ describe.skipIf(!executablePath)('PANT-2805 synthetic Meet pages in Chromium', (
       await run.leave('operator');
       await joiner.dispose();
       await context.close();
-      expect(backup.joinCalls).toBe(0);
+      // The next way is for a line that is lost, never for a person's no or a meeting that is over (PANT-4311).
+      expect(backup.joinCalls).toBe(exit === 'lost' ? 1 : 0);
     }
   });
 });

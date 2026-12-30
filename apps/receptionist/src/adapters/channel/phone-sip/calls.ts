@@ -8,6 +8,7 @@
 // number is what the INVITE said: untrusted, so the contact is `claimed`, under the same derivation as every
 // other phone path, so a caller is the same contact on any of them.
 import type { ContactRef } from '@cardea/conversation';
+import { callerNumberOf } from '../../../contracts/caller-number.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -153,7 +154,11 @@ export function createSipLine(opts: SipLineOptions): SipLine {
       contactId: deriveContactId(destination.salt, 'phone', caller?.number ?? `anonymous:${room}`),
       assurance: 'claimed',
     });
-    const conversation = await destination.host.begin({ channelSessionRef: room, contact });
+    const conversation = await destination.host.begin({
+      channelSessionRef: room,
+      contact,
+      ends: { from: callerNumberOf(caller?.number), ...(called === undefined ? {} : { to: called }) },
+    });
     conversations.set(room, conversation);
     try {
       let how: EndHow;
@@ -181,7 +186,9 @@ export function createSipLine(opts: SipLineOptions): SipLine {
           result: await forward(room, caller.identity, targetId, destination.targets, called),
         };
       } else if (keepRoom(room)) {
-        // A forward with no caller left to put through.
+        // A forward with no caller left to put through: nobody took it, and the operator is told.
+        if (end.by === 'engine' && targetId !== undefined)
+          how = { by: 'forward_result', result: { targetId, mode: 'cold', reached: 'no' } };
         await control.deleteRoom(room).catch(() => {});
       }
       wiring.onOutcome?.(await conversation.finish(how));

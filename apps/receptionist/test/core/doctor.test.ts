@@ -18,6 +18,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { cardea } from '../cli/helpers.js';
 import { memoryBackend } from '../support/adapter-home.js';
 import { fakeAccess, USER_SID } from '../support/fake-access.js';
+import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
 
@@ -42,14 +43,6 @@ async function holdPort(): Promise<number> {
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('no port');
   return address.port;
-}
-
-/** A loopback port nothing listens on. */
-async function freePort(): Promise<number> {
-  const port = await holdPort();
-  const server = servers.pop();
-  await new Promise((resolve) => server?.close(resolve));
-  return port;
 }
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
@@ -112,13 +105,13 @@ function finding(findings: DoctorFinding[], level: DoctorFinding['level'], patte
 }
 
 describe('meeting seats (PANT-2888)', () => {
-  // The service, its reserve, and two meetings in a browser at 1300 MB each.
-  const sizedForTwo = (350 + 512 + 2 * 1300) * MB;
+  // The service, its reserve, and two meetings in a browser at 800 MB each.
+  const sizedForTwo = (350 + 512 + 2 * 800) * MB;
 
   it('reports the headroom of a machine with room to spare', async () => {
     const found = finding(await doctor(await initialisedHome()), 'ok', /^Meeting seats/);
     expect(found.message).toBe(
-      'Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)',
+      'Meeting seats: memory for 19 meetings in a browser, 14 fit now (12288 MB free of 16384 MB; a seat needs 800 MB)',
     );
   });
 

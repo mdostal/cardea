@@ -96,7 +96,7 @@ export function readinessOf({ slug, document, name, publicEntries, kinds }: Read
     `Run cardea settings rules set ${slug} answers --when-unknown take_message, or cardea settings set ${slug} booking.hold_in_meetings true.`,
   );
   need(
-    ways.link || ways.dialIn,
+    ways.link || ways.dialIn || ways.afterwards === true,
     'way_to_end',
     'It has no working way into a meeting, and so none to leave one.',
     `Run cardea meetings joiners add ${slug} channel.meet-browser.`,

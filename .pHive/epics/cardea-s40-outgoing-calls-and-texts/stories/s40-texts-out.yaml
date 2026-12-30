@@ -1,0 +1,16 @@
+id: s40-texts-out
+epic: cardea-s40-outgoing-calls-and-texts
+title: "Texts go out after a yes"
+status: pending
+ticket: PANT-4234
+complexity: medium
+methodology: bdd
+depends_on: ["s40-texts-in", "s40-locks"]
+description: "Opening a thread as a kind of message of its own; the one text somebody asked for on a call."
+acceptance_criteria:
+- "Given \"text me the link\" on a call, then exactly that text goes out after the operator's yes."
+- "Given a sales text, then it needs a written yes for texts, and passes every lock."
+- "Given the network refuses a text, then the page says why."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -4,8 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/index.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
+import { NotSentError } from '../../../../src/contracts/send-approvals.js';
 import { fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { fakeSlackServer } from '../../../support/fake-slack-server.js';
+import { post } from '../../../support/permits.js';
 
 const BOT = fakeBotToken('real-client-bot-token');
 const APP = fakeAppToken('real-client-app-token');
@@ -77,7 +79,7 @@ describe('channel.slack over Slack’s own clients', () => {
     await vi.waitFor(() => expect(r.slack.acks).toEqual(['env-Ev1', 'env-Ev2', 'env-Ev3']), WAIT);
 
     // Text is text: nothing in it becomes a link, a mention of everybody, or markup.
-    const sent = await r.parts.deliver({ id: 'D0EXAMPLE1' }, 'Thanks & <!channel> <https://example.com|bye>');
+    const sent = await post(r.parts, { id: 'D0EXAMPLE1' }, 'Thanks & <!channel> <https://example.com|bye>');
     expect(sent.messageRef).toMatch(/^1700000000\./);
     expect(r.slack.posted()).toMatchObject([
       {
@@ -129,5 +131,40 @@ describe('channel.slack over Slack’s own clients', () => {
     } finally {
       process.off('unhandledRejection', unhandled);
     }
+  });
+
+  it('a post whose answer is lost is made once, and nobody can say whether it went out', async () => {
+    const r = await listening();
+    const sending = () => post(r.parts, { id: 'D0EXAMPLE1' }, 'Tuesday works.').catch((error: Error) => error);
+    for (const answer of [
+      'lost',
+      { status: 503 },
+      { error: 'internal_error' },
+      // Not Slack's answer: a proxy on the way, or one cut off.
+      { body: '<html>Please sign in</html>' },
+      { body: '{"ok":tr' },
+      { body: '' },
+      { body: 'busy' },
+      { body: '"busy"' },
+      { body: '{"error":"busy"}' },
+    ] as const) {
+      r.slack.answerPost(answer);
+      const end = await sending();
+      expect(end).toBeInstanceOf(Error);
+      expect(end).not.toBeInstanceOf(NotSentError);
+    }
+    expect(r.slack.posted()).toHaveLength(9);
+  });
+
+  it('a post refused for its rate goes again after the wait; any other refusal is surely not sent', async () => {
+    const r = await listening();
+    r.slack.answerPost({ retryAfter: 1 });
+    await post(r.parts, { id: 'D0EXAMPLE1' }, 'Tuesday works.');
+    expect(r.slack.posted()).toHaveLength(2);
+    for (const answer of [{ retryAfter: 900 }, { error: 'channel_not_found' }]) {
+      r.slack.answerPost(answer);
+      await expect(post(r.parts, { id: 'D0EXAMPLE1' }, 'Again.')).rejects.toBeInstanceOf(NotSentError);
+    }
+    expect(r.slack.posted()).toHaveLength(4);
   });
 });

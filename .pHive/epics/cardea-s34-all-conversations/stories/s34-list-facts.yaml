@@ -1,0 +1,20 @@
+id: s34-list-facts
+epic: cardea-s34-all-conversations
+title: 'receptionist.list says job, side, who answers, picture and lines'
+status: done
+proof:
+- apps/receptionist/test/assistants/list-facts.test.ts
+- apps/receptionist/test/control/untrusted-registry.test.ts
+complexity: low
+methodology: bdd
+depends_on: []
+description: >-
+  A list of receptionists that is drawn as faces and groups needs more than a name. Built under PANT-3747, whose ticket is on s34-conversations-list: a ticket belongs to one story file.
+acceptance_criteria:
+- 'Given receptionist.list, then each receptionist also has its job, audience, assistant (id, and name as untrusted text), whether that assistant has a still picture, and the ids of its phone lines.'
+- 'Given a sign-in limited to some receptionists, then only those come back, with nothing that names another.'
+- 'Given a receptionist without a stored pairing, then its job is worked out as its shown name does it.'
+- 'Every field that was there before is unchanged.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

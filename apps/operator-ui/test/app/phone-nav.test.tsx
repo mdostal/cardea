@@ -4,6 +4,7 @@
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
 // PANT-3419: the menu has eight entries; the bar holds Home, Talk, Conversations and Calendar, More the other four,
 // and a screen under an entry with several is one tab further. PANT-3659: Meetings is an entry of its own, in More.
+// PANT-3892: Insights too.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +17,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
-const MORE = ['Meetings', 'Contacts', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
+const MORE = ['Meetings', 'Contacts', 'Insights', 'Knowledge', 'Assistants', 'Phone numbers', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>
@@ -76,11 +77,13 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     for (const start of routes) {
       for (const section of sections) {
         act(() => location.navigate(start.path));
-        await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(start.label));
+        await waitFor(() =>
+          expect(screen.getByRole('heading', { level: 1 }).firstChild?.textContent).toBe(start.label),
+        );
         const taps = await tapTo(user, section.label);
         most = Math.max(most, taps);
         expect(taps, `${start.label} to ${section.label}`).toBeLessThanOrEqual(2);
-        expect(location.history.at(-1)).toBe(section.path);
+        expect(location.history.at(-1)?.split('?')[0]).toBe(section.path);
         // The sheet closes behind the choice.
         expect(screen.queryByRole('dialog')).toBeNull();
       }
@@ -90,16 +93,11 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       for (const target of section.screens) {
         act(() => location.navigate(section.path));
         if (section.screens.length > 1) {
-          const kind = section.path === '/calls' && !['/waiting', '/live'].includes(target.path);
-          const tabs = screen.getByRole('navigation', {
-            name: kind ? 'Conversation kinds' : `${section.label} screens`,
-          });
-          await user.click(
-            await within(tabs).findByRole('link', { name: named(target.path === '/calls' ? 'Calls' : target.label) }),
-          );
+          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
+          await user.click(await within(tabs).findByRole('link', { name: named(target.label) }));
         }
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(target.label);
-        expect(location.history.at(-1)).toBe(target.path);
+        expect(screen.getByRole('heading', { level: 1 }).firstChild?.textContent).toBe(target.label);
+        expect(location.history.at(-1)?.split('?')[0]).toBe(target.path);
       }
     }
   });
@@ -218,8 +216,9 @@ describe('PANT-2739 the navigation from 900 px', () => {
         .map((link) => link.textContent),
     ).toEqual(sections.map((section) => section.label));
     // Nine with Knowledge (PANT-3520) and Phone numbers (PANT-3521), both needed before a first call; ten with
-    // Meetings (PANT-3659, the story s29-meetings-page asks for an entry of its own). Add no eleventh.
-    expect(sections.length).toBeLessThanOrEqual(10);
+    // Meetings (PANT-3659, the story s29-meetings-page asks for an entry of its own);
+    // eleven with Insights (PANT-3892). Add no twelfth.
+    expect(sections.length).toBeLessThanOrEqual(11);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

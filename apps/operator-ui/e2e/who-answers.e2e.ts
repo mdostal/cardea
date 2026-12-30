@@ -67,7 +67,7 @@ async function signIn(viewport: { width: number; height: number }): Promise<Page
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor({ state: 'detached' });
   return page;
 }
 
@@ -151,7 +151,8 @@ async function fits(page: Page, name: string, part = 'section.who-answers'): Pro
 
 /** Opens a screen from the menu; on a phone the rarer screens are behind More in the bottom bar. */
 async function go(page: Page, hands: Hands, screen: string): Promise<void> {
-  const link = page.getByRole('link', { name: screen, exact: true }).first();
+  // The entry may say what is unread as well: "Conversations, 1 unread".
+  const link = page.getByRole('link', { name: new RegExp(`^${screen}(?:\\s*,.*unread)?$`) }).first();
   await page.locator('nav').first().waitFor();
   if (!(await link.isVisible())) await hands.press(page.getByRole('button', { name: 'More', exact: true }));
   await hands.press(link);
@@ -277,7 +278,7 @@ async function walk(page: Page, hands: Hands, run: { name: string; keyNeeded: bo
   // A finished call shows in Conversations like any other, answered at Retell.
   const kept = await callEnds(agentId, run.callId);
   await go(page, hands, 'Conversations');
-  const row = page.locator(`li.call-row[data-call="${kept}"]`).first();
+  const row = page.locator(`li[data-call="${kept}"]`).first();
   for (let turn = 0; turn < 20 && !(await row.isVisible()); turn += 1) {
     await page.waitForTimeout(500);
     await page.reload();

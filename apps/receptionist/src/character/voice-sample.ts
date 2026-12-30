@@ -3,7 +3,17 @@
 // speech adapter, the voice and a hash of everything that shapes the audio, so asking again costs
 // nothing. Making one changes no setting; picking a voice stays the character's or the tts settings'.
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type SpeechFormat, speechFormatOf, type TtsAdapter } from '@cardea/conversation';
 import type { HomePath } from '../home/resolve.js';
@@ -79,8 +89,8 @@ export function voiceSamplePathBase(home: HomePath, slug: string, req: VoiceSamp
 }
 
 /** A cached sample at `base`, when one is there as a plain file holding audio of its format. */
-function cachedSample(base: string): VoiceSample | undefined {
-  for (const format of FORMATS) {
+function cachedSample(base: string, formats = FORMATS): VoiceSample | undefined {
+  for (const format of formats) {
     const file = `${base}.${format}`;
     let isFile = false;
     try {
@@ -93,6 +103,26 @@ function cachedSample(base: string): VoiceSample | undefined {
     if (speechFormatOf(audio) === format) return { file, format, audio, cached: true };
   }
   return undefined;
+}
+
+/**
+ * The newest sample of one voice that is already here as WAV, whatever it says; nothing is sent for it. WAV
+ * is what a phone line is made from, so this is the voice as a caller can hear it (PANT-4293).
+ */
+export function cachedVoiceWav(
+  home: HomePath,
+  slug: string,
+  of: Pick<VoiceSampleRequest, 'adapterId' | 'voice'>,
+): VoiceSample | undefined {
+  const dir = dirname(voiceSamplePathBase(home, slug, { ...of, model: '', text: '' }));
+  if (!existsSync(dir)) return undefined;
+  const name = new RegExp(`^${safePart(of.voice)}-[0-9a-f]{32}\\.wav$`);
+  return readdirSync(dir)
+    .filter((file) => name.test(file))
+    .map((file) => ({ file, at: lstatSync(join(dir, file)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ file }) => cachedSample(join(dir, file.slice(0, -'.wav'.length)), ['wav']))
+    .find((sample) => sample !== undefined);
 }
 
 /** Writes `audio` next to its final name, then renames it, so a reader never sees half a file. */
@@ -122,14 +152,16 @@ export async function makeVoiceSample(opts: {
   speaker: () => Promise<TtsAdapter>;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Only this format will do, for what is made from the sample. */
+  format?: SpeechFormat;
 }): Promise<VoiceSample> {
   const { request } = opts;
   const base = voiceSamplePathBase(opts.home, opts.slug, request);
-  const hit = cachedSample(base);
+  const hit = cachedSample(base, opts.format === undefined ? FORMATS : [opts.format]);
   if (hit !== undefined) return hit;
   const tts = await opts.speaker();
   // MP3 is smaller and plays everywhere; a provider that gives WAV only is asked for WAV.
-  const format: SpeechFormat = tts.formats.includes('mp3') ? 'mp3' : (tts.formats[0] ?? 'wav');
+  const format: SpeechFormat = opts.format ?? (tts.formats.includes('mp3') ? 'mp3' : (tts.formats[0] ?? 'wav'));
   const spoken = await tts.speak({
     text: request.text,
     format,

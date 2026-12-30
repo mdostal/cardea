@@ -10,6 +10,7 @@ import type {
   MessageChannelParts,
   ThreadRef,
 } from '../../src/contracts/index.js';
+import type { SendPermit } from '../../src/contracts/outgoing.js';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;
@@ -41,7 +42,7 @@ export type Listen = Expect<
 export type Deliver = Expect<
   Equal<
     MessageChannelParts['deliver'],
-    (to: ThreadRef, text: string, inReplyTo?: string) => Promise<{ messageRef: string }>
+    (to: ThreadRef, text: string, permit: SendPermit, inReplyTo?: string) => Promise<{ messageRef: string }>
   >
 >;
 export type Progress = Expect<

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import type { CallEvent, Untrusted } from '../../src/api/operations';
-import { SUMMARY_LABEL } from '../../src/screens/CallDetail';
+import { CallDetail, SUMMARY_LABEL } from '../../src/screens/CallDetail';
 import { CallsScreen } from '../../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { callRecord, callRow, done, FORWARDED } from '../support/records';
@@ -75,6 +75,29 @@ function setup(withEvents: boolean) {
 }
 
 describe('UI.63 call detail', () => {
+  it('says from when to when Cardea was out of a meeting (PANT-4247)', async () => {
+    const gaps = [
+      { from_ms: 125_000, to_ms: 260_000, why: 'connection' as const },
+      { from_ms: 600_000, to_ms: null, why: 'restart' as const },
+      { from_ms: 300_000, to_ms: 480_000, why: 'not_heard' as const },
+    ];
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () => done({ call: { ...RECORD, gaps } }, UNTRUSTED),
+    });
+    renderScreen(<CallDetail id="c-0007" />, { services: fakeServices({ client }) });
+    expect(
+      await screen.findByText(
+        'Cardea was out of the meeting from minute 3 to minute 5. What was said then is missing.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Cardea dropped out in minute 11 and did not get back in. Anything said later is missing.'),
+    ).toBeTruthy();
+    // It was there and heard nobody (PANT-4301): times on the clock, as the notes say it.
+    expect(screen.getByText(/^Nothing heard from \d\d:\d\d to \d\d:\d\d\.$/)).toBeTruthy();
+  });
+
   it('transcript is marked and inert; no numbers of targets', async () => {
     const { container, calls } = setup(true);
     const transcript = await screen.findByRole('list', { name: 'Transcript' });
@@ -92,9 +115,9 @@ describe('UI.63 call detail', () => {
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
 
-    // The caller label from the message, marked in its one-line form.
-    const caller = await screen.findByLabelText('Caller');
-    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(1);
+    // Who called: the name they gave and the number to call back, each marked in its one-line form.
+    const caller = await screen.findByLabelText('Who called');
+    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(2);
     // The caller's name is the title (PANT-3425), as text.
     const title = screen.getByRole('heading', { level: 1 });
     expect(title.querySelector('.untrusted')?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
@@ -150,7 +173,7 @@ describe('UI.63 call detail', () => {
       </Route>,
       { services: fakeServices({ client }), path: '/calls/c-0007' },
     );
-    const listed = await screen.findByRole('region', { name: 'Listed as' });
+    const listed = await screen.findByRole('region', { name: 'Who called' });
     const block = listed.querySelector('.untrusted') as HTMLElement;
     expect(block.dataset.source).toBe('carrier');
     expect(block.querySelector('.tag')?.textContent).toBe('Listed as');
@@ -159,6 +182,37 @@ describe('UI.63 call detail', () => {
     expect(container.querySelectorAll('img, script, b').length).toBe(0);
     // The title stays the channel: a listed name is not who called.
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('BANK');
+  });
+
+  it('sets what the caller said beside the listing and the number check, and says what does not fit', async () => {
+    const said = (text: string, source: 'party' | 'carrier') => ({ text, source, truncated: false });
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () =>
+        done(
+          { call: { ...RECORD, message_id: null, path: 'phone' as const, number_check: 'verified' as const } },
+          {
+            ...UNTRUSTED,
+            'call.caller_name': said('Riley Sample', 'party'),
+            'call.listed_as': said('EXAMPLE STUDIO', 'carrier'),
+            'call.caller_number': said('+15555550142', 'party'),
+          },
+        ),
+    });
+    const { container } = renderScreen(
+      <Route path="/calls/:id?">
+        <CallsScreen />
+      </Route>,
+      { services: fakeServices({ client }), path: '/calls/c-0007' },
+    );
+    const who = await screen.findByRole('region', { name: 'Who called' });
+    expect(who.textContent).toContain('Riley Sample');
+    expect(who.textContent).toContain('EXAMPLE STUDIO');
+    expect(who.textContent).toContain('+1 555 555 0142');
+    expect(who.querySelector('[data-number-check="verified"]')?.textContent).toMatch(/verified by the phone network/);
+    expect([...container.querySelectorAll('[data-odd]')].map((one) => one.textContent)).toEqual([
+      expect.stringContaining('another name than the caller gave'),
+    ]);
   });
 
   it('hides the event lines when calls.events is not there', async () => {

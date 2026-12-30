@@ -1,0 +1,19 @@
+id: s47-builder
+epic: cardea-s47-faces
+title: "Make an own face"
+status: dropped
+reason: "Characters are made in Flayr or elsewhere and brought in (D212); Cardea has no maker of its own."
+ticket: PANT-4492
+complexity: high
+methodology: bdd
+depends_on: ["s47-bring"]
+description: "A form with a live picture changes the shapes of the default face. The same choices make its 2D layers and its 3D version."
+acceptance_criteria:
+- "Given colours, eyes, mouth, brows and an accessory are chosen, then the live picture follows at once in 2D and in 3D."
+- "Given 'Save', then an ordinary character with layers, a still picture and a model goes in by the operation of s47-bring."
+- "Given a saved one, then it can be opened and changed again, and the old one stays until the new one is added."
+- "Given low contrast between features and background, then the page says so and offers the nearest that works."
+- "Given the form, then it is on the page only, with a written exclusion from parity; it calls no paid service and shows no price."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

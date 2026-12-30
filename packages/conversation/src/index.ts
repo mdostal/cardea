@@ -67,6 +67,7 @@ export {
 } from './loop/brain.js';
 export {
   CONTEXT_HOOK_MAX_CHARS,
+  CONTEXT_NOTICES_MAX_CHARS,
   type Conversation,
   type ConversationConfig,
   type ConversationMemory,
@@ -79,6 +80,14 @@ export {
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
+export {
+  GOODBYE_WAIT_MS,
+  mayBeLeaving,
+  onlyGoodbye,
+  saidGoodbye,
+  saidSomething,
+  saysGoodbye,
+} from './loop/goodbye.js';
 export { beforeParting } from './loop/holding.js';
 export type { BrainAnswer, JobKind, PreparedNotes } from './loop/jobs.js';
 export {
@@ -89,12 +98,14 @@ export {
   normaliseReply,
 } from './loop/limit-counter.js';
 export { buildModelInput, type SystemNoticePart, systemNotice } from './loop/model-input.js';
+export type { QuietLines } from './loop/quiet.js';
 export type {
   ActionGate,
   Clock,
   ConversationCounters,
   ConversationOutcome,
   ConversationState,
+  GateHold,
   TargetRef,
 } from './loop/types.js';
 export {

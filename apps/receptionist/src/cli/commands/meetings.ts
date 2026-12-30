@@ -1,6 +1,7 @@
 // `cardea meetings …`: thin wrappers over the meetings operations (meetings plan 4.10). The link or the
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
+
 import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { meetingsAssistantOperation } from '../../operations/ops/assistants.js';
@@ -28,6 +29,7 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
   meetingsToolOperation,
+  meetingsWaysOperation,
 } from '../../operations/ops/meetings.js';
 import {
   meetingsCaptureStartOperation,
@@ -73,7 +75,14 @@ import {
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
+import { meetingsNotesToSetOperation, meetingsNotesToShowOperation } from '../../operations/ops/meetings-notes-to.js';
+import {
+  meetingsPanelSetOperation,
+  meetingsPanelShowOperation,
+  meetingsPanelWithdrawOperation,
+} from '../../operations/ops/meetings-panel.js';
 import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
+import { meetingsStanceOperation, meetingsStanceStatusOperation } from '../../operations/ops/meetings-stance.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
   meetingsTestCallCorrectOperation,
@@ -82,9 +91,15 @@ import {
   meetingsTestCallsOperation,
 } from '../../operations/ops/meetings-test-call.js';
 import {
+  meetingsTranscriptAutoOperation,
+  meetingsTranscriptFetchOperation,
+  meetingsTranscriptStatusOperation,
+} from '../../operations/ops/meetings-transcript.js';
+import {
   meetingsYoursCalendarsOperation,
   meetingsYoursChooseOperation,
   meetingsYoursListOperation,
+  meetingsYoursNotesOperation,
   meetingsYoursSendOperation,
   meetingsYoursUnsendOperation,
 } from '../../operations/ops/meetings-yours.js';
@@ -119,8 +134,39 @@ export function registerCommands(program: Command): void {
   const meetings = program.command('meetings').description('See, approve, join and leave meetings.');
   registerOperationCommand(meetings, meetingsListOperation, { name: 'list', arguments: [slug] });
   registerOperationCommand(meetings, meetingsSyncOperation, { name: 'sync', arguments: [slug] });
+  const notesTo = meetings
+    .command('notes-to')
+    .description('Where the full notes of meetings are sent: to you only, by email or on an operator_only channel.');
+  registerOperationCommand(notesTo, meetingsNotesToShowOperation, { name: 'show' });
+  registerOperationCommand(notesTo, meetingsNotesToSetOperation, {
+    name: 'set',
+    options: [
+      { flags: '--to <kind>', field: 'to', description: 'email, channel or off' },
+      {
+        flags: '--receptionist <slug>',
+        field: 'receptionist',
+        description: 'the receptionist whose connection sends them',
+      },
+      {
+        flags: '--connection <key>',
+        field: 'connection',
+        description: 'the connection key from cardea channels list, such as channel.gmail',
+      },
+    ],
+  });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
-  registerOperationCommand(meetings, meetingsApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(meetings, meetingsWaysOperation, { name: 'ways', arguments: [slug] });
+  registerOperationCommand(meetings, meetingsApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--last-call',
+        field: 'last_call',
+        description: 'it may take the last call your phone account holds; also for a meeting that is already planned',
+      },
+    ],
+  });
   registerOperationCommand(meetings, meetingsDeclineOperation, { name: 'decline', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsJoinOperation, {
     name: 'join',
@@ -141,6 +187,11 @@ export function registerCommands(program: Command): void {
         flags: '--notes',
         field: 'notes',
         description: 'just take notes: say who it is and that it takes notes, and answer only when spoken to by name',
+      },
+      {
+        flags: '--last-call',
+        field: 'last_call',
+        description: 'calling its number may take the last call your phone account holds; a caller then gets no ring',
       },
     ],
     ask: {
@@ -220,6 +271,36 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  // Listen only, take part or run it (PANT-4301); the receptionist's own is `settings set <slug> meetings.stance`.
+  const stance = meetings
+    .command('stance')
+    .description('Listen only, take part or run the meeting, for one meeting or one of your calendars.');
+  const ofWhich = [
+    { flags: '--id <id>', field: 'id', description: 'a meeting id' },
+    { flags: '--calendar-id <id>', field: 'calendar', description: 'a calendar id of yours' },
+  ];
+  registerOperationCommand(stance, meetingsStanceOperation, {
+    name: 'set',
+    arguments: [slug],
+    options: [
+      ...ofWhich,
+      {
+        flags: '--stance <stance>',
+        field: 'stance',
+        description: 'notes (listen only), meeting (take part), host (run it), auto (decide), screen, or unset',
+      },
+      {
+        flags: '--answer-to-name <on|off|unset>',
+        field: 'answer_to_name',
+        description: 'whether it answers its name while it only listens',
+      },
+    ],
+  });
+  registerOperationCommand(stance, meetingsStanceStatusOperation, {
+    name: 'status',
+    arguments: [slug],
+    options: ofWhich,
   });
   // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
   const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');
@@ -401,6 +482,11 @@ export function registerCommands(program: Command): void {
         description: 'room_and_mic (default), or mic for your own voice notes with no room audio',
       },
       { flags: '--source <source>', field: 'source', description: 'auto (default), pipewire or pulse' },
+      {
+        flags: '--no-sound',
+        field: 'sound',
+        description: 'keep no sound of this one, also when meetings.record_audio is on',
+      },
     ],
   });
   registerOperationCommand(capture, meetingsCaptureStopOperation, {
@@ -437,6 +523,25 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(fallback, meetingsFallbackDismissOperation, { name: 'dismiss', arguments: [slug, id] });
   registerOperationCommand(fallback, meetingsFallbackStatusOperation, { name: 'status', arguments: [slug, id] });
+  const transcript = meetings
+    .command('transcript')
+    .description('The transcript a meeting service made itself, for what a receptionist did not hear.');
+  registerOperationCommand(transcript, meetingsTranscriptStatusOperation, { name: 'status', arguments: [slug, id] });
+  registerOperationCommand(transcript, meetingsTranscriptFetchOperation, { name: 'fetch', arguments: [slug, id] });
+  registerOperationCommand(transcript, meetingsTranscriptAutoOperation, {
+    name: 'auto',
+    arguments: [slug, id, { name: 'state', field: 'state', description: 'on or off; asks a person at this terminal' }],
+  });
+  const panel = meetings.command('panel').description("Cardea in Google Meet's side panel.");
+  registerOperationCommand(panel, meetingsPanelShowOperation, { name: 'show', arguments: [slug] });
+  registerOperationCommand(panel, meetingsPanelSetOperation, {
+    name: 'set',
+    arguments: [{ name: 'project-number', field: 'project_number', description: 'the number of your Google project' }],
+  });
+  registerOperationCommand(panel, meetingsPanelWithdrawOperation, {
+    name: 'withdraw',
+    arguments: [slug, { name: 'pass', field: 'pass', description: 'the id of the pass, from panel show' }],
+  });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
   const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
   registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });
@@ -502,6 +607,31 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(yours, meetingsYoursSendOperation, {
     name: 'send',
     arguments: [slug, { name: 'id', field: 'id', description: 'the id from cardea meetings yours list' }],
+    options: [
+      {
+        flags: '--instead',
+        field: 'instead',
+        description: 'take notes there, and not in another of your meetings at the same time',
+      },
+    ],
+  });
+  registerOperationCommand(yours, meetingsYoursNotesOperation, {
+    name: 'notes',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--calendars <ids>',
+        field: 'calendars',
+        description: 'the calendars whose meetings it takes notes in, by id with commas between them, or none',
+        parse: calendarIds,
+      },
+      {
+        flags: '--per-day <n>',
+        field: 'per_day',
+        description: 'the most meetings it joins a day; left out, it stays',
+        parse: Number,
+      },
+    ],
   });
   registerOperationCommand(yours, meetingsYoursUnsendOperation, { name: 'unsend', arguments: [slug, id] });
   const followup = meetings

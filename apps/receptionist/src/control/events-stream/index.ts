@@ -2,11 +2,16 @@
 // the public listener never imports this module (test/boundary/public-imports).
 export {
   type FrameEvent,
+  type FrameOwner,
   formatFrame,
   heartbeat,
+  LIVE_EVENT,
+  liveFrame,
+  parseCursor,
   parseLastEventId,
   RESET_EVENT,
   resetFrame,
+  type StreamCursor,
 } from './frames.js';
 export {
   bearerAuthorizer,

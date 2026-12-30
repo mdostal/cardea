@@ -216,7 +216,7 @@ export function TalkPlace() {
       ))}
       {state.waits.publish ? (
         <div className="card">
-          <p>What {name} may tell callers about the company:</p>
+          <p>What {name} may tell callers:</p>
           <ApproveHere
             id={state.waits.publish}
             label="What it knows"

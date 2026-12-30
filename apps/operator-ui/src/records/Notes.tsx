@@ -157,6 +157,7 @@ export function NotesPanel({
               </ul>
             </>
           ) : null}
+          {data.left_out ? <p className="small muted">{data.left_out}</p> : null}
           <h3>Action items</h3>
           {actions.length === 0 ? (
             <p>No action items were noted.</p>

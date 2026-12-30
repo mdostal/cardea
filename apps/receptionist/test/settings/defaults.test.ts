@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPABILITY_IDS } from '../../src/capabilities.js';
 import { TYPE_PRESETS } from '../../src/settings/presets.js';
-import { TYPE_IDS } from '../../src/settings/schema.js';
+import { RECOMMENDED_ORDERS, TYPE_IDS } from '../../src/settings/schema.js';
 import { settingsHome } from './helpers.js';
 
 describe('R0.15 settings: defaults (B5.1)', () => {
@@ -36,6 +36,8 @@ describe('R0.15 settings: defaults (B5.1)', () => {
             capability === 'memory' && preset.memory !== null ? { id: preset.memory, settings: {} } : null,
           ]),
         ),
+        // The order of the ways into each meeting service (PANT-4311); one from before has none of its own.
+        meetings: { orders: RECOMMENDED_ORDERS },
       });
       expect(revision, name).toBe('1');
     }

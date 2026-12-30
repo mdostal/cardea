@@ -13,6 +13,7 @@ import { faceModelBytes } from '../../receptionist/test/support/face-model.js';
 import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 import { TALK_BY_VOICE, VOICE_LISTENING } from '../src/screens/Talk';
+import { sayWhy } from './say-why';
 
 /** The large call button: "Call <name>" once the assistant's name is known (PANT-3518), else "Talk by voice". */
 const CALL = new RegExp(`^(Call .+|${TALK_BY_VOICE})$`);
@@ -69,6 +70,7 @@ const difference = (a: number[], b: number[]) =>
 async function signIn(): Promise<{ page: Page; refused: string[] }> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
+  sayWhy(page);
   page.setDefaultTimeout(30_000);
   const refused: string[] = [];
   page.on('console', (message) => {
@@ -77,6 +79,8 @@ async function signIn(): Promise<{ page: Page; refused: string[] }> {
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // A page opened before the sign-in is through would be the sign-in again.
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor({ state: 'detached' });
   return { page, refused };
 }
 

@@ -261,6 +261,25 @@ async function replay(card, root, pack, model, calendar) {
   assert(transcript.join('\n').includes(reply), transcript.join('\n'));
   console.log(card.id, card.front_end, `CARDEA_PORT=${env.CARDEA_PORT}`, 'applied, doctor passed, heard model reply');
 }
+// Cardea keeps a provider's error text out of what it prints, so a call that fails here names its cause on stderr
+// (PANT-4166): the replay's servers are on this machine, and a failure to reach one is a fault in the replay.
+// Only the replay's own servers are logged: probes of services the replay doesn't start (the Mnemosyne health
+// check on :8477) are refused on every run and would bury the one line that matters.
+const bareFetch = globalThis.fetch;
+const ownOrigin = (url) => servers.some((s) => typeof s.url === 'string' && new URL(s.url).origin === url.origin);
+globalThis.fetch = async (input, init) => {
+  try {
+    return await bareFetch(input, init);
+  } catch (error) {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (ownOrigin(url)) {
+      const causes = [];
+      for (let e = error; e && causes.length < 4; e = e.cause) causes.push(`${e.code ?? e.name}: ${e.message}`);
+      console.error('fetch', url.href, 'failed:', causes.join(' <- '));
+    }
+    throw error;
+  }
+};
 const originalFetch = globalThis.fetch;
 const root = mkdtempSync(join(tmpdir(), 'cardea-personas-'));
 const servers = [];

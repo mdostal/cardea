@@ -6,6 +6,7 @@ import { createNoticeDispatcher } from '../../../../src/channels/notices.js';
 import { TEXT_LINES } from '../../../../src/channels/text/lines.js';
 import { createEventBus } from '../../../../src/events/bus.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack operator_only', () => {
@@ -24,6 +25,7 @@ describe('channel.slack operator_only', () => {
       {
         salt: 'salt-op',
         audience: () => 'operator_only',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,

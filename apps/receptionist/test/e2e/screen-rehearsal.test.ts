@@ -207,7 +207,7 @@ describe('s24-rehearsal: the call screen in a scripted meeting (S24.60)', () => 
       const page = await context.newPage();
       await page.goto(`${origin}/ui/`);
       // On this computer the page opens signed in (PANT-3561).
-      await page.locator('.shell-top .shell-who').waitFor();
+      await page.locator('.who-open').filter({ visible: true }).first().waitFor();
       // Meeting states are live only, never replayed: the screen's stream is open before the seat says anything.
       const streaming = page.waitForResponse((r) => r.url().includes('/api/v1/events/stream') && r.status() === 200);
       await page.goto(`${origin}/ui/screen/${id}?receptionist=${SLUG}`);

@@ -158,6 +158,9 @@ export interface SellersConfig {
   askOnePager?: boolean;
 }
 
+/** What somebody gets in touch about, as code tells it from their own words (PANT-4292). */
+export type EnquiryKind = 'project' | 'job' | 'partner' | 'other';
+
 /** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */
 export interface HouseRules {
   /** A price in a reply must come from the rules or the knowledge (on by default). */
@@ -173,6 +176,13 @@ export interface HouseRules {
   caller?: 'always' | 'never';
   /** What counts as urgent, the hours an urgent caller is put through, and whether this call is inside them. */
   urgent?: { signs: readonly string[]; hours: string; now: boolean };
+  /**
+   * How many real questions somebody with each kind of enquiry answers before they are put through or booked
+   * (PANT-4292, screening/talk-first.ts). Absent, or 0 for a kind, holds nothing up.
+   */
+  questionsFirst?: Readonly<Partial<Record<EnquiryKind, number>>>;
+  /** Fitting is not enough: only a caller who shows an urgent sign is put through (PANT-3738). */
+  onlyUrgent?: true;
 }
 
 /**
@@ -181,6 +191,8 @@ export interface HouseRules {
  */
 export interface ScreeningConfig {
   receptionistName: string;
+  /** It answers for a person, not for a company (PANT-4260). */
+  personal?: boolean | undefined;
   /**
    * Who is speaking (PANT-3333, D108): the name of the assistant paired with this role, when it differs from
    * `receptionistName`. A name only; what may be said and done is the role's.

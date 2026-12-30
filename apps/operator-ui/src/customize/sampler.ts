@@ -10,7 +10,7 @@ export type Sample = Omit<OperationInput<'character.sample'>, 'audio'>;
 
 const AUDIO = /^data:audio\/(?:mpeg|wav);base64,[A-Za-z0-9+/=]+$/;
 /** A moment of silence, played inside the press: browsers let only such an element play once the voice is there. */
-const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
+export const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
 
 export interface Sampler {
   /** The key of what is being made or played. */

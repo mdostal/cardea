@@ -84,12 +84,16 @@ describe('migration 0005 (UI.8)', () => {
         leave_reason: null,
         caller_assurance: 'carrier_attested',
         audio_lead_ms: null,
+        audio_end_ms: null,
         assistant: null,
         assistant_from: null,
         number_check: null,
         listed_name: null,
         missed: null,
         carrier_call_id: null,
+        caller_number: null,
+        number_withheld: null,
+        line_id: null,
       })),
     );
     expect(await store.all('select * from call_events')).toEqual([]);

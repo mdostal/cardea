@@ -13,7 +13,7 @@ import { dialRig, MAX_MINUTES, settle } from './meeting-rig.js';
 const LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const NAMES = { receptionistName: 'Example Desk', answersFor: 'Example Studio' };
 const ANNOUNCEMENT = meetingOpening(NAMES, { notes: true, audio: false }, true);

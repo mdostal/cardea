@@ -10,24 +10,25 @@
 // audio has a player and a play button on each timed line (`records/Playback`); one kept as text only
 // says "Transcript only".
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
 import type { StreamEvent } from '../api/events';
 import { type CallRecord, type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
+import { HandledBy } from '../app/Face';
+import { useScope } from '../app/scope';
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { NUMBER_CHECK_WORDS } from '../live/number-check';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
-import { recordingOffset, usePlayback } from '../records/Playback';
-import { channelName, outcomeWords, recordingWords } from '../records/plain';
+import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
+import { channelName, gapWords, outcomeWords, recordingWords } from '../records/plain';
 import {
   counterLabel,
   duration,
@@ -39,6 +40,8 @@ import {
   whenInList,
 } from '../records/text';
 import { turnEvents } from '../records/turns';
+import { useLines } from '../records/useLines';
+import { WhoCalled } from '../records/WhoCalled';
 
 const CALLER_MARK = 'As the caller said it';
 
@@ -162,41 +165,20 @@ function useCaller(
   return caller;
 }
 
-/** The transcript with the call's recording: a player, and a play button on each line with a time. */
-function PlayableTranscript({ slug, call, turns }: { slug: string; call: CallRecord; turns: readonly StreamEvent[] }) {
-  const { playAt, time, player } = usePlayback(slug, call.id, call.audio_lead_ms);
-  const playingSeq = useMemo(() => {
-    if (time === null) return null;
-    let found: number | null = null;
-    let reached = -1;
-    for (const turn of turns) {
-      const atMs = turn.data.atMs;
-      if (typeof atMs !== 'number') continue;
-      const offset = recordingOffset(atMs, call.audio_lead_ms);
-      if (offset <= time && offset >= reached) {
-        found = turn.seq;
-        reached = offset;
-      }
-    }
-    return found;
-  }, [time, turns, call.audio_lead_ms]);
-  return (
-    <>
-      {player}
-      <Transcript events={turns} playback={{ onPlay: playAt, playingSeq }} />
-    </>
-  );
-}
-
 function isRecord(call: CallRecord | CallSummary): call is CallRecord {
   return 'rules_hash' in call;
 }
 
 export function CallDetail({ id }: { id: string }) {
   const { slug } = useSelection();
+  const scope = useScope();
+  // `at`: the line a search opened (PANT-4255).
+  const wanted = /^\d{1,9}$/.exec(new URLSearchParams(useSearch()).get('at') ?? '')?.[0];
+  const found = wanted === undefined ? null : Number(wanted);
   const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
+  const phoneLines = useLines();
   const { lines, delays } = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
   const caller = useCaller(slug, withheld ? null : (call?.message_id ?? null));
   const turns = useMemo(
@@ -206,7 +188,7 @@ export function CallDetail({ id }: { id: string }) {
 
   const back = (
     <p className="small">
-      <Link href="/calls">‹ Calls</Link>
+      <Link href={scope.back}>‹ Conversations</Link>
     </p>
   );
 
@@ -228,8 +210,10 @@ export function CallDetail({ id }: { id: string }) {
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
   // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
   const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
+  const from = untrustedAt(loaded.untrusted, 'call.caller_number');
+  const line = phoneLines.find((one) => one.id === call.line_id);
   const record = isRecord(call) ? call : null;
-  const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
+  const audible = record !== null && isAudible(record);
 
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
@@ -247,23 +231,15 @@ export function CallDetail({ id }: { id: string }) {
         {name?.text ? `${channelName(call)} · ` : null}
         <time dateTime={call.started_at}>{whenInList(call.started_at)}</time> ·{' '}
         {duration(call.started_at, call.ended_at)}
+        {line && phoneLines.length > 1 ? ` · ${line.name}` : null}
       </p>
-      {caller.number ? (
-        <section className="call-caller" aria-label="Caller">
-          <UntrustedText
-            inline
-            label="Number to call back"
-            text={caller.number.text}
-            source="party"
-            truncated={caller.number.truncated}
-          />
-        </section>
+      {scope.several && slug ? (
+        <p className="call-by">
+          <HandledBy slug={slug} />
+        </p>
       ) : null}
-      {listed?.text ? (
-        <section className="call-caller" aria-label="Listed as" data-listed-as="true">
-          <UntrustedText inline label="Listed as" text={listed.text} source="carrier" truncated={listed.truncated} />
-        </section>
-      ) : null}
+      {/* What came in on a phone call; elsewhere there is no number and no listing to compare. */}
+      <WhoCalled call={call} name={name} listed={listed} from={from} back={caller.number} />
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
         <h2>{outcomeWords(call.outcome)}</h2>
         {outcome.detail && call.outcome.kind !== 'ended' ? <p className="detail">{outcome.detail}</p> : null}
@@ -315,11 +291,21 @@ export function CallDetail({ id }: { id: string }) {
       ) : (
         <>
           {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
+          {/* An older service sends no gaps. */}
+          {(record?.gaps ?? []).map((gap) => (
+            <p className="small muted call-gap" key={gap.from_ms}>
+              {gapWords(
+                gap,
+                record?.started_at ?? '',
+                record?.transcript?.some(({ source }) => source !== undefined),
+              )}
+            </p>
+          ))}
           {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
           {record && audible && slug ? (
-            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />
+            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} found={found} />
           ) : (
-            <Transcript events={turns} />
+            <Transcript events={turns} found={found} />
           )}
           {record?.transcript_stopped_at_turn != null ? (
             <p className="small muted">
@@ -368,12 +354,6 @@ export function CallDetail({ id }: { id: string }) {
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
-        {call.number_check ? (
-          <>
-            <dt>Caller number</dt>
-            <dd data-number-check={call.number_check}>{NUMBER_CHECK_WORDS[call.number_check]}</dd>
-          </>
-        ) : null}
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>

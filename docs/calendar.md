@@ -29,9 +29,20 @@ Cardea is built first for **Cal.com** (`calendar.calcom`) and **Calendly** (`cal
 `apps/receptionist/src/calendar/select.ts` applies `meetings.select`:
 
 - `attendee` (default): keeps only events where `meetings.invite_address` appears in `attendees` (case-insensitive). Every other event on the calendar is dropped before anything is stored, logged or published.
-- `every_event`: keeps every event on the calendar, intended for a dedicated calendar that belongs only to the receptionist.
+- `every_event`: also keeps what the calendar's account organised or accepted, and events of an organiser on `meetings.trusted_organisers`. **An event somebody else puts on the calendar is dropped until it is accepted.** A feed does not say what was accepted: there only trusted organisers count, and entries with no organiser and no guests. Intended for a calendar that belongs only to the receptionist. To have notes taken in your own meetings, use [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) instead, which joins only what you organised or accepted.
 
 Both `meetings.select` and `meetings.invite_address` are protected settings and require a person in the terminal to change.
+
+## What you answered, and what is private
+
+An event can say what the person whose calendar it is has answered (`answer`: `organised`, `accepted`, `tentative`, `declined` or `unanswered`) and whether it is marked private (`private`). [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) needs both. Where a service does not say one, the field is absent, which means not known; nothing is guessed.
+
+| Calendar | `answer` | `private` |
+|---|---|---|
+| Google | Yes. On a calendar that several people share, only for events your account made or answered. An event Google made from an email has none | Yes |
+| Cal.com | A booking that waits for you is `unanswered`, a rejected one `declined`. An accepted one has none, because the booking page may have accepted it for you | No |
+| Calendly | No | No |
+| iCalendar feed, CalDAV | No: it lists what guests answered, not whose calendar it is | When the event has a `CLASS` |
 
 ## Setting it up
 
@@ -145,6 +156,7 @@ Then tick the receptionists that should use it and press **Connect Google**. Goo
 
 - **When Google refuses the return address**, Google shows its own `redirect_uri_mismatch` page and does not come back. On another address than 127.0.0.1, the page asks you to confirm that you added the address before it sends you to Google. If Google still did not send you back, the page says so on your next visit, names the exact address and says what to change: add it to a Web application client, or open Cardea at `http://127.0.0.1` on its own computer with a Desktop app client. If Google sends you back but will not trade the answer, the page names the address too.
 - **Remove Google** gives the permission up at Google (revoke) and takes Google away from every receptionist on that client, with their copies of the secret and the permission. If Google cannot be reached, nothing changes. The client stays, so connecting again is one consent.
+- **One right more, if you want it:** the same card can ask for [Google Meet's own transcripts](meetings.md#google-meets-own-transcript). That is a permission apart; the calendar does not need it.
 - **Who may do it.** Only a signed-in browser session that may write, on a page of this listener. Giving the client and removing need a session that reaches every receptionist; connecting needs each receptionist ticked. The route is `POST /api/v1/ui/google` (`apps/receptionist/src/control/ui/google-route.ts`). It is not an operation, so an API token, the operator token and MCP have no form of it ([browser-approvals.md](browser-approvals.md)). The account name comes from Google and is returned in `untrusted`.
 - **Where things are kept.** The client id, the client secret, the permission and the account name are in the install's secrets (`_install/google.install/…`). Each receptionist connected gets a copy of the client secret and the permission in its own store, as if it had been set up at a terminal, so it reads and books exactly as below.
 

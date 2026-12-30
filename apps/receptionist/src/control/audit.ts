@@ -23,6 +23,7 @@ export async function recordOperationAudit(opts: {
   via: AuditSurface;
   client?: string;
   tokenId?: string;
+  receptionistId?: string;
 }): Promise<void> {
   const dbPath = join(opts.home, INSTANCE_DB);
   if (!existsSync(dbPath)) return;
@@ -36,6 +37,7 @@ export async function recordOperationAudit(opts: {
       via: opts.via,
       ...(client !== undefined ? { client } : {}),
       ...(opts.tokenId !== undefined ? { tokenId: opts.tokenId } : {}),
+      ...(opts.receptionistId !== undefined ? { receptionistId: opts.receptionistId } : {}),
     });
   } finally {
     await store.close();

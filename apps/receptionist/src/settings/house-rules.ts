@@ -25,6 +25,18 @@ export const DELIVERY_SCORE = { min: 0, max: 100, default: 70 } as const;
 
 export const URGENT_HOURS_DEFAULT = '08:00-20:00';
 
+/** Real questions before a put-through or a booking (PANT-4292): two for a new project, none for anything else. */
+export const QUESTIONS_FIRST = {
+  min: 0,
+  max: 5,
+  defaults: { project: 2, job: 0, partner: 0, other: 0 },
+} as const;
+
+const questionsFirst = (kind: keyof typeof QUESTIONS_FIRST.defaults) => {
+  const error = `house_rules.questions_first_${kind} must be a whole number from ${QUESTIONS_FIRST.min} to ${QUESTIONS_FIRST.max}`;
+  return z.number({ error }).int(error).min(QUESTIONS_FIRST.min, error).max(QUESTIONS_FIRST.max, error).optional();
+};
+
 const flag = (name: string) => z.boolean({ error: () => `house_rules.${name} must be true or false` });
 const callerList = (name: string) =>
   z
@@ -53,6 +65,10 @@ export const houseRulesBlock = z.strictObject({
     .max(URGENT_SIGNS_MAX, `house_rules.urgent_signs holds at most ${URGENT_SIGNS_MAX} entries`)
     .optional(),
   urgent_hours: z.string().regex(URGENT_HOURS, 'house_rules.urgent_hours must look like 08:00-20:00').optional(),
+  questions_first_project: questionsFirst('project'),
+  questions_first_job: questionsFirst('job'),
+  questions_first_partner: questionsFirst('partner'),
+  questions_first_other: questionsFirst('other'),
   delivery: z
     .enum(DELIVERY_MODES, { error: () => `house_rules.delivery must be ${DELIVERY_MODES.join(', ')}` })
     .optional(),
@@ -86,6 +102,10 @@ export function houseRulesOf(document: { house_rules?: StoredHouseRules }): Hous
     never_through: stored.never_through ?? [],
     urgent_signs: stored.urgent_signs ?? URGENT_SIGNS_DEFAULT,
     urgent_hours: stored.urgent_hours ?? URGENT_HOURS_DEFAULT,
+    questions_first_project: stored.questions_first_project ?? QUESTIONS_FIRST.defaults.project,
+    questions_first_job: stored.questions_first_job ?? QUESTIONS_FIRST.defaults.job,
+    questions_first_partner: stored.questions_first_partner ?? QUESTIONS_FIRST.defaults.partner,
+    questions_first_other: stored.questions_first_other ?? QUESTIONS_FIRST.defaults.other,
     delivery: stored.delivery ?? 'now',
     delivery_score: stored.delivery_score ?? DELIVERY_SCORE.default,
   };

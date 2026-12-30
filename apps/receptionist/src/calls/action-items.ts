@@ -77,7 +77,7 @@ export async function addItems(db: Store, callId: string, actions: readonly Call
   let next = (last?.n ?? -1) + 1;
   let added = 0;
   for (const action of actions) {
-    if (next >= NOTES_MAX_ACTIONS * 2) break;
+    if (next >= NOTES_MAX_ACTIONS * 5) break;
     const due = dayOf(action.due);
     const result = await db.run(
       `insert or ignore into call_action_items

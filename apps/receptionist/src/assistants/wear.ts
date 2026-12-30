@@ -4,6 +4,7 @@
 import { sameName } from '../character/meeting-name.js';
 import type { CharacterPersonaConfig } from '../contracts/index.js';
 import { defaultGreeting, renderGreeting, type ScreeningSetup, teamGreeting } from '../screening/config.js';
+import { spokenName } from '../store/answers-for.js';
 import type { Assistant } from './model.js';
 
 /**
@@ -35,7 +36,7 @@ export function wearAssistant(
       ? undefined
       : { ...(roleJob === undefined ? {} : { role: roleJob }), ...(roleTone === undefined ? {} : { tone: roleTone }) };
   const { persona: _rolePersona, characterPersona: _roleCharacter, ...rest } = setup;
-  const assistantName = sameName(assistant.name, setup.receptionistName) ? undefined : assistant.name;
+  const assistantName = sameName(spokenName(assistant.name), setup.receptionistName) ? undefined : assistant.name;
   const unwritten = [defaultGreeting, teamGreeting].find((of) => setup.greeting === of(setup.receptionistName));
   return {
     ...rest,

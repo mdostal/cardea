@@ -31,7 +31,8 @@ export const DECISION_CAPS = Object.freeze({
  * instructions, and `callbackNumber` is never dialled.
  */
 export type DecisionAction =
-  | { type: 'forward'; targetId: string }
+  /** `urgent`: the model's own word that it cannot wait. It never says who may be put through. */
+  | { type: 'forward'; targetId: string; urgent?: boolean }
   | { type: 'select'; optionId: string }
   | { type: 'booking_reschedule'; optionId: string }
   | { type: 'send_link' }
@@ -91,11 +92,16 @@ export interface TurnDecision {
 
 const capped = (max: number) => z.string().max(max);
 
+/** What `urgent` on a put-through means, for every model that is asked for it (PANT-4292). */
+export const URGENT_MEANS =
+  'true when something is broken, somebody is hurt or in danger, money or data is being lost now, or it must be settled within hours; otherwise false.';
+
 /** The strict schema for `DecisionAction`. */
 export const ActionSchema: z.ZodType<DecisionAction> = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('forward'),
     targetId: z.string().regex(/^[a-z0-9-]{1,32}$/),
+    urgent: z.boolean().optional().meta({ description: URGENT_MEANS }),
   }),
   z.strictObject({
     type: z.literal('select'),
@@ -202,15 +208,26 @@ const anyFacts: z.ZodType<ModelDecision> = z.strictObject({ facts: FactsSchema, 
  */
 export function modelDecisionSchema(
   factKeys: readonly string[] = [],
-  opts: { thought?: boolean } = {},
+  opts: {
+    thought?: boolean;
+    /**
+     * What to say comes before the facts (PANT-4120), so that its first sentence is there while the rest is still being
+     * written. The answer is the same object; only a caller that uses the head start asks for this order.
+     */
+    sayFirst?: boolean;
+  } = {},
 ): z.ZodType<ModelDecision> {
   // With a brain, `thought` comes after the facts and before the action: the model notes, then
   // decides what to think about, then acts and speaks (PANT-2904).
-  const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> =>
-    opts.thought === true
-      ? z.strictObject({ facts, thought: ModelThoughtSchema, ...decisionFields })
-      : z.strictObject({ facts, ...decisionFields });
-  if (factKeys.length === 0) return opts.thought === true ? withFacts(FactsSchema) : anyFacts;
+  const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> => {
+    const thought = opts.thought === true ? { thought: ModelThoughtSchema } : {};
+    return (
+      opts.sayFirst === true
+        ? z.strictObject({ ...thought, ...decisionFields, facts })
+        : z.strictObject({ facts, ...thought, ...decisionFields })
+    ) as z.ZodType<ModelDecision>;
+  };
+  if (factKeys.length === 0) return opts.thought === true || opts.sayFirst === true ? withFacts(FactsSchema) : anyFacts;
   const value = capped(DECISION_CAPS.factValue).nullish();
   const facts = z.object(Object.fromEntries(factKeys.map((key) => [key, value]))).meta({
     description:

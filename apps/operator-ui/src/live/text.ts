@@ -20,6 +20,7 @@ export const REASONS: Record<string, string> = {
   model_failure: 'model failed',
   caller_ended: 'caller ended',
   caller_hung_up: 'caller hung up',
+  our_failure: 'something of ours broke',
   pitch_kept: 'pitch kept and closed',
   missed: 'missed',
   forward_failed: 'forward failed',
@@ -202,7 +203,7 @@ export const REFUSALS: Record<string, string> = {
   not_taken: 'Nobody has this conversation; Cardea is answering.',
   unknown_target: 'That forward target is no longer set up. Nothing was done.',
   no_target: 'No forward target is set up. Nothing was done.',
-  message_only: 'A put-through already failed on this call; it can only take a message now.',
+  message_only: 'Nobody took this call before; it is not put through again.',
   forward_in_meeting: 'A meeting is not put through. Join it yourself, then leave it handed over.',
   line_refused: 'The line was not spoken.',
 };

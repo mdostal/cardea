@@ -66,7 +66,10 @@ describe('phone channel assurance (S1.99)', () => {
     // The id is opaque: the same for the same number, and the number is not in it.
     expect(expectedId).toMatch(/^ct_[0-9a-f]{24}$/);
     expect(expectedId).not.toContain(digitsOf(FAKE_CALLER));
-    expect(JSON.stringify(host.sessions.map((s) => s.init))).not.toContain(FAKE_CALLER.slice(1));
+    // Only `ends` carries the number, for the stored record (D157); the events layer takes it off.
+    expect(JSON.stringify(host.sessions.map(({ init: { ends: _ends, ...init } }) => init))).not.toContain(
+      FAKE_CALLER.slice(1),
+    );
   });
 
   it('phoneContact never attests without a checked signature or a readable number', () => {

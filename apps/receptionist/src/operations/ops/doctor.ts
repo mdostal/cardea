@@ -65,7 +65,7 @@ export const doctorFixOperation: Operation<typeof doctorInput, typeof doctorOutp
 const installed = z.strictObject({ message: z.string() });
 export const setupChromeOperation: Operation<typeof doctorInput, typeof installed> = {
   name: 'setup.chrome',
-  description: 'Install Google Chrome Stable for hidden meeting seats on Linux x64.',
+  description: 'Install Google Chrome Stable for hidden meeting seats on Linux (x64 or arm64).',
   input: doctorInput,
   output: installed,
   surfaces: { cli: true, api: true, mcp: true },
@@ -84,7 +84,7 @@ export const setupChromeOperation: Operation<typeof doctorInput, typeof installe
       await ctx.services.setupChrome(ctx.home);
     } catch {
       throw new OperationError(
-        'Chrome setup failed. Check Linux x64, dpkg-deb, access to dl.google.com and whether chrome-stable already exists.',
+        'Chrome setup failed. Check Linux (x64 or arm64), dpkg-deb, access to dl.google.com and whether chrome-stable already exists.',
       );
     }
     return { message: 'Installed Google Chrome Stable.' };

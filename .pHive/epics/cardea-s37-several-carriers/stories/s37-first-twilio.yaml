@@ -1,0 +1,14 @@
+id: s37-first-twilio
+epic: cardea-s37-several-carriers
+title: "The first real calls on a Twilio number"
+status: pending
+ticket: PANT-4190
+complexity: medium
+methodology: bdd
+depends_on: ["s37-line-company", "s37-line-voice"]
+description: "Needs an account at Twilio, so it waits for the operator, and only after this plan was reviewed."
+acceptance_criteria:
+- "Given real calls on a Twilio number, then answer, conversation, message, recording and put-through are each noted as proven or not in docs/live-checks.yaml."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

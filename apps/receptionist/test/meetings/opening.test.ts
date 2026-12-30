@@ -2,7 +2,7 @@
 // it takes notes, and asks how it can help. Whoever comes later hears one line, with the notes in it.
 import { afterEach, describe, expect, it } from 'vitest';
 import { meetingSpeakingName } from '../../src/character/meeting-name.js';
-import { meetingAnnouncement, meetingOpening } from '../../src/meetings/behaviour/lines.js';
+import { helloOf, meetingAnnouncement, meetingOpening } from '../../src/meetings/behaviour/lines.js';
 import { type BehaviourHome, behaviourHome, NOTES_ONLY, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -82,6 +82,20 @@ describe('a short opening (PANT-3285)', () => {
     expect(later[0]).toContain('Hello, this is ');
     expect(later[0]).not.toContain('?');
     await h.leave();
+  });
+
+  it('says to a late arrival who speaks and what is kept, never the joke or the question of the opening', () => {
+    const hello = (openingLine?: string) =>
+      helloOf({
+        receptionistName: 'Robin',
+        answersFor: COMPANY,
+        ...(openingLine === undefined ? {} : { openingLine }),
+      });
+    expect(hello(`Hey! I'm {name} from {answers_for}! I brought snacks. Who do we have here?`)).toBe(
+      `Hey! I'm Robin from ${COMPANY}!`,
+    );
+    expect(hello('Welcome in. What are we doing today?')).toBeUndefined();
+    expect(hello()).toBeUndefined();
   });
 
   it('speaks in the display name only where its own name is the company', () => {

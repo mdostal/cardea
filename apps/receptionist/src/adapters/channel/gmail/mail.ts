@@ -6,6 +6,8 @@ import {
   type MailAuthResult,
   type RecipientIdentity,
 } from '../../../contracts/index.js';
+import { mailAddress, mailboxOf, readAddresses, writableAddress } from '../../../contracts/mail-address.js';
+import type { FoundMail } from '../../../outgoing/found-mail.js';
 import type { MailSettings } from './settings.js';
 
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
@@ -39,12 +41,26 @@ export const message = z.object({
 });
 export type Message = z.infer<typeof message>;
 
+/**
+ * The first message id (`<something@somewhere>`) in a header. Whoever writes a mail writes this too, so it is read in one
+ * pass, whatever stands there, and an id longer than a header line may be is none.
+ */
+const ID = /<([^<>\s]{3,998})>/g;
+const HEADER_READ = 64 * 1024;
+export function firstMessageId(text: string): string | undefined {
+  for (const [whole, inner = ''] of text.slice(0, HEADER_READ).matchAll(ID)) {
+    const at = inner.indexOf('@', 1);
+    if (at > 0 && at < inner.length - 1) return whole;
+  }
+  return undefined;
+}
+
 export function header(p: Part, name: string) {
   return p.headers?.find((h) => h.name.toLowerCase() === name)?.value.trim() ?? '';
 }
 
 // Only descend into MIME containers, never attached messages, HTML or attachment references.
-function plain(p: Part): string {
+export function plain(p: Part): string {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return '';
   if (p.mimeType.startsWith('multipart/')) {
     for (const child of p.parts ?? []) {
@@ -65,10 +81,24 @@ function plain(p: Part): string {
   );
 }
 
-/** The From address of a message, lower case: the one in angle brackets, or the whole header. */
+/**
+ * The address a message is from, lower case; empty when the From header cannot be read. With several authors it is the
+ * one that sent it.
+ */
 export function senderOf(p: Part): string {
-  const from = header(p, 'from');
-  return (from.match(/^[^<>,\r\n]*<([^<>]+)>$/)?.[1] ?? from).toLowerCase();
+  const { addresses, clear } = readAddresses(header(p, 'from'));
+  if (!clear) return '';
+  const [sent] = addresses.length > 1 ? readAddresses(header(p, 'sender')).addresses : [];
+  return (sent !== undefined && addresses.includes(sent) ? sent : addresses[0]) ?? '';
+}
+
+/** A mail somebody wrote to this mailbox whose sender Cardea cannot read, or cannot write to: the operator has to look. */
+export function nameless(messages: readonly Message[], label: string): Message | undefined {
+  const last = messages.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+  if (!last?.labelIds.includes(label) || messages.some((m) => m.labelIds.includes('TRASH'))) return undefined;
+  if (last.labelIds.some((l) => l === 'SPAM' || l === 'SENT')) return undefined;
+  if (!/^(no)?$/i.test(header(last.payload, 'auto-submitted'))) return undefined;
+  return writableAddress(senderOf(last.payload)) === undefined ? last : undefined;
 }
 
 /** Why a message is read and kept in its session but never drafted for (PANT-2937). */
@@ -157,10 +187,10 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
   const parent = header(p, 'message-id');
   const subject = header(p, 'subject');
   if (
-    !z.email().safeParse(sender).success ||
+    writableAddress(sender) === undefined ||
     sender === address.toLowerCase() ||
-    s.exclude.split(',').some((v) => v.trim().toLowerCase() === sender) ||
-    !/^<[^<>\s]+@[^<>\s]+>$/.test(parent) ||
+    s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender) ||
+    firstMessageId(parent) !== parent ||
     /[\r\n]/.test(subject) ||
     Buffer.byteLength(subject) > 900 ||
     !/^(no)?$/i.test(header(p, 'auto-submitted'))
@@ -192,10 +222,10 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
 
 export type Mail = NonNullable<ReturnType<typeof inspect>>['mail'];
 
-export function draft(mail: Mail, address: string, text: string) {
+export function draft(mail: Pick<Mail, 'sender' | 'subject' | 'parent' | 'thread'>, address: string, text: string) {
   const raw = [
     'From: ' + z.email().parse(address),
-    'To: ' + mail.sender,
+    'To: ' + addressee(mail.sender),
     'Subject: ' + mail.subject,
     'In-Reply-To: ' + mail.parent,
     'References: ' + mail.parent,
@@ -211,6 +241,13 @@ export function draft(mail: Mail, address: string, text: string) {
   return { message: { threadId: mail.thread, raw: Buffer.from(raw).toString('base64url') } };
 }
 
+/** Who a mail goes to: an address as it may stand in a header, and nothing beside it. */
+export function addressee(to: string): string {
+  const address = writableAddress(to);
+  if (address === undefined) throw new Error('This is no address a mail can be written to');
+  return address;
+}
+
 /** A header value that is one line, and ASCII or encoded as the mail standard says (RFC 2047). */
 function headerValue(value: string): string {
   const line = value.replace(/[\p{C}\s]+/gu, ' ').trim();
@@ -224,7 +261,7 @@ function headerValue(value: string): string {
 export function compose(to: string, address: string, subject: string, text: string, thread?: string) {
   const raw = [
     'From: ' + z.email().parse(address),
-    'To: ' + z.email().parse(to),
+    'To: ' + addressee(to),
     'Subject: ' + headerValue(subject),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
@@ -248,17 +285,25 @@ function everyText(p: Part): string[] {
   return [Buffer.from(p.body.data, 'base64url').toString('utf8').replaceAll('\r', '')];
 }
 
-const ADDRESS = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/g;
+/** How many attachments a mail carries: an approval holds text only, so a draft with any is never sent on it. */
+export function attachmentsOf(p: Part): number {
+  if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return 1;
+  return (p.parts ?? []).reduce((n, child) => n + attachmentsOf(child), 0);
+}
 
 /**
  * A draft as it will leave (PANT-2940): all of its text, quoted parts and signature included, and
- * every address it goes to. Gmail holds the draft, and the operator may have changed both.
+ * every address it goes to; `clear` is false when a part of those cannot be read. Gmail holds the draft, and the
+ * operator may have changed both.
  */
-export function outgoing(p: Part): { text: string; recipients: string[] } {
-  const recipients = ['to', 'cc', 'bcc'].flatMap((name) =>
-    (header(p, name).match(ADDRESS) ?? []).map((a) => a.toLowerCase()),
-  );
-  return { text: everyText(p).join('\n'), recipients: [...new Set(recipients)] };
+export function outgoing(p: Part): { text: string; recipients: string[]; clear: boolean } {
+  const lists = ['to', 'cc', 'bcc'].map((name) => readAddresses(header(p, name)));
+  const recipients = lists.flatMap((list) => list.addresses);
+  return {
+    text: everyText(p).join('\n'),
+    recipients: [...new Set(recipients)],
+    clear: lists.every((list) => list.clear),
+  };
 }
 
 /**
@@ -276,5 +321,51 @@ export function mailIdentity(sender: string, meta: InboundMail): RecipientIdenti
     kind: 'mail',
     address: sender,
     authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
+  };
+}
+
+/** A mail as a search asks for it: its headers, and a short preview of it. */
+export const preview = z.object({
+  id,
+  threadId: id,
+  labelIds: z.array(z.string()).default([]),
+  internalDate: z.string().regex(/^\d{1,16}$/),
+  snippet: z.string().default(''),
+  payload: z.object({ headers }),
+});
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const PREVIEW_MAX = 300;
+export const shorten = (text: string) =>
+  text
+    .replace(/[\p{C}\s]+/gu, ' ')
+    .trim()
+    .slice(0, PREVIEW_MAX);
+
+/**
+ * What a found mail is between the mailbox and `who`, names of mailboxes (`mailboxOf`); undefined for one that neither of
+ * the two wrote to the other, and `unclear` for one that does not let itself be read.
+ */
+export function between(
+  mail: z.infer<typeof preview>,
+  who: ReadonlySet<string>,
+): FoundMail | { unclear: string } | undefined {
+  const { labelIds } = mail;
+  const p: Part = { mimeType: '', headers: mail.payload.headers };
+  const left = labelIds.includes('SENT');
+  if (labelIds.includes('DRAFT')) return undefined;
+  if (!left && (labelIds.includes('SPAM') || !/^(no)?$/i.test(header(p, 'auto-submitted')))) return undefined;
+  const { addresses, clear } = left
+    ? { addresses: outgoing(p).recipients, clear: outgoing(p).clear }
+    : readAddresses(header(p, 'from') || '?');
+  const at = new Date(Number(mail.internalDate)).toISOString();
+  // Whose a mail to this mailbox is has to be sure; one that left is held against the send as soon as they are named.
+  if (!clear && !left) return { unclear: at };
+  if (!addresses.some((address) => who.has(mailboxOf(address)))) return clear ? undefined : { unclear: at };
+  return {
+    id: mail.id,
+    thread: mail.threadId,
+    at,
+    left,
+    words: shorten(mail.snippet.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')),
   };
 }

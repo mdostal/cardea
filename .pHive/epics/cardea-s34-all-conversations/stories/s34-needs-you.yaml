@@ -1,0 +1,18 @@
+id: s34-needs-you
+epic: cardea-s34-all-conversations
+title: 'Needs you, across receptionists'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s34-conversations-list
+- s34-types
+description: >-
+  One list of what waits for the operator, in the order of the design.
+acceptance_criteria:
+- 'The number in the menu does not change with the scope.'
+- 'A missed call goes away after a later conversation with the same person, or with Done.'
+- 'Each line names who handled it.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

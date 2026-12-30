@@ -24,7 +24,7 @@ function previousMigrationsDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-prev-mig-'));
   tempDirs.push(dir);
   for (const file of readdirSync(RECEPTIONIST_MIGRATIONS)) {
-    if (file.startsWith('0008_')) continue;
+    if (file >= '0008_') continue;
     cpSync(join(RECEPTIONIST_MIGRATIONS, file), join(dir, file));
   }
   return dir;

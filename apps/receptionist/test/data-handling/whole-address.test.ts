@@ -1,7 +1,7 @@
 // Erasing a person by email deletes the meeting lines that hold their address whole, never a longer
 // address that contains it (PANT-3069). Example domains only.
 import { describe, expect, it } from 'vitest';
-import { holdsWholeAddress } from '../../src/data-handling/person.js';
+import { holdsWholeAddress } from '../../src/data-handling/whole-address.js';
 
 describe('a whole address in a meeting line (PANT-3069)', () => {
   it('finds the address alone, in a sentence and at its end, in any case', () => {

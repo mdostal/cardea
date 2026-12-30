@@ -148,7 +148,7 @@ describe('PANT-3419 Home', () => {
     const steps = await screen.findByRole('region', { name: 'Get it ready' });
     expect(waiting.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(waiting).queryByRole('heading', { name: /Waiting for your yes/ })).toBeNull();
-    expect(document.title).toBe('Home · Cardea');
+    expect(document.title).toBe('Home · front-desk · Cardea');
   });
 
   it('PANT-3425 a list that could not be read offers another try', async () => {

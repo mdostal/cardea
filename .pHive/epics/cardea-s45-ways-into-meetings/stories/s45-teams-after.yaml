@@ -1,0 +1,21 @@
+id: s45-teams-after
+epic: cardea-s45-ways-into-meetings
+title: "Teams' transcript, after the meeting"
+status: pending
+ticket: PANT-4316
+complexity: high
+methodology: bdd
+depends_on: ["s45-after"]
+description: "A Teams app package installed into the meeting, with the right to read this meeting's transcript only."
+acceptance_criteria:
+- "Given the start of the work, then it is settled from Microsoft's documents how the meeting is found from its link with meeting-only rights, whether asking works without a notice from outside, and written down before code; given nothing is left that the operator's own meetings can use, then the story is dropped with the reason."
+- "Given the wizard, then it files a ready app package with the meeting-only rights and nothing wider, and names the steps for the operator and, where needed, the administrator."
+- "Given consent from an organiser or presenter and a transcript, then it is taken in with speakers and times."
+- "Given the organiser's company switched off access to transcripts, or the names, then the page says that, and without names no name is made up."
+- "Given a call or a meeting the rights do not cover, then the page says so before the meeting."
+- "Given a fake in the tests, then no test talks to Microsoft; without a run against the real service page and docs say 'not proven live'."
+- "Given the app package, then a test fails when it asks for any right that is not meeting-only, or any right ending in .All."
+- "Given an organisation whose administrator is somebody else, then the exact steps for that administrator, each right with its reason and how to take it back, are a page of their own that can be sent to them."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

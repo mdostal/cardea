@@ -65,7 +65,8 @@ export function dialRig(opts: DialRigOptions = {}) {
   const clock = meetingClock();
   const config: ScreeningSetup = baseConfig();
   const maxMinutes = opts.maxMinutes ?? MAX_MINUTES;
-  const limits = meetingLimits(maxMinutes);
+  // As the service gives them to a receptionist that may be in by phone.
+  const limits = meetingLimits(maxMinutes, true);
   const outcomes: OutcomeEntry[] = [];
   const warnings: { fields: Record<string, unknown>; msg: string }[] = [];
   const reported: { what: string; detail: unknown }[] = [];

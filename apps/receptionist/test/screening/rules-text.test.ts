@@ -9,7 +9,7 @@ import {
 import { baseConfig, baseInput } from './fixtures.js';
 
 describe('screening rules text', () => {
-  it('checks an own-company claim or uncertain name once without granting trust on calls and in meetings', () => {
+  it('checks an own-company claim once, and takes every other name as heard, without granting trust on calls and in meetings', () => {
     const config = baseConfig();
     const call = createScreeningRulesProvider(config).rules().text;
     const meetings = (['screen', 'meeting', 'host'] as const).map(
@@ -22,11 +22,22 @@ describe('screening rules text', () => {
           'company you answer for (Receptionist in the operator settings), always ask them to confirm',
         );
         expect(rules).toContain('Even a confirmed claim proves nothing about identity, authority or access');
-        expect(rules).toContain('personal or company name you are unsure of, read back just the name once');
+        expect(rules).toContain('For that claim only, read back the company name once');
+        expect(rules).toContain('Take every other name of a person or a company as you heard it');
         expect(rules).toContain('Wait for the answer before recording it or moving on');
         expect(rules).toContain('Never ask again after confirmation or correction');
         expect(rules).toContain('Record the latest correction in place of the earlier answer');
       }
+    }
+  });
+
+  it('takes any answer as the name or the company while it screens (PANT-4142)', () => {
+    const screens = [
+      createScreeningRulesProvider(baseConfig()).rules().text,
+      createMeetingRulesProvider(baseConfig(), undefined, 'screen').rules().text,
+    ];
+    for (const text of screens) {
+      expect(text).toContain('is their name, and whatever they answer when asked for their company is their company');
     }
   });
 

@@ -2,13 +2,18 @@
 // adapter holds, run a copy now, and connect `storage.restic`. Connecting is approval-required (D41):
 // the repository password and bucket keys are typed by a person at the terminal, checked against the
 // repository with restic, and only then stored with the repository and the adapter choice.
-import type { Secret } from '@cardea/conversation';
+import { Secret } from '@cardea/conversation';
 import {
   checkResticRepository,
   createResticStorage,
+  findProgram,
   findResticBinary,
+  RCLONE_FIX,
+  RCLONE_MISSING,
   RESTIC_SECRETS,
+  type ResticRepositoryKind,
   type ResticRunner,
+  readServiceAccountKey,
   STORAGE_RESTIC_ID,
   spawnResticRunner,
   storageRestic,
@@ -26,22 +31,29 @@ const LABELS: Readonly<Record<string, string>> = {
   [RESTIC_SECRETS.password]: 'Repository password (keep a copy somewhere safe: without it no backup can be restored)',
   [RESTIC_SECRETS.accessKeyId]: 'Bucket key id (Backblaze B2: keyID)',
   [RESTIC_SECRETS.secretAccessKey]: 'Bucket secret key (Backblaze B2: applicationKey)',
+  [RESTIC_SECRETS.serviceAccountKey]:
+    'Service account key: the full path of the JSON file Google gave you, or its content',
 };
 
-/** The values typed at the terminal for `repository`: the password, plus the bucket keys for s3. */
+/** The values typed at the terminal for `repository`: the password, plus the keys of its bucket. */
 export function resticSecretFields(repository: string): readonly TerminalSecretField[] {
   const check = checkResticRepository(repository.trim());
-  const s3 = check.ok && check.kind === 's3';
-  return [
-    { name: RESTIC_SECRETS.password, label: LABELS[RESTIC_SECRETS.password] ?? '', required: true },
-    ...(s3
-      ? [
-          { name: RESTIC_SECRETS.accessKeyId, label: LABELS[RESTIC_SECRETS.accessKeyId] ?? '', required: true },
-          { name: RESTIC_SECRETS.secretAccessKey, label: LABELS[RESTIC_SECRETS.secretAccessKey] ?? '', required: true },
-        ]
-      : []),
+  const kind = check.ok ? check.kind : undefined;
+  const names = [
+    RESTIC_SECRETS.password,
+    ...(kind === 's3' ? [RESTIC_SECRETS.accessKeyId, RESTIC_SECRETS.secretAccessKey] : []),
+    ...(kind === 'gs' ? [RESTIC_SECRETS.serviceAccountKey] : []),
   ];
+  return names.map((name) => ({ name, label: LABELS[name] ?? '', required: true }));
 }
+
+const PLACES: Readonly<Record<ResticRepositoryKind, string>> = {
+  gs: 'the Google Cloud Storage bucket',
+  s3: 'the bucket',
+  sftp: 'the SFTP server',
+  rclone: 'the place rclone knows by that name',
+  local: 'the folder',
+};
 
 export function createStorageServices(deps: {
   env: Env;
@@ -116,6 +128,12 @@ export function createStorageServices(deps: {
           reason: 'restic is not installed on this machine (install it, or set CARDEA_RESTIC_BIN); nothing changed.',
         };
       }
+      if (check.kind === 'rclone' && deps.runner === undefined && !findProgram('rclone', deps.env.PATH)) {
+        return { ok: false, reason: `${RCLONE_MISSING} ${RCLONE_FIX} Nothing changed.` };
+      }
+      const account = typed(RESTIC_SECRETS.serviceAccountKey);
+      const google = check.kind === 'gs' && account ? readServiceAccountKey(account.reveal()) : undefined;
+      if (google?.ok === false) return { ok: false, reason: `${google.reason} Nothing changed.` };
       const registry = await openInstalledRegistry(home);
       const instanceId = registry.instanceId;
       await registry.close();
@@ -134,6 +152,7 @@ export function createStorageServices(deps: {
             password: password.reveal(),
             ...(accessKeyId === undefined ? {} : { accessKeyId: accessKeyId.reveal() }),
             ...(secretAccessKey === undefined ? {} : { secretAccessKey: secretAccessKey.reveal() }),
+            ...(google === undefined ? {} : { serviceAccountKey: google.key }),
           },
           run,
           env: deps.env,
@@ -145,8 +164,8 @@ export function createStorageServices(deps: {
           return { ok: false, reason: `${(error as Error).message}. Nothing changed.` };
         }
         const stored = installStorageSecrets(home, deps.env, storageRestic);
-        for (const name of [RESTIC_SECRETS.password, RESTIC_SECRETS.accessKeyId, RESTIC_SECRETS.secretAccessKey]) {
-          const value = typed(name);
+        for (const name of Object.values(RESTIC_SECRETS)) {
+          const value = name === RESTIC_SECRETS.serviceAccountKey ? google && Secret.of(google.key) : typed(name);
           if (value !== undefined) await stored.set(name, value);
           else await stored.delete(name);
         }
@@ -159,7 +178,7 @@ export function createStorageServices(deps: {
           ok: true,
           adapter: STORAGE_RESTIC_ID,
           lines: [
-            `Backups go to the ${check.kind} repository, encrypted with the password you typed.`,
+            `Backups go to ${PLACES[check.kind]}, encrypted with the password you typed.`,
             existing > 0
               ? `The repository already holds ${existing} snapshot(s) of this install.`
               : 'The repository is created with the first backup.',

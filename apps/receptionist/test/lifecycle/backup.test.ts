@@ -60,6 +60,11 @@ describe('receptionist.backup (M5.78)', () => {
       }
     })();
 
+    for (let n = 0; n < 60; n++)
+      await liveStore.run(
+        `insert into mail_seen values ('channel.gmail', ?, ?, 'm1', 't1', 'left', '2026-01-01T00:00:00.000Z', ?)`,
+        [`contact-${n % 7}`, `r${n}`, `${'word '.repeat(30)}a preview of a private mail`],
+      );
     const result = await backupReceptionist(home, { slug, to: dest, via: 'cli' });
     await writePromise;
     await liveStore.close();
@@ -90,6 +95,10 @@ describe('receptionist.backup (M5.78)', () => {
     // Adapter file was copied.
     expect(existsSync(join(result.backupDir, 'adapters/memory/note.txt'))).toBe(true);
     expect(existsSync(join(result.backupDir, MANIFEST_FILE))).toBe(true);
+
+    // Nor what a search of the mailbox found.
+    for (const file of allFiles(result.backupDir))
+      expect(readFileSync(file).includes('a preview of a private mail')).toBe(false);
 
     // No file in the backup contains the planted secret value or secrets.env.
     for (const file of allFiles(result.backupDir)) {

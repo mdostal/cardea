@@ -6,25 +6,31 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { StreamEvent } from '../api/events';
-import type { MeetingRecord, Untrusted } from '../api/operations';
+import type { CallRecord, MeetingRecord, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 import { Transcript } from '../components/Transcript';
 import { NotesPanel } from '../records/Notes';
+import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
 import { when } from '../records/text';
 import { turnEvents } from '../records/turns';
 import { MeetingCapture } from './MeetingCapture';
+import { MeetingRecords } from './MeetingRecords';
 import { MeetingText } from './MeetingText';
-import { platformText, refusal } from './text';
+import { byPhone, NOBODY_NAMED, platformText, refusal } from './text';
 
 /** The address of a meeting's page; `/meetings/<id>` alone still opens it in the list. */
 export const meetingPagePath = (id: string) => `/meetings/${encodeURIComponent(id)}/notes`;
 
 type Shown = { meeting: MeetingRecord; untrusted: Untrusted };
 
-type Turns = { kind: 'loading' } | { kind: 'none' } | { kind: 'withheld' } | { kind: 'turns'; turns: StreamEvent[] };
+type Turns =
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'withheld' }
+  | { kind: 'turns'; call: CallRecord; turns: StreamEvent[] };
 
-function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
+function MeetingTranscript({ slug, callId, phone }: { slug: string; callId: string; phone: boolean }) {
   const { client } = useServices();
   const [turns, setTurns] = useState<Turns>({ kind: 'loading' });
   useEffect(() => {
@@ -35,7 +41,7 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
         const { call } = result.data;
         if (call.sensitive_withheld) return setTurns({ kind: 'withheld' });
         const events = turnEvents(call, result.untrusted);
-        setTurns(events.length > 0 ? { kind: 'turns', turns: events } : { kind: 'none' });
+        setTurns(events.length > 0 || isAudible(call) ? { kind: 'turns', call, turns: events } : { kind: 'none' });
       },
       () => live && setTurns({ kind: 'withheld' }),
     );
@@ -51,7 +57,12 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
       {turns.kind === 'withheld' ? (
         <p className="muted">The transcript is not shown to this sign-in. It needs access to sensitive records.</p>
       ) : null}
-      {turns.kind === 'turns' ? <Transcript events={turns.turns} /> : null}
+      {turns.kind === 'turns' && phone ? <p className="small muted">{NOBODY_NAMED}</p> : null}
+      {turns.kind !== 'turns' ? null : isAudible(turns.call) ? (
+        <PlayableTranscript slug={slug} call={turns.call} turns={turns.turns} />
+      ) : (
+        <Transcript events={turns.turns} />
+      )}
     </section>
   );
 }
@@ -126,10 +137,16 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
             <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time>, {placeOf(meeting)}
           </h2>
           <MeetingText untrusted={shown.untrusted} at="meeting" own={meeting.reason === 'started_here'} />
+          <MeetingRecords slug={slug} meeting={meeting} />
           {callId ? (
             <>
               <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} meeting />
-              <MeetingTranscript key={`turns:${slug}:${callId}`} slug={slug} callId={callId} />
+              <MeetingTranscript
+                key={`turns:${slug}:${callId}`}
+                slug={slug}
+                callId={callId}
+                phone={byPhone(meeting.joiner)}
+              />
             </>
           ) : meeting.reason === 'started_here' ? (
             <>

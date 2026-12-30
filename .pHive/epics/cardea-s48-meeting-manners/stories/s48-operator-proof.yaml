@@ -1,0 +1,19 @@
+id: s48-operator-proof
+epic: cardea-s48-meeting-manners
+title: "Google confirms that the operator is in the room"
+status: pending
+ticket: PANT-4534
+complexity: medium
+methodology: bdd
+depends_on: ["s48-first-rehearsal"]
+description: "The list of people in a running Meet names signed-in accounts by id. With the operator's own id in it, 'likely' becomes 'proven'."
+acceptance_criteria:
+- "Given the list has the id of the operator's connected account and one person in the room has that shown name, then the live view says the operator is confirmed by the account."
+- "Given a guest with the operator's name and another account, then that guest is not the operator, and no command of theirs is taken."
+- "Given two people with that shown name, or a name that changes in the call, then it is read again, and in doubt it is not confirmed."
+- "Given the list cannot be read, then the step before holds, the live view says why, and nothing else waits for it."
+- "Given any step, then nothing that sends, books, shares or shows private knowledge is allowed by voice or chat."
+- "Given our own meeting with two accounts, then the live check says whether Google answers while the meeting runs."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

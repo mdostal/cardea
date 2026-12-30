@@ -151,7 +151,19 @@ describe('registerOperationCommand', () => {
     expect(program.commands.find((c) => c.name() === 'init')?.description()).toBe(initOperation.description);
     await run('receptionist', 'list', '--json');
     expect(JSON.parse(out.join(''))).toEqual({
-      receptionists: [{ slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' }],
+      receptionists: [
+        {
+          slug: 'studio',
+          brand: 'Example Studio',
+          name: 'studio',
+          named: false,
+          state: 'ready',
+          job: null,
+          audience: null,
+          assistant: null,
+          line_ids: [],
+        },
+      ],
     });
   });
 

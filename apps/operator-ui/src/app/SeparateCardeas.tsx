@@ -1,11 +1,12 @@
-// "Separate Cardeas" in the menu at the top (s29-org-menu, PANT-3663, D140): the other Cardeas of this computer, each a
-// plain link to its own page. After the list is drawn, the server is asked which of them answer (PANT-3702): one that
+// "Kept apart" among the companies (s29-org-menu, PANT-3663, D140; s34): the other Cardeas of this computer, each a
+// plain link to its own page, and nothing else of them, since nothing of them can be read here. After the list is drawn, the server is asked which of them answer (PANT-3702): one that
 // does not is shown as "not running" instead of a link, and can be taken off the list after one question. Only the
 // entry goes; that Cardea's home, files and service stay, and it adds itself again when it starts.
 import { useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { InstallEntry } from '../api/person';
 import { Button } from '../components/Button';
+import { OutIcon } from '../components/icons';
 import { StatusLine } from '../components/StatusLine';
 import { AddOrganisation } from './AddOrganisation';
 import { useServices } from './services';
@@ -48,8 +49,9 @@ function Away({ one, onForgotten }: { one: InstallEntry; onForgotten(left: Insta
           className="who-made who-ask"
           aria-label={`Remove ${one.name}?`}
           onKeyDown={(event) => {
-            // Escape keeps the entry and leaves the question, not the menu around it.
+            // Escape keeps the entry and leaves the question, not the chooser around it.
             if (event.key !== 'Escape' || busy) return;
+            event.preventDefault();
             event.stopPropagation();
             setAsking(false);
           }}
@@ -106,10 +108,10 @@ export function SeparateCardeas({ others, canAdd }: { others: InstallEntry[]; ca
   }, [others, person]);
 
   return (
-    <section aria-label="Separate Cardeas">
-      <h2 ref={heading} className="who-place" tabIndex={-1}>
-        Separate Cardeas
-      </h2>
+    <section aria-label="Kept apart">
+      <h3 ref={heading} tabIndex={-1}>
+        Kept apart
+      </h3>
       {listed.length > 0 ? (
         <ul>
           {listed.map((one) =>
@@ -125,8 +127,15 @@ export function SeparateCardeas({ others, canAdd }: { others: InstallEntry[]; ca
               />
             ) : (
               <li key={one.address}>
-                <a className="who-add who-away" href={one.address}>
-                  {one.name}
+                <a className="who-pick company-pick" href={one.address}>
+                  <span className="tile-mark" aria-hidden="true">
+                    {[...one.name.trim()][0]?.toUpperCase() ?? '·'}
+                  </span>
+                  <span className="who-words who-away">
+                    {one.name}
+                    <small>Opens its own page</small>
+                  </span>
+                  <OutIcon />
                 </a>
               </li>
             ),

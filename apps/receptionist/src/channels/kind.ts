@@ -5,6 +5,7 @@
 import type { AdapterDescriptor, ChannelKind, ScopeStorage } from '@cardea/conversation';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ChannelIdentity } from '../contracts/contact.js';
+import type { KeptDraft, KeptMail } from '../contracts/outgoing.js';
 import type { TextChannelLimits } from './text/limits.js';
 import type { TextAudience, TextRunnerDeps } from './text/runner.js';
 
@@ -52,7 +53,10 @@ export interface OutboundDraft {
 }
 
 export interface ChannelContext
-  extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
+  extends Pick<
+    TextRunnerDeps,
+    'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply' | 'taken' | 'record' | 'gate'
+  > {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   stayOut?(person: string, thread: string): Promise<boolean>;
   /**
@@ -61,13 +65,38 @@ export interface ChannelContext
    */
   operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   mailbox?: {
-    hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
+    /**
+     * `kept`: the draft was not written into the mailbox, and Cardea keeps it. `to`: the address it is for, which the
+     * check before sending goes by; what is shown with the draft has to find the same person.
+     */
+    hold(
+      draft: import('./text/runner.js').HeldReplyDraft & { kept?: KeptMail | undefined; to?: string | undefined },
+    ): Promise<string>;
     automatic?(
       id: string,
       send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,
     ): Promise<boolean>;
-    finish(id: string, sent: boolean, text?: string): Promise<void>;
+    /** `at`: when it was sent, where the mailbox says so. `mail`: the id of the sent mail there. */
+    finish(id: string, sent: boolean, text?: string, at?: Date, mail?: string): Promise<void>;
+    /** Whether it still waits for somebody (or is being sent). */
+    waits(id: string): Promise<boolean>;
+    /** A draft Cardea keeps itself, with the operator's edits; undefined for one in the mailbox. */
+    kept(id: string): Promise<KeptDraft | undefined>;
+    /** A draft of the mailbox becomes one Cardea keeps, with the reason; false when it no longer waits. */
+    keep(id: string, mail: KeptMail, reason: string): Promise<boolean>;
+    /** The other way round: it lies in the mailbox now, in this thread. */
+    placed(id: string, thread: string, note: string, seen?: string): Promise<void>;
+    /** A mail that started a thread went out: this is the thread. */
+    started(id: string, thread: string): Promise<void>;
+    /** The contact it was held for; undefined when it no longer waits. */
+    contact(id: string): Promise<string | undefined>;
+    /** The mark its yes came with, for a draft of the mailbox. */
+    yes(id: string): Promise<string | undefined>;
+    /** Why it should be looked at, shown with the reply. */
+    remark(id: string, reason: string): Promise<void>;
   };
+  /** Tells the operator something in words of ours. */
+  tell?(text: string): Promise<void> | void;
   /** Who answers each thread of this connection (PANT-2937), for a mail channel. */
   threads?: import('../threads/owners.js').ThreadOwners;
   /** Inbound triage for a mail channel (PANT-2985): every message is routed before anything is drafted. */

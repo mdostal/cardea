@@ -1,0 +1,16 @@
+id: s40-texts-in
+epic: cardea-s40-outgoing-calls-and-texts
+title: "Texts arrive, STOP and HELP are answered"
+status: pending
+ticket: PANT-4233
+complexity: medium
+methodology: bdd
+depends_on: ["s39-the-check"]
+description: "The adapter channel.sms-plivo receives on the same number. Registration as a guided step with prices."
+acceptance_criteria:
+- "Given STOP in any spelling of the list, or another clear no, then it is stored for calls and texts and answered once, without a model."
+- "Given a text, then it waits as a draft answer and knows nothing of earlier calls from that number."
+- "Given no registration, then sending is off and the page says what is missing and what it costs."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

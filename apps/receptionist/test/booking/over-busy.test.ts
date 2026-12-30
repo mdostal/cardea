@@ -18,6 +18,7 @@ import type { BookingServices, OperationServices } from '../../src/operations/ty
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
+import { bookIt } from '../support/permits.js';
 
 const SETTINGS = { time_zone: 'UTC', meet_link: true, now: () => Date.parse('2026-12-14T10:00:00.000Z') };
 const START = '2026-12-15T10:00:00.000Z';
@@ -127,19 +128,18 @@ describe('S21-03 booking over a busy time', () => {
   it('S21.09: a caller asking for the same time is refused as slot_taken and told no title', async () => {
     const { google, store, service, inserts } = await setup();
     // The caller's booking (session.ts) asks the adapter with no way to explain or book over.
-    const refused = await google.adapter
-      .book(
-        {
-          slot: { start: START, eventTypeId: 'google-secondary-30m' },
-          attendee: { name: 'Sam Example', email: 'sam@example.com', timeZone: 'UTC' },
-          reference: 'caller-1',
-        },
-        AbortSignal.timeout(5_000),
-      )
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+    const refused = await bookIt(
+      google.adapter,
+      {
+        slot: { start: START, eventTypeId: 'google-secondary-30m' },
+        attendee: { name: 'Sam Example', email: 'sam@example.com', timeZone: 'UTC' },
+        reference: 'caller-1',
+      },
+      AbortSignal.timeout(5_000),
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
     expect(refused).toBeInstanceOf(BookingError);
     expect(refused).not.toBeInstanceOf(BookingBusyError);
     expect((refused as BookingError).reason).toBe('slot_taken');

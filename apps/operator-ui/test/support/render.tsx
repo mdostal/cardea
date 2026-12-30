@@ -115,7 +115,8 @@ export function fakeGoogle(over: Partial<GoogleState> = {}): GoogleState {
     ],
     problem: null,
     quick: 'No Google Cloud project? Cal.com is the quick way.',
-    receptionists: [{ slug: 'studio', reading: false, booking: false }],
+    transcripts: { read: false, auto: false, steps: [{ text: 'Enable "Google Meet REST API".' }] },
+    receptionists: [{ slug: 'studio', reading: false, booking: false, transcripts: false, transcripts_in_order: true }],
     untrusted: { account: null },
     ...over,
   };
@@ -145,6 +146,7 @@ export function fakePerson(): PersonClient {
     ],
     giveModel: async () => ({ answers: true }),
     addDevice: async () => ({ state: 'no_address' }),
+    approvePanel: async () => {},
     installs: async () => ({ shown: false }),
     addOrganisation: async () => {
       throw new Error('not in this test');
@@ -166,6 +168,8 @@ export function fakePerson(): PersonClient {
     giveGoogleClient: async () => fakeGoogle({ client: true, client_id: GOOGLE_CLIENT_ID, steps: [] }),
     connectGoogle: async () => ({ consent_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=example' }),
     removeGoogle: async () => ({ removed: [] }),
+    askMeetRight: async () => ({ consent_url: 'https://accounts.google.com/example' }),
+    removeMeetTranscripts: async () => ({ removed: [] }),
     adapterKeys: async (_receptionist, adapter) => ({
       adapter,
       title: 'Example carrier',

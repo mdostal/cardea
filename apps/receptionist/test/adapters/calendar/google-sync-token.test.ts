@@ -30,6 +30,10 @@ const rules: JoinRules = {
   },
   countries: ['US'],
   wayIn: () => 'usable',
+  notesByPhone: false,
+  takesLastCall: () => false,
+  notesPossible: false,
+  forNotes: () => undefined,
 };
 
 describe('S10.14: incremental syncToken polling and 410 Gone resync', () => {

@@ -31,6 +31,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('lifecycle', 'storage-copy.ts')]: 'backup and recording files copied to the install storage adapter',
   [join('adapters', 'storage', 'fs-store.ts')]: 'files stored in a local or folder storage adapter',
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
+  [join('recording', 'local-recordings.ts')]:
+    'the call recordings kept in a receptionist directory (sound, never code)',
   [join('room-sound', 'clips.ts')]:
     "the operator's own room sound clips of a kind in the install (WAV files, never code)",
   [join('update', 'source.ts')]: 'the release archives in a folder update source (data, verified before use)',
@@ -39,6 +41,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
     'the release archives in the folder a signed release is sent from (data, verified before it is sent)',
   [join('operations', 'ops', 'host.ts')]:
     'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
+  [join('character', 'voice-sample.ts')]:
+    'the voice samples of one voice in a receptionist directory, to find one already made (sound, never code)',
   [join('character', 'library.ts')]: 'the character folders in the install library (data, never code)',
   [join('operations', 'ops', 'character-starters.ts')]:
     'the character folders inside a folder the operator names, for the starter gallery (data, never code)',

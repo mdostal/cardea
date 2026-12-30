@@ -49,7 +49,7 @@ const item = (index: number, change: Partial<CallActionItem> = {}): CallActionIt
 });
 
 /** One service both devices talk to: the ticks live here, not in a page. */
-function service() {
+function service(joiner: string | null = null) {
   const ticked = new Set<number>();
   const handlers = () => ({
     ...defaultHandlers(),
@@ -58,6 +58,7 @@ function service() {
         {
           meeting: {
             ...meeting('m-past', -120, { state: 'ended', reason: 'ended' }),
+            joiner,
             link: null,
             number: null,
             call_id: CALL,
@@ -119,6 +120,16 @@ const box = (n: number) => screen.getByRole('checkbox', { name: `Done: item ${n}
 afterEach(() => vi.restoreAllMocks());
 
 describe('PANT-3659 a past meeting on its own page', () => {
+  it.each([
+    ['channel.phone-plivo', true],
+    ['channel.phone-twilio', true],
+    ['channel.meet-browser', false],
+  ])('joined through %s: the transcript says why nobody is named: %s (PANT-4256)', async (joiner, named) => {
+    service(joiner).open();
+    await screen.findByText('Shall we ship in March?');
+    expect(screen.queryAllByText(/nobody can be told apart and no names are shown/)).toHaveLength(named ? 1 : 0);
+  });
+
   it('shows summary, decisions, action items, topics and transcript, in that order', async () => {
     service().open();
     await screen.findByRole('heading', { name: 'Transcript' });
@@ -135,6 +146,43 @@ describe('PANT-3659 a past meeting on its own page', () => {
     // What the invitation called it is shown as text, with the way back to the list.
     expect(page().textContent).toContain('Spring planning');
     expect(screen.getByRole('link', { name: 'All meetings' }).getAttribute('href')).toBe('/meetings');
+  });
+
+  it('plays the sound from a line of the transcript, and says since when there is none (PANT-4250)', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined);
+    let position = 0;
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((value: number) => {
+      position = value;
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:meeting');
+    URL.revokeObjectURL = vi.fn();
+    const call = {
+      ...callRecord({ ...ROW, recording_mode: 'audio' }, 2),
+      audio_recording_id: 'sound-0042',
+      audio_lead_ms: 1_000,
+      audio_end_ms: 600_000,
+      transcript: [
+        { idx: 0, role: 'party', at_ms: 5_000 },
+        { idx: 1, role: 'party', at_ms: 9_000 },
+      ],
+    };
+    const { client } = createFakeClient(
+      {
+        ...service().handlers(),
+        'calls.show': () => done({ call }, { 'call.transcript[1].text': said('Shall we ship in March?') }),
+      } as never,
+      { recording: () => new Blob([new Uint8Array(8)], { type: 'audio/mpeg' }) },
+    );
+    renderScreen(
+      <Route path="/meetings/:id?/:part?">
+        <Meetings />
+      </Route>,
+      { services: fakeServices({ client }), path: meetingPagePath('m-past') },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Play from 00:09' }));
+    await waitFor(() => expect(play).toHaveBeenCalled());
+    expect(position).toBe(8);
+    expect(screen.getByText(/The sound stopped at 10:00/)).toBeTruthy();
   });
 
   it('keeps a tick after a reload and on another device', async () => {

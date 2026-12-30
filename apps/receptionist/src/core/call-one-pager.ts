@@ -18,6 +18,7 @@ import type { HeardKind } from '../contracts/index.js';
 import { ONE_PAGER_SOURCE, onePagerList, SELLER_ONE_PAGER_SOURCE } from '../dispatch/one-pager.js';
 import type { DispatchEngine } from '../dispatch/service.js';
 import { dispatchList, normaliseAddress } from '../dispatch/types.js';
+import { getHeldReply } from '../replies/store.js';
 import type { PartnerTurnState } from '../screening/partner-turn.js';
 import type { SellerTurnState } from '../screening/seller-turn.js';
 import { houseRulesOf } from '../settings/house-rules.js';
@@ -39,7 +40,8 @@ export function onePagerKindOf(states: CallTurnStates | undefined): HeardKind | 
   return undefined;
 }
 
-const NOTE_EMAIL = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>]+?)>?[.,;]?\s*(?:\n|$)/i;
+/** At the start of the note or of a line in it; the caller's own words may follow (PANT-4295). */
+const NOTE_EMAIL = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>]+?)>?[.,;]?(?=\s|$)/i;
 
 /** The address in a taken message's note (`Email: <address>`), lower-cased, or undefined. */
 export function emailFromNote(note: string | undefined): string | undefined {
@@ -152,6 +154,10 @@ export async function autoSendCallOnePagers(
   const document = (await readSettings(store)).document;
   if (!houseRulesOf(document as Parameters<typeof houseRulesOf>[0]).one_pager_auto_send) return 0;
   let sent = 0;
-  for (const id of await callOnePagerDrafts(store)) if ((await approve(id)).ok) sent += 1;
+  for (const id of await callOnePagerDrafts(store)) {
+    // One the check before sending held back waits for the operator; it is not tried again by itself.
+    if ((await getHeldReply(store, id))?.stopReason) continue;
+    if ((await approve(id)).ok) sent += 1;
+  }
   return sent;
 }

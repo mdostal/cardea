@@ -15,6 +15,8 @@ import { createMeetingFallbackStore } from '../../../src/meetings/fallback/store
 import { joinerSignal, offerLine, presenceSignal } from '../../../src/meetings/fallback/types.js';
 import { createMeetingStore } from '../../../src/meetings/store.js';
 import type { ChangeBy } from '../../../src/operations/types.js';
+import type { WayKind } from '../../../src/settings/schema.js';
+import { readSettings, writeSettings } from '../../../src/settings/service.js';
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
 import { addReceptionist, makeHome, onCleanup } from '../../store/fixtures.js';
@@ -78,6 +80,14 @@ async function rig(start = NOON) {
     },
     fallbacks: () => createMeetingFallbackStore(file.store, now),
   };
+}
+
+const ROOM = { tracks: 'room_and_mic', notice: 'aloud', source: 'auto' } as const;
+
+/** The order of the ways into Zoom meetings, as the operator set it. */
+async function withOrder(r: Awaited<ReturnType<typeof rig>>, zoom: WayKind[]) {
+  const { document } = await readSettings(r.file.store);
+  await writeSettings(r.file.store, { ...document, meetings: { ...document.meetings, orders: { zoom } } });
 }
 
 describe('the signals, as pure functions (PANT-2763)', () => {
@@ -180,6 +190,25 @@ describe("Cardea's own joiner as the signal (PANT-2763)", () => {
     );
     expect(started).toMatchObject({ ok: true, tracks: 'room_and_mic' });
     expect(await r.fallbacks().get(r.id)).toMatchObject({ answer: 'capture' });
+  });
+
+  it('this computer is the next way in the order: it only asks (PANT-4311)', async () => {
+    const r = await rig();
+    const breaks = async () => {
+      await r.meetings.move(r.id, 'scheduled', { reason: 'operator' });
+      await r.meetings.move(r.id, 'joining', { joinerId: 'channel.test-meet' });
+      await r.meetings.move(r.id, 'failed', { reason: 'provider_error' });
+    };
+    await breaks();
+    await withOrder(r, ['hosted']);
+    expect(await r.fallback.observe(r.home, r.slug, r.id)).toBeUndefined();
+    await withOrder(r, ['hosted', 'this_computer']);
+    const offer = await r.fallback.observe(r.home, r.slug, r.id);
+    expect(offer).toMatchObject({ offered: true, fallback: { signal: 'no_way_in', objection: false } });
+    expect(r.told).toHaveLength(1);
+    expect(r.told[0]).toContain('Nothing starts until you say so');
+    expect(r.source.opened()).toEqual([]);
+    expect(await r.capture.start(r.home, r.slug, { id: r.id, ...ROOM }, BY)).toMatchObject({ ok: true });
   });
 
   it('a meeting that ran to its end, or that the operator ended, is no signal', async () => {

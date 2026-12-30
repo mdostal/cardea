@@ -1,0 +1,24 @@
+{
+  "name": "a caller who says goodbye is asked nothing more and leaves a message",
+  "caller":
+    ["Riley Sample from Example Publishing. Please tell them the proofs are ready.", "That is all. Thanks, goodbye."],
+  "model":
+    [
+      {
+        "say": "Thank you, Riley. How can they reach you?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "I will pass it on. What is the best number to reach you on?",
+        "action":
+          { "type": "take_message", "message": { "callerName": "Riley Sample", "reason": "the proofs are ready" } },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "message_taken",
+      "replyContains": ["I will pass it on. Goodbye."],
+      "replyExcludes": ["What is the best number"],
+    },
+}

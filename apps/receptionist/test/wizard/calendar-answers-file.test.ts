@@ -55,7 +55,7 @@ describe('the calendar answers file and the invite address (PANT-3220)', () => {
     expect(run.err).toBe('');
     expect(run.code).toBe(0);
     expect(await calendarOf(rig)).toMatchObject({ id: CALENDAR_GOOGLE_ID });
-    expect(await meetingsOf(rig)).toBeUndefined();
+    expect(await meetingsOf(rig)).not.toHaveProperty('invite_address');
   });
 
   it('a file with the address: --yes is refused as D41 says, a person at the terminal stores it', async () => {
@@ -96,7 +96,7 @@ describe('the calendar answers file and the invite address (PANT-3220)', () => {
     expect(run.code).toBe(1);
     expect(run.err).toContain('meetings.invite_address is not a question of this wizard');
     expect(await calendarOf(rig)).toBeNull();
-    expect(await meetingsOf(rig)).toBeUndefined();
+    expect(await meetingsOf(rig)).not.toHaveProperty('invite_address');
   });
 });
 
@@ -134,6 +134,6 @@ describe('the proposed address (PANT-3220, D69)', () => {
     writeFileSync(file, readFileSync(file, 'utf8').replace('calendar: primary', 'calendar: concierge@example.com'));
     const run = await rig.setup.run([...CALENDAR_WIZARD, '--answers', file, '--yes']);
     expect(run.err).toBe('');
-    expect(await meetingsOf(rig)).toBeUndefined();
+    expect(await meetingsOf(rig)).not.toHaveProperty('invite_address');
   });
 });

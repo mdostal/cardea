@@ -63,7 +63,7 @@ export function terminalLines(version = CHECK_VERSION) {
     `cardea install: downloading Cardea ${version}`,
     `cardea install: Cardea ${version} is signed by a trusted release key`,
     'cardea install: using Node v24.15.0',
-    'cardea install: building Cardea (a few minutes the first time)',
+    'cardea install: making Cardea ready (a few minutes the first time)',
     `cardea install: installed: ${version} (signed release ${version})`,
     'cardea install: the cardea command is $HOME/.local/bin/cardea',
     'cardea install: added $HOME/.local/bin to PATH in $HOME/.bashrc (new terminal windows pick it up)',

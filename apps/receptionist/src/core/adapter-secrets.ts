@@ -9,7 +9,10 @@ import type { HomeRuntime } from './adapters.js';
 type Open = (home: HomePath) => HomeRuntime;
 type Secrets = Pick<HomeRuntime['access'], 'secretsFor'>;
 
-/** The secret fields of `adapter`, labelled from its wizard step where that names them. */
+/**
+ * The secret fields of `adapter`, labelled from its wizard step where that names them. One that is neither required nor
+ * in a step is given elsewhere (a Google sign-in in the browser), so nobody is asked to type it.
+ */
 export function terminalSecretFields(adapter: AdapterDescriptor<string> | undefined): TerminalSecretField[] {
   const labels = new Map(
     (adapter?.wizardSteps ?? [])
@@ -17,7 +20,9 @@ export function terminalSecretFields(adapter: AdapterDescriptor<string> | undefi
       .filter((field) => field.kind === 'secret')
       .map((field) => [field.name, field.label]),
   );
-  return (adapter?.secrets ?? []).map(({ name, required }) => ({ name, label: labels.get(name) ?? name, required }));
+  return (adapter?.secrets ?? [])
+    .filter(({ name, required }) => required || labels.has(name))
+    .map(({ name, required }) => ({ name, label: labels.get(name) ?? name, required }));
 }
 
 /** What the adapter's wizard steps tell a person to do before they type its values. */

@@ -50,6 +50,8 @@ const BACKGROUND_MS = 60_000;
 
 export interface SetupBrowserIo {
   env: NodeJS.ProcessEnv;
+  /** The operating system to judge a desktop by; this process's own when left out. Tests set it. */
+  platform?: NodeJS.Platform;
   /** True when stdout and stdin are a terminal. */
   isTerminal: boolean;
   services: Pick<OperationServices, 'listReceptionists' | 'where'>;
@@ -137,7 +139,7 @@ async function showPage(
   io: SetupBrowserIo,
   howToStop: string,
 ): Promise<void> {
-  if (opts.open !== true || io.openPage === undefined || !hasDesktop(io.env)) {
+  if (opts.open !== true || io.openPage === undefined || !hasDesktop(io.env, io.platform)) {
     return await printPairing(home, operatorUrl, io, howToStop);
   }
   const { url } = wizardAddress(operatorUrl);
@@ -163,7 +165,7 @@ async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowse
 export async function runSetupBrowser(opts: { home?: string; open?: boolean }, io: SetupBrowserIo): Promise<void> {
   // PANT-3695: Install Cardea.app has no terminal. With --open on a desktop no code is ever printed, so the page of a
   // Cardea that already runs in the background may be opened from there; starting one is still for a terminal.
-  const opensOnly = opts.open === true && io.openPage !== undefined && hasDesktop(io.env);
+  const opensOnly = opts.open === true && io.openPage !== undefined && hasDesktop(io.env, io.platform);
   if (!io.isTerminal && !opensOnly) {
     throw new Error(
       'Refusing to print a pairing code: standard output is not a terminal, so the code could end up in a file or a log. ' +
@@ -190,7 +192,7 @@ export async function runSetupBrowser(opts: { home?: string; open?: boolean }, i
   const prepared = await (io.prepare ?? prepareInstance)(home);
   if (!prepared.ok) throw new Error(prepared.reason);
 
-  if (opts.open === true && hasDesktop(io.env)) {
+  if (opts.open === true && hasDesktop(io.env, io.platform)) {
     const url = await runInBackground(home, io);
     if (url !== undefined) {
       const stays =
