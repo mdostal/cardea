@@ -138,7 +138,12 @@ import {
   phoneIntentFrom,
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
-import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import {
+  RECORDING_WORDING_KEY,
+  type RecordingChoice,
+  recordingFromAnswers,
+  recordingWordsAreOwn,
+} from './steps/recording.js';
 import {
   type AssistantSetup,
   assistantsOf,
@@ -445,6 +450,11 @@ export function planSetup(
   if (preset.records) {
     recording = recordingFromAnswers(answers);
     if (recording === undefined) return refused('the recording question is not answered.');
+    // Words callers hear, like the other recording settings (D41): over the API and MCP they wait for a person.
+    if (recordingWordsAreOwn(answers) && by?.via !== 'cli')
+      return refused(
+        `your own words for a recorded call are confirmed by a person: choose short or long for ${RECORDING_WORDING_KEY} here and change it afterwards.`,
+      );
   }
 
   const roomSound = roomSoundFromAnswers(answers);

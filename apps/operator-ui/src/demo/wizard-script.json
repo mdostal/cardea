@@ -3062,7 +3062,7 @@
     "next": {
      "id": "recording",
      "title": "Call recording",
-     "help": "Whether the sound of phone calls is recorded. A written transcript is kept either way.\nOnly text is kept unless you choose to record: the transcript and the notes of each call. Keeping audio is your choice.\nWhen audio is recorded, callers hear: \"This call is being recorded. If you would rather it was not, say \"stop recording\" at any time.\"\nPatient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.\nWhere it stays: the transcript on this machine. The recording is with your phone company, or on this machine when that is Plivo. You can delete both, and the sound is deleted after 30 days unless you change that.\nCost: your phone company may charge for recording a call and for keeping it.\nConsent: in some places callers must agree to a recording first. Check the rules where you and your callers are.\nWhat is kept:\n- Phone: the sound can be recorded, by your phone company.\n- Voice in the browser: written transcript only.\n- Typing at the terminal: written transcript only.\n- Text messages: written transcript only.\n- Meetings: written transcript only, unless you turn on recording for meetings.\nA caller can ask to stop the recording, and it stops. Nobody on a call can start it.\nChanging this later needs your OK.",
+     "help": "Whether the sound of phone calls is recorded. A written transcript is kept either way.\nOnly text is kept unless you choose to record: the transcript and the notes of each call. Keeping audio is your choice.\nWhen audio is recorded, callers are told before they are asked anything. You choose the words. Saying \"stop recording\" always stops it.\nPatient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.\nWhere it stays: the transcript on this machine. The recording is with your phone company, or on this machine when that is Plivo. You can delete both, and the sound is deleted after 30 days unless you change that.\nCost: your phone company may charge for recording a call and for keeping it.\nConsent: in some places callers must agree to a recording first. Check the rules where you and your callers are; following them is up to you.\nWhat is kept:\n- Phone: the sound can be recorded, by your phone company.\n- Voice in the browser: written transcript only.\n- Typing at the terminal: written transcript only.\n- Text messages: written transcript only.\n- Meetings: written transcript only, unless you turn on recording for meetings.\nA caller can ask to stop the recording, and it stops. Nobody on a call can start it.\nChanging this later needs your OK.",
      "fields": [
       {
        "name": "recording.audio_default",
@@ -3081,6 +3081,43 @@
        "kind": "boolean",
        "required": true,
        "default": true,
+       "silent": true
+      },
+      {
+       "name": "recording.wording",
+       "label": "How callers are told",
+       "kind": "choice",
+       "required": false,
+       "choices": [
+        "short",
+        "long",
+        "own"
+       ],
+       "default": "short",
+       "options": [
+        {
+         "value": "short",
+         "label": "Short, as part of the greeting",
+         "about": "Callers hear: “Hello, this is Nora with Example Studio, on a recorded line. Who am I speaking with?”"
+        },
+        {
+         "value": "long",
+         "label": "A full sentence first",
+         "about": "Callers hear: “This call is being recorded. If you would rather it was not, say \"stop recording\" at any time. Hello, this is Nora with Example Studio. Who am I speaking with?”"
+        },
+        {
+         "value": "own",
+         "label": "In my own words",
+         "about": "You write the sentence. If it does not say plainly in English that the call is recorded, the full sentence is said before it."
+        }
+       ]
+      },
+      {
+       "name": "recording.own_sentence",
+       "label": "Your own sentence, at most 300 characters",
+       "kind": "text",
+       "required": false,
+       "default": "",
        "silent": true
       }
      ]
@@ -3272,6 +3309,14 @@
      {
       "field": "recording.announce",
       "message": "recording.announce has no answer (Tell callers the call is recorded)."
+     },
+     {
+      "field": "recording.wording",
+      "message": "recording.wording has no answer (How callers are told)."
+     },
+     {
+      "field": "recording.own_sentence",
+      "message": "recording.own_sentence has no answer (Your own sentence, at most 300 characters)."
      }
     ],
     "protected_values": [
@@ -3302,7 +3347,9 @@
     "brain.mode": "layered",
     "talk.first": true,
     "recording.audio_default": true,
-    "recording.announce": true
+    "recording.announce": true,
+    "recording.wording": "short",
+    "recording.own_sentence": ""
    },
    "reply": {
     "next": null,
@@ -3521,6 +3568,7 @@
      "How it is built: the recommended set",
      "Call recording",
      "Record call audio: record",
+     "How callers are told: Short, as part of the greeting",
      "What this will cost you each month: about $4.51 for 100 conversations (model $4.51), at typical prices as of December 2026. No phone number, so nothing for a number or call minutes. Billed by Google, not Cardea; twice the calls cost about twice as much."
     ],
     "review_sections": [
@@ -3577,7 +3625,8 @@
      {
       "title": "Call recording",
       "lines": [
-       "Record call audio: record"
+       "Record call audio: record",
+       "How callers are told: Short, as part of the greeting"
       ]
      },
      {
