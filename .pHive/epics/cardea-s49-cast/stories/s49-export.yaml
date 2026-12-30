@@ -2,7 +2,7 @@ id: s49-export
 epic: cardea-s49-cast
 title: "Read Flayr's export whole"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4616
 complexity: high
 methodology: bdd
 depends_on: ["s49-check"]

@@ -2,7 +2,7 @@ id: s49-check
 epic: cardea-s49-cast
 title: "One check that says what a character has and what is missing"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4615
 complexity: medium
 methodology: bdd
 depends_on: ["s49-format"]

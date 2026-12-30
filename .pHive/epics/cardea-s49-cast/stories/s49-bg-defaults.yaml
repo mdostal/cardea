@@ -2,7 +2,7 @@ id: s49-bg-defaults
 epic: cardea-s49-cast
 title: "Six quiet backgrounds, and a face that stays readable"
 status: pending
-part_of: PANT-4582
+ticket: PANT-4621
 complexity: medium
 methodology: bdd
 depends_on: ["s49-bg-assistant"]

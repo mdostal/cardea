@@ -81,7 +81,7 @@ Today Cardea writes "adult" whatever Flayr says, and leaves things out without a
 | D193 | Loses "with a small builder" |
 | PANT-3454 (library of base bodies) | Goes to Flayr's side |
 
-Whoever works from the s47 files as they are would build the dropped builder and a second background setting. **These edits belong in before s47-frame, s47-choose or s47-builder is started**; they are not made here, because another branch works on those files:
+Whoever works from the s47 files as they are would build the dropped builder and a second background setting. **These edits belong in before s47-frame, s47-choose or s47-builder is started**; they are made in the same pull request as this plan:
 1. `s47-builder.yaml`: `status: dropped`, reason "characters are made in Flayr (D212)".
 2. `s47-choose.yaml`: `depends_on: ["s47-bring", "s47-measure"]`; background is not one of its operations; a look no person approved asks for approval.
 3. `s47-frame.yaml`: it draws the background it is given and makes no setting for it.

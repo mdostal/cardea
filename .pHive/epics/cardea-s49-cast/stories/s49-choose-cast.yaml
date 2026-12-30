@@ -2,7 +2,7 @@ id: s49-choose-cast
 epic: cardea-s49-cast
 title: "Pick a look"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4618
 complexity: medium
 methodology: bdd
 depends_on: ["s49-ship", "s47-choose"]

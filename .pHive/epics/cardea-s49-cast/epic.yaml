@@ -18,47 +18,47 @@ proposed_decisions:
 done_when: "On a fresh install without internet somebody presses one of the shipped faces, gives it a background, and sees both the same on the page, in Talk and in a meeting of our own; every shipped character has its licence and its record."
 stories:
 - id: s49-format
-  part_of: PANT-4580
+  ticket: PANT-4614
   title: "Say the licence and how it was made"
   complexity: medium
   depends_on: []
 - id: s49-check
-  part_of: PANT-4580
+  ticket: PANT-4615
   title: "One check that says what a character has and what is missing"
   complexity: medium
   depends_on: ["s49-format"]
 - id: s49-export
-  part_of: PANT-4580
+  ticket: PANT-4616
   title: "Read Flayr's export whole"
   complexity: high
   depends_on: ["s49-check"]
 - id: s49-ship
-  part_of: PANT-4580
+  ticket: PANT-4617
   title: "The ten in the box"
   complexity: medium
   depends_on: ["s49-check", "s49-bg-defaults"]
 - id: s49-choose-cast
-  part_of: PANT-4580
+  ticket: PANT-4618
   title: "Pick a look"
   complexity: medium
   depends_on: ["s49-ship", "s47-choose"]
 - id: s49-get-3d
-  part_of: PANT-4580
+  ticket: PANT-4619
   title: "Fetch the 3D version of a look"
   complexity: medium
   depends_on: ["s49-choose-cast"]
 - id: s49-bg-assistant
-  part_of: PANT-4582
+  ticket: PANT-4620
   title: "A background for each assistant"
   complexity: medium
   depends_on: ["s47-frame"]
 - id: s49-bg-defaults
-  part_of: PANT-4582
+  ticket: PANT-4621
   title: "Six quiet backgrounds, and a face that stays readable"
   complexity: medium
   depends_on: ["s49-bg-assistant"]
 - id: s49-bg-own
-  part_of: PANT-4582
+  ticket: PANT-4622
   title: "An own picture as background"
   complexity: high
   depends_on: ["s49-bg-assistant", "s47-bring"]

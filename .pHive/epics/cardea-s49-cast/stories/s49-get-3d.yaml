@@ -2,7 +2,7 @@ id: s49-get-3d
 epic: cardea-s49-cast
 title: "Fetch the 3D version of a look"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4619
 complexity: medium
 methodology: bdd
 depends_on: ["s49-choose-cast"]

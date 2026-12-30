@@ -2,7 +2,7 @@ id: s49-bg-own
 epic: cardea-s49-cast
 title: "An own picture as background"
 status: pending
-part_of: PANT-4582
+ticket: PANT-4622
 complexity: high
 methodology: bdd
 depends_on: ["s49-bg-assistant", "s47-bring"]

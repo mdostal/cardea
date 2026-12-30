@@ -1,7 +1,8 @@
 id: s47-builder
 epic: cardea-s47-faces
 title: "Make an own face"
-status: pending
+status: dropped
+reason: "Characters are made in Flayr or elsewhere and brought in (D212); Cardea has no maker of its own."
 ticket: PANT-4492
 complexity: high
 methodology: bdd

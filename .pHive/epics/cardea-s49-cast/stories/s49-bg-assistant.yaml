@@ -2,7 +2,7 @@ id: s49-bg-assistant
 epic: cardea-s49-cast
 title: "A background for each assistant"
 status: pending
-part_of: PANT-4582
+ticket: PANT-4620
 complexity: medium
 methodology: bdd
 depends_on: ["s47-frame"]

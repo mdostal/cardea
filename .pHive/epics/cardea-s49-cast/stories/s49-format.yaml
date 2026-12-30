@@ -2,7 +2,7 @@ id: s49-format
 epic: cardea-s49-cast
 title: "Say the licence and how it was made"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4614
 complexity: medium
 methodology: bdd
 depends_on: []

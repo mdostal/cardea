@@ -2,7 +2,7 @@ id: s49-ship
 epic: cardea-s49-cast
 title: "The ten in the box"
 status: pending
-part_of: PANT-4580
+ticket: PANT-4617
 complexity: medium
 methodology: bdd
 depends_on: ["s49-check", "s49-bg-defaults"]

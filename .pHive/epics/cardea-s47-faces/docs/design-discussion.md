@@ -99,6 +99,8 @@ command. On an operator's own computer nothing is installed or joined without a 
 
 ## 10. An own one (s47-builder, s47-bring)
 
+**Changed on 30 December (D212): s47-builder is dropped.** Characters are made in Flayr or elsewhere and brought in with s47-bring. What this document says about making one in Cardea no longer holds.
+
 **Make (s47-builder).** A form on the page with a live picture: colours, eye and mouth style, brows, an accessory from a few, background. It starts from the Doorway's shapes. What is saved is an ordinary character,
 not the logo. The page draws the layers as pictures, and the same choices make the 3D model from the same code. So who makes an own 2D face has its 3D version too. The form exists on the page only, with a written
 exclusion from parity; what it makes goes in by the same operation as anything brought.

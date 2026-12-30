@@ -2,6 +2,7 @@ id: s35-test-pi
 epic: cardea-s35-own-machines
 title: "A real Pi is the test machine"
 status: pending
+parked: "No second Pi is used for now. The test side stays on the operator's main computer; nothing else waits for this story."
 ticket: PANT-4549
 complexity: medium
 methodology: bdd
