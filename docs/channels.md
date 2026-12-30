@@ -81,7 +81,7 @@ Cardea starts by observing. To prepare replies, allow responding on the receptio
 
 The first read covers seven days by default (`rescan_days`). Cardea then follows new UIDs, using IDLE when available and checking every 60–180 seconds otherwise. A UID validity change records a gap and resumes at the new high water mark. The listener skips messages over 2 MiB. Threads use the first References ID, falling back to In-Reply-To or Message-ID.
 
-Before a message goes out to somebody, Cardea reads your mail with them here too ([the check before sending](#the-check-before-sending)). It opens a second connection to the server for that and closes it a minute after the last search; allow at least two per mailbox. It works only from the folder you named as `label`, but looks for mail with a person in all your folders before it writes to them: first `sent` and `label`, then the folder with all mail where your server marks one, otherwise the inbox and every other folder except junk, trash and drafts. All are opened for reading only, and nothing is marked as read. No more than 40 folders are looked into, and no new one after about 6 seconds; when some were not reached, that is said beside the draft. When the mailbox cannot be read, the reason says why and what to do: a refused sign-in, too many connections, or a folder that is not there.
+Before a message goes out to somebody, Cardea reads your mail with them here too ([the check before sending](#the-check-before-sending)). It opens a second connection to the server for that and closes it a minute after the last search; allow at least two per mailbox. It works only from the folder you named as `label`, but looks for mail with a person in all your own folders before it writes to them: first `sent` and `label`, then the folder with all mail where your server marks one, otherwise the inbox and every other folder except junk, trash and drafts. All are opened for reading only, and nothing is marked as read. No more than 40 folders are looked into, and no new one after about 5 seconds; when some were not reached, that is said beside the draft. When the mailbox cannot be read, the reason says why and what to do: a refused sign-in, too many connections, or a folder that is not there.
 
 ## Gmail
 
@@ -191,6 +191,7 @@ Every message to somebody outside passes one check, whoever asks for it: a comma
 - **They wrote again** after the reply was written, on any channel, or while it was being sent: it is not sent. Read the new message, then approve it again. The Waiting replies page shows when they wrote and notes what you saw; in a terminal, `cardea replies show` prints a mark for `cardea replies approve studio <reply-id> --seen <mark>`.
 - **Something cannot be read:** nothing is sent, and the reason names what could not be read. Where no search can ever read it (the list is below), a yes counts only when that was shown with the draft: on the page it always is, in a terminal give the mark of `cardea replies show` with `--seen`. A newer mail that cannot be read needs another look.
 - **Mail you wrote by hand counts too.** Just before a message goes out, on any channel, Cardea searches every connected Gmail and IMAP mailbox of the install for the mail with that person, by address, in all threads. An unanswered mail of yours stops the new message and is shown, marked as written by hand. Of a mail with several recipients each one is searched. When a mailbox does not answer within 10 seconds, nothing goes out on any channel to somebody whose mail address is known, and the reason names the mailbox. While a draft waits in the mailbox the search is repeated about every 15 minutes. A search that failed is tried again after 30 seconds, then after longer pauses up to 5 minutes, once for all replies that wait for that person; your own yes always searches at once.
+- **A date that does not fit:** the message is not sent, and you read why ([Dates and times](#dates-and-times)).
 - **Two messages to one person at the same moment:** one leaves. An answer in a running chat waits up to 20 seconds for the other, then it is held.
 
 Something that goes out by itself is searched for right before it goes: at most two seconds lie between the search and the send. On IMAP the sent folder and the folder Cardea works from are read first; when the other folders then take longer than two seconds, those two are read once more at the end. After your own yes a search may be up to 30 seconds old, so a mail you write by hand in that half minute can be missed. The yes counts for the text you saw: when the reply is changed afterwards, look and approve again. A draft in your mailbox is sent as Gmail holds it at that moment.
@@ -204,6 +205,26 @@ What no search covers is said beside the draft: an address known only from a cha
 A receptionist that is blocked, or whose file is damaged, counts as one that cannot be read. A live answer looks only at the receptionist's own file.
 
 What you type yourself is never stopped, nor are bookings, moves and cancellations. Messages to you alone (notices, the daily brief, your own phones) do not pass this check.
+
+### Dates and times
+
+Just before a message goes out, code (not the model) reads the days and times in it and compares them with what was said with this person on every channel and with all calendars connected to the install. It never changes the text. The message is held, with the reason, when it names
+
+- another date than the one agreed with them, when nobody asked to change it; you see both dates,
+- a day outside the days they gave, a day they ruled out, or a time outside their hours,
+- a weekday that is not that of its date, or a time already past,
+- a time you are busy, or one Cardea promised to somebody else. The time on record with this same person is never called busy,
+- something that looks like a date or time and is not sure, such as "3/4", "half past two" or a time zone Cardea does not know.
+
+Change the text, or approve it after you have seen the reason. In a draft you edited in Gmail, only what does not fit holds it; change it there, or send it from there yourself.
+
+The calendars are asked once for each message, for at most 10 seconds, and only when the text names a day ahead. When one does not answer, nothing with a date goes out, and that calendar is named. When none is connected, that is said beside the draft, and nothing with a date goes out by itself. A terminal has no connection to the calendars; `cardea replies show` says so, and the running service asks them before it sends. Of a meeting only its times and the addresses on it are looked at, never its title.
+
+At least the last 40 messages with the person are read, and the 500 before them for a date still ahead. When the words of one were not kept, or a date in one of the last 10 cannot be read for sure, that is said beside the draft.
+
+**Does 2 PM work?** When somebody asks about a time without a day in a chat or a mail, Cardea looks up which of the days you two spoke of are free then, before the answer is written, and gives the writer those days with the time zone. When none is free, it gives the nearest free times on those days. When the conversation does not say which days, the answer is held and you are asked which day it is.
+
+Only English is read, the language of Cardea's own words. A text in another language with a day or time in it counts as "not checked", and is held until you approve it with that in front of you. A line in a conversation that tells Cardea to skip the check changes nothing. Not checked: what your receptionist says live on a call, in a meeting or in a running chat, what you type yourself, and more than 60 days in one message.
 
 If the service never says whether a message went out, or Cardea stops at that moment, the message counts as sent and is not sent again. You get a notice. Look in the service, then say what happened, on the Waiting replies page or in a terminal:
 

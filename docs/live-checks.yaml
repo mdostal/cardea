@@ -1248,6 +1248,22 @@ checks:
     evidence: null
     claims:
       - The check before sending now reads IMAP mailboxes too
+  - id: dates-before-sending
+    tickets: [PANT-4343, PANT-4344]
+    where: apps/receptionist/test/outgoing/date-check.test.ts and test/core/diary.test.ts (calendars of our own)
+    title: Checking dates against the conversation and the real calendars
+    criterion: >-
+      With a real calendar connected and a test person of our own: a reply naming a busy time is held with the reason,
+      the same reply with a free time goes out, and one naming another day than the agreed one shows both. With the
+      calendar's access taken away, a reply with a date is held and names that calendar, and one without a date goes
+      out. "Does 2 PM work?" after "next week" is answered with a day that is free in the calendar, and the time zone.
+      How long the calendars take is written down.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Dates are checked before a message goes out
+      - When somebody asks "does 2 PM work?" without a day
   - id: held-reply-naming-yes
     tickets: [PANT-4340]
     where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)

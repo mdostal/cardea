@@ -252,8 +252,7 @@ export const CALENDAR_FAILED = (names: readonly string[]) =>
 /** They asked about a time, and nobody can know of which day: the operator is asked, and they are not. */
 const WHICH_DAY = (time: string) =>
   `This person asked about ${time} without a day, and the conversation does not say which day they mean. Which day is it? Write it into the answer.`;
-const NO_ZONE =
-  'The text answers when, and does not say in which time zone. Write it in.';
+const NO_ZONE = 'The text answers when, and does not say in which time zone. Write it in.';
 export const TOO_FAR =
   'Not every date in this text was checked against the calendar: they lie more than two months apart.';
 const CALENDAR_AWAY =
