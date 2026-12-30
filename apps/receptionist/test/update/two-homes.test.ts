@@ -75,9 +75,10 @@ function twoHomes() {
       ...(ownsCode ? {} : { runs: '[ -f acme-runs ]' }),
       healthy: async () => healthy(),
     });
-  const group = groupTarget({ home: first, target: target(first, 'first', true, () => !(state.failFirst && version() !== '1.0.0')) }, [
-    { home: second, target: target(second, 'acme', false, () => !(state.failSecond && version() !== '1.0.0')) },
-  ]);
+  const group = groupTarget(
+    { home: first, target: target(first, 'first', true, () => !(state.failFirst && version() !== '1.0.0')) },
+    [{ home: second, target: target(second, 'acme', false, () => !(state.failSecond && version() !== '1.0.0')) }],
+  );
   return { base, first, second, version, db, events, state, running, group };
 }
 
