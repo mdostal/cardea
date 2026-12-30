@@ -30,7 +30,6 @@ function readingLlm() {
       return {
         value: {
           ...notesAnswer({
-            actions: [],
             topics: [{ title: 'Spring fair', points: ['The plan.', `Part ${reads.length}.`] }],
             actions: text.includes(ASK)
               ? [{ text: 'Send the floor plan.', owner: 'someone', owner_name: 'Robin', kind: 'request', words: ASK }]
