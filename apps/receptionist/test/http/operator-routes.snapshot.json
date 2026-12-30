@@ -268,6 +268,8 @@
   { "method": "POST", "url": "/api/v1/operations/operator.update.set" },
   { "method": "POST", "url": "/api/v1/operations/outcomes.add" },
   { "method": "POST", "url": "/api/v1/operations/outcomes.list" },
+  { "method": "POST", "url": "/api/v1/operations/outgoing.list" },
+  { "method": "POST", "url": "/api/v1/operations/outgoing.settle" },
   { "method": "POST", "url": "/api/v1/operations/outreach.mark" },
   { "method": "POST", "url": "/api/v1/operations/outreach.unmark" },
   { "method": "POST", "url": "/api/v1/operations/phone_agent.options" },

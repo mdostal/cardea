@@ -61,6 +61,8 @@ const LINKEDIN_DRAFT = {
   review_outcome: null,
   review_note: null,
   review_at: null,
+  stop_reason: null,
+  send_unknown: false,
 };
 
 const EXISTING_LINE = {
@@ -1359,6 +1361,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_outcome: null,
         review_note: null,
         review_at: null,
+        stop_reason: null,
+        send_unknown: false,
       },
     },
   },
@@ -1386,7 +1390,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_outcome: null,
         review_note: null,
         review_at: null,
+        stop_reason: null,
+        send_unknown: false,
       },
+    },
+  },
+  'outgoing.settle': {
+    input: { slug: 'studio', id: 'snd_000000000001', left: 'yes' },
+    output: {
+      send: {
+        id: 'snd_000000000001',
+        channel_id: 'channel.slack',
+        purpose: 'reply',
+        message: 'rpl_000000000001',
+        at: '2026-12-14T10:00:00.000Z',
+      },
+      left: 'yes',
     },
   },
   'replies.drop': {
@@ -1413,6 +1432,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_outcome: null,
         review_note: null,
         review_at: null,
+        stop_reason: null,
+        send_unknown: false,
       },
     },
   },

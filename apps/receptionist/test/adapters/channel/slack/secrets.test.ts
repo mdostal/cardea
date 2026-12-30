@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
+import { openGate, post } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack secrets isolation', () => {
@@ -33,6 +34,7 @@ describe('channel.slack secrets isolation', () => {
       {
         salt: 'salt-sec',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,
@@ -64,6 +66,7 @@ describe('channel.slack secrets isolation', () => {
       {
         salt: 'salt-sec',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,
@@ -71,7 +74,7 @@ describe('channel.slack secrets isolation', () => {
       },
     );
 
-    await ch2.deliver({ id: 'D0SEC1' }, 'hello').catch((e: unknown) => {
+    await post(ch2, { id: 'D0SEC1' }, 'hello').catch((e: unknown) => {
       capturedErrors.push(e instanceof Error ? e.message : String(e));
     });
     await ch2.notify?.({ text: 'notice' }).catch((e: unknown) => {

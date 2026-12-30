@@ -15,7 +15,7 @@ import {
   NotSentError,
 } from '../../src/contracts/send-approvals.js';
 import { HUMAN_REVIEW_REASON, type ReviewDeps, reviewHeldReplies, reviewNeeded } from '../../src/replies/review.js';
-import { contentHashOf, noteHeard, reviewOf } from '../../src/replies/review-store.js';
+import { contentHashOf, noteHeard, reviewOf, threadStateOf } from '../../src/replies/review-store.js';
 import {
   claimHeldReplyForSend,
   editHeldReply,
@@ -235,6 +235,16 @@ describe('Human Review before sending (PANT-3807)', () => {
     expect(h.notices.some((n) => n.includes('no longer counts'))).toBe(true);
     await h.tick();
     expect(h.sent).toEqual([]);
+  });
+
+  it('keeps no account of a chat platform in what it notes, and still knows a newer message', async () => {
+    await noteHeard(store, 'channel.telegram', '7000001', '7000001:8', NOW);
+    await noteHeard(store, 'channel.gmail', 'thread-9', 'mail-9', NOW);
+    const rows = await store.all<{ thread_id: string }>('select * from thread_heard');
+    expect(JSON.stringify(rows)).not.toContain('7000001');
+    expect(rows.map((row) => row.thread_id)).toContain('thread-9');
+    const heard = await threadStateOf(store, 'channel.telegram', '7000001');
+    expect([heard.any, heard.newerThan('7000001:8'), heard.newerThan('7000001:7')]).toEqual([true, false, true]);
   });
 
   it('never files a draft that a newer message already overtook', async () => {

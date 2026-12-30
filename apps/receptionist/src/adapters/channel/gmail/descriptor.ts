@@ -155,6 +155,15 @@ export function runMailbox(
       ...ctx,
       repliesHold: () => true,
       onHoldReply: mail.hold,
+      // Mail is dated when it reached the mailbox, not when the next look found it.
+      ...(ctx.record === undefined
+        ? {}
+        : {
+            record: {
+              ...ctx.record,
+              heard: async (line) => ctx.record?.heard({ ...line, at: mail.receivedAt(line.ref) ?? line.at }),
+            },
+          }),
       observe: (event) => mail.observing(event.messageRef),
       beginWith: (event) => mail.beginning(event.messageRef),
       taken: (event, sessionId, contactId) => {

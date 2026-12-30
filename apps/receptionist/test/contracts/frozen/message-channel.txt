@@ -59,7 +59,7 @@ export interface MessageChannelParts {
   };
   readonly limits: { readonly maxTextLength: number };
   listen(sink: InboundSink, signal: AbortSignal): Promise<void>;
-  deliver(to: ThreadRef, text: string, inReplyTo?: string): Promise<{ messageRef: string }>;
+  deliver(to: ThreadRef, text: string, permit: SendPermit, inReplyTo?: string): Promise<{ messageRef: string }>;
   answered?(to: ThreadRef, messageRef: string, refused?: string): void;
   send?(sessionId: string, text: string): Promise<void>;
   progress?(to: ThreadRef, on: boolean): Promise<void>;

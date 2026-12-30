@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { runTextChannel, TextLimitError } from '../../../src/channels/text/index.js';
 import { scriptedTextChannel } from '../../../src/channels/text/scripted.js';
+import { openGate } from '../../support/permits.js';
 import { type TextRig, textRig } from './rig.js';
 
 let rig: TextRig | undefined;
@@ -44,7 +45,13 @@ describe('C4.3 idle sessions', () => {
     // The idle time has an upper bound: 241 minutes is refused.
     const { parts } = scriptedTextChannel();
     const build = (idleMinutes: number) =>
-      runTextChannel(parts, { salt: 's', audience: () => 'guests', clock: { now: () => 0 }, limits: { idleMinutes } });
+      runTextChannel(parts, {
+        salt: 's',
+        audience: () => 'guests',
+        gate: openGate,
+        clock: { now: () => 0 },
+        limits: { idleMinutes },
+      });
     expect(() => build(241)).toThrow(TextLimitError);
     expect(() => build(241)).toThrow(/idle/i);
     expect(() => build(240)).not.toThrow();

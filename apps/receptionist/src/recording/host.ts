@@ -207,6 +207,8 @@ export interface SessionRecording {
   heardLine(text: string): void;
   /** The acknowledgement of a stop asked for in `heardLine`, once, for the runtime to say word for word. */
   dueLine(): string | undefined;
+  /** What the transcript would keep of this line now; undefined while it keeps nothing. Keeps nothing itself. */
+  keptWords(line: { party: Turn } | { said: string }): string | undefined;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -470,6 +472,12 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           return spoken;
         },
         noteLine,
+        keptWords(line) {
+          if (sessions.state(sessionId) !== 'recording') return undefined;
+          if ('said' in line) return line.said;
+          const said = line.party.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+          return (cover?.(line.party) ?? said).trim();
+        },
         keptLine: () => lineKept,
         heardLine(text) {
           noteLine('party', text);

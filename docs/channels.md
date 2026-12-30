@@ -167,7 +167,7 @@ Each Gmail connection has one mode, `autonomy.<connection>`, which says what Car
 | `observe_only` | Every message joins its session; nothing is drafted or sent. |
 | `draft_only` | Cardea drafts replies and holds them in Gmail. It never sends one; you do, in Gmail. |
 | `approve_before_send` | Cardea drafts and holds. When you approve one held reply, Cardea sends that one draft with Gmail's `drafts.send`. |
-| `auto_screen` | Cardea routes, quarantines and files mail. It sends a new draft automatically only for a route and reply kind you promoted. Other drafts wait for approval. |
+| `auto_screen` | Cardea routes, quarantines and files mail. It would send a new draft by itself only for a route and reply kind you promoted; for now those wait for your approval too, because Cardea reads this thread but not yet your other mail with the person ([The check before sending](#the-check-before-sending)). |
 
 A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes of D3 map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
 
@@ -180,6 +180,30 @@ cardea replies approve studio <reply-id>
 Moving a connection to a more autonomous mode needs a person to approve it at the terminal (D41): over the API and MCP, `settings.set` only creates a pending approval, and `--yes` does not stand in for the prompt. Moving it back asks only for a confirmation.
 
 Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Waiting replies screen) sends the draft as Gmail holds it, your edits included, exactly once; approving twice sends once. Before it goes, the whole draft passes the calendar policy's leak guard for every address it goes to: a recipient counts as verified only when they are the sender you are answering and that message passed DMARC, so an address you added in Gmail is an outsider. A draft with a booking page above its recipients' tier is not sent, stays held and is published as `policy.refused`; edit it in Gmail and approve it again. A sent reply is published as `reply.sent` on its session, with the held reply's id. Approving with text of its own is refused (edit the draft in Gmail instead), and so is approving in `draft_only`. The CLI hands the approval to the running service, which holds the connection. Over MCP, approving a Gmail draft is refused with the terminal command: mail leaves your own mailbox only when you let it.
+
+## The check before sending
+
+Every message to somebody outside passes one check, whoever asks for it: a command, the API, the page, a follow-up or a call from a list. It reads what was last said between you and that person on every channel, by all your receptionists.
+
+- **Our last message has no answer yet:** the new one is not sent. The answer names that message, its channel and its day, and the reply stays in Waiting replies with this reason. It can be sent when they have answered. A yes that lets it go anyway is planned (PANT-4340); until then you can send it yourself from your mailbox or app.
+- **They wrote again** after the reply was written, on any channel, or while it was being sent: it is not sent. Read the new message, then approve it again. The Waiting replies page shows when they wrote and notes what you saw; in a terminal, `cardea replies show` prints a mark for `cardea replies approve studio <reply-id> --seen <mark>`.
+- **Something cannot be read:** nothing is sent, and the reason names what could not be read.
+- **Two messages to one person at the same moment:** one leaves. An answer in a running chat waits up to 20 seconds for the other, then it is held.
+
+A receptionist that is blocked, or whose file is damaged, counts as one that cannot be read. A live answer looks only at the receptionist's own file.
+
+What you type yourself is never stopped, nor are bookings, moves and cancellations. Messages to you alone (notices, the daily brief, your own phones) do not pass this check.
+
+If the service never says whether a message went out, or Cardea stops at that moment, the message counts as sent and is not sent again. You get a notice. Look in the service, then say what happened, on the Waiting replies page or in a terminal:
+
+```sh
+cardea outgoing list studio
+cardea outgoing settle studio <id> --left no    # it did not go out: a held reply waits for you again
+```
+
+Over the API, `--left no` only creates an approval for you, because it lets a second message go out.
+
+Commands that send go to the running service, which has the connections. When it is not running they say so and send nothing.
 
 ## Disconnecting
 
@@ -284,7 +308,7 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 
 ## The message contract
 
-A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 1 (`MESSAGE_CHANNEL_CONTRACT`): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
+A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 2 (`MESSAGE_CHANNEL_CONTRACT`; since version 2 `deliver` takes a permit): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
 
 ### What an adapter writes
 
@@ -296,7 +320,7 @@ Platform code writes `MessageChannelParts` and nothing else. An adapter only tra
 | `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`; `normalise` turns what they typed into the platform's own spelling. |
 | `limits.maxTextLength` | The platform's own cap on one message. |
 | `listen(sink, signal)` | Reports `InboundEvent`s to `sink` until `signal` aborts or the adapter is disposed. |
-| `deliver(thread, text, inReplyTo?)` | Posts one message to a thread. The text has already passed the output guard. `inReplyTo` is the reference of the message it answers; it is absent for a line nobody asked for. |
+| `deliver(thread, text, permit, inReplyTo?)` | Posts one message to a thread. The text has already passed the output guard. Before it calls the platform it spends the permit: `await handOver(permit, { thread: thread.id, text })` (`apps/receptionist/src/outgoing/permit.ts`), which throws when the permit is missing, used or for another message. When the platform surely refused, throw `NotSentError`; any other error means nobody knows whether it went out. `inReplyTo` is the reference of the message it answers; it is absent for a line nobody asked for. |
 | `answered?(thread, messageRef, refused?)` | For a platform that owes an answer to each message: the runner is finished with this one. `refused` is the fixed line that says why it got no turn. |
 | `send?(sessionId, text)` | The operator's takeover line, shown now and outside a model turn. |
 | `progress?(thread, on)` | Shows or clears "is writing". It carries no text, and exists only with the `progress` feature. |
@@ -364,6 +388,7 @@ Every message adapter runs `test/conformance/message-channel.suite.ts` through a
 - the platform cap holds;
 - attachments are reported as a count;
 - delivery reaches the thread;
+- nothing is posted without the permit for exactly this message;
 - edits carry no text;
 - progress carries no text;
 - the adapter stops cleanly when disposed.

@@ -335,7 +335,7 @@ describe('erasing a person (PANT-4247)', () => {
     await home.withStore(async (_meetings, store) => {
       const row = await store.get<{ contact_id: string }>('select contact_id from meeting_live');
       const found = { contactIds: [row?.contact_id as string], nodeIds: [], localNodeIds: [], organisers: [] };
-      await store.transaction((tx) => deletePerson(tx, found, async () => undefined));
+      await store.transaction((tx) => deletePerson(tx, 'salt-for-the-test', found, async () => undefined));
     });
     const left = await read(home);
     expect([left.live, left.lines]).toEqual([[], []]);

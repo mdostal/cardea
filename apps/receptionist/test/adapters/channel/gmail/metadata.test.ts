@@ -6,6 +6,7 @@ import { authResults } from '../../../../src/adapters/channel/gmail/mail.js';
 import { GmailSettings } from '../../../../src/adapters/channel/gmail/settings.js';
 import { type InboundEvent, MESSAGE_CHANNEL_CONTRACT } from '../../../../src/contracts/index.js';
 import { fakeGmail, incoming, intervals, settings } from '../../../support/fake-gmail.js';
+import { openGate } from '../../../support/permits.js';
 
 const GOOGLE_AR =
   'mx.google.com; dkim=pass header.i=@northbridge-partners.example header.s=s1 header.b=abc; spf=pass (google.com: domain of guest@northbridge-partners.example designates 192.0.2.1 as permitted sender) smtp.mailfrom=guest@northbridge-partners.example; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=northbridge-partners.example';
@@ -24,6 +25,7 @@ async function firstEvent(headers: { name: string; value: string }[]) {
   const time = intervals();
   const { parts } = gmailChannel(api, storage, settings, {
     audience: () => 'guests',
+    gate: openGate,
     stayOut: async () => false,
     wait: time.wait,
     async settled() {},
@@ -56,9 +58,9 @@ describe('mail metadata on the inbound message (PANT-2937)', () => {
       },
       auth: { spf: 'pass', dkim: 'pass', dmarc: 'pass', domain: 'northbridge-partners.example' },
     });
-    // The body is the text, never the metadata; no version bump.
+    // The body is the text, never the metadata; so the contract did not change for it.
     expect(event.text).toBe('Can we meet next week?');
-    expect(MESSAGE_CHANNEL_CONTRACT).toBe(1);
+    expect(MESSAGE_CHANNEL_CONTRACT).toBe(2);
   });
 
   it('PANT-2937 reads only the receiving server’s own header: a forged lower one is ignored', async () => {
@@ -101,6 +103,7 @@ describe('poll interval (PANT-2937)', () => {
     const at = (random: number) =>
       gmailChannel(api, storage, settings, {
         audience: () => 'guests',
+        gate: openGate,
         stayOut: async () => false,
         async settled() {},
         resume() {},

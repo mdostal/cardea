@@ -29,6 +29,7 @@ import type { Slug } from '../../../src/store/slug.js';
 import type { Store } from '../../../src/store/sqlite.js';
 import { baseInput } from '../../screening/fixtures.js';
 import { onCleanup, slug } from '../../store/fixtures.js';
+import { openGate } from '../../support/permits.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 import { CHAT, channelsHome } from '../harness.js';
 
@@ -266,6 +267,7 @@ export async function sharedMemoryRig(
         clock: time.clock,
         timers: time.timers,
         resolveContact: opts.resolveContact ?? rt.pairing.resolveContact,
+        gate: openGate,
         onError: (error) => warn(error, 'the chat channel'),
       });
       const running = new AbortController();

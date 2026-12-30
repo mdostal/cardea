@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ImapFlow, SearchObject } from 'imapflow';
 import PostalMime from 'postal-mime';
+import { handOver } from '../../../outgoing/permit.js';
 import type { MailApi } from '../gmail/channel.js';
 import { draft, header, type Message } from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
@@ -139,7 +140,8 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       await select(s.drafts);
       return (await search({ deleted: false, header: { 'in-reply-to': parent } })).length > 0;
     },
-    async create(mail, address, text) {
+    async create(mail, address, text, permit) {
+      await handOver(permit, { thread: mail.thread, text });
       const raw = Buffer.from(draft(mail, address, text).message.raw, 'base64url');
       if (!(await client.append(s.drafts, raw, ['\\Draft']))) throw new Error('Draft append failed');
       return randomUUID();

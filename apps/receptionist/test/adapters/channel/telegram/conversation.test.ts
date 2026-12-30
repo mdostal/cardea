@@ -6,6 +6,7 @@ import { createNoticeDispatcher } from '../../../../src/channels/notices.js';
 import { TEXT_LINES } from '../../../../src/channels/text/lines.js';
 import { createEventBus } from '../../../../src/events/bus.js';
 import { FAKE_BOT } from '../../../support/fake-telegram.js';
+import { post } from '../../../support/permits.js';
 import { NOTICES_TO, type TelegramRig, telegramRig } from './rig.js';
 
 let rig: TelegramRig | undefined;
@@ -128,7 +129,7 @@ describe('channel.telegram conversation', () => {
     expect(
       map({ message: { message_id: 1, chat, from: GUEST, text: 'Hi', is_topic_message: true, message_thread_id: 9 } }),
     ).toMatchObject([{ thread: { id: `${GUEST.id}/9` } }]);
-    await r.channel.deliver({ id: `${GUEST.id}/9` }, 'In the topic.');
+    await post(r.channel, { id: `${GUEST.id}/9` }, 'In the topic.');
     expect(r.fake.calls.at(-1)?.payload).toMatchObject({ chat_id: String(GUEST.id), message_thread_id: 9 });
   });
 

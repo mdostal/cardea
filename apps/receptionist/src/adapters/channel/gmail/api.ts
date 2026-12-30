@@ -1,5 +1,8 @@
 import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import type { Handing, SendPermit } from '../../../contracts/outgoing.js';
+import { NotSentError } from '../../../contracts/send-approvals.js';
+import { handOver } from '../../../outgoing/permit.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
@@ -40,12 +43,16 @@ export function gmailApi(
     path: string,
     schema: z.ZodType<T>,
     params: Record<string, string> = {},
-    body?: ReturnType<typeof draft> | ReturnType<typeof compose> | { id: string },
+    body?:
+      | ReturnType<typeof draft>
+      | ReturnType<typeof compose>
+      | { id: string; message?: { raw: string; threadId: string } },
   ): Promise<T | undefined> {
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
     const token = await tokens.get(signal);
     let missing = false;
+    let refused = false;
     try {
       const answer = await fetchIcsFeed(url, {
         ...limits,
@@ -53,6 +60,7 @@ export function gmailApi(
         maxRedirects: 0,
         statusReason(status) {
           missing = status === 404;
+          refused = status >= 400 && status < 500 && status !== 408;
           if (status === 401) tokens.refused(token);
           return 'http_error';
         },
@@ -65,7 +73,8 @@ export function gmailApi(
       return parseAnswer(schema, answer);
     } catch {
       if (missing && !body) return;
-      throw new Error('Gmail request failed');
+      // An answer that says no is one: nothing was made or sent.
+      throw refused && body ? new NotSentError('Gmail refused the request') : new Error('Gmail request failed');
     }
   }
   return {
@@ -118,14 +127,32 @@ export function gmailApi(
     async draft(draftId: string) {
       return (await request('drafts/' + id.parse(draftId), z.object({ id, message }), { format: 'full' }))?.message;
     },
-    /** Sends one draft as Gmail holds it (`drafts.send`): the operator approved this one item. */
-    async send(draftId: string) {
-      const sent = await request('drafts/send', z.object({ id, threadId: id }), {}, { id: id.parse(draftId) });
+    /** The same draft as the bytes of its mail. Gmail gives a draft that was edited another message id. */
+    async bytes(draftId: string) {
+      const raw = z.object({ id, raw: z.string().min(1) });
+      return (await request('drafts/' + id.parse(draftId), z.object({ id, message: raw }), { format: 'raw' }))?.message;
+    },
+    /**
+     * Sends one draft (`drafts.send`), with the permit for it. With `raw` it goes out as these bytes and not as the
+     * draft reads by then.
+     */
+    async send(draftId: string, what: Handing & { raw?: string }, permit: SendPermit) {
+      await handOver(permit, what);
+      const sent = await request(
+        'drafts/send',
+        z.object({ id, threadId: id }),
+        {},
+        {
+          id: id.parse(draftId),
+          ...(what.raw === undefined ? {} : { message: { raw: what.raw, threadId: id.parse(what.thread) } }),
+        },
+      );
       if (!sent) throw new Error('Gmail send unavailable');
       return sent;
     },
     /** A new mail as a draft, in a thread of its own or in `thread` (PANT-2939); nothing is sent. */
-    async compose(to: string, address: string, subject: string, text: string, thread?: string) {
+    async compose(to: string, address: string, subject: string, text: string, permit: SendPermit, thread?: string) {
+      await handOver(permit, { thread: thread ?? '', text });
       const created = await request(
         'drafts',
         z.object({ id, message: z.object({ id, threadId: id }) }),
@@ -135,7 +162,8 @@ export function gmailApi(
       if (!created) throw new Error('Gmail draft unavailable');
       return { draft: created.id, thread: created.message.threadId };
     },
-    async create(mail: Mail, address: string, text: string) {
+    async create(mail: Mail, address: string, text: string, permit: SendPermit) {
+      await handOver(permit, { thread: mail.thread, text });
       const created = await request('drafts', z.object({ id }), {}, draft(mail, address, text));
       if (!created) throw new Error('Gmail draft unavailable');
       return created.id;

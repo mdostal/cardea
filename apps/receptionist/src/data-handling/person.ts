@@ -5,8 +5,11 @@ import type { ExportRecord, KnowledgeNode, MemoryCapability } from '@cardea/conv
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { aliasesOf, removeForContact } from '../knowledge/contact-links.js';
 import { deleteMeetings, organisedBy } from '../meetings/store.js';
+import { addressIds } from '../outgoing/record.js';
 import type { Store } from '../store/sqlite.js';
+import { auditIds, countMessages, forgetMessages, messagesOf } from './messages.js';
 import { DataHandlingRefusal, type PersonCounts, type PersonRef } from './types.js';
+import { holdsWholeAddress } from './whole-address.js';
 
 /** Everything that names one person: contact ids, and node ids in the memory adapter and in this file. */
 export interface FoundPerson {
@@ -20,6 +23,8 @@ export interface FoundPerson {
    * an address somebody else's number led to, or one the retention sweep found, erases no meeting.
    */
   organisers: string[];
+  /** The mail addresses and numbers on their cards, as they are written there. Never kept with an unfinished erase. */
+  addresses?: string[];
 }
 
 /** One person node as the sweep and the erase read it. */
@@ -27,6 +32,7 @@ export interface PersonNode {
   node: KnowledgeNode;
   contactIds: string[];
   emails: string[];
+  phones: string[];
 }
 
 const IN = (param = '?') => `(select value from json_each(${param}))`;
@@ -46,7 +52,12 @@ export async function readPeople(
     if (record.type !== 'node') continue;
     const { node } = record;
     if (node.kind === 'person') {
-      people.set(node.id, { node, contactIds: node.contactId === undefined ? [] : [node.contactId], emails: [] });
+      people.set(node.id, {
+        node,
+        contactIds: node.contactId === undefined ? [] : [node.contactId],
+        emails: [],
+        phones: [],
+      });
     } else if (node.kind === 'interaction' && node.contactId !== undefined) {
       const at = typeof node.props.endedAt === 'string' ? node.props.endedAt : node.updated_at;
       if (at > (lastInteraction.get(node.contactId) ?? '')) lastInteraction.set(node.contactId, at);
@@ -56,7 +67,9 @@ export async function readPeople(
     const person = people.get(key.nodeId);
     if (person === undefined) continue;
     if (key.kind === 'email') person.emails.push(key.value);
-    if (key.kind === 'phone') person.contactIds.push(contactIdFor(salt, 'phone', key.value));
+    if (key.kind !== 'phone') continue;
+    person.phones.push(key.value);
+    person.contactIds.push(contactIdFor(salt, 'phone', key.value));
   }
   return { people: [...people.values()], lastInteraction };
 }
@@ -114,6 +127,9 @@ export async function findPerson(
     nodeIds.add(person.node.id);
     for (const id of person.contactIds) contactIds.add(id);
   }
+  // A mail conversation is kept under the address's own id, a contact card under another one (D58).
+  for (const email of [ref.email, ...matched.flatMap((person) => person.emails)])
+    for (const id of addressIds(salt, { email: email ?? null })) contactIds.add(id);
   // The chat accounts linked to this person are this person, with whatever they wrote before the link.
   for (const id of await aliasesOf(db, contactIds)) contactIds.add(id);
   // Pre-migration contact ids mapped to or from this person's ids are this person too (S8.05).
@@ -136,6 +152,7 @@ export async function findPerson(
     contactIds: [...contactIds],
     nodeIds: [...nodeIds],
     organisers: [...new Set(organisers)],
+    addresses: [...new Set(matched.flatMap((person) => [...person.emails, ...person.phones]))],
     localNodeIds: await localNodes(db, contactIds, deps.ownGraph ? nodeIds : []),
   };
 }
@@ -181,25 +198,6 @@ async function messageIds(db: Store, contactIds: string, callIds: string): Promi
     [contactIds, callIds],
   );
   return rows.map((row) => row.id);
-}
-
-/** Characters that continue an address on either side: a longer address is a different person. */
-const LOCAL_PART = /[a-z0-9._%+-]/;
-const DOMAIN_PART = /[a-z0-9-]/;
-const LABEL_START = /[a-z0-9]/;
-
-/** True when `text` holds `address` (lower case) as a whole address, not inside a longer one. */
-export function holdsWholeAddress(text: string, address: string): boolean {
-  const lower = text.toLowerCase();
-  for (let at = lower.indexOf(address); at >= 0; at = lower.indexOf(address, at + 1)) {
-    const before = lower[at - 1] ?? '';
-    const after = lower[at + address.length] ?? '';
-    const next = lower[at + address.length + 1] ?? '';
-    if (LOCAL_PART.test(before) || DOMAIN_PART.test(after)) continue;
-    if (after === '.' && LABEL_START.test(next)) continue;
-    return true;
-  }
-  return false;
 }
 
 /**
@@ -265,13 +263,14 @@ const countOf = async (db: Store, sql: string, params: unknown[]): Promise<numbe
   Number((await db.get<{ n: number }>(`select count(*) as n from ${sql}`, params))?.n ?? 0);
 
 /** The stored rows of a person, counted. `people` is counted in the memory adapter's graph. */
-export async function countPerson(db: Store, found: FoundPerson): Promise<PersonCounts> {
+export async function countPerson(db: Store, salt: string, found: FoundPerson): Promise<PersonCounts> {
   const contacts = list(found.contactIds);
   const calls = await callsOf(db, found.contactIds);
   const callIds = list(calls.map((call) => call.id));
   const messages = await messageIds(db, contacts, callIds);
   const meetings = await organisedBy(db, found.organisers);
   const lines = await meetingLinesOf(db, found.organisers, callIds, meetings);
+  const written = await messagesOf(db, salt, found.contactIds, JSON.parse(callIds) as string[]);
   const subjects = list([
     ...calls.map((call) => call.id),
     ...messages,
@@ -279,6 +278,7 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
     ...found.localNodeIds,
     ...found.nodeIds,
     ...meetings,
+    ...auditIds(written),
   ]);
   return {
     people: found.nodeIds.length,
@@ -287,7 +287,7 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
     calls: calls.length,
     turns: (await countOf(db, `call_turns where call_id in ${IN()}`, [callIds])) + lines.turns.length,
     events: await countOf(db, `call_events where call_id in ${IN()}`, [callIds]),
-    messages: messages.length + lines.chat.length,
+    messages: messages.length + lines.chat.length + countMessages(written),
     recordings: calls.reduce((n, call) => n + call.recordingIds.length, 0),
     meetings: meetings.length,
     audit: await countOf(
@@ -327,15 +327,17 @@ export async function rememberedOf(
 /** Deletes every row of a person from one receptionist's file, inside the caller's transaction. */
 export async function deletePerson(
   tx: Store,
+  salt: string,
   found: FoundPerson,
   unproject: (tx: Store, nodeId: string) => Promise<unknown>,
 ): Promise<Omit<PersonCounts, 'recordings' | 'people'>> {
-  const { turns, events, calls } = await countPerson(tx, found);
+  const { turns, events, calls } = await countPerson(tx, salt, found);
   const contacts = list(found.contactIds);
   const callIds = list((await callsOf(tx, found.contactIds)).map((call) => call.id));
   const messages = await messageIds(tx, contacts, callIds);
   const meetings = await organisedBy(tx, found.organisers);
   const lines = await meetingLinesOf(tx, found.organisers, callIds, meetings);
+  const written = await messagesOf(tx, salt, found.contactIds, JSON.parse(callIds) as string[]);
   const subjects = list([
     ...(JSON.parse(callIds) as string[]),
     ...messages,
@@ -343,13 +345,14 @@ export async function deletePerson(
     ...found.localNodeIds,
     ...found.nodeIds,
     ...meetings,
+    ...auditIds(written),
   ]);
   const audit = await tx.run(
     `delete from audit_log where subject_id in ${IN()} or session_id in ${IN()} or contact_id in ${IN()}`,
     [subjects, subjects, contacts],
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
-  await tx.run(`delete from booking_requests where contact_id in ${IN()}`, [contacts]);
+  await forgetMessages(tx, salt, found.contactIds, JSON.parse(callIds) as string[], written);
   // The greeting they heard last and the assistant they met (PANT-3657).
   await tx.run(`delete from greeting_picks where contact_id in ${IN()}`, [contacts]);
   await tx.run(`delete from assistant_picks where contact_id in ${IN()}`, [contacts]);
@@ -420,7 +423,7 @@ export async function deletePerson(
     calls,
     turns,
     events,
-    messages: messages.length + lines.chat.length,
+    messages: messages.length + lines.chat.length + countMessages(written),
     meetings: meetings.length,
     audit: audit.changes,
   };

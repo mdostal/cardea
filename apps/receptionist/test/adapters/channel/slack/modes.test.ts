@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor, slackRoutesForMode } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 const BOT_TOKEN = fakeBotToken('modes-bot-token');
@@ -25,6 +26,7 @@ describe('channel.slack modes', () => {
       {
         salt: 'salt-socket',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,
@@ -58,6 +60,7 @@ describe('channel.slack modes', () => {
       {
         salt: 'salt-webhook',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => nowSec * 1000 },
         resolveContact: (id) => id,

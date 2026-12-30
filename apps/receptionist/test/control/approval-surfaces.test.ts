@@ -254,6 +254,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "outgoing.settle",
+          "when": "left=no: it did not go out, so it may be sent again",
+        },
+        {
           "operation": "outreach.unmark",
           "when": "always",
         },

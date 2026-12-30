@@ -28,7 +28,7 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   await dropHeldReply(db, held.id);
   await dropHeldReply(db, held.id);
   const send = async (text: string, sent = text) => {
-    const h = await holdReply(db, { ...held, draftText: text, expireDays: 1 });
+    const h = await holdReply(db, { ...held, stopReason: undefined, draftText: text, expireDays: 1 });
     if (!h.ok) throw new Error(h.reason);
     await claimHeldReplyForSend(db, h.reply.id);
     await markHeldReplySent(db, h.reply.id, sent);
@@ -82,12 +82,13 @@ it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send',
     );
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
-    const send = mode === 'send';
-    expect(r.fake.sent).toEqual(send ? ['d1'] : []);
-    expect((await r.replies())[0]?.state).toBe(send ? 'sent' : 'held');
+    // Even an earned kind waits: only this thread was read, not the other mail with the person (s46-gate, D179).
+    expect(r.fake.sent).toEqual([]);
+    const [held] = await r.replies();
+    expect(held?.state).toBe('held');
+    if (mode === 'send') expect(held?.stopReason).toMatch(/^Not sent by itself: only this thread was read/);
     expect((await trustList(r.store))[0]?.approved).toBe(5);
-    expect((await dailyReport(r.store, day())).automatic).toBe(Number(send));
-    if (send) expect(r.ofType('reply.sent')[0]?.data).toMatchObject({ approval: 'earned' });
+    expect((await dailyReport(r.store, day())).automatic).toBe(0);
   },
 );
 

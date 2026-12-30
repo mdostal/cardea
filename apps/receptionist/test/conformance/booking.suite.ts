@@ -11,6 +11,9 @@ import {
   BookingSlotSchema,
 } from '../../src/contracts/booking.js';
 import { CalendarListResultSchema } from '../../src/contracts/calendar.js';
+import type { SendPermit } from '../../src/contracts/outgoing.js';
+import { NotSentError } from '../../src/contracts/send-approvals.js';
+import { bookIt, calendarPermit, cancelIt } from '../support/permits.js';
 import type { SuiteRunner } from './calendar.suite.js';
 
 export interface BookingConformanceFixture {
@@ -41,6 +44,7 @@ export const BOOKING_CASES = Object.freeze({
   slotTaken: 'throws BookingError(slot_taken) when the slot is already taken',
   link: 'mints a single-use expiring booking link',
   cancel: 'cancels a booking made by Cardea',
+  permit: 'changes nothing without the permit for exactly this change',
   aborted: 'honours an aborted signal',
   listEvents: 'lists what it booked, marked, when it offers listEvents (PANT-3220)',
 });
@@ -82,7 +86,8 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
         );
         const first = slots[0];
         runner.expect(first).toBeDefined();
-        const booked = await instance.adapter.book(
+        const booked = await bookIt(
+          instance.adapter,
           { slot: first!, attendee: instance.fixture.attendee, note: 'Introductory call' },
           AbortSignal.timeout(5_000),
         );
@@ -106,7 +111,8 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
         instance.takeSlot(first!.start);
         let caught: unknown;
         try {
-          await instance.adapter.book(
+          await bookIt(
+            instance.adapter,
             { slot: first!, attendee: instance.fixture.attendee },
             AbortSignal.timeout(5_000),
           );
@@ -142,11 +148,44 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
           { eventTypeId: instance.fixture.eventTypeId, ...instance.fixture.window },
           AbortSignal.timeout(5_000),
         );
-        const booked = await instance.adapter.book(
+        const booked = await bookIt(
+          instance.adapter,
           { slot: slots[0]!, attendee: instance.fixture.attendee },
           AbortSignal.timeout(5_000),
         );
-        await instance.adapter.cancel(booked.bookingId, AbortSignal.timeout(5_000));
+        await cancelIt(instance.adapter, booked.bookingId, AbortSignal.timeout(5_000));
+      } finally {
+        await instance.dispose();
+      }
+    });
+
+    runner.it(BOOKING_CASES.permit, async () => {
+      const instance = await subject.create();
+      try {
+        const { adapter, fixture } = instance;
+        const signal = AbortSignal.timeout(5_000);
+        const window = { eventTypeId: fixture.eventTypeId, ...fixture.window };
+        const [slot] = await adapter.slots(window, signal);
+        const request = { slot: slot!, attendee: fixture.attendee };
+        const { reschedule } = adapter;
+        const refused = async (work: Promise<unknown>) =>
+          runner.expect(await work.catch((error: unknown) => error)).toBeInstanceOf(NotSentError);
+        for (const bad of [
+          undefined as unknown as SendPermit,
+          calendarPermit('book', { ...request, note: 'Another one' }),
+          calendarPermit('link', request),
+        ]) {
+          await refused(adapter.book(request, signal, bad));
+          await refused(adapter.cancel('a-booking', signal, bad));
+          if (reschedule)
+            await refused(
+              reschedule.call(adapter, { bookingId: 'a-booking', slot: slot!, timeZone: 'UTC' }, signal, bad),
+            );
+        }
+        // Nothing was booked: the first time is still free, and one permit books it once.
+        const permit = calendarPermit('book', request);
+        BookedAppointmentSchema.parse(await adapter.book(request, signal, permit));
+        await refused(adapter.book(request, signal, permit));
       } finally {
         await instance.dispose();
       }
@@ -165,7 +204,8 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
           { eventTypeId: fixture.eventTypeId, ...fixture.window },
           AbortSignal.timeout(5_000),
         );
-        const booked = await adapter.book(
+        const booked = await bookIt(
+          adapter,
           { slot: slots[0]!, attendee: fixture.attendee, reference: 'bk_conformance' },
           AbortSignal.timeout(5_000),
         );

@@ -5,8 +5,12 @@
 import { randomUUID } from 'node:crypto';
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
+import { recordLeft } from '../outgoing/record.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import { threadQuarantined } from '../triage/quarantine.js';
+import { mayKeepWords, tidyReply } from './tidy.js';
 import { replyKind } from './trust.js';
 
 /** Why a reply is refused for a quarantined thread. */
@@ -66,6 +70,10 @@ export interface StoredHeldReply {
   readonly reviewOutcome: ReviewOutcome | null;
   readonly reviewNote: string | null;
   readonly reviewAt: string | null;
+  /** Why it was not sent, or will not be as things stand (s46-gate); words of ours for the operator. */
+  readonly stopReason: string | null;
+  /** Handed to the service with no answer: it counts as sent until the operator says it did not go out. */
+  readonly sendUnknown: boolean;
 }
 
 interface HeldReplyRow {
@@ -94,6 +102,16 @@ interface HeldReplyRow {
   review_outcome: ReviewOutcome | null;
   review_note: string | null;
   review_at: string | null;
+  stop_reason?: string | null;
+  send_unknown?: number;
+}
+
+/** How an approved reply is sent. */
+export interface SendHow {
+  /** A setting sends it, no person approved this text. */
+  readonly automatic?: boolean;
+  /** What the person who approved it had seen of the conversation: the mark `replies.show` gave them. */
+  readonly seen?: string;
 }
 
 const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
@@ -119,6 +137,8 @@ const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
   reviewOutcome: row.review_outcome ?? null,
   reviewNote: row.review_note ?? null,
   reviewAt: row.review_at ?? null,
+  stopReason: row.state === 'held' || row.state === 'sending' ? (row.stop_reason ?? null) : null,
+  sendUnknown: Number(row.send_unknown ?? 0) === 1,
 });
 
 export interface HoldReplyInput {
@@ -130,6 +150,12 @@ export interface HoldReplyInput {
   contactId: string;
   draftText: string;
   expireDays: number;
+  /** Why it waits, when the check before sending stopped it or will. */
+  stopReason?: string | undefined;
+  /** Whether its words may be kept once it is sent, as the recording policy said when it was written. */
+  keepWords?: boolean | undefined;
+  /** How many parts of this reply left already, when it is the rest of one. */
+  partsLeft?: number | undefined;
   now?: Date;
 }
 
@@ -153,8 +179,8 @@ export async function holdReply(
     await store.run(
       `INSERT INTO held_replies (
         id, session_id, channel_id, thread_id, thread_kind, in_reply_to, contact_id,
-        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, route, reply_kind
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?,
+        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, keep_words, parts_left, record_seq, route, reply_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(seq), 0) FROM message_record),
       (SELECT route FROM inbound_threads WHERE channel_id=? AND thread_id=? AND session_id=? AND message_id=? AND held=0 AND route<>'quarantine_scam'), ?)`,
       [
         id,
@@ -168,6 +194,9 @@ export async function holdReply(
         nowIso,
         nowIso,
         expiresAt,
+        input.stopReason ?? null,
+        input.keepWords === undefined ? null : Number(input.keepWords),
+        input.partsLeft ?? 0,
         input.channelId,
         input.threadId,
         input.sessionId,
@@ -301,23 +330,73 @@ export async function markHeldReplySent(
   id: string,
   sentText: string,
   now: Date = new Date(),
-  automatic = false,
+  { automatic = false, unknown = false }: { automatic?: boolean; unknown?: boolean } = {},
 ): Promise<StoredHeldReply> {
   const nowIso = now.toISOString();
-  await store.run(
-    "UPDATE held_replies SET state = 'sent', automatic=?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
-    [Number(automatic), sentText, nowIso, nowIso, id],
-  );
+  const salt = await ensureContactSalt(store);
+  await store.transaction(async (tx) => {
+    const { changes } = await tx.run(
+      "UPDATE held_replies SET state = 'sent', automatic=?, send_unknown = ?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
+      [Number(automatic), Number(unknown), sentText, nowIso, nowIso, id],
+    );
+    if (changes > 0) {
+      await recordSentReply(tx, salt, id);
+      await tidyReply(tx, salt, id);
+    }
+  });
   const row = await getHeldReply(store, id);
   if (row === undefined) throw new Error(`held reply ${id} missing after mark sent`);
   return row;
 }
 
-export async function releaseHeldReplyClaim(store: Store, id: string, now: Date = new Date()): Promise<void> {
-  await store.run("UPDATE held_replies SET state = 'held', updated_at = ? WHERE id = ? AND state = 'sending'", [
-    now.toISOString(),
-    id,
-  ]);
+/**
+ * A reply that went out, on the record as it was sent and not as it was drafted (s46-record). Its words are kept as
+ * those of its conversation are; a message Cardea started has no conversation, and its text is the operator's own.
+ */
+export async function recordSentReply(tx: Store, salt: string, id: string): Promise<void> {
+  const reply = await getHeldReply(tx, id);
+  if (reply?.sentAt == null) return;
+  const kept = await mayKeepWords(tx, reply);
+  await recordLeft(tx, salt, {
+    contactId: reply.contactId,
+    channelId: reply.channelId,
+    threadId: reply.threadId,
+    ref: reply.id,
+    sessionId: reply.sessionId,
+    purpose: 'reply',
+    at: reply.sentAt,
+    ...(kept && reply.sentText !== null ? { words: reply.sentText } : {}),
+  });
+}
+
+/** Back to waiting: nothing left. `stopped` is why the check before sending held it, shown with the reply. */
+export async function releaseHeldReplyClaim(
+  store: Store,
+  id: string,
+  now: Date = new Date(),
+  stopped: string | null = null,
+): Promise<void> {
+  await store.run(
+    "UPDATE held_replies SET state = 'held', stop_reason = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
+    [stopped, now.toISOString(), id],
+  );
+}
+
+/**
+ * What a failed send of a claimed reply leaves behind (s46-gate, D181): a send whose end nobody knows counts as sent
+ * and is never repeated; after any other failure nothing left, and the reply waits again with the reason.
+ */
+export async function settleFailedSend(
+  store: Store,
+  id: string,
+  error: unknown,
+  now: Date = new Date(),
+): Promise<void> {
+  if (error instanceof SendUnknownError) {
+    await markHeldReplySent(store, id, error.text, now, { unknown: true });
+    return;
+  }
+  await releaseHeldReplyClaim(store, id, now, error instanceof StoppedError ? error.message : null);
 }
 
 export async function dropHeldReply(
@@ -326,10 +405,15 @@ export async function dropHeldReply(
   opts: { reason?: string; now?: Date } = {},
 ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }> {
   const nowIso = (opts.now ?? new Date()).toISOString();
-  const res = await store.run(
-    "UPDATE held_replies SET state = 'dropped', dropped_at = ?, drop_reason = ?, updated_at = ? WHERE id = ? AND state = 'held'",
-    [nowIso, opts.reason ?? 'operator_dropped', nowIso, id],
-  );
+  const salt = await ensureContactSalt(store);
+  const res = await store.transaction(async (tx) => {
+    const dropped = await tx.run(
+      "UPDATE held_replies SET state = 'dropped', dropped_at = ?, drop_reason = ?, updated_at = ? WHERE id = ? AND state = 'held'",
+      [nowIso, opts.reason ?? 'operator_dropped', nowIso, id],
+    );
+    if (dropped.changes > 0) await tidyReply(tx, salt, id);
+    return dropped;
+  });
   if (res.changes === 0) {
     const existing = await getHeldReply(store, id);
     if (existing === undefined) return { ok: false, reason: `No held reply ${id}.` };
@@ -346,6 +430,7 @@ export async function dropHeldReply(
  */
 export async function expireHeldReplies(store: Store, now: Date = new Date()): Promise<StoredHeldReply[]> {
   const nowIso = now.toISOString();
+  const salt = await ensureContactSalt(store);
   return store.transaction(async (tx) => {
     const expired = await tx.all<HeldReplyRow>(
       "SELECT * FROM held_replies WHERE state = 'held' AND expires_at <= ? ORDER BY created_at ASC",
@@ -356,6 +441,7 @@ export async function expireHeldReplies(store: Store, now: Date = new Date()): P
       "UPDATE held_replies SET state = 'dropped', dropped_at = ?, drop_reason = 'expired', updated_at = ? WHERE state = 'held' AND expires_at <= ?",
       [nowIso, nowIso, nowIso],
     );
+    for (const { id } of expired) await tidyReply(tx, salt, id);
     return expired.map((row) =>
       mapRow({ ...row, state: 'dropped', dropped_at: nowIso, drop_reason: 'expired', updated_at: nowIso }),
     );
