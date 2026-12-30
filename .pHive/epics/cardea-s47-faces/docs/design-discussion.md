@@ -13,13 +13,20 @@ decided), recorded animations.
 
 ## 2. What exists
 
-The 2D and 3D drawing, the driver for lips, blinks, gaze and head, the switch per assistant, the character format and its import, and the canvas camera in Meet.
+- The 2D and 3D drawing, the driver for lips, blinks, gaze and head, the switch per assistant, the character format with its import and its consent for a real
+  person's likeness (`sheet.likeness`), and the canvas camera in Meet.
+- The website's Doorway: the logo's arch with eyes, brows and mouths, in 2D layers and as a 3D model built in code (`apps/operator-ui/src/site-face/`). It moves with the
+  shared driver. The product itself does not have it.
+
 This epic fills gaps in them. It does not start again.
+
+**Words.** A *character* is name, manner, voice and files. A *drawing* is how a face is shown: picture, 2D or 3D. A *look* is the character whose files are drawn. Today the look is always the
+worn character. From this epic on an assistant may have a look of its own per drawing, without taking that character's manner, name or voice.
 
 ## 3. First, a way to look (s47-look)
 
 Stories 3428 to 3432 passed their tests and still looked nearly still to a person. So the first story builds the eye: the camera page is sent over a local
-connection to a second page, which records what arrives. Out come a video, a sheet with a picture per state, the frame rate that arrived, the cores, and how
+connection to a second page, which records what arrives. That is the picture as it leaves; Meet's own scaling is seen first in the proof. Out come a video, a sheet with a picture per state, the frame rate that arrived, the cores, and how
 much moved in which part of the figure. It runs with a test figure in the repository and, by a path, with any character outside it.
 
 "Named without a word" is judged by somebody who did not build it: a separate reviewer gets the pictures shuffled, without sign or ring, at 320 wide, and names each
@@ -27,25 +34,27 @@ state from the list. Short clips of three seconds, not single pictures, because 
 
 ## 4. The real rate, and stepping down (s47-rate)
 
-- Measured on frames that leave: the sender's statistics in a meeting, the canvas track's frame count elsewhere. Script time stays as a hint only.
-- Below 12 frames a second of the wished 15, for ten seconds, is "cannot hold it". Ten good seconds at the start of a face do not count as proof.
-- The order down: 3D at 15, 3D at 10, 2D at 15 where the character has a 2D face, 2D at 10, still picture. A step takes effect without a black frame.
-- One step at a time, and never up again during the same meeting: going back and forth looks worse than the smaller face.
-- A machine without a chip starts at the step that was measured there, not at the top. The measurement is made by the doctor and kept with the name of the graphics
-  and of the display.
-- What was got is said in three places: the live view, the doctor and the face's page. In plain words: "3D, drawn by the graphics chip, 15 frames a second", or "2D instead of
-  3D: this computer drew only 9 frames a second".
-- The sound goes first. When the machine is short, a face steps down before speech suffers.
+- Counted are the frames the machine made: the sender's `media-source` count in a meeting, the frames drawn on the page. What Meet then sends on is Meet's business: a weak line, a small tile or
+  nobody watching is no reason to step down. While nothing takes the camera, nothing is judged.
+- Each step has its wish and its limit, four fifths of the wish: 15 needs 12, 10 needs 8. Below the limit for ten seconds is "cannot hold it".
+- The order down: 3D at 15, 3D at 10, then the same look in 2D at 15 and at 10 where it has layers, then its still picture. It never turns into another character in the middle of a meeting.
+- One step at a time, without a black frame, and not up again in that meeting.
+- Speech goes first. The page counts gaps in the assistant's own sound; three in ten seconds are a step down too, whatever the frames say.
+- The page keeps its present rule (lower resolution first, then the picture) with the same limits and the same words, because there the visitor's own machine draws.
+- What was got is said in the live view, the doctor and on the assistant's face: "3D, drawn by the graphics chip, 15 frames a second", or "2D instead of 3D: this computer drew only 9".
 
-## 5. The chip (s47-chip)
+## 5. The machine: measuring it, the chip, and what is installed
 
-- One more display adapter, `weston-headless`: weston with its GL drawing and Xwayland, a private runtime folder, as gamescope has. Chrome stays an ordinary window on X11.
-- `auto` tries gamescope, then weston, each only where there is a render device it may open, then Xvfb. A display that starts but gives only software drawing is not taken for one with
-  the chip: the name that WebGL reports decides, and the next one is tried.
-- Which Chrome switch is needed is found out per device and only given where the default does not find the chip.
-- The installers and `cardea setup chrome` name the missing packages, and the server installer installs them; the service user joins the groups that own the
-  render device. On a computer of the operator's own nothing is installed or added to a group without a yes.
-- The doctor says: display, graphics name, frames for 3D and 2D, what is missing, and the command that brings it.
+**Measured (s47-measure).** The doctor draws ten seconds of 3D and of 2D on the hidden display, with a mouth that moves, and keeps frames, cores and the name of the graphics, for this display and this
+program version. A meeting starts at the highest step that held there with a core to spare. A machine nobody measured shows the still picture in meetings, and the page offers to measure. The
+installer measures at its end. The sizing page gets the numbers for a seat with a face, with and without a chip, and for two seats at once.
+
+**The chip (s47-chip).** One more display adapter, `weston-headless`: weston with its GL drawing and Xwayland and a private runtime folder, as gamescope has. Chrome stays an ordinary window on X11. `auto` tries
+gamescope, then weston, each only where there is a render device it may open, then Xvfb. The name that WebGL reports decides whether it is the chip; a display that draws in software is not reported
+as one. A graphics switch on Chrome's command line is given only where the default does not find the chip. It says nothing about automation, and the list of allowed switches names it.
+
+**What brings it (s47-packages).** One list in the repository of packages and groups per system. The server installer uses it for the service user. `cardea setup chrome` and the doctor name what is missing, with the
+command. On an operator's own computer nothing is installed or joined without a yes. A card kit reads the same list; the kit itself is kept outside the repository, so its owner is told.
 
 ## 6. A body that is alive (s47-body)
 
@@ -55,19 +64,21 @@ state from the list. Short clips of three seconds, not single pictures, because 
 - Breathing always, at rest slower than while speaking. A sway of the body behind the head by a moment. Wings settle, open a little at a greeting, and fold for "sorry". The tail follows
   the body. All small: this is somebody sitting at a desk, not a show.
 - Parts are found by their names in the file, with a table in the character file for models that name them otherwise. In a VRM person the standard bones are used.
-- Tail bones are added to the example dragon by its own build script, outside this repository. The code only reads bones.
+- The test figure in the repository gets body, neck, wings and tail bones. Tail bones are also added to the example dragon by its own build script, outside this repository. The code only reads bones.
 - Limits per joint are in the script, so that no pose can fold a model into itself.
 - With "reduce motion" on, the page shows expressions without sway. A meeting has no such wish to read; there a setting "calm" does the same.
 
 ## 7. States (s47-states)
 
-- Two more: `greeting` and `surprised`. Both optional in the character format: a character without them shows `speaking` for a greeting and `confused`'s raised brows for a surprise, and is
-  still valid. A character file of today stays valid.
-- `greeting` is the first thing the assistant says in a session, held until that turn ends. `surprised` is a short reaction, for a second and a half, to something typed as a surprise by code, not guessed from
-  words. The events that lead there: the other side interrupts, or the calendar slot just agreed is gone. Nothing a caller says can set a state.
-- Expressions two to three times as strong, brows softer at rest, and each state has its own bearing: listening leans in and holds still, thinking looks away and up, sorry sinks, goodbye
-  nods and lifts a wing.
-- Accepted when the separate reviewer names at least 8 of 10 clips in 3D at 320 wide, and every one of greeting, listening, thinking, speaking and goodbye.
+- Two more, both optional in the format: `greeting` and `surprised`. Without them `speaking` and `confused` are shown.
+- `greeting`: from the first sound the assistant makes in a session, an announcement included, until that turn ends.
+- `surprised`: a new typed signal, `slot_gone`, when a time that was just agreed turns out taken. An interruption stays `listening`: whoever is interrupted should look attentive.
+- `goodbye`: a new typed signal, `farewell`, when the closing line begins, in meetings and calls. Today the state comes only when the seat is already leaving, and nobody sees it.
+- Each short expression has its own hold time in the driver's table, in place of the one for all.
+- States come from typed events only. No rule looks for words of the other party to choose one.
+- Expressions two to three times as strong, brows softer at rest, and each state has its own bearing: listening leans in and holds still, thinking looks away and up, sorry sinks, goodbye nods and lifts a wing.
+- Accepted when the separate reviewer names at least 8 of 10 clips in 3D at 320 wide, and every one of greeting, listening, thinking, speaking and goodbye. The clips come from a played conversation with its real
+  events, not from states set by hand.
 
 ## 8. The tile (s47-frame)
 
@@ -80,46 +91,54 @@ state from the list. Short clips of three seconds, not single pictures, because 
 
 ## 9. A 2D face from the start (s47-default-2d)
 
-- D66 says the core ships one plain default drawn from the logo and makes no art. Proposed D193 keeps that and gives the default a face: the doorway with two eyes, brows and a mouth, made of our own few
-  shapes as vectors in the layer format that exists. Rights are clear, since we draw it.
-- It has every state, the nine mouths, blink, gaze and a small sway, and is on for new receptionists. Receptionists from before keep what they show and are offered it.
-- It is recognisably the product, not a person, and not somebody's mascot.
+- It is the website's Doorway, from one source for both. Its shapes are ours. A script in the repository draws them as the pictures the layer format takes, and a test compares them, as with the icons.
+- The arch keeps to the logo's rules: it does not turn, bend or change. Eyes, brows and the mouth move; the whole does not sway.
+- It gets every state, the nine mouths, blink and gaze. Its 3D model comes with it, so a fresh install has all three drawings.
+- New receptionists: 2D on the page at once, because the visitor's machine draws it; in meetings what the measurement allows (section 5). Receptionists from before keep what they show and are offered it.
+- This changes "new assistants start with a picture" and the reading of D115 for the default face only; D193 says so. D66 stays: one plain default drawn from the logo, no character art.
 
-## 10. An own one (s47-own-2d)
+## 10. An own one (s47-builder, s47-bring)
 
-- The builder changes the same shapes: colours, eye and mouth style, brows, a few accessories, background. It is a form with a live picture. What it makes is an ordinary character in the library.
-- Bringing one: files dropped on the page, a layered 2D face as pictures or a 3D model, with a checker that says per part what is there and what is missing in plain words, and shows it moving. The
-  typed folder path stays for the command line.
-- Uploaded files are data from outside: size and count limits, pictures decoded and written anew, no SVG taken from outside, a model read only by our own reader. The upload is an operation like any other, on the operator
-  listener only.
-- "This shows a real person" asks for the consent that PANT-2875 describes, and until that exists the page says that such a face cannot be added yet.
-- Links to makers stay as they are. Cardea calls nothing that costs money.
+**Make (s47-builder).** A form on the page with a live picture: colours, eye and mouth style, brows, an accessory from a few, background. It starts from the Doorway's shapes. What is saved is an ordinary character,
+not the logo. The page draws the layers as pictures, and the same choices make the 3D model from the same code. So who makes an own 2D face has its 3D version too. The form exists on the page only, with a written
+exclusion from parity; what it makes goes in by the same operation as anything brought.
+
+**Bring (s47-bring).** Files are dropped on the page: layered pictures or a 3D model. The page checks them on the visitor's side and shows them moving; nothing is sent until "Add". Then they go by a route of their own, as
+bytes, within the limits the format already has, into a waiting folder outside the library. Adding needs the approval that a folder import needs; after a day without one the files are deleted. The approval shows a picture
+from the files. Containers are checked as today, SVG and addresses inside are refused, picture metadata is dropped. Consent for a real person's likeness is asked for as it is for a folder.
+
+A 3D version of somebody's other artwork is made elsewhere and brought (D66). Building bodies to choose from is PANT-3454.
 
 ## 11. One place (s47-choose)
 
-- Under an assistant's "Face": three large cards, "2D, ready now", "Your own 2D", "3D". Each shows its live picture in the shape of the meeting's tile. The one in use is marked; one press changes it.
-- Below, "Hear and see it": the chosen voice says the assistant's own opening line and the face speaks it, then a button per state. It uses the drawing, frame and background that a meeting gets.
-- 3D says before it is chosen what this computer can hold, from the doctor's measurement, and offers to measure when there is none.
-- 3D without a model says how to get one: bring a file, or a maker's link. No price is shown (D8).
-- The Meetings page names the face that will go in. Changes take effect for the next session, not in the middle of one.
-- Every setting is an operation in the command line, the API and MCP too (D27).
+- Under an assistant's "Face", first on the page: three large cards, "2D", "Your own 2D", "3D", each with its live picture in the shape of the meeting's tile. The one in use is marked.
+- A press sets drawing and look. It changes no manner, name or voice, so it takes effect at once like today's switch, for the next session. Wearing another character stays where it is, with its approval.
+- "Hear and see it": the assistant's voice says its opening line and the face speaks it, then a button per state. It runs the meeting's own drawing code in the page, with name bar, sign, frame and background. It does not
+  imitate it.
+- The Talk page keeps its present drawing. Poses, states and frame come from the shared script there; light and lens may differ.
+- 3D says before the choice what this computer holds in a meeting, and offers to measure.
+- 3D without a model says how to get one: the builder, a file, or a maker's link. No price is shown (D8).
+- The Meetings page names the face that will go in.
+- Drawing, look, frame, background and calm are operations on every surface (D27). None needs approval: they show files already let in.
 
 ## 12. The proof (s47-proof)
 
-- A meeting of our own. The assistant from its seat, a second account of ours as guest, in a browser profile of its own. Nobody else.
-- The guest records the assistant's tile, picture and sound, to a file on this computer, outside the repository. A script of ten minutes brings out every state: hello, a long question, silence,
-  an interruption, something to refuse, a booking that fails and one that works, goodbye. First 3D, then 2D.
-- Passes with 14 frames a second or more as the guest receives them over the whole time, no unexplained step down, lips within 120 ms of the sound, and the reviewer's names right.
-- This computer first, then the Pi, where heat and memory are noted too. On the Pi it is run by whoever looks after it, at an hour with no calls.
+- A meeting of our own, two accounts of ours, each in a browser profile of its own. Nobody else.
+- The guest records the assistant's tile, picture and sound, to a file on this computer, outside the repository. A script of ten minutes brings out every state: hello, a long question, silence, an interruption, something
+  to refuse, a time that is gone, a booking that works, goodbye. First 3D, then 2D.
+- Passes with 14 frames a second or more made by the assistant's machine, 12 or more received over the whole time, and no step down in either run; lips within 120 ms of the sound; the reviewer's names right on clips with
+  the name bar cut away. A step down is a fail, however well explained.
+- The guest and the recording run on another computer when the small device is tested. On the desktop they share it, and the numbers say so.
+- This computer first, then the Pi, where heat and memory are noted too, run by whoever looks after it, at an hour with no calls.
 - It books and joins a real meeting, so it runs only after the operator's go for that day.
 
 ## 13. Order
 
-1. `s47-look`, then side by side `s47-rate` with `s47-chip`, and `s47-body` with `s47-states`: they touch different files, except the driver, which belongs to `s47-body`.
-2. `s47-frame` and `s47-default-2d`.
-3. `s47-own-2d`, `s47-choose`, `s47-proof`.
+Rate, body, states and frame all change the camera's page script, so they are built one after another, not side by side.
 
-After each step something works that did not before. The dragon in 3D, framed and alive, is there after `s47-frame`, before the page is new.
+1. `s47-look`, `s47-body`, `s47-states`, `s47-frame`: the 3D face is framed and alive.
+2. `s47-rate`, `s47-measure`, `s47-chip`, `s47-packages`: it holds on small machines and says so. `s47-default-2d` can be built beside these; it touches the shapes and the library only.
+3. `s47-bring`, `s47-builder`, `s47-choose`, then `s47-proof`. The chip on the small device is tried by hand after `s47-chip`, not first in the proof.
 
 ## 14. Risks
 
@@ -134,22 +153,47 @@ After each step something works that did not before. The dragon in 3D, framed an
 
 ## 15. Open questions, with the default taken
 
-1. May the core draw a default 2D face and offer a builder (D66)? Default: yes, as D193, made of simple shapes only.
+1. May the core start with a moving 2D face and offer a builder (D66, D115)? Default: yes, as D193: the Doorway's own shapes only.
 2. How long may a proof recording be kept? Default: on this computer until the operator has seen it, then deleted.
 3. Does the ring go for moving faces? Default: yes.
 
 ## 16. Scale
 
-Large in looks, medium in code: ten stories in an existing design. No structured outline; the grill takes its place, as in the last epics.
+Large in looks, medium in code: thirteen stories in an existing design. No structured outline; the grill takes its place, as in the last epics.
 
 ## 17. Coverage of the order
 
 | Asked for | Story |
 |---|---|
-| a. chip, which one, fall back to 2D and say so; installer, setup, doctor, card kit | s47-rate, s47-chip |
+| a. chip, which one, fall back to 2D and say so | s47-rate, s47-measure, s47-chip |
+| a. installer, setup, doctor, card kit | s47-packages, s47-measure; the kit by its owner, from the list |
 | b. alive: lips, blink, gaze, brows, smile, thinking, sorry, surprised, head, breathing, wings, tail, body; five states different | s47-body, s47-states |
 | c. head and shoulders with a background | s47-frame |
-| d. default 2D, own 2D, its 3D version, switch and preview with voice | s47-default-2d, s47-own-2d, s47-choose |
+| d. default 2D at once | s47-default-2d |
+| d. an own 2D, made or brought | s47-builder, s47-bring |
+| d. its 3D version | s47-builder for a face made there; other artwork is brought as a model |
+| d. switch and preview with voice | s47-choose |
 | e. ten minutes in our own Meet, here and on the Pi | s47-look, s47-proof |
 
 PANT-3454, PANT-3456 and PANT-3084 stay outside.
+
+## 18. The grill, and what became of it
+
+| Finding | Answer |
+|---|---|
+| G1 face or character | a look per drawing, apart from the character; the way down stays within one look |
+| G2 steps at 10 under a limit of 12 | four fifths of each step's wish; a step down fails the proof |
+| G3 Meet sends less by itself | the frames made are counted, not those sent on |
+| G4 machines without a chip | still picture in meetings until measured; sizing gets numbers |
+| G5 goodbye never seen | a typed signal when the closing line begins |
+| G6 surprise | only the slot that is gone; interruption stays listening; hold times per state |
+| G7 no vectors, no decoder | shapes are the source, pictures the result; the page draws; no re-encoding, metadata dropped |
+| G8 two drawings | the preview runs the meeting's code; Talk shares poses only |
+| G9 card kit, 3D version | one package list; the builder makes the 3D version of what it made |
+| G10 order | measuring is a story before the chip; two large stories split; one after another in the page script |
+| G11 speech first | gaps in its own sound; 50 ms judged in a test on limited cores |
+| G12 upload | approval of a folder import, a waiting folder, a route of its own |
+| G13 consent | exists, is used; PANT-2875 is a maker's side of it |
+| G14 the website's Doorway | is the default, one source, the logo's rules kept |
+| Notes | format document and its version belong to s47-states and s47-frame; an older Cardea refuses a file with the new fields and says so; recorder clips come from real events |
+

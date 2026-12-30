@@ -2,6 +2,7 @@ id: s47-frame
 epic: cardea-s47-faces
 title: "Head and shoulders, with a background and quiet signs"
 status: pending
+ticket: PANT-4485
 complexity: medium
 methodology: bdd
 depends_on: ["s47-states"]

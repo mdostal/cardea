@@ -31,7 +31,8 @@ production camera scripts. Not in a real Meet, not with Chrome Stable. Paths are
    (`MB/meet-page.ts:209,557`) and would cut through a large head.
 8. **Display** (`MB/display.ts`): adapters `gamescope-headless`, `xvfb`, `existing`, `desktop`. The join refuses headless Chrome on purpose, so a small device needs
    a display that has the chip and X11.
-9. **There is no default 2D face.** The core ships a logo picture. Its spoken mouth is an ellipse at a fixed spot.
+9. **There is no default 2D face in the product.** The core ships a logo picture. The website has one, the Doorway with eyes, brows and mouths in 2D and 3D
+   (`apps/operator-ui/src/site-face/`). Its spoken mouth is an ellipse at a fixed spot.
 10. **The page**: a fresh install says "Wears no face". An own face means a linked maker account or a typed folder path. "Moving face" always draws 3D
     (`apps/operator-ui/src/screens/MovingFace.tsx:26`). Nowhere is the meeting's tile shown before a meeting.
 11. **Sizes**: the canvas is 1280x720 at 15 frames; the guest got 960 or 640 wide.
