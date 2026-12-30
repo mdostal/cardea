@@ -157,6 +157,7 @@ describe('the ways into a meeting (PANT-4311)', () => {
     for (const [answer, reason] of [
       ['taken', 'already_there'],
       ['no', 'not_admitted'],
+      ['kept_out', 'kept_out'],
     ] as const) {
       const t = ways([[JOINED], [JOINED]], { mayEnter: async () => answer });
       expect(await t.run.done).toMatchObject({ state: 'failed', reason });
@@ -169,6 +170,48 @@ describe('the ways into a meeting (PANT-4311)', () => {
     t.media(t.joiners[0] as ScriptedJoiner).signal('lost');
     expect(await t.run.done).toMatchObject({ state: 'ended', reason: 'lost' });
     await settle();
+    expect(t.joins()).toEqual([1, 0]);
+  });
+
+  it('whether it may go in cannot be found out: asked again for a while, then a reason of its own', async () => {
+    for (const mends of [true, false]) {
+      let asked = 0;
+      const t = ways([[JOINED]], {
+        mayEnter: async () => {
+          asked += 1;
+          if (mends && asked === 3) return 'yes';
+          if (asked === 1) return 'unsure';
+          throw new Error('database is locked');
+        },
+      });
+      for (let i = 0; i < 8; i += 1) {
+        await settle();
+        t.rig.clock.elapse(10_000);
+      }
+      if (mends) {
+        await t.inside(1);
+        await t.run.leave('operator');
+      } else {
+        expect(await t.run.done).toEqual({ state: 'failed', reason: 'not_checked', joinerId: ID(0) });
+        expect(t.joins()).toEqual([0]);
+      }
+    }
+    // Stopped while it waits, it is just stopped.
+    const t = ways([[JOINED]], { mayEnter: async () => 'unsure' });
+    await settle();
+    expect(await t.run.leave('drain')).toMatchObject({ state: 'ended', reason: 'drain' });
+    expect(t.joins()).toEqual([0]);
+  });
+
+  it('another Cardea took the meeting over: it goes without a word, and not back in', async () => {
+    const t = ways([[JOINED, JOINED], [JOINED]]);
+    await t.inside(1);
+    const media = t.media(t.joiners[0] as ScriptedJoiner);
+    await expect.poll(() => media.spoken.length).toBeGreaterThan(0);
+    const said = media.spoken.length;
+    expect(await t.run.leave('lost')).toMatchObject({ state: 'ended', reason: 'lost' });
+    expect(media.spoken).toHaveLength(said);
+    expect(t.joiners[0]?.effectiveLeaves).toBe(1);
     expect(t.joins()).toEqual([1, 0]);
   });
 });

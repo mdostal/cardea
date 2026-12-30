@@ -62,10 +62,10 @@ it('keeps what the install held, and one receptionist sees that another is in a 
   const way = { way: 'browser', rooms: ['room-1'] };
   const first = { holder: 'h1', receptionistId: 'rcp-1', meetingId: 'm1', ...way };
   const second = { holder: 'h2', receptionistId: 'rcp-2', meetingId: 'm2', ...way };
-  expect(await install.waysLive.enter(first)).toEqual({ taken: false });
-  expect(await install.waysLive.enter(second)).toEqual({ taken: true, by: 'rcp-1' });
+  expect(await install.waysLive.enter(first)).toBeUndefined();
+  expect(await install.waysLive.enter(second)).toEqual({ by: 'rcp-1', meetingId: 'm1', silent: false });
   // One that is removed takes its claims along.
   await install.removeReceptionist('rcp-1');
-  expect(await install.waysLive.enter(second)).toEqual({ taken: false });
+  expect(await install.waysLive.enter(second)).toBeUndefined();
   await install.waysLive.release('h2');
 });

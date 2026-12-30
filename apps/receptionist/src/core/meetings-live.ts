@@ -385,6 +385,9 @@ interface Live {
 const otherInsideText = (other: string | undefined, title: string | undefined): string =>
   `I did not go into ${title === undefined ? 'a meeting' : `the meeting "${title}"`}: ${other ?? 'another receptionist'} is in it already, and two of your receptionists are never in one meeting. To send me instead, take ${other ?? 'that one'} out first and then send me there by hand.`;
 
+const unreadableText = (other: string): string =>
+  `I could not read the records of ${other}, so I do not know whether somebody there said no to a meeting I join. I go into my meetings all the same. To mend it, run cardea doctor.`;
+
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
 /** A sign-in that is gone is mended by a person; the next way was tried meanwhile. */
 const SIGN_IN_LOST_TEXT =
@@ -743,6 +746,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  /** The receptionists whose file could not be read when a no was looked for: the operator is told once of each. */
+  const unreadable = new Set<string>();
+
   /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
   const enter = async (
     slug: Slug,
@@ -769,6 +775,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     let joinerId = joiners[0]?.id ?? 'channel.meeting';
     let leaveReason: LeaveReason = 'outcome';
     let inside = false;
+    /** Another Cardea is in this meeting in its place: nothing is written about it here any more. */
+    let disowned = false;
     let entered: (state: StoredMeetingRunState) => void = () => {};
     const first = new Promise<StoredMeetingRunState>((resolve) => {
       entered = resolve;
@@ -784,7 +792,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           noteLeaving(null);
         }
         try {
-          await meetings.record(state);
+          if (!disowned) await meetings.record(state);
         } catch (error) {
           warn(error, 'a state of a meeting could not be stored');
         } finally {
@@ -804,10 +812,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     });
     opened.push(async () => transcript.close());
     /** Written before it is gone, so a start after this never goes back to where somebody wanted it out. */
-    const noteLeaving = (reason: LeaveReason | null) =>
+    const noteLeaving = (reason: LeaveReason | null) => {
+      if (disowned) return;
       void noteRunLeaving(store, id, reason, new Date(clock.now()).toISOString()).catch((error: unknown) =>
         warn(error, 'why a meeting is being left could not be written'),
       );
+    };
     // The operator hears at once that somebody asked for nothing more to be kept, and in which words (PANT-4250).
     let lastSaid = '';
     const heardStop: LiveTranscript = {
@@ -1029,7 +1039,23 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     opened.push(async () => (await conversation)?.close());
     // One way at a time, whoever starts it (PANT-4311): asked and written down before each.
-    const hold = holdWays(id, (write) => write(store), { lost: () => void run.leave('drain') });
+    const hold = holdWays(id, (write) => write(store), {
+      lost(same) {
+        if (same) {
+          // This meeting is the other one's to write about now; what was heard here it has stored already.
+          disowned = true;
+          transcript.close();
+        }
+        void run.leave('lost');
+      },
+      unread: (other) => {
+        if (unreadable.has(other)) return;
+        unreadable.add(other);
+        void deps
+          .notify?.(slug, unreadableText(other))
+          .catch((error: unknown) => warn(error, 'the operator could not be told of a file that cannot be read'));
+      },
+    });
     opened.push(() => hold.release());
     let toldOfOther = false;
     /** Another receptionist is in there: the operator hears why this one stays out. */
@@ -1041,7 +1067,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       await deps.notify?.(slug, otherInsideText(who, title === undefined ? undefined : oneLine(title)));
     };
     const noted = (tried: { way: string; came: string }) =>
-      void noteTry(store, id, tried, clock.now()).catch((error: unknown) =>
+      void (disowned ? Promise.resolve() : noteTry(store, id, tried, clock.now())).catch((error: unknown) =>
         warn(error, 'what came of a way into a meeting could not be written down'),
       );
     if (again === undefined) {
@@ -1099,6 +1125,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               },
               allowed,
               live: heardStop,
+              disowned: () => disowned,
               facts: () => ({
                 id,
                 leaveReason,
@@ -1499,24 +1526,28 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         const intro = runs.get(id)?.intro;
         intro?.close();
         await intro?.drop.settled();
-        // A networking meeting's contacts are harvested as held drafts for the operator (PANT-2759).
-        if (deps.harvest !== undefined && inside) {
-          const mode = await createMeetingNetworkingStore(store)
-            .mode(id)
-            .catch(() => 'standard' as const);
-          if (mode === 'networking')
-            await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
-        }
-        // Kept out, removed, or ended early: the operator is offered local capture, once (PANT-2763).
-        if (deps.fallback !== undefined) {
-          await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
-        }
-        await clearCalls(store, id).catch((error: unknown) => warn(error, 'the calls of a meeting were not cleared'));
-        await endRun(store, id).catch((error: unknown) => warn(error, 'a meeting that is over could not be cleared'));
+        if (!disowned) await wrapUp();
         await closeAll(slug, opened);
         runs.delete(id);
         release();
       });
+    /** What is done with a meeting that is over. */
+    const wrapUp = async () => {
+      // A networking meeting's contacts are harvested as held drafts for the operator (PANT-2759).
+      if (deps.harvest !== undefined && inside) {
+        const mode = await createMeetingNetworkingStore(store)
+          .mode(id)
+          .catch(() => 'standard' as const);
+        if (mode === 'networking')
+          await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
+      }
+      // Kept out, removed, or ended early: the operator is offered local capture, once (PANT-2763).
+      if (deps.fallback !== undefined) {
+        await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
+      }
+      await clearCalls(store, id).catch((error: unknown) => warn(error, 'the calls of a meeting were not cleared'));
+      await endRun(store, id).catch((error: unknown) => warn(error, 'a meeting that is over could not be cleared'));
+    };
     runs.set(id, {
       agenda,
       ...(presence ? { presence } : {}),

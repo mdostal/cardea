@@ -40,8 +40,12 @@ function roomOfLink(link: string): string {
     if (own !== undefined) return `${cloud}:my:${decoded(own).toLowerCase()}`;
   }
   if (on('teams.microsoft.com', 'teams.live.com')) {
-    const thread = /^\/l\/meetup-join\/([^/]+)/.exec(path)?.[1];
-    if (thread !== undefined) return `teams:${decoded(thread).toLowerCase()}`;
+    const [, thread, message] = /^\/l\/meetup-join\/([^/]+)(?:\/([^/]+))?/.exec(path) ?? [];
+    if (thread !== undefined) {
+      const chat = decoded(thread).toLowerCase();
+      // A channel holds many meetings, each under a message of its own.
+      return chat.endsWith('@thread.tacv2') && message !== undefined ? `teams:${chat}:${message}` : `teams:${chat}`;
+    }
     const number = /^\/meet\/(\d+)$/.exec(path)?.[1];
     if (number !== undefined) return `teams:${number}`;
   }

@@ -186,6 +186,8 @@ export interface MeetingPath {
   silent?(): boolean;
   /** Whether the people there were told that the sound is recorded: none is before. */
   toldOfSound?(): boolean;
+  /** Another Cardea is in this meeting in its place, and has stored what was heard here: no call is written. */
+  disowned?(): boolean;
   /** What is said after it said goodbye is not written down. */
   unkept?(text: string): boolean;
   /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
@@ -1446,6 +1448,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           journal: live.journal,
           facts,
           now,
+          ...(deps.path.meeting?.disowned === undefined ? {} : { skip: deps.path.meeting.disowned }),
           async onStored(entry) {
             rememberAfter(entry);
             await alsoRecord?.record(entry);

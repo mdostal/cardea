@@ -20,7 +20,9 @@ export type NoTranscript =
   | 'unreachable'
   | 'not_set_up'
   | 'empty'
-  | 'off';
+  | 'off'
+  /** Another entry for the same meeting decides: something of yours was in there under it, or somebody said no. */
+  | 'another_entry';
 
 const MINUTE = 60_000;
 /** How long it is looked for after the meeting. */
@@ -112,7 +114,7 @@ export const settle = (
 ) =>
   db.run(
     `update meeting_transcripts set state = ?, reason = ?, next_at = ?, until = coalesce(?, until), updated_at = ?,
-         link = case when ?2 = 'off' then null else link end
+         link = case when ?2 in ('off', 'another_entry') then null else link end
        where meeting_id = ? and state = 'waiting'`,
     [
       to.state,

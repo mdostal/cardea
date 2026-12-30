@@ -113,6 +113,8 @@ const CAME: Readonly<Record<string, string>> = {
   no_voice: 'the receptionist has no voice set',
   no_line_free: 'the phone account had no call left for it',
   already_there: 'something else of yours was in this meeting',
+  kept_out: 'somebody said no to another entry for this meeting',
+  not_checked: 'Cardea could not check whether something else of yours was in it',
 };
 export const cameText = (came: string): string => CAME[came] ?? 'it failed';
 

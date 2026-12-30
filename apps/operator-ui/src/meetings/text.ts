@@ -48,6 +48,8 @@ export const REASONS: Record<string, string> = {
   not_admitted: 'somebody did not let it in',
   waited_out: 'nobody let it in',
   already_there: 'something else of yours was already in it',
+  kept_out: 'somebody said no to another entry for the same meeting',
+  not_checked: 'Cardea could not check whether something else of yours was in it',
   locked: 'the meeting was locked',
   sign_in_required: 'the meeting asks for a sign-in',
   unreachable: 'the meeting could not be reached',
@@ -110,6 +112,9 @@ export const FIXES: Record<string, string> = {
   no_voice: 'Choose a voice for the receptionist: open Settings, then How it runs.',
   already_there:
     'Only one of yours is ever in a meeting. End the recording of it on this computer, or take the other receptionist or the other Cardea out, to let this one in.',
+  kept_out:
+    'Somebody said no to another entry for this meeting, so nothing goes in by itself. If they agree now, send the receptionist there by hand.',
+  not_checked: 'Send the receptionist to this meeting by hand. If that fails too, restart Cardea.',
   no_line_free:
     'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 };

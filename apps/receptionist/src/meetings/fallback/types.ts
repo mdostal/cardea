@@ -76,6 +76,8 @@ export function joinerSignal(
   }
   // The runner already rejoined once after a drop; a run that still ended `lost` did not get back in.
   if (meeting.state === 'ended' && meeting.reason === 'lost') return 'dropped';
+  // Something of yours is in there already, or somebody said no: nothing is asked for this one.
+  if (meeting.reason === 'already_there' || meeting.reason === 'kept_out') return undefined;
   if (nextIsHere && meeting.state === 'failed' && meeting.reason !== 'locked' && meeting.reason !== 'cancelled')
     return 'no_way_in';
   return undefined;

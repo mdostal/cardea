@@ -3,21 +3,22 @@
 //
 // - `no` after a person's objection to this meeting (migration 0095). It is kept with the meeting, so it holds after a
 //   restart. After "stop recording" the way that is in may go back in when its connection drops: it keeps nothing by
-//   then. No other one may start. A meeting the calendar joins also asks for the noes of its twins: other entries, of
-//   any receptionist here, for the same room at an overlapping time.
+//   then. No other one may start.
+// - `kept_out` for a meeting the calendar joins after a no to one of its twins: other entries, of any receptionist here,
+//   for the same room at an overlapping time. It gets no objection of its own.
 // - `taken` while another holder is live in the same room: another run, a capture, another receptionist, or another
-//   Cardea on the same data (ways-live.ts).
+//   Cardea on the same data (ways-live.ts). `unsure` when that holder has fallen silent: ask again in a moment.
 import { newOpaqueId } from '../log/audit.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { type ReceptionistStore, readReceptionistFile } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { SETUP_INCOMPLETE } from '../store/system-store.js';
 import { roomKeys } from './rooms.js';
-import { RENEW_MS } from './ways-live.js';
+import { holdsNoMore, RENEW_MS, type Taken } from './ways-live.js';
 
 export type Objection = 'refused' | 'removed' | 'asked_to_leave' | 'stop_recording' | 'notetaker' | 'right_withdrawn';
 
-export type MayEnter = 'yes' | 'no' | 'taken';
+export type MayEnter = 'yes' | 'no' | 'kept_out' | 'taken' | 'unsure';
 
 /** Somebody's no to this meeting; the first one stands. */
 export async function objectTo(db: Store, meetingId: string, why: Objection, now: number): Promise<void> {
@@ -58,47 +59,74 @@ async function roomsOfMeeting(store: ReceptionistStore, db: Store, meetingId: st
   });
 }
 
-/** A no to another entry for one of these rooms, at a time that overlaps. */
-const noToTwin = (db: Pick<Store, 'get'>, ask: { rooms: string; id: string; from: string; to: string }) =>
-  db.get<{ why: Objection }>(
-    `select o.why from meeting_rooms r join meetings m on m.id = r.meeting_id
-         join meeting_objections o on o.meeting_id = r.meeting_id
-       where r.room in (select value from json_each(?)) and r.meeting_id <> ?
-         and m.starts_at < ? and max(m.ends_at, o.at) > ? order by o.at limit 1`,
+/**
+ * The other entries for one of these rooms at a time that overlaps, with the no to each and since when nothing said in
+ * there is Cardea's any more. One that is over ends when it was over, if that is known: joined by hand it had no planned
+ * end. One the calendar has goes on without Cardea until its planned end, unless it ended for everybody. When a no was
+ * written down says nothing about that: it may be told a week later.
+ */
+const twinsOf = (db: Pick<Store, 'all'>, ask: { rooms: string; id: string; from: string; to: string }) =>
+  db.all<{ why: Objection | null; not_after: string | null }>(
+    `with twin as (
+       select m.*, coalesce((select max(s.at) from meeting_states s
+           where s.meeting_id = m.id and s.state in ('ended', 'failed')), m.ends_at) as over_at,
+         coalesce((select max(c.stopped_at) from meeting_captures c
+           where c.meeting_id = m.id and c.stop_reason in ('objection', 'removed')), '') as heard_until
+       from meetings m where m.id <> ?2 and m.starts_at < ?3
+         and m.id in (select meeting_id from meeting_rooms where room in (select value from json_each(?1))))
+     select o.why, coalesce(t.not_after, case when m.state = 'ended'
+         and m.reason in ('operator', 'handed_over', 'max_minutes', 'scheduled_end') then m.over_at end) as not_after
+       from twin m left join meeting_objections o on o.meeting_id = m.id
+         left join meeting_transcripts t on t.meeting_id = m.id
+       where max(m.heard_until, case
+           when m.state = 'ended' and (m.origin = 'operator' or m.reason in ('ended', 'asked_to_end')) then m.over_at
+           when m.state = 'ended' then max(m.ends_at, m.over_at)
+           when m.state = 'failed' and m.origin = 'operator' then min(m.ends_at, m.over_at)
+           else m.ends_at end) > ?4`,
     [ask.rooms, ask.id, ask.to, ask.from],
   );
 
+export interface TwinWord {
+  /** Somebody's no. */
+  why?: Objection;
+  /** The operator took it out there, or it had to go by their settings: nothing said later is fetched. */
+  notAfter?: string;
+}
+
 /**
- * Whether somebody said no to this meeting under another entry: the same room, at an overlapping time, with any
- * receptionist of the install. Next week's meeting on the same link is a new one. It counts only for what the calendar
- * starts: a person who sends it in by hand has decided.
+ * What was decided about this meeting under another entry: the same room, at an overlapping time, with any receptionist
+ * of the install. Next week's meeting on the same link is a new one. It counts only for what the calendar starts: a
+ * person who sends it in by hand has decided. `unread` hears of a receptionist whose file cannot be read.
  */
-export async function objectionToTwin(
+export async function wordOfTwins(
   store: ReceptionistStore,
   meetingId: string,
   db: Store = store,
-): Promise<Objection | undefined> {
+  unread?: (slug: string) => void,
+): Promise<TwinWord> {
   const meeting = await db.get<{ origin: string; starts_at: string; ends_at: string }>(
     'select origin, starts_at, ends_at from meetings where id = ?',
     [meetingId],
   );
-  if (meeting?.origin !== 'invitation') return undefined;
+  if (meeting?.origin !== 'invitation') return {};
   const rooms = await roomsOfMeeting(store, db, meetingId);
-  if (rooms.length === 0) return undefined;
+  if (rooms.length === 0) return {};
   const ask = { rooms: JSON.stringify(rooms), id: meetingId, from: meeting.starts_at, to: meeting.ends_at };
-  const own = await noToTwin(db, ask);
-  if (own !== undefined) return own.why;
+  const twins = await twinsOf(db, ask);
   const install = installOf(store);
   for (const other of await install.listReceptionists()) {
     if (other.id === store.receptionistId || other.state === 'removing' || other.lastError === SETUP_INCOMPLETE)
       continue;
     // One whose file cannot be opened goes into no meeting either; it does not keep the others out of theirs.
-    const no = await readReceptionistFile(install.home, other.slug, (file) => noToTwin(file, ask)).catch(
-      () => undefined,
-    );
-    if (no !== undefined) return no.why;
+    const theirs = await readReceptionistFile(install.home, other.slug, (file) => twinsOf(file, ask)).catch(() => {
+      unread?.(other.slug);
+      return [];
+    });
+    twins.push(...theirs);
   }
-  return undefined;
+  const why = twins.find((twin) => twin.why !== null)?.why;
+  const [notAfter] = twins.flatMap((twin) => twin.not_after ?? []).sort();
+  return { ...(why == null ? {} : { why }), ...(notAfter === undefined ? {} : { notAfter }) };
 }
 
 /** The right to be in one meeting, one way at a time. */
@@ -120,8 +148,13 @@ export function holdWays(
     ownVoice?: boolean;
     /** A person started this: a no to another entry for the same room does not count. */
     byHand?: boolean;
-    /** Another Cardea took the meeting over, because this one had not been heard of for too long. */
-    lost?(): void;
+    /**
+     * Another Cardea took the room over, because this one had not been heard of for too long. `same`: it is in there for
+     * this very meeting, which is its own to write about from now on.
+     */
+    lost?(same: boolean): void;
+    /** The file of this receptionist could not be read, so whether somebody said no there is not known. */
+    unread?(slug: string): void;
   } = {},
 ): WayHold {
   const holder = newOpaqueId();
@@ -129,12 +162,15 @@ export function holdWays(
   let inside: string | undefined;
   let rooms: string[] = [];
   let by: string | undefined;
+  /** Every way is out. What still waits for a file then writes nothing that stays. */
+  let out = false;
 
-  const claim = async (store: ReceptionistStore, way: string): Promise<boolean> => {
+  const claim = async (store: ReceptionistStore, way: string): Promise<Taken | undefined> => {
     const { waysLive } = installOf(store);
-    const came = await waysLive.enter({ holder, receptionistId: store.receptionistId, meetingId, way, rooms });
-    by = came.taken && came.by !== store.receptionistId ? came.by : undefined;
-    return !came.taken;
+    const there = await waysLive.enter({ holder, receptionistId: store.receptionistId, meetingId, way, rooms });
+    by = there !== undefined && there.by !== store.receptionistId ? there.by : undefined;
+    if (out && there === undefined) await waysLive.release(holder);
+    return there;
   };
 
   const ask = async (store: ReceptionistStore, db: Store, way: string): Promise<MayEnter> => {
@@ -143,10 +179,13 @@ export function holdWays(
       return why !== undefined && !(why === 'stop_recording' && inside === way);
     };
     if (await refused()) return 'no';
-    if (opts.byHand !== true && (await objectionToTwin(store, meetingId, db)) !== undefined) return 'no';
+    if (opts.byHand !== true && (await wordOfTwins(store, meetingId, db, opts.unread)).why !== undefined)
+      return 'kept_out';
     // What it once held it holds until it is out, also when its meeting is over and its link is gone.
     rooms = [...new Set([...rooms, ...(await roomsOfMeeting(store, db, meetingId))])];
-    if (!(await claim(store, way))) return 'taken';
+    const there = await claim(store, way);
+    if (there !== undefined) return there.silent ? 'unsure' : 'taken';
+    if (out) return 'taken';
     // Somebody may have said no while it asked.
     if (await refused()) {
       if (inside === undefined) await installOf(store).waysLive.release(holder);
@@ -158,16 +197,18 @@ export function holdWays(
 
   const renew = () =>
     on(async (store) => {
-      if (timer === undefined || inside === undefined) return;
-      if ((await installOf(store).waysLive.renew(holder)) || (await claim(store, inside))) return;
+      if (out || inside === undefined || (await installOf(store).waysLive.renew(holder)) || out) return;
+      const there = await claim(store, inside);
+      if (out || there === undefined || there.silent) return;
       clearInterval(timer);
       timer = undefined;
-      opts.lost?.();
+      opts.lost?.(there.meetingId === meetingId && there.by === store.receptionistId);
     }).catch(() => {}); // The next one is soon; a file that is closed has nothing live any more.
 
   return {
     async enter(way, within) {
-      let may: MayEnter = 'taken';
+      let may: MayEnter = 'unsure';
+      out = false;
       if (within !== undefined) may = await ask(within.store, within.tx, way);
       else await on(async (store) => (may = await ask(store, store, way)));
       if (may === 'yes' && timer === undefined) {
@@ -178,9 +219,13 @@ export function holdWays(
     },
     takenBy: () => by,
     async release() {
+      out = true;
       clearInterval(timer);
       timer = undefined;
-      await on((store) => installOf(store).waysLive.release(holder));
+      holdsNoMore(holder);
+      const letGo = () => on((store) => installOf(store).waysLive.release(holder));
+      // Not deleted, it keeps nobody of this program out, and the others only until it has been silent for long enough.
+      await letGo().catch(letGo);
     },
   };
 }

@@ -98,6 +98,8 @@ const REASONS: Partial<Record<MeetingReason, string>> = {
   profile_in_use: "the receptionist's Chrome profile was open in another window",
   no_voice: 'the receptionist has no voice set',
   already_there: 'something else of yours was already taking notes in it',
+  kept_out: 'somebody said no to another entry for the same meeting',
+  not_checked: 'Cardea could not check whether something else of yours was in it',
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',

@@ -1,5 +1,6 @@
 // PANT-4311 (s45-order): two ways are never live in one meeting: not of two runs, two processes or two connections to
 // the same file, not after a crash, and a recording on this computer counts as one of them. Also what a no ends.
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { StreamingStt } from '../../src/contracts/meeting.js';
@@ -9,9 +10,10 @@ import { createMeetingStore, type MeetingOccurrence } from '../../src/meetings/s
 import { heldElsewhere, holdWays, objectionTo, objectTo } from '../../src/meetings/way-claims.js';
 import { HOLDER_GONE_MS, RENEW_MS } from '../../src/meetings/ways-live.js';
 import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
+import type { HomePath } from '../../src/store/slug.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
-import { addReceptionist, makeHome, onCleanup } from '../store/fixtures.js';
+import { addReceptionist, makeHome, onCleanup, receptionistDbPath } from '../store/fixtures.js';
 import { at, hold, LINK, MINUTE, meetingStore, NOON, occurrence } from './store-rig.js';
 
 const OTHER_LINK = 'https://example.zoom.us/j/00000000001';
@@ -69,8 +71,22 @@ describe('one way into a meeting at a time (PANT-4311)', () => {
     expect(await r.holder(r.db).enter('hosted')).toBe('taken');
     expect(await heldElsewhere(r.db)).toEqual(new Set([r.id]));
 
-    // Killed: nothing says so but that it is not heard of any more.
-    await r.elsewhere(Date.now() - HOLDER_GONE_MS - 1000);
+    // Killed, or this computer slept: one look does not tell, and neither do two at once.
+    let awake = 1_000_000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => awake);
+    onCleanup(() => clock.mockRestore());
+    const seen = Date.now() - HOLDER_GONE_MS - 1000;
+    await r.elsewhere(seen);
+    expect(await r.holder(r.db).enter('hosted')).toBe('unsure');
+    awake += RENEW_MS - 1;
+    expect(await r.holder(r.db).enter('hosted')).toBe('unsure');
+    // It says that it is there after all, and falls silent again: that counts from the start.
+    await r.elsewhere(Date.now());
+    awake += RENEW_MS;
+    expect(await r.holder(r.db).enter('hosted')).toBe('taken');
+    await r.elsewhere(seen);
+    expect(await heldElsewhere(r.db)).toEqual(new Set([r.id]));
+    awake += RENEW_MS;
     expect(await heldElsewhere(r.db)).toEqual(new Set());
     expect(await r.holder(r.db).enter('hosted')).toBe('yes');
     const columns = await r.registry.all<{ name: string }>("select name from pragma_table_info('meeting_ways_live')");
@@ -81,15 +97,63 @@ describe('one way into a meeting at a time (PANT-4311)', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     onCleanup(() => void vi.useRealTimers());
     const r = await rig();
-    let lost = 0;
-    expect(await r.holder(r.db, r.id, { lost: () => (lost += 1) }).enter('browser')).toBe('yes');
+    const lost: boolean[] = [];
+    expect(await r.holder(r.db, r.id, { lost: (same) => void lost.push(same) }).enter('browser')).toBe('yes');
     vi.advanceTimersByTime(RENEW_MS);
     await r.db.get('select 1');
-    expect(lost).toBe(0);
+    expect(lost).toEqual([]);
     await r.registry.run('delete from meeting_ways_live');
     await r.elsewhere(Date.now());
     vi.advanceTimersByTime(RENEW_MS);
-    await expect.poll(() => lost).toBe(1);
+    await expect.poll(() => lost).toEqual([true]);
+  });
+
+  it('one that is out holds nothing, though its file could not be opened or a renewal was still waiting', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onCleanup(() => void vi.useRealTimers());
+    const r = await rig();
+    let broken = false;
+    const first = holdWays(r.id, async (run) => {
+      if (broken) throw new Error('database is locked');
+      return run(r.db);
+    });
+    expect(await first.enter('browser')).toBe('yes');
+    broken = true;
+    await expect(first.release()).rejects.toThrow('locked');
+    const second = r.holder(r.other);
+    expect(await second.enter('browser')).toBe('yes');
+    await second.release();
+
+    // A delete that fails once is tried again.
+    let tries = 0;
+    const third = holdWays(r.id, async (run) => {
+      tries += 1;
+      if (tries === 2) throw new Error('database is locked');
+      return run(r.db);
+    });
+    expect(await third.enter('browser')).toBe('yes');
+    await third.release();
+    expect(await r.registry.all('select * from meeting_ways_live')).toEqual([]);
+
+    // A renewal that waited for the file while it left takes nothing back.
+    let go = () => {};
+    let waits: Promise<void> | undefined;
+    let renewed: Promise<unknown> | undefined;
+    const slow = holdWays(r.id, (run) => {
+      if (waits === undefined) return run(r.db);
+      const until = waits;
+      waits = undefined;
+      renewed = until.then(() => run(r.db));
+      return renewed;
+    });
+    expect(await slow.enter('browser')).toBe('yes');
+    waits = new Promise((resolve) => (go = resolve));
+    vi.advanceTimersByTime(RENEW_MS);
+    await slow.release();
+    go();
+    await renewed;
+    expect(await r.registry.all('select * from meeting_ways_live')).toEqual([]);
+    expect(await r.holder(r.other).enter('hosted')).toBe('yes');
   });
 
   it("a person's no is for good, on every connection; after stop recording only the way that is in goes back", async () => {
@@ -178,12 +242,53 @@ describe('one way into a meeting at a time (PANT-4311)', () => {
       [annex, theirs],
       [r.db, late],
     ] as const)
-      expect(await r.holder(file, id).enter('browser')).toBe('no');
+      expect(await r.holder(file, id).enter('browser')).toBe('kept_out');
     for (const id of [after, next, byHand]) {
       const free = r.holder(r.db, id);
       expect(await free.enter('browser')).toBe('yes');
       await free.release();
     }
+  });
+
+  it('a no ends with its meeting: not with how long it might have stayed, nor with when it was told', async () => {
+    let now = NOON;
+    const { db, another } = await meetingStore(() => now);
+    const store = createMeetingStore(db, () => now);
+    const put = (uid: string, change: Partial<MeetingOccurrence>) =>
+      store.put(occurrence({ eventUid: `${uid}@example.com`, ...change }), hold);
+    const time = (from: number, to: number) => ({ originalStart: at(from), startsAt: at(from), endsAt: at(to) });
+    const enter = async (id: string) => {
+      const one = holdWays(id, (run) => run(db));
+      const may = await one.enter('browser');
+      await one.release();
+      return may;
+    };
+    // Joined by hand for up to four hours; somebody says "stop recording", and it leaves after a minute.
+    const byHand = await put('by-hand', { origin: 'operator', ...time(0, 240) });
+    await store.move(byHand.id, 'scheduled', { reason: 'operator' });
+    await store.move(byHand.id, 'joining', {});
+    await store.move(byHand.id, 'in_meeting', {});
+    await objectTo(db, byHand.id, 'stop_recording', NOON);
+    now = NOON + MINUTE;
+    await store.move(byHand.id, 'ended', { reason: 'operator' });
+    expect(await enter((await put('later', time(45, 75))).id)).toBe('yes');
+    expect(await enter((await put('same-time', time(0, 30))).id)).toBe('kept_out');
+
+    // The notetaker's removal is told a week later.
+    const week = 7 * 24 * 60;
+    const old = await put('old', time(300, 330));
+    await objectTo(db, old.id, 'notetaker', NOON + (week + 310) * MINUTE);
+    expect(await enter((await put('this-week', time(week + 300, week + 330))).id)).toBe('yes');
+
+    // One that could not be read is said, and keeps nobody out.
+    const annex = await another('annex');
+    const unread: string[] = [];
+    const free = await put('free', time(600, 630));
+    writeFileSync(receptionistDbPath(annex.install?.home as HomePath, 'annex'), 'no database');
+    const one = holdWays(free.id, (run) => run(db), { unread: (slug) => void unread.push(slug) });
+    onCleanup(() => one.release());
+    expect(await one.enter('browser')).toBe('yes');
+    expect(unread).toEqual(['annex']);
   });
 
   it('one that goes on listening after its meeting is over keeps the room, and so does one that starts then', async () => {

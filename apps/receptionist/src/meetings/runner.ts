@@ -77,6 +77,8 @@ import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
 import { startTextSession, type TextSession, type TextSessionDeps, type TextSessionTimers } from './text-session.js';
 import { createVoiceGate, type GatedMedia, type GatedTextMedia, LineRefused } from './voice-gate.js';
+import type { MayEnter } from './way-claims.js';
+import { RENEW_MS } from './ways-live.js';
 import { type Welcome, welcomeRoom } from './welcome.js';
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
@@ -130,7 +132,7 @@ export interface MeetingRunnerDeps {
    * Asked before every way that starts, also the same one again (way-claims.ts): `no` after a person's objection,
    * `taken` while another way into this meeting is live. Left out, nothing else can be.
    */
-  mayEnter?(joinerId: string): Promise<'yes' | 'no' | 'taken'>;
+  mayEnter?(joinerId: string): Promise<MayEnter>;
   /** Told what came of each way, in order. */
   onWay?(tried: WayTried): void;
   presence?: import('./cover/presence.js').OperatorPresence;
@@ -235,7 +237,13 @@ export interface DeafNews {
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
-export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain' | 'scheduled_end'>;
+export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain' | 'scheduled_end' | 'lost'>;
+
+/** How often it is asked whether a way is free, `RENEW_MS` apart. */
+const ASK_TIMES = 6;
+
+/** What a way that may not start came to. */
+const NOT_FREE = { kept_out: 'kept_out', taken: 'already_there', unsure: 'not_checked' } as const;
 
 /** What a run is asked to join. The display name is not the caller's to choose. */
 export type MeetingRunTarget = Omit<MeetingJoinTarget, 'displayName'> & { displayName?: string };
@@ -378,7 +386,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       const stopper = new AbortController();
       let stopReason: MeetingStop | undefined;
       /** The reason of a run stopped before its conversation began. */
-      const stoppedJoin = (): LeaveReason => (stopReason === 'drain' ? 'drain' : 'cancelled');
+      const stoppedJoin = (): LeaveReason =>
+        stopReason === 'drain' || stopReason === 'lost' ? stopReason : 'cancelled';
+      /** Another Cardea is in there in its place: it goes without a word and leaves the room as it is. */
+      const takenOver = () => stopReason === 'lost';
       let unsubscribeAnswer: (() => void) | undefined;
       let unsubscribeRoom: (() => void) | undefined;
       let session: TextSession | undefined;
@@ -576,9 +587,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const result: JoinResult | { state: 'stopped'; reason: LeaveReason } =
             free === 'yes'
               ? await joinOnce(entry, target)
-              : free === 'no'
-                ? { state: 'refused', reason: 'not_admitted' }
-                : { state: 'failed', reason: 'already_there' };
+              : stopper.signal.aborted
+                ? { state: 'stopped', reason: stoppedJoin() }
+                : free === 'no'
+                  ? { state: 'refused', reason: 'not_admitted' }
+                  : { state: 'failed', reason: NOT_FREE[free] };
           if (result.state === 'joined') {
             rejoined = 0;
             // The people there know it: it goes on as it was, with no second introduction (PANT-4301).
@@ -628,9 +641,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           () => false,
         );
 
-      /** Whether this way may start now; one that cannot be asked about does not. */
-      const whether = async (entry: OrderedJoiner): Promise<'yes' | 'no' | 'taken'> =>
-        deps.mayEnter === undefined ? 'yes' : deps.mayEnter(entry.id).catch(() => 'taken' as const);
+      /** Whether this way may start now. While that cannot be found out it is asked again, for about a minute. */
+      const whether = async (entry: OrderedJoiner): Promise<MayEnter> => {
+        for (let asked = 1; ; asked += 1) {
+          const may = await (deps.mayEnter?.(entry.id).catch(() => 'unsure' as const) ?? 'yes');
+          if (may !== 'unsure' || asked === ASK_TIMES || stopper.signal.aborted) return may;
+          await pause(RENEW_MS);
+        }
+      };
 
       /**
        * Goes back in after the joiner reported a dropped connection (PANT-2764): the same joiner, once within `rejoinMs`,
@@ -1184,6 +1202,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               welcoming ||
               sitting !== undefined ||
               behaviour.listens() ||
+              takenOver() ||
               (deaf.since() !== undefined && !behaviour.runs()) ||
               (silent && fetching !== 'waiting')
                 ? lastLine
@@ -1210,6 +1229,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             } else if (
               reason !== 'asked_to_end' &&
               !drop &&
+              !takenOver() &&
               sitting === undefined &&
               media.removeRecorders &&
               allowed('remove_recorders') &&

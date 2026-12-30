@@ -9,7 +9,7 @@ import { createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-stor
 import type { TranscriptLine } from '../../src/contracts/meeting-transcript.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
 import { deletePerson } from '../../src/data-handling/person.js';
-import { deleteMeetings, type MeetingReason } from '../../src/meetings/store.js';
+import { createMeetingStore, deleteMeetings, type MeetingReason } from '../../src/meetings/store.js';
 import { type LookDeps, lookForTranscripts } from '../../src/meetings/transcripts/look.js';
 import { askForTranscript, transcriptStatus } from '../../src/meetings/transcripts/status.js';
 import { objectionTo, objectTo } from '../../src/meetings/way-claims.js';
@@ -29,7 +29,7 @@ const lines = (...said: [minute: number, text: string][]): TranscriptLine[] =>
 
 async function world() {
   const clock = { now: END };
-  const { db, store, again } = await meetingStore(() => clock.now);
+  const { db, store, again, another } = await meetingStore(() => clock.now);
   const service: FakeTranscriptService = fakeTranscriptService(() => clock.now);
   const meeting = await store.put(occurrence({ platform: 'google_meet' }), join);
   const { id } = meeting;
@@ -50,6 +50,7 @@ async function world() {
     clock,
     service,
     again,
+    another,
     store,
     async over(state: 'ended' | 'failed' = 'ended', reason: MeetingReason = 'ended') {
       if ((await store.get(id))?.state === 'scheduled') await store.move(id, 'joining', {});
@@ -323,11 +324,45 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     const w = await world();
     const twin = await w.store.put(occurrence({ eventUid: 'twin@example.com', platform: 'google_meet' }), join);
     await objectTo(w.db, twin.id, 'asked_to_leave', END);
-    await w.over('failed', 'already_there');
+    await w.over('failed', 'unreachable');
     w.ready(lines([5, 'Not for you.']));
     await w.pass(10 * MINUTE);
     expect(w.service.asked).toEqual([]);
-    expect((await w.status()).state).toBe('objected');
+    expect((await w.status()).says).toContain('somebody there said no');
+    // The no is the other entry's: this one has none of its own.
+    expect(await objectionTo(w.db, w.id)).toBeUndefined();
+  });
+
+  it('an entry that stayed out because of another one fetches nothing, and its link is gone at once', async () => {
+    for (const why of ['already_there', 'kept_out'] as const) {
+      const w = await world();
+      await w.over('failed', why);
+      const row = await w.db.get('select state, reason, link from meeting_transcripts');
+      expect(row).toEqual({ state: 'not_there', reason: 'another_entry', link: null });
+      w.ready(lines([5, 'Not for you.']));
+      await w.pass(10 * MINUTE);
+      expect(w.service.asked).toEqual([]);
+      expect((await w.status()).canAsk).toBe(false);
+    }
+  });
+
+  it('taken out by the operator under another entry, also of another receptionist: nothing from after that', async () => {
+    for (const other of [false, true]) {
+      const w = await world();
+      const file = other ? await w.another('annex') : w.db;
+      const store = createMeetingStore(file, () => w.clock.now);
+      const twin = await store.put(occurrence({ eventUid: 'twin@example.com', platform: 'google_meet' }), join);
+      w.clock.now = START + 10 * MINUTE;
+      await store.move(twin.id, 'joining', {});
+      await store.move(twin.id, 'in_meeting', {});
+      await store.move(twin.id, 'ended', { reason: 'operator' });
+      w.clock.now = END;
+      await w.over('failed', 'unreachable');
+      w.ready(lines([5, 'Before.'], [15, 'After it was taken out.']));
+      await w.pass(5 * MINUTE);
+      const [call] = await w.calls();
+      expect((await w.turns(call?.id as string)).map(([text]) => text)).toEqual(['Before.']);
+    }
   });
 
   it('it is not there: the reason in plain words, and no more questions', async () => {

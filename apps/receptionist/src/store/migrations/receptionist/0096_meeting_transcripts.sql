@@ -9,7 +9,8 @@
 -- said then is in no gap and is asked for by nobody, so nothing is fetched for that meeting. Set, too, when a person in it is forgotten: the service still has their words.
 -- `until`: a day after the meeting, written in the write that ends it, so that no link is kept longer whatever comes of
 -- the looking. `not_after`: the operator took it out then, or it had to go then by what the operator set: nothing that
--- was said later is fetched. It is cleared when it is in again.
+-- was said later is fetched. It is cleared when it is in again. Another entry for the same room counts as well: the look
+-- writes the earlier time here.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table meeting_transcripts (
   meeting_id text primary key references meetings (id) on delete cascade,
@@ -46,6 +47,13 @@ create trigger meeting_transcript_due after update of state on meetings when new
       not_after = case when new.reason in ('operator', 'handed_over', 'max_minutes', 'scheduled_end')
         then coalesce(not_after, new.updated_at) else not_after end
     where meeting_id = new.id and state = 'planned';
+end;
+-- It stayed out because of another entry for the same meeting: what is fetched, if anything, is fetched for that one.
+create trigger meeting_transcript_elsewhere after update of state on meetings
+  when new.state = 'failed' and new.reason in ('already_there', 'kept_out') begin
+  update meeting_transcripts set state = 'not_there', reason = 'another_entry', link = null, next_at = null,
+      updated_at = new.updated_at
+    where meeting_id = new.id;
 end;
 -- Written as it is told to go, so it holds when the service is killed before it is out.
 create trigger meeting_transcript_not_after after update of leaving on meeting_runs begin

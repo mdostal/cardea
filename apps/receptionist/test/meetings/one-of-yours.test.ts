@@ -1,8 +1,8 @@
 // PANT-4311: one of the operator's receptionists in a meeting, never two, over the whole service: two that are invited to
 // the same room, and one that was killed a moment ago in another container. Scripted joiners, invented names, no network.
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { HOLDER_GONE_MS } from '../../src/meetings/ways-live.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HOLDER_GONE_MS, RENEW_MS } from '../../src/meetings/ways-live.js';
 import { readSettings, writeSettings } from '../../src/settings/service.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB } from '../../src/store/system-store.js';
@@ -78,10 +78,64 @@ describe('only one of yours in a meeting (PANT-4311)', () => {
 
     await registry.run('update meeting_ways_live set seen_at = ?', [seen(HOLDER_GONE_MS + 1000)]);
     await registry.close();
-    await home.pass(MINUTE);
+    const awake = performance.now();
+    let looks = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => {
+      looks += 1;
+      return awake + looks * RENEW_MS;
+    });
+    await home.pass(MINUTE).finally(() => clock.mockRestore());
     await expect.poll(() => home.link.joinCalls).toBe(2);
     await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
     expect(home.link.effectiveLeaves).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('one that woke up after another took its meeting over (PANT-4311)', () => {
+  it.each([
+    { same: true, says: 'its own meeting' },
+    { same: false, says: 'another entry for the room' },
+  ])('goes without a word, and leaves $says to the other one', async ({ same }) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const home = await calendarHome();
+    h = home;
+    try {
+      await home.open();
+      home.calendar.events = [invite(home.in(10))];
+      await home.pass(6 * MINUTE);
+      await home.pass(3.5 * MINUTE);
+      await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+      await expect.poll(() => home.media().spoken.length).toBeGreaterThan(0);
+      const said = home.media().spoken.length;
+      const id = (await home.withStore((meetings) => meetings.list(5)))[0]?.id as string;
+      const rows = () =>
+        home.withStore(async (_meetings, store) => ({
+          run: await store.all('select meeting_id, leaving from meeting_runs'),
+          states: await store.all('select state, reason from meeting_states order by idx'),
+          calls: await store.all('select id from calls'),
+        }));
+      const before = await rows();
+      const registry = await openStore(join(home.home, INSTANCE_DB));
+      const [row] = await registry.all<{ receptionist_id: string }>('select * from meeting_ways_live');
+      const rooms = await registry.all<{ room: string }>('select room from meeting_way_rooms');
+      await registry.run('delete from meeting_ways_live');
+      await registry.run(
+        `insert into meeting_ways_live (holder, receptionist_id, meeting_id, way, start_id, seen_at)
+             values ('other', ?, ?, ?, 'another-start', ?)`,
+        [row?.receptionist_id ?? '', same ? id : 'other-entry', LINK_JOINER, new Date().toISOString()],
+      );
+      for (const { room } of rooms)
+        await registry.run("insert into meeting_way_rooms (holder, room) values ('other', ?)", [room]);
+      await registry.close();
+      vi.advanceTimersByTime(RENEW_MS);
+      await expect.poll(() => home.link.effectiveLeaves).toBe(1);
+      await home.quiet();
+      expect(home.media().spoken).toHaveLength(said);
+      if (same) expect(await rows()).toEqual(before);
+      else await expect.poll(async () => (await home.states())[0]).toEqual(['ended', 'lost']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

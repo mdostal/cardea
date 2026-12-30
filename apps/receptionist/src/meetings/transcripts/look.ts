@@ -5,7 +5,7 @@
 import type { MeetingTranscripts, TranscriptAnswer } from '../../contracts/meeting-transcript.js';
 import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import { createMeetingStore, type MeetingReason, type StoredMeeting } from '../store.js';
-import { objectionTo, objectionToTwin, objectTo } from '../way-claims.js';
+import { objectionTo, objectTo, wordOfTwins } from '../way-claims.js';
 import {
   dueTranscripts,
   forgetLateLinks,
@@ -82,12 +82,19 @@ async function ask(
   }
 }
 
-/** Somebody's no to this meeting, or to another entry for the same room at that time: then it is one to this one too. */
-async function refused(store: ReceptionistStore, id: string, deps: LookDeps): Promise<boolean> {
-  if ((await objectionTo(store, id)) !== undefined) return true;
-  const twin = await objectionToTwin(store, id);
-  if (twin !== undefined) await objectTo(store, id, twin, deps.now());
-  return twin !== undefined;
+/** What was decided under another entry for the same room at that time counts here too: a no, and "not after". */
+async function heedTwins(store: ReceptionistStore, id: string, now: number): Promise<'no' | 'go on'> {
+  const { why, notAfter } = await wordOfTwins(store, id);
+  if (why !== undefined) {
+    await settle(store, id, now, { state: 'not_there', reason: 'another_entry' });
+    return 'no';
+  }
+  if (notAfter !== undefined)
+    await store.run(
+      'update meeting_transcripts set not_after = min(coalesce(not_after, ?1), ?1) where meeting_id = ?2',
+      [notAfter, id],
+    );
+  return 'go on';
 }
 
 async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: LookDeps): Promise<void> {
@@ -103,6 +110,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     await settle(store, id, now, { state: 'waiting', nextAt: overAt + SETTLE_MS, until });
     return;
   }
+  if ((await heedTwins(store, id, now)) === 'no') return;
   const missing = await lacks(store, id);
   if (missing.kind === 'off') return void (await settle(store, id, now, { state: 'not_there', reason: 'off' }));
   if (missing.kind === 'nothing' && !asked) return void (await settle(store, id, now, { state: 'own_words', until }));
@@ -130,7 +138,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     for (const one of opened) {
       if (deps.signal.aborted) return;
       // Somebody may have said no since the last question.
-      if (await refused(store, id, deps)) return;
+      if ((await objectionTo(store, id)) !== undefined || (await heedTwins(store, id, deps.now())) === 'no') return;
       const answer = await ask(one, row, meeting, over, deps);
       if (deps.signal.aborted) return;
       if (answer.kind === 'found') {

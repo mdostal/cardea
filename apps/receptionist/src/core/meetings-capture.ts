@@ -435,7 +435,11 @@ export function createMeetingCaptureServices(
               );
             }
             const may = await hold.enter('this_computer', { store, tx });
-            if (may === 'no') throw new MeetingRefusal(OBJECTED_TEXT.objection + NOT_AROUND);
+            if (may === 'no' || may === 'kept_out') throw new MeetingRefusal(OBJECTED_TEXT.objection + NOT_AROUND);
+            if (may === 'unsure')
+              throw new MeetingRefusal(
+                'Something else of Cardea was in this meeting a moment ago and may still be. Try again in ten seconds.',
+              );
             if (may === 'taken')
               throw new MeetingRefusal(
                 'Something else of Cardea is in this meeting now; it does not also capture it from this machine.',

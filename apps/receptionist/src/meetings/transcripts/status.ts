@@ -33,6 +33,8 @@ const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
   unreachable: (s) => `${s} could not be reached within a day`,
   not_set_up: (s) => `nothing is connected that can read ${s}'s transcripts`,
   empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
+  another_entry: () =>
+    'nothing is fetched for this entry of the meeting: something else of yours was in there, or somebody there said no',
   off: () => 'recording was off or was stopped in this meeting, or somebody in it was forgotten since',
 };
 
@@ -56,7 +58,7 @@ export async function transcriptStatus(
   );
   const fetched = found?.call_id !== null && found?.call_id !== undefined;
   const until =
-    row?.not_after == null || row.state === 'planned' || row.reason === 'off'
+    row?.not_after == null || row.state === 'planned' || row.reason === 'off' || row.reason === 'another_entry'
       ? ''
       : ' Nothing is fetched from after it was taken out, or had to go by your settings.';
   const say = (): string => {
