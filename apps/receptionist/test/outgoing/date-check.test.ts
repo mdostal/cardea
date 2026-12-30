@@ -37,7 +37,10 @@ async function rig(parts: readonly DiaryPart[] | DiaryRead | undefined = [FREE])
   const [id = ''] = addressIds(salt, { email: MAIL });
   const left: string[] = [];
   let n = 0;
-  const tick = () => new Date((time.now += 60_000)).toISOString();
+  const tick = () => {
+    time.now += 60_000;
+    return new Date(time.now).toISOString();
+  };
   const heard = (words: string | undefined, on: ReceptionistStore = store) =>
     recordHeard(on, salt, {
       contactId: id,
