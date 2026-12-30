@@ -1,0 +1,21 @@
+id: s49-bg-defaults
+epic: cardea-s49-cast
+title: "Six quiet backgrounds, and a face that stays readable"
+status: pending
+ticket: PANT-4621
+complexity: medium
+methodology: bdd
+depends_on: ["s49-bg-assistant"]
+description: "Five calm colours and one dark room, drawn by code. A soft light behind the head keeps the face apart from the background. It can be switched off."
+acceptance_criteria:
+- "Given a new assistant, then Dusk #48656C is the standard, and Slate #2B3A4A, Teal #14595C, Night #101619, Fog #B9C6C9 and a dark room can be chosen; none is cream or yellow."
+- "Given the story begins, then the outline of the head is first measured on the test figures and the Doorway on all six, and the share that can be reached is written here; the plan's starting value is 2:1 on three quarters of the outline, because no single light separates black hair, grey hair and skin at once."
+- "Given that value, then the Doorway, the test figures and every shipped character reach it on each of the six and on a busy, a white and a black picture; a test measures the drawn picture."
+- "Given a still picture that brings its own backdrop and fills the tile, then no light is drawn and the page does not promise one."
+- "Given an assistant that was there before the update, then the light is off until somebody switches it on."
+- "Given the name bar, then its text keeps 4.5:1 on every background."
+- "Given the figure tilts, breathes or nods, then the light stays behind the head and never lies over the face."
+- "Given the six together, then they add less than 100 KB."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.

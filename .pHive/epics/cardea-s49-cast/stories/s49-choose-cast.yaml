@@ -1,0 +1,25 @@
+id: s49-choose-cast
+epic: cardea-s49-cast
+title: "Pick a look"
+status: pending
+ticket: PANT-4618
+complexity: medium
+methodology: bdd
+depends_on: ["s49-ship", "s47-choose"]
+description: "Under the three cards of s47-choose stands a grid with the Doorway and the shipped characters. A press changes the look only. Design: .pHive/design/cast-picker/brief.md."
+acceptance_criteria:
+- "Given a look that did not ship with Cardea and that no person has approved, also one that was only confirmed on import, then setting it asks for an approval on every surface; a test proves the refusal through the API and MCP."
+- "Given an approved look whose files have changed since, then it asks again."
+- "Given an assistant's Face page or Face in setup, then the looks stand there with picture and name, and the one in use is marked by border, tick and words."
+- "Given a press, then the look changes for the next call or meeting, for 2D and 3D together; name, voice and manner stay, a shipped look asks for no approval, and Undo brings back what each drawing had."
+- "Given a face of the operator's own under 'Your own 2D', then a press keeps it and it can be chosen again."
+- "Given a running call or meeting, then its face does not change."
+- "Given an existing assistant, then its face is the same after the update as before."
+- "Given the chosen drawing is 3D and the look has no 3D here, then 2D is used and the page says so."
+- "Given the command line, the API or MCP, then the same operation sets the look."
+- "Given a keyboard, a screen reader, 390 and 320 wide, 200 % text, reduced motion, light and dark, then all of it works; a walk in a fresh browser proves it."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

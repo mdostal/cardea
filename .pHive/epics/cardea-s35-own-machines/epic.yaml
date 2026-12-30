@@ -19,11 +19,11 @@ proposed_decisions:
 - "D207: every machine is Test or Real, and nothing crosses by itself"
 - "D208: a test copy is a new company written from a list, with keys of its own"
 - "D210: the list of machines is shown on another device only when that was chosen; it opens nothing"
-first_slice: "s41-role, s35-sides-apart, s35-test-copy, s35-test-pi: a Pi with Cardea from the present installer, marked Test, runs a test copy of one receptionist that the operator talks to in the browser, with nothing real touched"
+first_slice: "s41-role, s35-sides-apart, s35-test-copy: a computer marked Test runs a test copy of one receptionist that the operator talks to in the browser, with nothing real touched. s35-test-pi is parked."
 done_when: "A second machine marked Test runs a copy of a receptionist whose talks never reach the real side; the page shows each machine and what runs there, with a switch; and one command or the switch moves a whole company between two Linux machines, with never two answering."
 # In the order they are built. What went out of this epic: docs/later-*.md.
 stories:
-# Slice 1, the first one: a Pi is the test machine. Starts with s41-role of cardea-s41-test-first.
+# Slice 1, the first one: a test machine; the main computer for now, no second Pi (30 Dec). Starts with s41-role of cardea-s41-test-first.
 - id: s35-sides-apart
   ticket: PANT-4547
   title: "No way brings test data to the real side, or real data to the test side"
@@ -37,6 +37,7 @@ stories:
 - id: s35-test-pi
   ticket: PANT-4549
   title: "A real Pi is the test machine"
+  status: parked # no second Pi for now; the test side stays on the main computer
   complexity: medium
   depends_on: ["s35-test-copy"]
 # Slice 2: see and switch.
