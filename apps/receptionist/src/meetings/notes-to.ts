@@ -18,6 +18,7 @@ import {
 } from '../brief/daily.js';
 import { count, joinNotes, leftOutLine, listed } from '../calls/long-notes.js';
 import type { CallAction, CallNotes } from '../calls/notes.js';
+import type { MeetingPlatform } from '../contracts/meeting.js';
 import type { HomePath } from '../home/resolve.js';
 import { plainLine } from '../knowledge/page-lines.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
@@ -25,6 +26,7 @@ import { parseSlug, type Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { machineTimeZone } from './chat/time.js';
 import type { MeetingReason } from './store.js';
+import { transcriptStatus } from './transcripts/status.js';
 
 // ---------------------------------------------------------------------------------------------------------
 // The destination
@@ -84,7 +86,8 @@ const REASONS: Partial<Record<MeetingReason, string>> = {
   busy: 'another meeting was at the same time',
   too_late: 'it had started too long ago',
   not_ready: 'the receptionist was not ready for it',
-  not_admitted: 'nobody let it in',
+  not_admitted: 'somebody did not let it in',
+  waited_out: 'nobody let it in',
   locked: 'the meeting was locked',
   sign_in_required: 'the meeting asked for a sign-in',
   unreachable: 'the meeting could not be reached',
@@ -94,6 +97,9 @@ const REASONS: Partial<Record<MeetingReason, string>> = {
   no_display: 'Chrome had no hidden display to draw on',
   profile_in_use: "the receptionist's Chrome profile was open in another window",
   no_voice: 'the receptionist has no voice set',
+  already_there: 'something else of yours was already taking notes in it',
+  kept_out: 'somebody said no to another entry for the same meeting',
+  not_checked: 'Cardea could not check whether something else of yours was in it',
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
@@ -129,6 +135,8 @@ export interface MeetingNotes {
     failed: boolean;
   }[];
   link: string | undefined;
+  /** Where the meeting service's own transcript stands, when that is worth a word (PANT-4312). */
+  transcript?: string;
 }
 
 /** One line of text from the meeting: no control or format characters. */
@@ -203,7 +211,10 @@ export function notesMessage(
   const title = line(meeting.title ?? '').slice(0, 200);
   const foot = meeting.link === undefined ? [] : [`The whole record: ${meeting.link}`];
   if (written.length === 0) {
-    const text = [whyNone(meeting), ...(title ? [`${SAID_BY_OTHERS}\nTitle: ${title}`] : []), ...foot].join('\n\n');
+    const said = meeting.transcript === undefined ? [] : [meeting.transcript];
+    const text = [whyNone(meeting), ...said, ...(title ? [`${SAID_BY_OTHERS}\nTitle: ${title}`] : []), ...foot].join(
+      '\n\n',
+    );
     return { subject, text };
   }
   const notes =
@@ -271,6 +282,7 @@ export interface NotesToDeps {
 
 interface MeetingRow {
   id: string;
+  platform: MeetingPlatform;
   starts_at: string;
   state: MeetingNotes['state'];
   reason: MeetingReason | null;
@@ -297,7 +309,7 @@ async function readyMeetings(
 ): Promise<{ row: MeetingRow; calls: CallRow[]; written: number }[]> {
   // `started_here` meetings are over from the start and are captured afterwards: the capture says when.
   const rows = await db.all<MeetingRow>(
-    `select m.id, m.starts_at, m.state, m.reason, m.title, d.state as sent, d.attempts, d.calls as sent_calls,
+    `select m.id, m.platform, m.starts_at, m.state, m.reason, m.title, d.state as sent, d.attempts, d.calls as sent_calls,
             d.updated_at as sent_at,
             max((select max(s.at) from meeting_states s where s.meeting_id = m.id),
                 coalesce((select max(c.stopped_at) from meeting_captures c where c.meeting_id = m.id), '')) as over_at
@@ -377,8 +389,10 @@ async function sendWaiting(
   try {
     for (const { row, calls, written } of waiting) {
       if (!(await claim(file.store, row.id, row, written, new Date(deps.now()).toISOString()))) continue;
+      const own = await transcriptStatus(file.store, row, deps.now());
       const message = notesMessage(
         {
+          ...(own.state === 'waiting' || own.state === 'not_there' ? { transcript: own.says } : {}),
           startsAt: row.starts_at,
           state: row.state,
           reason: row.reason,

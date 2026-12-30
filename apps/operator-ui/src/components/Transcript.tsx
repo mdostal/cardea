@@ -22,6 +22,15 @@ export interface TranscriptPlayback {
   playingSeq: number | null;
 }
 
+/** A line Cardea did not hear itself: the service whose own transcript it is from (PANT-4312). */
+const FROM: Readonly<Record<string, string>> = {
+  google_meet: "From Google Meet's transcript",
+  zoom: "From Zoom's transcript",
+  teams: "From Microsoft Teams' transcript",
+  webex: "From Webex's transcript",
+  unknown: "From the meeting service's transcript",
+};
+
 export function Transcript({
   events,
   playback,
@@ -73,6 +82,9 @@ export function Transcript({
               </span>
             ) : atMs !== null ? (
               <time className="at">{clockTime(atMs)}</time>
+            ) : null}
+            {typeof event.data.from === 'string' ? (
+              <span className="small muted">{FROM[event.data.from] ?? FROM.unknown}</span>
             ) : null}
             <UntrustedText
               text={text.text}

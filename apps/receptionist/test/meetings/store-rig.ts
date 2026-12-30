@@ -8,6 +8,7 @@ import {
   type ReceptionistStore,
   ReceptionistStores,
 } from '../../src/store/receptionist-store.js';
+import type { HomePath } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome, onCleanup } from '../store/fixtures.js';
 
@@ -51,9 +52,13 @@ export function invitation(change: Partial<PolicyInvitation> = {}): PolicyInvita
   };
 }
 
-export async function meetingStore(
-  now: () => number = () => NOON,
-): Promise<{ db: ReceptionistStore; store: MeetingStore; again(): Promise<ReceptionistStore> }> {
+export async function meetingStore(now: () => number = () => NOON): Promise<{
+  db: ReceptionistStore;
+  store: MeetingStore;
+  home: HomePath;
+  again(): Promise<ReceptionistStore>;
+  another(name: string): Promise<ReceptionistStore>;
+}> {
   const home = makeHome();
   const system = await openSystemStore(home);
   onCleanup(() => system.close());
@@ -64,6 +69,9 @@ export async function meetingStore(
   return {
     db,
     store: createMeetingStore(db, now),
+    home,
+    /** The file of another receptionist of the same install. */
+    another: async (name) => stores.get((await addReceptionist(home, system, name)).slug),
     /** Another connection to the same file, as a second process has. */
     async again() {
       const file = await openReceptionistFile(home, slug);

@@ -1,8 +1,15 @@
 id: s45-order
 epic: cardea-s45-ways-into-meetings
 title: "An order of ways in for each meeting service"
-status: pending
+status: done
 ticket: PANT-4311
+proof:
+- apps/receptionist/test/operations/meetings-ways.test.ts
+- apps/receptionist/test/meetings/runner.ways.test.ts
+- apps/receptionist/test/meetings/way-claims.test.ts
+- apps/receptionist/test/meetings/notes-mine.test.ts
+- apps/receptionist/test/meetings/fallback/fallback.test.ts
+- apps/operator-ui/test/meeting-ways-page.test.tsx
 complexity: high
 methodology: bdd
 depends_on: []

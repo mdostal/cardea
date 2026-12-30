@@ -15,7 +15,9 @@ function start(
   minutes?: number,
 ) {
   const joiner = scriptedJoiner({ id: JOINER, steps });
+  // It cannot take this meeting; what happens where it can is in runner.ways.test.ts.
   const second = scriptedJoiner({ id: 'channel.meeting-b' });
+  second.accepts = false;
   const rig = meetingRig(
     [
       { id: joiner.id, joiner },

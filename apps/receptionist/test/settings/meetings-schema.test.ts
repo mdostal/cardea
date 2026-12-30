@@ -131,7 +131,7 @@ describe('J3.129 settings: the meetings block', () => {
     const h = await settingsHome();
     const refused = await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3']);
     expect(refused.code).toBe(1);
-    expect((await h.stored('studio')).document).not.toHaveProperty('meetings');
+    expect((await h.stored('studio')).document).not.toHaveProperty('meetings.keep_days');
     expect((await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3', '--yes'])).code).toBe(0);
     expect((await h.stored('studio')).document).toMatchObject({ meetings: { keep_days: 3 } });
     // A period that was stored before the default changed (PANT-4255) stays.
@@ -193,6 +193,11 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.your_calendars': 'none',
       'meetings.notes_calendars': 'none',
       'meetings.order': 'dial_in, browser, hosted',
+      'meetings.orders.google_meet': 'browser, dial_in, hosted, afterwards',
+      'meetings.orders.zoom': 'dial_in, hosted, this_computer, afterwards',
+      'meetings.orders.teams': 'dial_in, browser, hosted, this_computer, afterwards',
+      'meetings.orders.webex': 'dial_in, hosted, this_computer',
+      'meetings.notes_services': 'not chosen',
       'meetings.record_audio': 'not chosen',
       'meetings.say_title': true,
       'meetings.when_not_ready': 'join',

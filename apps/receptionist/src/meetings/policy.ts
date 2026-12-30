@@ -29,6 +29,8 @@ export type WayIn = 'usable' | 'no_way_in' | 'number_not_allowed' | 'dial_in_off
 export interface Ways {
   link: boolean;
   dialIn: boolean;
+  /** Nothing has to go in: the service's own transcript is fetched when it is over (PANT-4312). */
+  afterwards?: boolean;
   /** Its phone line could call a meeting, and the operator has not allowed it. */
   dialInOff?: boolean;
 }
@@ -99,7 +101,11 @@ export function wayInOf(
   parsed: { link?: unknown; dialIn?: unknown; reason?: 'no_way_in' | 'number_not_allowed' },
   ways: Ways,
 ): WayIn {
-  if ((parsed.link !== undefined && ways.link) || (parsed.dialIn !== undefined && ways.dialIn)) return 'usable';
+  if (
+    (parsed.link !== undefined && (ways.link || ways.afterwards === true)) ||
+    (parsed.dialIn !== undefined && ways.dialIn)
+  )
+    return 'usable';
   if (parsed.dialIn !== undefined && ways.dialInOff === true) return 'dial_in_off';
   return parsed.reason === 'number_not_allowed' ? 'number_not_allowed' : 'no_way_in';
 }

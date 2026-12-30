@@ -21,7 +21,10 @@
       "no_display",
       "profile_in_use",
       "no_voice",
-      "no_line_free"
+      "no_line_free",
+      "already_there",
+      "kept_out",
+      "not_checked"
     ]
   },
   "JoinRefusalSchema": {
@@ -30,6 +33,7 @@
     "enum": [
       "not_admitted",
       "locked",
+      "waited_out",
       "sign_in_required",
       "number_not_allowed"
     ]
@@ -133,6 +137,7 @@
             "enum": [
               "not_admitted",
               "locked",
+              "waited_out",
               "sign_in_required",
               "number_not_allowed"
             ]
@@ -161,7 +166,10 @@
               "no_display",
               "profile_in_use",
               "no_voice",
-              "no_line_free"
+              "no_line_free",
+              "already_there",
+              "kept_out",
+              "not_checked"
             ]
           }
         },
@@ -185,6 +193,9 @@
       },
       "reports_participants": {
         "type": "boolean"
+      },
+      "listens_only": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -207,6 +218,7 @@
       "operator",
       "handed_over",
       "not_admitted",
+      "waited_out",
       "cancelled",
       "drain",
       "room_failed",
@@ -312,6 +324,9 @@
             "type": "boolean"
           },
           "reports_participants": {
+            "type": "boolean"
+          },
+          "listens_only": {
             "type": "boolean"
           }
         },
@@ -448,6 +463,10 @@
       "lost"
     ]
   },
+  "PERSON_REFUSALS": [
+    "not_admitted",
+    "locked"
+  ],
   "POLICY_REASONS": [
     "trusted_organiser",
     "unknown_organiser",

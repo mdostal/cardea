@@ -333,6 +333,10 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
   contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
   notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
+  meeting_transcript: {
+    label: 'Transcripts of meeting services',
+    about: 'Fetches what a meeting service wrote down itself, after the meeting.',
+  },
   numbers: { label: 'Phone number provider', about: 'Where new numbers are bought and looked after.' },
   stt: { label: 'Listening', about: 'Turns what people say into text.' },
   voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },

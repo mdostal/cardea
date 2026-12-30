@@ -25,7 +25,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'text.idle_minutes, ' +
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, calls.opening_line, calls.person_answer, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
-        'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, meetings.answer_to_name, ' +
+        'meetings.invite_address, meetings.operator_address, meetings.order, meetings.orders.google_meet, meetings.orders.zoom, meetings.orders.teams, meetings.orders.webex, meetings.notes_services, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, meetings.answer_to_name, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
         'meetings.when_not_ready, meetings.few_entries_ok, meetings.greet_arrivals, meetings.wait_for_people, meetings.room_picture, ' +
         'meetings.networking.intro_text, meetings.networking.intro_links.add, meetings.networking.intro_links.remove, ' +

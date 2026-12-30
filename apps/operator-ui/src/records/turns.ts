@@ -17,6 +17,7 @@ export function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[
         data: {
           ...(turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' }),
           ...(typeof turn.at_ms === 'number' ? { atMs: turn.at_ms } : {}),
+          ...(turn.source === undefined ? {} : { from: turn.source }),
         },
         untrusted: { text: { ...text, source: turn.role } },
       },

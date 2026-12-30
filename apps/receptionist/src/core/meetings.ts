@@ -9,6 +9,7 @@ import { MEET_BROWSER_ID } from '../adapters/index.js';
 import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
+import type { MeetingPlatform } from '../contracts/meeting.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
@@ -38,7 +39,10 @@ import {
 } from '../meetings/store.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
+import { askForTranscript, transcriptStatus } from '../meetings/transcripts/status.js';
+import { objectionTo, triesOf } from '../meetings/way-claims.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { servicesWays } from '../meetings/ways-list.js';
 import {
   CompanionReplyAnswerSchema,
   CompanionRoomLineAnswerSchema,
@@ -180,7 +184,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
-      if (joiners.length > 0) findings.push(pictureFinding(home, slug));
+      if (joiners.some(({ id }) => deps.kinds(id) !== 'afterwards')) findings.push(pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {
@@ -343,21 +347,47 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       reading(home, slug, async (meetings, store) => {
         const meeting = await meetings.get(id);
         if (meeting === undefined) return undefined;
+        const objection = await objectionTo(store, id);
         return {
           meeting,
           history: await meetings.history(id),
           target: await meetings.target(id),
           lastCall: await lastCallAllowed(store, id),
+          tries: await triesOf(store, id),
+          ...(objection === undefined ? {} : { objection }),
         };
       }),
+
+    ways: (home, slug) =>
+      reading(home, slug, async (_meetings, store) =>
+        servicesWays(slug, (await readSettings(store)).document, kinds, deps.registry),
+      ),
+
+    transcript: {
+      status: (home, slug, id) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          return meeting === undefined ? undefined : transcriptStatus(store, meeting, now());
+        }),
+      lookFor: (home, slug, id, by) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          if (meeting === undefined) return undefined;
+          const asked = await askForTranscript(store, meeting, now());
+          if (asked.ok) await auditMeeting(store, store.receptionistId, 'transcript_fetch', id, by);
+          return asked.ok ? { ok: true, status: await transcriptStatus(store, meeting, now()) } : asked;
+        }),
+    },
 
     canTakeLastCall: (home, slug, listed) =>
       reading(home, slug, async (_meetings, store) => {
         const { document } = await readSettings(store);
-        const ways = usableWays(document, kinds);
+        const waysOf = (platform: MeetingPlatform) => usableWays(document, kinds, platform);
         const can = new Set<string>();
-        if (document.adapters.channel?.id !== PLIVO || !ways.dialIn || ways.dialInOff) return can;
+        if (document.adapters.channel?.id !== PLIVO || !usableWays(document, kinds).dialIn) return can;
         for (const { id, state, wayIn, platform } of listed) {
+          const ways = waysOf(platform);
+          if (!ways.dialIn) continue;
           // Google Meet is called only where no browser joins it.
           const called = wayIn === 'dial_in' || (wayIn === 'both' && !(platform === 'google_meet' && ways.link));
           if (state === 'scheduled' && called && !(await lastCallAllowed(store, id))) can.add(id);
@@ -382,7 +412,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           const way = { platform: meeting.platform, ...(await meetings.target(id)) };
           if (
             lastCall &&
-            !(document.adapters.channel?.id === PLIVO && way.dialIn && usableWays(document, kinds).dialIn)
+            !(
+              document.adapters.channel?.id === PLIVO &&
+              way.dialIn &&
+              usableWays(document, kinds, meeting.platform).dialIn
+            )
           )
             throw new MeetingRefusal(NO_CALL_TO_TAKE);
           if (meeting.state === 'scheduled') {
@@ -397,7 +431,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             // Read in the same transaction, so two approvals cannot both take the last place of a day.
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
-            assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
+            assertJoinable({ ...times, way }, document, usableWays(document, kinds, meeting.platform), day, now());
             if (lastCall) await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });

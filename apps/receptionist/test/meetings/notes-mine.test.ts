@@ -95,6 +95,49 @@ describe('take notes in my meetings (PANT-4248)', () => {
     expect(home.media().spoken[0]).not.toMatch(/help/i);
   });
 
+  it('each meeting service is approved by itself, and goes by its own ways (PANT-4311)', async () => {
+    const { home, work, rows, sync, on, notes } = await rig();
+    await on(SLUG, '--per-day', '8');
+    work.events = [
+      mine(home.in(60), 'zoom', { link: 'https://example.zoom.us/j/00000000000' }),
+      mine(home.in(120), 'teams', { link: 'https://teams.microsoft.com/meet/2345678901234?p=Abc' }),
+      mine(home.in(180), 'meet'),
+    ];
+    await sync();
+    expect(await rows()).toEqual([['meet', 'scheduled', 'your_meeting']]);
+
+    // A yes to Zoom is none to Teams, and a script or an API call cannot give it.
+    const change = ['settings', 'set', SLUG, 'meetings.notes_services', 'google_meet,zoom'];
+    expect((await home.run([...change, '--yes'], { isTerminal: false })).exitCode).not.toBe(0);
+    expect((await home.api('settings.set', { slug: SLUG, key: change[3], value: change[4] })).status).toBe(202);
+    await sync();
+    expect(await rows()).toEqual([['meet', 'scheduled', 'your_meeting']]);
+    await home.must(change, person);
+    await sync();
+    expect(await rows()).toEqual([
+      ['zoom', 'scheduled', 'your_meeting'],
+      ['meet', 'scheduled', 'your_meeting'],
+    ]);
+    expect(await notes()).toEqual(['goes', 'no_meet_link', 'goes']);
+    // It goes in by the ways of Zoom, only to take notes.
+    await home.pass(58 * MINUTE);
+    await expect.poll(() => home.link.media.length).toBe(1);
+    await expect.poll(() => home.media().spoken[0] ?? '').toContain('I take notes.');
+  });
+
+  it('a service with no way set up is not planned, whatever was approved (PANT-4311)', async () => {
+    const { home, work, rows, sync, on } = await rig();
+    await on();
+    await home.set('meetings.notes_services', 'google_meet,zoom');
+    await home.set('meetings.orders.zoom', 'dial_in,this_computer');
+    work.events = [
+      mine(home.in(60), 'zoom', { link: 'https://example.zoom.us/j/00000000000' }),
+      mine(home.in(120), 'meet'),
+    ];
+    await sync();
+    expect(await rows()).toEqual([['meet', 'scheduled', 'your_meeting']]);
+  });
+
   it('never joins what is unanswered, declined, private or not known, and a stranger uses up no join', async () => {
     const { home, work, rows, sync, on, notes } = await rig();
     await on(SLUG, '--per-day', '8');

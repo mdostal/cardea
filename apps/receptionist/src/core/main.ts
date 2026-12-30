@@ -242,6 +242,7 @@ import { lookupOf } from './lookup.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
+import { startTranscriptWatch } from './meeting-transcripts.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
@@ -1761,6 +1762,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       return { source: resolved.instance as NotesSource, close: () => runtime.close() };
     },
   });
+  // The transcript a meeting service made itself (PANT-4312), for meetings Cardea lacks words of.
+  const transcripts = startTranscriptWatch({
+    mechanism,
+    home,
+    slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+  });
   const cardRetries = startCardRetries({
     receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
     waiting: (slug) => hasWaitingMemory(home, slug),
@@ -1800,6 +1807,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),
+          transcripts.stop(),
           briefs.stop(),
           value.stop(),
           dispatches.stop(),

@@ -1204,6 +1204,19 @@ checks:
     evidence: null
     claims:
       - on a Plivo line too
+  - id: meeting-ways-in-order
+    tickets: [PANT-4311, PANT-4312]
+    where: docs/meetings.md (The ways into a meeting); apps/receptionist/test/operations/meetings-ways.test.ts (scripted joiners only)
+    title: The next way into a real meeting when one breaks
+    criterion: >-
+      In a meeting of our own, the first way in is made to fail, then to drop in the middle: the next way goes in, the
+      two are never in the meeting together, and there is one transcript with the gap marked. In a second one the host
+      turns it away: nothing else goes in.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - its own order of ways in
   - id: mail-read-before-sending
     tickets: [PANT-4341]
     where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)

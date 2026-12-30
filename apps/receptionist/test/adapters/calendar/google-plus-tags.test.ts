@@ -33,6 +33,8 @@ const rulesFor = (inviteAddress: string): JoinRules => ({
   wayIn: () => 'usable',
   notesByPhone: false,
   takesLastCall: () => false,
+  notesPossible: false,
+  forNotes: () => undefined,
 });
 
 describe('S10.12: shared concierge plus-tag routing', () => {

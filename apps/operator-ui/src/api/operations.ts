@@ -422,7 +422,15 @@ export interface CallRecord extends CallSummary {
   sensitive_withheld: boolean;
   summary?: string | null;
   /** `at_ms`: milliseconds from the start of the call to the line; null for a call stored before this was kept. */
-  transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string; at_ms?: number | null }[] | null;
+  transcript:
+    | {
+        idx: number;
+        role: 'party' | 'assistant' | 'operator';
+        text?: string;
+        at_ms?: number | null;
+        source?: MeetingServiceId | 'unknown';
+      }[]
+    | null;
 }
 
 /**
@@ -896,6 +904,46 @@ export interface MeetingRecord extends MeetingRow {
   /** The recorded call it was held in, for its notes and action items (PANT-3658); null before it is held. */
   call_id?: string | null;
   history: { state: MeetingState; reason: string | null; at: string }[];
+  /** Each way in that was tried or passed over, in order (PANT-4311); absent from an older service. */
+  ways_tried?: { way: string; came: string; says: string; at: string }[];
+  /** A person's no to this meeting, in words: nothing more is tried or fetched. */
+  nothing_more?: string | null;
+}
+
+export type MeetingWay = 'browser' | 'dial_in' | 'hosted' | 'feed' | 'this_computer' | 'afterwards';
+export type MeetingServiceId = 'google_meet' | 'zoom' | 'teams' | 'webex';
+
+/** `meetings.ways`: the ways into the meetings of one service, in order, and what the others would need. */
+export interface ServiceWaysRow {
+  service: MeetingServiceId;
+  name: string;
+  setting: string;
+  order: 'own' | 'general';
+  ways: {
+    way: MeetingWay;
+    adapter: string | null;
+    set_up: boolean;
+    needs: string | null;
+    skipped_because: string | null;
+  }[];
+  recommended: MeetingWay[];
+  offered: boolean;
+  notes: boolean;
+}
+
+/** `meetings.transcript.*`: where the meeting service's own transcript of one meeting stands (PANT-4312). */
+export interface ServiceTranscriptStatus {
+  receptionist: string;
+  meeting: string;
+  state: 'none' | 'planned' | 'waiting' | 'found' | 'not_there' | 'own_words' | 'objected';
+  says: string;
+  stays: string | null;
+  tries: number;
+  next_at: string | null;
+  until: string | null;
+  lines: number | null;
+  call_id: string | null;
+  can_ask: boolean;
 }
 
 export interface MeetingRef {
@@ -977,6 +1025,8 @@ export type FallbackSignal =
   | 'not_admitted'
   | 'removed'
   | 'ended_early'
+  | 'dropped'
+  | 'no_way_in'
   | 'notetaker_removed'
   | 'notetaker_not_admitted'
   | 'notetaker_not_invited'
@@ -2308,6 +2358,9 @@ export interface Operations {
   'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
+  'meetings.ways': { input: { slug: string }; output: { receptionist: string; services: ServiceWaysRow[] } };
+  'meetings.transcript.status': { input: MeetingRef; output: ServiceTranscriptStatus };
+  'meetings.transcript.fetch': { input: MeetingRef; output: ServiceTranscriptStatus };
   'meetings.cover': {
     input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
     output: { cover: CoverView; changed: boolean };
