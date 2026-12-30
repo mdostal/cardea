@@ -501,10 +501,12 @@ export function outcomeEvents<S extends OutcomeSink>(sink: S, bus: ConversationE
     await sink.record(entry);
     const { outcome, message } = entry;
     const ref = bus.session(entry.sessionId);
-    if (!ref || !message || outcome.kind !== 'message_taken') return;
+    if (!ref || !message) return;
+    // A call that broke, or that the operator ended, may have a message beside its end (PANT-4295).
+    const why = outcome.kind === 'message_taken' ? outcome.why : ('operator_unavailable' as const);
     const fields = {
       callerName: message.callerName,
-      callbackNumber: message.callbackNumber,
+      callbackNumber: entry.lineNumber ? undefined : message.callbackNumber,
       reason: message.reason,
       note: message.note,
     };
@@ -514,7 +516,7 @@ export function outcomeEvents<S extends OutcomeSink>(sink: S, bus: ConversationE
     for (const [key, value] of Object.entries(fields)) {
       if (value !== undefined) untrusted[key] = untrustedText(value, 'party');
     }
-    emitSafely(bus, { ...ref, type: 'message.taken', data: { messageId: message.id, why: outcome.why }, untrusted });
+    emitSafely(bus, { ...ref, type: 'message.taken', data: { messageId: message.id, why }, untrusted });
   };
   return new Proxy(sink, {
     get: (obj, key) => (key === 'record' ? record : Reflect.get(obj, key, obj)),

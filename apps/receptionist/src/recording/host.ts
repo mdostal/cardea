@@ -158,6 +158,8 @@ export interface SessionRecording {
    * PANT-2921): what the caller said, or what they heard.
    */
   noteLine(role: 'party' | 'assistant', text: string): void;
+  /** Whether the caller's latest line was kept: not once recording is stopped, and then no copy of it is either. */
+  keptLine(): boolean;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -245,6 +247,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       refs.set(sessionId, channelSessionRef);
       const recorder = deps.recorder;
       let turns = 0;
+      let lineKept = true;
       let speaker: string | undefined;
       /** True while a turn is answered whose model calls carry the stop notice. */
       let notice: RecordingChange['reason'] | undefined;
@@ -260,6 +263,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
+        lineKept = sessions.state(sessionId) !== 'stopped';
         sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker);
         speaker = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
@@ -333,8 +337,10 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         },
         noteLine(role, text) {
           const line = text.trim();
+          if (role === 'party') lineKept = sessions.state(sessionId) !== 'stopped';
           if (line !== '') sessions.noteTurn(sessionId, role, line);
         },
+        keptLine: () => lineKept,
         noteSpeaker(label) {
           // A platform's text: one line of it, and not more than a name needs.
           const plain = label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();

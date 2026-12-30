@@ -27,19 +27,3 @@ function saysSomething(sentence: string): boolean {
 /** `said`: the caller's own lines, in order. */
 export const leftSomething = (said: readonly string[]): boolean =>
   said.some((line) => /\d(?:[\s().-]*\d){6}|\S@\S+\.\S/.test(line) || line.split(/[.!?]+/).some(saysSomething));
-
-/** They had the wrong number: nothing they said is for anybody here. */
-const WRONG_NUMBER = /\bwrong (?:number|person|place|company)\b/i;
-/** A question that still asks for something to be passed on or done. */
-const PASS_ON =
-  /\b(?:tell|ask|let|give|pass|have|remind)\b.*\b(?:him|her|them|know|call|ring|\p{Lu}\p{L}+)\b|\bcall (?:me|us)\b/u;
-
-/**
- * Whether somebody who said goodbye before a message was taken left one (PANT-4295): something that says more than
- * a name or a wish to be put through, and is not only a question of theirs that was answered.
- */
-export const leftMessage = (said: readonly string[]): boolean => {
-  if (said.some((line) => WRONG_NUMBER.test(line))) return false;
-  const told = said.flatMap((line) => line.match(/[^.!?]+[.!?]*/g) ?? []);
-  return leftSomething(told.filter((sentence) => !sentence.includes('?') || PASS_ON.test(sentence)));
-};

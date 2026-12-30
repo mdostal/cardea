@@ -152,7 +152,8 @@ describe('on live speech', () => {
     expect(await call.forward()).toMatchObject({ code: 'ok', ended: true });
     // Nobody takes it: the record starts with who, what about and the answers.
     await call.live.finish({ by: 'forward_result', result: { targetId: 'studio-desk', mode: 'cold', reached: 'no' } });
-    expect(call.records[0]?.outcome).toEqual({ kind: 'ended', why: 'completed' });
+    expect(call.records[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+    expect(call.records[0]?.message?.note).toContain('Nobody took the call after they said:');
     expect(call.records[0]?.summary).toContain('nobody took the call. Name given: "Riley Sample".');
     expect(call.records[0]?.summary).toContain(
       'Asked "Which part is slow today?", they said "The invoices, by hand.".',

@@ -1,11 +1,12 @@
 // S1.117: outside the carrier path nothing records audio. The terminal and the browser voice
 // (LiveKit) paths keep a transcript only, the call record says so, and after a stop no further
 // turn text is stored: not in the call's turns and not in its events.
+
 import { firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { LIVEKIT_CAPABILITIES } from '../../src/adapters/voice-runtime/livekit/runtime.js';
 import { createCallRecordsAccess } from '../../src/calls/sqlite-store.js';
-import { createConversationHost } from '../../src/channels/host.js';
+import { createConversationHost, NOT_KEPT_NOTE } from '../../src/channels/host.js';
 import { createEventBus } from '../../src/events/bus.js';
 import { composeEvents } from '../../src/events/compose.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../src/events/journal.js';
@@ -153,13 +154,18 @@ describe('S1.117 transcript-only paths', () => {
       ]);
       const everything = JSON.stringify([run.stored, run.events]);
       expect(everything).not.toContain('book design');
+      // The message they left all the same has only what came before, and says that more is missing (PANT-4295).
+      expect(run.stored?.call.outcome.kind).toBe('message_taken');
+      expect(everything).toContain('Hello, my name is Riley Sample. Please stop recording.');
+      expect(everything).toContain(NOT_KEPT_NOTE);
       expect(everything).not.toContain('nothing more is kept');
       expect(everything).not.toContain('pass that on');
-      // The events kept: the stop itself, and after it none that carries text.
+      // The events kept: the stop itself, and after it none that carries text but the message, checked above.
       const stop = run.events.findIndex((event) => event.type === 'recording.state');
       expect(stop).toBeGreaterThan(-1);
       expect(run.events[stop]?.data).toEqual({ from: 'recording', to: 'stopped', reason: 'caller_request' });
-      for (const event of run.events.slice(stop + 1)) expect(event.untrusted, event.type).toBeUndefined();
+      for (const event of run.events.slice(stop + 1).filter((one) => one.type !== 'message.taken'))
+        expect(event.untrusted, event.type).toBeUndefined();
       expect(run.events.at(-1)?.type).toBe('session.ended');
       // The model was still told, once, and the stop left one audit row.
       expect(run.wired.callerStops).toHaveLength(1);

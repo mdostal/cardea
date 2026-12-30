@@ -1,147 +1,102 @@
 // Whether the other party just said goodbye (PANT-4295). Nothing is asked of somebody who is leaving: they get a
-// goodbye back, and what they left is kept. Only the end of what they said counts, so "before I say goodbye, one
-// question" and "bye, oh wait, what are your hours" go on. Taking somebody who goes on talking for somebody who leaves
-// ends their call, so in doubt it is no goodbye. Pure, and read by code only; nothing here is copied. English only.
+// goodbye back, and what they left is kept. Ending a call on a guess is worse than one more question, so the rule is
+// narrow: the turn ends with a goodbye that stands on its own, and asks nothing. Whatever only looks like one
+// (`maybeLeaving`) gets one short "Anything else?", and silence ends the call. Pure, and read by code only; nothing
+// here is copied. English only.
 
-/** Words that start something more, or make a phrase part of a longer sentence. */
-const GOES_ON =
-  /\b(?:but|before|wait|actually|oh|one|question|can|could|what|when|where|who|why|how|which|that|do|does|is|are|will|would|if|because|also|just|need|want|have|has|tell|to|from|at|on|of|about|the|a|an|my|our|your|their|his|her|its|this|it|way|by|with|in)\b/iu;
-const fewWords = (text: string, most: number): boolean => text.split(/\s+/u).filter(Boolean).length <= most;
-
-/** "Goodbye", "bye-bye": a goodbye wherever the sentence ends with it. */
-const BYE = /\b(?:good ?-?bye|bye(?:[\s-]?bye)*|buh-?bye|cheerio|farewell)\b/giu;
-/** In front of it these make it no goodbye: "before I say goodbye", "calling from Bye Bakery", "how do you spell bye". */
-const NO_BYE =
-  /\b(?:say|saying|said|says|spell|spelled|mean|means|word|heard?|wave[ds]?|waving|kiss(?:ed)?|wish(?:ed)?|before|until|without|never|called|named|from|for|with|at|in|of|by|is|are|was|a|an|the|my|your|his|her|our|their|to|don['’]?t|can|could)\s*["'“”‘’]?$/iu;
-
-/** What may stand before a phrase at the start of a sentence: "no, okay then, I'm afraid I have to go". */
-const OPENERS =
-  /^(?:(?:ok(?:ay)?|thanks|thank you|cheers|so much|very much|a lot|great|perfect|cool|lovely|wonderful|excellent|good|nice|fine|sure|all right|alright|right|well|no|nope|yes|yeah|yep|so|and|but|then|now|anyway|anyways|oh|ah|um+|uh+|sorry|look|listen|hey|please|will do|i think|i['’]m afraid|i am afraid|i guess|unfortunately)(?=\s|$)\s*)+/iu;
-/** Words of thanks right before a phrase, in speech that comes without commas: "thank you for your help have a good day". */
-const THANKED =
-  /\b(?:thanks|thank you|ok(?:ay)?|cheers)(?: (?:so|very) much| a lot| again)?(?: for (?:your|the|all your|all the) \p{L}+)?\s*$/iu;
-
+/** Words that may stand before a goodbye, or make up a whole answer, and mean nothing more. */
+const FILLED =
+  "(?:ok|okay|all good|no worries|alright|all right|right|great|perfect|good|cool|lovely|wonderful|excellent|nice|fine|sure|well|yes|yeah|yep|no|nope|and|so|then|now|oh|ah|um+|uh+|sorry|will do|you too|same to you|for now|again|everyone|everybody|(?:thank you|thanks|cheers)(?: (?:so|very) much| a lot| again)?(?: for (?:(?:all )?(?:your|the) )?(?:help|time|call|calling|patience|assistance|information|info|everything|having me|helping))?|(?:and )?(?:that(?:['’]s| is| was|s)|this is) (?:it|all)(?: from me| for (?:now|today))?|i appreciate it|appreciate it)";
+const BYE = '(?:good ?-?bye|bye(?:[ -]?bye)*|buh-?bye|cheerio|farewell)';
 const WHEN =
-  '(?:later|soon|then|tomorrow|tonight|around|there|again|next (?:week|time|month)|(?:on |at |in )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:on|at|in) [\\p{L}\\d]+(?: [\\p{L}\\d]+)?)';
-/**
- * Phrases that are a goodbye only as a sentence of their own, or right after thanks: in the middle of one they mean
- * something else ("we already have a good one", "where do I have to go", "our nurses take care").
- */
-const WEAK: readonly { phrase: RegExp; after(text: string): boolean }[] = [
-  {
-    phrase: /^(?:(?:i|we)(?:['’]ll| will) )?see (?:you|ya)(?: all| guys)?\b/iu,
-    after: (text) => new RegExp(`^(?:${WHEN}(?: |$))*$`, 'iu').test(text) || (fewWords(text, 2) && !GOES_ON.test(text)),
-  },
-  {
-    phrase: /^(?:(?:i|we)(?:['’]ll| will) )?(?:talk|speak)(?: to (?:you|ya)| with you)? (?:later|soon|tomorrow)\b/iu,
-    after: (text) => fewWords(text, 2) && !GOES_ON.test(text),
-  },
-  {
-    phrase:
-      /^(?:you )?(?:have|enjoy) (?:a (?:very )?(?:good|nice|great|lovely|wonderful|blessed) (?:rest of (?:your|the) )?(?:day|one|evening|afternoon|morning|night|week|weekend)|the rest of your (?:day|week|evening))\b/iu,
-    after: (text) => /^(?:you too|ahead)$/iu.test(text) || (fewWords(text, 2) && !GOES_ON.test(text)),
-  },
-  {
-    phrase: /^(?:you )?(?:take care|good ?night)\b/iu,
-    after: (text) =>
-      /^(?:now|then|of yourself|everyone|all)?$/iu.test(text) || (fewWords(text, 1) && !GOES_ON.test(text)),
-  },
-  {
-    phrase:
-      /^(?:(?:i|we)(?: really| just)?(?:['’]ve| have)? got to|(?:(?:i|we)(?:['’]ve)?(?: really| just)? )?gotta|(?:i|we)(?: really| just)? (?:have to|need to|must|should|had better)|(?:i|we)['’]d better) (?:go|get going|run|leave|jump|hang up)\b/iu,
-    after: (text) => /^(?:now|then|soon|sorry|here|i['’]m sorry|(?:into|to) (?:a|my|another) meeting)?$/iu.test(text),
-  },
-];
+  '(?: (?:all|guys|around|there|then|soon|later|tomorrow|tonight|again|next (?:week|time|month)|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day))*';
+const PART = `(?:${BYE}|(?:(?:i|we)(?:['’]?ll| will) )?see (?:you|ya)${WHEN}|(?:(?:i|we)(?:['’]?ll| will) )?(?:talk|speak)(?: (?:to|with) (?:you|ya))? (?:later|soon|tomorrow)|(?:you )?(?:have|enjoy) (?:an? |the )?(?:(?:very|really) )?(?:(?:good|nice|great|lovely|wonderful|blessed) )?(?:rest of (?:your|the) )?(?:day|one|evening|afternoon|morning|night|week|weekend)|(?:you )?take care(?: of yourself)?|good ?night)`;
 
-/** A clause that hangs on another one, or asks: a weak phrase after it belongs to it. */
-const HANGS_ON =
-  /^(?:if|when|whenever|because|since|while|until|unless|before|after|that(?! is\b| was\b|['’]s)|which|who|whose|as soon as)\b/iu;
+const NOTHING_MORE = new RegExp(`^(?:${FILLED}(?: |$))+$`, 'iu');
+const WHOLLY_PARTING = new RegExp(`^(?:${FILLED} )*${PART}(?: (?:${FILLED}|${PART}))*$`, 'iu');
+const WHOLLY_BYE = new RegExp(`^(?:${FILLED} )*${BYE}(?: (?:${FILLED}|${PART}))*$`, 'iu');
+const ENDS_WITH_BYE = new RegExp(`(?:^| )${BYE}(?: ${FILLED})*$`, 'iu');
+
+/** In front of a goodbye these make it something said about one: "tell them goodbye", "how do you spell bye". */
+const ABOUT_BYE =
+  /\b(?:say|saying|said|says|tell|telling|told|wish\w*|bid|spell\w*|mean\w*|word|wav\w+|kiss\w*|gets?|like|went|before|until|without|never|if|when|called|named)(?: \S+){0,3}$/iu;
+/** The same of the clause before it: "then he just said, bye", "when you leave, bye". */
+const LEADS_TO_BYE =
+  /\b(?:say|saying|said|says|tell|told|word|spell|mean|like|went|called|named)$|^(?:if|when|whenever|before|until|because)\b/iu;
 const ASKS_FIRST =
-  /^(?:can|could|may|should|shall|would|will (?!do\b)|do|does|did|is|are|am|was|were|where|what|when|how|who|why|which)\b/iu;
+  /^(?:can|could|may|shall|should|would|will(?! do\b)|do|does|did|is|are|am|was|were|where|what|when|how|who|why|which)\b/iu;
+const LEAVES =
+  /^(?:i|we)(?:['’]?ve| have|['’]?d| really| just)* (?:got to|gotta|have to|need to|must|should|better) (?:go|get going|run|leave|jump|hang up|head out)(?: (?:now|then|soon|sorry|here))*$|^gotta (?:go|run)(?: now)?$/iu;
 
 const plain = (text: string): string =>
   text
     .replace(/[^\p{L}\p{N}'’\s-]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim();
-
-/** What may follow either kind: thanks, which change nothing. */
-const withoutThanks = (text: string): string =>
-  plain(text)
-    .replace(/\b(?:(?:and )?(?:thank you|thanks|cheers))\b.*$/iu, '')
-    .trim();
-
-function saysBye(sentence: string): boolean {
-  return [...sentence.matchAll(BYE)].some((match) => {
-    if (NO_BYE.test(sentence.slice(0, match.index))) return false;
-    const after = withoutThanks(sentence.slice(match.index + match[0].length)).replace(
-      /^(?:for now|now|then|and|everyone|everybody|you guys|you too)\b\s*/iu,
-      '',
-    );
-    return after === '' || [...after.matchAll(BYE)].length > 0 || (fewWords(after, 3) && !GOES_ON.test(after));
-  });
-}
-
-function saysWeakly(sentence: string): boolean {
-  const clauses = sentence
-    .split(/[,;:–—]+/u)
-    .map(plain)
-    .filter(Boolean);
-  return clauses.some((clause, i) => {
-    const before = clauses[i - 1] ?? '';
-    const thanked = THANKED.test(before);
-    // "If nobody answers, I have to go", "can you tell me, do I have to go": part of what came before.
-    if (HANGS_ON.test(before) || (ASKS_FIRST.test(clauses[0] ?? '') && i > 0 && !thanked)) return false;
-    const starts = [clause, clause.replace(OPENERS, '')];
-    // Without commas: right after the thanks, wherever they stand.
-    for (const { index } of clause.matchAll(/(?<=\s)\S/gu)) {
-      if (THANKED.test(clause.slice(0, index))) starts.push(clause.slice(index));
-    }
-    const rest = clauses.slice(i + 1).join(' ');
-    return starts.some((start) =>
-      WEAK.some(({ phrase, after }) => {
-        const found = phrase.exec(start);
-        return found !== null && after(withoutThanks(`${start.slice(found[0].length)} ${rest}`));
-      }),
-    );
-  });
-}
-
-const partsWith = (sentence: string): boolean => saysBye(sentence) || saysWeakly(sentence);
-
 const sentencesOf = (said: string): string[] =>
-  said.match(/[^.!?]+[.!?]*/gu)?.filter((one) => /\p{L}/u.test(one)) ?? [];
+  said.match(/[^.!?…]+[.!?…]*/gu)?.filter((one) => /\p{L}/u.test(one)) ?? [];
+const withoutFilled = (text: string): string => text.replace(new RegExp(`^(?:${FILLED} )+`, 'iu'), '');
+/** "Thanks, Robin.", "bye, Robin": the name at the end changes nothing. */
+const withoutName = (sentence: string): string => plain(sentence).replace(/ \p{Lu}\p{Ll}+$/u, '');
+const asks = (sentence: string): boolean =>
+  sentence.includes('?') || ASKS_FIRST.test(plain(sentence)) || ASKS_FIRST.test(withoutFilled(plain(sentence)));
 
-/** Nothing but thanks, a yes or "you too": after a goodbye it changes nothing. */
-const ONLY_THANKS =
-  /^(?:(?:ok(?:ay)?|thanks|thank you|cheers|yes|yeah|no|all right|alright|great|perfect|you too|same to you|so much|very much|a lot|again|for (?:your|the|all your) (?:help|time|call)|then|and)(?=\s|$)\s*)+$/iu;
-const onlyThanks = (one: string): boolean => {
-  // "Thanks, Robin."
-  const words = plain(one).replace(/ \p{Lu}\p{Ll}+$/u, '');
-  return (
-    /^(?:ok(?:ay)?|thanks|thank you|cheers|yes|yeah|no|all right|alright|great|perfect|you too|same to you)\b/iu.test(
-      words,
-    ) &&
-    fewWords(words, 8) &&
-    !one.includes('?') &&
-    ONLY_THANKS.test(words)
-  );
-};
+/** Their last sentence that says more than thanks, when the thanks come after others; every sentence of theirs. */
+function lastOf(said: string): { all: string[]; last: string } {
+  const all = sentencesOf(said);
+  let at = all.length - 1;
+  while (at > 0 && NOTHING_MORE.test(withoutName(all[at] as string))) at -= 1;
+  return { all, last: all[at] ?? '' };
+}
 
-/** Whether what they said ends the conversation: its last sentence is a goodbye, and it is no question. */
+/** Whether what they said ends the conversation: a goodbye of its own at the end, and nothing asked in that turn. */
 export function saysGoodbye(said: string): boolean {
-  const sentences = sentencesOf(said);
-  // "Bye. Thank you so much." is one goodbye.
-  while (sentences.length > 1 && onlyThanks(sentences.at(-1) ?? '') && !partsWith(sentences.at(-1) ?? ''))
-    sentences.pop();
-  const last = sentences.at(-1)?.trim() ?? '';
-  return last !== '' && !last.endsWith('?') && partsWith(last);
+  const { all, last } = lastOf(said);
+  if (last === '' || all.some(asks)) return false;
+  if (WHOLLY_PARTING.test(withoutName(last)) || WHOLLY_PARTING.test(plain(last))) return true;
+  // "I'll call back later, bye."
+  const clauses = last.split(/[,;:–—]+/u).filter((one) => plain(one) !== '');
+  for (let i = 1; i < clauses.length; i += 1) {
+    const rest = clauses.slice(i).join(' ');
+    if (!LEADS_TO_BYE.test(plain(clauses[i - 1] as string)) && WHOLLY_BYE.test(withoutName(rest))) return true;
+  }
+  return false;
+}
+
+/** Whether it looks like they may be leaving, and is no clear goodbye: asked about once, never acted on. */
+export function maybeLeaving(said: string): boolean {
+  if (saysGoodbye(said)) return false;
+  const { last } = lastOf(said);
+  const words = withoutName(last);
+  const bye = new RegExp(`${BYE}(?: ${FILLED})*$`, 'iu').exec(words);
+  if (bye !== null && ENDS_WITH_BYE.test(words) && !ABOUT_BYE.test(words.slice(0, bye.index).trim())) return true;
+  return last
+    .split(/[,;:–—]+/u)
+    .map((clause) => withoutFilled(plain(clause)))
+    .some((clause) => LEAVES.test(clause.replace(new RegExp(`(?: ${FILLED})+$`, 'iu'), '')));
 }
 
 /** Whether they were leaving by the last of `lines`, their own in order: "Okay, bye." and then "Thanks." still is. */
 export function saidGoodbye(lines: readonly string[]): boolean {
-  const last = lines.findLastIndex((line) => /\p{L}/u.test(line) && !(onlyThanks(line) && !saysGoodbye(line)));
+  const last = lines.findLastIndex((line) => /\p{L}/u.test(line) && !NOTHING_MORE.test(withoutName(line)));
   return last >= 0 && saysGoodbye(lines[last] as string);
+}
+
+/** A greeting, and what fills a pause. */
+const GREETS =
+  '(?:can you hear me|(?:is |are )?(?:anyone|anybody|somebody|someone|you) there|how are you(?: today)?|oops|hello|hi|hey|hiya|there|good (?:morning|afternoon|evening|day)|morning|afternoon|evening|hm+|er+|mm+|mhm|uh huh|is|please|you)';
+/** The whole of a call to a wrong number: "sorry, I think I have the wrong number". */
+const WRONG_NUMBER =
+  "(?:(?:i think )?(?:i(?:['’]?ve| have)?(?: got| must have)? |it(?:['’]?s| is) |this is )?(?:dialled |dialed |called )?(?:the |a )?wrong number)";
+const EMPTY = new RegExp(`^(?:(?:${GREETS}|${FILLED}|${PART}|${WRONG_NUMBER})(?: |$))+$`, 'iu');
+
+/**
+ * Whether `lines`, all that the other party said, hold anything but greetings, goodbyes and a wrong number. No guess
+ * whether it is a message: one word more, and it says something (PANT-4295).
+ */
+export function saidSomething(lines: readonly string[]): boolean {
+  const all = plain(lines.map((line) => `${line} `).join(''));
+  return /[\p{L}\p{N}]/u.test(all) && (!EMPTY.test(all) || /^(?:no|yes|nope|yep|yeah)$/iu.test(all));
 }
 
 /** A sentence that asks for something, with a question mark or without one. */
@@ -150,11 +105,26 @@ const ASKS =
 /** A goodbye in a line of ours. */
 const PARTS =
   /\b(?:good ?-?bye|bye|take care|good ?night|see you|(?:talk|speak) (?:to you )?(?:later|soon)|have a (?:\w+ )?(?:good|nice|great|lovely|wonderful) \w+)\b/iu;
+const spoken = (text: string): string[] => text.match(/[^.!?]+(?:[.!?]+["')\]]*)?\s*/gu) ?? [];
 
 /** `text` with what may be said to somebody who is leaving: no question, and a goodbye at its end. */
 export function onlyGoodbye(text: string): string {
-  const kept = (text.match(/[^.!?]+(?:[.!?]+["')\]]*)?\s*/gu) ?? []).filter((one) => !ASKS.test(one));
-  const left = kept.join('').trim();
+  const left = spoken(text)
+    .filter((one) => !ASKS.test(one))
+    .join('')
+    .trim();
   if (!/\p{L}/u.test(left)) return 'Goodbye.';
   return PARTS.test(left) ? left : `${left} Goodbye.`;
 }
+
+export const ANYTHING_ELSE = 'Anything else?';
+/** `text` for somebody who may be leaving: no goodbye yet, and one short question. */
+export function anythingElse(text: string): string {
+  const left = spoken(text)
+    .filter((one) => !PARTS.test(one))
+    .join('')
+    .trim();
+  return left.includes('?') ? left : `${left} ${ANYTHING_ELSE}`.trim();
+}
+/** Whether we asked that already. */
+export const askedAnythingElse = (line: string): boolean => /\banything else\b[^.!?]*\?/iu.test(line);

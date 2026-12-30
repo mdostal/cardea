@@ -96,11 +96,12 @@ describe('live events on the stored phone path', () => {
       'character.state',
       'runtime.signal',
       'character.state',
+      'message.taken',
       'usage.recorded',
       'action.decided',
       'session.ended',
     ]);
-    expect(stored.events.at(-1)?.data).toMatchObject({ outcome: 'ended', why: 'caller_hung_up', turns: 2 });
+    expect(stored.events.at(-1)?.data).toMatchObject({ outcome: 'message_taken', turns: 2 });
     expect(printed.out).not.toContain(FAKE_CALLER);
   });
 

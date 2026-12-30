@@ -230,7 +230,10 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       // The runtime tells the governor what was heard of an interrupted reply.
       noteInterrupted: () => {},
       noteActivity: () => void governor.observe({ type: 'activity' }),
-      hold: (held: boolean) => governor.hold(held),
+      hold: (held: boolean) => {
+        deps.finish.heldByOperator?.(held);
+        governor.hold(held);
+      },
       endsAt: () => endsAt,
       noteExchange: (line: ExchangedLine) => {
         operatorChars += operatorCharsOf(line);
@@ -273,7 +276,10 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
         anticipate: (turn: Turn) => conversation.anticipate(turn),
-        hold: (held: boolean) => conversation.hold(held),
+        hold: (held: boolean) => {
+          deps.finish.heldByOperator?.(held);
+          conversation.hold(held);
+        },
         endsAt: () => endsAt,
         noteExchange: (line: ExchangedLine) => {
           operatorChars += operatorCharsOf(line);

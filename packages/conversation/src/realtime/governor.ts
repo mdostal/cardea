@@ -20,7 +20,7 @@
 import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
 import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
-import { onlyGoodbye, saidGoodbye } from '../loop/goodbye.js';
+import { ANYTHING_ELSE, askedAnythingElse, maybeLeaving, onlyGoodbye, saidGoodbye } from '../loop/goodbye.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import { createQuietWatch } from '../loop/quiet.js';
 import {
@@ -152,6 +152,9 @@ export function createRealtimeGovernor(
   let latestWords = '';
   /** The party said goodbye last: nothing is asked of them any more (PANT-4295). */
   let leaving = false;
+  /** It may be a goodbye: the model's end waits for one "Anything else?", once. */
+  let unsure = false;
+  let askedMore = false;
   /** A message the model took that still waited for one more answer. */
   let waiting: DecisionAction | null = null;
   let callsThisTurn = 0;
@@ -295,6 +298,13 @@ export function createRealtimeGovernor(
       cfg.onLeaving !== undefined &&
       !held &&
       saidGoodbye(history.filter((one) => one.role === 'party').map((one) => one.text));
+    unsure =
+      cfg.onLeaving !== undefined &&
+      !held &&
+      !leaving &&
+      !askedMore &&
+      maybeLeaving(line) &&
+      !history.some((one) => one.role === 'assistant' && askedAnythingElse(one.text));
     for (const [key, value] of Object.entries(read)) {
       const said = history.filter((one) => one.role === 'party').map((one) => one.text);
       if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
@@ -362,10 +372,10 @@ export function createRealtimeGovernor(
   };
 
   /** The application's check of the text so far: how far it may be released, or `cut`. Throwing holds nothing back. */
-  const checked = (text: string): number | 'cut' | { instead: string } => {
+  const checked = (text: string, done = false): number | 'cut' | { instead: string } => {
     if (!cfg.checkReply) return text.length;
     try {
-      const answer = cfg.checkReply(text, state());
+      const answer = cfg.checkReply(text, state(), done);
       if (answer === 'cut' || typeof answer === 'object') return answer;
       return typeof answer === 'number' && Number.isFinite(answer)
         ? Math.max(0, Math.min(text.length, answer))
@@ -406,7 +416,7 @@ export function createRealtimeGovernor(
       finding = { check: 'unreadable_output', reason: 'policy_violation' };
     }
     if (finding) return refuseResponse(response, finding);
-    const whole = current ? response.text.length : checked(response.text);
+    const whole = current ? response.text.length : checked(response.text, true);
     if (typeof whole !== 'number') {
       response.state = 'cut';
       return whole === 'cut' ? CUT : cutWith(whole.instead, false);
@@ -512,6 +522,14 @@ export function createRealtimeGovernor(
     finish(action, 'decision');
     if (line !== undefined) history.push({ role: 'assistant', text: line });
     return result('ok', { ended: true, ...(line !== undefined ? { line } : {}) });
+  };
+
+  /** Asks somebody who may be leaving whether there is more, instead of ending the call on a guess. */
+  const anythingMore = (): RealtimeFunctionResult => {
+    unsure = false;
+    askedMore = true;
+    noteSaid(ANYTHING_ELSE);
+    return result('ask_first', { line: ANYTHING_ELSE });
   };
 
   /** The gate, then the same check again; a gate that throws turns the action into a message. */
@@ -623,6 +641,10 @@ export function createRealtimeGovernor(
         const passed = gated({ type: 'take_message', message });
         if (isHold(passed)) return tooEarly(passed);
         if (leaving && passed?.type === 'take_message') return decided(leavingWith('goodbye', passed) ?? passed);
+        if (unsure && passed?.type === 'take_message') {
+          waiting = passed;
+          return anythingMore();
+        }
         if (passed?.type === 'take_message' && !askedBeforeMessage && cfg.askBeforeMessage) {
           // As in the turn loop: the application may ask one thing before a message ends the call, once.
           askedBeforeMessage = true;
@@ -646,6 +668,7 @@ export function createRealtimeGovernor(
         if (!parsed.success) return result('invalid_arguments');
         const passed = gated({ type: 'end', reason: parsed.data.reason });
         if (isHold(passed)) return tooEarly(passed);
+        if (unsure && passed !== null) return anythingMore();
         return decided(leaving && passed ? (leavingWith('goodbye', waiting ?? passed) ?? passed) : passed);
       }
       case 'note_answer': {

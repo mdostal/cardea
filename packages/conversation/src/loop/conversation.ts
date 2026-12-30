@@ -45,7 +45,7 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
-import { onlyGoodbye, saidGoodbye } from './goodbye.js';
+import { anythingElse, askedAnythingElse, maybeLeaving, onlyGoodbye, saidGoodbye } from './goodbye.js';
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
@@ -780,6 +780,12 @@ export async function createConversation(
     const leaving =
       cfg.onLeaving !== undefined &&
       saidGoodbye([...history.filter((line) => line.role === 'party').map((line) => line.text), party]);
+    // It may be a goodbye: asked about once, and nothing ends on it.
+    const unsure =
+      cfg.onLeaving !== undefined &&
+      !leaving &&
+      maybeLeaving(party) &&
+      !history.some((line) => line.role === 'assistant' && askedAnythingElse(line.text));
 
     /** Ends the conversation with a scripted line: one reply, then the end event. */
     function* close(
@@ -1112,6 +1118,12 @@ export async function createConversation(
         const words = unfit || text.trim() === '' ? (lines.emptyClose?.[action.type] ?? '') : text;
         text = withinLength(onlyGoodbye(words), limits.maxOutputCharsPerTurn);
       }
+    }
+
+    if (unsure && (action === null || action.type === 'end' || action.type === 'take_message')) {
+      if (action?.type === 'take_message') waiting = action;
+      action = null;
+      text = withinLength(anythingElse(text === lines.refusal ? '' : text), limits.maxOutputCharsPerTurn);
     }
 
     // The model's line was written for the action the gate withheld: it is not said.

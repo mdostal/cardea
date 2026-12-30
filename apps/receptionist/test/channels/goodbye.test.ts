@@ -112,17 +112,22 @@ describe('a caller who says goodbye', () => {
   });
 
   it.each([
-    ['Hi, is this the pizza place?', 'Oh, sorry, wrong number. Bye.'],
+    ['Hi.', 'Oh, sorry, wrong number. Bye.'],
     ['Hello.', 'Bye.'],
   ])('leaves nothing after "%s"', async (...lines) => {
     const { record } = await call(lines, [say('This is Example Studio.'), say('Goodbye.')]);
     expect(record?.outcome.kind).toBe('ended');
   });
 
-  it('after a put-through nobody took, the message has the number too', async () => {
-    const { said, messageLeft } = await call(['Tell Robin the van is ready. Bye.'], [asks], { mode: 'message_only' });
+  it('after a put-through nobody took, the message has their words, and the number once it is stored', async () => {
+    const { said, messageLeft, record } = await call(['Tell Robin the van is ready. Bye.'], [asks], {
+      mode: 'message_only',
+    });
     expect(said).toEqual(['Goodbye.']);
-    expect(messageLeft).toMatchObject({ callbackNumber: FROM });
+    expect(messageLeft?.note).toContain('Tell Robin the van is ready.');
+    // Not before the summary is written: a model may write it (D157).
+    expect(messageLeft?.callbackNumber).toBeUndefined();
+    expect(record?.message).toMatchObject({ callbackNumber: FROM });
   });
 
   it('is not leaving in the middle of a sentence', async () => {

@@ -5,6 +5,7 @@ import {
   createRealtimeGovernor,
   type DecisionAction,
   defaultLimits,
+  maybeLeaving,
   onlyGoodbye,
   type RealtimeGovernorConfig,
   saidGoodbye,
@@ -28,14 +29,6 @@ describe('a goodbye', () => {
     'Bye everyone, thank you.',
     'Great. Bye. Thank you so much.',
     'Tell him the van is ready. Goodbye.',
-    'Can you pass that on? Thanks, bye.',
-    'Tell him the van is ready bye',
-    'I have to go now.',
-    'Sorry, I have to go.',
-    "Okay, I've got to run.",
-    'Gotta go, thanks.',
-    "I'm afraid I have to go.",
-    'We need to leave now, thank you.',
     'No, have a nice day.',
     'Have a good one.',
     'You have a great day.',
@@ -105,6 +98,25 @@ describe('a goodbye', () => {
     '',
   ])('is not "%s"', (said) => expect(saysGoodbye(said)).toBe(false));
 
+  it.each([
+    'Tell him the van is ready bye',
+    'I have to go now.',
+    'Sorry, I have to go.',
+    "Okay, I've got to run.",
+    'Gotta go, thanks.',
+    'So we need to leave.',
+  ])('may be "%s", which ends nothing', (said) => {
+    expect(saysGoodbye(said)).toBe(false);
+    expect(maybeLeaving(said)).toBe(true);
+  });
+  it.each([
+    'We want to tell Excel goodbye.',
+    'Okay.',
+    'Thanks, bye.',
+    'How do you spell goodbye',
+    'We need to leave a note.',
+  ])('nothing of the sort: "%s"', (said) => expect(maybeLeaving(said)).toBe(false));
+
   it('is still one after a thanks on a line of its own, and not after anything else', () => {
     expect(saidGoodbye(['The van is ready.', 'Okay, bye.', 'Thanks.'])).toBe(true);
     expect(saidGoodbye(['Bye.', 'Okay, thank you so much.', 'You too.'])).toBe(true);
@@ -172,6 +184,15 @@ describe('the turn loop', () => {
     expect(talk.end('caller_ended').action).toEqual(take);
   });
 
+  it('somebody who may be leaving is asked once whether there is more, and nothing ends on a guess', async () => {
+    const end = { type: 'end', reason: 'completed' } as const;
+    const talk = await start({ llm: scriptedLlm([say('Goodbye.', end), say('Goodbye.', end)]), ...hooks() });
+    expect(replies(await turn(talk, 'So we need to leave.'))).toEqual(['Anything else?']);
+    expect(talk.outcome()).toBeUndefined();
+    await turn(talk, 'We need to leave now.');
+    expect(talk.outcome()?.action).toEqual(end);
+  });
+
   it('is unchanged in the middle of a sentence, and without the hook', async () => {
     const middle = await start({ llm: scriptedLlm([say('Go ahead.')]), ...hooks() });
     expect(replies(await turn(middle, 'Before I say goodbye, one question.'))).toEqual(['Go ahead.']);
@@ -219,6 +240,15 @@ describe('live speech', () => {
     const result = await governor.call({ name: 'take_message', arguments: { reason: 'the van is ready' } });
     expect(result).toEqual({ code: 'ok', ended: true });
     expect(governor.outcome()?.action).toEqual(take);
+  });
+
+  it('asks somebody who may be leaving once, and lets the model end after that', async () => {
+    const { governor, hears } = live();
+    hears('So we need to leave.');
+    const end = { name: 'end', arguments: { reason: 'completed' } } as const;
+    expect(await governor.call(end)).toEqual({ code: 'ask_first', line: 'Anything else?' });
+    hears('We need to leave now.');
+    expect(await governor.call(end)).toMatchObject({ code: 'ok', ended: true });
   });
 
   it('ends by itself after a goodbye, and never asks whether they are still there', () => {

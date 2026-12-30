@@ -41,6 +41,8 @@ import {
   createConversationHost,
   fixedLinesOf,
   type HostedConversationHost,
+  leftBehindBy,
+  wayBackFrom,
 } from '../channels/host.js';
 import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
@@ -1506,6 +1508,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             newMessageId: () => `m${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
             now: () => call.endedAt,
             ...(call.messageOnly === true ? { messageOnly: true } : {}),
+            leftBehind: ({ history }, ended, message) =>
+              leftBehindBy({
+                message,
+                said: history.flatMap((line) => (line.role === 'party' ? [line.text] : [])),
+                facts: {},
+                confirmed: message !== undefined,
+                how: ended,
+              }),
+            withWayBack: wayBackFrom(call.ends?.from, () => []),
           },
           conversation,
           how,

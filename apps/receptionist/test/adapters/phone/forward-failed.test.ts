@@ -112,11 +112,14 @@ describe('phone channel failed forward (S1.96)', () => {
     await call.sessionEnded();
     const answer = await call.dialResult('no-answer', { CallStatus: 'completed' });
     expect(answer.twiml?.children.map((c) => c.name)).toEqual(['Hangup']);
-    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'completed' }]);
+    expect(rig.outcomes.map((entry) => entry.outcome)).toMatchObject([
+      { kind: 'message_taken', why: 'forward_failed' },
+    ]);
+    expect(rig.outcomes[0]?.message?.note).toContain(CALLER_LINES[0]);
     expect(rig.channel.activeCalls()).toBe(0);
   });
 
-  it('a caller who hangs up instead of leaving a message ends the call with no message', async () => {
+  it('a caller who hangs up instead of leaving a message leaves what they said before (PANT-4295)', async () => {
     const rig = phoneRig({ llm: scriptedLlm(await fixtureDecisions('fit-forward.convo.yaml')) });
     const call = await rig.carrier.call();
     await call.connect();
@@ -125,8 +128,10 @@ describe('phone channel failed forward (S1.96)', () => {
     await call.operator({ kind: 'unreached', status: 'busy' });
     await call.connect();
     await call.hangUp();
-    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'completed' }]);
-    expect(rig.outcomes[0]?.message).toBeUndefined();
+    expect(rig.outcomes.map((entry) => entry.outcome)).toMatchObject([
+      { kind: 'message_taken', why: 'forward_failed' },
+    ]);
+    expect(rig.outcomes[0]?.message?.note).toContain(CALLER_LINES[0]);
     expect(rig.channel.activeCalls()).toBe(0);
   });
 
@@ -139,7 +144,10 @@ describe('phone channel failed forward (S1.96)', () => {
     expect(rig.channel.activeCalls()).toBe(1);
     rig.time.elapse(10 * 60_000);
     await rig.stop();
-    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'completed' }]);
+    expect(rig.outcomes.map((entry) => entry.outcome)).toMatchObject([
+      { kind: 'message_taken', why: 'forward_failed' },
+    ]);
+    expect(rig.outcomes[0]?.message?.note).toContain(CALLER_LINES[0]);
     expect(rig.channel.activeCalls()).toBe(0);
   });
 });

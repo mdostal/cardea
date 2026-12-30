@@ -407,8 +407,15 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     live = undefined;
     open = undefined;
     early = undefined;
-    heardPending = undefined;
     waitLineAt = undefined;
+    // What they said last, before the line went (PANT-4295): kept, whoever ended it, and never answered here.
+    const last = heardPending?.text.trim() ?? '';
+    heardPending = undefined;
+    if (last !== '') {
+      const turn = partyTurn([Object.freeze({ type: 'text', text: last, origin: 'party' })]);
+      if (governor.observe({ type: 'heard', turn }).verdict === 'drop') conversation.lastWords?.(last);
+      else history.push({ role: 'user', text: last });
+    }
     try {
       link?.socket?.close();
     } catch {

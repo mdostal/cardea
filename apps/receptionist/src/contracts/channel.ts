@@ -156,6 +156,11 @@ export interface LiveConversation {
    */
   messageLeft?(): MessageAfterForward | undefined;
   /**
+   * What the caller was saying, or had said without it becoming a turn, when the call ended (PANT-4295). A voice
+   * runtime tells it before it reports the end: it is kept in the record of the call and never answered.
+   */
+  lastWords?(text: string): void;
+  /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
    * is another conversation's (the message-only one after a failed forward). Nothing is recorded;
    * whoever follows the session live is told it is over, and how. Optional, idempotent.

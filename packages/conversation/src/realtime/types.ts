@@ -155,9 +155,13 @@ export interface RealtimeGovernorConfig
    * It gets the reply's text so far and returns how many of its characters may be released now, or
    * `cut` when the reply goes on to say something the application holds back (a question it may not
    * ask again). With `instead` it names the fixed line for a caller who would otherwise hear nothing. A hook that
-   * throws holds nothing back.
+   * throws holds nothing back. `done`: the reply ends here, so its last sentence is whole without a full stop.
    */
-  checkReply?: (text: string, state: Readonly<ConversationState>) => number | 'cut' | { instead: string };
+  checkReply?: (
+    text: string,
+    state: Readonly<ConversationState>,
+    done?: boolean,
+  ) => number | 'cut' | { instead: string };
   /**
    * Told each line the other party heard from the model, or from the governor on the application's
    * behalf: a reply that passed, the part of one heard before a cut or an interruption, and an

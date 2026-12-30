@@ -165,7 +165,7 @@ describe('cardea dev-phone (S1.101)', () => {
     await waitFor(() => !relay.isOpen());
     expect(phone.channel.activeCalls()).toBe(0);
     expect(outcomes).toHaveLength(1);
-    expect(lines.some((line) => line.startsWith('ended ('))).toBe(true);
+    expect(lines.some((line) => line.startsWith('message taken ('))).toBe(true);
   });
 
   it('names the fix when something is missing, and takes no secret as a flag', async () => {

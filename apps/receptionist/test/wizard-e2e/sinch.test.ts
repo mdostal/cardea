@@ -286,7 +286,8 @@ describe('Sinch calls', () => {
       await stream(await answered(post), 1, true);
       const calls = await stored(1);
       expect(calls).toHaveLength(1);
-      expect(calls[0]?.outcome.kind).not.toBe('message_taken');
+      // What they said is kept, once (PANT-4295).
+      expect(calls[0]?.outcome.kind).toBe('message_taken');
       // Sinch reports the dropped leg and then the caller's; neither dials anyone nor starts a stream.
       expect(await leg('agent', 'stream.ended')).toEqual([{ command: 'hangup', callName: 'caller' }]);
       expect(await leg('caller', 'caller.ended')).toEqual([{ command: 'hangup' }]);

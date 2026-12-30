@@ -176,6 +176,7 @@ export function createRelaySession(
   const finish = (end: RelayEnd, closing: readonly string[] = []): void => {
     if (ended) return;
     ended = true;
+    for (const text of [...waitingTurns.values(), unfinished]) if (text !== '') conversation.lastWords?.(text);
     timers.clear();
     inFlight?.abort();
     if (end.handoff) {
@@ -211,8 +212,12 @@ export function createRelaySession(
   };
 
   const waits = waitLines();
+  /** What was heard and is in no turn yet: whole turns waiting for the one before, and words still being said (PANT-4295). */
+  const waitingTurns = new Map<Turn, string>();
+  let unfinished = '';
   const runTurn = async (turn: Turn): Promise<void> => {
     if (ended) return;
+    waitingTurns.delete(turn);
     const abort = new AbortController();
     inFlight = abort;
     const lines: string[] = [];
@@ -264,6 +269,7 @@ export function createRelaySession(
   };
 
   const enqueue = (turn: Turn): void => {
+    waitingTurns.set(turn, spokenText(turn.parts) ?? '');
     queue = queue.then(() => runTurn(turn));
   };
 
@@ -279,6 +285,7 @@ export function createRelaySession(
         if (message.voicePrompt.trim() === '') return;
         askedStillThere = false;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
+        unfinished = message.last ? '' : message.voicePrompt;
         if (!message.last) {
           // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
           if (message.quiet === true) {

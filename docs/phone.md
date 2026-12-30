@@ -165,7 +165,7 @@ The carrier account, the number, the model and the public address are set up by 
 4. **The outcome.** One of three things happens:
    - **Forward.** A caller who fits is forwarded to the target the screening settings name. The number that is dialled comes from the settings only, never from anything in the call.
    - **Message.** A caller who does not fit, or who asks to leave a message, has a message taken, and the call ends.
-   - **End.** The caller hangs up, or a limit (time, turns, silence) ends the call with the closing line from the screening settings. Silence means nobody is speaking: the 15 seconds start when the receptionist has finished its line or the caller has stopped talking, not before.
+   - **End.** The caller hangs up, or a limit (time, turns, silence) ends the call with the closing line from the screening settings. What the caller said until then is kept as a message, with their own words (`docs/screening.md`, "What a caller leaves you"). Silence means nobody is speaking: the 15 seconds start when the receptionist has finished its line or the caller has stopped talking, not before.
 
 Each call ends with exactly one recorded outcome.
 
@@ -281,7 +281,7 @@ A caller who got nobody and left no word, or whose call broke on our side, shows
 
 | Kind | In Calls | When |
 | --- | --- | --- |
-| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller left no message. The call's summary starts with the name they gave, what it is about and what they answered. It counts the same when no phone could be rung, when the caller hung up while it rang, when the app was asked and nobody took it, and when the service stopped while it rang. The one exception is a SIP line that hands the call over with `refer`: the phone company does not say whether anybody answered. |
+| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and there is nothing of the caller's to keep as a message: they said nothing, or chose a time instead. When they did say something, you get that as a message instead of a missed call, with why it came: nobody took the put-through. The call's summary starts with the name they gave, what it is about and what they answered. It counts the same when no phone could be rung, when the caller hung up while it rang, when the app was asked and nobody took it, and when the service stopped while it rang. The one exception is a SIP line that hands the call over with `refer`: the phone company does not say whether anybody answered. |
 | `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
 | `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
 | `our_failure` | Missed: something of ours broke | Listening, speaking or the conversation itself failed for good and the call ended for it, whatever the caller had said. |
