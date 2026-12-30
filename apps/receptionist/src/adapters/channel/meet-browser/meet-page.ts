@@ -292,7 +292,7 @@ export function installVoice(camera?: MeetCameraBoot) {
         };
         const drawn = (img: PageImage | undefined): img is PageImage => Boolean(img?.complete && img.naturalWidth > 0);
 
-        const [name, ...parts] = (camera.displayName ?? '').split('·');
+        const [name, ...parts] = camera.asWritten ? [camera.displayName] : (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
@@ -380,6 +380,30 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.fill();
           };
           ctx.textAlign = 'left';
+          const dot = (x: number, y: number) => {
+            ctx.beginPath();
+            ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
+            if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
+            if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
+            ctx.arc(x, y, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
+            ctx.fill();
+          };
+          if (camera.asWritten) {
+            // The operator's own words, on one line and nothing beside them but the dot.
+            const own = (camera.displayName ?? '').trim();
+            let size = 30;
+            do {
+              size -= 1;
+              ctx.font = `bold ${size}px sans-serif`;
+            } while (size > 20 && width(own, size * 0.55) > 410);
+            const wide = Math.min(width(own, size * 0.55), 520);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            pill(18, canvas.height - 62, wide + 56, 46, 18);
+            dot(38, canvas.height - 39);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(own, 56, canvas.height - 39 + Math.round(size * 0.35), 520);
+            return;
+          }
           // Two short lines: name and state, then the title. Kept narrow, so it stands beside the chin (PANT-4485).
           const nameFont = 'bold 34px sans-serif';
           const smallFont = '25px sans-serif';
@@ -404,12 +428,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             if (persona) ctx.fillText(persona, x, top + 39, 200);
             x += nameWide + (nameWide > 0 ? 14 : 0);
             if (labelWide > 0) {
-              ctx.beginPath();
-              ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
-              if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
-              if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
-              ctx.arc(x + 11, top + 29, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
-              ctx.fill();
+              dot(x + 11, top + 29);
               ctx.fillStyle = '#e2e8f0';
               ctx.font = smallFont;
               if (label) ctx.fillText(label, x + 34, top + 38, 200);
@@ -653,7 +672,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.arc(cx, cy, RING_RADIUS, turn + Math.PI, turn + Math.PI * 1.55);
             ctx.stroke();
           }
-          if (cue) {
+          if (cue && !camera.asWritten) {
             ctx.fillStyle = cue.colour;
             ctx.fillRect(32, 32, 440, 104);
             // Dark words on a light badge, light ones on a dark badge.

@@ -562,7 +562,7 @@ export function googleMeet(
         url.origin + url.pathname,
         target.displayName,
         onWaiting,
-        camera,
+        camera && target.asWritten ? { ...camera, asWritten: true } : camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
         voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),

@@ -115,6 +115,8 @@ declare const window: {
   fake: Fake;
   cardeaLiveFaceKit: LiveFaceKit;
   pose: string;
+  words: string[];
+  ownFillText?: (text: string, ...rest: number[]) => void;
   cardeaVoice: { play(encoded: string): Promise<void> };
   cardeaCamera?: {
     setState(state: string): void;
@@ -122,6 +124,7 @@ declare const window: {
     liveFace(): FrameBudgetStats | undefined;
   };
 };
+declare const CanvasRenderingContext2D: { prototype: { fillText(text: string, ...rest: number[]): void } };
 declare const HTMLCanvasElement: { prototype: { getContext(kind: string, ...rest: unknown[]): unknown } };
 
 /** How many pixels differ clearly between two frames, inside a box of the 320x180 sample. */
@@ -206,7 +209,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
   /** The meeting page with the joiner's scripts, in the order `join` adds them, joined and showing frames. */
   async function meeting(
     faceBudget: NonNullable<MeetCameraBoot['faceBudget']>,
-    options: { noWebgl?: boolean } = {},
+    options: { noWebgl?: boolean; boot?: Partial<MeetCameraBoot> } = {},
   ): Promise<Page> {
     const context = await browser.newContext();
     contexts.push(context);
@@ -225,7 +228,12 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
       });
     }
     await page.addInitScript({ content: liveFaceKitScript() });
-    await page.addInitScript(installVoice, { ...STILLS, displayName: 'Ember · Front desk', faceBudget });
+    await page.addInitScript(installVoice, {
+      ...STILLS,
+      displayName: 'Ember · Front desk',
+      faceBudget,
+      ...options.boot,
+    });
     await page.goto(MEET_LINK);
     await page.evaluate(() => window.fake.join());
     await until(
@@ -365,6 +373,44 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     expect(moved.head).toBeGreaterThan(60);
     expect(moved.chest).toBeGreaterThan(5);
     expect(moved.wing).toBeGreaterThan(20);
+  }, 60_000);
+
+  it("shows the operator's own label as written, without the state, and everybody else's name with it", async () => {
+    const cues = { listening: { label: 'Listening', colour: '#7dd3a8' } };
+    /** Every word drawn on the camera, on the still picture and then on the live face. */
+    const words = async (boot: Partial<MeetCameraBoot>) => {
+      const page = await meeting({ ...live, budgetMs: 5_000 }, { boot: { cues, ...boot } });
+      const drawn = async () => {
+        await page.evaluate(() => {
+          const pen = CanvasRenderingContext2D.prototype;
+          const own = window.ownFillText ?? pen.fillText;
+          window.ownFillText = own;
+          const seen: string[] = [];
+          window.words = seen;
+          pen.fillText = function (text: string, ...rest: number[]) {
+            if (!seen.includes(text)) seen.push(text);
+            own.call(this, text, ...rest);
+          };
+        });
+        await pause(400);
+        return page.evaluate(() => [...window.words].sort());
+      };
+      await page.evaluate(() => window.cardeaCamera?.setState('listening'));
+      const still = await drawn();
+      expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(true);
+      await until(
+        () => stats(page),
+        (s) => (s?.frames ?? 0) >= 3,
+        'live face frames',
+      );
+      return { still, face: (await drawn()).filter((text) => text !== NOTICE) };
+    };
+    const label = 'Robin · Lighthouse Tours - Front desk';
+    expect(await words({ displayName: label, asWritten: true })).toEqual({ still: [label], face: [label] });
+    const usual = await words({ displayName: 'Robin (AI assistant)' });
+    expect(usual.still).toContain('Listening');
+    expect(usual.face).toContain('Listening');
+    expect(usual.face.join(' ')).toContain('AI assistant');
   }, 60_000);
 
   it('falls back to the stills when frames miss the budget', async () => {

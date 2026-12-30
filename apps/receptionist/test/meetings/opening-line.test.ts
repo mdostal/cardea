@@ -121,6 +121,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
 
       expect(seenTarget?.displayName).toBe('Robin Front Desk');
       expect(seenTarget?.displayName).not.toContain('(AI assistant)');
+      expect(seenTarget?.asWritten).toBe(true);
       expect(spokenOpening).toBeDefined();
       expect(spokenOpening?.startsWith('Welcome, this is Robin at Example Studio. I take notes.')).toBe(true);
     }

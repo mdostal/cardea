@@ -3,13 +3,13 @@
 // arrives there is recorded. No Google page is loaded, nothing opens on the desktop and nothing is heard. By hand:
 //
 //   npx tsx apps/receptionist/scripts/research/face-recorder.ts --character <folder> --script <plan.json> --out <folder>
-//       [--face 3d|2d|picture] [--graphics hidden|chip|software] [--clean] [--name 'Robin · Front desk'] [--only <seconds>]
+//       [--face 3d|2d|picture] [--graphics hidden|chip|software] [--clean] [--as-written] [--name 'Robin · Front desk'] [--only <seconds>]
 //
 // The plan is a list of steps in order: {"state": "listening"}, {"wait": 1.5}, {"say": "line.wav"} (the assistant's
 // recorded voice, relative to the plan; the next step waits until it ends) and {"guest": "question.wav"} (the other
 // person, mixed into the recording but never sent to the assistant's page). --graphics hidden runs an ordinary
 // Chromium on the joiner's own hidden display, as a meeting does; chip runs a headless one on the graphics chip;
-// software draws without a chip. --clean leaves out the sign and the name.
+// software draws without a chip. --as-written shows the name as the operator's own label, --clean no label at all.
 //
 // Written: face.webm, face.mp4 and stills/*.png (with ffmpeg), sheet.png (a picture every few seconds, labelled with
 // the state) and numbers.json: the frames that arrived, their size, the cores Chrome used, the graphics it named,
@@ -41,6 +41,7 @@ const { values } = parseArgs({
     face: { type: 'string', default: '3d' },
     graphics: { type: 'string', default: 'hidden' },
     name: { type: 'string', default: 'Robin · Front desk' },
+    'as-written': { type: 'boolean', default: false },
     clean: { type: 'boolean', default: false },
     only: { type: 'string' },
   },
@@ -141,6 +142,7 @@ try {
   await sender.addInitScript(installVoice, {
     ...rest,
     ...(values.clean ? {} : { displayName: values.name }),
+    ...(values['as-written'] ? { asWritten: true } : {}),
     faceBudget: {
       budgetMs: LIVE_FACE_BUDGET_MS,
       cooldownMs: LIVE_FACE_COOLDOWN_MS,
