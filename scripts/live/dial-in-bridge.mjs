@@ -90,6 +90,8 @@ const LINES = [
 ];
 
 const xml = (body) => `<?xml version="1.0" encoding="UTF-8"?>\n<Response>${body}</Response>`;
+// The second question of a call differs: an assistant turns down one it was just asked.
+let asked = 0;
 const url = (step) => `${base}/${secret}/${step}`;
 const speak = (line) => `<Speak>${line}</Speak>`;
 const ask = (step, line) =>
@@ -150,7 +152,9 @@ async function talk(member) {
       await speakTo('the remark that must not be kept', 'The green curtain was never ordered.', 'MAN');
     } else if (calling.length > 0 && minute() >= calling[0]) {
       calling.shift();
-      await speakTo('its name', `${values.name}, can you hear us? Please answer in one short sentence.`, 'WOMAN');
+      asked += 1;
+      const question = asked === 1 ? 'can you hear us?' : 'who is ordering the shelves?';
+      await speakTo('its name', `${values.name}, ${question} Please answer in one short sentence.`, 'WOMAN');
       // Time for the answer, so nothing talks over it.
       await wait(15);
     } else if (minute() < Number(values['quiet-from'])) {

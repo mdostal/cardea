@@ -16,6 +16,7 @@ import type { StreamingStt } from '../../receptionist/src/contracts/meeting.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { MODEL_KEY, SLUG, SPEECH_KEY } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
+import { sayWhy } from './say-why';
 
 const GOOGLE_KEY = 'google-test-key-not-real';
 const OPENAI_KEY = ['sk', 'test-key-not-real-0000000000000000000000'].join('-');
@@ -132,6 +133,7 @@ afterAll(async () => {
 async function signIn(): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
+  sayWhy(page);
   page.setDefaultTimeout(30_000);
   page.on('pageerror', (error) => process.stdout.write(`    page error: ${error.message}\n`));
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
