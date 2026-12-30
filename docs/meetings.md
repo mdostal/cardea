@@ -785,7 +785,7 @@ Each meeting service (Google Meet, Zoom, Teams, Webex) has its own order of ways
 | `hosted` | A [paid bot service](#joining-by-link-with-a-hosted-bot) joins by the link. |
 | `feed` | The service hands over what is said while the meeting runs. It only listens, so it is used only where the receptionist [just takes notes](#only-taking-notes-it-stays-to-the-end). No adapter does this yet. |
 | `this_computer` | [Local capture](#local-capture-on-your-own-machine). It never starts by itself: when nothing before it worked you are asked, once. |
-| `afterwards` | [The service's own transcript](#the-services-own-transcript), after the meeting. No adapter does this yet. |
+| `afterwards` | [The service's own transcript](#the-services-own-transcript), after the meeting. Google Meet only, so far. |
 
 A new receptionist gets the recommended orders:
 
@@ -835,7 +835,7 @@ A second join by hand of the same link, after somebody said no, is a new meeting
 
 ### The service's own transcript
 
-Some meeting services write a transcript themselves. With an adapter for it set up and `afterwards` in the order, Cardea looks for it when it lacks words of its own (PANT-4312). **No service has an adapter yet**: Google Meet, Zoom and Teams come one by one.
+Some meeting services write a transcript themselves. With an adapter for it set up and `afterwards` in the order, Cardea looks for it when it lacks words of its own (PANT-4312). [Google Meet](#google-meets-own-transcript) has an adapter; Zoom and Teams have none yet.
 
 - **When.** From two minutes after the end of the meeting, at growing pauses (3 minutes at first, 2 hours at most), for 24 hours, also after a restart. When no way in worked, from the planned end. When the service names a longer wait, Cardea keeps to it.
 - **What.** Cardea heard the whole meeting: nothing is fetched, unless you press **Look for that transcript now**. It heard nothing: the notes are made from the service's transcript and say so. There is a marked gap: only the lines of that gap are put in. Each fetched line names its source.
@@ -853,6 +853,32 @@ cardea meetings transcript fetch studio <id>      # look for it now
 ```
 
 The link of such a meeting is kept until the transcript was found or the day after the meeting is over, and is then deleted, whatever came of the looking. When there is nothing to look for, because recording was off or was stopped, it goes at the first look.
+
+### Google Meet's own transcript
+
+`meeting_transcript.google-meet` reads the transcript Google Meet wrote, with who said what (PANT-4313; **not proven live**: it is written from Google's documentation and tested against a stand-in). It asks Google after the meeting; nothing of yours has to be reachable from outside.
+
+**Set it up.** You need Google connected for the [calendar](calendar.md#the-calendargoogle-adapter) first.
+
+1. In Google Cloud, in the project of the same client, enable "Google Meet REST API" ([API library](https://console.developers.google.com/apis/library/meet.googleapis.com)).
+2. In Cardea open **Connect your calendar**, choose **Google Calendar**, tick the receptionists, and press **Let Cardea read meeting transcripts**. Sign in with the same Google account as for the calendar.
+3. Google asks for one right: to read your meetings (`meetings.space.readonly`). Say no, and the calendar goes on as before.
+4. If the page says that one step is left, put `afterwards` into the order of Google Meet, under **Ways into your meetings**.
+
+**Does your Google plan have transcripts?** Only some paid Workspace plans do. Cardea does not know yours and does not guess: it learns it from what Google answers.
+
+- After a meeting: transcription was off there. Whoever runs a meeting turns it on in Google Meet; when there is no such button, the plan has none.
+- When you let Google write one by itself (below) and Google does not take it: Cardea says your plan does not include it, or, when Google gives no reason, that it is the plan, its administrator, or somebody else's meeting.
+- Everything else works without: the receptionist hears the meeting itself in Chrome or by phone, and [local capture](#local-capture-on-your-own-machine) works too.
+
+**Let Google write one by itself.** For a coming meeting you organise, press **Have Google write a transcript** on its page, or run `cardea meetings transcript auto studio <id> on`. It is off unless you do that, and each time waits for your yes. It needs a second right (`meetings.space.settings`), which the Google card asks for apart. Google tells everybody in the meeting. It is a setting of the room: a weekly meeting on the same link keeps it until you turn it off.
+
+- **Several meetings in one room:** the one at the meeting's time is taken, and one that people opened again during that time.
+- **Names** are the ones Google shows: a phone caller has the label Google gives, partly hidden, and somebody without a label has no name.
+- **Whose meetings.** Google shows them to whoever organised the meeting. For somebody else's, Cardea finds nothing within the day and says so.
+- **Google deletes a transcript's lines after 30 days.** Cardea looks within a day and keeps its own copy with the meeting.
+- **When something is wrong,** the meeting's page says what to do: give the right again, enable the API, or that Google was busy. Cardea asks again only within the day, at growing pauses, and waits as long as Google asks it to.
+- **Stop reading transcripts** on the Google card takes it away from every receptionist, and the calendar goes on. Google lists the permission until you press **Remove Google**: giving one up at Google would end the calendar's too.
 
 ## Joining by phone
 
