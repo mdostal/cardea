@@ -13,13 +13,17 @@ acceptance_criteria:
 - "Given the operator asks it something by name while it is quiet, then it answers that one turn, knowing what was said meanwhile, and is quiet again; a guest who does the same gets nothing."
 - "Given 'quiet for now', then it is quiet for three minutes and goes on as before."
 - "Given the operator says by voice, or taps on the page, that it may speak again, then it is as before."
-- "Given a guest or a voice without a name tells it to be quiet, then nothing lasts; one short line, once in the meeting, says whom to ask."
+- "Given a guest or a voice without a name tells it to be quiet, then nothing lasts: a named guest hears one short line, once in the meeting, that only the operator can do that; without a name it pauses for three minutes and says nothing."
+- "Given no name of the operator is known, then the live view asks 'Which of these is you?'; one tap confirms the operator for this meeting and keeps the name."
+- "Given the page names the speaker up to three seconds after the words, then the operator is still obeyed, and it was silent meanwhile."
+- "Given the operator said they stay away, then a guest with their name is not the operator."
+- "Given a table of forty phrases, half of them no command ('you can speak now' to a guest, 'give me a second'), then each is judged as the table says."
 - "Given such words within ten seconds after its own, without any name, then they count; given another person's name in them, or a story about being quiet, then they do not."
 - "Given 'take part' or 'run it' by voice, then nothing changes; on the page it does."
 - "Given it is quieted, then the notice to whoever comes later, the answers to 'are you a person?' and 'stop recording', and its goodbye still pass, and nothing else."
 - "Given it left and came back, or the service restarted in the meeting, then it is still quieted."
 - "Given the live view on a phone's width, then 'Quiet' is one tap; the same commands are on the command line, the operator API and MCP."
-- "Given a runtime that answers by itself, then its link is closed from that moment; given a setup interview, then nothing changes."
+- "Given a runtime that answers by itself, then it is held back from that moment, and works again after a pause or a lift; given a setup interview, then nothing changes."
 cross_cutting:
 - concern: generic-core
   action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

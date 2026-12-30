@@ -9,9 +9,9 @@ depends_on: ["s48-with-me"]
 description: "Asked by the operator, it adds one or two points from this conversation, also when it has been quiet all along."
 acceptance_criteria:
 - "Given an invented talk in which a guest's question was passed over and two dates do not fit, when the operator asks, then the answer names at least one of them in at most two short points."
-- "Given the same question after two different talks, then the answers differ and each uses words of its own talk; a line that fits both fails the test."
+- "Given the same question after two different talks, then the answers differ and each uses words of its own talk; a line that fits both fails the test; judged with a real model in the live suite, not only with scripted answers."
 - "Given the turns said while it was quiet, then they are part of what it knows."
-- "Given private notes, research and scores about the guest, then nothing of them is in the answer."
+- "Given private notes, research, memory of the guest and scores, then none of them is in what is sent to the model for this answer."
 - "Given a talk with nothing to add, then it says so in one short sentence."
 - "Given a guest asks the same, then it follows the rule for guests and does not look into anything the guest may not know."
 cross_cutting:

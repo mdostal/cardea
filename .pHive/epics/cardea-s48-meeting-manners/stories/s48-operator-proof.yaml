@@ -5,7 +5,7 @@ status: pending
 ticket: PANT-0
 complexity: medium
 methodology: bdd
-depends_on: ["s48-be-quiet"]
+depends_on: ["s48-first-rehearsal"]
 description: "The list of people in a running Meet names signed-in accounts by id. With the operator's own id in it, 'likely' becomes 'proven'."
 acceptance_criteria:
 - "Given the list has the id of the operator's connected account and one person in the room has that shown name, then the live view says the operator is confirmed by the account."

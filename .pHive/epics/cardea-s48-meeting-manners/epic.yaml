@@ -51,11 +51,6 @@ stories:
   title: "'Is there anything I should add?' gets a real answer"
   complexity: high
   depends_on: ["s48-with-me"]
-- id: s48-operator-proof
-  ticket: PANT-0
-  title: "Google confirms that the operator is in the room"
-  complexity: medium
-  depends_on: ["s48-be-quiet"]
 - id: s48-first-rehearsal
   ticket: PANT-0
   title: "A first meeting of our own shows that it keeps quiet and hears everybody"
@@ -65,12 +60,22 @@ stories:
   ticket: PANT-0
   title: "The operator tells it in the meeting's chat"
   complexity: medium
-  depends_on: ["s48-operator-proof", "s48-first-rehearsal"]
+  depends_on: ["s48-first-rehearsal"]
 - id: s48-host-pause
   ticket: PANT-0
   title: "A host may ask for a few minutes"
   complexity: low
   depends_on: ["s48-chat-commands"]
+- id: s48-operator-proof
+  ticket: PANT-0
+  title: "Google confirms that the operator is in the room"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-tell-it
+  ticket: PANT-0
+  title: "A sentence from the page to the assistant in the meeting"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
 - id: s48-let-them-finish
   ticket: PANT-0
   title: "It waits until a sentence is over"

@@ -13,7 +13,7 @@ acceptance_criteria:
 - "Given the operator is away and it was sent to run the meeting, then it runs it from the first guest on."
 - "Given 'be quiet' by the operator's voice, and again by the page, then nothing more until it is lifted; given a guest says it, then nothing lasts."
 - "Given the small device that will run it, then one part of the rehearsal runs there, with its own sign-in."
-- "Given the record, then a script counts every word that was not allowed; the number is 0."
+- "Given the record, then a script counts every word that was not allowed and every answer that was due and did not come; both numbers are 0."
 - "Given the rehearsal, then nobody from outside is in it, nothing opens on the desktop, and nothing is heard there."
 cross_cutting:
 - concern: generic-core
