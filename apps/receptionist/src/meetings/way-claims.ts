@@ -59,6 +59,9 @@ async function roomsOfMeeting(store: ReceptionistStore, db: Store, meetingId: st
   });
 }
 
+/** One joined by hand leaves for the next meeting only once that has begun: this long in it is not in it. */
+const MAKES_ROOM_MS = 30_000;
+
 /**
  * The other entries for one of these rooms at a time that overlaps, with the no to each and since when nothing said in
  * there is Cardea's any more. What the calendar planned is compared by its planned times alone: left a few seconds late,
@@ -78,8 +81,9 @@ const twinsOf = (db: Pick<Store, 'all'>, ask: { rooms: string; id: string; from:
          and m.reason in ('operator', 'handed_over', 'max_minutes', 'scheduled_end') then m.over_at end) as not_after
        from twin m left join meeting_objections o on o.meeting_id = m.id
          left join meeting_transcripts t on t.meeting_id = m.id
-       where case when m.origin = 'operator' then min(m.ends_at, max(m.heard_until, m.over_at)) else m.ends_at end > ?4`,
-    [ask.rooms, ask.id, ask.to, ask.from],
+       where case when m.origin = 'operator' then min(m.ends_at, max(m.heard_until, m.over_at)) > ?5
+         else m.ends_at > ?4 end`,
+    [ask.rooms, ask.id, ask.to, ask.from, new Date(Date.parse(ask.from) + MAKES_ROOM_MS).toISOString()],
   );
 
 export interface TwinWord {
