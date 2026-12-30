@@ -17,6 +17,7 @@ import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { createDateCheck, type DateCheck } from './date-check.js';
+import { namesTime } from './date-marks.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
 import { isMail, MAIL_FAILED, mustBeRead, noteMail, readMail } from './mailboxes.js';
 import {
@@ -59,6 +60,8 @@ export interface GateDeps {
   warn?(error: unknown, message: string): void;
 }
 
+/** The one rule for what a setting sends (D181): whether the date is right is then a person's to say, reasons or not. */
+export const NAMES_TIME = 'Not sent by itself. It names a day or time, so it waits for your yes.';
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
 /** The looks after that search, the last one just before the service is called, take it when it is not older than this. */
 const SAME_LOOK_MS = 30_000;
@@ -70,7 +73,7 @@ const readIt = (purpose: Outgoing['purpose']) =>
   purpose === 'call'
     ? 'Read it first. To call anyway, put them on a new list.'
     : 'Read it first, then approve this again (Waiting replies, or cardea replies show).';
-const lower = (text: string) => text.replace(/^(Other|This|In|The|Dates|Not)\b/, (word) => word.toLowerCase());
+const lower = (text: string) => text.replace(/^(Other|This|In|The|Dates|Not|Please)\b/, (word) => word.toLowerCase());
 const UNSAID = 'Not sent: it does not say up to where the conversation was read.';
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -131,6 +134,8 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   /** What the text says of days and times, for one send or draft: the calendars are read once for it. */
   const datesIn = ({ text, subject }: { text: string; subject?: string }): DateCheck =>
     createDateCheck(text, { home: install().home, subject, waitMs: deps.calendarWaitMs, warn });
+  const namesDay = ({ automatic, text, subject = '' }: Outgoing): boolean =>
+    automatic === true && namesTime(`${subject}\n${text}`);
   const plainly = ({ emails = [], own: mine }: OutgoingTo) =>
     emails.filter((email) => email.toLowerCase() !== mine?.toLowerCase());
 
@@ -183,6 +188,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           );
         heard.push(known.heard);
       }
+      if (namesDay(message)) throw new StoppedError(NAMES_TIME);
       if (message.purpose !== 'call')
         for (const { kind, text, name } of await dates.look(files, persons, plainly(message.to), now())) {
           if (kind === 'failed' || kind === 'away') throw new StoppedError(`Not sent: ${text}`);
@@ -195,7 +201,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
             changed ||
             (isMail(message.channelId) && held !== undefined && (message.subject ?? '') !== (held.subject ?? ''));
           if (!changed && held !== undefined && seen.names(name)) continue;
-          if (held === undefined || inMailbox ? kind === 'wrong' : true)
+          if (held === undefined || inMailbox ? kind === 'wrong' || kind === 'unsure' : true)
             throw new StoppedError(
               `Not sent: ${lower(text)} ${inMailbox ? 'Change it in your mailbox, or send it from there yourself.' : readIt(message.purpose)}`,
             );
@@ -290,7 +296,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       await withFiles(async (files) => {
         const [mail] = await Promise.all([
           mailOf(files, persons, message.to, message.channelId, 0),
-          purpose === 'call' ? [] : dates.look(files, persons, plainly(message.to), now()),
+          purpose === 'call' || namesDay(message) ? [] : dates.look(files, persons, plainly(message.to), now()),
         ]);
         mustBeRead(mail);
       });

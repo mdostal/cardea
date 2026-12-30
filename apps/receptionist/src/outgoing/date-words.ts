@@ -3,7 +3,7 @@
 // something else (`date-other.ts`); or it comes back as `odd`, with the reason. Nothing is dropped without a word and
 // nothing is guessed. What a date is said for (a proposal, a refusal, something that was) is not decided here but in
 // `date-use.ts`. A text in another language is said to be one. Every date is meant at the moment the line was written.
-import { COUNTED, spelled, withoutOthers } from './date-other.js';
+import { COUNTED, OTHER_THING, spelled, withoutOthers } from './date-other.js';
 
 /** A day as a number: days since 1970, in the zone the line is read in. */
 export type Day = number;
@@ -62,7 +62,9 @@ export interface Clock {
   readonly zone?: string;
   /** "from 2 PM": it begins then. */
   readonly begins?: true;
-  /** "at 2", "half past two": `from` is the likelier half of the day, and the other one is meant as well as not. */
+  /** "at 2": the half of the day is not said. `from` is the one in ordinary hours; an agreed time may be the other. */
+  readonly either?: true;
+  /** "at 7": neither half, or both, lie in ordinary hours, so nobody can say which is meant. */
   readonly loose?: true;
 }
 
@@ -85,6 +87,8 @@ export interface Mention {
   readonly period?: boolean;
   /** Said by its nearness alone ("on Friday", "this morning"): the same words are used for the one that was. */
   readonly near?: boolean;
+  /** It may be said for something else than the meeting: what does not fit is then asked, and not stated. */
+  readonly doubt?: boolean;
 }
 
 /** Something that looks like a date or a time and is not surely understood. */
@@ -95,6 +99,8 @@ export interface Odd {
   readonly end: number;
   /** A date or a time for sure, only not which one; without it, it may be neither. */
   readonly date: boolean;
+  /** It is known what is written there, and it is wrong. */
+  readonly wrong?: boolean;
 }
 
 export interface Read {
@@ -329,6 +335,9 @@ const NAMED_PARTS: Record<string, readonly [number, number]> = {
   afternoon: [12 * 60, 18 * 60],
   evening: [17 * 60, 24 * 60],
   night: [18 * 60, 24 * 60],
+  lunch: [11 * 60, 14 * 60],
+  beforelunch: [0, 13 * 60],
+  afterlunch: [12 * 60, 24 * 60],
 };
 
 /** Words of ours, to tell English from the rest where nothing else does. */
@@ -414,6 +423,9 @@ function hintsAt(text: string): boolean {
 const at3Exact = (word: string) =>
   WEEKDAYS.includes(word) || (MONTHS.includes(word) && word !== 'may' && word !== 'march');
 
+/** Whether a day, a month or "tomorrow" stands in it as another language writes it, or any figure in a text of one. */
+export const foreignDate = (text: string): boolean => hintsAt(isForeign(text) ? text : text.replace(/\p{Nd}/gu, ' '));
+
 /** Reads `text`, written at `writtenAt`, for a reader in `zone`. */
 export function readDates(text: string, writtenAt: number, zone: string): Read {
   // Same length, so that every place still means the same.
@@ -444,12 +456,25 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   const quote = (said: string) => `"${said.trim().replace(/\s+/g, ' ').slice(0, 60)}"`;
   const doubt = (said: string, why: string, start: number, date = true) =>
     odd.push({ text: `says ${quote(said)}, and ${why}`, start, end: start + said.length, date });
+  const mistaken = (said: string, why: string, start: number) =>
+    odd.push({
+      text: `says ${quote(said)}. That does not fit: ${why}`,
+      start,
+      end: start + said.length,
+      date: true,
+      wrong: true,
+    });
   /** Goes over all matches; what `use` takes is blanked, so that nothing reads it twice. */
-  const each = (pattern: string | RegExp, use: (m: RegExpExecArray) => boolean | undefined) => {
+  const each = (pattern: string | RegExp, use: (m: RegExpExecArray) => boolean | 'other' | undefined) => {
     const re = typeof pattern === 'string' ? new RegExp(pattern, 'g') : pattern;
     for (let m = re.exec(left); m !== null; m = re.exec(left)) {
       if (m[0] === '') re.lastIndex++;
-      else if (use(m) !== false) left = left.slice(0, m.index) + blank(m[0].length) + left.slice(m.index + m[0].length);
+      else {
+        const taken = use(m);
+        if (taken === false) continue;
+        const by = taken === 'other' ? OTHER_THING : TAKEN;
+        left = left.slice(0, m.index) + blank(m[0].length, by) + left.slice(m.index + m[0].length);
+      }
     }
   };
   const addDays = (m: RegExpExecArray, from: Day, to: Day = from, more: Partial<DayFound> = {}) => {
@@ -467,11 +492,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     const y = year === undefined ? yearFor(month, d) : Number(year.length === 2 ? `20${year}` : year);
     const day = dayOf(y, month, d);
     if (partsOf(day).m !== month) {
-      doubt(m[0], 'there is no such day', m.index);
+      mistaken(m[0], 'there is no such day', m.index);
       return true;
     }
     if (wd !== undefined && at3(WEEKDAYS, wd) !== weekdayOf(day)) {
-      doubt(m[0], `that day is a ${title(WEEKDAYS[weekdayOf(day)] ?? '')}`, m.index);
+      mistaken(m[0], `that day is a ${title(WEEKDAYS[weekdayOf(day)] ?? '')}`, m.index);
       return true;
     }
     return addDays(m, day);
@@ -556,10 +581,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     (m) => {
       const after = left.slice(m.index + m[0].length, m.index + m[0].length + 60);
       const word = !/\d/.test(m[0]);
-      if (COUNTED.test(after)) return true;
+      if (COUNTED.test(after)) return 'other';
       const day = numbered(nth(m[0]));
       // "the first", "the second": with nothing but these words they count what was said before.
-      if (word && nth(m[0]) < 4 && !/\bon\s+the\s+$/i.test(left.slice(Math.max(0, m.index - 12), m.index))) return true;
+      if (word && nth(m[0]) < 4 && !/\bon\s+the\s+$/i.test(left.slice(Math.max(0, m.index - 12), m.index)))
+        return 'other';
       if (
         day === undefined ||
         !new RegExp(`^\\s*(?:$|[\\n.,;:!?)${TAKEN}-]|(?:${GOES_ON}|from|by|between|around|before|after)\\b)`, 'i').test(
@@ -593,6 +619,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     const n = numberOf(m[1] ?? '') * (/week/i.test(m[2] ?? '') ? 7 : 1);
     return addDays(m, today + n + (/tomorrow/i.test(m[3] ?? '') ? 1 : 0));
   });
+  // "Monday or Tuesday next week": both are of that week.
+  each(
+    `\\b(${WD})(?=\\s*(?:,|or|and|&|/)\\s*(?:on\\s+)?(?:${WD},?\\s*(?:,|or|and|&|/)\\s*(?:on\\s+)?){0,3}${WD},?\\s+(?:of\\s+)?(this|next)\\s+week\\b)`,
+    (m) => addDays(m, monday + (/next/i.test(m[2] ?? '') ? 7 : 0) + ((at3(WEEKDAYS, m[1] ?? '') + 6) % 7)),
+  );
   // "Wednesday next week", "next week on Wednesday".
   each(`\\b(${WD}),?\\s+(?:of\\s+)?(this|next)\\s+week\\b|\\b([Tt]his|[Nn]ext)\\s+week,?\\s+(?:on\\s+)?(${WD})`, (m) =>
     addDays(m, monday + (/next/i.test(m[2] ?? m[3] ?? '') ? 7 : 0) + ((at3(WEEKDAYS, m[1] ?? m[4] ?? '') + 6) % 7)),
@@ -638,9 +669,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     }
     if (hour > 12 || hour === 0 || /^0/.test(h)) return { at: hour * 60 + minute };
     if (part !== undefined) return { at: ((hour % 12) + (part === 'morning' ? 0 : 12)) * 60 + minute };
-    // Read the same by everybody: written like a clock of 24 hours, or in the hours people work.
-    if (min !== undefined ? hour >= 7 : hour >= 9) return { at: hour * 60 + minute };
-    return { at: (hour < 7 ? hour + 12 : hour) * 60 + minute, loose: true };
+    // The half of the day that lies in ordinary hours, 8 to 18; at 7 there is none.
+    const [am, pm] = [(hour % 12) * 60 + minute, ((hour % 12) + 12) * 60 + minute];
+    if (pm <= ORDINARY[1]) return { at: pm, either: true };
+    if (am >= ORDINARY[0]) return { at: am, either: true };
+    return { at: hour < 7 ? pm : am, either: true, loose: true };
   };
   const zoneAfter = (end: number): { zone?: string; length: number; unknown?: string } => {
     const rest = left.slice(end, end + 80);
@@ -689,9 +722,10 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
         said: clean.slice(start, start + length + more),
         clock: {
           from: from.at,
-          ...(to === undefined ? {} : { to: to.at <= from.at ? to.at + 1440 : to.at }),
+          ...(to === undefined ? {} : { to: to.at > from.at ? to.at : to.at + (to.either ? 720 : 1440) }),
           ...(bound === undefined ? {} : { bound }),
           ...(bound !== undefined && begins ? { begins: true } : {}),
+          ...(from.either ? { either: true } : {}),
           ...(from.loose || to?.loose ? { loose: true } : {}),
           ...(named === undefined ? {} : { zone: named }),
         },
@@ -827,9 +861,13 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   );
   // "2-3 PM", "from 10:00 to 11:30", "between 2 and 4 PM": the first takes its half of the day from the second.
   each(
-    new RegExp(`(\\bbetween\\s+|\\bfrom\\s+)?(?<![\\d:./-])\\b${T}\\s*(-|to|until|till|and)\\s*${T}${PART}`, 'gi'),
+    new RegExp(
+      `(\\bbetween\\s+|\\bfrom\\s+)?(?<![\\d:./-])\\b${T}(?:[ \\t]*(-)[ \\t]*|\\s*(to|until|till|and)\\s*)${T}${PART}`,
+      'gi',
+    ),
     (m) => {
-      const [, lead, h1 = '', m1, a1, join, h2 = '', m2, a2, p1, p2] = m;
+      const [, lead, h1 = '', m1, a1, dash, word, h2 = '', m2, a2, p1, p2] = m;
+      const join = dash ?? word;
       const start = m.index + (lead?.length ?? 0);
       const figures = m1 !== undefined || m2 !== undefined || a1 !== undefined || a2 !== undefined || p1 !== undefined;
       if (join?.toLowerCase() === 'and' && !/between/i.test(lead ?? '')) return false;
@@ -887,13 +925,13 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   each(/\b(noon|midday|midnight)\b/gi, (m) =>
     addTime(m, m.index, { at: /midnight/i.test(m[0]) ? 0 : 720 }, undefined, false),
   );
-  each(/\b(?:(early|late|mid)[\s-]+)?(morning|afternoon|evening)s?\b/gi, (m) => {
+  each(/\b(?:(?:early|late|mid)[\s-]+)?(morning|afternoon|evening)s?\b|\b(?:(before|after)\s+)?lunch(?:\s?time)?\b/gi, (m) => {
     const near = days.some(
       (d) => !d.each && (Math.abs(m.index - d.end) <= 8 || Math.abs(d.index - (m.index + m[0].length)) <= 8),
     );
-    const [from, to] = NAMED_PARTS[(m[2] ?? '').toLowerCase()] ?? [0, 1440];
+    const [from, to] = NAMED_PARTS[(m[1] ?? `${m[2] ?? ''}lunch`).toLowerCase()] ?? [0, 1440];
+    // Without a day beside it ("morning or afternoon?") there is nothing it could be wrong about.
     if (near) times.push({ index: m.index, end: m.index + m[0].length, said: m[0], clock: { from, to } });
-    else doubt(m[0], NOT_READ, m.index, false);
     return true;
   });
 
@@ -928,8 +966,7 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     /\b\d{1,2}\s*[ap]\.?m\b/gi,
     /\bmay\s+\d{1,2}(?:st|nd|rd|th)?\b/g,
     /\b(?:on|this|next)\s+(?:sat|sun)\b|\b(?:sat|sun)\b(?=,?\s*(?:at\s+)?\d)/g,
-    /\b(?:at|on|over|during)\s+(?:the\s+)?weekends?\b/gi,
-    /\b(?:at|before|after|around)\s+lunch(?:\s?time)?\b|\blunchtime\b|\b(?:EOD|COB)\b|\b(?:close of business|end of (?:the )?day|first thing)\b/gi,
+    /\b(?:at|on|over|during)\s+(?:the\s+)?weekend\b/gi,
     new RegExp(`\\b${MON}(?![A-Za-z])`, 'g'),
   ])
     for (const m of left.matchAll(pattern)) {
@@ -948,8 +985,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
 }
 
 const NOT_READ = 'Cardea cannot read that as a date or a time, so it was not checked';
+/** The hours people meet in, in minutes of the day. */
+const ORDINARY = [8 * 60, 18 * 60] as const;
 interface Hour {
   readonly at: number;
+  readonly either?: true;
   readonly loose?: true;
 }
 
@@ -1025,8 +1065,18 @@ function together(text: string, days: DayFound[], times: TimeFound[]): Mention[]
     const after = groups.find((group) => (group[0]?.index ?? 0) >= time.end);
     const before = groups.filter((group) => (group.at(-1)?.end ?? 0) <= time.index).at(-1);
     const here = sentence(time.index);
-    const nextTo =
-      after && /^[\s,]*(?:on\s+)?(?:the\s+)?$/i.test(text.slice(time.end, after[0]?.index)) ? after : undefined;
+    const toNext = after === undefined ? '' : text.slice(time.end, after[0]?.index);
+    const nextTo = after && /^[\s,]*(?:on\s+)?(?:the\s+)?$/i.test(toNext) ? after : undefined;
+    // "Thursday 9 AM or 11 AM, Friday 10 AM", and a list below its day with one time on each line.
+    const own = before && timesOf.get(before)?.at(-1);
+    const more =
+      (own !== undefined &&
+        /^\s*(?:,|or|and|&|\/)+\s*(?:at\s+)?$/i.test(text.slice(own.end, time.index)) &&
+        (nextTo === undefined || /,/.test(toNext))) ||
+      (nextTo === undefined &&
+        /\n[ \t]*[-\u2022\u00b7+]?[ \t]*$/.test(text.slice(Math.max(0, time.index - 12), time.index)))
+        ? before
+        : undefined;
     const same = [before, after].find((group) => group && sentence(group[0]?.index ?? 0) === here);
     // A new line or sentence that only says the time still belongs to the one day above it.
     const only = groups.length === 1 && groups[0]?.length === 1 ? groups[0] : undefined;
@@ -1037,7 +1087,7 @@ function together(text: string, days: DayFound[], times: TimeFound[]): Mention[]
       /^[ \t]*,?[ \t]*(?:(?:at|@|from|around|about)[ \t]*)?$/i.test(text.slice(before.at(-1)?.end, time.index))
         ? before
         : undefined;
-    const group = inside ?? behind ?? nextTo ?? same ?? only;
+    const group = inside ?? behind ?? more ?? nextTo ?? same ?? only;
     if (group) timesOf.set(group, [...(timesOf.get(group) ?? []), time]);
     else alone.push(time);
   }

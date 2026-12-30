@@ -41,10 +41,10 @@ export interface Booked {
 
 export interface DateFinding {
   /**
-   * `wrong`: it does not fit, or it is not sure what it says. `gap`: something that would have to be known for it is
-   * not. `failed`: a calendar did not answer, and nothing leaves until it does. `away`: this process cannot ask it.
+   * `wrong`: it does not fit, and it is known what does. `unsure`: a person has to look, because it is not sure what it
+   * says or is said for. `gap`: something that would have to be known for it is not. `failed`: a calendar did not answer, and nothing leaves until it does. `away`: this process cannot ask it.
    */
-  readonly kind: 'wrong' | 'gap' | 'failed' | 'away';
+  readonly kind: 'wrong' | 'unsure' | 'gap' | 'failed' | 'away';
   readonly text: string;
   /** How a mark names it. The same finding about another day is another one. */
   readonly name: string;
@@ -74,7 +74,7 @@ const OLD_MS = 60 * DAY_MS;
 const HALF_HOUR = 30 * 60_000;
 
 const YES =
-  /\b(?:works?(?: for (?:me|us))?|sounds (?:good|great|fine|perfect)|(?:that|it)(?:'s| is) (?:fine|good|great|perfect|ok(?:ay)?)|suits (?:me|us)|confirm(?:ed|ing)?|agreed|booked|perfect|see you|speak (?:to you )?then|talk (?:to you )?then|until then|deal|let'?s (?:do|take|say)|(?:i|we) (?:can|will) (?:do|make|take)|i'?ll take|happy with|yes|great|ok(?:ay)?|fine)\b/i;
+  /\b(?:works?(?: for (?:me|us))?|sounds (?:good|great|fine|perfect)|(?:that|it)(?:'s| is) (?:fine|good|great|perfect|ok(?:ay)?)|suits (?:me|us)|confirm(?:ed|ing)?|agreed|booked|perfect|see you|speak (?:to you )?then|talk (?:to you )?then|until then|deal|let'?s (?:do|take|say)|(?:i|we) (?:can|will) (?:do|make|take)|i'?ll take|happy with|yes|great|ok(?:ay)?|fine|alright)\b|^\W*(?:(?:all|very|that's) )?(?:good(?! (?:morning|day|afternoon|evening|question))|super|cool|sure)\b|^\s*\u{1F44D}/iu;
 const MEETING_NOUN = '(?:call|meeting|appointment|date|time|slot|talk|session|visit|chat|booking)';
 const CANNOT = "(?:can'?t|cannot|can not|won'?t|will not|not able to|unable to|not going to)";
 /** Moves or cancels the meeting, or says they do not come. */
@@ -236,7 +236,8 @@ export function readLine({ at, words, other, left }: SaidLine, zone: string): Li
       if (dated(mention)) refused.push(mention);
       continue;
     }
-    if (use !== 'meeting' || (!left && asideQuestion(sentence))) continue;
+    // Of theirs another errand is one, whatever its hour.
+    if (use === 'was' || use === 'errand' || (!left && (use === 'maybe' || asideQuestion(sentence)))) continue;
     about.push(mention);
     if (denies(around(text, mention).clause)) doubtful = true;
     if (dated(mention)) {
@@ -320,6 +321,8 @@ export function talkedAbout(lines: readonly SaidLine[], booked: readonly Booked[
       continue;
     }
     const read = line.read ?? readLine(line, zone);
+    /** What this line of ours takes back: naming it there offers nothing. */
+    let called: readonly Fixed[] = [];
     if (fresh && (read.unsure || line.words.length > LINE_MAX || line.cut === true)) unread = 'dates';
     const ahead = ({ to }: Dated) => to >= today;
     const wanted = read.wanted.filter(({ mention }) => ahead(mention));
@@ -347,7 +350,8 @@ export function talkedAbout(lines: readonly SaidLine[], booked: readonly Booked[
       agreed = undefined;
       changed = line.at;
       given = [];
-      if (!line.left) offered = [];
+      offered = [];
+      if (line.left) called = gone;
     }
     if (line.left) {
       asked = [];
@@ -360,7 +364,7 @@ export function talkedAbout(lines: readonly SaidLine[], booked: readonly Booked[
         given.some(({ from, to }) => one.day >= from && one.day <= to)
       )
         settle(one);
-      else if (named.length > 0) offered = named;
+      else if (named.length > 0) offered = named.filter((it) => !called.some((was) => same(it, was)));
       continue;
     }
     if (read.yes && offered.length > 0) {
@@ -406,13 +410,14 @@ function starts(mention: Mention, day: Day, zone: string): number[] {
   const { time } = mention;
   if (time === undefined) return [];
   const start = instantOf(day, time.from, time.zone ?? zone);
-  return time.loose ? [start, instantOf(day, (time.from + 720) % 1440, time.zone ?? zone)] : [start];
+  return time.either ? [start, instantOf(day, (time.from + 720) % 1440, time.zone ?? zone)] : [start];
 }
 
 export const finding = (kind: DateFinding['kind'], text: string): DateFinding => ({ kind, text, name: `date:${text}` });
-const FOREIGN = 'Dates and times in this text were not checked: it is in a language whose dates Cardea does not read.';
+const FOREIGN =
+  'Please look: dates and times in this text were not checked, because it is in a language whose dates Cardea does not read.';
 const TOO_MUCH =
-  'The text has too many dates and numbers in it to be checked, so none of them was. Read it yourself, or make it shorter.';
+  'Please look: the text has too many dates and numbers in it to be checked, so none of them was. Read it yourself, or make it shorter.';
 const NO_CALENDAR = 'The date in this text was not checked against a calendar, because none is connected.';
 const UNREAD: Record<'words' | 'dates', string> = {
   words:
@@ -424,8 +429,8 @@ export const CALENDAR_FAILED = (names: readonly string[]) =>
   `${names.join(' and ')} could not be read just now, so it is not known whether the time in this text is free. Nothing with a date goes out until it can be. Look at the connection under Calendar, then try again.`;
 /** They asked about a time, and nobody can know of which day: the operator is asked, and they are not. */
 const WHICH_DAY = (time: string) =>
-  `This person asked about ${time} without a day, and the conversation does not say which day they mean. Which day is it? Write it into the answer.`;
-const NO_ZONE = 'The text answers when, and does not say in which time zone. Write it in.';
+  `Please look: this person asked about ${time} without a day, and the conversation does not say which day they mean. Which day is it? Write it into the answer.`;
+const NO_ZONE = 'Please look: the text answers when, and does not say in which time zone. Write it in.';
 export const TOO_FAR =
   'Not every date in this text was checked against the calendar: they lie more than two months apart.';
 const CALENDAR_AWAY =
@@ -487,12 +492,13 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
   const { now, zone, diary } = facts;
   const talked = talkedAbout(facts.lines, facts.booked, now, zone);
   const found: DateFinding[] = [];
-  const wrong = (text: string): void => {
-    if (!found.some((one) => one.text === text)) found.push(finding('wrong', text));
+  const add = (kind: 'wrong' | 'unsure', text: string): void => {
+    if (!found.some((one) => one.text === text)) found.push(finding(kind, text));
   };
+  const look = (text: string): void => add('unsure', text);
   const say = (one: Pick<Fixed, 'day' | 'start'>) => fixedWords(one, zone);
   const [asked] = talked.asked;
-  if (asked !== undefined && !daysKnown(talked)) wrong(WHICH_DAY(clockWords(asked)));
+  if (asked !== undefined && !daysKnown(talked)) look(WHICH_DAY(clockWords(asked)));
   const [gone] = talked.off;
   if (
     gone !== undefined &&
@@ -501,15 +507,18 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
     !read.mentions.some(dated) &&
     THEN.test(read.words)
   )
-    wrong(
+    add(
+      'wrong',
       gone.other
-        ? 'The text speaks of a time as agreed, but this person called it off with another of your assistants.'
-        : `The text speaks of a time as agreed, but this person called off ${say(gone)}, and nothing else is agreed.`,
+        ? 'The text speaks of a time as agreed. That does not fit: it was called off with another of your assistants.'
+        : `The text speaks of a time as agreed. That does not fit: ${say(gone)} was called off, and nothing else is agreed.`,
     );
   if (!needsChecking(read)) return found;
-  if (read.over || read.mentions.length > DATES_MAX) return [...found, finding('wrong', TOO_MUCH)];
-  if (read.foreign) return [...found, finding('wrong', FOREIGN)];
-  for (const { text } of read.odd) wrong(`The text ${text}.`);
+  if (read.over || read.mentions.length > DATES_MAX) return [...found, finding('unsure', TOO_MUCH)];
+  if (read.foreign) return [...found, finding('unsure', FOREIGN)];
+  for (const { text, wrong } of read.odd)
+    if (wrong) add('wrong', `The text ${text}.`);
+    else look(`Please look: the text ${text}.`);
 
   const today = localOf(now, zone).day;
   const answered = typeof diary === 'object' ? diary : undefined;
@@ -560,8 +569,15 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
     };
     const first = on(mention.from);
     const name = alone && (clock || time === undefined) ? say(first) : quoted(mention);
-    if (alone && first.start !== undefined && Math.max(...starts(mention, mention.from, zone)) < now) {
-      wrong(`The text names ${name}, which is already past.`);
+    const wrong = (why: string): void =>
+      mention.doubt
+        ? look(`Please look: the text names ${name}, and ${why}.`)
+        : add('wrong', `The text names ${name}. That does not fit: ${why}.`);
+    if (alone && first.start !== undefined && first.start < now) {
+      // "Today at 8", said at noon: the evening is ahead.
+      if (Math.max(...starts(mention, mention.from, zone)) < now)
+        wrong(`it is already past, now it is ${say({ day: today, start: now })}`);
+      else look(`Please look: the text says ${quoted(mention)}, and it is not sure what time of day that is.`);
       return;
     }
 
@@ -577,12 +593,12 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
     if (agreed === undefined && settled !== undefined)
       wrong(
         settled.other
-          ? `The text names ${name}, but another of your assistants agreed on a different time with this person, and nobody asked to change it.`
-          : `The text names ${name}, but ${say(settled)} is agreed with this person, and nobody asked to change it.`,
+          ? 'another of your assistants agreed on a different time with this person, and nobody asked to change it'
+          : `${say(settled)} is agreed with this person, and nobody asked to change it`,
       );
     // What is agreed also says which half of the day "at 2" is.
     else if (agreed === undefined && time?.loose)
-      wrong(`The text says ${quoted(mention)}, and it is not sure what time of day that is.`);
+      look(`Please look: the text says ${quoted(mention)}, and it is not sure what time of day that is.`);
 
     if (mention.bound !== undefined) return;
     const days: Day[] = [];
@@ -601,34 +617,38 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
             (exact(one.mention) && starts(one.mention, first.day, zone).includes(first.start)),
         )
       )
-        wrong(`The text names ${name}, but this person called that off, and it was not agreed again.`);
+        wrong('that was called off, and it was not agreed again');
       else if (fails((day) => without.some((one) => rulesOut(one.mention, on(day), zone, one))))
-        wrong(`The text names ${name}, a time this person said does not suit them.`);
+        wrong('this person said that does not suit them');
       else if (given.length > 0 && fails((day) => covers(on(day).day).length === 0)) {
         const said = [
           ...new Set(given.map((one) => (one.from === one.to ? dayWords(one.from) : `"${one.mention.said}"`))),
         ];
         wrong(
           given.some(({ other }) => other)
-            ? `The text names ${name}, which is outside the days this person gave another of your assistants.`
-            : `The text names ${name}, which is outside the days this person gave (${said.join(', ')}).`,
+            ? 'it is outside the days this person gave another of your assistants'
+            : `it is outside the days this person gave (${said.join(', ')})`,
         );
       } else if (
         first.start !== undefined &&
         covers(first.day).length > 0 &&
         !covers(first.day).some((one) => suits(one.mention, first.start as number, zone))
       )
-        wrong(`The text names ${name}, which is outside the hours this person gave for that day.`);
+        wrong('it is outside the hours this person gave for that day');
     }
     if (period && days.length > PERIOD_DAYS) return;
     if (clock) {
       const at = (day: Day): Slot => {
         const { start = 0, end = 0 } = on(day);
         const from = agreed?.start ?? start;
-        return time?.loose && agreed ? { start: from, end: from + end - start } : { start, end };
+        return time?.either && agreed ? { start: from, end: from + end - start } : { start, end };
       };
-      if (fails((day) => isTaken(at(day)))) wrong(`The text names ${name}, and you are busy then.`);
-    } else if (fails((day) => isFull(day, mention))) wrong(`The text names ${name}, and nothing is free then.`);
+      const day = days.find((one) => isTaken(at(one)));
+      if (day !== undefined && fails((one) => isTaken(at(one)))) {
+        const part = time?.to === undefined ? undefined : partTaken(at(day), [...busy, ...taken]);
+        wrong(part === undefined ? 'you are busy then' : `you are busy for a part of it, ${hours(part, zone)}`);
+      }
+    } else if (fails((day) => isFull(day, mention))) wrong('nothing is free then');
   };
 
   let checked = false;
@@ -637,19 +657,25 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
       checked = true;
       const open = openDays(talked);
       if (open !== undefined) check({ ...mention, from: open, to: open });
-      else
-        wrong(
-          `The text says ${quoted(mention)} without a day, and the conversation does not say which. Write the day into it.`,
+      // "Any time before 5" asks for no day, and a day that could not be read is said already.
+      else if (exact(mention) && !mention.doubt && !read.odd.some(({ date }) => date))
+        look(
+          `Please look: the text says ${quoted(mention)} without a day, and the conversation does not say which. Write the day into it.`,
         );
     } else if (mention.to < today && mention.bound !== 'after')
-      wrong(`The text names ${dayWords(mention.from)}, which is already past.`);
+      add(
+        mention.doubt ? 'unsure' : 'wrong',
+        mention.doubt
+          ? `Please look: the text names ${dayWords(mention.from)}, and it is already past.`
+          : `The text names ${dayWords(mention.from)}. That does not fit: it is already past, today is ${dayWords(today)}.`,
+      );
     else {
       checked = true;
       check(mention);
     }
 
   // They asked about a time without a day: the answer names both and the zone.
-  if (asked !== undefined && read.mentions.some((one) => exact(one)) && !namesZone(facts.text, zone)) wrong(NO_ZONE);
+  if (asked !== undefined && read.mentions.some((one) => exact(one)) && !namesZone(facts.text, zone)) look(NO_ZONE);
 
   if (!checked) return found;
   if (talked.unread !== undefined) found.push(finding('gap', UNREAD[talked.unread]));
@@ -660,6 +686,23 @@ export function judgeDates(facts: DateFacts, read = datesOf(facts.text, facts.no
   return found;
 }
 
+/** The hours of a stretch that are taken; undefined when all of it is. */
+function partTaken(slot: Slot, busy: readonly Slot[]): Slot | undefined {
+  const blocks = busy.filter((one) => overlaps(slot, one)).sort((a, b) => a.start - b.start);
+  const [first] = blocks;
+  if (first === undefined || !leftOf(slot, blocks)) return undefined;
+  let end = first.end;
+  for (const one of blocks) if (one.start <= end) end = Math.max(end, one.end);
+  return { start: Math.max(slot.start, first.start), end: Math.min(slot.end, end) };
+}
+const hours = ({ start, end }: Slot, zone: string): string =>
+  [start, end]
+    .map((at) =>
+      TIME(zone)
+        .format(at)
+        .replace(/[\u202f\u00a0]/g, ' '),
+    )
+    .join(' to ');
 const quoted = ({ said }: Mention): string => `"${said.replace(/\s+/g, ' ').slice(0, 60)}"`;
 
 /** The minutes of a day a mention without a time of the clock leaves open, within the hours people meet. */

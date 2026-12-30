@@ -17,7 +17,15 @@ export const COUNTED =
   /^\s+(?:floors?|times?|place|options?|part(?:y|ies)?|editions?|versions?|grade|class|person|people|quarter|drafts?|half|attempts?|try|anniversary|birthday|pages?|chapters?|rows?|lines?|items?|steps?|weeks?|days?|months?|years?|century|street|avenue|one|ones|round|thing|point|question|choice|level|call|meeting|invoice|reminder|of (?!(?:this|next|the) month))\b|^\s+(?:and|or|to|-)\s+\d{1,2}(?:st|nd|rd|th)\s+(?:floors?|times?|places?|options?|drafts?|steps?)\b/i;
 
 const PATTERNS: readonly (readonly [why: string, pattern: RegExp])[] = [
-  ['an address', new RegExp(`\\b\\d{1,5}[a-z]?\\s+(?:[A-Z][a-z'-]+\\s+){1,3}${WAY}`, 'g')],
+  [
+    'an address',
+    new RegExp(`\\b\\d{1,5}[a-z]?\\s+(?:\\d{1,3}(?:st|nd|rd|th)\\s+|(?:[A-Z][a-z'-]+\\s+){1,3})${WAY}`, 'g'),
+  ],
+  ['an address', new RegExp(`\\b\\d{1,3}(?:st|nd|rd|th)\\s+${WAY}`, 'g')],
+  [
+    'opening hours',
+    /\b(?:Mon|Tue|Tues)(?:day)?\s?(?:-|to|through)\s?(?:Thu|Thurs|Fri|Sat|Satur|Sun)(?:day)?\b[,:]?\s+(?:from\s+)?\d{1,2}(?::\d{2})?\s?(?:[ap]\.?m\.?)?\s?(?:-|to)\s?\d{1,2}(?::\d{2})?(?:\s?[ap]\.?m\b)?/gi,
+  ],
   ['an address', new RegExp(`\\b(?:${MONTH_NAME}|${DAY_NAME})\\s+${WAY}`, 'g')],
   [
     'a phone number',
@@ -65,10 +73,18 @@ const PATTERNS: readonly (readonly [why: string, pattern: RegExp])[] = [
       'g',
     ),
   ],
+  [
+    'a name',
+    /(?<=\b(?:[Mm]eet|[Aa]sk|[Tt]ell|[Cc]all|[Cc]ontact|[Tt]hank|[Bb]e|[Ii]s|[Ww]ith) )(?:April|May|June|August)\b(?=[.!?]|\s*,?\s+(?:she|he|they|who|from|our|my|and)\b)/g,
+  ],
   ['a word', /\bMay(?=\s+(?:I|we|you|they|be)\b)/g],
   ['a wish', /(?<=(?:^|\n)\s*)(?:[Mm]orning|[Aa]fternoon|[Ee]vening)\b(?=\s*[,.!\n]|\s+[A-Z])/g],
   ['a word', /\bSat(?=\s+(?:down|in|with)\b)/g],
   ['a name', /\bBlack Friday\b/g],
+  [
+    'a wish',
+    /\b(?:enjoy|have)\s+(?:(?:the|your|an?|good|great|nice|lovely|wonderful|pleasant|relaxing|happy|rest|of)\s+)+(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b(?=\s*(?:[.!,\n]|$))/gi,
+  ],
   [
     'a wish',
     /\b(?:good|great|nice|lovely|wonderful|pleasant|relaxing|happy)\s+(?:weekend|week|day|morning|afternoon|evening)\b(?:\s+(?:today|tomorrow)\b)?/gi,

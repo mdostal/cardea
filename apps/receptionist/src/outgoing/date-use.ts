@@ -3,7 +3,8 @@
 // doubt a date counts as one of the meeting, so that the operator is asked rather than a stranger told a wrong day.
 import type { Day, Mention, Odd, Read } from './date-words.js';
 
-export type Use = 'meeting' | 'refused' | 'was' | 'errand';
+/** `visit`: somebody comes, is expected or has to be ready. `maybe`: another errand, but at a time of the clock. */
+export type Use = 'meeting' | 'visit' | 'maybe' | 'refused' | 'was' | 'errand';
 
 /** Speaks of meeting, calling or booking. */
 const MEETING =
@@ -22,6 +23,17 @@ const THANKS = /\b(?:thanks?|thank you|sorry|apolog\w+)\b/i;
 /** Another errand than the meeting: what is sent, answered, paid or due. */
 const ERRAND =
   /\b(?:send(?:s|ing)?|sent|repl(?:y|ies)|answers?|get back|come back to|forward(?:ed)?|deliver\w*|ship(?:s|ped)?|pay|finish\w*|prepare|publish\w*|follows?|upload|e-?mail|let you know|let me know|hear (?:from|back)|be in touch|check|write|ready|done|due|deadline|need|want|expect|arrives?|submit|file|sign)\b/i;
+/** Said of what is sent, and as well of whoever comes to the meeting. */
+const VISIT =
+  /\b(?:arriv\w*|expect\w*|need(?:s|ed)? you|deliver(?:y|ies)|check(?:s|ing|ed)?[- ]in|ready for|(?:please|you|to) (?:be|get) ready|you(?:'ll| will| should| must) (?:\w+ )?be ready)\b/i;
+/** What is sent arrives as well, and nobody has to be there. */
+const SENT = /\b(?:parcel|package|packet|letter|order|invoice|quote|contract|form|paper|papers|documents?|mail|link)\b/i;
+const YOU_GET =
+  /\b(?:you(?:'ll| will)|will) (?:have|get|receive) (?:it|them|that|this|the|your|everything)\b|\bpick (?:it|them|that) up\b/i;
+/** "Friday is wide open", "we are open Friday, what time suits you?": that day is offered. */
+const OPEN = /\bopen\b/i;
+const OFFERS =
+  /\bwide open\b|\ball day\b|\bfor you\b|\bstill open\b|\b(?:what|which) (?:time|hour)\b|\bmorning or afternoon\b|\b(?:tell|give) (?:me|us)\b|\b(?:name|pick|choose)\b|\bwhen (?:would|do|can)\b/i;
 /** When somebody is there or not, and opening hours. */
 const PRESENCE =
   /\b(?:(?:am|are|is|be|'m|'re|'s)\s+(?:\w+\s+){0,2}?(?:away|back|out|off|closed|travell?ing|open)|on (?:holiday|vacation|leave)|(?:opening|office|our|business|working) hours|hours are|break|holidays?|closed|closes?|opens?)\b/i;
@@ -31,13 +43,19 @@ const HOURS = /\b(?:opening|office|business|working|our) hours\b/i;
 const CANNOT =
   "(?:can'?t|cannot|can not|couldn'?t|could not|won'?t(?: be able to)?|will not(?: be able to)?|(?:un|not )able to)";
 const ADVERB = '(?:(?:unfortunately|really|also|actually|sadly|probably|definitely|either|even|still)\\s+)*';
+/** "Any day next week but": everything else will do. */
+const ALL_BUT =
+  '(?:any|every|all|each|no|whatever|whichever)(?:\\s+(?:other|single|day|days|time|times|morning|mornings|afternoon|afternoons|evening|weekday|weekdays|of|in|the|this|next|week|month)){0,6}\\s+but';
 const TO_DAY = '(?:\\s+(?:on|at|for|in|from|until|during|the|this|next|week of))*\\s*';
 /** A refusal that ends right before the date. */
 const REFUSED_BEFORE = new RegExp(
   [
     `\\b${CANNOT}\\s+${ADVERB}(?:do|make|manage|meet|talk|speak|call|come|attend|join|offer|be there|take)(?:\\s+(?:it|you|us|that|there|a call|the call|our call))?${TO_DAY}$`,
     '(?<!\\b(?:why|if|or|sure|not only)\\s)\\bnot(?:\\s+(?:on|at|for|in|during))?(?:\\s+the)?(?:\\s+week\\s+of(?:\\s+the)?)?\\s*$',
-    `\\b(?:except|other than|apart from|anything but|any(?:\\s+\\w+){1,5}?\\s+but(?:\\s+not)?)${TO_DAY}$`,
+    `\\b(?:except(?: for)?|other than|apart from|anything but|${ALL_BUT}(?:\\s+not)?)${TO_DAY}$`,
+    `\\b(?:any|every|all|anything|anytime|whatever)\\b[^,.!?\\n]{0,40}\\b(?:works?|suits?|fine|good|ok(?:ay)?|possible)(?:\\s+for\\s+(?:me|us))?,?\\s+but(?:\\s+not)?${TO_DAY}$`,
+    // Called off, by whoever says it.
+    `\\b(?:cancel(?:s|l?ed|l?ing)?|call(?:ed|ing)? off|cancellation of|skip|(?:tak(?:e|en|ing)|took|remov(?:e|ed|ing)) )\\b(?:(?!\\b(?:instead|and|to|until|till|by|for)\\b)[^,;.!?\\n]){0,40}$`,
     `(?<!\\bnot\\s)\\b(?:busy|unavailable|away|out of (?:the )?office|fully booked|booked (?:up|out|solid)|on holiday|tied up)${TO_DAY}$`,
     `\\b(?:not|n'?t)\\s+${ADVERB}(?:free|available|possible|around|here)${TO_DAY}$`,
     `\\b(?:no|n'?t have (?:any |a )?|n'?t got (?:any |a )?)\\s*(?:time|slot|room|space)(?:\\s+(?:left|free))?${TO_DAY}$`,
@@ -48,6 +66,9 @@ const REFUSED_BEFORE = new RegExp(
 const REFUSED_AFTER = new RegExp(
   [
     `^[\\s,]*${ADVERB}(?:(?:does|do|will|would|can|is|are|was)\\s*(?:not|n'?t)|won'?t|can'?t|cannot)\\s+(?:(?:really|actually|unfortunately|be|a|an|so|very|quite|currently|that)\\s+)*(?:works?|suits?|fits?|possible|good|great|ideal|free|available|convenient|option|doable|okay?|fine|happen)\\b`,
+    `^(?:\\s+at\\s+[\\d:]+)?[\\s,]*${ADVERB}(?:no longer\\s+(?:works?|suits?|fits?|possible|free|available)|(?:is|was|has been|must be|has to be)\\s+(?:\\w+\\s+)?(?:cancell?ed|called off|off)\\b|(?:is|are) no longer\\b)`,
+    // "I have taken Thursday off the calendar"
+    `^\\s+(?:off|out of)\\b(?:\\s+(?:the|our|your)\\b)?`,
     `^[\\s,]*(?:is|are|looks?)\\s+(?:(?:already|fully|unfortunately|completely|sadly)\\s+)*(?:full|taken|gone|busy|booked|bad|difficult|impossible|too (?:early|late|short)|blocked|unavailable|no good)\\b`,
   ].join('|'),
   'i',
@@ -56,11 +77,14 @@ const REFUSED_AFTER = new RegExp(
 const HARMLESS =
   /\b(?:(?:can'?t|cannot|can not) wait|(?:don'?t|do not|won'?t|didn'?t|haven'?t|never) (?:forget|forgotten|mind|worry|hesitate|need|want to (?:cancel|move|change))|(?:not|no) (?:a |any )?(?:problem|trouble|issue|need|worries)|why (?:don'?t|not)|(?:can'?t|couldn'?t|shouldn'?t) (?:we|you)|not only|would not mind|wouldn'?t mind|(?:won'?t|not) be late|if (?:it'?s )?not|or not)\b/gi;
 const NOT = /\b(?:\w+n'?t|cannot|not|never|nobody|unable|no longer|neither|hardly)\b/i;
+/** "No need to cancel Tuesday", "please do not cancel": it stays. */
+const KEPT =
+  /\b(?:no need to|not|n't|never|without|rather than|instead of)\s+(?:\w+\s+){0,3}?(?:cancel\w*|call\w* off|skip)\b/gi;
 /** Whether a "not" stands in it that means something. */
 export const denies = (words: string): boolean => NOT.test(words.replace(HARMLESS, ' '));
 
 const BREAK =
-  /[.!?;\n]+(?=\s|$)|\n|,\s|\s-\s|\bbut\b|\bhowever\b|\band\s+(?=(?:we|i|you|they|see|then|let'?s|look)\b)/gi;
+  /[.!?;\n]+(?=\s|$)|\n|,\s|\s-\s|(?<!\b(?:any|every|all|each|no|whatever|whichever|anything|anytime)\b[^,.!?;\n]{0,50})\bbut\b|\bhowever\b|\band\s+(?=(?:we|i|you|they|see|then|let'?s|look)\b)/gi;
 export interface Around {
   /** The words of its clause before it, and those behind it. */
   readonly before: string;
@@ -101,11 +125,16 @@ interface Placed {
   readonly near: boolean;
   /** One time of the clock beside it. */
   readonly clock: boolean;
+  /** One day, and no stretch of them. */
+  readonly one: boolean;
 }
 
-function useOf(at: Around, { said, day, near, clock }: Placed, today: Day): Use {
+function useOf(at: Around, { said, day, near, clock, one }: Placed, today: Day): Use {
   const { before, after, clause, sentence } = at;
-  if (!/^\s*(?:if|unless|in case)\b/i.test(before) && (REFUSED_BEFORE.test(before) || REFUSED_AFTER.test(after)))
+  if (
+    !/^\s*(?:if|unless|in case)\b/i.test(before) &&
+    (REFUSED_BEFORE.test(before.replace(KEPT, ' ')) || REFUSED_AFTER.test(after))
+  )
     return 'refused';
   const settles =
     SETTLES.test(clause) || (ASKS_LEAVE.test(clause) && !ERRAND.test(before)) || /\bfor\s+(?:the\s+)?$/i.test(before);
@@ -122,9 +151,12 @@ function useOf(at: Around, { said, day, near, clock }: Placed, today: Day): Use 
     (WAS.test(before) || WAS.test(after) || THANKS.test(clause))
   )
     return 'was';
+  if (one && OPEN.test(clause) && !HOURS.test(sentence) && OFFERS.test(sentence)) return 'meeting';
   if (settles) return 'meeting';
   const meets = MEETING.test(clause);
-  if (!meets && ERRAND.test(before) && beside(before, said)) return 'errand';
+  if (VISIT.test(clause) && (clock || !SENT.test(clause))) return 'visit';
+  if (!meets && (ERRAND.test(before) || YOU_GET.test(before)) && beside(before, said))
+    return clock ? 'maybe' : 'errand';
   if (!clock && PRESENCE.test(clause) && !/\bopen (?:to|for)\b/i.test(clause)) {
     // "We are open Wednesday" may be an answer to "when?"; our office hours and holidays are none.
     if (!meets || /\bhours\b/i.test(clause)) return 'errand';
@@ -145,6 +177,7 @@ export function useIn(words: string, mention: Mention, today: Day): Use {
       said: mention.said,
       ...(mention.to === undefined ? {} : { day: mention.bound === undefined ? mention.to : (mention.from as Day) }),
       near: mention.near === true || mention.period === true,
+      one: mention.from !== undefined && mention.from === mention.to && mention.bound === undefined,
       clock: clockIn(mention),
     },
     today,
@@ -159,11 +192,12 @@ export function matters(words: string, odd: Odd, today: Day, mentions: readonly 
     {
       said: words.slice(odd.start, odd.end),
       near: true,
+      one: false,
       clock: /\d\s*[ap]\.?m|\d:\d/i.test(words.slice(odd.start, odd.end)),
     },
     today,
   );
-  if (use !== 'meeting') return false;
+  if (use === 'refused' || use === 'was' || use === 'errand') return false;
   if (odd.date) return true;
   const { sentence } = at;
   const from = odd.start - sentence.length;
@@ -178,7 +212,7 @@ export function matters(words: string, odd: Odd, today: Day, mentions: readonly 
 
 /** Asks for a day or a time, and not about something else on that day. */
 const ASKS =
-  /\b(?:(?:can|could|shall|should|would|may|might) (?:you|we|i|it|that|this)|works?|suits?|free|available|around|possible|ok(?:ay)?|good|fine|better|prefer|rather|instead|how about|what about|meet|talk|call|slot|move)\b/i;
+  /\b(?:can|could|may|would|shall|will) (?:\w+ ){1,3}(?:come|stop|drop|visit|call|meet|be there)\b|\b(?:(?:can|could|shall|should|would|may|might) (?:you|we|i|it|that|this)|works?|suits?|free|available|around|possible|ok(?:ay)?|good|fine|better|prefer|rather|instead|how about|what about|meet|talk|call|slot|move)\b/i;
 const DATE_WORD =
   /\b(?:(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)[a-z]*|may|am|pm|at|on|or|and|the|to|from|then)\b/gi;
 /** A question that names a day and asks for no time with us: "Are you at the fair on Friday?" */
@@ -191,6 +225,9 @@ export const asksFor = (sentence: string): boolean =>
 
 /** The dates of our own text that are about the meeting, and what of it could not be read. */
 export function ofMeeting(read: Read, today: Day): Read {
-  const mentions = read.mentions.filter((one) => useIn(read.words, one, today) === 'meeting');
+  const mentions = read.mentions.flatMap((one): Mention[] => {
+    const use = useIn(read.words, one, today);
+    return use === 'meeting' ? [one] : use === 'visit' || use === 'maybe' ? [{ ...one, doubt: true }] : [];
+  });
   return { ...read, mentions, odd: read.odd.filter((one) => matters(read.words, one, today, mentions)) };
 }

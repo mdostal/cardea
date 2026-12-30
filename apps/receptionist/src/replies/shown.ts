@@ -74,7 +74,7 @@ export async function readShown(
         ...(await saidBetween(files, outgoing, own, maybe, skip)).open.flatMap((one) => one.sendId ?? []),
         ...(await newerThan(files, own, maybe, basis)).flatMap((one) => one.name ?? []),
         ...mail.gaps.map((gap) => gap.name),
-        ...dates.filter(({ kind }) => kind === 'wrong' || kind === 'gap').map(({ name }) => name),
+        ...dates.filter(({ kind }) => kind !== 'failed' && kind !== 'away').map(({ name }) => name),
       ];
       const seen = await seenMark(files, salt, basis.held, sends);
       const { open } = await saidBetween(files, outgoing, own, maybe, skip);
