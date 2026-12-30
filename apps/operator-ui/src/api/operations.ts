@@ -731,6 +731,10 @@ export interface YourCalendarRow {
   shown: boolean;
   /** What is on it counts as busy when times are offered. */
   busy: boolean;
+  /** Notes are taken in its meetings that the operator organised or accepted (PANT-4248). */
+  notes: boolean;
+  /** Whether that can be switched on: the calendar is the operator's own and says what they answered. */
+  can_note: boolean;
 }
 
 /** One coming meeting of the operator's own calendars. */
@@ -743,6 +747,20 @@ export interface YourMeetingRow {
   blocked?: string | null;
   /** What is planned for it or was done; null when nobody goes. */
   planned: { id: string; state: MeetingState } | null;
+  /** What "Take notes in my meetings" makes of it; null when it is not on for this meeting. */
+  notes:
+    | 'goes'
+    | 'soon'
+    | 'busy'
+    | 'daily_cap'
+    | 'left_out'
+    | 'other_receptionist'
+    | 'declined'
+    | 'private'
+    | 'unanswered'
+    | 'unknown'
+    | 'no_meet_link'
+    | null;
 }
 
 /**
@@ -2114,7 +2132,7 @@ export interface Operations {
   'meetings.approve': { input: MeetingRef; output: MeetingActed };
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
-  'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.join': { input: { slug: string; way_in: string; notes?: boolean }; output: MeetingActed };
   'meetings.tool': {
     input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
     output: { result: string };
@@ -2232,19 +2250,30 @@ export interface Operations {
   // (`calendars[<i>].name`; `meetings[<i>].title`, `.organiser` and `.calendar`).
   'meetings.yours.calendars': {
     input: { slug: string };
-    output: { problem: CalendarsProblem | null; calendars: YourCalendarRow[] };
+    output: { problem: CalendarsProblem | null; calendars: YourCalendarRow[]; joins_per_day: number };
   };
   'meetings.yours.list': {
     input: { slug: string };
-    output: { chosen: number; unread: number; problem: CalendarsProblem | null; meetings: YourMeetingRow[] };
+    output: {
+      chosen: number;
+      /** For how many calendars "Take notes in my meetings" is on (PANT-4248). */
+      notes_calendars: number;
+      unread: number;
+      problem: CalendarsProblem | null;
+      meetings: YourMeetingRow[];
+    };
   };
   /** The `id` of a row of `meetings.yours.list`; the answer has the id of the planned meeting. */
-  'meetings.yours.send': { input: MeetingRef; output: MeetingActed };
+  'meetings.yours.send': { input: MeetingRef & { instead?: boolean }; output: MeetingActed };
   /** The id of the planned meeting. */
   'meetings.yours.unsend': { input: MeetingRef; output: MeetingActed };
   'meetings.yours.choose': {
     input: { slug: string; show: string[]; busy?: string[] };
     output: { receptionist: string; changed: boolean; shown: number };
+  };
+  'meetings.yours.notes': {
+    input: { slug: string; calendars: string[]; per_day?: number };
+    output: { receptionist: string; changed: boolean; calendars: number };
   };
   'value.ratings.list': {
     input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };

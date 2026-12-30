@@ -187,6 +187,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.operator_address': 'none',
       'meetings.joiners': 'none',
       'meetings.your_calendars': 'none',
+      'meetings.notes_calendars': 'none',
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,

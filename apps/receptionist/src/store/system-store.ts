@@ -14,6 +14,7 @@ import {
   UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
+import { type NoteClaims, noteClaims } from '../meetings/notes-claims.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
 import { type HomePath, parseSlug, type Slug } from './slug.js';
@@ -169,6 +170,8 @@ export interface SystemStore {
   deleteRouteBinding(receptionistId: string, adapterId: string): Promise<number>;
   /** Lists all route bindings belonging to `receptionistId`. */
   listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
+  /** Which receptionist takes notes in which of the operator's own meetings (PANT-4248). */
+  readonly noteClaims: NoteClaims;
   close(): Promise<void>;
 }
 
@@ -484,6 +487,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       (await store.all<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ?`, [receptionistId])).map((raw) =>
         toBinding(raw),
       ),
+    noteClaims: noteClaims(store),
     close: () => store.close(),
   };
 }

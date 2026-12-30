@@ -202,6 +202,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "busy leaves out a calendar that counts as busy now",
         },
         {
+          "operation": "meetings.yours.notes",
+          "when": "calendars adds one, or per_day is higher than now",
+        },
+        {
           "operation": "memory.account.import",
           "when": "dry_run is false (writes account records)",
         },

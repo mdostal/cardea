@@ -498,7 +498,8 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     every_event: {
       label: 'Every event on the calendar',
-      about: 'Only for a calendar that belongs to the receptionist alone.',
+      about:
+        'Only for a calendar that belongs to the receptionist alone. It also joins events that strangers put on it. For your own meetings, use "Take notes in my meetings" on the Meetings page.',
     },
   },
   'accounts.min_assurance': {

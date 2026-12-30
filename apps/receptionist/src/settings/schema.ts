@@ -627,6 +627,12 @@ const meetings = z.strictObject({
     .max(YOUR_CALENDARS_MAX, `meetings.your_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
     .refine(noRepeats, 'meetings.your_calendars must hold each calendar once')
     .optional(),
+  /** Written by `meetings.yours.notes` only (PANT-4248). */
+  notes_calendars: z
+    .array(z.string().regex(CALENDAR_ID, 'meetings.notes_calendars must hold calendar ids'))
+    .max(YOUR_CALENDARS_MAX, `meetings.notes_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
+    .refine(noRepeats, 'meetings.notes_calendars must hold each calendar once')
+    .optional(),
   order: z
     .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
     .min(1, joinOrder)
@@ -1080,6 +1086,11 @@ export interface MeetingSettings {
   joiners: readonly AdapterChoice[];
   /** Ids of the operator's own calendars whose meetings are offered to them (PANT-3758); none are read otherwise. */
   your_calendars: readonly string[];
+  /**
+   * Ids of the operator's own calendars whose meetings it takes notes in by itself (PANT-4248): only those they
+   * organised or accepted. Empty: "Take notes in my meetings" is off.
+   */
+  notes_calendars: readonly string[];
   order: readonly JoinKind[];
   record_audio: boolean;
   hearing: (typeof MEETING_STT)[number];
@@ -1197,6 +1208,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.operator_address === undefined ? {} : { operator_address: stored.operator_address }),
     joiners: stored.joiners ?? [],
     your_calendars: stored.your_calendars ?? [],
+    notes_calendars: stored.notes_calendars ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
     hearing: stored.hearing ?? 'captions',

@@ -1206,6 +1206,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', show: ['team@example.com'] },
     output: { receptionist: 'studio', changed: true, shown: 1 },
   },
+  'meetings.yours.notes': {
+    input: { slug: 'studio', calendars: ['work@example.com'] },
+    output: { receptionist: 'studio', changed: true, calendars: 1 },
+  },
   'meetings.test_call': {
     input: { slug: 'studio', start: '2026-12-29T10:00:00Z', tester: { name: 'Ada Example', email: 'ada@example.com' } },
     output: {

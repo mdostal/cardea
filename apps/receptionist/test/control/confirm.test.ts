@@ -57,6 +57,8 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.yours.send': { slug: 'studio', id: 'a'.repeat(32) },
   // Without `busy`: no longer counting a calendar as busy needs a person's approval.
   'meetings.yours.choose': { slug: 'studio', show: ['team@example.com'] },
+  // Turning it off: one more calendar needs a person's approval.
+  'meetings.yours.notes': { slug: 'studio', calendars: [] },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
   'meetings.companion.slack.clear': { slug: 'studio' },
   'meetings.companion': { slug: 'studio', id: 'meeting-1', companion: 'on' },
@@ -288,6 +290,7 @@ function makeRecordingRegistry(op: AnyOperation) {
           audio_kept: false,
         };
       }
+      if (op.name === 'meetings.yours.notes') return { receptionist: 'studio', changed: true, calendars: 0 };
       if (op.name === 'meetings.yours.choose') return { receptionist: 'studio', changed: true, shown: 1 };
       if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'value.autonomy.set')

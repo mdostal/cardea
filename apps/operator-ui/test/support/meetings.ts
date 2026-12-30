@@ -51,12 +51,13 @@ import {
   meetingsYoursCalendarsOperation,
   meetingsYoursChooseOperation,
   meetingsYoursListOperation,
+  meetingsYoursNotesOperation,
   meetingsYoursSendOperation,
   meetingsYoursUnsendOperation,
 } from '../../../receptionist/src/operations/ops/meetings-yours.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
-import type { CalendarsProblem, MeetingRow, Untrusted } from '../../src/api/operations';
+import type { CalendarsProblem, MeetingRow, Untrusted, YourMeetingRow } from '../../src/api/operations';
 import { createMemorySession } from '../../src/api/session';
 import type { Ran } from './takeover';
 
@@ -76,6 +77,7 @@ export const MEETING_OPERATIONS = {
   meetingsYoursSendOperation,
   meetingsYoursUnsendOperation,
   meetingsYoursChooseOperation,
+  meetingsYoursNotesOperation,
   meetingsChatImportOperation,
   meetingsChatListOperation,
   followUpShow,
@@ -163,11 +165,23 @@ export interface FakeFollowUp {
 
 /** The operator's own calendars as the fake listener keeps them (PANT-3758). */
 export interface FakeYours {
-  calendars: { id: string; name: string | null; shown: boolean; busy: boolean }[];
+  calendars: { id: string; name: string | null; shown: boolean; busy: boolean; notes?: true; own?: true }[];
   /** On a shown calendar in the next week; `planned` is the id in `meetings` once somebody was sent. */
-  coming: { id: string; inMinutes: number; title: string; calendar: string; planned?: string; zoom?: true }[];
+  coming: {
+    id: string;
+    inMinutes: number;
+    title: string;
+    calendar: string;
+    planned?: string;
+    zoom?: true;
+    notes?: YourMeetingRow['notes'];
+  }[];
   problem: CalendarsProblem | null;
   unread: number;
+  /** `meetings.max_joins_per_day`. */
+  perDay: number;
+  /** Set: one more calendar to take notes for waits for a person. */
+  waits?: true;
 }
 
 export type Says = Record<string, { title?: string; organiser?: string }>;
@@ -493,19 +507,25 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         calendars.forEach((one, i) => {
           if (one.name !== null) untrusted[`calendars[${i}].name`] = outside(one.name);
         });
-        const rows = calendars.map(({ name: _name, ...one }) => one);
-        return { data: { receptionist: input.slug, problem, calendars: rows }, untrusted };
+        const rows = calendars.map(({ name: _name, notes, own, ...one }) => ({
+          ...one,
+          notes: notes === true,
+          can_note: own === true,
+        }));
+        const joins_per_day = server.yours.perDay;
+        return { data: { receptionist: input.slug, problem, calendars: rows, joins_per_day }, untrusted };
       }
       case 'meetings.yours.list': {
         const { calendars, coming, problem, unread } = server.yours;
-        const chosen = calendars.filter((one) => one.shown).length;
+        const chosen = calendars.filter((one) => one.shown || one.notes).length;
+        const notes_calendars = calendars.filter((one) => one.notes).length;
         const rows = chosen === 0 || problem !== null ? [] : coming;
         const untrusted: Untrusted = {};
         rows.forEach((one, i) => {
           if (one.title !== '') untrusted[`meetings[${i}].title`] = outside(one.title);
           untrusted[`meetings[${i}].calendar`] = outside(one.calendar);
         });
-        const list = rows.map(({ id, inMinutes, planned, zoom }) => {
+        const list = rows.map(({ id, inMinutes, planned, zoom, notes = null }) => {
           const known = server.meetings.find((one) => one.id === planned);
           return {
             id,
@@ -514,12 +534,22 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
             platform: zoom ? 'zoom' : 'google_meet',
             blocked: zoom ? 'The assistant cannot go into Zoom yet.' : null,
             planned: known === undefined ? null : { id: known.id, state: known.state },
+            notes,
           };
         });
-        return { data: { receptionist: input.slug, chosen, unread, problem, meetings: list }, untrusted };
+        const data = { receptionist: input.slug, chosen, notes_calendars, unread, problem, meetings: list };
+        return { data, untrusted };
       }
       case 'meetings.yours.send': {
         const wanted = server.yours.coming.find(({ id }) => id === input.id);
+        if (wanted && input.instead === true) {
+          for (const one of server.yours.coming) {
+            if (one.notes !== 'goes') continue;
+            one.notes = 'busy';
+            if (one.planned) moved(one.planned, 'skipped');
+          }
+          wanted.notes = 'goes';
+        }
         const planned = wanted?.planned ?? `m-sent-${server.meetings.length + 1}`;
         if (wanted?.planned === undefined) {
           server.meetings = [...server.meetings, meeting(planned, wanted?.inMinutes ?? 0)];
@@ -538,6 +568,15 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           busy: busy === undefined ? one.busy : busy.includes(one.id),
         }));
         return { data: { receptionist: input.slug, changed: true, shown: show.length }, untrusted: {} };
+      }
+      case 'meetings.yours.notes': {
+        const on = input.calendars as string[];
+        server.yours.calendars = server.yours.calendars.map(({ notes: _was, ...one }) => ({
+          ...one,
+          ...(on.includes(one.id) ? { notes: true as const } : {}),
+        }));
+        if (typeof input.per_day === 'number') server.yours.perDay = input.per_day;
+        return { data: { receptionist: input.slug, changed: true, calendars: on.length }, untrusted: {} };
       }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
@@ -566,7 +605,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     covers: {},
     companions: {},
     assistant: null,
-    yours: { calendars: [], coming: [], problem: null, unread: 0 },
+    yours: { calendars: [], coming: [], problem: null, unread: 0, perDay: 8 },
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -610,6 +649,16 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return json(400, { error: { code: 'invalid_input', message: refusal } });
       }
       server.ran.push({ name, input });
+      if (name === 'meetings.yours.notes' && server.yours.waits) {
+        const pending_approval = {
+          id: 'appr-1',
+          operation: name,
+          summary: 'Take notes in your meetings.',
+          state: 'pending',
+          expires_at: minutes(60),
+        };
+        return json(202, { data: { pending_approval }, untrusted: {} });
+      }
       return json(200, answer(name, input));
     }) as typeof fetch,
   };

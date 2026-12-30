@@ -17,7 +17,7 @@ export class MeetingRefusal extends Error {
   override name = 'MeetingRefusal';
 }
 
-const LIMIT_TEXT: Readonly<Record<LimitReason, string>> = Object.freeze({
+export const LIMIT_TEXT: Readonly<Record<LimitReason, string>> = Object.freeze({
   cancelled: 'it was cancelled.',
   no_way_in: 'the receptionist has no way into it: no joiner for its link, and no phone channel that dials in.',
   number_not_allowed:

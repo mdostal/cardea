@@ -1,7 +1,7 @@
 id: s42-my-meetings
 epic: cardea-s42-own-note-taker
 title: "Take notes in my meetings"
-status: pending
+status: done
 ticket: PANT-4248
 complexity: high
 methodology: bdd
@@ -18,3 +18,12 @@ acceptance_criteria:
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.
+proof:
+- "Joined without a press, stance notes: apps/receptionist/test/meetings/notes-mine.test.ts, 'joins an accepted Google Meet meeting without a press, only to take notes'."
+- "Unanswered, declined, private or not known, and a stranger's event uses no daily join: same file, 'never joins what is unanswered, declined, private or not known, and a stranger uses up no join'; what each calendar says: apps/receptionist/test/adapters/calendar/answer-and-privacy.test.ts."
+- "Overlap told beforehand and chosen: same file, 'two that overlap: says beforehand which one has nobody, and the operator can choose' and 'one that begins soon is told at once'."
+- "Not this one: same file, '\"Not this one\" leaves out that date, and the others of the series are joined'."
+- "Pending approval for turning it on, one more calendar and a higher number, by API and MCP: same file, 'turning it on, one more calendar and a higher number a day wait for a person'."
+- "Joined once when the receptionist is invited too: same file, 'a meeting the receptionist is invited to as well is joined once' and 'invited only after it was planned, it is still joined once'."
+- "The switch on the page: apps/operator-ui/test/screens/Meetings.notes-switch.test.tsx."
+- "Not proven live: no run against a real Google calendar or a real meeting."

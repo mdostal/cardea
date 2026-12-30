@@ -71,6 +71,7 @@ export const REASONS: Record<string, string> = {
   captions_off: 'the captions are off, so nothing anybody says reaches it',
   speech_not_captioned: 'somebody is speaking but none of their words reach it',
   // why it waits although it would be joined
+  your_meeting: 'you organised or accepted it, and notes are taken in your meetings',
   not_ready: 'the receptionist is not ready for it, and you chose that it waits',
   // why the internal assistant stopped listening, or could not sit in
   stop_recording: 'somebody asked it to stop recording',

@@ -157,6 +157,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0078',
       '0079',
       '0080',
+      '0081',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -229,6 +230,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'meeting_live',
       'meeting_live_lines',
       'meeting_networking',
+      'meeting_notes_for',
       'meeting_research',
       'meeting_runs',
       'meeting_sent_for',
@@ -367,6 +369,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0035_missed_calls.sql',
       '0036_line_id.sql',
       '0037_name_lookup_changed.sql',
+      '0038_meeting_note_claims.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -403,6 +406,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_knowledge',
       'install_settings',
       'line_assistants',
+      'meeting_note_claims',
       'meta',
       'operator_calls',
       'operator_phone',

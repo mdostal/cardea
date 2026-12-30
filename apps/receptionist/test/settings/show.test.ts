@@ -97,6 +97,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.operator_address                 none',
         'meetings.joiners                          none',
         'meetings.your_calendars                   none',
+        'meetings.notes_calendars                  none',
         'meetings.order                            dial_in, browser, hosted',
         'meetings.record_audio                     false',
         'meetings.hearing                          captions',

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type {
   CalendarAddress,
+  CalendarAnswer,
   CalendarConferenceEntry,
   CalendarEvent,
   CalendarEventStatus,
@@ -51,6 +52,16 @@ const STATUS_MAP: Record<CalcomStatus, CalendarEventStatus> = {
   awaiting_host: 'tentative',
   cancelled: 'cancelled',
   rejected: 'cancelled',
+};
+
+/**
+ * What the host said (PANT-4248). A booking that is `accepted` may have been confirmed by the booking page alone, so
+ * it is no answer of theirs. Cal.com has no mark for a private booking either.
+ */
+const ANSWERS: Partial<Record<CalcomStatus, CalendarAnswer>> = {
+  pending: 'unanswered',
+  awaiting_host: 'unanswered',
+  rejected: 'declined',
 };
 
 const instant = (time: string): string => new Date(time).toISOString();
@@ -117,6 +128,7 @@ export function bookingToEvent(given: unknown): CalendarEvent | 'skipped' {
   const organiser = hostEmails[0] !== undefined ? { address: hostEmails[0] } : undefined;
   const location = booking.location ?? '';
   const conference = conferenceOf(location, booking.meetingUrl);
+  const answer = ANSWERS[booking.status];
   const start = instant(booking.start);
   const end = instant(booking.end);
 
@@ -135,5 +147,6 @@ export function bookingToEvent(given: unknown): CalendarEvent | 'skipped' {
       location,
     },
     ...(conference.length === 0 ? {} : { conference }),
+    ...(answer === undefined ? {} : { answer }),
   };
 }
