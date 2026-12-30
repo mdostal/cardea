@@ -29,6 +29,7 @@ import {
   liveFaceKitScript,
 } from '../../src/character/live-face/index.js';
 import { importCharacterFromFolder } from '../../src/character/store.js';
+import type { HomePath } from '../../src/home/resolve.js';
 
 type Step = { state: string } | { wait: number } | { say: string } | { guest: string };
 
@@ -59,7 +60,7 @@ const LINK = 'https://meet.google.com/abc-defg-hij';
 const wav = (file: string) => readFileSync(resolve(planDir, file)).toString('base64');
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-const home = join(work, 'home');
+const home = join(work, 'home') as HomePath;
 mkdirSync(join(home, 'receptionists', SLUG), { recursive: true, mode: 0o700 });
 const installed = importCharacterFromFolder(home, SLUG, resolve(values.character), {
   adapter: 'character.local',

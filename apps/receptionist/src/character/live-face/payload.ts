@@ -39,19 +39,17 @@ const b64 = (array: Float32Array | Uint32Array | Uint8Array) =>
 
 /** How far the head may turn while its picture is framed, in degrees: the driver's limits, a little inside. */
 const FRAME_TURNS = { yaw: 14, pitch: 9, roll: 9 };
-/** The tile's shape, and how much of its height the head with its horns or hair may fill. */
 const TILE_ASPECT = 16 / 9;
-const HEAD_SHARE = 0.7;
-/** Free space above the head, as a part of the tile's height. */
-const HEAD_ROOM = 0.045;
+/** Free space above the head however it turns, and below the chin with the mouth wide open, in tile heights. */
+const HEAD_ROOM = 0.01;
+const CHIN_ROOM = 0.1;
 
 /**
  * The box around everything the head carries (horns, hair, ears), however it turns within `FRAME_TURNS`, so
- * nothing is cut when it moves. Undefined for a model without a head bone, or where the head is all there is.
+ * nothing is cut when it moves; the middle of the head itself, without its ears; and how low the open mouth
+ * reaches. Undefined for a model without a head bone, or where the head is all there is.
  */
-function headBox(
-  model: FaceModel,
-): { min: number[]; max: number[]; rest: { min: number[]; max: number[] } } | undefined {
+function headBox(model: FaceModel): { min: number[]; max: number[]; middle: number[]; chin: number } | undefined {
   const rig = model.rig;
   const head = rig?.findIndex((joint) => joint.part === 'head') ?? -1;
   if (!rig || head < 0) return undefined;
@@ -62,7 +60,19 @@ function headBox(
   });
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
-  const rest = { min: [...min], max: [...max] };
+  // The head itself, at rest.
+  const own = { min: [...min], max: [...max] };
+  let chin = Infinity;
+  const jaw = new Map<number, number>();
+  const controls = bindControls(model);
+  for (const { morph, weight } of controls.aa ?? controls.jawOpen ?? []) {
+    const target = model.morphs[morph];
+    if (!target) continue;
+    target.indices.forEach((vertex, k) => {
+      const key = target.primitive * 1e7 + vertex;
+      jaw.set(key, (jaw.get(key) ?? 0) + (target.deltas[k * 3 + 1] ?? 0) * weight);
+    });
+  }
   let others = 0;
   const grow = (box: { min: number[]; max: number[] }, p: number[]) => {
     for (let k = 0; k < 3; k++) {
@@ -79,17 +89,22 @@ function headBox(
           (pitch * FRAME_TURNS.pitch * Math.PI) / 180,
           (roll * FRAME_TURNS.roll * Math.PI) / 180,
         ]);
-  for (const { positions, joints, jointWeights } of model.primitives) {
+  for (const [primitive, { positions, joints, jointWeights }] of model.primitives.entries()) {
     for (let i = 0; i * 3 < positions.length; i++) {
       let share = 0;
+      let still = 0;
       for (let k = i * 4; k < i * 4 + 4; k++)
-        if (carried[(joints?.[k] ?? 0) - 1]) share += (jointWeights?.[k] ?? 0) / 255;
+        if (carried[(joints?.[k] ?? 0) - 1]) {
+          share += (jointWeights?.[k] ?? 0) / 255;
+          if (joints?.[k] === head + 1) still += (jointWeights?.[k] ?? 0) / 255;
+        }
       if (share < 0.6) {
         others += 1;
         continue;
       }
       const at = [positions[i * 3] ?? 0, positions[i * 3 + 1] ?? 0, positions[i * 3 + 2] ?? 0];
-      grow(rest, at);
+      if (still >= 0.6) grow(own, at);
+      chin = Math.min(chin, (at[1] ?? 0) + Math.min(jaw.get(primitive * 1e7 + i) ?? 0, 0));
       const [x, y, z] = at.map((v, k) => v - (pivot[k] ?? 0)) as [number, number, number];
       for (const [yaw, pitch, roll] of turns) {
         // Roll, then pitch, then yaw, as the renderer turns it.
@@ -103,8 +118,8 @@ function headBox(
       }
     }
   }
-  if (!Number.isFinite(rest.min[0]) || others === 0) return undefined;
-  return { min, max, rest };
+  if (!Number.isFinite(own.min[0]) || others === 0) return undefined;
+  return { min, max, middle: own.min.map((v, k) => (v + (own.max[k] ?? 0)) / 2), chin };
 }
 
 /**
@@ -121,16 +136,18 @@ export function faceFrame(model: FaceModel): LiveFacePayload['frame'] {
   const centerZ = (min[2] + max[2]) / 2;
   const head = headBox(model);
   if (head) {
-    const of = (box: { min: number[]; max: number[] }, k: number) => (box.max[k] ?? 0) - (box.min[k] ?? 0);
-    // The tile's height in the model's units: by the head's height, or its width where it is broad.
-    const tall = Math.max(of(head.rest, 1) / HEAD_SHARE, of(head, 0) / TILE_ASPECT / 0.92);
+    const [x = 0, , z = 0] = head.middle;
+    // The tile's height in the model's units: from the highest horn to the open mouth, or by the width of a broad head.
+    const side = Math.max((head.max[0] ?? 0) - x, x - (head.min[0] ?? 0));
+    const tall = Math.max(
+      ((head.max[1] ?? 0) - head.chin) / (1 - HEAD_ROOM - CHIN_ROOM),
+      (side * 2) / TILE_ASPECT / 0.92,
+    );
     const top = (head.max[1] ?? 0) + tall * HEAD_ROOM;
     // The renderer shows 2.6 radii of height, and puts the centre 0.22 of a radius above the middle.
     const radius = tall / 2.6;
-    // Between the middle of the head and the middle of the figure, so what is beside the head shows too.
-    const middle = ((head.rest.min[0] ?? 0) + (head.rest.max[0] ?? 0)) / 2;
-    const z = ((head.rest.min[2] ?? 0) + (head.rest.max[2] ?? 0)) / 2;
-    return { center: [middle * 0.75 + centerX * 0.25, top - tall / 2 + radius * 0.22, z], radius };
+    // The face stands in the middle; what the figure has beside it runs out of the tile.
+    return { center: [x, top - tall / 2 + radius * 0.22, z], radius };
   }
   if (model.head) {
     const radius = Math.max(height / 9, 0.05);

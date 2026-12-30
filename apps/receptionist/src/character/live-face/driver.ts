@@ -157,6 +157,9 @@ export function createFaceDriver(seed = 1): FaceDriver {
   const gaze = { x: 0, y: 0 };
   const gazeTarget = { x: 0, y: 0 };
   let nextGaze: number | undefined;
+  // How far eyes at their limit are turned, in degrees, and how much they hold the viewer against the head.
+  const EYE_DEGREES = 32;
+  let hold = 1;
 
   // The head on a soft spring: it starts slowly, passes its goal by a hair and settles, as a neck does.
   const spring = { yaw: 0, pitch: 0, roll: 0, vYaw: 0, vPitch: 0, vRoll: 0 };
@@ -238,17 +241,20 @@ export function createFaceDriver(seed = 1): FaceDriver {
   };
   // A new place to look, by state: mostly at the camera, up and aside when thinking.
   const glance = (now: number) => {
-    const towards = state === 'listening' ? 0.72 : state === 'thinking' ? 0.12 : 0.5;
+    // Away from the viewer only now and then, and never for long.
+    const towards = state === 'thinking' ? 0.12 : state === 'idle' ? 0.6 : state === 'speaking' ? 0.68 : 0.78;
     const away = gazeTarget.x !== 0 || gazeTarget.y !== 0;
-    if (random() < (away && state !== 'thinking' ? Math.max(towards, 0.8) : towards)) {
+    if (random() < (away && state !== 'thinking' ? 1 : towards)) {
       // At the camera, with the small jumps eyes make between somebody's eyes and mouth.
       lookAt((random() * 2 - 1) * 0.07, (random() * 2 - 1) * 0.05);
     } else if (state === 'thinking') {
       // Mostly to the side the head is turned to; a look the other way is small and does not turn it back.
       const x = 0.45 + random() * 0.4;
       lookAt(random() < 0.75 ? x : -x * 0.45, 0.35 + random() * 0.45);
-    } else lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.45), (random() * 2 - 1) * 0.4);
-    nextGaze = now + (state === 'listening' ? 900 + random() * 2600 : 700 + random() * 1700);
+    } else lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.4), (random() * 2 - 1) * 0.35);
+    const glancing = state !== 'thinking' && Math.abs(gazeTarget.x) > 0.2;
+    nextGaze =
+      now + (glancing ? 350 + random() * 450 : state === 'listening' ? 900 + random() * 2400 : 700 + random() * 1700);
   };
   /** A bump that rises and falls once while `t` runs from 0 to 1. */
   const bump = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2);
@@ -360,10 +366,14 @@ export function createFaceDriver(seed = 1): FaceDriver {
       if (now >= nextGaze) glance(now);
       gaze.x = approach(gaze.x, gazeTarget.x, dt, 30);
       gaze.y = approach(gaze.y, gazeTarget.y, dt, 30);
-      weights.lookLeft = Math.max(-gaze.x, 0);
-      weights.lookRight = Math.max(gaze.x, 0);
-      weights.lookUp = Math.max(gaze.y, 0);
-      weights.lookDown = Math.max(-gaze.y, 0);
+      // The eyes stay on the viewer while the head turns under them, as eyes do; thinking lets them go with it.
+      hold = approach(hold, state === 'thinking' ? 0 : 1, dt, 160);
+      const eyeX = clamp(gaze.x + (spring.yaw / EYE_DEGREES) * hold, 1);
+      const eyeY = clamp(gaze.y - (spring.pitch / EYE_DEGREES) * hold, 1);
+      weights.lookLeft = Math.max(-eyeX, 0);
+      weights.lookRight = Math.max(eyeX, 0);
+      weights.lookUp = Math.max(eyeY, 0);
+      weights.lookDown = Math.max(-eyeY, 0);
 
       // How much is going on: the voice, mostly. It drives the size of what the body does.
       energy = approach(energy, speaking ? 1 : 0, dt, speaking ? 250 : 900);

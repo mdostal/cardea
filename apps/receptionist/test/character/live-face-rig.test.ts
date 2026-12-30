@@ -60,7 +60,11 @@ describe('the parts of a body (PANT-4483)', () => {
     for (const p of read(faceModelBytes({ figure: true })).primitives) {
       expect(p.joints?.length).toBe((p.positions.length / 3) * 4);
       for (let i = 0; i < (p.jointWeights?.length ?? 0); i += 4)
-        expect((p.jointWeights ?? []).slice(i, i + 4).reduce((a, b) => a + b, 0)).toBe(255);
+        expect(
+          Array.from(p.jointWeights ?? [])
+            .slice(i, i + 4)
+            .reduce((a, b) => a + b, 0),
+        ).toBe(255);
     }
   });
 });

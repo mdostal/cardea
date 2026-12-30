@@ -373,47 +373,53 @@ export function installVoice(camera?: MeetCameraBoot) {
         // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
         const quietSign = (cue: { label: string; colour: string } | undefined) => {
           const width = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
-          const pill = (x: number, y: number, w: number, h: number) => {
+          const pill = (x: number, y: number, w: number, h: number, round: number) => {
             if (typeof ctx.roundRect !== 'function') return ctx.fillRect(x, y, w, h);
             ctx.beginPath();
-            ctx.roundRect(x, y, w, h, h / 2);
+            ctx.roundRect(x, y, w, h, round);
             ctx.fill();
           };
           ctx.textAlign = 'left';
-          const nameFont = 'bold 42px sans-serif';
-          const titleFont = '32px sans-serif';
+          // Two short lines: name and state, then the title. Kept narrow, so it stands beside the chin (PANT-4485).
+          const nameFont = 'bold 34px sans-serif';
+          const smallFont = '25px sans-serif';
+          const LIMIT = 330;
           const label = cue?.label ?? '';
           ctx.font = nameFont;
-          const nameWide = persona ? Math.min(width(persona, 24), 620) : 0;
-          ctx.font = titleFont;
-          const titleWide = title ? Math.min(width(title, 17), 380) + 18 : 0;
+          const nameWide = persona ? Math.min(width(persona, 19), 200) : 0;
+          ctx.font = smallFont;
+          const titleWide = title ? Math.min(width(title, 13), LIMIT) : 0;
           // Room for the longest word at all times, so the sign does not jump with the state.
-          const labelWide = Math.max(0, ...Object.values(camera.cues ?? {}).map((c) => (c ? width(c.label, 17) : 0)));
-          const wide = 60 + nameWide + titleWide + (labelWide > 0 ? labelWide + 34 : 0);
-          if (wide <= 60) return;
-          const top = canvas.height - 100;
+          const labelWide = Math.max(0, ...Object.values(camera.cues ?? {}).map((c) => (c ? width(c.label, 13) : 0)));
+          const first = nameWide + (labelWide > 0 ? 34 + (nameWide > 0 ? 14 : 0) + labelWide : 0);
+          if (first <= 0 && titleWide <= 0) return;
+          const high = titleWide > 0 && first > 0 ? 88 : 54;
+          const top = canvas.height - high - 22;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-          pill(28, top, wide, 72);
-          ctx.beginPath();
-          ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
-          if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
-          if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
-          ctx.arc(60, top + 36, 9 + Math.round(Math.min(1, voice) * 6), 0, Math.PI * 2);
-          ctx.fill();
-          let x = 84;
-          ctx.fillStyle = '#ffffff';
-          if (persona) {
+          pill(22, top, Math.min(Math.max(first, titleWide), LIMIT) + 40, high, 20);
+          let x = 42;
+          if (first > 0) {
+            ctx.fillStyle = '#ffffff';
             ctx.font = nameFont;
-            ctx.fillText(persona, x, top + 51, 620);
-            x += nameWide + 18;
+            if (persona) ctx.fillText(persona, x, top + 39, 200);
+            x += nameWide + (nameWide > 0 ? 14 : 0);
+            if (labelWide > 0) {
+              ctx.beginPath();
+              ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
+              if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
+              if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
+              ctx.arc(x + 11, top + 29, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#e2e8f0';
+              ctx.font = smallFont;
+              if (label) ctx.fillText(label, x + 34, top + 38, 200);
+            }
           }
-          ctx.font = titleFont;
-          ctx.fillStyle = '#cbd5e1';
           if (title) {
-            ctx.fillText(title, x, top + 48, 380);
-            x += titleWide;
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = smallFont;
+            ctx.fillText(title, 42, top + (first > 0 ? 73 : 36), LIMIT);
           }
-          if (label) ctx.fillText(label, x, top + 48, 300);
         };
 
         let tick = 0;
