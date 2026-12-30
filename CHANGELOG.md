@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Cardea now looks at what was last said on every channel before any message to somebody else leaves. If your last message has no answer yet, or they wrote again meanwhile, the new one is held and you see why. When a service never says whether a message went out, it is not sent twice: Cardea asks you. Mail that a setting used to send by itself waits for your yes for now (**not proven live**).
 - Cardea now writes down every message the moment it is heard and the moment it is sent, so a waiting reply shows the conversation as it is now, with what was really sent and not what was drafted. After "stop recording" only the day and the channel are kept. Forgetting a person by their mail address now also finds their mail conversations (**not proven live**).
 - Keep the sound of your meetings and play it from any line of the transcript: a Google Meet your assistant joined, or one you start on your own computer. The Meetings page asks first and nothing is kept until you say yes. Everyone is told, and "stop recording" stops it and deletes the sound (**not proven live**).
 - A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (the crash was tried in a real Google Meet; the dropped connection is not proven live).

@@ -6,6 +6,7 @@ import {
   type HeldReplyConversationLine,
   type HeldReplyRow,
   type SkippedThread,
+  type UnknownSend,
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
@@ -22,7 +23,7 @@ import { ManualSend, replyText } from './LinkedIn';
 type Loaded =
   | { kind: 'loading' }
   | { kind: 'failed'; message: string }
-  | { kind: 'ready'; replies: HeldReplyRow[]; skipped: (SkippedThread & { thread: string })[] };
+  | { kind: 'ready'; unknown: UnknownSend[]; replies: HeldReplyRow[]; skipped: (SkippedThread & { thread: string })[] };
 
 interface Detail {
   reply: HeldReplyRow;
@@ -51,8 +52,10 @@ export function WaitingReplies() {
           setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
           return;
         }
+        const open = await client.call('outgoing.list', { slug: currentSlug }).catch(() => undefined);
         setLoaded({
           kind: 'ready',
+          unknown: open?.kind === 'done' ? open.data.sends : [],
           skipped: (res.data.skipped ?? []).map((row, i) => ({
             ...row,
             thread: untrustedAt(res.untrusted, `skipped[${i}].thread`)?.text ?? '',
@@ -146,8 +149,26 @@ export function WaitingReplies() {
         setDetail(null);
         await reload(slug);
       }
+    } catch (error) {
+      // Refused: the reason is on the reply, which is read again.
+      setNotice(error instanceof Error && error.message !== '' ? error.message : 'Could not send reply.');
+      await reload(slug);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSettle = async (id: string, left: 'yes' | 'no') => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await client.call('outgoing.settle', { slug, id, left });
+      if (res.kind === 'done') {
+        setNotice(left === 'yes' ? 'Noted: it went out.' : 'Noted: it did not go out.');
+        await reload(slug);
+      }
     } catch {
-      setNotice('Could not send reply.');
+      setNotice('Could not note that.');
     } finally {
       setBusy(false);
     }
@@ -204,6 +225,30 @@ export function WaitingReplies() {
           </ul>
         </section>
       )}
+      {loaded.kind === 'ready' && loaded.unknown.length > 0 && (
+        <section aria-label="Messages that may not have gone out">
+          <h2>Did these go out?</h2>
+          <p className="muted">
+            The service never answered, so Cardea counts them as sent and does not send them again. Look there, then
+            say.
+          </p>
+          <ul className="record-list">
+            {loaded.unknown.map((send) => (
+              <li key={send.id}>
+                <strong>{channelName({ channel_id: send.channel_id, path: null })}</strong> · {when(send.at)}
+                <div className="actions">
+                  <Button variant="secondary" onClick={() => void handleSettle(send.id, 'yes')} disabled={busy}>
+                    It went out
+                  </Button>
+                  <Button variant="secondary" onClick={() => void handleSettle(send.id, 'no')} disabled={busy}>
+                    It did not
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {notice && <StatusLine tone="ok">{notice}</StatusLine>}
       {notice === TOO_LONG_HERE && detail ? (
         <AtATerminal command={`cardea replies show ${slug} ${detail.reply.id}`} />
@@ -234,6 +279,7 @@ export function WaitingReplies() {
             <section className="reply-detail" aria-label="Selected held reply">
               <h2>Reply on {channelName({ channel_id: detail.reply.channel_id, path: null })}</h2>
               <p className="muted">Expires {when(detail.reply.expires_at)}</p>
+              {detail.reply.stop_reason && <StatusLine tone="warn">{detail.reply.stop_reason}</StatusLine>}
               <details className="technical">
                 <summary>Technical details</summary>
                 <p className="small muted">

@@ -17,6 +17,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Record of messages | `cardea.db` | one row for every message heard and every one that left, on every channel: when, which way, which channel, and its words. Nothing is worded here after "stop recording", and the words go with `transcripts_days`; the day and the channel stay. Also which derived ids were given together (a caller's mail address, a booking), which only says "maybe the same person" |
+| Messages being sent | `instance.db` | one row for each message on its way or sent, so that two receptionists never write to one person at the same moment: derived ids, channel, time and what became of it. No words, no title, no name. Sent ones older than 30 days go at the next start; forgetting a person deletes theirs |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
