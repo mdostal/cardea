@@ -1,0 +1,17 @@
+id: s48-tell-it
+epic: cardea-s48-meeting-manners
+title: "A sentence from the page to the assistant in the meeting"
+status: pending
+ticket: PANT-4535
+complexity: medium
+methodology: bdd
+depends_on: ["s48-first-rehearsal"]
+description: "In the live view the operator writes what it should do now, in their own words, and nobody in the meeting sees it."
+acceptance_criteria:
+- "Given the operator writes 'ask about the delivery date when it fits', then it asks once, in its own words, at a pause, and never reads the sentence out."
+- "Given the sentence asks for something its rules or its permissions forbid, then it does not do it and the live view says why."
+- "Given it is quiet, then the sentence does not lift that; the live view offers to."
+- "Given the command line, the operator API and MCP, then it is the same operation with the same approval."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

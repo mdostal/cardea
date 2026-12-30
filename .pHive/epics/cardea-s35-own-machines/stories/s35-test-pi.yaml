@@ -1,0 +1,21 @@
+id: s35-test-pi
+epic: cardea-s35-own-machines
+title: "A real Pi is the test machine"
+status: pending
+ticket: PANT-4549
+complexity: medium
+methodology: bdd
+depends_on: ["s35-test-copy"]
+description: "The first slice on a real Raspberry Pi: scripts/install --release, the mark, one test copy, a talk in the browser through the tunnel."
+acceptance_criteria:
+- "Given a Pi with its system on, then the time from the first command to the first words with the copy is written down, with everything a person had to do."
+- "Given ten talks with invented words in them, then each is in the list on the Pi, and none of those words is in any file of the real company."
+- "Given the page through the tunnel, then it asked for a code, once."
+- "Given the Pi loses power during a talk, then it comes back as Test with the talks before it."
+- "Given a new version, then the Pi takes it only when a person sends it, and the real company says that there is one and waits."
+- "Given anything that was not tried, then it is listed as not proven live."
+context:
+  notes: "The Pi that held the companies before, once they have left it. Needs keys for the test side. docs/live-checks.yaml gets the entry. Not the card of PANT-4139."
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."

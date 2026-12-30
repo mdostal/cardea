@@ -1,0 +1,30 @@
+id: s35-test-copy
+epic: cardea-s35-own-machines
+title: "One command makes a test copy of a receptionist"
+status: pending
+ticket: PANT-4548
+complexity: medium
+methodology: bdd
+depends_on: ["s41-role", "s35-sides-apart"]
+description: "`cardea machines copy <receptionist> --to <user@host>` on the real machine, over the SSH of where move. It becomes the one receptionist of a new, empty company on a machine marked Test where Cardea is installed. Written from a list of what may go. It ends with the tunnel line and a sign-in code."
+acceptance_criteria:
+- "Given a real company in which every setting, connection and kind of content holds a marked word, when a copy is made, then every marked word on the list of what goes is found there and works in a talk, and none of the others is in any file there."
+- "Given the same company, then no identifier, hash or encoded form of an account, a caller or a connection is there either: each value there is on the list or was made new."
+- "Given a new setting, table or file that nobody has decided about, then it does not go, and a test fails and names it."
+- "Given no key was typed in for the test side, then the copy says which are missing and does not talk; given the real keys of model and speech are chosen instead, then a second yes named what a thief of that machine would get; keys of a phone company, calendar or mailbox are never offered."
+- "Given the copy is made, refused or cut off, then the real company was not stopped or changed, and a half copy is removed at the next try."
+- "Given a machine that is not marked Test, or without Cardea, then nothing is sent and the line to run is named."
+- "Given the real company updates by itself, then the command says so and offers update.mode notify, with a yes of its own."
+- "Given the printed tunnel, then its local port is never one that Cardea names for a real company."
+- "Given an API or MCP client, then a copy becomes a request that a person approves."
+context:
+  notes: "where/new-home.ts for the empty company, where/host.ts (input is not limited, output is cut at 64 KB). Never from a backup, which carries caller memory. At the end the command lists the keys that are on that machine."
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: operation-parity
+  action: "Each new action is one operation on the command line, the API and MCP; the changing ones ask a person there."
+- concern: guest-leak-prevention
+  action: "The test with marked words covers every table and file, in both senses."
+- concern: documentation
+  action: "docs/machines.md: what a test copy is, what goes, keys, a lost machine."

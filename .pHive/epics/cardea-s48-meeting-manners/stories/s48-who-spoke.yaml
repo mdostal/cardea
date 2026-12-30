@@ -1,0 +1,17 @@
+id: s48-who-spoke
+epic: cardea-s48-meeting-manners
+title: "Who said it"
+status: pending
+ticket: PANT-4538
+complexity: high
+methodology: bdd
+depends_on: ["s48-first-rehearsal"]
+description: "Each line has the name the page gives it, or an honest 'Somebody'."
+acceptance_criteria:
+- "Given a voice without a name, when a caption has the same words, or only one tile was shown speaking for most of the utterance, then the line has that name; else it is 'Somebody', never a guess."
+- "Given the operator is expected or pressed 'I am here' and exactly one tile has their name, then those lines are marked 'shown with your name' in the live view, the transcript and the notes, and so are promises."
+- "Given a guest who calls themselves like the operator, then no line and no task is marked as the operator's."
+- "Given two people with the same first name, or somebody who changes their shown name, then no line goes to the wrong person."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

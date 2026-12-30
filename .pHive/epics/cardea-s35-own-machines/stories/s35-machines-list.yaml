@@ -1,0 +1,28 @@
+id: s35-machines-list
+epic: cardea-s35-own-machines
+title: "Settings, Machines: what each machine is and what runs there"
+status: pending
+ticket: PANT-4550
+complexity: medium
+methodology: bdd
+depends_on: ["s41-role"]
+description: "`cardea machines add <user@host>`, `list`, `rename`, `forget`, and the page that shows them: mark with its sentence, system, cores, memory, version, companies with their receptionists, what fits, last seen. Starts with wireframes (the design skill)."
+acceptance_criteria:
+- "Given two machines, then the page shows for each its mark with a sentence, what it is, what runs there and when it was last reached; given one that does not answer, then it says since when, and not that it is off."
+- "Given a load test that held 8 calls and tried no more, then the page says that it held 8 at once and more were not tried, with stand-ins; given one that gave way at 4, then it says that; given none, then it says not tried yet, without a figure."
+- "Given meetings, then the figure is said to be worked out from the memory, and is never shown as tried unless it was."
+- "Given another version, processor or memory since the load test, then the page says that the figure is from before."
+- "Given a code made without the tick for all machines, or a session for some receptionists, then the answer is that of a computer with no other company; given the tick, then the list is there, without companies that were left out."
+- "Given the list, then it holds no key, no caller and no content, and Open leads to that machine's own page, which asks for its own code."
+- "Given a Test machine is forgotten, then the page names the keys that were on it and what to replace; given a machine with a company that answers, then forgetting says that the company goes on running there."
+- "Given an unknown host key or a login that asks for a password, then adding stops and names the line to run."
+- "Given an API or MCP client, then adding and forgetting become a request that a person approves."
+context:
+  notes: "home/installs-list.ts, control/ui/installs-route.ts, where/host.ts sshShell, core/seat-memory.ts, scripts/load-test.mjs (PARTS ends at 8 calls and 2 meetings) writes its result where the list reads it"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: operation-parity
+  action: "Each new action is one operation on the command line, the API and MCP; the changing ones ask a person there."
+- concern: documentation
+  action: "docs/machines.md and docs/operator-ui.md."

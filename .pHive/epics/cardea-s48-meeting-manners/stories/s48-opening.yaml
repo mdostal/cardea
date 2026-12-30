@@ -1,0 +1,17 @@
+id: s48-opening
+epic: cardea-s48-meeting-manners
+title: "One short line to begin with"
+status: pending
+ticket: PANT-4526
+complexity: medium
+methodology: bdd
+depends_on: ["s48-with-me"]
+description: "Listening, the opening says who it is and that it takes notes, and nothing else. In no stance is the notice said twice."
+acceptance_criteria:
+- "Given it only listens, then its opening is one line without a question, spoken in less than eight seconds, whatever the operator's opening line or picked greeting is."
+- "Given the operator's opening line already says that it takes notes and how to stop that, then the notice is not said again; given sound is recorded and the line does not say so, then that is said."
+- "Given an opening line that only sounds like a notice ('I love taking notes'), then the full notice is said."
+- "Given somebody joins later, then they hear that it takes notes, once."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.
