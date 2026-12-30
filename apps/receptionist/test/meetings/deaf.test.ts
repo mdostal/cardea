@@ -18,7 +18,10 @@ const OK: MeetingHearingSample = { captionsOn: true, othersSpeaking: false, othe
 const POPUP: MeetingHearingSample = { captionsOn: false, othersSpeaking: false, othersCaptioned: false };
 const UNHEARD: MeetingHearingSample = { captionsOn: true, othersSpeaking: true, othersCaptioned: false };
 
-async function meeting(settings: Partial<BehaviourSettings> & { deafNoticeMs?: number }, deps: Partial<MeetingRunnerDeps> = {}) {
+async function meeting(
+  settings: Partial<BehaviourSettings> & { deafNoticeMs?: number },
+  deps: Partial<MeetingRunnerDeps> = {},
+) {
   const joiner = scriptedJoiner({ id: 'channel.meeting-a' });
   const looks: ((sample: MeetingHearingSample) => void)[] = [];
   joiner.textExtras = () => ({ onHearing: (cb) => void looks.push(cb) });

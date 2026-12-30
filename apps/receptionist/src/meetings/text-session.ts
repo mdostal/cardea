@@ -75,6 +75,8 @@ export interface TextSessionDeps {
   onEvent?(event: import('../contracts/index.js').RuntimeEvent): void;
   media: TextMeetingMedia;
   mayInterrupt?(text?: string, speaker?: string): boolean;
+  /** It only listens now (PANT-4301): the captions are what is written down, and no sound goes to a speech model. */
+  onlyListens?(): boolean;
   onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;
   contact: ContactRef;
@@ -174,7 +176,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
     if (interruptible(text, utterance.speaker)) media.interrupt();
-    if (current.realtime) return;
+    if (current.realtime && deps.onlyListens?.() !== true) return;
     queue.push({
       text,
       speechEnd: utterance.speechEnd,
@@ -221,7 +223,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           conversation: held,
           contact,
           signal: stopper.signal,
-          mayInterrupt: deps.mayInterrupt ?? (() => true),
+          mayInterrupt: (text, speaker) =>
+            deps.onlyListens?.() !== true && (deps.mayInterrupt?.(text, speaker) ?? true),
           report: (metric) => deps.onAudio?.(metric),
           heard: () => deps.heard?.(),
           held: () => deps.held?.() ?? false,

@@ -890,6 +890,7 @@ const meetingWord = <
     | 'say_title'
     | 'when_not_ready'
     | 'few_entries_ok'
+    | 'answer_to_name'
     | 'greet_arrivals'
     | 'wait_for_people'
     | 'room_picture',
@@ -1675,6 +1676,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => withMeetings(document, { tools: value }),
   } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
+  'meetings.answer_to_name': meetingWord('answer_to_name', 'true or false', bool),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -2280,6 +2282,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
+    { setting: 'meetings.answer_to_name', value: meetings.answer_to_name },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),

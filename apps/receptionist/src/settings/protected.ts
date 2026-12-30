@@ -67,6 +67,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
   'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
+  'meetings.answer_to_name': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
   // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).

@@ -152,8 +152,8 @@ export async function goesOn(
   facts: {
     now: number;
     rejoins: boolean;
-    /** How many minutes it may stay in a meeting it was in for this. */
-    stays(purpose: RunPurpose): number;
+    /** How many minutes it may stay in this meeting. */
+    stays(tx: Store, meetingId: string): Promise<number>;
     calls: ReadonlyMap<string, string>;
   },
 ): Promise<Resumed | undefined> {
@@ -167,7 +167,7 @@ export async function goesOn(
     run === undefined ||
     target === undefined ||
     !facts.rejoins ||
-    facts.now >= plannedEnd(meeting, facts.stays(run.purpose)) ||
+    facts.now >= plannedEnd(meeting, await facts.stays(tx, meeting.id)) ||
     // Whoever has a reason for it to be gone keeps it: only a dropped connection was nobody's wish.
     (run.leaving !== null && run.leaving !== 'lost') ||
     run.silenced === 'caller' ||

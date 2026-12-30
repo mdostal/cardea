@@ -7,6 +7,8 @@
 //   on, leaves, and the owner is told.
 // Silence never comes here: `hearing.ts` only calls it deaf when somebody speaks unheard, or nothing could be heard.
 
+import { clockTime } from './cover/ask.js';
+
 /** How long the way in may mend itself before anybody is told, counted from when it was certain. */
 export const DEAF_MEND_MS = 15_000;
 /** Listening is really gone: only then may a leave and a return be seen while other people talk. */
@@ -65,4 +67,28 @@ export function createDeafWatch(now: () => number) {
       return undefined;
     },
   };
+}
+
+/** What the owner reads: which meeting, since when, that nothing is recorded, and what they can do. */
+export function deafNotice(
+  { kind, since }: { kind: 'cannot_hear' | 'gave_up' | 'not_back'; since: number },
+  {
+    title,
+    timeZone,
+    soundKept,
+    answersFor,
+  }: { title?: string; timeZone: string; soundKept: boolean; answersFor: string },
+): string {
+  const which = title === undefined || title === '' ? 'the meeting I am in' : `the meeting "${title}"`;
+  const at = clockTime(since, timeZone);
+  if (kind === 'gave_up') {
+    return `I could not hear anyone in ${which} since ${at}. I rejoined twice, then told the people there that ${answersFor} will follow up, and left. Nothing after ${at} is recorded. Please join them, or write to them.`;
+  }
+  if (kind === 'not_back') {
+    return `I could not hear anyone in ${which} since ${at}, left to join again and did not get back in. Nothing after ${at} is recorded. Please take notes yourself, or let me in again from the Meetings page.`;
+  }
+  const lost = soundKept
+    ? 'The sound is still being recorded, but no notes are being written'
+    : 'Nothing is being recorded, and no notes are being written';
+  return `I cannot hear anyone in ${which} since ${at}. ${lost}. I am trying to fix it and have said nothing in the room. Please take notes yourself, or take me out and send me in again from the Meetings page.`;
 }

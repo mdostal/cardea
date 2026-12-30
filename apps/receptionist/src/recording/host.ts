@@ -144,6 +144,11 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
    * a call is not put before it.
    */
   ownAnnouncement?: boolean;
+  /**
+   * Nothing may be said here (a meeting it only listens in, PANT-4301): a request to stop is carried out without the
+   * words that say so. Whoever wires this tells the operator.
+   */
+  silent?(): boolean;
   sessions: RecordingSessions;
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
@@ -319,6 +324,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         }
         // The carrier confirmed the caller's stop after the turn that asked: now it can be said.
         if (sessions.takeLateStop(sessionId)) acknowledge = true;
+        if (deps.silent?.() === true) acknowledge = false;
         notice = sessions.takeNotice(sessionId);
         try {
           for await (const event of inner(turn, signal)) {
@@ -393,6 +399,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           if (sessions.takeLateStop(sessionId)) answerStop = true;
           if (!answerStop) return undefined;
           answerStop = false;
+          if (deps.silent?.() === true) return undefined;
           return STOP_ACKNOWLEDGEMENT;
         },
         noteSpeaker(label, at) {

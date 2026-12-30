@@ -118,7 +118,7 @@ export interface MeetingRunnerDeps {
   holdsQuiet?: () => boolean;
   offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
-  duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
+  duplex?(): Promise<TextSessionDeps['duplex']>;
   onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
   /** The receptionist (the bus scope). */
   scopeId: string;
@@ -150,7 +150,7 @@ export interface MeetingRunnerDeps {
    */
   rejoinSeconds?: number;
   /** `meetings.max_minutes`. */
-  maxMinutes?: number;
+  maxMinutes?: () => number;
   /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
   onlyNotes?: () => boolean;
   onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
@@ -820,6 +820,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               quietSince = deps.clock.now();
             },
             mayInterrupt: behaviour.mayInterrupt,
+            onlyListens: () => deps.onlyNotes?.() === true,
             onAudio: (audio) => {
               if (audio.fallback === 'no_utterance') {
                 if (!degraded) hearsNot(deps.clock.now(), { reason: 'speech_not_captioned', audio });
@@ -1087,7 +1088,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const rule = leaveRule(
               {
                 joinedAt,
-                maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
+                maxMinutes: deps.maxMinutes?.() ?? DEFAULT_MAX_MINUTES,
                 ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
                 ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: true }),
                 ...notesToTheEnd(),
@@ -1203,7 +1204,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const rule = leaveRule(
             {
               joinedAt,
-              maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
+              maxMinutes: deps.maxMinutes?.() ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),
               ...(aloneSince === undefined
@@ -1317,7 +1318,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 if (welcoming || result !== undefined || changing) return;
                 // Somebody is talking, or nothing would show it: a meeting it cannot hear is not a silent one.
                 if (sample.othersSpeaking || !sample.captionsOn) quietSince = deps.clock.now();
-                if (duplex && behaviour.mayInterrupt()) return;
+                if (duplex && deps.onlyNotes?.() !== true && behaviour.mayInterrupt()) return;
                 if (sample.othersCaptioned) restored();
                 hearingChanged(hearing.sample(sample));
               });
@@ -1337,7 +1338,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                   () => {},
                 );
               void session?.announced.then(() => {
-                if (result !== undefined || leavingFor !== undefined || behaviour.silent() || behaviour.cameBack()) return;
+                if (result !== undefined || leavingFor !== undefined || behaviour.silent() || behaviour.cameBack())
+                  return;
                 const line = roomPictureAskLine(answersFor);
                 post(line);
                 return speak(line);

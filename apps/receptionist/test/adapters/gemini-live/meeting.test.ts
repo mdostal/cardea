@@ -13,7 +13,7 @@ it('carries 24 to 16 kHz phase across three packets', () => {
   const convert = downsample();
   expect([convert(frame).length, convert(frame).length, convert(frame).length]).toEqual([680, 684, 684]);
 });
-async function meeting(addressed = false) {
+async function meeting(addressed = false, onlyListens: () => boolean = () => false) {
   const rig = await liveRig({ meeting: true, openingLine: 'This is the AI desk.' });
   const media = scriptedTextMedia();
   media.holdSpeech = true;
@@ -58,6 +58,7 @@ async function meeting(addressed = false) {
     timers: meetingClock(),
     duplex: meetingDuplex(rig.runtime, rig.now),
     mayInterrupt: behaviour.mayInterrupt,
+    onlyListens,
     heard,
   });
   await settle();
@@ -66,7 +67,7 @@ async function meeting(addressed = false) {
   media.release();
   await session.announced;
   await rig.advance(60);
-  return { events, rig, session, media, play, heard, stream, caption, barge };
+  return { behaviour, events, rig, session, media, play, heard, stream, caption, barge };
 }
 it('selects one labelled receiver, checks audio, rotates on goAway and answers again without repeating disclosure', async () => {
   const { events, rig, session, stream, media, play, heard, barge } = await meeting();
@@ -136,4 +137,30 @@ it('keeps unrelated audio and captions local in addressed meetings', async () =>
   await rig.advance(40);
   expect(live.received).toContainEqual({ realtimeInput: { text: 'Desk, are you there?' } });
   await session.end({ by: 'caller_hung_up' });
+});
+
+it('told to only listen while it runs, the captions are written down and no sound goes to the model (PANT-4301)', async () => {
+  let listens = false;
+  const { behaviour, events, rig, stream, media, caption, session } = await meeting(false, () => listens);
+  const track = stream(vi.fn(), vi.fn());
+  track.push(frame, { name: 'A', voiced: true });
+  await rig.advance(100);
+  const sent = rig.fake.latest().audioFrames();
+  expect(sent).toBeGreaterThan(0);
+  listens = true;
+  behaviour.choose({ stance: 'notes', answersToName: false });
+  track.push(frame, { name: 'A', voiced: true });
+  media.hear('The example plan is ready.', 'A');
+  caption({ text: 'The example plan is ready.', speaker: 'A' });
+  await settle();
+  await rig.advance(100);
+  expect(rig.fake.latest().audioFrames()).toBe(sent);
+  expect(
+    rig.fake
+      .latest()
+      .clientTurns()
+      .filter(({ role }) => role === 'user'),
+  ).toEqual([]);
+  expect(events.filter(({ type }) => type === 'turn.heard')).toHaveLength(1);
+  await session.end({ by: 'operator_ended' });
 });

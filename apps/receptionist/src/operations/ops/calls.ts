@@ -181,13 +181,14 @@ const showOutput = z.strictObject({
     audio_end_ms: z.number().int().nonnegative().nullable(),
     /**
      * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
-     * dropped, or the service stopped. `to_ms` is null when it did not get back in. Empty for any other call.
+     * dropped, or the service stopped; or it was there and heard nobody (`not_heard`, PANT-4301). `to_ms` is null when
+     * that lasted to the end. Empty for any other call.
      */
     gaps: z.array(
       z.strictObject({
         from_ms: z.number().int().nonnegative(),
         to_ms: z.number().int().nonnegative().nullable(),
-        why: z.enum(['connection', 'restart']),
+        why: z.enum(['connection', 'restart', 'not_heard']),
       }),
     ),
     memory: z.string().nullable(),

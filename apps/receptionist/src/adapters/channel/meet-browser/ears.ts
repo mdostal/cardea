@@ -51,6 +51,8 @@ function alike(a: string, b: string) {
   return shared / short.length >= 0.7;
 }
 
+/** A voice this recent is somebody speaking now, whatever the page shows. */
+const VOICE_NEAR_MS = 1000;
 /** A caption settles after the recognizer is done, by about this much at most. */
 const HEARD_NEAR_MS = 3000;
 /** How long a caption waits for the recognizer once everybody has stopped talking. */
@@ -230,6 +232,10 @@ export function meetingEars(
     }
   }
   return {
+    /** The recogniser writes the words by itself, whatever the captions do; nobody has to be speaking. */
+    working: () => !closed && open !== undefined && caption === undefined,
+    /** Somebody else's voice was in the sound a moment ago. */
+    voice: () => clock.now() - lastVoice < VOICE_NEAR_MS,
     pause() {
       clear();
       waiting.length = 0;

@@ -18,7 +18,8 @@ const LOOK_MAX_MS = 2_000;
 /** So long without anybody shown speaking, and what was unheard before it was noise. */
 const QUIET_MS = 60_000;
 
-export type HearingChange = { kind: 'lost'; cause: HearingCause; /** Since when nothing was heard. */ since: number } | { kind: 'restored' };
+export type HearingChange =
+  { kind: 'lost'; cause: HearingCause /** Since when nothing was heard. */; since: number } | { kind: 'restored' };
 
 export interface HearingMonitor {
   /** One look of the way in. */

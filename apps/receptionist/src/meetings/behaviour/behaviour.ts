@@ -872,9 +872,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         const { finalLine: _, ...rest } = outcome;
         return rest;
       },
-      ...(inner.quietLine === undefined
-        ? {}
-        : { quietLine: () => (silent() ? undefined : inner.quietLine?.()) }),
+      ...(inner.quietLine === undefined ? {} : { quietLine: () => (silent() ? undefined : inner.quietLine?.()) }),
       noteSpeaker(label, saidAt) {
         speaker = label.trim() === '' ? undefined : label.trim();
         inner.noteSpeaker?.(label, saidAt);
