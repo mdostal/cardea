@@ -45,7 +45,9 @@ export const REASONS: Record<string, string> = {
   too_late: 'it had started too long ago',
   cancelled: 'the organiser cancelled it',
   // why it did not get in
-  not_admitted: 'nobody let it in',
+  not_admitted: 'somebody did not let it in',
+  waited_out: 'nobody let it in',
+  already_there: 'something else of yours was already in it',
   locked: 'the meeting was locked',
   sign_in_required: 'the meeting asks for a sign-in',
   unreachable: 'the meeting could not be reached',
@@ -106,6 +108,8 @@ export const FIXES: Record<string, string> = {
   no_display: 'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
   no_voice: 'Choose a voice for the receptionist: open Settings, then How it runs.',
+  already_there:
+    'End the recording of this meeting on this computer, or in the other Cardea, to let the receptionist in.',
   no_line_free:
     'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 };

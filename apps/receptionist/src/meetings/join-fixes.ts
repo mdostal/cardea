@@ -12,6 +12,8 @@ export const JOIN_FIXES: Readonly<Record<KnownCause, string>> = Object.freeze({
   no_display: 'Set display to auto and install Xvfb or gamescope, then run cardea doctor.',
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
   no_voice: 'Choose a voice for the receptionist: run cardea settings wizard <slug> tts.',
+  already_there:
+    'End the recording of this meeting on this computer, or in the other Cardea, to let the receptionist in.',
   no_line_free:
     'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 });

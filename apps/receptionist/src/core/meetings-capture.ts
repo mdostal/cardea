@@ -66,7 +66,12 @@ const SERVICE_ANSWER_MS = 15_000;
 const PARTICIPANTS_READ = 500;
 
 /** Why the receptionist is out of a meeting in a way that counts as an objection (D97). */
-export const REMOVAL_REASONS: readonly string[] = Object.freeze(['asked_to_leave', 'not_admitted', 'removed']);
+export const REMOVAL_REASONS: readonly string[] = Object.freeze([
+  'asked_to_leave',
+  'not_admitted',
+  'waited_out',
+  'removed',
+]);
 
 export interface CaptureStartRequest {
   id: string;

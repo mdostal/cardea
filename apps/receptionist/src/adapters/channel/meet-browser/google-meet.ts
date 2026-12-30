@@ -467,7 +467,6 @@ export function googleMeet(
         sound?: (heard: (samples: Int16Array, atMs: number) => void) => Promise<() => void>;
       }
     | undefined;
-  const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
   async function enter({
     target,
     meetingId,
@@ -486,7 +485,10 @@ export function googleMeet(
       !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(url.pathname)
     )
       return { state: 'failed', reason: 'bad_target' };
-    if (signal.aborted || active) return stopped;
+    // Asked to stop, or nobody answered at the door in time: neither is a person's no.
+    const stopped: JoinResult = { state: 'refused', reason: 'waited_out' };
+    if (signal.aborted) return stopped;
+    if (active) return { state: 'failed', reason: 'profile_in_use' };
     const left = new AbortController();
     let page: Controls | undefined;
     let browser: MeetBrowser | undefined;

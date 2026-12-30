@@ -7,6 +7,7 @@ describe('meeting runner wait (J3.04)', () => {
   it('the wait to be let in is bounded', async () => {
     const joiner = scriptedJoiner({ id: 'channel.meeting-a', steps: [{ state: 'hold' }] });
     const second = scriptedJoiner({ id: 'channel.meeting-b' });
+    second.accepts = false;
     const rig = meetingRig(
       [
         { id: joiner.id, joiner },
@@ -27,12 +28,12 @@ describe('meeting runner wait (J3.04)', () => {
     expect(settled).toBe(false);
     rig.clock.elapse(1_000);
     const result = await run.done;
-    expect(result).toEqual({ state: 'ended', reason: 'not_admitted', joinerId: 'channel.meeting-a' });
-    // The join was aborted, `leave` was called once with `not_admitted`, and the reason was recorded.
-    expect(joiner.leaveCalls).toEqual([{ meetingId: MEETING_ID, reason: 'not_admitted' }]);
-    expect(rig.store.latest(MEETING_ID)).toMatchObject({ state: 'ended', reason: 'not_admitted' });
-    expect(rig.events.at(-1)?.data).toEqual({ state: 'left', joinerId: 'channel.meeting-a', reason: 'not_admitted' });
-    // `begin` was never called, no other joiner was tried and no timer is left.
+    expect(result).toEqual({ state: 'ended', reason: 'waited_out', joinerId: 'channel.meeting-a' });
+    // The join was aborted, `leave` was called once with `waited_out`, and the reason was recorded.
+    expect(joiner.leaveCalls).toEqual([{ meetingId: MEETING_ID, reason: 'waited_out' }]);
+    expect(rig.store.latest(MEETING_ID)).toMatchObject({ state: 'ended', reason: 'waited_out' });
+    expect(rig.events.at(-1)?.data).toEqual({ state: 'left', joinerId: 'channel.meeting-a', reason: 'waited_out' });
+    // `begin` was never called, no joiner that cannot take the meeting was tried and no timer is left.
     expect(rig.fake.begins).toHaveLength(0);
     expect(second.joinCalls).toBe(0);
     expect(rig.clock.pending()).toBe(0);
@@ -47,7 +48,7 @@ describe('meeting runner wait (J3.04)', () => {
     const run2 = rig2.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'evt-2' }, target: LINK_TARGET });
     await settle();
     rig2.clock.elapse(60_000);
-    expect(await run2.done).toMatchObject({ state: 'ended', reason: 'not_admitted' });
+    expect(await run2.done).toMatchObject({ state: 'ended', reason: 'waited_out' });
     expect(stuck.leaveCalls).toHaveLength(1);
     expect(rig2.fake.begins).toHaveLength(0);
   });

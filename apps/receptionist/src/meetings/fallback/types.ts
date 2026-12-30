@@ -64,7 +64,8 @@ export function joinerSignal(
   meeting: { state: string; reason: string | null; endsAt: string },
   nowMs: number,
 ): FallbackSignal | undefined {
-  if (meeting.reason === 'not_admitted') return 'not_admitted';
+  // Nobody answered at the door is no person's no for the other ways in, and still is one for the sound of the room.
+  if (meeting.reason === 'not_admitted' || meeting.reason === 'waited_out') return 'not_admitted';
   if (meeting.reason === 'removed' || meeting.reason === 'asked_to_leave') return 'removed';
   if (meeting.state === 'ended' && meeting.reason === 'ended' && nowMs < Date.parse(meeting.endsAt)) {
     return 'ended_early';

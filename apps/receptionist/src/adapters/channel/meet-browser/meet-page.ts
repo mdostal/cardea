@@ -1475,7 +1475,9 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       if (await lobby.isVisible()) {
         if (!/ask to join/i.test(knock)) waiting();
         await lobby.waitFor({ state: 'hidden', timeout: 300000 });
-        if ((await denied.isVisible()) || !(await hangup.isVisible())) return 'not_admitted';
+        if (await denied.isVisible()) return 'not_admitted';
+        // Neither in nor told no: Meet lets a wait at the door run out like this too.
+        if (!(await hangup.isVisible())) return 'waited_out';
       }
       admitted = true;
       await recoverMic();

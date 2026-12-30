@@ -1,10 +1,11 @@
 // The meeting runner (j3-meeting-join-contract, plan section 4.2): the only code that calls a
 // meeting joiner, and the code that calls the conversation host for a meeting (an adapter never does).
 // For one meeting it:
-// 1. asks each joiner, in order, whether it takes the target (`canJoin`, offline) and uses the first
-//    that does; when that one fails with `unreachable` or `provider_error`, it tries the next, once.
-//    A refusal, or `bad_target`, is final: a meeting that said no is never retried another way;
-// 2. bounds the wait to be let in with `admit_wait_seconds`, then aborts and leaves with `not_admitted`;
+// 1. asks each joiner, in order, whether it takes the target (`canJoin`, offline) and works down the list until one
+//    is in (PANT-4311). A person's no ends all of them: a meeting that said no is never retried another way. The one
+//    before is out before the next starts, and `mayEnter` is asked before each: two are never in at once. A
+//    connection that drops goes back in the same way as often as that allows, then by the ways after it;
+// 2. bounds the wait to be let in with `admit_wait_seconds`, then aborts and leaves with `waited_out`;
 // 3. on `joined`, calls `ConversationHost.begin` with the meeting's contact; the opening line is the
 //    fixed announcement and purpose, spoken by code. When `begin` refuses, the joiner leaves without a word;
 // 4. runs the conversation through the shared text session, or hands it once to the joiner's runtime.
@@ -42,6 +43,7 @@ import {
   type MeetingMedia,
   type MeetingRoomAllowChange,
   type MeetingRoomSignal,
+  PERSON_REFUSALS,
   type TextMeetingMedia,
 } from '../contracts/meeting.js';
 import type { CallOutcome } from '../contracts/outcome.js';
@@ -114,7 +116,20 @@ export interface MeetingLogEntry {
   room?: number;
 }
 
+/** What came of one way into a meeting, for the operator: a closed word only. */
+export interface WayTried {
+  joinerId: string;
+  came: 'joined' | 'dropped' | 'cannot_take' | 'only_listens' | JoinRefusal | JoinFailure;
+}
+
 export interface MeetingRunnerDeps {
+  /**
+   * Asked before every way that starts, also the same one again (way-claims.ts): `no` after a person's objection,
+   * `taken` while another way into this meeting is live. Left out, nothing else can be.
+   */
+  mayEnter?(joinerId: string): Promise<'yes' | 'no' | 'taken'>;
+  /** Told what came of each way, in order. */
+  onWay?(tried: WayTried): void;
   presence?: import('./cover/presence.js').OperatorPresence;
   /**
    * Cover for me (s19-step-in, G7): true while the countdown or the operator's "wait" runs and somebody besides the
@@ -288,6 +303,14 @@ function endHowFor(reason: LeaveReason): EndHow {
 
 const STOPPED = Symbol('stopped');
 
+const isPersonsNo = (reason: string): boolean => (PERSON_REFUSALS as readonly string[]).includes(reason);
+
+/** In the meeting by this way. */
+interface InAWay {
+  entry: OrderedJoiner;
+  media: MeetingMedia;
+}
+
 /**
  * Who is on, for the operator's call screen (s24-screen-shell): the whole roster as one `meeting.people`, sent
  * only when it changed. Names are outside text; the first `MEETING_PEOPLE_MAX` are sent, the count says the rest.
@@ -352,6 +375,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let inside: MeetingMedia | undefined;
       /** How often it went back in after a dropped connection (PANT-2764, PANT-4256). */
       let rejoined = 0;
+      /** The ways that may still be tried, in order; one that was tried first is not in it any more. */
+      const ways: OrderedJoiner[] = [];
       const mostRejoins = ({ joiner }: OrderedJoiner) => (rejoinMs > 0 ? (joiner.rejoins?.times ?? 1) : 0);
       /** When somebody was last heard, on whichever connection. */
       let lastHeard: number | undefined;
@@ -406,7 +431,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
       /**
        * Joins with one joiner, bounded by the admit wait (or `waitMs`, for a rejoin) and by a leave asked for
-       * meanwhile. A wait that runs out stops with `not_admitted`.
+       * meanwhile. A wait that runs out is `waited_out`.
        */
       async function joinOnce(
         entry: OrderedJoiner,
@@ -459,7 +484,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // Aborted: whatever the join still brings is let go of, and a media it opened is closed.
           void joining.then((late) => (late.state === 'joined' ? late.media.close() : undefined)).catch(() => {});
           if (settled !== STOPPED && settled.state === 'joined') void settled.media.close().catch(() => {});
-          return { state: 'stopped', reason: timedOut ? 'not_admitted' : stoppedJoin() };
+          return { state: 'stopped', reason: timedOut ? 'waited_out' : stoppedJoin() };
         } finally {
           deps.clock.clearTimeout(timer);
           stopper.signal.removeEventListener('abort', onStop);
@@ -471,81 +496,122 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           ...request.target,
           displayName: meetingDisplayName(deps.receptionistName, deps.displayName),
         });
-        const candidates = parsedTarget.success
-          ? deps.joiners.filter((entry) => {
-              try {
-                return entry.joiner.canJoin(parsedTarget.data);
-              } catch {
-                return false;
-              }
-            })
-          : [];
-        if (!parsedTarget.success || candidates.length === 0) {
-          publish('failed', { reason: 'bad_target' });
-          await store('failed', { reason: 'bad_target' });
-          return { state: 'failed', reason: 'bad_target' };
-        }
+        if (!parsedTarget.success) return none();
         const target = parsedTarget.data;
+        for (const entry of deps.joiners) {
+          if (entry.joiner.abilities.listens_only === true && deps.onlyNotes !== true) {
+            deps.onWay?.({ joinerId: entry.id, came: 'only_listens' });
+            continue;
+          }
+          let takes = false;
+          try {
+            takes = entry.joiner.canJoin(target);
+          } catch {}
+          if (takes) ways.push(entry);
+          else deps.onWay?.({ joinerId: entry.id, came: 'cannot_take' });
+        }
+        if (ways.length === 0) return none();
+        let way = await nextWay(target);
+        while ('media' in way) {
+          const stay = await inMeeting(way.entry, way.media);
+          if (stay.state !== 'dropped') return stay;
+          deps.onWay?.({ joinerId: way.entry.id, came: 'dropped' });
+          way = await rejoin(way.entry, target);
+        }
+        return way;
+      }
 
-        let chosen: OrderedJoiner | undefined;
-        let joined: MeetingMedia | undefined;
-        let fellBack = false;
-        for (let i = 0; i < candidates.length; i++) {
-          const entry = candidates[i] as OrderedJoiner;
-          publish('joining', { joinerId: entry.id });
-          await store('joining', { joinerId: entry.id });
-          const result = await joinOnce(entry, target);
-          if (result.state === 'stopped') {
-            await entry.joiner.leave(meetingId, result.reason).catch(() => {});
-            publish('left', { joinerId: entry.id, reason: result.reason });
-            await store('ended', { joinerId: entry.id, reason: result.reason });
-            return { state: 'ended', reason: result.reason, joinerId: entry.id };
-          }
-          if (result.state === 'joined') {
-            chosen = entry;
-            joined = result.media;
-            break;
-          }
-          const retry =
-            result.state === 'failed' &&
-            FALLBACK_FAILURES.includes(result.reason) &&
-            !fellBack &&
-            i + 1 < candidates.length &&
-            !stopper.signal.aborted;
-          if (!retry) {
-            publish('failed', { joinerId: entry.id, reason: result.reason });
-            await store('failed', { joinerId: entry.id, reason: result.reason });
-            return { state: 'failed', reason: result.reason, joinerId: entry.id };
-          }
-          fellBack = true;
-        }
-        if (chosen === undefined || joined === undefined) {
-          publish('failed', { reason: 'bad_target' });
-          await store('failed', { reason: 'bad_target' });
-          return { state: 'failed', reason: 'bad_target' };
-        }
-        const stay = await inMeeting(chosen, joined);
-        return stay.state === 'dropped' ? rejoin(chosen, target) : stay;
+      async function none(): Promise<MeetingRunResult> {
+        publish('failed', { reason: 'bad_target' });
+        await store('failed', { reason: 'bad_target' });
+        return { state: 'failed', reason: 'bad_target' };
       }
 
       /**
-       * Goes back in after the joiner reported a dropped connection (PANT-2764): the same joiner, once within `rejoinMs`,
-       * or as often and as long as the joiner says (`rejoins`: by phone three times, PANT-4256). One that does not get in
-       * ends the meeting `lost` (or `not_admitted`, when the meeting refused it), and the notetaker fallback is offered
-       * from there. Each go has a wait of its own before it, and none begins once the meeting is over by its plan.
+       * Joins by the first way left that gets in, and answers how the last one failed when none does. Nothing more is
+       * tried after a person's no, when somebody stops the run, or while something else is live in this meeting.
+       * `dropped`: it was in there before, and the meeting goes on as the same one.
        */
-      async function rejoin(entry: OrderedJoiner, target: MeetingJoinTarget): Promise<MeetingRunResult> {
+      async function nextWay(target: MeetingJoinTarget, dropped = false): Promise<InAWay | MeetingRunResult> {
+        for (;;) {
+          const entry = ways.shift();
+          if (entry === undefined) return none();
+          const lost = dropped ? { reason: 'lost' as const } : {};
+          const free = await whether(entry);
+          const again = dropped ? 'rejoining' : 'joining';
+          if (free === 'yes') {
+            publish(again, { joinerId: entry.id, ...lost });
+            await store('joining', { joinerId: entry.id, ...lost });
+          }
+          const result: JoinResult | { state: 'stopped'; reason: LeaveReason } =
+            free === 'yes'
+              ? await joinOnce(entry, target)
+              : free === 'no'
+                ? { state: 'refused', reason: 'not_admitted' }
+                : { state: 'failed', reason: 'already_there' };
+          if (result.state === 'joined') {
+            rejoined = 0;
+            deps.onWay?.({ joinerId: entry.id, came: 'joined' });
+            return { entry, media: result.media };
+          }
+          const waitedOut = result.state === 'stopped' && result.reason === 'waited_out';
+          if (waitedOut) deps.onWay?.({ joinerId: entry.id, came: 'waited_out' });
+          else if (result.state !== 'stopped') deps.onWay?.({ joinerId: entry.id, came: result.reason });
+          let out = true;
+          const goesOn =
+            ways.length > 0 &&
+            free === 'yes' &&
+            !stopper.signal.aborted &&
+            (waitedOut || (result.state !== 'stopped' && !isPersonsNo(result.reason)));
+          // It is out before the next one goes in. One that cannot say so ends the list: two at once is worse.
+          if (result.state === 'stopped' || goesOn) {
+            out = await entry.joiner.leave(meetingId, result.state === 'stopped' ? result.reason : 'lost').then(
+              () => true,
+              () => false,
+            );
+          }
+          if (goesOn && out && !stopper.signal.aborted && (!dropped || stillRuns())) continue;
+          if (result.state === 'stopped' || dropped) {
+            const reason: LeaveReason =
+              result.state === 'stopped' && !(dropped && waitedOut)
+                ? result.reason
+                : isPersonsNo(result.reason)
+                  ? 'not_admitted'
+                  : 'lost';
+            publish('left', { joinerId: entry.id, reason });
+            await store('ended', { joinerId: entry.id, reason });
+            return { state: 'ended', reason, joinerId: entry.id };
+          }
+          publish('failed', { joinerId: entry.id, reason: result.reason });
+          await store('failed', { joinerId: entry.id, reason: result.reason });
+          return { state: 'failed', reason: result.reason, joinerId: entry.id };
+        }
+      }
+
+      /** Whether this way may start now; one that cannot be asked about does not. */
+      const whether = async (entry: OrderedJoiner): Promise<'yes' | 'no' | 'taken'> =>
+        deps.mayEnter === undefined ? 'yes' : deps.mayEnter(entry.id).catch(() => 'taken' as const);
+
+      /**
+       * Goes back in after the joiner reported a dropped connection (PANT-2764): the same joiner, once within `rejoinMs`,
+       * or as often and as long as the joiner says (`rejoins`: by phone three times, PANT-4256), and then by the ways
+       * after it (PANT-4311). When none gets in the meeting ends `lost` (or `not_admitted`, when somebody refused it),
+       * and the notetaker fallback is offered from there. Each go has a wait of its own before it, and none begins once
+       * the meeting is over by its plan.
+       */
+      async function rejoin(entry: OrderedJoiner, target: MeetingJoinTarget): Promise<InAWay | MeetingRunResult> {
         const waitMs = entry.joiner.rejoins === undefined ? rejoinMs : entry.joiner.rejoins.waitSeconds * 1000;
         const end = async (reason: LeaveReason): Promise<MeetingRunResult> => {
           publish('left', { joinerId: entry.id, reason });
           await store('ended', { joinerId: entry.id, reason });
           return { state: 'ended', reason, joinerId: entry.id };
         };
-        for (;;) {
+        while (rejoined < mostRejoins(entry)) {
           await pause(REJOIN_PAUSES_MS[rejoined] ?? 0);
           rejoined += 1;
           // A stop asked for while it was leaving: nothing is joined again.
           if (stopReason !== undefined) return end(stopReason);
+          if ((await whether(entry)) !== 'yes') return end('lost');
           publish('rejoining', { joinerId: entry.id, reason: 'lost' });
           await store('joining', { joinerId: entry.id, reason: 'lost' });
           const now = await entry.current?.().catch(() => undefined);
@@ -553,29 +619,30 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // It held this call a moment ago: going back takes nothing that a caller had.
           const result = await joinOnce(entry, target, waitMs, true);
           if (result.state === 'joined') {
-            const stay = await inMeeting(entry, result.media);
-            if (stay.state !== 'dropped') return stay;
-            continue;
+            deps.onWay?.({ joinerId: entry.id, came: 'joined' });
+            return { entry, media: result.media };
           }
+          // As on the first way in: only a join that was stopped part way has anything to leave.
+          if (result.state === 'stopped') {
+            const why = stopReason === undefined ? 'lost' : result.reason;
+            const out = await entry.joiner.leave(meetingId, why).then(
+              () => true,
+              () => false,
+            );
+            if (stopReason !== undefined || !out) return end(why);
+            break;
+          }
+          deps.onWay?.({ joinerId: entry.id, came: result.reason });
+          if (isPersonsNo(result.reason)) return end('not_admitted');
           const again =
             result.state === 'failed' &&
             FALLBACK_FAILURES.includes(result.reason) &&
-            rejoined < mostRejoins(entry) &&
             stillRuns() &&
             stopReason === undefined;
-          if (again) continue;
-          const reason: LeaveReason =
-            result.state === 'stopped'
-              ? stopReason !== undefined
-                ? result.reason
-                : 'lost'
-              : result.state === 'refused' && result.reason === 'not_admitted'
-                ? 'not_admitted'
-                : 'lost';
-          // As on the first way in: only a join that was stopped part way has anything to leave.
-          if (result.state === 'stopped') await entry.joiner.leave(meetingId, reason).catch(() => {});
-          return end(reason);
+          if (!again) break;
         }
+        if (stopReason !== undefined) return end(stopReason);
+        return ways.length > 0 && stillRuns() ? nextWay(target, true) : end('lost');
       }
 
       /** Waits, and no longer than until somebody stops the run. */
@@ -977,8 +1044,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             reason === 'lost' &&
             over === 'lost' &&
             rejoinMs > 0 &&
-            rejoined < mostRejoins(entry) &&
-            (!uncounted || stillRuns()) &&
+            ((rejoined < mostRejoins(entry) && (!uncounted || stillRuns())) || (ways.length > 0 && stillRuns())) &&
             stopReason === undefined &&
             sitting === undefined;
           result = (async (): Promise<StayResult> => {
