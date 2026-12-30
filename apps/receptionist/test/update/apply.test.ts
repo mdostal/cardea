@@ -8,7 +8,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -691,11 +690,11 @@ describe('the quiet judgement', () => {
 
 // Release builders supply the pinned compiled core. No private package fetch during public npm ci.
 describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel', () => {
-  function channel(breaking = false) {
+  async function channel(breaking = false) {
     const { state, target } = install();
     const home = join(state.base, 'home');
     const root = tmp('cardea-channel-');
-    cpSync(String(process.env.CARDEA_UPDATER_CORE), join(root, 'shared-updater'), { recursive: true });
+    const core = await import(join(String(process.env.CARDEA_UPDATER_CORE), 'index.js'));
     writeFileSync(join(root, 'package.json'), '{"type":"module"}');
     writeFileSync(join(root, 'key.pem'), trusted.publicKey.export({ type: 'spki', format: 'pem' }));
     writeFileSync(
@@ -730,11 +729,17 @@ describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel'
     }
     issue('Faster calls');
     const requests: string[] = [];
-    const source = sharedSource(root, home, '1.0.0', async (url) => {
-      const file = new URL(String(url)).pathname.slice(1);
-      requests.push(file);
-      return new Response(readFileSync(join(root, file)));
-    });
+    const source = sharedSource(
+      root,
+      home,
+      '1.0.0',
+      async (url) => {
+        const file = new URL(String(url)).pathname.slice(1);
+        requests.push(file);
+        return new Response(readFileSync(join(root, file)));
+      },
+      core,
+    );
     const deps = {
       source,
       current: '1.0.0',
@@ -746,7 +751,7 @@ describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel'
   }
 
   it('installs a guarded easy release only while idle and reports it after health', async () => {
-    const { deps, requests, state } = channel();
+    const { deps, requests, state } = await channel();
     expect(
       (await applyUpdate({ ...deps, automatic: true, quiet: async () => ({ quiet: false, reason: 'live call' }) }))
         .outcome,
@@ -759,7 +764,7 @@ describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel'
   });
 
   it('binds confirmation to the manifest and restores the verified copy on bad health', async () => {
-    const { deps, state, issue } = channel(true);
+    const { deps, state, issue } = await channel(true);
     const offer = await deps.source.latest();
     expect(offer?.details?.warnings).toEqual(['Changes your database.']);
     expect((await applyUpdate({ ...deps, automatic: true })).outcome).toBe('waiting');
@@ -777,7 +782,7 @@ describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel'
   });
 
   it('refuses modified bytes before staging and makes zero requests while off', async () => {
-    const { deps, state, requests, home, path, root } = channel();
+    const { deps, state, requests, home, path, root } = await channel();
     writeFileSync(join(home, 'settings.json'), '{"updates":false}');
     await expect(applyUpdate(deps)).rejects.toThrow('disabled');
     expect(requests).toEqual([]);

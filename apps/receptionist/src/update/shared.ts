@@ -1,36 +1,25 @@
-import { createHash, createPublicKey, type KeyObject } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, createPublicKey } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { core as bundled, type SharedCore } from '../../../../shared-updater/runtime.js';
 import { type ReleaseSource, releaseFiles, UpdateSourceError } from './source.js';
-
-interface SharedCore {
-  updatesOn(home: string): boolean;
-  verifyManifest(bytes: Uint8Array, signature: string, key: KeyObject, product: string): { version: string };
-  judge(
-    manifest: unknown,
-    installed: string,
-  ): null | {
-    summary: string;
-    kind: 'easy' | 'breaking';
-    guarded: boolean;
-    breaks: { plain: string }[];
-    skippedBreaking: string[];
-  };
-  checkFile(manifest: unknown, name: string, bytes: Uint8Array): void;
-}
 
 // The release builder ships this module inside the authenticated Cardea archive.
 // Never import from the data directory or from a URL supplied by the manifest.
-export function sharedSource(root: string, home: string, installed: string, get: typeof fetch = fetch): ReleaseSource {
+export function sharedSource(
+  root: string,
+  home: string,
+  installed: string,
+  get: typeof fetch = fetch,
+  core: SharedCore | null = bundled,
+): ReleaseSource {
   return {
     label: 'github:mdostal/cardea',
     async latest() {
-      if (!existsSync(join(root, 'shared-updater/index.js')))
+      if (!core)
         throw new UpdateSourceError(
           'This source build lacks the shared updater. Install a compiled release to check for updates.',
         );
-      const core: SharedCore = await import(pathToFileURL(join(root, 'shared-updater/index.js')).href);
       const config = JSON.parse(readFileSync(join(root, 'update.config.json'), 'utf8'));
       const key = createPublicKey(readFileSync(join(root, config.key)));
       const enabled = () => core.updatesOn(home);
