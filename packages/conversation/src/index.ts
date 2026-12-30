@@ -81,8 +81,7 @@ export {
   type ScriptedLines,
 } from './loop/conversation.js';
 export {
-  askedAnythingElse,
-  maybeLeaving,
+  GOODBYE_WAIT_MS,
   onlyGoodbye,
   saidGoodbye,
   saidSomething,

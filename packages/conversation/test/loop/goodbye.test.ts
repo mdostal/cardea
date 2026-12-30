@@ -5,7 +5,7 @@ import {
   createRealtimeGovernor,
   type DecisionAction,
   defaultLimits,
-  maybeLeaving,
+  GOODBYE_WAIT_MS,
   onlyGoodbye,
   type RealtimeGovernorConfig,
   saidGoodbye,
@@ -98,25 +98,6 @@ describe('a goodbye', () => {
     '',
   ])('is not "%s"', (said) => expect(saysGoodbye(said)).toBe(false));
 
-  it.each([
-    'Tell him the van is ready bye',
-    'I have to go now.',
-    'Sorry, I have to go.',
-    "Okay, I've got to run.",
-    'Gotta go, thanks.',
-    'So we need to leave.',
-  ])('may be "%s", which ends nothing', (said) => {
-    expect(saysGoodbye(said)).toBe(false);
-    expect(maybeLeaving(said)).toBe(true);
-  });
-  it.each([
-    'We want to tell Excel goodbye.',
-    'Okay.',
-    'Thanks, bye.',
-    'How do you spell goodbye',
-    'We need to leave a note.',
-  ])('nothing of the sort: "%s"', (said) => expect(maybeLeaving(said)).toBe(false));
-
   it('is still one after a thanks on a line of its own, and not after anything else', () => {
     expect(saidGoodbye(['The van is ready.', 'Okay, bye.', 'Thanks.'])).toBe(true);
     expect(saidGoodbye(['Bye.', 'Okay, thank you so much.', 'You too.'])).toBe(true);
@@ -141,6 +122,20 @@ const hooks = (seen: (DecisionAction | null)[] = []) => ({
   },
 });
 
+/** The turn loop with the quiet after the last word. */
+async function talks(...args: Parameters<typeof start>) {
+  const clock = fakeClock();
+  const talk = await start({ clock, ...args[0] });
+  const quiet = () => {
+    clock.advance(GOODBYE_WAIT_MS - 1);
+    talk.tick();
+    expect(talk.outcome()).toBeUndefined();
+    clock.advance(1);
+    expect(talk.tick()).toBeUndefined();
+  };
+  return { talk, quiet, clock };
+}
+
 describe('the turn loop', () => {
   it.each([
     [
@@ -151,14 +146,18 @@ describe('the turn loop', () => {
     ],
     ['a reply that asks', say('Sure. What is your number?'), 'Sure. Goodbye.', left],
     ['a question with a message', say('What is your number?', take), 'Goodbye.', take],
-  ] as const)('%s ends with a goodbye only', async (_name, decision, line, action) => {
-    const talk = await start({ llm: scriptedLlm([decision]), ...hooks() });
+  ] as const)('%s ends with a goodbye only, after quiet', async (_name, decision, line, action) => {
+    const { talk, quiet } = await talks({ llm: scriptedLlm([decision]), ...hooks() });
     expect(replies(await turn(talk, 'Thanks, bye.'))).toEqual([line]);
-    expect(talk.outcome()?.action).toEqual(action);
+    expect(talk.outcome()).toBeUndefined();
+    quiet();
+    // Nothing is said a second time.
+    expect(talk.outcome()).toMatchObject({ action, finalLine: '' });
+    expect(talk.signal.aborted).toBe(true);
   });
 
   it('a put-through that is turned down asks nothing either', async () => {
-    const talk = await start({
+    const { talk, quiet } = await talks({
       llm: scriptedLlm([say('Connecting you.', { type: 'forward', targetId: 'desk' })]),
       allowedTargets: [{ id: 'desk', label: 'Desk' }],
       gate: () => ({ type: 'take_message', message: {} }),
@@ -166,15 +165,17 @@ describe('the turn loop', () => {
       ...hooks(),
     });
     expect(replies(await turn(talk, 'Okay, bye.')).join()).not.toMatch(/\?|Connecting/);
+    quiet();
     expect(talk.outcome()?.action.type).toBe('take_message');
   });
 
   it('a goodbye the model does not answer is still answered', async () => {
-    const talk = await start({
+    const { talk, quiet } = await talks({
       llm: { id: 'llm.none', generate: () => Promise.reject(new Error('down')) },
       ...hooks(),
     });
     expect(replies(await turn(talk, 'Thanks, bye.'))).toEqual(['Goodbye.']);
+    quiet();
     expect(talk.outcome()?.action).toEqual(left);
   });
 
@@ -184,12 +185,20 @@ describe('the turn loop', () => {
     expect(talk.end('caller_ended').action).toEqual(take);
   });
 
-  it('somebody who may be leaving is asked once whether there is more, and nothing ends on a guess', async () => {
+  it('an end the model chooses on a word of parting waits too, and any other word takes it back', async () => {
     const end = { type: 'end', reason: 'completed' } as const;
-    const talk = await start({ llm: scriptedLlm([say('Goodbye.', end), say('Goodbye.', end)]), ...hooks() });
-    expect(replies(await turn(talk, 'So we need to leave.'))).toEqual(['Anything else?']);
+    const llm = scriptedLlm([say('Goodbye.', end), say('Yes, on Friday.'), say('Goodbye.', end)]);
+    const { talk, quiet, clock } = await talks({ llm, ...hooks() });
+    expect(replies(await turn(talk, 'So I have to run.'))).toEqual(['Goodbye.']);
+    clock.advance(GOODBYE_WAIT_MS - 1000);
+    expect(replies(await turn(talk, 'Are you open on Friday?'))).toEqual(['Yes, on Friday.']);
+    clock.advance(GOODBYE_WAIT_MS + 1000);
+    talk.tick();
     expect(talk.outcome()).toBeUndefined();
-    await turn(talk, 'We need to leave now.');
+    await turn(talk, 'Bye.');
+    // A thanks after it gets no answer and no model call.
+    expect(replies(await turn(talk, 'Thank you.'))).toEqual([]);
+    quiet();
     expect(talk.outcome()?.action).toEqual(end);
   });
 
@@ -235,26 +244,33 @@ describe('live speech', () => {
   }
 
   it('takes the message at a goodbye without the question before it', async () => {
-    const { governor, hears } = live();
+    const { governor, clock, hears } = live();
     hears('The van is ready. Bye.');
     const result = await governor.call({ name: 'take_message', arguments: { reason: 'the van is ready' } });
-    expect(result).toEqual({ code: 'ok', ended: true });
+    expect(result).toMatchObject({ code: 'ok', note: expect.stringContaining('stays open') });
+    expect(result.ended).toBeUndefined();
+    clock.advance(GOODBYE_WAIT_MS);
+    expect(governor.tick()).toMatchObject({ verdict: 'end' });
     expect(governor.outcome()?.action).toEqual(take);
   });
 
-  it('asks somebody who may be leaving once, and lets the model end after that', async () => {
-    const { governor, hears } = live();
-    hears('So we need to leave.');
+  it('an end on a word of parting waits, and what they say next takes it back', async () => {
+    const { governor, clock, hears } = live();
+    hears('So I have to run.');
     const end = { name: 'end', arguments: { reason: 'completed' } } as const;
-    expect(await governor.call(end)).toEqual({ code: 'ask_first', line: 'Anything else?' });
-    hears('We need to leave now.');
+    expect((await governor.call(end)).ended).toBeUndefined();
+    hears('Oh, one more thing.');
+    clock.advance(GOODBYE_WAIT_MS + 500);
+    expect(governor.tick()).toBeUndefined();
+    // Later, without such a word, the model ends the call as before.
+    hears('The van is blue.');
     expect(await governor.call(end)).toMatchObject({ code: 'ok', ended: true });
   });
 
   it('ends by itself after a goodbye, and never asks whether they are still there', () => {
     const { governor, clock, hears } = live();
     hears('The van is ready. Bye.');
-    clock.advance(6500);
+    clock.advance(GOODBYE_WAIT_MS);
     expect(governor.quietLine()).toBeUndefined();
     expect(governor.tick()).toMatchObject({ verdict: 'end', line: 'Goodbye.' });
     expect(governor.outcome()?.action).toEqual(left);

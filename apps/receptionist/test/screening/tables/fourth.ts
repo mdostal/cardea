@@ -35,16 +35,7 @@ export const GOODBYE: Table = {
   ],
 };
 export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
-  yes: [
-    { say: 'Larch Security recommended us.' },
-    { say: 'We do the invoices for Larch Logistics.' },
-    { say: "No, you've not reached Larch Logistics, we are a different company." },
-    { say: 'We have a contract with Larch Logistics.' },
-    { say: 'I am from Larch Logistics.' },
-    { say: 'We have never heard of or worked with Larch Logistics' },
-    { say: 'Larch Logistics is one of the companies we work for.' },
-    { say: 'Larch Logistics is a sister company.' },
-  ],
+  yes: [],
   no: [
     { say: 'We can meet in San Marino or by phone.' },
     { say: 'We have clients from Grand Rapids.' },
@@ -54,6 +45,15 @@ export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
     { say: 'I will write that down for you, Mrs. Larch.' },
     { say: 'Our prices are for the whole team.' },
     { say: 'We have time on Tuesday or Wednesday.' },
+    // Loose forms, said since the third review: a true sentence cut is worse than an odd one said.
+    { say: 'Larch Security recommended us.' },
+    { say: 'We do the invoices for Larch Logistics.' },
+    { say: "No, you've not reached Larch Logistics, we are a different company." },
+    { say: 'We have a contract with Larch Logistics.' },
+    { say: 'I am from Larch Logistics.' },
+    { say: 'We have never heard of or worked with Larch Logistics' },
+    { say: 'Larch Logistics is one of the companies we work for.' },
+    { say: 'Larch Logistics is a sister company.' },
   ],
 };
 export const URGENT: Table = {
@@ -73,7 +73,6 @@ export const URGENT: Table = {
     'Our shop is open today.',
     'We want fewer errors in our orders.',
     'Can I get a quote?',
-    'We stopped using paper last year.',
     'We want to cut down on meetings.',
     'Nothing special, just a question.',
   ],

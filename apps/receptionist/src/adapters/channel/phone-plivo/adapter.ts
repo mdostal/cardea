@@ -259,7 +259,8 @@ async function hearingOf(desk: Desk, contact: ContactRef): Promise<Speech> {
   return adapterListening(stt, voice, wiring.log);
 }
 /** A forward that did not reach the operator, with the message taken after it, if any. */
-export const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
+/** A put-through nobody took, with the words they left after it, also when the call stops from outside. */
+export const failedForward = (call: Call, messageAfter = call.fallback?.messageLeft?.()): EndHow => ({
   by: 'forward_result',
   result: { mode: 'cold', targetId: call.target ?? '', reached: 'no', by: call.operator ? 'operator' : 'model' },
   ...(messageAfter === undefined ? {} : { messageAfter }),

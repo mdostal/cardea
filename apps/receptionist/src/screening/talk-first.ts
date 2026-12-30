@@ -129,8 +129,8 @@ export function answers(question: string, reply: string): boolean {
 }
 
 /**
- * Something is broken, somebody cannot work, or it has to be now. Wide on purpose: somebody who is let through too early
- * costs a question, somebody with a real problem who is held up costs a customer.
+ * Something is broken, somebody cannot work, or it has to be now. Wide on purpose, and not to be made longer: a wrong
+ * sign only skips the questions, and what no word here says the model does, with `urgent` on its put-through.
  */
 const URGENT = [
   /\b(?:urgent(?:ly)?|emergency|asap|as soon as possible|right away|right now|immediately|at once|can(?:'?t|’t|not) wait|deadline is|losing (?:money|customers|orders|clients))\b/i,
@@ -141,8 +141,9 @@ const URGENT = [
   /\b(?:fire|flood\w*|leak\w*|burst|smoke|gas|explosion|accident|injured|hurt|bleeding|unconscious|ambulance|robbed|robbery|break-?in|broken into|water coming)\b(?! (?:alarms?|safety|station|doors?|insurance|protection|extinguishers?|departments?|leads?|pages?|company|supplier)\b)/i,
   /\b(?:need|needs|needed|must|has to|have to|had to|want|due|by|before|until|deliver|finish|fix\w*|help|somebody|someone)\b[^.?!]{0,30}\b(?:today|tonight|this (?:morning|afternoon|evening|minute))\b/i,
 ];
-const NOT_NOW =
-  /\b(?:no|not|never|nothing|isn['’]?t|wasn['’]?t|weren['’]?t|haven['’]?t|hasn['’]?t)(?: (?:an?|very|really|that|so|been|is|was|any|terribly|water|gas))* (?:urgent|emergency|hacked|crashed|broken|fire|flood|leak|hurt|injured|rush)\b|\b(?:in case|what if|prevent|avoid|protect|before we (?:are|get)|so (?:that )?we (?:don['’]?t|never)|last (?:year|month)|years? ago|months? ago|emergency (?:training|services?|room|lighting|exits?)|sales|costs?|prices?|turnover|revenue)\b/i;
+/** "Not urgent", "no emergency": those words are no sign; the rest of the sentence may still be one. */
+const NOT_URGENT =
+  /\b(?:no|not|never|nothing|isn['’]?t|wasn['’]?t)(?: (?:an?|very|really|that|so|any|terribly))* (?:urgent|emergency|rush)\b/gi;
 
 const PLAIN = new Set(
   'a an and are as at be by for has have in is it now of on or our right so that the their there they this to was we with'.split(
@@ -154,7 +155,7 @@ const contentOf = (text: string): string[] =>
 
 /** Whether they sound urgent: the usual words, or most of the words of a sign the operator wrote. */
 export function soundsUrgent(line: string, signs: readonly string[] = []): boolean {
-  if (sentences(line).some((one) => !NOT_NOW.test(one) && URGENT.some((sign) => sign.test(one)))) return true;
+  if (sentences(line.replace(NOT_URGENT, ' ')).some((one) => URGENT.some((sign) => sign.test(one)))) return true;
   if (/\b(?:not|no|isn't|isn’t|nothing)\b/i.test(line)) return false;
   const said = new Set(contentOf(line));
   return signs.some((sign) => {
@@ -345,11 +346,14 @@ const openTopics = (lines: readonly HistoryMessage[]) => {
   return TOPICS.filter((topic) => !topic.seen.test(said));
 };
 
-/** The question of last resort, when the model gives none: never the first choice. */
-export const fallbackQuestion = (kind: EnquiryKind | undefined, lines: readonly HistoryMessage[]): string =>
-  kind === 'project'
-    ? (openTopics(lines)[0]?.ask ?? 'What would a good result look like for you?')
-    : 'Could you tell me a little more about it?';
+const MORE = 'Could you tell me a little more about it?';
+const RESULT = 'What would a good result look like for you?';
+/** The question said in place of a put-through that comes too early: one that was not said yet, while there is one. */
+export function fallbackQuestion(kind: EnquiryKind | undefined, lines: readonly HistoryMessage[]): string {
+  const all = kind === 'project' ? [...openTopics(lines).map((topic) => topic.ask), RESULT, MORE] : [MORE, RESULT];
+  const said = lines.map((line) => (line.role === 'assistant' ? line.text : '')).join(' ');
+  return all.find((one) => !said.includes(one)) ?? (all.at(-1) as string);
+}
 
 const count = (n: number): string => (n === 1 ? 'one more real question' : `${n} more real questions`);
 
@@ -364,7 +368,7 @@ export function talkNotice(talk: TalkState, lines: readonly HistoryMessage[]): s
   if (talk.left > 0) {
     const topics = talk.kind === 'project' ? openTopics(lines).map((topic) => topic.about) : [];
     const about = topics.length === 0 ? '' : ` Not talked about yet: ${topics.join('; ')}.`;
-    return `Before you put them through or book a time, they answer ${count(talk.left)} about what they need. Ask one now, in your own words, that fits what they just said; a name, a company, a number to reach them or "is that right?" does not count.${about} One question at a time. Do not put them through, offer it, or offer a time yet.`;
+    return `Before you put them through or book a time, they answer ${count(talk.left)} about what they need. Ask one now, in your own words, that fits what they just said; a name, a company, a number to reach them or "is that right?" does not count.${about} One question at a time. Do not put them through, offer it, or offer a time yet, unless it is urgent: then put them through now, with urgent set to true.`;
   }
   if (talk.kind === 'project' && talk.justAnswered)
     return 'You know enough about their project now. In one short sentence give one idea that fits what they told you, with no price and no promise, then do what the rules call for next.';

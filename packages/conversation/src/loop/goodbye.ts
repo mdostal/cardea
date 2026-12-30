@@ -1,8 +1,9 @@
-// Whether the other party just said goodbye (PANT-4295). Nothing is asked of somebody who is leaving: they get a
-// goodbye back, and what they left is kept. Ending a call on a guess is worse than one more question, so the rule is
-// narrow: the turn ends with a goodbye that stands on its own, and asks nothing. Whatever only looks like one
-// (`maybeLeaving`) gets one short "Anything else?", and silence ends the call. Pure, and read by code only; nothing
-// here is copied. English only.
+// Whether the other party just said goodbye (PANT-4295). A guess from words is sometimes wrong, so nothing ends on it:
+// they get a goodbye back, and the conversation ends only after `GOODBYE_WAIT_MS` of quiet. Whatever they say in that
+// time is answered, and the goodbye is forgotten. Pure, and read by code only; nothing here is copied. English only.
+
+/** The quiet after a goodbye, counted from the last word of either side, before the conversation ends. */
+export const GOODBYE_WAIT_MS = 5_000;
 
 /** Words that may stand before a goodbye, or make up a whole answer, and mean nothing more. */
 const FILLED =
@@ -15,18 +16,18 @@ const PART = `(?:${BYE}|(?:(?:i|we)(?:['’]?ll| will) )?see (?:you|ya)${WHEN}|(
 const NOTHING_MORE = new RegExp(`^(?:${FILLED}(?: |$))+$`, 'iu');
 const WHOLLY_PARTING = new RegExp(`^(?:${FILLED} )*${PART}(?: (?:${FILLED}|${PART}))*$`, 'iu');
 const WHOLLY_BYE = new RegExp(`^(?:${FILLED} )*${BYE}(?: (?:${FILLED}|${PART}))*$`, 'iu');
-const ENDS_WITH_BYE = new RegExp(`(?:^| )${BYE}(?: ${FILLED})*$`, 'iu');
-
-/** In front of a goodbye these make it something said about one: "tell them goodbye", "how do you spell bye". */
-const ABOUT_BYE =
-  /\b(?:say|saying|said|says|tell|telling|told|wish\w*|bid|spell\w*|mean\w*|word|wav\w+|kiss\w*|gets?|like|went|before|until|without|never|if|when|called|named)(?: \S+){0,3}$/iu;
-/** The same of the clause before it: "then he just said, bye", "when you leave, bye". */
+/** In the clause before a goodbye these make it something said about one: "then he just said, bye". */
 const LEADS_TO_BYE =
   /\b(?:say|saying|said|says|tell|told|word|spell|mean|like|went|called|named)$|^(?:if|when|whenever|before|until|because)\b/iu;
 const ASKS_FIRST =
   /^(?:can|could|may|shall|should|would|will(?! do\b)|do|does|did|is|are|am|was|were|where|what|when|how|who|why|which)\b/iu;
-const LEAVES =
-  /^(?:i|we)(?:['’]?ve| have|['’]?d| really| just)* (?:got to|gotta|have to|need to|must|should|better) (?:go|get going|run|leave|jump|hang up|head out)(?: (?:now|then|soon|sorry|here))*$|^gotta (?:go|run)(?: now)?$/iu;
+/** Any word of parting, wherever it stands: enough to wait before an end the model chose. */
+const PARTS_SOMEHOW = new RegExp(
+  `(?:^| )(?:${BYE}|(?:got to|gotta|have to|need to|must|should|better) (?:go|get going|run|leave|jump|hang up|head out))(?: |$)`,
+  'iu',
+);
+/** A line that is only this says thanks. */
+const THANKS = /\b(?:thank|thanks|cheers|appreciate|you too|same to you)\b/iu;
 
 const plain = (text: string): string =>
   text
@@ -63,23 +64,20 @@ export function saysGoodbye(said: string): boolean {
   return false;
 }
 
-/** Whether it looks like they may be leaving, and is no clear goodbye: asked about once, never acted on. */
-export function maybeLeaving(said: string): boolean {
-  if (saysGoodbye(said)) return false;
-  const { last } = lastOf(said);
-  const words = withoutName(last);
-  const bye = new RegExp(`${BYE}(?: ${FILLED})*$`, 'iu').exec(words);
-  if (bye !== null && ENDS_WITH_BYE.test(words) && !ABOUT_BYE.test(words.slice(0, bye.index).trim())) return true;
-  return last
-    .split(/[,;:–—]+/u)
-    .map((clause) => withoutFilled(plain(clause)))
-    .some((clause) => LEAVES.test(clause.replace(new RegExp(`(?: ${FILLED})+$`, 'iu'), '')));
+/** Whether it may be a goodbye: an end the model chooses on it waits for the quiet as well. */
+export const mayBeLeaving = (said: string): boolean => saysGoodbye(said) || PARTS_SOMEHOW.test(plain(said));
+
+/** Whether a line is nothing but a goodbye or thanks: after a goodbye it lets the quiet run on. */
+export function onlyParting(said: string): boolean {
+  if (said.includes('?')) return false;
+  const words = withoutName(said);
+  return WHOLLY_PARTING.test(words) || (NOTHING_MORE.test(words) && THANKS.test(words));
 }
 
 /** Whether they were leaving by the last of `lines`, their own in order: "Okay, bye." and then "Thanks." still is. */
 export function saidGoodbye(lines: readonly string[]): boolean {
-  const last = lines.findLastIndex((line) => /\p{L}/u.test(line) && !NOTHING_MORE.test(withoutName(line)));
-  return last >= 0 && saysGoodbye(lines[last] as string);
+  const last = lines.findLast((line) => saysGoodbye(line) || !onlyParting(line));
+  return last !== undefined && saysGoodbye(last);
 }
 
 /** A greeting, and what fills a pause. */
@@ -116,15 +114,3 @@ export function onlyGoodbye(text: string): string {
   if (!/\p{L}/u.test(left)) return 'Goodbye.';
   return PARTS.test(left) ? left : `${left} Goodbye.`;
 }
-
-export const ANYTHING_ELSE = 'Anything else?';
-/** `text` for somebody who may be leaving: no goodbye yet, and one short question. */
-export function anythingElse(text: string): string {
-  const left = spoken(text)
-    .filter((one) => !PARTS.test(one))
-    .join('')
-    .trim();
-  return left.includes('?') ? left : `${left} ${ANYTHING_ELSE}`.trim();
-}
-/** Whether we asked that already. */
-export const askedAnythingElse = (line: string): boolean => /\banything else\b[^.!?]*\?/iu.test(line);

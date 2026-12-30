@@ -8,6 +8,7 @@ import * as fifth from './tables/fifth.js';
 import * as first from './tables/first.js';
 import * as fourth from './tables/fourth.js';
 import * as second from './tables/second.js';
+import * as sixth from './tables/sixth.js';
 import * as third from './tables/third.js';
 
 const RULES = { questionsFirst: { project: 2, job: 2, partner: 2, other: 2 } };
@@ -78,6 +79,22 @@ describe.each([
     it.each(HELD.no.map((lines) => [lines.join(' | '), lines] as const))('not: %s', (_said, lines) =>
       expect(held(lines)).toBe(false),
     );
+  });
+});
+
+describe('after the third review: a word sign, and the plain ties only', () => {
+  it.each(sixth.URGENT_BY_WORD.yes)('urgent: %s', (said) => expect(soundsUrgent(said)).toBe(true));
+  it.each(sixth.URGENT_BY_WORD.no)('not urgent: %s', (said) => expect(soundsUrgent(said)).toBe(false));
+  it.each(sixth.URGENT_WRONGLY)('urgent, wrongly and without harm: %s', (said) =>
+    expect(soundsUrgent(said)).toBe(true),
+  );
+  it.each(sixth.TIES.yes)('cut: $say', ({ say, said = [], open = [] }) => {
+    expect(withoutInventedTies(say, said, { ...OWN, publicTexts: open })).toBe('');
+    expect(live(say, said, { ...OWN, publicTexts: open })).toBe('cut');
+  });
+  it.each(sixth.TIES.no)('said: $say', ({ say, said = [], open = [] }) => {
+    expect(withoutInventedTies(say, said, { ...OWN, publicTexts: open })).toBe(say);
+    expect(live(say, said, { ...OWN, publicTexts: open })).toBe('whole');
   });
 });
 

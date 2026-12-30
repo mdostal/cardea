@@ -29,7 +29,12 @@ const say = (text: string) => ({ say: text, action: null });
 const CHANNELS: Record<Exclude<PathName, 'phone'>, string> = { console: 'channel.console', livekit: 'channel.local' };
 
 /** One call on a transcript-only path, written with its events to the receptionist's file at call end. */
-async function runCall(home: RecordingHome, path: Exclude<PathName, 'phone'>, lines: readonly string[]) {
+async function runCall(
+  home: RecordingHome,
+  path: Exclude<PathName, 'phone'>,
+  lines: readonly string[],
+  replies?: Parameters<typeof recordingModel>[0],
+) {
   const carrier = fakeRecorder();
   // A recorder is wired on purpose: the path, not a missing recorder, is what keeps audio off.
   const wired = wireRecording(home, path, carrier.recorder);
@@ -48,11 +53,13 @@ async function runCall(home: RecordingHome, path: Exclude<PathName, 'phone'>, li
   });
   const config = baseConfig();
   const safety = createSafetyFactories({ limits: firstNumberLimits, clock, secrets: () => [] });
-  const model = recordingModel([
-    say('Thank you. What is the call about?'),
-    say('Of course, nothing more is kept. What is the call about?'),
-    say('Thank you, I will pass that on.'),
-  ]);
+  const model = recordingModel(
+    replies ?? [
+      say('Thank you. What is the call about?'),
+      say('Of course, nothing more is kept. What is the call about?'),
+      say('Thank you, I will pass that on.'),
+    ],
+  );
   const composed = composeEvents({
     bus,
     meta: { scopeId: home.store.receptionistId, channel: { id: CHANNELS[path], kind: 'live' }, clock },
@@ -78,6 +85,7 @@ async function runCall(home: RecordingHome, path: Exclude<PathName, 'phone'>, li
   const conversation = await composed.host.begin({
     channelSessionRef: `${path}-session-1`,
     contact: { contactId: 'ct_0123456789abcdef01234567', assurance: 'claimed' },
+    ...(replies === undefined ? {} : { callingFrom: '+14155550123' }),
   });
   for (const line of lines) {
     clock.advance(1500);
@@ -87,7 +95,8 @@ async function runCall(home: RecordingHome, path: Exclude<PathName, 'phone'>, li
   const records = createCallRecordsAccess(home.store);
   const stored = await records.getCall(conversation.sessionId);
   const events = (await records.listEvents(conversation.sessionId, 0, 500)) ?? [];
-  return { wired, carrier, stored, events, model, greeting: config.greeting };
+  const [message] = await records.listMessages({ unreadOnly: false, limit: 1 });
+  return { wired, carrier, stored, message, events, model, greeting: config.greeting };
 }
 
 describe('S1.117 transcript-only paths', () => {
@@ -184,5 +193,38 @@ describe('S1.117 transcript-only paths', () => {
     expect(run.stored?.turns).toHaveLength(5);
     expect(run.events.some((event) => event.type === 'recording.state')).toBe(false);
     expect(await home.recordingAudit()).toEqual([]);
+  });
+
+  it('after a stop, neither a reason nor a number given later is kept, only the number of the line (PANT-4295)', async () => {
+    const home = await recordingHome();
+    await home.setAudio('false');
+    const facts = { name: 'Riley Sample', company: 'Example Publishing' };
+    const run = await runCall(
+      home,
+      'console',
+      [
+        'Riley Sample from Example Publishing.',
+        'Please stop recording.',
+        'It is about the divorce papers. Call me on 202 555 0147.',
+      ],
+      [
+        { say: 'What is it about?', action: null, facts },
+        { say: 'Of course. What is it about?', action: null },
+        {
+          say: 'I will pass it on.',
+          action: {
+            type: 'take_message',
+            message: { callerName: 'Riley Sample', reason: 'the divorce papers', callbackNumber: '202 555 0147' },
+          },
+          facts: { ...facts, reason: 'the divorce papers' },
+        },
+      ],
+    );
+    const all = JSON.stringify([run.stored, run.events]);
+    expect(all).toContain('Riley Sample from Example Publishing.');
+    expect(all).toContain(NOT_KEPT_NOTE);
+    expect(all).not.toContain('divorce');
+    expect(all).not.toContain('555 0147');
+    expect(run.message).toMatchObject({ callerName: 'Riley Sample', callbackNumber: '+14155550123' });
   });
 });

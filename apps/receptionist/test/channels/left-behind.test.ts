@@ -1,6 +1,6 @@
 // PANT-4295: whoever ends a call that was not put through, and however, the operator is left one record with the
 // caller's own words. Turn by turn and on live speech, through the real host. Fictional names and numbers only.
-import { firstNumberLimits, type TurnDecision } from '@cardea/conversation';
+import { firstNumberLimits, GOODBYE_WAIT_MS, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { createConversationHost, NO_NUMBER_NOTE, UNCONFIRMED_NOTE } from '../../src/channels/host.js';
@@ -80,6 +80,12 @@ async function call(
     }
     if (live.outcome() === undefined) live.realtime?.end('limit');
     expect(live.outcome()?.cause).toBe('limit');
+  }
+  // The quiet after a goodbye, which ends the call.
+  if (how.by === 'engine' && live.outcome() === undefined) {
+    clock.advance(GOODBYE_WAIT_MS);
+    if (path === 'live') live.realtime?.tick();
+    else live.tick();
   }
   if (held) engine?.hold?.(true);
   await live.finish(how);

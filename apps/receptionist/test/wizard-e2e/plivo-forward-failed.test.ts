@@ -256,6 +256,21 @@ it('a caller who gives the details and hangs up at once has left a message all t
   );
 });
 
+it('the service stops while the message is left: the words are kept (PANT-4292)', async () => {
+  await screenedToForward(
+    async ({ h, nobody, stream, stored }) => {
+      await nobody();
+      await stream.say();
+      await h.started.splice(0)[0]?.close();
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].note).toContain('The gate code has changed.');
+    },
+    { says: ['The gate code has changed.'], decides: [{ say: 'All right. What else?', action: null, facts: {} }] },
+  );
+});
+
 it('a caller who only declines a message has still left what they said before (PANT-4295)', async () => {
   await screenedToForward(
     async ({ h, nobody, stream, stored }) => {

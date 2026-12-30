@@ -215,8 +215,8 @@ describe('on live speech', () => {
     };
     const call = await liveCall(2, { answers });
     call.hear('Who do you work with?');
-    expect(call.speak('We work with Dorset Security.').verdict).toBe('allow');
-    expect(call.speak('We work with Example Bank.').verdict).toBe('cut');
+    expect(call.speak('We are a partner of Dorset Security.').verdict).toBe('allow');
+    expect(call.speak('We are a partner of Example Bank.').verdict).toBe('cut');
   });
 
   const LEFT = 'Please tell Robin the van is ready for pickup.';

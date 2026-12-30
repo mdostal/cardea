@@ -10,7 +10,6 @@
 // `createCallHost`, which owns finishing: the one `CallOutcome`, the summary,
 // the message record, memory and the outcome sink.
 import {
-  askedAnythingElse,
   type BrainConfig,
   type Clock,
   type ContactRef,
@@ -27,7 +26,6 @@ import {
   hookParts,
   type LlmAdapter,
   LlmError,
-  maybeLeaving,
   type OutputGuard,
   type OutputGuardOptions,
   type QuietLines,
@@ -406,11 +404,12 @@ export function leftBehindBy(input: {
   /** Absent: not over yet. */
   how?: EndHow;
 }): MessageAfterForward | undefined {
-  const { message, said, facts, how, kept = said } = input;
-  if (!saidSomething(said)) return message;
+  const { said, facts, how, kept = said } = input;
   const stopped = kept.length < said.length;
-  const { name, ...rest } = callerStated(facts);
-  const { company, reason } = stopped ? {} : rest;
+  // What a model took after recording stopped may hold what they said after it.
+  const message = stopped ? undefined : input.message;
+  if (!saidSomething(said)) return message;
+  const { name, company, reason } = callerStated(facts);
   const words = wordsOf(kept);
   const noted = message?.note ?? '';
   const parts = [
@@ -420,7 +419,7 @@ export function leftBehindBy(input: {
     words === '' ? '' : `${howItEnded(how)}: ${words.length > WORDS_MAX ? `…${words.slice(1 - WORDS_MAX)}` : words}`,
     stopped ? NOT_KEPT_NOTE : '',
   ];
-  const phone = contactGiven(said).phone ?? facts.phone;
+  const phone = contactGiven(kept).phone ?? facts.phone;
   return {
     ...(name === undefined ? {} : { callerName: short(name) }),
     ...(reason === undefined ? {} : { reason: short(reason) }),
@@ -503,17 +502,9 @@ const partyLines = (line: { role: string; text: string }): string[] => (line.rol
 const GOODBYE_NOTICE =
   'The caller is saying goodbye. Say goodbye in one short sentence and ask nothing, not even how to reach them. If they left something to pass on, take the message now with what you know.';
 
-const MAYBE_LEAVING_NOTICE =
-  'The caller may be leaving, but did not say goodbye. Ask only "Anything else?" and do not end the call on this turn.';
-/** What the model is told when they say goodbye, or may be leaving and were not asked about it yet (PANT-4295). */
-const leavingNotice = (lines: readonly HistoryMessage[]): string | undefined => {
-  const said = lines.flatMap(partyLines);
-  if (saidGoodbye(said)) return GOODBYE_NOTICE;
-  return maybeLeaving(said.at(-1) ?? '') &&
-    !lines.some((line) => line.role === 'assistant' && askedAnythingElse(line.text))
-    ? MAYBE_LEAVING_NOTICE
-    : undefined;
-};
+/** What the model is told when they say goodbye (PANT-4295). */
+const leavingNotice = (lines: readonly HistoryMessage[]): string | undefined =>
+  saidGoodbye(lines.flatMap(partyLines)) ? GOODBYE_NOTICE : undefined;
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
@@ -689,8 +680,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const partySays = (text: string): void => {
         if (recording?.keptLine() === false) unkept.add(partySaid.length);
         partySaid.push(text);
+        leftWithoutAsk = false;
       };
       const keptFrom = (from: number): string[] => partySaid.filter((_, at) => at >= from && !unkept.has(at));
+      /** `facts`, once recording stopped only those they had stated before that. */
+      const factsKept = (facts: Readonly<Record<string, string>>): Readonly<Record<string, string>> =>
+        unkept.size === 0
+          ? facts
+          : {
+              ...saidFacts,
+              ...Object.fromEntries(Object.entries(facts).filter(([, it]) => isStated(it, keptFrom(0)))),
+            };
       /** They left without being asked how to reach them, so code completes their message (PANT-4295). */
       let leftWithoutAsk = false;
       /** Up to which of their lines the operator had them; undefined while an operator does. */
@@ -1062,7 +1062,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               // The gate said yes; whether it is too early for it is decided here (PANT-4292).
               const lines = linesNow(state);
               const talk = talkOf(effective, bookingSession, lines);
-              const hold = talk && talkHold(talk, lines);
+              // The model's word that it is urgent skips the questions, never the gate above.
+              const urgent = action.type === 'forward' && action.urgent === true;
+              const hold = urgent ? undefined : talk && talkHold(talk, lines);
               if (hold !== undefined) heldOn.add(partySaid.length);
               return hold ?? passed;
             },
@@ -1194,18 +1196,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                           message,
                           said: partySaid.slice(saidToOperator),
                           kept: keptFrom(saidToOperator),
-                          facts: { ...contactBefore, ...stated, ...facts },
+                          facts: factsKept({ ...contactBefore, ...stated, ...facts }),
                           confirmed: message !== undefined && !leftWithoutAsk,
                           how,
                         }),
-                  withWayBack: wayBackFrom(callingFrom, () => partySaid),
+                  withWayBack: wayBackFrom(callingFrom, () => keptFrom(0)),
                   noAlert: () => sellers?.pitch === true,
                   bookedAfter: () => BOOKED.has(fallbacks.get(channelSessionRef)?.()),
                 }
               : {}),
             // Who it was, what about and what they answered, when nobody took the put-through (PANT-4292).
             notTaken: (history) => {
-              const said = callerStated(stated);
+              const said = callerStated(factsKept(stated));
               // After recording stopped nothing they said is written down, only who it was.
               if (unkept.size > 0) return notTakenNote(said.name, undefined, talkState({}, []));
               const about = said.reason ?? partySaid.find((line) => leftSomething([line]));
@@ -1321,7 +1323,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         },
         outcome: () => live.outcome(),
         // Read by a phone channel, so a caller nobody took the call of is not asked everything again (PANT-3738).
-        facts: () => ({ ...contactGiven(partySaid), ...live.facts?.() }),
+        facts: () => factsKept({ ...contactGiven(partySaid), ...live.facts?.() }),
         // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
           if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) {
@@ -1368,7 +1370,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             message: taken ? action.message : undefined,
             said: partySaid,
             kept: keptFrom(0),
-            facts: { ...contactBefore, ...stated, ...live.facts?.() },
+            facts: factsKept({ ...contactBefore, ...stated, ...live.facts?.() }),
             confirmed: taken && !leftWithoutAsk,
           });
           // Only a number they chose themselves: the line's own is added once the summary is written.

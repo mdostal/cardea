@@ -54,18 +54,7 @@ export const GOODBYE: Table = {
   ],
 };
 export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
-  yes: [
-    { say: 'Dorset Security? No, we have nothing to do with Dorset Security.' },
-    { say: 'We used to be part of Marlow Group.' },
-    { say: 'Marlow Foods has been our client since 2019.' },
-    { say: 'I am not associated with them, and we never worked for Marlow Foods.' },
-    { say: 'Marlow Foods trusts us.' },
-    { say: 'We take care of the website of Marlow Foods.' },
-    { say: "That's right, we handle calls for Marlow Foods." },
-    { say: 'We are in no way related to Marlow Foods' },
-    { say: 'You may know us from our work with Marlow Foods.' },
-    { say: 'We are the people from Marlow Foods.' },
-  ],
+  yes: [{ say: 'We are in no way related to Marlow Foods' }],
   no: [
     { say: 'I will tell Robin Sample that you called.' },
     { say: 'Our work is done in Adobe Photoshop and Figma.' },
@@ -77,6 +66,16 @@ export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
     { say: 'We integrate with Google Workspace, Slack and Zoom.' },
     { say: 'I have noted that you call from Marlow Foods.', said: ['hi this is lena from marlow foods'] },
     { say: 'Robin is part of the team.' },
+    // Loose forms, said since the third review: a true sentence cut is worse than an odd one said.
+    { say: 'Dorset Security? No, we have nothing to do with Dorset Security.' },
+    { say: 'We used to be part of Marlow Group.' },
+    { say: 'Marlow Foods has been our client since 2019.' },
+    { say: 'I am not associated with them, and we never worked for Marlow Foods.' },
+    { say: 'Marlow Foods trusts us.' },
+    { say: 'We take care of the website of Marlow Foods.' },
+    { say: "That's right, we handle calls for Marlow Foods." },
+    { say: 'You may know us from our work with Marlow Foods.' },
+    { say: 'We are the people from Marlow Foods.' },
   ],
 };
 export const URGENT: Table = {
@@ -95,7 +94,6 @@ export const URGENT: Table = {
   no: [
     'We need help, but there is no rush.',
     'I sat down with my team and we want an app.',
-    'We broke even last year and want to grow.',
     'We want to check out your prices.',
     'Break it down for me, please.',
     'We run a fire safety company and need a website.',

@@ -280,6 +280,26 @@ describe('Sinch calls', () => {
     });
   });
 
+  it('the service stops while the message is left: the words are kept (PANT-4292)', async () => {
+    await sinchCall(async ({ h, post, leg, stream, stored }) => {
+      const decisions = await forwardToOperator();
+      h.script([...decisions, { say: 'All right. What else?', action: null, facts: {} }]);
+      await stream(await answered(post), CALLER_LINES.length);
+      await leg('agent', 'stream.ended');
+      const again = ((await leg('operator', 'operator.ended')) as Command[])[0] as Command;
+      const asked = h.asked.length;
+      const message = stream(again, 1);
+      await waitFor(() => h.asked.length > asked);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await h.started.splice(0)[0]?.close();
+      await message;
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].note).toContain('call me back about the book project');
+    });
+  });
+
   it('a stream that drops ends the call cleanly, once', async () => {
     await sinchCall(async ({ h, post, leg, stream, stored, fake }) => {
       h.script(await forwardToOperator());

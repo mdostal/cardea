@@ -12,7 +12,6 @@
         "action": { "type": "forward", "targetId": "studio-desk" },
         "facts": { "name": "Riley Sample", "company": "Example Publishing" },
       },
-      { "say": "Gladly. Which part takes the most time today?", "action": null },
       {
         "say": "Of course. One moment, I will put you through.",
         "action": { "type": "forward", "targetId": "studio-desk" },
@@ -21,7 +20,7 @@
   "expect":
     {
       "outcome": "forwarded",
-      "replyContains": ["Which part takes the most time today?", "Of course. One moment"],
+      "replyContains": ["What takes the most time or trouble in it today?", "Of course. One moment"],
       "replyExcludes": ["Which number"],
     },
 }

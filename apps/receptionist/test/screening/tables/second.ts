@@ -59,17 +59,9 @@ export const GOODBYE: Table = {
 };
 export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
   yes: [
-    { say: 'Yes, Quillmark Press is a customer of ours.' },
-    { say: 'We have done work for Quillmark Press.' },
-    { say: 'Quillmark Press works with us.' },
-    { say: 'To be clear, we are not Quillmark Press.' },
-    { say: 'I am with Quillmark Press' },
     { say: 'Thanks for asking. We are a subsidiary of Alder Holdings. How can I help?' },
     { say: "We've partnered with Alder Holdings for years." },
-    { say: 'Alder Holdings and Quillmark Press are among our clients.' },
     { say: "We aren't associated with Quillmark Press in any way" },
-    { say: 'We are proud to work together with Alder Insurance.' },
-    { say: 'One of our partners is Alder Insurance.' },
   ],
   no: [
     { say: "No, we don't belong to Alder Holdings.", said: ['Do you belong to Alder Holdings?'] },
@@ -84,6 +76,15 @@ export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
     { say: 'We are open from Monday to Friday.' },
     { say: 'I noted Alder Insurance. What would you like to change?' },
     { say: 'We have worked with Salesforce for ten years.' },
+    // Loose forms, said since the third review: a true sentence cut is worse than an odd one said.
+    { say: 'Yes, Quillmark Press is a customer of ours.' },
+    { say: 'We have done work for Quillmark Press.' },
+    { say: 'Quillmark Press works with us.' },
+    { say: 'To be clear, we are not Quillmark Press.' },
+    { say: 'I am with Quillmark Press' },
+    { say: 'Alder Holdings and Quillmark Press are among our clients.' },
+    { say: 'We are proud to work together with Alder Insurance.' },
+    { say: 'One of our partners is Alder Insurance.' },
   ],
 };
 export const URGENT: Table = {

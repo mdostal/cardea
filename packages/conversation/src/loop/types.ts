@@ -58,9 +58,9 @@ export interface ConversationOutcome {
 export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction | GateHold | null;
 
 /**
- * What a gate answers when the action is right but too early (PANT-4292): the conversation goes on, and the model is
- * asked for its line once more in the same turn, with `notice` saying what is still missing. `notice` holds no text
- * the other party stated. `ask` is said only when the model gives no other line.
+ * What a gate answers when the action is right but too early (PANT-4292): the conversation goes on. In the turn
+ * loop `ask` is said in place of the model's line. On live speech the model is told `notice`, which says what is still
+ * missing and holds no text the other party stated.
  */
 export interface GateHold {
   readonly type: 'hold';

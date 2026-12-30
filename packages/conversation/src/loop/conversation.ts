@@ -45,11 +45,11 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
-import { anythingElse, askedAnythingElse, maybeLeaving, onlyGoodbye, saidGoodbye } from './goodbye.js';
+import { GOODBYE_WAIT_MS, mayBeLeaving, onlyGoodbye, onlyParting, saysGoodbye } from './goodbye.js';
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
-import { createQuietWatch, type QuietLines } from './quiet.js';
+import { asksForAMoment, createQuietWatch, type QuietLines } from './quiet.js';
 import {
   type ActionGate,
   type Clock,
@@ -553,6 +553,8 @@ export async function createConversation(
   let askedBeforeMessage = false;
   /** A message the model took that still waited for one more answer: they may leave before they give it. */
   let waiting: DecisionAction | null = null;
+  /** What the conversation ends with once it is quiet after a goodbye (PANT-4295); anything they say takes it back. */
+  let leavesWith: DecisionAction | undefined;
   let current: ConversationOutcome | undefined;
   const quiet = createQuietWatch(cfg.quiet, limits.maxSilenceMs);
   const history: HistoryMessage[] = [];
@@ -777,15 +779,11 @@ export async function createConversation(
 
   async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
-    const leaving =
-      cfg.onLeaving !== undefined &&
-      saidGoodbye([...history.filter((line) => line.role === 'party').map((line) => line.text), party]);
-    // It may be a goodbye: asked about once, and nothing ends on it.
-    const unsure =
-      cfg.onLeaving !== undefined &&
-      !leaving &&
-      maybeLeaving(party) &&
-      !history.some((line) => line.role === 'assistant' && askedAnythingElse(line.text));
+    // A goodbye beside "hang on" is most likely for somebody else.
+    const moment = cfg.onLeaving !== undefined && mayBeLeaving(party) && asksForAMoment(party);
+    const leaving = cfg.onLeaving !== undefined && !moment && saysGoodbye(party);
+    /** An end the model chooses on this turn waits for the quiet too. */
+    const mayLeave = leavesWith !== undefined || (cfg.onLeaving !== undefined && mayBeLeaving(party));
 
     /** Ends the conversation with a scripted line: one reply, then the end event. */
     function* close(
@@ -815,6 +813,14 @@ export async function createConversation(
       cfg.onSignal?.('refused');
       return yield* say(lines.refusal);
     }
+
+    // Nothing is said to somebody who asked for a moment, nor to a thanks after the goodbyes.
+    if (moment || (leavesWith !== undefined && onlyParting(party))) {
+      if (moment) leavesWith = undefined;
+      history.push({ role: 'party', text: party });
+      return;
+    }
+    leavesWith = undefined;
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
     // Something worth thinking about starts the deep model now, beside the front and never before it (PANT-3537):
@@ -878,7 +884,10 @@ export async function createConversation(
       }
       // Somebody who is leaving is not asked to say it once more.
       const goodbye = leaving ? leavingWith('goodbye', waiting) : undefined;
-      if (goodbye) return yield* close(lines.emptyClose?.[goodbye.type] ?? onlyGoodbye(''), goodbye, 'caller_ended');
+      if (goodbye) {
+        leavesWith = goodbye;
+        return yield* say(lines.emptyClose?.[goodbye.type] ?? onlyGoodbye(''));
+      }
       if (consecutiveFailures >= 2) return yield* close(lines.handoff, TAKE_MESSAGE, 'model_failure');
       askedAgain = true;
       return yield* say(failed?.noted && lines.noted ? lines.noted : lines.apology);
@@ -977,28 +986,9 @@ export async function createConversation(
     }
     let action: DecisionAction | null = null;
     if (isHold(gated)) {
-      // Right, but too early: the model says something else instead, told what is missing (PANT-4292). Its first line
-      // announced what does not happen, so it is never said.
-      const { notice, ask: fallback } = gated;
-      const announced = decision.say;
-      decision = { ...decision, say: fallback, action: null };
-      try {
-        const result = await ask([...context, systemNotice(notice)], limits.maxTokensPerTurn);
-        if (result === ABORTED || signal.aborted) return;
-        turnTokens = 0; // The first answer is not said.
-        const breach = charge(result);
-        if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
-        const again = decisionSchema.safeParse(withoutBlankFacts(result.value));
-        if (again.success) {
-          keepFacts(again.data.facts);
-          const say = withinLength(again.data.say, limits.maxOutputCharsPerTurn);
-          if (say.trim() !== '' && normaliseText(say) !== normaliseText(announced))
-            decision = { ...again.data, facts: { ...decision.facts, ...again.data.facts }, say, action: null };
-        }
-      } catch {
-        if (signal.aborted) return;
-        counters.modelFailures += 1;
-      }
+      // Right, but too early (PANT-4292): what it said announced something that does not happen, so the application's
+      // question is said instead. The model is not asked again.
+      decision = { ...decision, say: gated.ask, action: null };
     } else {
       action = gated;
     }
@@ -1118,12 +1108,6 @@ export async function createConversation(
         const words = unfit || text.trim() === '' ? (lines.emptyClose?.[action.type] ?? '') : text;
         text = withinLength(onlyGoodbye(words), limits.maxOutputCharsPerTurn);
       }
-    }
-
-    if (unsure && (action === null || action.type === 'end' || action.type === 'take_message')) {
-      if (action?.type === 'take_message') waiting = action;
-      action = null;
-      text = withinLength(anythingElse(text === lines.refusal ? '' : text), limits.maxOutputCharsPerTurn);
     }
 
     // The model's line was written for the action the gate withheld: it is not said.
@@ -1288,6 +1272,13 @@ export async function createConversation(
       if (stop) return yield* close(stop.line, stop.action, 'guard', failed);
     }
 
+    // A goodbye is only heard, never known: the end waits for the quiet after it (`tick`).
+    if (mayLeave && (action?.type === 'end' || action?.type === 'take_message')) {
+      if (action.type === 'take_message') waiting = action;
+      leavesWith = action;
+      action = null;
+    }
+
     // 6. One reply; when an action ends the session, the end event names it.
     counters.outputChars += text.length;
     history.push({ role: 'party', text: party }, { role: 'assistant', text });
@@ -1303,7 +1294,7 @@ export async function createConversation(
       };
       if (ownWords) brain.apply(spoken.thought, { ...now, reply: text, offered: thinking?.offered });
       // Notes are the code's to start, so a reply that was replaced does not lose them.
-      if (!action) brain.prepare(now);
+      if (!action && !leavesWith) brain.prepare(now);
     }
     if (action) finish(action, 'decision');
     yield event;
@@ -1338,6 +1329,12 @@ export async function createConversation(
     const now = cfg.clock.now();
     // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
     const idle = activeTurns === 0 && !held;
+    if (leavesWith && idle && now - lastActivity >= GOODBYE_WAIT_MS) {
+      // Our goodbye was said: nothing is said again.
+      finish(leavingWith('goodbye', leavesWith) ?? leavesWith, 'decision', undefined, '');
+      session.abort();
+      return undefined;
+    }
     const silentMs = quiet.counted(now - lastActivity);
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
@@ -1359,7 +1356,7 @@ export async function createConversation(
   };
 
   const quietLine = (): string | undefined => {
-    if (current || held || activeTurns > 0 || !cfg.quiet) return undefined;
+    if (current || held || activeTurns > 0 || leavesWith || !cfg.quiet) return undefined;
     if (!quiet.due(cfg.clock.now() - lastActivity)) return undefined;
     const line = cfg.quiet.line(state());
     quiet.said();
@@ -1384,6 +1381,7 @@ export async function createConversation(
 
   const hold = (next: boolean): void => {
     held = next;
+    leavesWith = undefined;
     lastActivity = cfg.clock.now();
   };
 
@@ -1391,6 +1389,7 @@ export async function createConversation(
     if ('party' in line) checkTurn(line.party);
     if (current) return undefined;
     lastActivity = cfg.clock.now();
+    leavesWith = undefined;
     if ('said' in line) {
       if (line.said.length > 0) history.push({ role: 'assistant', text: line.said });
       return undefined;
@@ -1445,7 +1444,7 @@ export async function createConversation(
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
     const outcome = finish(
       cause === 'caller_ended'
-        ? (leavingWith('hung_up', waiting) ?? { type: 'end', reason: 'caller_request' })
+        ? (leavingWith('hung_up', leavesWith ?? waiting) ?? { type: 'end', reason: 'caller_request' })
         : TAKE_MESSAGE,
       cause,
     );
