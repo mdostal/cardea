@@ -56,7 +56,8 @@ export function carrier(loseResponse = false) {
   const localFetch = globalThis.fetch;
   const recordings = fakePlivoRecordings(`Basic ${Buffer.from(`${CARRIER_SID}:${CARRIER_TOKEN}`).toString('base64')}`);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (new URL(url).hostname === '127.0.0.1') return localFetch(url, init);
+    // The sound encoder loads its own code from a `data:` address.
+    if (new URL(url).hostname === '127.0.0.1' || new URL(url).protocol === 'data:') return localFetch(url, init);
     const recording = await recordings.answer(url, init);
     if (recording !== undefined) return recording;
     const path = new URL(url).pathname.split('/').slice(4).join('/');

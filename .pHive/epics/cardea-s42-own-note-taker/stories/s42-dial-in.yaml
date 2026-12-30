@@ -7,6 +7,7 @@ proof:
 - apps/receptionist/test/phone/plivo-meeting.stay.test.ts
 - apps/receptionist/test/phone/account-calls.test.ts
 - apps/receptionist/test/meetings/by-phone.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-dial-in.test.ts
 ticket: PANT-4256
 complexity: high
 methodology: bdd

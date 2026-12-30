@@ -3,6 +3,8 @@
 // is in the meeting, says who it is, hears the meeting and keeps what was said. The account, the bridge and the
 // listener are fakes; what is between them is what `cardea start` runs. Invented numbers only, no network.
 import { randomUUID } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import * as speech from '../../src/adapters/channel/phone-plivo/media.js';
@@ -16,6 +18,7 @@ import { operatorClient, until } from '../support/live-phone.js';
 
 const BRIDGE = '16465550142';
 const WAY_IN = `+${BRIDGE},,0000000000#,,4815162342#`;
+const AFTER = 'This one is not for the record.';
 const SAID = 'We agreed to ship the example table in March.';
 
 let done: (() => Promise<void>) | undefined;
@@ -26,7 +29,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('joins by number, presses the digits, is in, says who it is, hears the meeting and keeps it', async () => {
+it('joins by number, presses the digits, is in, says who it is, keeps words and sound, and stops when asked', async () => {
   const fake = carrier();
   const lines: string[] = [];
   const ears = fakeDeepgramStt(() => lines.shift());
@@ -63,6 +66,7 @@ it('joins by number, presses the digits, is in, says who it is, hears the meetin
 
   await must(['settings', 'set', SLUG, 'meetings.dial_in.allowed', 'true']);
   await must(['settings', 'set', SLUG, 'meetings.dial_in.settle_seconds', '1']);
+  await must(['settings', 'set', SLUG, 'meetings.record_audio', 'true']);
   // The account is on the phone twice, with calls Cardea did not place: there is none left for a meeting.
   fake.live.add('call-1').add('call-2');
   const lists = () => fake.calls.filter((one) => one === 'GET Call/').length;
@@ -112,10 +116,31 @@ it('joins by number, presses the digits, is in, says who it is, hears the meetin
   await until(async () => (await shown()).data.meeting.state === 'in_meeting');
   await until(async () => spoken.length > 0);
   expect(spoken[0]).toMatch(/notes/);
+  expect(spoken.join(' ')).toMatch(/record/);
 
+  // A second of sound at a time, as Plivo sends it: 8 kHz mu-law.
+  const sound = () =>
+    line.send(
+      JSON.stringify({
+        event: 'media',
+        streamId,
+        media: { track: 'inbound', payload: Buffer.alloc(8000, 0x9a).toString('base64') },
+      }),
+    );
+  const folder = join(h.home, 'receptionists', SLUG, 'recordings');
+  const files = () => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.mp3')) : []);
+  // Kept here, from the stream.
   lines.push(SAID);
-  line.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
+  sound();
   await until(async () => ears.heard.length > 0);
+  await until(async () => files().length === 1);
+
+  lines.push('Please stop recording.');
+  sound();
+  await until(async () => files().length === 0);
+  lines.push(AFTER);
+  sound();
+  await until(async () => ears.heard.length === 3);
 
   // The bridge ends the call; the operator does not have it go back in.
   line.close();
@@ -124,6 +149,7 @@ it('joins by number, presses the digits, is in, says who it is, hears the meetin
   await until(async () => (await shown()).data.meeting.state === 'ended');
   const kept = await must(['calls', 'show', SLUG, (await shown()).data.meeting.call_id, '--json']);
   expect(kept).toContain(SAID);
+  expect(kept).not.toContain(AFTER);
   expect(h.printed()).not.toContain('4815162342');
   // The phone company was never asked to record.
   expect(fake.recordings.log).toEqual([]);
