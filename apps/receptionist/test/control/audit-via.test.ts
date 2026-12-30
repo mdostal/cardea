@@ -931,10 +931,32 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       receptionist: 'studio',
       choice: 'office',
       kinds: 'home',
-      level_dbfs: -30,
+      level_dbfs: -46,
       changed: ['room_sound.choice'],
       next: 'cardea room_sound show studio',
     },
+  },
+  'room_sound.preview': {
+    input: { slug: 'studio', sound: 'fan' },
+    output: {
+      receptionist: 'studio',
+      sound: 'fan',
+      name: 'fan.wav',
+      level_dbfs: -46,
+      voice: 'none',
+      used_voice_service: false,
+      seconds: 10,
+      audio: null,
+      file: '/tmp/preview.wav',
+    },
+  },
+  'room_sound.upload': {
+    input: { name: 'My room', audio: 'UklGRg==' },
+    output: { kind: 'own', name: 'my-room.wav', seconds: 60, replaced: false, next: 'cardea room_sound show' },
+  },
+  'room_sound.remove': {
+    input: { name: 'my-room' },
+    output: { kind: 'own', name: 'my-room.wav', removed: true, left: 0 },
   },
   'room_sound.add': {
     input: { file: 'room.wav', kind: 'home' },

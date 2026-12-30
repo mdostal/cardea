@@ -515,12 +515,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'room_sound.choice': {
     none: { label: 'No sound', about: 'The background stays silent.' },
-    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
-    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
-    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
-    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
-    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
-    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    fan: { label: 'Soft fan', about: 'The air of a room and a fan turning in it.' },
+    home: { label: 'Soft home', about: 'A quiet house, and now and then a dull sound in another room.' },
+    office: { label: 'Soft office', about: 'A few people far off, and hands on keyboards.' },
+    coffee_shop: { label: 'Soft coffee shop', about: 'The murmur of many people, and a cup now and then.' },
+    own: { label: 'Your own sound', about: 'One you added or recorded yourself.' },
     random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {

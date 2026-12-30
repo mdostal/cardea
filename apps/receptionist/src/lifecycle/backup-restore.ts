@@ -31,6 +31,9 @@ import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
 import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
+import { clipFileName, listRoomSoundClips, operatorClipsDir } from '../room-sound/clips.js';
+import { ROOM_SOUND_KINDS } from '../room-sound/kinds.js';
+import { roomSoundOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { holdNumbers } from '../settings/standing.js';
 import { listMigrations, migrate } from '../store/migrate.js';
@@ -55,6 +58,8 @@ import { MEMORY_SNAPSHOT, originalDeskId, publishMemory, snapshotMemory, stageMe
 import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from './paths.js';
 import { buildErasureStatement, type ErasureStatement } from './statement.js';
 
+/** The operator's own beds inside a backup of one receptionist. */
+const ROOM_SOUND_DIR = 'room-sound';
 export const MANIFEST_FILE = 'manifest.json';
 export const RESTORED_PENDING_DOCTOR = 'restored_pending_doctor';
 
@@ -227,6 +232,7 @@ export async function backupReceptionist(
       // PANT-3378: the character its own assistant wears lives in the install's library; the backup carries a
       // copy in the old place, and restore adopts it back into the library of the install it lands in.
       backupWornCharacter(home, slug, backupDir);
+      await backupRoomSounds(home, store, backupDir);
 
       if (!input.receptionistOnly) await snapshotMemory(backupDir, store, sys);
 
@@ -435,6 +441,7 @@ export async function restoreReceptionist(
         renameSync(workDirCheck.dir, finalDirCheck.dir);
         renamed = true;
         restoreWornCharacter(home, slug);
+        restoreRoomSounds(home, slug);
         await sys.registerReceptionist(store, {
           id: newReceptionistId,
           slug,
@@ -510,6 +517,42 @@ function restoreWornCharacter(home: HomePath, slug: Slug): void {
   }
   const id = receptionistCharacterId(home, slug);
   if (id !== null && !existsSync(libraryDirOf(home, id))) setReceptionistCharacter(home, slug, null);
+}
+
+/** The operator's own beds a receptionist can play, which live in the install, in `<backup>/room-sound/<kind>/`. */
+async function backupRoomSounds(
+  home: HomePath,
+  store: Parameters<typeof readSettings>[0],
+  backupDir: string,
+): Promise<void> {
+  const { choice, kinds } = roomSoundOf((await readSettings(store)).document);
+  for (const clip of listRoomSoundClips(home)) {
+    if (clip.source !== 'operator' || !(choice === 'random' ? kinds.includes(clip.kind) : choice === clip.kind))
+      continue;
+    const dir = join(backupDir, ROOM_SOUND_DIR, clip.kind);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    copyFileSync(clip.path, join(dir, clip.name));
+    chmodSync(join(dir, clip.name), 0o600);
+  }
+}
+
+/** Moves the beds of a restored receptionist into the install; one this install has under the same name stays. */
+function restoreRoomSounds(home: HomePath, slug: Slug): void {
+  const carried = join(containedReceptionistDirOrThrow(home, slug), ROOM_SOUND_DIR);
+  if (!existsSync(carried)) return;
+  for (const kind of ROOM_SOUND_KINDS) {
+    const from = join(carried, kind);
+    if (!existsSync(from)) continue;
+    const to = operatorClipsDir(home, kind);
+    mkdirSync(to, { recursive: true, mode: 0o700 });
+    for (const entry of readdirSync(from, { withFileTypes: true })) {
+      const at = join(to, entry.name);
+      if (!entry.isFile() || entry.name !== clipFileName(entry.name) || existsSync(at)) continue;
+      copyFileSync(join(from, entry.name), at);
+      chmodSync(at, 0o600);
+    }
+  }
+  rmSync(carried, { recursive: true, force: true });
 }
 
 function containedReceptionistDirOrThrow(home: HomePath, slug: Slug): string {

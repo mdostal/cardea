@@ -80,13 +80,13 @@ export interface WavAudio {
 
 export class WavError extends Error {}
 
-/** Reads a 16-bit PCM WAV file. Anything else is refused with a reason a person can act on. */
+/** Reads a WAV file of 16-bit PCM or of G.711 mu-law, which the shipped and the kept beds are stored in. Anything else is refused with a reason a person can act on. */
 export function readWav(file: Uint8Array): WavAudio {
   const data = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
   if (data.length < 12 || data.toString('latin1', 0, 4) !== 'RIFF' || data.toString('latin1', 8, 12) !== 'WAVE') {
     throw new WavError('it is not a WAV file');
   }
-  let format: { channels: number; sampleRate: number } | undefined;
+  let format: { channels: number; sampleRate: number; muLaw: boolean } | undefined;
   for (let at = 12; at + 8 <= data.length; ) {
     const id = data.toString('latin1', at, at + 4);
     const size = data.readUInt32LE(at + 4);
@@ -98,18 +98,23 @@ export function readWav(file: Uint8Array): WavAudio {
       const channels = data.readUInt16LE(body + 2);
       const sampleRate = data.readUInt32LE(body + 4);
       const bits = data.readUInt16LE(body + 14);
-      if ((tag !== 1 && !extensible) || bits !== 16) throw new WavError('it must be 16-bit PCM');
+      const muLaw = tag === 7 && bits === 8;
+      if (!muLaw && ((tag !== 1 && !extensible) || bits !== 16)) throw new WavError('it must be 16-bit PCM');
       if (channels < 1 || channels > 2) throw new WavError('it must be mono or stereo');
       if (sampleRate < 8000 || sampleRate > 48000) throw new WavError('its sample rate must be 8000 to 48000 Hz');
-      format = { channels, sampleRate };
+      format = { channels, sampleRate, muLaw };
     } else if (id === 'data') {
       if (format === undefined) throw new WavError('its format block is missing');
       const end = Math.min(data.length, body + size);
-      const frames = Math.floor((end - body) / (2 * format.channels));
+      const width = format.muLaw ? 1 : 2;
+      const frames = Math.floor((end - body) / (width * format.channels));
       const samples = new Int16Array(frames);
       for (let i = 0; i < frames; i += 1) {
         let sum = 0;
-        for (let c = 0; c < format.channels; c += 1) sum += data.readInt16LE(body + (i * format.channels + c) * 2);
+        for (let c = 0; c < format.channels; c += 1) {
+          const from = body + (i * format.channels + c) * width;
+          sum += format.muLaw ? muLawDecodeSample(data[from] as number) : data.readInt16LE(from);
+        }
         samples[i] = Math.round(sum / format.channels);
       }
       return { sampleRate: format.sampleRate, samples };
@@ -119,21 +124,26 @@ export function readWav(file: Uint8Array): WavAudio {
   throw new WavError('it holds no audio');
 }
 
-/** A mono 16-bit PCM WAV file of the samples. */
-export function writeWav(samples: Int16Array, sampleRate: number): Buffer {
-  const out = Buffer.alloc(44 + samples.length * 2);
+/** A mono WAV file of the samples: 16-bit PCM, or half as large as G.711 mu-law. */
+export function writeWav(samples: Int16Array, sampleRate: number, format: 'pcm' | 'mu-law' = 'pcm'): Buffer {
+  const width = format === 'pcm' ? 2 : 1;
+  const out = Buffer.alloc(44 + samples.length * width);
   out.write('RIFF', 0, 'latin1');
-  out.writeUInt32LE(36 + samples.length * 2, 4);
+  out.writeUInt32LE(36 + samples.length * width, 4);
   out.write('WAVEfmt ', 8, 'latin1');
   out.writeUInt32LE(16, 16);
-  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(format === 'pcm' ? 1 : 7, 20);
   out.writeUInt16LE(1, 22);
   out.writeUInt32LE(sampleRate, 24);
-  out.writeUInt32LE(sampleRate * 2, 28);
-  out.writeUInt16LE(2, 32);
-  out.writeUInt16LE(16, 34);
+  out.writeUInt32LE(sampleRate * width, 28);
+  out.writeUInt16LE(width, 32);
+  out.writeUInt16LE(width * 8, 34);
   out.write('data', 36, 'latin1');
-  out.writeUInt32LE(samples.length * 2, 40);
+  out.writeUInt32LE(samples.length * width, 40);
+  if (format === 'mu-law') {
+    muLawEncode(samples).copy(out, 44);
+    return out;
+  }
   for (let i = 0; i < samples.length; i += 1) out.writeInt16LE(samples[i] as number, 44 + i * 2);
   return out;
 }

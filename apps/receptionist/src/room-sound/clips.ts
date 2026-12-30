@@ -1,23 +1,36 @@
-// Where room sound clips come from (D79): the ones that ship with Cardea, next to this file with
-// their NOTICE, and the ones an operator adds, which live in the install (`<home>/room-sound/<kind>/`)
-// and never in the repository. A kind with operator clips plays those; otherwise the shipped one.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// Where room sounds come from (D79, PANT-4293): the beds that ship with Cardea, next to this file with
+// their NOTICE, and the ones an operator adds, which live in the install (`<home>/room-sound/<kind>/`),
+// never in the repository and never where a page is served from. The kind `own` is the operator's
+// alone; another kind with beds of the operator plays those in place of the shipped one.
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { HomePath } from '../home/resolve.js';
-import { pickRoomSoundKind, ROOM_SOUND_KINDS, type RoomSoundKind, type RoomSoundSettings } from './kinds.js';
+import {
+  OLD_ROOM_SOUND_KINDS,
+  OLD_ROOM_SOUND_NAMES,
+  pickRoomSoundKind,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundKind,
+  type RoomSoundSettings,
+} from './kinds.js';
 import { createRoomSoundMixer, type RoomSoundMixer } from './mixer.js';
-import { readWav, resample, rmsDbfs, WavError } from './pcm.js';
+import { readWav, resample, rmsDbfs, type WavAudio, WavError, writeWav } from './pcm.js';
 
-/** What an operator's clip may be. Short and small: it loops. */
+/** What an operator's bed may be. Under ten seconds a listener hears it come round. */
 export const ROOM_SOUND_CLIP_LIMITS = Object.freeze({
-  maxBytes: 6 * 1024 * 1024,
-  minSeconds: 2,
-  maxSeconds: 60,
-  perKind: 20,
+  /** Two minutes of 48 kHz stereo; the page sends far less. */
+  maxBytes: 24 * 1024 * 1024,
+  minSeconds: 10,
+  maxSeconds: 120,
+  perKind: 10,
   /** Quieter than this is taken for a silent file. */
-  minDbfs: -80,
+  minDbfs: -70,
 });
+
+/** How an operator's bed is kept: at most this rate, at this level, with nothing far above it. */
+const KEPT = Object.freeze({ rate: 16_000, dbfs: -26, crest: 4 });
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
@@ -27,8 +40,19 @@ export const shippedClipsDir = (): string => fileURLToPath(new URL('./clips', im
 
 export const shippedClipPath = (kind: RoomSoundKind): string => join(shippedClipsDir(), `${kind}.wav`);
 
+/** The operator's own beds of an install, all kinds. */
+export const operatorBedsRoot = (home: HomePath): string => join(home, 'room-sound');
+
 /** The folder of an install's own clips of one kind. */
-export const operatorClipsDir = (home: HomePath, kind: RoomSoundKind): string => join(home, 'room-sound', kind);
+export const operatorClipsDir = (home: HomePath, kind: RoomSoundKind): string => join(operatorBedsRoot(home), kind);
+
+/** The folder of a kind, and those of the old names that are this kind now. */
+const operatorDirs = (home: HomePath, kind: RoomSoundKind): string[] => [
+  operatorClipsDir(home, kind),
+  ...OLD_ROOM_SOUND_NAMES.filter((old) => OLD_ROOM_SOUND_KINDS[old] === kind).map((old) =>
+    join(operatorBedsRoot(home), old),
+  ),
+];
 
 export interface RoomSoundClip {
   kind: RoomSoundKind;
@@ -38,11 +62,13 @@ export interface RoomSoundClip {
 }
 
 function operatorClips(home: HomePath, kind: RoomSoundKind): RoomSoundClip[] {
-  const dir = operatorClipsDir(home, kind);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.wav'))
-    .map((entry) => ({ kind, name: entry.name, source: 'operator' as const, path: join(dir, entry.name) }))
+  return operatorDirs(home, kind)
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) =>
+      readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.wav'))
+        .map((entry) => ({ kind, name: entry.name, source: 'operator' as const, path: join(dir, entry.name) })),
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -79,57 +105,97 @@ export function clipFileName(file: string): string {
   return `${stem === '' ? 'clip' : stem}.wav`;
 }
 
+/** The bed as it is kept: mono, its level set, and what stands far above it (a door, a dog) rounded off. */
+function keptBed(audio: WavAudio): Buffer {
+  const rate = Math.min(KEPT.rate, audio.sampleRate);
+  const samples = resample(audio.samples, audio.sampleRate, rate);
+  let mean = 0;
+  for (const sample of samples) mean += sample / samples.length;
+  let sum = 0;
+  for (const sample of samples) sum += (sample - mean) ** 2;
+  const rms = Math.sqrt(sum / samples.length) || 1;
+  const level = 32768 * 10 ** (KEPT.dbfs / 20);
+  const kept = samples.map((sample) => Math.round(Math.tanh((sample - mean) / rms / KEPT.crest) * KEPT.crest * level));
+  return writeWav(kept, rate, 'mu-law');
+}
+
 /**
- * Copies an operator's WAV file into the install as a clip of the kind, after checking that it is
- * what the mixer can play. The source file is read once; later edits to it change nothing.
+ * Keeps an operator's WAV as a bed of the kind, after checking that it is what the mixer can play. It is
+ * written anew from its samples, so nothing else that was in the file is kept.
  */
-export function addRoomSoundClip(home: HomePath, kind: RoomSoundKind, file: string): AddClipResult {
+export function storeRoomSoundClip(
+  home: HomePath,
+  kind: RoomSoundKind,
+  given: string,
+  bytes: Uint8Array,
+): AddClipResult {
   const limits = ROOM_SOUND_CLIP_LIMITS;
+  if (bytes.byteLength > limits.maxBytes) {
+    return { ok: false, reason: `The sound is larger than ${limits.maxBytes / 1024 / 1024} MB.` };
+  }
+  let audio: WavAudio;
+  try {
+    audio = readWav(bytes);
+  } catch (error) {
+    if (!(error instanceof WavError)) throw error;
+    return { ok: false, reason: `The sound cannot be used: ${error.message}. Save it as a 16-bit PCM WAV file.` };
+  }
+  const seconds = audio.samples.length / audio.sampleRate;
+  if (seconds < limits.minSeconds || seconds > limits.maxSeconds) {
+    return {
+      ok: false,
+      reason: `The sound must be ${limits.minSeconds} to ${limits.maxSeconds} seconds long; a minute is best.`,
+    };
+  }
+  if (rmsDbfs(audio.samples) < limits.minDbfs) return { ok: false, reason: 'The sound is silent.' };
+  const dir = operatorClipsDir(home, kind);
+  const name = clipFileName(given);
+  const path = join(dir, name);
+  const existing = operatorClips(home, kind);
+  const replaced = existing.some((clip) => clip.path === path);
+  if (!replaced && existing.length >= limits.perKind) {
+    return { ok: false, reason: `There are already ${limits.perKind} sounds of this kind; delete one first.` };
+  }
+  // Never write through a link someone put where the sound goes, or where its folder is.
+  for (const at of [operatorBedsRoot(home), dir, path]) {
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      return { ok: false, reason: 'A link is in the way of this sound in the install; remove it first.' };
+    }
+  }
+  mkdirSync(dir, { recursive: true, mode: DIR_MODE });
+  writeFileSync(path, keptBed(audio), { mode: FILE_MODE });
+  return { ok: true, clip: { kind, name, source: 'operator', path }, seconds: Math.round(seconds * 10) / 10, replaced };
+}
+
+/** Keeps a WAV file on this machine as an operator's bed. It is read once; later edits to it change nothing. */
+export function addRoomSoundClip(home: HomePath, kind: RoomSoundKind, file: string): AddClipResult {
   let bytes: Buffer;
   try {
     const stat = statSync(file);
-    if (!stat.isFile()) return { ok: false, reason: 'The clip is not a file.' };
-    if (stat.size > limits.maxBytes) {
+    if (!stat.isFile()) return { ok: false, reason: 'The sound is not a file.' };
+    if (stat.size > ROOM_SOUND_CLIP_LIMITS.maxBytes) {
       return {
         ok: false,
-        reason: `The clip is larger than ${limits.maxBytes / 1024 / 1024} MB; a room sound loops, so keep it short.`,
+        reason: `The sound is larger than ${ROOM_SOUND_CLIP_LIMITS.maxBytes / 1024 / 1024} MB.`,
       };
     }
     bytes = readFileSync(file);
   } catch {
-    return { ok: false, reason: 'The clip could not be read; give the path of a WAV file on this machine.' };
+    return { ok: false, reason: 'The sound could not be read; give the path of a WAV file on this machine.' };
   }
-  let seconds: number;
-  try {
-    const audio = readWav(bytes);
-    seconds = audio.samples.length / audio.sampleRate;
-    if (seconds < limits.minSeconds || seconds > limits.maxSeconds) {
-      return { ok: false, reason: `The clip must be ${limits.minSeconds} to ${limits.maxSeconds} seconds long.` };
-    }
-    if (rmsDbfs(audio.samples) < limits.minDbfs) return { ok: false, reason: 'The clip is silent.' };
-  } catch (error) {
-    if (!(error instanceof WavError)) throw error;
-    return { ok: false, reason: `The clip cannot be used: ${error.message}. Save it as a 16-bit PCM WAV file.` };
-  }
-  const dir = operatorClipsDir(home, kind);
-  const name = clipFileName(file);
-  const path = join(dir, name);
-  const existing = operatorClips(home, kind);
-  const replaced = existing.some((clip) => clip.name === name);
-  if (!replaced && existing.length >= limits.perKind) {
-    return { ok: false, reason: `This kind already has ${limits.perKind} clips; remove one from the install first.` };
-  }
-  mkdirSync(dir, { recursive: true, mode: DIR_MODE });
-  // Never write through a link someone put where the clip goes.
-  if (existsSync(path) && lstatSync(path).isSymbolicLink()) {
-    return { ok: false, reason: 'A link is in the way of this clip in the install; remove it first.' };
-  }
-  writeFileSync(path, bytes, { mode: FILE_MODE });
-  return { ok: true, clip: { kind, name, source: 'operator', path }, seconds: Math.round(seconds * 10) / 10, replaced };
+  return storeRoomSoundClip(home, kind, basename(file), bytes);
+}
+
+/** Deletes one of the operator's own beds; false when there is none of that name. A shipped one is never touched. */
+export function removeRoomSoundClip(home: HomePath, kind: RoomSoundKind, name: string): boolean {
+  const clip = operatorClips(home, kind).find((one) => one.name === name);
+  if (clip === undefined) return false;
+  rmSync(clip.path);
+  return true;
 }
 
 /** The samples of a clip at the rate of the stream it goes into. Undefined when it cannot be read. */
-export function loadRoomSoundClip(clip: RoomSoundClip, sampleRate: number): Int16Array | undefined {
+export function loadRoomSoundClip(clip: Pick<RoomSoundClip, 'path'>, sampleRate: number): Int16Array | undefined {
   try {
     const audio = readWav(readFileSync(clip.path));
     return audio.samples.length < 2 ? undefined : resample(audio.samples, audio.sampleRate, sampleRate);
@@ -167,4 +233,13 @@ export function openRoomSound(
     clip,
     mixer: createRoomSoundMixer({ clip: samples, sampleRate, levelDbfs: settings.level_dbfs, random }),
   };
+}
+
+/** What a caller hears while people are rung and no room sound is on: Cardea's own soft music, with no voice over it. */
+export function openHoldMusic(sampleRate: number): RoomSoundMixer | undefined {
+  const path = join(shippedClipsDir(), 'hold_music.wav');
+  const samples = loadRoomSoundClip({ path }, sampleRate);
+  if (samples === undefined) return undefined;
+  const levelDbfs = ROOM_SOUND_LEVEL.oldMax;
+  return createRoomSoundMixer({ clip: samples, sampleRate, levelDbfs, maxDbfs: levelDbfs });
 }

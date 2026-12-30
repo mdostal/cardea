@@ -73,8 +73,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'reach.browser_voice': false,
       'reach.phone': false,
       'room_sound.choice': 'none',
-      'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
-      'room_sound.level_dbfs': '-30',
+      'room_sound.kinds': 'fan,home,office,coffee_shop',
+      'room_sound.level_dbfs': '-46',
       'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);

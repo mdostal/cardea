@@ -4,6 +4,8 @@
 // they take their defaults unless an answers document sets them, and are settings afterwards.
 import type { Answers } from '@cardea/conversation';
 import {
+  OLD_ROOM_SOUND_NAMES,
+  parseRoomSoundChoice,
   parseRoomSoundKinds,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
@@ -24,7 +26,7 @@ const KINDS_RULE = `${ROOM_SOUND_KINDS_KEY} must be one or more of ${ROOM_SOUND_
 const LEVEL_RULE = `${ROOM_SOUND_LEVEL_KEY} must be a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}.`;
 
 export const ROOM_SOUND_HELP = [
-  'You can play a quiet sound behind the voice, such as a room or a street.',
+  'You can play a quiet sound behind the voice, such as a fan or a quiet office.',
   'It stops when a person takes over.',
   'The assistant still says it is not a person when someone sincerely asks.',
 ].join(' ');
@@ -33,7 +35,10 @@ function levelOf(value: unknown): number | undefined {
   const text = String(value);
   if (!/^-\d+$/.test(text)) return undefined;
   const level = Number(text);
-  return level >= ROOM_SOUND_LEVEL.min && level <= ROOM_SOUND_LEVEL.max ? level : undefined;
+  // Answers kept from an earlier version may hold a level that was allowed then; it comes down to today's loudest.
+  return level >= ROOM_SOUND_LEVEL.min && level <= ROOM_SOUND_LEVEL.oldMax
+    ? Math.min(level, ROOM_SOUND_LEVEL.max)
+    : undefined;
 }
 
 export const ROOM_SOUND_STEP: CoreWizardStep = {
@@ -46,7 +51,9 @@ export const ROOM_SOUND_STEP: CoreWizardStep = {
       label: 'Background sound',
       kind: 'choice',
       required: false,
-      choices: [...ROOM_SOUND_CHOICES],
+      // Beds of one's own are added on the Customize page, once there is a receptionist.
+      choices: ROOM_SOUND_CHOICES.filter((choice) => choice !== 'own'),
+      accepts: ['own', ...OLD_ROOM_SOUND_NAMES],
       default: ROOM_SOUND_DEFAULTS.choice,
     },
     {
@@ -84,7 +91,7 @@ export function roomSoundFromAnswers(answers: Answers): RoomSoundAnswers {
     return value === undefined || value === '' ? undefined : value;
   };
   const choice = given(ROOM_SOUND_CHOICE_KEY) ?? ROOM_SOUND_DEFAULTS.choice;
-  const known = ROOM_SOUND_CHOICES.find((one) => one === choice);
+  const known = parseRoomSoundChoice(String(choice));
   if (known === undefined) {
     return { ok: false, reason: `${ROOM_SOUND_CHOICE_KEY} must be one of: ${ROOM_SOUND_CHOICES.join(', ')}.` };
   }

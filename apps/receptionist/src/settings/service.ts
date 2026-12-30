@@ -79,6 +79,7 @@ import type {
 } from '../operations/types.js';
 import { plannedTargets } from '../phone/forward-plan.js';
 import {
+  parseRoomSoundChoice,
   parseRoomSoundKinds,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_KINDS,
@@ -2015,7 +2016,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PronunciationMap>,
   'room_sound.choice': {
     allowed: ROOM_SOUND_CHOICES.join(', '),
-    parse: oneOf(ROOM_SOUND_CHOICES),
+    parse: (value) => parseRoomSoundChoice(value) ?? INVALID,
     read: (document) => roomSoundOf(document).choice,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
   } satisfies Settable<RoomSoundChoice>,
