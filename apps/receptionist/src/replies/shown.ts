@@ -4,9 +4,8 @@
 import { StoppedError } from '../contracts/outgoing.js';
 import { installOf, withInstallFiles } from '../outgoing/files.js';
 import { MAIL_FAILED, readMail } from '../outgoing/mailboxes.js';
-import { basisOf, type NewerMessage, newerThan, seenMark } from '../outgoing/newer.js';
+import { basisOf, heldPerson, type NewerMessage, newerThan, seenMark } from '../outgoing/newer.js';
 import { type OutMessage, saidBetween, together } from '../outgoing/out.js';
-import { personOf } from '../outgoing/person.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { StoredHeldReply } from './store.js';
@@ -41,12 +40,17 @@ export async function readShown(
     return await withInstallFiles(store, async (files) => {
       const basis = await basisOf(store, salt, reply.id);
       if (basis?.held === undefined) return NOTHING_SHOWN;
-      const person = await personOf(files, salt, [reply.contactId]);
+      const person = await heldPerson(files, salt, basis.held);
       const { maybe } = person;
       const mail = await readMail(
         files,
         salt,
-        { home: installOf(store).home, persons: [person], channelId: reply.channelId },
+        {
+          home: installOf(store).home,
+          persons: [person],
+          emails: basis.held.address === undefined ? [] : [basis.held.address],
+          channelId: reply.channelId,
+        },
         { maxAgeMs: FRESH_MS, now, patient: serving },
       );
       const failed = serving ? [...mail.failed, ...mail.away] : mail.failed;
@@ -62,6 +66,7 @@ export async function readShown(
       const sends = [
         ...(await saidBetween(files, outgoing, own, maybe, skip)).open.flatMap((one) => one.sendId ?? []),
         ...(await newerThan(files, own, maybe, basis)).flatMap((one) => one.name ?? []),
+        ...mail.gaps.map((gap) => gap.name),
       ];
       const seen = await seenMark(files, salt, basis.held, sends);
       const { open } = await saidBetween(files, outgoing, own, maybe, skip);
@@ -71,7 +76,7 @@ export async function readShown(
         unread: [
           ...(failed.length > 0 ? [MAIL_FAILED(failed).replace(/^Not sent: /, '')] : []),
           ...(!serving && mail.away.length > 0 ? [AWAY(mail.away)] : []),
-          ...mail.gaps,
+          ...mail.gaps.map((gap) => gap.text),
         ],
         // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to.
         ...(failed.length > 0 ? {} : { seen }),

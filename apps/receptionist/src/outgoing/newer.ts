@@ -6,13 +6,14 @@
 // was linked says nothing.
 //
 // The same mark names what of ours was out then (s46-approve): a message of ours the approver was shown may be written
-// on top of, any later one may not.
+// on top of, any later one may not. And it names what could not be read, so that a yes never covers a gap nobody was
+// shown.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 import { mailName, seenMail } from './mailboxes.js';
 import type { OutMessage } from './out.js';
-import { type InstallFile, personOf } from './person.js';
-import { threadKey } from './record.js';
+import { type InstallFile, type Person, personOf } from './person.js';
+import { addressIds, threadKey } from './record.js';
 
 /** Up to where the conversation had been read when the message was written. */
 export interface Basis {
@@ -28,9 +29,21 @@ export interface Basis {
 export interface HeldFor {
   readonly replyId: string;
   readonly contactId: string;
+  /** The one mail address it goes to. */
+  readonly address?: string;
   /** A digest of the text it has in Cardea. */
   readonly text: string;
 }
+/** Who a held reply is for: what is shown before the yes, the mark and the check all mean this person. */
+export const heldPerson = (
+  files: readonly InstallFile[],
+  salt: string,
+  { contactId, address }: HeldFor,
+): Promise<Person> =>
+  address === undefined
+    ? personOf(files, salt, [contactId])
+    : personOf(files, salt, [contactId, ...addressIds(salt, { email: address })], [address]);
+
 const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export interface NewerMessage {
@@ -53,14 +66,22 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
     contact: string;
     left: number;
     text: string;
+    address: string | null;
   }>(
     `select channel_id as channel, thread_id as thread, in_reply_to as answers, record_seq as seq, created_at as at,
-            contact_id as contact, parts_left as left, coalesce(edited_text, draft_text) as text
+            contact_id as contact, parts_left as left, coalesce(edited_text, draft_text) as text,
+            coalesce(mail_to, json_extract(kept_mail, '$.to')) as address
        from held_replies where id = ?`,
     [replyId],
   );
   if (reply === undefined) return undefined;
-  const of = { held: { replyId, contactId: reply.contact, text: textOf(reply.text) }, partsLeft: Number(reply.left) };
+  const held = {
+    replyId,
+    contactId: reply.contact,
+    text: textOf(reply.text),
+    ...(reply.address === null ? {} : { address: reply.address }),
+  };
+  const of = { held, partsLeft: Number(reply.left) };
   const heard =
     reply.answers === null
       ? undefined
@@ -87,7 +108,7 @@ const signature = (salt: string, held: HeldFor, people: ReadonlySet<string>, row
 
 /**
  * The mark for everything on record now, for whoever approves this one reply. `sends` are those shown with it that no
- * record has: sends, and mail found in a mailbox.
+ * record has: sends, mail found in a mailbox, and what could not be read.
  */
 export async function seenMark(
   files: readonly InstallFile[],
@@ -102,7 +123,7 @@ export async function seenMark(
   }
   parts.push(...sends.map((sendId) => `${sendKey(salt, sendId)}-1`));
   const rows = parts.join('.');
-  const { maybe } = await personOf(files, salt, [held.contactId]);
+  const { maybe } = await heldPerson(files, salt, held);
   return `${rows}_${signature(salt, held, maybe, rows)}`;
 }
 
@@ -112,7 +133,7 @@ export const SEEN_MARK = /^[0-9a-f]{12}-\d{1,15}(\.[0-9a-f]{12}-\d{1,15})*_[0-9a
 export interface Seen {
   row(receptionistId: string): number;
   has(out: OutMessage): boolean;
-  /** Whether it names this one, which is on no record. */
+  /** Whether it names this one, which is on no record: a mail that was found, or a gap. */
   names(name: string): boolean;
   readonly people: ReadonlySet<string>;
 }
@@ -127,7 +148,7 @@ export async function readMark(
 ): Promise<Seen> {
   if (held === undefined || mark === undefined || !SEEN_MARK.test(mark)) return NOTHING_SEEN;
   const [rows, signed] = mark.split('_') as [string, string];
-  const { maybe } = await personOf(files, salt, [held.contactId]);
+  const { maybe } = await heldPerson(files, salt, held);
   const own = signature(salt, held, maybe, rows);
   if (!timingSafeEqual(Buffer.from(signed, 'hex'), Buffer.from(own, 'hex'))) return NOTHING_SEEN;
   const named = new Map(rows.split('.').map((part) => part.split('-') as [string, string]));
@@ -157,7 +178,7 @@ export async function carryMark(
 ): Promise<string | undefined> {
   if ((await readMark(files, salt, held, mark)) === NOTHING_SEEN) return undefined;
   const [rows] = mark.split('_') as [string];
-  const { maybe } = await personOf(files, salt, [held.contactId]);
+  const { maybe } = await heldPerson(files, salt, held);
   return `${rows}_${signature(salt, { ...held, text: textOf(text) }, maybe, rows)}`;
 }
 

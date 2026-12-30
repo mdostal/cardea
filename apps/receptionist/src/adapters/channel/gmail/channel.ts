@@ -86,6 +86,8 @@ interface Writing {
   seen?: string | undefined;
   outbound?: number;
   heard?: number;
+  /** The operator changed the first draft before Cardea found it: it is theirs, and still there. */
+  changed?: true;
 }
 
 /** A mail of a thread that someone else sent: neither ours nor a draft. */
@@ -168,6 +170,9 @@ export interface MailboxContext {
 const LOOK_AGAIN_MS = 15 * 60_000;
 const LOOKS_A_ROUND = 3;
 
+const UNREAD_IN = 'Not sent: a new mail is in this thread that Cardea has not read yet. Try again in a minute.';
+/** Mail whose sender cannot be read is told of once in this time: spam comes in heaps. */
+const UNREADABLE_AGAIN_MS = 24 * 60 * 60_000;
 const UNCLEAR_TO = 'Cardea cannot read whom this draft goes to; write the addresses in it again in Gmail';
 const KEPT_HERE =
   'It is kept in Cardea, not in your mailbox: edit it, drop it or approve it in Waiting replies (cardea replies show).';
@@ -270,13 +275,12 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    */
   async function findWritten(held: string, writing: Writing): Promise<boolean> {
     const { to, parent, seen, thread } = writing;
-    const mine = (await api.drafts(to, parent)).find(({ message }) => {
+    const drafts = (await api.drafts(to, parent)).filter(
+      ({ message }) => parent === '' || header(message.payload, 'in-reply-to') === parent,
+    );
+    const mine = drafts.find(({ message }) => {
       const { text, recipients } = outgoing(message.payload);
-      return (
-        digest(text) === writing.text &&
-        recipients.join() === (mailAddress(to) ?? to) &&
-        (parent === '' || header(message.payload, 'in-reply-to') === parent)
-      );
+      return digest(text) === writing.text && recipients.join() === (mailAddress(to) ?? to);
     });
     if (mine === undefined && Date.now() - writing.at < LISTED_MS)
       throw new Error('This draft was being written into your mailbox just now; try again in a minute');
@@ -300,9 +304,28 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         );
       } else if (kept !== undefined || !listed) await leaveBehind({ draft, stamp, parent, held });
     }
-    await change('writing', NO_WRITING, ({ [held]: _, ...others }) => others);
+    // Another one that was made or changed since: most likely the first, with the operator's own words in it.
+    const changed =
+      writing.changed === true ||
+      (mine === undefined &&
+        kept !== undefined &&
+        drafts.some(
+          ({ draft, stamp, message }) =>
+            Number(message.internalDate ?? Date.now()) >= writing.at - LISTED_MS &&
+            !waiting.some((w) => w.draft === draft || (stamp !== undefined && w.stamp === stamp)),
+        ));
+    if (mine !== undefined && current && changed) await tellOfFirst(held);
+    // Kept until the second is written, which is when the operator has to hear of the first.
+    await change('writing', NO_WRITING, ({ [held]: _, ...others }) =>
+      changed && mine === undefined ? { ...others, [held]: { ...writing, changed: true as const } } : others,
+    );
     return mine !== undefined && current;
   }
+
+  const tellOfFirst = async (held: string) =>
+    ctx.tell?.(
+      `The draft (${held}) is written into your mailbox, and another draft to the same person is there: most likely the first one, which you changed before Cardea could note it. Cardea leaves that one alone. Send one of the two and delete the other.`,
+    );
 
   /** The draft of a kept reply lies in the mailbox now; an older one of it goes. */
   async function placeDraft(item: Waiting, seen: string | undefined) {
@@ -321,7 +344,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     let looks = 0;
     await clearLeftovers();
     for (const [held, writing] of Object.entries(await stored('writing', NO_WRITING)))
-      if (!busy.has(held)) await findWritten(held, writing).catch(() => {});
+      if (writing.changed) {
+        if (!(await ctx.mailbox.waits(held))) await change('writing', NO_WRITING, ({ [held]: _, ...others }) => others);
+      } else if (!busy.has(held)) await findWritten(held, writing).catch(() => {});
     for (const held of looked.keys()) if (!waiting.some((w) => w.held === held)) looked.delete(held);
     for (const item of [...waiting]) {
       if (item.draft === '') {
@@ -447,8 +472,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   }
 
   /** The thread as it reads now, with which of its sent replies were Cardea's drafts. */
-  async function look(thread: string) {
-    const messages = await api.thread(thread);
+  async function look(thread: string, read?: Awaited<ReturnType<MailApi['thread']>>) {
+    const messages = read ?? (await api.thread(thread));
     const ours = new Set<string>();
     for (const m of messages) {
       const parent = m.labelIds.includes('SENT') ? header(m.payload, 'in-reply-to') : '';
@@ -678,6 +703,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     // Only the sender of the message answered can be verified, by that message's own results.
     // A dispatch's first message (PANT-2939) answers nothing, and its new thread has no history to read.
     const history = item.parent === '' ? [] : await api.thread(item.thread);
+    if (await unreadable(history)) throw new StoppedError(UNREAD_IN);
     const answered = history.find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
     const meta = answered === undefined ? undefined : metadata(answered.payload, s);
@@ -742,9 +768,17 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     return { text };
   }
 
+  /** The last mail is one whose sender cannot be read, and the operator has not been told of it. */
+  async function unreadable(messages: Awaited<ReturnType<MailApi['thread']>>): Promise<boolean> {
+    const last = nameless(messages, s.label);
+    return last !== undefined && !(await storage.get(`${prefix}seen/${last.id}`));
+  }
+
   /** Something they wrote in the thread that Cardea has not read yet: nothing goes on top of it. */
   async function unreadIn(thread: string): Promise<boolean> {
-    const seen = await look(thread);
+    const messages = await api.thread(thread);
+    if (await unreadable(messages)) return true;
+    const seen = await look(thread, messages);
     return seen !== undefined && !(await storage.get(`${prefix}seen/${seen.mail.ref}`));
   }
 
@@ -774,10 +808,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         : { kind: 'mail', address: mail.to };
     const allowed = (await ctx.outbound?.({ sessionId: kept.session, text, recipients: [to] })) ?? false;
     if (!allowed) throw new Error('The leak guard refused this draft; edit it in Cardea');
-    if (thread !== '' && (await unreadIn(thread)))
-      throw new StoppedError(
-        'Not sent: a new mail is in this thread that Cardea has not read yet. Try again in a minute.',
-      );
+    if (thread !== '' && (await unreadIn(thread))) throw new StoppedError(UNREAD_IN);
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
     if (stop.signal.aborted) throw new NotSentError('This connection is stopped');
     const { raw } = written(mail, thread, text);
@@ -841,6 +872,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       if (api.namespace) throw new Error('This draft was being written into your mailbox; try again in a minute');
       if (await findWritten(held, begun)) return;
     }
+    const changed = (await stored('writing', NO_WRITING))[held]?.changed;
     if (mail.parent === '' && !start) throw new Error('This connection only drafts replies');
     // An IMAP mailbox has one connection, which the poll is reading with: what it read is on the record.
     const before = thread === '' || api.namespace ? [] : await api.thread(thread);
@@ -862,8 +894,12 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       at: Date.now(),
       ...(seen === undefined ? {} : { seen }),
       ...counts,
+      ...(changed === undefined ? {} : { changed }),
     };
-    const forget = () => change('writing', NO_WRITING, ({ [held]: _, ...others }) => others);
+    const forget = () =>
+      change('writing', NO_WRITING, ({ [held]: _, ...others }) =>
+        changed && begun !== undefined ? { ...others, [held]: { ...begun, changed } } : others,
+      );
     busy.add(held);
     try {
       const made = await gate().draft(
@@ -901,7 +937,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         },
         seen,
       );
-      await forget();
+      await change('writing', NO_WRITING, ({ [held]: _, ...others }) => others);
+      if (changed) await tellOfFirst(held);
     } finally {
       busy.delete(held);
     }
@@ -980,8 +1017,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         const key = `${prefix}seen/${ref}`;
         if (!changes.refs.has(ref) || (await storage.get(key))) continue;
         await storage.set(key, '1');
+        const told = `${prefix}unreadable`;
+        if (Date.now() - Number((await storage.get(told)) ?? 0) < UNREADABLE_AGAIN_MS) continue;
+        await storage.set(told, String(Date.now()));
         await ctx.tell?.(
-          'A mail came in whose sender Cardea cannot read, or cannot write to. Nothing was done with it: look at it in your mailbox.',
+          'A mail came in whose sender Cardea cannot read, or cannot write to. Nothing was done with it: look at it in your mailbox. You get this notice once a day at most, so there may be more of them.',
         );
       }
       if (!seen || !changes.refs.has(seen.mail.ref)) continue;

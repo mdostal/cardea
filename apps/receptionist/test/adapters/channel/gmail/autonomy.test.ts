@@ -73,6 +73,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
   }) => {
     const guard = passing();
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: guard.outbound,
     });
@@ -115,6 +117,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
   }) => {
     const guard = passing();
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: guard.outbound,
     });
@@ -138,6 +142,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
   it('refuses approving a Gmail draft with replacement text', async ({ onTestFinished }) => {
     const guard = passing();
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: guard.outbound,
     });
@@ -172,6 +178,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
   }) => {
     let allow = false;
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: async () => allow,
     });
@@ -188,7 +196,11 @@ describe('PANT-2940 Gmail autonomy modes', () => {
     expect((await replies.approve(r.home, r.slug, held?.id ?? '')).ok).toBe(true);
     expect(r.fake.sent).toEqual(['d1']);
 
-    const bare = await mailRig(undefined, {}, undefined, { autonomy: () => 'approve_before_send' });
+    const bare = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
+      autonomy: () => 'approve_before_send',
+    });
     onTestFinished(() => bare.close());
     const [waiting] = await bare.replies();
     await expect(bare.channel.sendHeld(waiting?.id ?? '')).rejects.toThrow('leak guard refused');
@@ -197,6 +209,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
 
   it('a draft deleted in Gmail is not sent', async ({ onTestFinished }) => {
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: passing().outbound,
     });
@@ -212,6 +226,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
     onTestFinished,
   }) => {
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: passing().outbound,
     });
@@ -252,6 +268,8 @@ describe('PANT-2940 Gmail autonomy modes', () => {
     onTestFinished,
   }) => {
     const r = await mailRig(undefined, {}, undefined, {
+      connected: true,
+      ownSalt: true,
       autonomy: () => 'approve_before_send',
       outbound: passing().outbound,
     });
@@ -324,6 +342,7 @@ describe('PANT-2940 Gmail autonomy modes', () => {
         outbound: passing().outbound,
         triage: (store: Store, connection: string) =>
           mailTriage({ triage, store, connection, contacts: storedContactLevels(store) }),
+        ownSalt: true,
         before: async (rig) => {
           await setContactLevel(
             rig.store,

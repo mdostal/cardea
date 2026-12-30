@@ -12,8 +12,8 @@ export interface FoundMail {
 export interface MailFound {
   /** Newest first. */
   readonly mails: readonly FoundMail[];
-  /** A newer one may be there that could not be read, or too many others stood before it. */
-  readonly unclear?: boolean;
+  /** A newer one may be there that was not read: when the newest came that could not be, or in a word why. */
+  readonly unclear?: string;
 }
 
 /**

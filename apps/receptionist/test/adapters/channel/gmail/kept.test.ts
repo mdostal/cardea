@@ -270,3 +270,22 @@ it('and the next look at the mailbox finds it without a yes', async () => {
   });
   expect(r.fake.writes).toEqual(['drafts']);
 });
+
+it.each([
+  ['at the next yes', false],
+  ['at the next look', true],
+])(
+  'one the operator changed before Cardea found it, noticed %s, is told of once the second is written',
+  async (_, look) => {
+    const r = await lost();
+    r.fake.edited = { text: 'My own words.' };
+    if (look) await r.advance();
+    const about = () => r.told.filter((text) => /another draft to the same person/.test(text));
+    expect(about()).toEqual([]);
+    expect(await r.approve(r.seen)).toMatchObject({ ok: true });
+    expect(r.fake.writes).toEqual(['drafts', 'drafts']);
+    expect(about()).toHaveLength(1);
+    await r.advance();
+    expect(about()).toHaveLength(1);
+  },
+);

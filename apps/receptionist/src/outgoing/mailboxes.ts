@@ -80,6 +80,12 @@ const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
 export const isMail = (channelId: string) => isGmail(channelId) || /^channel\.imap(:|$)/.test(channelId);
 const BY_HAND = /^channel\.(linkedin-paste|dm-bridge)(:|$)/;
 
+/** Something no search covers. A mark names it by `name`: the same gap with newer mail in it is another one. */
+export interface Gap {
+  readonly text: string;
+  readonly name: string;
+}
+
 /** What the mail with somebody was read as. */
 export interface MailRead {
   /** Mailboxes that should have been read and were not: nothing goes out. */
@@ -87,7 +93,7 @@ export interface MailRead {
   /** Those that this process has no connection to: the service will read them. */
   readonly away: readonly string[];
   /** What no search covers, a sentence each: a yes may be given with that shown, a setting never sends. */
-  readonly gaps: readonly string[];
+  readonly gaps: readonly Gap[];
 }
 
 export const MAIL_FAILED = (channelIds: readonly string[]) =>
@@ -163,7 +169,7 @@ async function replace(
         channelId,
         contactId,
         new Date(now).toISOString(),
-        unclear === true ? 1 : 0,
+        unclear ?? null,
       ]);
     }
   });
@@ -242,7 +248,8 @@ export async function readMail(
           if (addressIds(salt, { email }).some((id) => mailIds.has(id))) known.add(email);
   have = covered();
 
-  const gaps: string[] = [];
+  const gaps: Gap[] = [];
+  const gap = (text: string, more = '') => gaps.push({ text, name: `gap:${text}${more}` });
   const failed = new Set<string>();
   const away = new Set<string>();
   const written = new Map<string, Set<string>>();
@@ -266,10 +273,10 @@ export async function readMail(
   if (known.size > 0 || mailIds.size > 0) {
     const all = await connections(files);
     const searchable = all.filter((one) => isGmail(one.channelId));
-    for (const { channelId: one } of all) if (!isGmail(one)) gaps.push(GAP_CONNECTION(one));
+    for (const { channelId: one } of all) if (!isGmail(one)) gap(GAP_CONNECTION(one));
     if (searchable.length > 0) {
-      if (unsearched) gaps.push(GAP_ADDRESS);
-    } else if (gaps.length === 0 && (emails.length > 0 || [...on].some(isMail))) gaps.push(GAP_MAIL);
+      if (unsearched) gap(GAP_ADDRESS);
+    } else if (gaps.length === 0 && (emails.length > 0 || [...on].some(isMail))) gap(GAP_MAIL);
     if (maxAgeMs !== undefined && searchable.length > 0 && addresses.length > 0) {
       const oldest = new Date(now - maxAgeMs).toISOString();
       const open = new Map<string, () => void>();
@@ -336,14 +343,15 @@ export async function readMail(
     }
     for (const { channelId: channel, file } of searchable) {
       const ids = JSON.stringify(addresses.flatMap((address) => address.ids));
-      const odd = await file.db.get(
-        'select 1 from mail_looks where unclear = 1 and channel_id = ? and contact_id in (select value from json_each(?))',
+      const odd = await file.db.all<{ unclear: string }>(
+        `select distinct unclear from mail_looks where unclear is not null and channel_id = ?
+            and contact_id in (select value from json_each(?)) order by unclear`,
         [channel, ids],
       );
-      if (odd !== undefined) gaps.push(GAP_UNCLEAR(channel));
+      if (odd.length > 0) gap(GAP_UNCLEAR(channel), odd.map((one) => ` ${one.unclear}`).join(''));
     }
   }
-  if ([...on].some((one) => BY_HAND.test(one))) gaps.push(GAP_HAND);
+  if ([...on].some((one) => BY_HAND.test(one))) gap(GAP_HAND);
   return { failed: [...failed], away: [...away], gaps };
 }
 

@@ -66,6 +66,7 @@ const readIt = (purpose: Outgoing['purpose']) =>
   purpose === 'call'
     ? 'Read it first. To call anyway, put them on a new list.'
     : 'Read it first, then approve this again (Waiting replies, or cardea replies show).';
+const lower = (text: string) => text.replace(/^(Other|This|In)\b/, (word) => word.toLowerCase());
 const UNSAID = 'Not sent: it does not say up to where the conversation was read.';
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -150,7 +151,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     return withFiles(async (files) => {
       const mail = await mailOf(files, persons, message.to, message.channelId, maxAgeMs);
       mustBeRead(mail);
-      if (message.automatic && mail.gaps[0] !== undefined) throw new StoppedError(NOT_ALL_READ(mail.gaps[0]));
+      if (message.automatic && mail.gaps[0] !== undefined) throw new StoppedError(NOT_ALL_READ(mail.gaps[0].text));
       // Only a person's yes names what it was given on top of; what a setting sends has none, whatever it carries.
       const seen = await readMark(files, salt(), basis.held, message.automatic ? undefined : message.seen);
       const skip = [...together(salt(), store.receptionistId, message, basis.partsLeft), sendId];
@@ -166,6 +167,9 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           );
         heard.push(known.heard);
       }
+      // A yes covers what could not be read only where that was said to whoever gave it.
+      const unsaid = basis.held === undefined ? undefined : mail.gaps.find((gap) => !seen.names(gap.name));
+      if (unsaid !== undefined) throw new StoppedError(`Not sent: ${lower(unsaid.text)} ${readIt(message.purpose)}`);
       return heard.join('\n');
     });
   }
@@ -228,6 +232,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     }
   }
 
+  /** An operator may have put another address into the draft: what is shown before the next yes is about that one. */
+  async function noteAddress({ replyId, to }: { replyId?: string; to: OutgoingTo }): Promise<void> {
+    const [email, ...others] = to.emails ?? [];
+    if (replyId === undefined || email === undefined || others.length > 0) return;
+    await store.run('update held_replies set mail_to = ? where id = ? and mail_to is not ?', [email, replyId, email]);
+  }
+
   async function send<T>(message: Outgoing, deliver: (permit: SendPermit) => Promise<T>): Promise<T> {
     const { purpose } = message;
     const asOperator = purpose === 'operator';
@@ -236,6 +247,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       throw new StoppedError(UNREADABLE('the message this answers'));
 
     const { outgoing } = install();
+    await noteAddress(message);
     const { ids, persons } = await people(message.to, !checked);
     const maxAgeMs = message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS;
     // The mailboxes are searched before the person is claimed: an answer in a running chat waits for a claim, and never
@@ -324,6 +336,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   return {
     send,
     async draft(message, write) {
+      await noteAddress(message);
       const { persons } = await people(message.to);
       let note: string | undefined;
       if (message.replyId === undefined) {

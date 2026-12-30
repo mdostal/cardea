@@ -138,13 +138,12 @@ export function readAddresses(header: string): AddressList {
 const GOOGLE = ['gmail.com', 'googlemail.com'];
 
 /**
- * The name of the mailbox behind an address: without a plus tag, and at Google without dots too. Two addresses with one
- * name are taken for the same person's.
+ * The name of the mailbox behind an address: at Google without dots and plus tag. Elsewhere it is the address itself,
+ * because a tag there may be another person's: ticket systems and relays give everybody their own.
  */
 export function mailboxOf(address: string): string {
   const [local = '', domain = ''] = address.split('@');
-  const base = local.split('+')[0] || local;
-  return GOOGLE.includes(domain) ? `${base.replaceAll('.', '')}@gmail.com` : `${base}@${domain}`;
+  return GOOGLE.includes(domain) ? `${(local.split('+')[0] || local).replaceAll('.', '')}@gmail.com` : address;
 }
 
 /** Whether every spelling of it is surely the same address (Google says so), and not only likely. */
@@ -153,14 +152,15 @@ export const oneMailbox = (address: string): boolean => GOOGLE.includes(address.
 /** The spellings of an address that can be named: itself, without its plus tag, and at Google without dots. */
 export function spellingsOf(address: string): string[] {
   const [local = '', domain = ''] = address.split('@');
-  const [base = ''] = mailboxOf(address).split('@');
-  const locals = [local, local.split('+')[0] || local, base];
+  const bare = local.split('+')[0] || local;
+  const locals = [local, bare, ...(oneMailbox(address) ? [bare.replaceAll('.', '')] : [])];
   const readable = domainToUnicode(domain);
   const domains = oneMailbox(address) ? [domain, ...GOOGLE] : [domain, readable || domain];
   return [...new Set(domains.flatMap((d) => locals.map((l) => `${l}@${d}`)))];
 }
 
-const TYPED = /[^\s@<>(),;:"'[\]|]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+/gu;
+/** The part before the @ has at most 64 characters: a longer run of them holds no address, and is passed over at once. */
+const TYPED = /(?<![^\s@<>(),;:"'[\]|])[^\s@<>(),;:"'[\]|]{1,64}@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+/gu;
 
 /** The mail addresses in what somebody wrote or said, without the marks that make them bold or a link. */
 export function addressesIn(text: string): string[] {

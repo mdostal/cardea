@@ -236,7 +236,7 @@ async function ask(
           record,
           deps,
           'unavailable',
-          'more is open with this person than one request can show. Settle some of it first.',
+          'more messages are open with this person than one request can show. It is asked as soon as they answer. Or drop this reply, or turn Human Review off for this kind under Settings: then Waiting replies shows all of it, and you approve it there.',
           { textHash },
         );
       else

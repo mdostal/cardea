@@ -95,6 +95,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         stopReason: input.stopped,
         keepWords: input.keep,
         keptMail: input.kept,
+        mailTo: input.to,
       });
       if (!held.ok) {
         // A restart may follow the insert but precede the mailbox checkpoint.

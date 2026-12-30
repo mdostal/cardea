@@ -445,6 +445,7 @@ const NOBODY: Record<string, string> = {
     'how a meeting is run, by its id',
   'daily_routes daily_notices daily_brief_days daily_brief_requests reply_trust find_state dm_receipts':
     'counts, days and hashes of a message',
+  address_stamp: 'a random value that changes when an address does',
   'improve_versions improve_proposals shares share_audit system_audit': 'changes of settings, and who made them',
   outreach_marks: 'that somebody must not be written to: a derived id and nothing else, kept so that it holds',
 };

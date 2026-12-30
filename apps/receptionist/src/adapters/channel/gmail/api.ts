@@ -142,9 +142,8 @@ export function gmailApi(
      */
     async search(spellings: readonly string[], within: AbortSignal): Promise<MailFound> {
       const names = spellings.filter((name) => /^[^\s"\\(){}<>]+@[^\s"\\(){}<>]+$/.test(name));
-      const [first] = names;
-      if (first === undefined) return { mails: [], unclear: true };
-      const who = mailboxOf(mailAddress(first) ?? first);
+      if (names.length === 0) return { mails: [], unclear: 'address' };
+      const who = new Set(names.map((name) => mailboxOf(mailAddress(name) ?? name)));
       const stop = AbortSignal.any([signal, within]);
       const any = names.flatMap((name) => ['from', 'to', 'cc', 'bcc'].map((field) => `${field}:"${name}"`));
       const q = `{${any.join(' ')}} -in:drafts -in:chats`;
@@ -186,9 +185,9 @@ export function gmailApi(
           .sort()
           .at(-1);
         if (newest !== undefined || !pageToken)
-          return { mails, ...(odd !== undefined && (newest === undefined || odd >= newest) ? { unclear: true } : {}) };
+          return { mails, ...(odd !== undefined && (newest === undefined || odd >= newest) ? { unclear: odd } : {}) };
       }
-      return { mails: [], unclear: true };
+      return { mails: [], unclear: 'many' };
     },
     /** The drafts to one person that lie in the mailbox now: to find again one that was made just before a stop. */
     async drafts(to: string, _parent: string): Promise<FoundDraft[]> {

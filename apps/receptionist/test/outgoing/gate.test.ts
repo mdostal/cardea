@@ -10,10 +10,10 @@ import { NotSentError } from '../../src/contracts/send-approvals.js';
 import { calendarWrite } from '../../src/outgoing/calendar.js';
 import { ANSWER_WAIT_MS, createGate, type GateDeps } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
-import { basisOf, type HeldFor, seenMark } from '../../src/outgoing/newer.js';
 import { calendarText, handOver } from '../../src/outgoing/permit.js';
 import { addressIds, recordHeard, recordOf } from '../../src/outgoing/record.js';
 import { recoverSends, settleSend, unknownSends } from '../../src/outgoing/settle.js';
+import { readShown } from '../../src/replies/shown.js';
 import { claimHeldReplyForSend, getHeldReply, holdReply, settleFailedSend } from '../../src/replies/store.js';
 import { ensureContactSalt } from '../../src/store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
@@ -253,11 +253,7 @@ it('what another assistant heard after the reply was written stops it too', asyn
   const { id } = await sending(r, () => {});
   await r.heard('m2', 'D1', r.other);
   expect(await why(r.send({ replyId: id }))).toMatch(/a new message came in from this person on channel\.slack/);
-  const files = [r.store, r.other].map((db) => ({ receptionistId: db.receptionistId, db }));
-  await r.send({
-    replyId: id,
-    seen: await seenMark(files, r.salt, (await basisOf(r.store, r.salt, id))?.held as HeldFor),
-  });
+  await r.send({ replyId: id, seen: await yes(r, id) });
   expect(r.left).toEqual(['Tuesday works.']);
 });
 
@@ -301,6 +297,12 @@ describe('one message heard', () => {
 });
 
 /** A held reply being sent, as the replies do it. */
+/** The mark of what is shown with this reply now. */
+async function yes(r: Awaited<ReturnType<typeof rig>>, id: string): Promise<string> {
+  const reply = await getHeldReply(r.store, id);
+  return (reply && (await readShown(r.store, reply, { now: r.time.now })).seen) ?? '';
+}
+
 async function sending(r: Awaited<ReturnType<typeof rig>>, then: () => void) {
   const held = await holdReply(r.store, {
     sessionId: 's1',
@@ -308,13 +310,15 @@ async function sending(r: Awaited<ReturnType<typeof rig>>, then: () => void) {
     threadId: 'D1',
     contactId: r.id,
     draftText: 'Tuesday works.',
+    mailTo: MAIL,
     expireDays: 7,
     now: new Date(r.time.now),
   });
   if (!held.ok) throw new Error(held.reason);
   const { id } = held.reply;
   await claimHeldReplyForSend(r.store, id);
-  const work = () => r.send({ replyId: id }, r.gate(), then);
+  const seen = await yes(r, id);
+  const work = () => r.send({ replyId: id, seen }, r.gate(), then);
   return { id, work };
 }
 
@@ -349,7 +353,7 @@ describe('nobody can say whether it went out', () => {
     });
     expect(await unknownSends(r.store)).toEqual([]);
     await claimHeldReplyForSend(r.store, id);
-    await r.send({ replyId: id });
+    await r.send({ replyId: id, seen: await yes(r, id) });
     expect(r.left).toEqual(['Tuesday works.', 'Tuesday works.']);
   });
 

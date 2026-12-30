@@ -83,11 +83,11 @@ it('looks further a few times when the newest mail says nothing, and then gives 
   expect(fake.searches.map((url) => url.searchParams.get('pageToken'))).toEqual([null, 'two']);
   fake.searches = [];
   fake.onSearch = page('others', 'more');
-  expect(await api.search([GUEST], never)).toEqual({ mails: [], unclear: true });
+  expect(await api.search([GUEST], never)).toEqual({ mails: [], unclear: 'many' });
   expect(fake.searches).toHaveLength(3);
   fake.searches = [];
   for (const odd of ['a"b@example.com', 'x} in:anywhere', ''])
-    expect(await api.search([odd], never)).toEqual({ mails: [], unclear: true });
+    expect(await api.search([odd], never)).toEqual({ mails: [], unclear: 'address' });
   expect(fake.searches).toEqual([]);
 });
 
@@ -108,7 +108,10 @@ it('a mail whose sender cannot be read is not called read, unless a newer one sa
   const { fake, api } = fakeGmail();
   fake.messages = [];
   fake.mailbox = [mail('odd', `Alex <guest@example.com`, OWN, 3), mail('hand', OWN, GUEST, 2)];
-  expect(await api.search([GUEST], never)).toMatchObject({ mails: [{ id: 'hand' }], unclear: true });
+  expect(await api.search([GUEST], never)).toMatchObject({
+    mails: [{ id: 'hand' }],
+    unclear: '2026-03-03T09:00:00.000Z',
+  });
   fake.mailbox.push(mail('later', OWN, GUEST, 4));
   expect((await api.search([GUEST], never)).unclear).toBeUndefined();
 });
@@ -119,6 +122,19 @@ it('looks for an address with a plus tag with and without it', async () => {
   fake.mailbox = [mail('tag', 'guest+work@example.com', OWN, 3), mail('none', GUEST, OWN, 2)];
   const found = await api.search(['guest+work@example.com', GUEST], never);
   expect(found.mails.map((one) => one.id)).toEqual(['tag', 'none']);
+});
+
+it('another tag at the same relay is another person', async () => {
+  const { fake, api } = fakeGmail();
+  fake.messages = [];
+  fake.mailbox = [
+    mail('other', 'reply+two@relay.example', OWN, 4),
+    mail('own', 'reply+one@relay.example', OWN, 3),
+    mail('bare', OWN, 'reply@relay.example', 2),
+  ];
+  const ids = async (...names: string[]) => (await api.search(names, never)).mails.map((one) => one.id);
+  expect(await ids('reply+one@relay.example', 'reply@relay.example')).toEqual(['own', 'bare']);
+  expect(await ids('reply@relay.example')).toEqual(['bare']);
 });
 
 it('a mail to several names is theirs too, and a name that looks like an address is none', async () => {
@@ -259,4 +275,43 @@ it('its own mail is known by its id, so one written by hand a minute later stand
   r.fake.mailbox.push({ ...mail('hand', OWN, GUEST, 1), internalDate: String(at + 60_000) });
   r.time.elapse(60_000);
   expect((await open()).map((one) => one.byHand ?? false).sort()).toEqual([false, true]);
+});
+
+it.each(['Guest @ Work, Inc. <guest@example.com>', 'Guest <guest@example.com'])(
+  'a yes does not cover a mail from %s in another thread before it was shown, nor a later one',
+  async (from) => {
+    const r = await rig();
+    const comes = (id: string) => {
+      r.time.elapse(1_000);
+      r.fake.mailbox.push({ ...mail(id, from, OWN, 1), internalDate: String(r.now()) });
+      r.time.elapse(61_000);
+    };
+    const early = (await r.show())?.seen;
+    comes('odd1');
+    expect(await r.approve(early)).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/cannot tell apart.*then approve this again/),
+    });
+    const { seen, unread } = (await r.show()) ?? {};
+    expect(unread).toEqual([expect.stringMatching(/cannot tell apart/)]);
+    comes('odd2');
+    expect(await r.approve(seen)).toMatchObject({ ok: false, reason: expect.stringMatching(/cannot tell apart/) });
+    expect(r.fake.sent).toEqual([]);
+    expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
+  },
+);
+
+it('a last mail of the thread whose sender cannot be read is not read yet, and then a gap', async () => {
+  const r = await rig();
+  const before = (await r.show())?.seen;
+  r.time.elapse(1_000);
+  const odd = mail('odd', 'Guest @ Work, Inc. <guest@example.com>', OWN, 1);
+  r.fake.messages.push({ ...odd, threadId: 'thread1', internalDate: String(r.now()) });
+  r.time.elapse(61_000);
+  expect(await r.approve(before)).toMatchObject({ ok: false, reason: expect.stringMatching(/not read yet/) });
+  await r.advance();
+  expect(r.told.filter((text) => /whose sender Cardea cannot read/.test(text))).toHaveLength(1);
+  expect(await r.approve(before)).toMatchObject({ ok: false });
+  expect(r.fake.sent).toEqual([]);
+  expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
 });

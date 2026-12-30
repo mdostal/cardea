@@ -1,6 +1,7 @@
 // s46-approve (PANT-4340): with Human Review on, the request carries what of ours is out on other channels, its yes counts
 // for exactly that, and a refusal by the check before sending keeps the reply and files it again.
 import { expect, it, onTestFinished } from 'vitest';
+import { whyOf } from '../../src/adapters/send-approvals-human-review.js';
 import { approvedReply } from '../../src/core/human-review.js';
 import { recordHeard, recordLeft } from '../../src/outgoing/record.js';
 import { reviewHeldReplies } from '../../src/replies/review.js';
@@ -51,9 +52,11 @@ async function rig() {
   });
   if (!made.ok) throw new Error(made.reason);
   const hr = fakeService();
+  const told: string[] = [];
   return {
     ...r,
     ...hr,
+    told,
     id: made.reply.id,
     left,
     heard: (ref: string, on: object = {}) => recordHeard(r.store, salt, { ...SLACK, ref, at: later(), ...on }),
@@ -68,6 +71,7 @@ async function rig() {
           },
         },
         shown: (reply) => readShown(r.store, reply),
+        notify: async (text) => void told.push(text),
         now,
       }),
   };
@@ -144,4 +148,21 @@ it('names what they wrote since in the same conversation too, because its yes co
   await r.tick();
   expect(r.asks[1]?.elsewhere?.newer).toHaveLength(2);
   expect(r.asks[1]?.elsewhere?.newer[0]?.channel).toBe(TEXT_CHANNEL_ID);
+});
+
+it('when more is open than a request can show, the notice names the ways out', async () => {
+  const r = await rig();
+  r.client.ask = async (ask) => {
+    whyOf(ask);
+    throw new Error('It fits.');
+  };
+  for (let n = 0; n < 45; n++) await r.left(`out-${n}`);
+  await r.tick();
+  expect(r.told).toEqual([
+    expect.stringMatching(
+      /as soon as they answer.*drop this reply.*turn Human Review off for this kind under Settings/,
+    ),
+  ]);
+  await r.tick();
+  expect(r.told).toHaveLength(1);
 });

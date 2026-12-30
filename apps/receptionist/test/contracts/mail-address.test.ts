@@ -44,6 +44,16 @@ it('gives the name of the first one, decoded', () => {
   expect(readAddresses('"Guest, Alex" <alex@example.com>').name).toBe('Guest, Alex');
 });
 
+it('passes over a run no address can hold, however long', () => {
+  const began = performance.now();
+  for (const run of ['a'.repeat(50_000), `${'a'.repeat(50_000)}@example.com`, `a@${'a'.repeat(50_000)}`])
+    expect(addressesIn(run)).toEqual([]);
+  expect(performance.now() - began).toBeLessThan(200);
+  expect(addressesIn(`${'a'.repeat(65)}@example.com, ${'b'.repeat(64)}@example.com`)).toEqual([
+    `${'b'.repeat(64)}@example.com`,
+  ]);
+});
+
 it('takes a long header without slowing down', () => {
   const began = performance.now();
   for (const piece of ['"\\"', '(', '<', ',', '"', ': ']) readAddresses(piece.repeat(50_000));
@@ -64,7 +74,7 @@ it.each([
 
 it('knows which spellings are one mailbox', () => {
   expect(mailboxOf(google('riley.placeholder+x', 'googlemail.com'))).toBe(google('rileyplaceholder'));
-  expect(mailboxOf('ri.ley+x@example.com')).toBe('ri.ley@example.com');
+  expect(mailboxOf('ri.ley+x@example.com')).toBe('ri.ley+x@example.com');
   expect(spellingsOf('ri.ley+x@example.com')).toEqual(['ri.ley+x@example.com', 'ri.ley@example.com']);
   expect(spellingsOf(google('riley.placeholder'))).toContain(google('rileyplaceholder', 'googlemail.com'));
 });

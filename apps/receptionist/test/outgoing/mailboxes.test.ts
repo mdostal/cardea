@@ -411,7 +411,7 @@ it('an address with marks around it is searched without them, and one no search 
 
 it('what the mailbox cannot tell apart is a gap as well', async () => {
   const r = await rig();
-  r.box.search = async () => ({ mails: [answered], unclear: true });
+  r.box.search = async () => ({ mails: [answered], unclear: '2026-03-01T13:00:00.000Z' });
   expect(await r.send({ automatic: true })).toMatch(
     /^Not sent by itself\. In channel\.gmail there is mail with this person/,
   );
@@ -544,3 +544,73 @@ it('a failed search is shared by all who only wait, and its pause grows to five 
 const personsOf = async (r: Awaited<ReturnType<typeof rig>>) => [
   await personOf([{ receptionistId: r.store.receptionistId, db: r.store }], r.salt, [r.id], [MAIL]),
 ];
+
+/** A mail reply that waits, and what is shown with it. */
+async function waiting(r: Awaited<ReturnType<typeof rig>>, to: string) {
+  const [contactId = ''] = addressIds(r.salt, { email: to });
+  const held = await holdReply(r.store, {
+    sessionId: 's1',
+    channelId: 'channel.gmail',
+    threadId: 'g1',
+    contactId,
+    draftText: 'Tuesday works.',
+    mailTo: to,
+    expireDays: 7,
+    now: new Date(r.time.now),
+  });
+  if (!held.ok) throw new Error(held.reason);
+  const { reply } = held;
+  const show = () => readShown(r.store, reply, { serving: true, now: r.time.now });
+  const yes = (seen?: string, emails = [to]) =>
+    r.send({
+      channelId: 'channel.gmail',
+      thread: 'g1',
+      to: { emails },
+      replyId: reply.id,
+      ...(seen === undefined ? {} : { seen }),
+    } as More);
+  return { show, yes };
+}
+
+it('a yes counts for the gaps it was shown and for no other', async () => {
+  const r = await rig();
+  const w = await waiting(r, MAIL);
+  const early = (await w.show()).seen;
+  let unclear = '2026-03-01T13:00:00.000Z';
+  r.box.search = async () => ({ mails: [], unclear });
+  r.time.now += 61_000;
+  expect(await w.yes(early)).toMatch(/^Not sent: in channel\.gmail there is mail .* then approve this again/);
+  expect(await w.yes()).toMatch(/^Not sent: in channel\.gmail/);
+  const { seen } = await w.show();
+  unclear = '2026-03-02T13:00:00.000Z';
+  expect(await w.yes(seen)).toMatch(/^Not sent: in channel\.gmail/);
+  expect(await w.yes((await w.show()).seen)).toBe('it left');
+});
+
+it('what is shown, the mark and the check mean the same person, whichever spelling the mail goes to', async () => {
+  const r = await rig();
+  const [bare = ''] = addressIds(r.salt, { email: 'alex@shop.example' });
+  await recordLeft(r.store, r.salt, {
+    contactId: bare,
+    channelId: 'channel.slack',
+    ref: 'out-1',
+    purpose: 'reply',
+    at: new Date(r.time.now).toISOString(),
+  });
+  const w = await waiting(r, 'alex+news@shop.example');
+  expect(await w.yes()).toMatch(/our message out-1/);
+  const { out, seen } = await w.show();
+  expect(out.map((one) => one.ref)).toEqual(['out-1']);
+  expect(await w.yes(seen)).toBe('it left');
+});
+
+it('an address the operator put into the draft is what the next yes is shown for', async () => {
+  const r = await rig();
+  r.mailbox['quinn@example.com'] = [HAND];
+  const w = await waiting(r, MAIL);
+  expect(await w.yes((await w.show()).seen, ['quinn@example.com'])).toMatch(/from your own mailbox/);
+  r.time.now += 61_000;
+  const { out, seen } = await w.show();
+  expect(out).toHaveLength(1);
+  expect(await w.yes(seen, ['quinn@example.com'])).toBe('it left');
+});

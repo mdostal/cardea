@@ -173,6 +173,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(await tables(store)).toEqual([
       'a2a_peers',
       'adapter_kv',
+      'address_stamp',
       'address_ties',
       'assistant_picks',
       'audit_log',

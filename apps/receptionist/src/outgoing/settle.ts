@@ -9,6 +9,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { clearMail } from './mailboxes.js';
+import { knownIn } from './person.js';
 import { recordLeft } from './record.js';
 import type { OutgoingSend, OutgoingSends } from './sends.js';
 
@@ -37,7 +38,10 @@ export async function recoverSends(
         // A look belongs to the run that made it, and its mailbox may be gone by now.
         await clearMail(file.store);
         await finishCut(file.store, outgoing, now);
-        await tidyFinished(file.store, await ensureContactSalt(file.store));
+        const salt = await ensureContactSalt(file.store);
+        await tidyFinished(file.store, salt);
+        // Read now, so that the first answer of the day does not wait for it.
+        await knownIn({ receptionistId: file.store.receptionistId, db: file.store }, salt);
       } finally {
         await file.close();
       }

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { deriveContactId } from '../../../../src/contracts/contact.js';
 import { createRepliesService } from '../../../../src/replies/service.js';
 import { TEXT_SALT } from '../../../channels/text/rig.js';
@@ -107,4 +107,23 @@ it('a mail whose sender cannot be read is not lost in silence', async ({ onTestF
   await r.advance();
   expect(r.fake.writes).toEqual([]);
   expect(told).toEqual([expect.stringMatching(/whose sender Cardea cannot read/)]);
+});
+
+it('a heap of mails whose sender cannot be read is one notice a day', async ({ onTestFinished }) => {
+  const told: string[] = [];
+  const clock = vi.spyOn(Date, 'now');
+  onTestFinished(() => clock.mockRestore());
+  const r = await mailRig(undefined, {}, undefined, { tell: (text) => void told.push(text) });
+  onTestFinished(() => r.close());
+  const comes = async (id: string) => {
+    const odd = incoming('Hello', id);
+    if (odd.payload.headers?.[0]) odd.payload.headers[0].value = 'Alex <guest@example.com';
+    r.fake.messages = [odd];
+    await r.advance();
+  };
+  for (const id of ['odd1', 'odd2', 'odd3']) await comes(id);
+  expect(told).toEqual([expect.stringMatching(/whose sender Cardea cannot read.*once a day/)]);
+  clock.mockReturnValue(performance.timeOrigin + performance.now() + 25 * 3_600_000);
+  await comes('odd4');
+  expect(told).toHaveLength(2);
 });

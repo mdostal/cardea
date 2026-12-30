@@ -80,9 +80,9 @@ export function senderOf(p: Part): string {
 
 /** A mail somebody wrote to this mailbox whose sender Cardea cannot read, or cannot write to: the operator has to look. */
 export function nameless(messages: readonly Message[], label: string): Message | undefined {
-  const last = messages.at(-1);
+  const last = messages.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
   if (!last?.labelIds.includes(label) || messages.some((m) => m.labelIds.includes('TRASH'))) return undefined;
-  if (last.labelIds.some((l) => l === 'SPAM' || l === 'SENT' || l === 'DRAFT')) return undefined;
+  if (last.labelIds.some((l) => l === 'SPAM' || l === 'SENT')) return undefined;
   if (!/^(no)?$/i.test(header(last.payload, 'auto-submitted'))) return undefined;
   return writableAddress(senderOf(last.payload)) === undefined ? last : undefined;
 }
@@ -323,10 +323,13 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const PREVIEW_MAX = 300;
 
 /**
- * What a found mail is between the mailbox and `who`, a mailbox's name (`mailboxOf`); undefined for one that neither of
+ * What a found mail is between the mailbox and `who`, names of mailboxes (`mailboxOf`); undefined for one that neither of
  * the two wrote to the other, and `unclear` for one that does not let itself be read.
  */
-export function between(mail: z.infer<typeof preview>, who: string): FoundMail | { unclear: string } | undefined {
+export function between(
+  mail: z.infer<typeof preview>,
+  who: ReadonlySet<string>,
+): FoundMail | { unclear: string } | undefined {
   const { labelIds } = mail;
   const p: Part = { mimeType: '', headers: mail.payload.headers };
   const left = labelIds.includes('SENT');
@@ -338,7 +341,7 @@ export function between(mail: z.infer<typeof preview>, who: string): FoundMail |
   const at = new Date(Number(mail.internalDate)).toISOString();
   // Whose a mail to this mailbox is has to be sure; one that left is held against the send as soon as they are named.
   if (!clear && !left) return { unclear: at };
-  if (!addresses.some((address) => mailboxOf(address) === who)) return clear ? undefined : { unclear: at };
+  if (!addresses.some((address) => who.has(mailboxOf(address)))) return clear ? undefined : { unclear: at };
   return {
     id: mail.id,
     thread: mail.threadId,

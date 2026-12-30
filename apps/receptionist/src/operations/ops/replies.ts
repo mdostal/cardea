@@ -235,7 +235,7 @@ const approveInput = z.strictObject({
 export const repliesApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
   name: 'replies.approve',
   description:
-    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. Refused when the person wrote again after the reply was written, or when a message of ours to them has no answer yet, unless seen carries the mark of replies.show, which lists both. A mail draft kept in Cardea is written and sent, or on a connection that only drafts written into the mailbox: the reply then stays held and stop_reason says so. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
+    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. Refused when the person wrote again after the reply was written, when a message of ours to them has no answer yet, or when something could not be read, unless seen carries the mark of replies.show, which lists all of it. A mail draft kept in Cardea is written and sent, or on a connection that only drafts written into the mailbox: the reply then stays held and stop_reason says so. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
   input: approveInput,
   output: oneOutput,
   surfaces: { cli: true, api: true, mcp: true },
