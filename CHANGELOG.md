@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- The background sound behind the voice is now quiet and soft: a fan, a home, an office or a coffee shop, a minute long each. On the Customize page you can play each one under your receptionist's voice as a caller hears it, set how loud it is, and add a sound of your own from a file or the microphone. Old choices move to the nearest new sound and loud levels come down by themselves (on a real call: **not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).

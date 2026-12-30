@@ -1,0 +1,26 @@
+id: s7-soft-room
+epic: cardea-s7-call-quality
+title: "Soft room sounds, heard before they are chosen, and sounds of one's own"
+status: done
+ticket: PANT-4293
+proof:
+- apps/receptionist/test/room-sound/clips.test.ts
+- apps/receptionist/test/room-sound/mixer.test.ts
+- apps/receptionist/test/room-sound/preview.test.ts
+- apps/receptionist/test/settings/room-sound-update.test.ts
+- apps/receptionist/test/operations/room-sound-surfaces.test.ts
+- apps/receptionist/test/lifecycle/install-pack.test.ts
+- apps/operator-ui/test/customize/sound-part.test.tsx
+- apps/operator-ui/e2e/room-sound.e2e.ts
+description: |
+  The shipped room sounds were six seconds long, busy and far too loud. They are replaced by four soft beds of a
+  minute, made by the repository's own generator from random numbers alone. The Customize page plays each under the
+  receptionist's voice in phone quality and takes a sound of the operator's own. Not proven live: nobody has heard
+  the new beds on a real call yet. The operator guide is docs/room-sound.md.
+acceptance_criteria:
+- "Fan, home, office and coffee shop are 60 s, loop without a step at the seam, have no peaks far above the bed and no part that repeats within the minute; the script writes the same files again."
+- "The usual level is -46 dBFS and the highest -36 dBFS."
+- "After an update an old choice is the nearest new sound and a level above the highest comes down to it, without a step from the operator."
+- "A sound is heard under the voice through the mixer and codec of a call, only on a press; a second press or leaving the page stops it."
+- "The voice service is used only after the operator was told and said yes."
+- "A sound of the operator's own is checked, made as quiet as the others, kept on the machine, never served publicly, part of backup and pack, and can be deleted."

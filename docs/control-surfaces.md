@@ -470,7 +470,7 @@ The install's shares of general lessons ([improve-for-others.md](improve-for-oth
 
 ## Room sound
 
-`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
+`room_sound.show`, `room_sound.set`, `room_sound.preview`, `room_sound.add` and `room_sound.remove` are on all three surfaces. `room_sound.preview` uses the operator's voice service only with `make_voice`. `room_sound.add` reads a file on the operator's machine and is approval-required. `room_sound.upload` takes the bytes of a sound from the Customize page and is on the API only: a terminal and an MCP client name a file with `room_sound.add`. See [room-sound.md](room-sound.md).
 
 ## Character voices
 
