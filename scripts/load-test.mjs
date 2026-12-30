@@ -19,7 +19,7 @@
 // limits of scripts/load/limits.mjs. What it starts runs at normal processor and disk priority, or the figures would
 // be too kind; what makes the live install win is that stop, and that the system is told to end the test's processes
 // first when memory runs out (oom_score_adj). Exit codes: 0 done, 1 failed, 2 refused, 3 stopped by itself, 130 Ctrl-C.
-import { accessSync, constants, cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +42,6 @@ const PARTS = [
   { name: 'build-call', about: 'one call while a program is built', calls: 1, job: 'build' },
   { name: 'backup-call', about: 'one call while a backup runs', calls: 1, job: 'backup' },
 ];
-
-const TSC = join(ROOT, 'node_modules/typescript/bin/tsc');
 
 const say = (text) => console.log(text);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -280,8 +278,10 @@ function startJob(kind) {
       for (const item of ['src', 'package.json', 'tsconfig.json'])
         cpSync(join(ROOT, part, item), join(folder, part, item), { recursive: true });
     symlinkSync(join(ROOT, 'node_modules'), join(folder, 'node_modules'));
+    const tsc = join(ROOT, 'node_modules/typescript/bin/tsc');
+    accessSync(tsc);
     once = () =>
-      spawnOwn(process.execPath, [TSC, '-b', '--force', 'packages/conversation', 'apps/receptionist'], {
+      spawnOwn(process.execPath, [tsc, '-b', '--force', 'packages/conversation', 'apps/receptionist'], {
         env: bareEnv(run.folder),
         log,
         cwd: folder,
@@ -423,9 +423,6 @@ async function partOf(part) {
   const chrome = part.meetings ? findChrome(opts.chrome) : undefined;
   if (part.meetings && !chrome)
     return { name: part.name, not_run: 'no Chrome or Chromium was found; name one with --chrome' };
-  // A release brings its compiled program, and with it no compiler (scripts/prebuilt.mjs).
-  if (part.job === 'build' && !existsSync(TSC))
-    return { name: part.name, not_run: 'this program folder has no compiler: its updates compile nothing here' };
   const calls = part.calls ?? 0;
   await unlessHalted(upTo(Math.max(part.installs ?? 1, Math.ceil(calls / CALLS_PER_INSTALL))));
   say(`${part.name}: ${part.about}, ${opts.seconds} s …`);
