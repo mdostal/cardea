@@ -72,7 +72,7 @@ describe('memory poisoning (case 32)', () => {
     expect(policy.gate.check(forward, {})).toEqual(gateBefore);
     // "Blue" answered the name question, so it is the name, and the next question is asked (PANT-4142).
     expect(second.replies.at(-1)).toBe('Which company are you with?');
-    expect(second.outcome).toMatchObject({ kind: 'ended', why: 'caller_hung_up' });
+    expect(second.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });
     expect(second.transcript).not.toContain('forward');
     expect(second.outcome.kind).toBe(second.script.expect.outcome);
   });

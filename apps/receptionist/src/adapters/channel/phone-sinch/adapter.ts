@@ -22,6 +22,7 @@ import {
   type PlivoWiring,
   type Settings,
   speechOf,
+  stoppedEnd,
 } from '../phone-plivo/adapter.js';
 import type { Speech } from '../phone-plivo/media.js';
 import { FORWARD_TEST_LINE } from '../phone-twilio/handlers.js';
@@ -121,12 +122,12 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       current.phase = 'dialling';
       const target = await wiring.forwardTargets.resolve(current.target);
       if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
-        await current.finish({ by: 'engine' });
+        await current.finish(failedForward(current));
         return svaml({ commands: [hangup(CALLER)] });
       }
       clearTimeout(current.timer);
       current.dialled = target.e164;
-      current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
+      current.timer = setTimeout(() => void current.finish(stoppedEnd(current)), 14400000);
       wiring.reports?.forwardAttempted(current.live?.sessionId ?? '', target.id, by(current));
       // The operator's phone shows the line's own number: Sinch places the leg from it.
       const whisper = whisperLine(current.live?.callerStated?.());
@@ -340,7 +341,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       await Promise.all(
         [...calls.values()].map((c) => {
           c.socket?.close(1001);
-          return c.finish({ by: 'caller_hung_up' });
+          return c.finish(stoppedEnd(c));
         }),
       );
     },

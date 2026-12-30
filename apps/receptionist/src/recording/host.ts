@@ -194,6 +194,8 @@ export interface SessionRecording {
    * PANT-2921): what the caller said, or what they heard.
    */
   noteLine(role: 'party' | 'assistant', text: string): void;
+  /** Whether the caller's latest line was kept: not once recording is stopped, and then no copy of it is either. */
+  keptLine(): boolean;
   /** `noteLine` of what the caller said, with the stop detector behind it: such a conversation has no turn that is read. */
   heardLine(text: string): void;
   /** The acknowledgement of a stop asked for in `heardLine`, once, for the runtime to say word for word. */
@@ -342,6 +344,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       refs.set(sessionId, channelSessionRef);
       const recorder = deps.recorder;
       let turns = 0;
+      let lineKept = true;
       let speaker: string | undefined;
       /** When the next turn was begun to be said, in the clock's milliseconds, where the channel knows. */
       let saidAt: number | undefined;
@@ -372,6 +375,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
+        lineKept = sessions.state(sessionId) !== 'stopped';
         sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
         speaker = undefined;
         saidAt = undefined;
@@ -421,6 +425,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
 
       const noteLine = (role: 'party' | 'assistant', text: string): void => {
         const line = text.trim();
+        if (role === 'party') lineKept = sessions.state(sessionId) !== 'stopped';
         if (line !== '') sessions.noteTurn(sessionId, role, line);
       };
 
@@ -451,6 +456,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           return spoken;
         },
         noteLine,
+        keptLine: () => lineKept,
         heardLine(text) {
           noteLine('party', text);
           if (sessions.stoppedByCaller(sessionId) || !detectStopRequest(text)) return;

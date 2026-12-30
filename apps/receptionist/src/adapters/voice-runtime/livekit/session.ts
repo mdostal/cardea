@@ -106,6 +106,7 @@ export function createVoiceSession(
   const finish = (end: VoiceEnd, closing: readonly string[] = []): void => {
     if (ended) return;
     ended = true;
+    for (const text of waitingTurns.values()) conversation.lastWords?.(text);
     timers.clear();
     inFlight?.abort();
     if (end.by !== 'caller') {
@@ -135,11 +136,14 @@ export function createVoiceSession(
   };
 
   const waits = waitLines();
+  /** Turns that wait for the one before: their words are kept when the call ends first (PANT-4295). */
+  const waitingTurns = new Map<number, string>();
   const runTurn = async (id: number, text: string): Promise<void> => {
     if (ended) {
       send({ t: 'turn_done', id });
       return;
     }
+    waitingTurns.delete(id);
     const abort = new AbortController();
     inFlight = abort;
     let end: VoiceEnd | undefined;
@@ -169,6 +173,7 @@ export function createVoiceSession(
   const onMessage = (message: WorkerMessage): void => {
     switch (message.t) {
       case 'turn':
+        waitingTurns.set(message.id, message.text);
         queue = queue.then(() =>
           runTurn(message.id, message.text).catch((error: unknown) => {
             log.warn({ err: (error as Error).message }, 'turn failed');

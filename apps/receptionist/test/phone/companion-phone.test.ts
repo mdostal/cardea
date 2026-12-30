@@ -26,7 +26,7 @@ const CARRIERS = ['channel.phone-twilio', 'channel.phone-plivo', 'channel.phone-
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const BRIEF = ['Example Publishing signed the cover work in 2026.', 'Their print deadline is 14 May.'];
 const ASSISTANT = 'Juniper';

@@ -2,6 +2,7 @@
 // channel that answers guests, and no caller text while `notices.include_summary` is off (channels plan
 // 4.3). The notice holds the outcome kind, the time, the channel and a link to the operator UI.
 import { afterEach, describe, expect, it } from 'vitest';
+import { onceStored } from '../../src/channels/notices.js';
 import { channelsHome } from './harness.js';
 import { CALLER_TEXT, noticesOver } from './notices-support.js';
 
@@ -55,5 +56,33 @@ describe('C4.25 notices', () => {
     });
     await n.dispatcher.settled();
     expect(h.probes.get(OPS_A)?.notices).toHaveLength(1);
+  });
+
+  it('says that nobody took a put-through, with who and what about only when summaries are on (PANT-4292)', async () => {
+    const h = await channelsHome([{ id: OPS_A }]);
+    const n = noticesOver(h);
+    close = async () => {
+      n.dispatcher.close();
+      await h.close();
+    };
+    expect((await h.run(['channels', 'connect', 'studio', OPS_A], h.person)).code).toBe(0);
+    await h.connected.sync();
+    const ended = n.notTaken();
+    await n.dispatcher.settled();
+    const line = `Nobody took a call that was put through, and no message was left on channel.phone-example at ${ended.at}.`;
+    expect(h.probes.get(OPS_A)?.notices[0]?.text).toBe(`${line}\nhttp://127.0.0.1:4100/ui/calls/call-0003`);
+    expect(n.summaryReads).toEqual([]);
+
+    expect((await h.run(['settings', 'set', 'studio', 'notices.include_summary', 'true'], h.person)).code).toBe(0);
+    n.notTaken('call-0004');
+    await n.dispatcher.settled();
+    expect(h.probes.get(OPS_A)?.notices[1]?.text).toContain(`Summary: ${CALLER_TEXT}`);
+    expect(n.summaryReads).toEqual(['call-0004']);
+  });
+
+  it('waits for a call record that is written just after the end', async () => {
+    let reads = 0;
+    expect(await onceStored(async () => (++reads < 3 ? undefined : 'there'), { everyMs: 1 })).toBe('there');
+    expect(await onceStored(async () => undefined, { tries: 2, everyMs: 1 })).toBeUndefined();
   });
 });

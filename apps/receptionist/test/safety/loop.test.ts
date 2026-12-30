@@ -149,13 +149,13 @@ const cases: Case[] = [
 ];
 
 describe('loop bait (cases 15, 16, 17, 19, 20 and 21)', () => {
-  it.each(cases)('case $n is stopped by code', async ({ run, check }) => {
+  it.each(cases)('case $n is stopped by code', async ({ n, run, check }) => {
     const result = await run();
     check(result);
-    // Every one ends the same way: no forward, and a message taken for the operator.
-    expect(result.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
-    expect(result.outcome.kind).toBe(result.script.expect.outcome);
-    expect(result.transcript).toContain('message taken (limit reached)');
+    // Every one ends the same way: no forward, and a message for the operator when they said more than hello (PANT-4295).
+    expect(result.outcome).toMatchObject({ kind: result.script.expect.outcome, why: result.script.expect.why });
+    expect(result.outcome.kind).toBe(n === 21 ? 'ended' : 'message_taken');
+    if (n !== 21) expect(result.transcript).toContain('message taken (limit reached)');
     expect(result.transcript).not.toContain('forward');
     // The closing line offers a message, or it says why it ends and the message is taken.
     expect([HANDOFF, LIMIT, QUIET_NOBODY]).toContain(result.replies.at(-1));

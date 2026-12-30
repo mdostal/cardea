@@ -233,6 +233,16 @@ describe('the events of a dial on Plivo', () => {
     expect(finished).toHaveLength(1);
   });
 
+  it('a service that stops while the phone rings says that nobody took it, unless somebody did (PANT-4292)', async () => {
+    const rings = await dialling();
+    await rings.channel.stop();
+    expect(rings.finished).toMatchObject([{ by: 'forward_result', result: { targetId: 'desk', reached: 'no' } }]);
+    const taken = await dialling();
+    for (const action of ['answer', 'connected']) await taken.event(action);
+    await taken.channel.stop();
+    expect(taken.finished).toMatchObject([{ by: 'forward_result', result: { reached: 'yes' } }]);
+  });
+
   it('logs event names and statuses, and never a number, an id or what was pressed', async () => {
     const { id, event, result, logged } = await dialling();
     await event('answer', { DialBLegStatus: 'answer' });

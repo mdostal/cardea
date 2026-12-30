@@ -144,12 +144,21 @@ const PARTS = [
   ['rules-always', 'Always through'],
   ['rules-never', 'Never through'],
   ['rules-urgent', 'Urgent'],
+  ['rules-questions', 'Questions first'],
   ['rules-sellers', 'Sellers'],
   ['rules-partners', 'Partners'],
   ['rules-never-say', 'Never say'],
   ['rules-put-through', 'Where it rings'],
   ['rules-delivery', 'How it reaches you'],
   ['rules-try-title', 'Try them'],
+] as const;
+
+/** How many real questions each kind of enquiry answers before a put-through or a booking. */
+const QUESTIONS_FIRST = [
+  ['house_rules.questions_first_project', 'Somebody with a new project', 'Questions for a new project, 0 to 5'],
+  ['house_rules.questions_first_job', 'Somebody about a job', 'Questions about a job, 0 to 5'],
+  ['house_rules.questions_first_partner', 'A would-be partner', 'Questions for a partner, 0 to 5'],
+  ['house_rules.questions_first_other', 'Anybody else', 'Questions for anybody else, 0 to 5'],
 ] as const;
 
 type Set = (key: string, value: string, confirm: Confirm) => Promise<CallResult<unknown>>;
@@ -703,6 +712,21 @@ function RulesOf({ slug }: { slug: string }) {
           set={set}
           changed={reload}
         />
+      </section>
+
+      <section className="card settings-group" aria-labelledby="rules-questions" data-rules="questions">
+        <h2 id="rules-questions">What it asks before it puts somebody through</h2>
+        <p className="small">
+          How many real questions about what they need are answered before a put-through or a booking. A name, a company
+          or a number does not count. 0 means it does not wait. Urgent callers, people who always get through, and
+          anybody who asks again or would rather not answer are never held up.
+        </p>
+        {QUESTIONS_FIRST.map(([key, who, field]) => (
+          <div key={key}>
+            <h3>{who}</h3>
+            <TextRule name={key} value={settings.get(key)} field={field} set={set} changed={reload} />
+          </div>
+        ))}
       </section>
 
       <section className="card settings-group" aria-labelledby="rules-sellers" data-rules="sellers">

@@ -65,7 +65,7 @@ import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
-import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { createNoticeDispatcher, type NoticeDispatcher, onceStored } from '../channels/notices.js';
 import type { CharacterVoice } from '../character/format.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
@@ -1216,7 +1216,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           async summary(slug, messageId) {
             const parsed = parseSlug(slug);
             if (!parsed.ok) return undefined;
-            return (await (await records.callRecords(home, parsed.slug)).getMessage(messageId))?.summary;
+            const { slug: file } = parsed;
+            return (await onceStored(async () => (await records.callRecords(home, file)).getMessage(messageId)))
+              ?.summary;
+          },
+          async callSummary(slug, callId) {
+            const parsed = parseSlug(slug);
+            if (!parsed.ok) return undefined;
+            const { slug: file } = parsed;
+            return (
+              (await onceStored(async () => (await records.callRecords(home, file)).getCall(callId)))?.call.summary ??
+              undefined
+            );
           },
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),

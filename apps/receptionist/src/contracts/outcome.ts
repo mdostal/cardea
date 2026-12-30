@@ -74,6 +74,8 @@ export interface OutcomeSink {
     callerAssurance: ContactRef['assurance'];
     outcome: CallOutcome;
     message?: MessageRecord;
+    /** The message's `callbackNumber` is the one the call came from, not one they said: it goes into no event (D157). */
+    lineNumber?: boolean;
     /** The post-call summary (untrusted data, provenance `summary`). */
     summary?: string;
     memory?: CallMemoryNote;

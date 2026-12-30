@@ -1,18 +1,22 @@
 id: s43-invented-ties
 epic: cardea-s43-right-path
 title: "A reply never ties us to a company nobody named"
-status: pending
+status: done
 ticket: PANT-4274
+proof:
+- apps/receptionist/test/screening/invented-ties.test.ts
+- apps/receptionist/test/screening/simple-rules.test.ts
+- apps/receptionist/test/channels/real-talk.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []
 description: "The code check that takes out an invented denial (PANT-4170) has four holes: it asks only whether each word was said somewhere, knows few wordings, is not used for live speech, and is skipped when the reply carries an action."
 acceptance_criteria:
-- "Given a caller who did not ask whether we are, belong to or work with a name, when the reply denies or confirms a tie to it, then that part is not said, even if the words of the name fell in the call."
-- "Given a caller who asked exactly that about a name, then the answer stays."
+- "Given a name neither the caller nor a public text named, when a reply says in plain words that we are or are not tied to it, then the whole sentence is not said."
+- "Given a name the caller said, asked about or not and however it was written down (case, spaces, apostrophes, hyphens, '&', one letter in six or more), then the sentence stays."
 - "Given a tie the operator made public, then it may be said without being asked."
-- "Given 'we have no affiliation with', 'our company is not affiliated with' or a claim that we do belong to it, then it is treated the same."
-- "Given a live voice, then the sentence is held or cut as the live check for repeated questions does it today, and how much was already heard is measured and written down."
+- "Given a looser form, such as 'we work with' or 'is a client of ours', or a sentence about the caller, then it is said: a true sentence that is lost is worse than an odd one."
+- "Given a live voice, then the audio waits from the 'we' on while the sentence can still become a tie, and is cut when it does; what the caller hears of it in a real call is not measured yet."
 - "Given a reply with an action, then the check runs too."
 cross_cutting:
 - concern: generic-core

@@ -58,6 +58,8 @@ export interface AnswersProvider {
    * only more of it, and it never goes to the front model.
    */
   everything?(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+  /** Every public entry, for code to look a name up in (PANT-4274). Never given to a model from here. */
+  publicTexts?(): Promise<readonly string[]>;
 }
 
 /** The most knowledge the deep thinker reads at once. */
@@ -203,6 +205,9 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
         : bestMatches<AnswerEntry>(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
       const most = { entries: rules.max_entries_per_turn, chars: ANSWERS_MAX_CHARS };
       return partsOf(found, open, rules, most, protect, mode?.release);
+    },
+    async publicTexts() {
+      return (await deps.publicKnowledge.list()).map((entry) => `${entry.title}. ${entry.body}`);
     },
     async everything(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
       const rules = activeRules(await stored(), mode);

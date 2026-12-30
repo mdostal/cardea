@@ -64,6 +64,17 @@ export interface RecallDeps {
   skipped?(sessionId: string, why: RecallSkipped): void;
 }
 
+/**
+ * The caller's last conversation as text, for code to count with (PANT-4292): by the rules of `startRecall`, so
+ * only for a caller the carrier vouches for, from this receptionist's own calls, and nothing while the last
+ * conversation is switched off.
+ */
+export async function lastConversationText(deps: RecallDeps, contact: ContactRef): Promise<string | undefined> {
+  if (!mayHoldPrivate(contact)) return undefined;
+  if ((await deps.settings()).last_call_max_chars === 0) return undefined;
+  return (await deps.last(contact))?.text;
+}
+
 /** The engine's `rememberedContext` hook for one conversation. */
 /** `early`: an early model call's search (PANT-3435); it reports nothing, since the turn may never use it. */
 export type RecallHook = (turn: Turn, early?: EarlyAsk) => Promise<readonly ContentPart[]>;

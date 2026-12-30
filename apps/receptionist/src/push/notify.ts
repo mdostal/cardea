@@ -97,7 +97,9 @@ export function createPushNotifier(deps: PushNotifierDeps): PushNotifier {
     const wasHanded = handed.delete(event.sessionId);
     // Bookings open in Calls until a bookings screen exists: the call when it was stored.
     if (wasBooked) void track(send('booking', event.data.callId ?? event.sessionId, slug, false));
-    if (event.data.outcome === 'message_taken' && event.data.messageId !== undefined && !wasHanded)
+    // Asked to take it is one thing; that nobody did, and what the caller left, is another.
+    const news = !wasHanded || event.data.why === 'forward_failed';
+    if (event.data.outcome === 'message_taken' && event.data.messageId !== undefined && news)
       void track(send('message', event.data.messageId, slug, false));
     else if (missedCall(event)) void track(send('missed', event.data.callId ?? event.sessionId, slug, false));
   };
