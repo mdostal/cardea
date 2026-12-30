@@ -33,7 +33,7 @@ terminal. A meeting's proposals are always held, even with `contacts_sink.auto_s
 - Invitation attendees are not offered. Cardea does not store guest addresses from an invitation.
   Only people the chat and the labelled transcript name are offered.
 - With no contact book chosen, or `contacts_sink.none`, nothing is held.
-- A proposal expires with its sources. When the `meetings.keep_days` purge or an organiser erase deletes
+- A proposal expires with its sources. When the `meetings.keep_days` purge (only if you set a period) or an organiser erase deletes
   the meeting, or a transcript erase deletes the turns a person came from, the retention sweep and the
   erase remove that person's outbox row in whatever state it is. A row already `sent` is removed too:
   the contact book keeps the record the operator approved, and Cardea keeps no copy of it. Erase that
