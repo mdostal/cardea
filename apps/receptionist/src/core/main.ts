@@ -133,6 +133,7 @@ import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService, tailscaleHere } from '../operator-address/service.js';
 import { settleOperatorCalls } from '../operator-call/store.js';
+import { serveDiary } from '../outgoing/diary.js';
 import { handOver } from '../outgoing/permit.js';
 import { recoverSends } from '../outgoing/settle.js';
 import { type AccountCalls, createAccountCalls } from '../phone/account-calls.js';
@@ -219,6 +220,7 @@ import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { deskService } from './desk.js';
+import { installDiary } from './diary.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import { startFindIndex } from './find-index.js';
 import { approvedReply, workHumanReview } from './human-review.js';
@@ -1028,6 +1030,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           },
           warn: warnFor,
         });
+  // Dates in outgoing messages are checked against the calendars connected here (s46-dates).
+  const closeDiary =
+    mechanism.stored === undefined
+      ? undefined
+      : serveDiary(
+          home,
+          installDiary({
+            home,
+            runtime: openedHome,
+            slugs: async () =>
+              (await coreServices.listReceptionists(home)).filter((r) => r.state === 'ready').map((r) => r.slug),
+            warn: warnFor,
+          }),
+        );
   // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
   const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
@@ -1602,6 +1618,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
+    closeDiary?.();
     live.close();
     journal.close();
     await closePublicSide().catch(() => undefined);
@@ -1831,6 +1848,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await push.notifier.settled();
         push.close();
         await connected?.close();
+        closeDiary?.();
         await closePublicSide();
         journal.close();
         await Promise.all([records.close(home), closeCoreStores(home)]);

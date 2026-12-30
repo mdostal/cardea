@@ -43,6 +43,23 @@ describe('PANT-2939 Gmail compose', () => {
     expect(r.fake.sent).toEqual([]);
   });
 
+  it('a date in the subject that does not fit keeps the mail out of the mailbox (PANT-4343)', async ({
+    onTestFinished,
+  }) => {
+    const r = await mailRig(quiet, {}, undefined, {
+      connected: true,
+      autonomy: () => 'approve_before_send',
+      outbound: guard().outbound,
+    });
+    onTestFinished(() => r.close());
+    const before = r.fake.drafts.length;
+    // 10 March 2037 is a Tuesday.
+    const made = await r.channel.compose({ ...begin, subject: 'Our meeting on Monday 10 March 2037' });
+    expect(r.fake.drafts).toHaveLength(before);
+    await expect(r.channel.sendHeld(made.held)).rejects.toThrow(/10 March 2037/);
+    expect(r.fake.sent).toEqual([]);
+  });
+
   it('refuses to make a draft in observe-only', async ({ onTestFinished }) => {
     const r = await mailRig(quiet, {}, undefined, { autonomy: () => 'observe_only' });
     onTestFinished(() => r.close());

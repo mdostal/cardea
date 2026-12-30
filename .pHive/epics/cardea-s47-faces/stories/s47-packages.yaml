@@ -1,0 +1,18 @@
+id: s47-packages
+epic: cardea-s47-faces
+title: "What a face needs is brought or named"
+status: pending
+ticket: PANT-4489
+complexity: medium
+methodology: bdd
+depends_on: ["s47-chip"]
+description: "One list of packages and groups per system, used by the server installer, `cardea setup chrome`, the doctor and card kits."
+acceptance_criteria:
+- "Given the server installer, then packages and groups are set up for the service user only, and a second run changes nothing."
+- "Given an operator's own computer, then they are only named, with the command, and nothing is installed or joined without a yes."
+- "Given something is missing, then the doctor names it and what works without it."
+- "Given a card kit, then it can read the same list as a file of the release; the documentation for such devices says how."
+- "Given a removal of Cardea, then the groups it joined are left as written in the documentation."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

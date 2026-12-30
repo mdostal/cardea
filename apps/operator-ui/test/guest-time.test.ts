@@ -1,4 +1,4 @@
-// PANT-011 - Given a guest in another time zone, When the operator reads a booking, Then the guest's zone never
+// PANT-4497 - Given a guest in another time zone, When the operator reads a booking, Then the guest's zone never
 // stands beside the operator's own hour: the guest's hour does.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guestTime } from '../src/records/text';

@@ -1,7 +1,7 @@
 id: s46-free-day
 epic: cardea-s46-read-first
 title: "\"Does 2 PM work?\" gets a day"
-status: pending
+status: done
 ticket: PANT-4344
 complexity: medium
 methodology: bdd
@@ -17,3 +17,6 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/date-check.test.ts
+- apps/receptionist/test/channels/text/free-day.test.ts

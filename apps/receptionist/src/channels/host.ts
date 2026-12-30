@@ -203,6 +203,8 @@ export interface ConversationHostDeps {
   recall?: RecallDeps;
   /** A manual channel may supply its own thread history in place of private recall. */
   threadHistory?: RecallHook;
+  /** What code found out about a time they asked for without a day (s46-free-day), in our words; not on a live line. */
+  freeDay?(contactId: string, words: string): Promise<string | undefined>;
   clock: Clock;
   newId(): string;
   outcomeSink: OutcomeSink;
@@ -939,6 +941,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         if (early === undefined) {
           nextData = undefined;
           nextNotice = undefined;
+        }
+        if (early === undefined && deps.freeDay !== undefined) {
+          const found = await deps.freeDay(contact.contactId, partyText(turn)).catch(() => undefined);
+          if (found !== undefined) parts.push({ type: 'text', text: found, origin: 'system_notice' });
         }
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
         if (!policy.takingPart && !weighing && asksWhatYouDo(partyText(turn))) {

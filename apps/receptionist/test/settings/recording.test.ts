@@ -325,6 +325,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
       join('operations', 'types.ts'),
+      // The date check (PANT-4343) reads the time zone and the free-day rules (PANT-4344) read `booking`, never `recording`.
+      join('outgoing', 'date-check.ts'),
+      join('outgoing', 'free-day.ts'),
       // The check before sending reads which mailboxes are connected.
       join('outgoing', 'mailboxes.ts'),
       // A phone agent's instructions (PANT-3630) are written from the screening settings; it never reads `recording`.

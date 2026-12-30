@@ -46,7 +46,7 @@ async function rig() {
     threadId: 't1',
     inReplyTo: 'm1',
     contactId: 'ct_1',
-    draftText: 'Tuesday works.',
+    draftText: 'That works.',
     expireDays: 7,
     now: now(),
   });
@@ -83,7 +83,7 @@ it('files what is out on other channels, and the yes there sends on top of it', 
   await r.tick();
   expect(r.asks).toEqual([
     expect.objectContaining({
-      body: 'Tuesday works.',
+      body: 'That works.',
       thread: expect.objectContaining({ unanswered: true }),
       elsewhere: {
         unanswered: [
@@ -96,7 +96,7 @@ it('files what is out on other channels, and the yes there sends on top of it', 
   ]);
   r.approve('req-1');
   await r.tick();
-  expect(r.texts('t1')).toEqual(['Tuesday works.']);
+  expect(r.texts('t1')).toEqual(['That works.']);
   expect(r.results).toEqual([{ id: 'req-1', outcome: 'sent' }]);
 });
 
@@ -121,7 +121,7 @@ it('a yes does not cover what went out after it was asked: the reply stays and i
   expect(r.asks[1]?.key).not.toBe(r.asks[0]?.key);
   r.approve('req-2');
   await r.tick();
-  expect(r.texts('t1')).toEqual(['Tuesday works.']);
+  expect(r.texts('t1')).toEqual(['That works.']);
   expect((await reviewOf(r.store, r.id))?.state).toBe('done');
 });
 
