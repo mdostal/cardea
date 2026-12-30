@@ -73,6 +73,7 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_research',
       'meeting_runs',
       'meeting_sent_for',
+      'meeting_stance',
       'meeting_states',
       'meeting_targets',
       'meetings',

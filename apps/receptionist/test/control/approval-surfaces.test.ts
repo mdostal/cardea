@@ -202,6 +202,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },
         {
+          "operation": "meetings.stance",
+          "when": "stance other than notes, or answer_to_name other than off",
+        },
+        {
           "operation": "meetings.yours.choose",
           "when": "busy leaves out a calendar that counts as busy now",
         },

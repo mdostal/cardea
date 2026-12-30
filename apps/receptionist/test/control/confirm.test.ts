@@ -58,6 +58,8 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.yours.send': { slug: 'studio', id: 'a'.repeat(32) },
   // Without `busy`: no longer counting a calendar as busy needs a person's approval.
   'meetings.yours.choose': { slug: 'studio', show: ['team@example.com'] },
+  // Listening only goes straight through; anything that lets it speak more is confirmed.
+  'meetings.stance': { slug: 'studio', id: 'meeting-1', stance: 'host' },
   // Turning it off: one more calendar needs a person's approval.
   'meetings.yours.notes': { slug: 'studio', calendars: [] },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
@@ -290,6 +292,15 @@ function makeRecordingRegistry(op: AnyOperation) {
           transcribing: true,
           audio_kept: false,
         };
+      }
+      if (op.name === 'meetings.stance') {
+        const meeting = {
+          stance: 'host',
+          stance_from: 'meeting',
+          answer_to_name: true,
+          answer_to_name_from: 'receptionist',
+        };
+        return { meeting, changed: true };
       }
       if (op.name === 'meetings.yours.notes') return { receptionist: 'studio', changed: true, calendars: 0 };
       if (op.name === 'meetings.yours.choose') return { receptionist: 'studio', changed: true, shown: 1 };

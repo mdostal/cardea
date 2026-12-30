@@ -32,6 +32,7 @@ const DEFAULTS = {
   hearing: 'captions',
   listen: 'conversation',
   stance: 'auto',
+  answer_to_name: true,
   dial_in: { allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -104,6 +105,8 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.stance', 'host', { stance: 'host' }],
   ['meetings.stance', 'meeting', { stance: 'meeting' }],
   ['meetings.stance', 'auto', { stance: 'auto' }],
+  ['meetings.answer_to_name', 'false', { answer_to_name: false }],
+  ['meetings.answer_to_name', 'true', { answer_to_name: true }],
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat.
   [
     'meetings.networking.intro_text',
