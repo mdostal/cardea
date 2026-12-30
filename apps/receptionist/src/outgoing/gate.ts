@@ -348,9 +348,9 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           undefined,
           undefined,
           async (files) => {
-            const { failed, away } = await mailOf(files, persons, message.to, message.channelId, DRAFT_MS);
+            const { failed, away, why } = await mailOf(files, persons, message.to, message.channelId, DRAFT_MS);
             const missing = [...failed, ...away];
-            return missing.length > 0 ? MAIL_FAILED(missing) : undefined;
+            return missing.length > 0 ? MAIL_FAILED(missing, why) : undefined;
           },
         );
       } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0);

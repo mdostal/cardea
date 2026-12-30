@@ -393,7 +393,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       // It counts from when it was sent, not from this look: their answer may be here already.
       const sentAt = Number(sent?.internalDate);
       const at = sentAt > 0 ? new Date(Math.min(sentAt, Date.now())) : undefined;
-      await ctx.mailbox.finish(item.held, !!sent, text || undefined, at, api.namespace ? undefined : sent?.id);
+      await ctx.mailbox.finish(item.held, !!sent, text || undefined, at, sent?.id);
       waiting = waiting.filter((w) => w !== item);
       await save();
       ctx.resume(item.session);
@@ -874,7 +874,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     }
     const changed = (await stored('writing', NO_WRITING))[held]?.changed;
     if (mail.parent === '' && !start) throw new Error('This connection only drafts replies');
-    // An IMAP mailbox has one connection, which the poll is reading with: what it read is on the record.
+    // The poll reads an IMAP mailbox over this connection: what it read is on the record.
     const before = thread === '' || api.namespace ? [] : await api.thread(thread);
     if (thread !== '' && !api.namespace && (await unreadIn(thread)))
       throw new StoppedError(

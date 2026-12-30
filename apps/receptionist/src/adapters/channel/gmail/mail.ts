@@ -41,12 +41,26 @@ export const message = z.object({
 });
 export type Message = z.infer<typeof message>;
 
+/**
+ * The first message id (`<something@somewhere>`) in a header. Whoever writes a mail writes this too, so it is read in one
+ * pass, whatever stands there, and an id longer than a header line may be is none.
+ */
+const ID = /<([^<>\s]{3,998})>/g;
+const HEADER_READ = 64 * 1024;
+export function firstMessageId(text: string): string | undefined {
+  for (const [whole, inner = ''] of text.slice(0, HEADER_READ).matchAll(ID)) {
+    const at = inner.indexOf('@', 1);
+    if (at > 0 && at < inner.length - 1) return whole;
+  }
+  return undefined;
+}
+
 export function header(p: Part, name: string) {
   return p.headers?.find((h) => h.name.toLowerCase() === name)?.value.trim() ?? '';
 }
 
 // Only descend into MIME containers, never attached messages, HTML or attachment references.
-function plain(p: Part): string {
+export function plain(p: Part): string {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return '';
   if (p.mimeType.startsWith('multipart/')) {
     for (const child of p.parts ?? []) {
@@ -176,7 +190,7 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
     writableAddress(sender) === undefined ||
     sender === address.toLowerCase() ||
     s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender) ||
-    !/^<[^<>\s]+@[^<>\s]+>$/.test(parent) ||
+    firstMessageId(parent) !== parent ||
     /[\r\n]/.test(subject) ||
     Buffer.byteLength(subject) > 900 ||
     !/^(no)?$/i.test(header(p, 'auto-submitted'))
@@ -310,7 +324,7 @@ export function mailIdentity(sender: string, meta: InboundMail): RecipientIdenti
   };
 }
 
-/** A mail as a search asks for it: its headers, and Gmail's own preview of it. */
+/** A mail as a search asks for it: its headers, and a short preview of it. */
 export const preview = z.object({
   id,
   threadId: id,
@@ -321,6 +335,11 @@ export const preview = z.object({
 });
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 const PREVIEW_MAX = 300;
+export const shorten = (text: string) =>
+  text
+    .replace(/[\p{C}\s]+/gu, ' ')
+    .trim()
+    .slice(0, PREVIEW_MAX);
 
 /**
  * What a found mail is between the mailbox and `who`, names of mailboxes (`mailboxOf`); undefined for one that neither of
@@ -347,10 +366,6 @@ export function between(
     thread: mail.threadId,
     at,
     left,
-    words: mail.snippet
-      .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')
-      .replace(/[\p{C}\s]+/gu, ' ')
-      .trim()
-      .slice(0, PREVIEW_MAX),
+    words: shorten(mail.snippet.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')),
   };
 }

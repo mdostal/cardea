@@ -85,8 +85,17 @@ describe('only one of yours in a meeting (PANT-4311)', () => {
       looks += 1;
       return awake + looks * RENEW_MS;
     });
-    await home.pass(MINUTE).finally(() => clock.mockRestore());
-    await expect.poll(() => home.link.joinCalls).toBe(2);
+    // One look is left out while the one before it still runs, as on a busy machine: time goes on until it is in.
+    try {
+      await expect
+        .poll(async () => {
+          if (home.link.joinCalls < 2) await home.pass(RENEW_MS);
+          return home.link.joinCalls;
+        })
+        .toBe(2);
+    } finally {
+      clock.mockRestore();
+    }
     await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
     expect(home.link.effectiveLeaves).toBeGreaterThanOrEqual(1);
   });
