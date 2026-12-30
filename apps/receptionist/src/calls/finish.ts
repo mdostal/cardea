@@ -33,7 +33,7 @@ import { type HeardOut, hearOutIntake } from './hear-out-intake.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { rememberCall } from './memory-writer.js';
 import { buildMessageRecord, type MessageFields } from './message.js';
-import { type SummaryDeps, summarise, withFollowUps } from './summary.js';
+import { type SummaryDeps, summarise, withFollowUps, withNote } from './summary.js';
 
 export interface FinishDeps {
   summary: SummaryDeps;
@@ -51,6 +51,11 @@ export interface FinishDeps {
   messageOnly?: boolean;
   /** The message with what code knows of it: the number the caller said they call from (PANT-4152). */
   completeMessage?: (message: MessageFields) => MessageFields;
+  /**
+   * What the record of a put-through nobody took starts with: who it was, what about, what they answered (PANT-4292).
+   * Their words, so untrusted like the summary it goes into.
+   */
+  notTaken?: (history: readonly HistoryMessage[]) => string;
   /** Why the engine's own end ended the call, when a limit outside the model decided it (a seller kept: `pitch_kept`). */
   endedWhy?: () => 'pitch_kept' | undefined;
   /**
@@ -176,7 +181,7 @@ export async function finishCall(
   );
   const endedAt = deps.now();
   const followUps = conversation.thoughts ? await followUpsOf(conversation) : [];
-  const summary =
+  const written =
     (await deps.recordSummary?.(deps.summary, endedAt)) ??
     withFollowUps(
       await summarise(deps.summary, {
@@ -185,6 +190,12 @@ export async function finishCall(
       }),
       followUps,
     );
+  // Nobody took the call: what the operator needs to ring back comes first, whatever a model wrote.
+  const notTaken =
+    how.by === 'forward_result' && how.result.reached === 'no'
+      ? deps.notTaken?.(conversation.state().history)
+      : undefined;
+  const summary = notTaken === undefined ? written : withNote(notTaken, written);
 
   let outcome = mapped.outcome;
   const endedWhy =

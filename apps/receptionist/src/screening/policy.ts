@@ -21,7 +21,12 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   readonly rulesHash: string;
   sanitiseFacts(facts: Readonly<Record<string, unknown>>): Record<string, string>;
   /** Which screening questions are answered and which are left, by id only. */
-  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean): string;
+  progressNotice(
+    facts: Readonly<Record<string, unknown>>,
+    known?: ReadonlySet<string>,
+    weighing?: boolean,
+    talk?: string,
+  ): string;
   /** The operator's wording of the first required question without an answer, if one is left. */
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string | undefined;
   /** Fact keys the model may record besides the screening question ids. */
@@ -157,8 +162,12 @@ function policyOver(
     gate: createActionGate(config),
     openingLine,
     sanitiseFacts: (facts: Readonly<Record<string, unknown>>) => sanitiseFacts(config, facts),
-    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean) =>
-      progressNotice(config, facts, known, weighing),
+    progressNotice: (
+      facts: Readonly<Record<string, unknown>>,
+      known?: ReadonlySet<string>,
+      weighing?: boolean,
+      talk?: string,
+    ) => progressNotice(config, facts, known, weighing, talk),
     nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
       nextRequiredQuestion(config, facts, known),
   });

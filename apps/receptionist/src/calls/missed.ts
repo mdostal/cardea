@@ -17,8 +17,10 @@ export function missedKindOf(
   event: Extract<ConversationEvent, { type: 'session.ended' }>,
 ): 'forward_failed' | 'silent' | 'our_failure' | undefined {
   if (!event.channel.id.startsWith('channel.phone-')) return undefined;
-  const { outcome, reached, why, turns } = event.data;
+  const { outcome, reached, why, turns, endedBy } = event.data;
   if (outcome === 'forwarded') return reached === 'no' ? 'forward_failed' : undefined;
   if (why === 'our_failure') return 'our_failure';
+  // As a finished call says it: a put-through that somebody took is `forwarded`, one with a message `message_taken`.
+  if (outcome === 'ended' && endedBy === 'forward_result' && why === 'completed') return 'forward_failed';
   return outcome === 'ended' && why === 'caller_hung_up' && turns === 0 ? 'silent' : undefined;
 }

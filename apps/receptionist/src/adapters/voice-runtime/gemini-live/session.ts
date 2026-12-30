@@ -783,6 +783,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
           ? {}
           : { entries: result.data.map((part) => (part.type === 'text' ? part.text : '')).filter(Boolean) }),
         ...(result.line === undefined ? {} : { said: result.line }),
+        ...(result.note === undefined ? {} : { note: result.note }),
       };
       const frame = await link.wire.functionResult(callId, name, payload);
       if (live === link) sendLive(() => frame);

@@ -94,6 +94,12 @@ describe('finishCall', () => {
     });
     expect(without.sink.entries[0]?.message).toBeUndefined();
 
+    // Who it was and what about comes first in its record, within the length of a summary (PANT-4292).
+    const noted = finishDeps({ notTaken: () => 'Nobody took the call. About: "slow invoices".' });
+    await finishCall(noted, endedConversation(engine), FORWARD_NO);
+    expect(noted.sink.entries[0]?.summary).toMatch(/^Nobody took the call\. About: "slow invoices"\. \S/);
+    expect(noted.sink.entries[0]?.summary?.length).toBeLessThanOrEqual(600);
+
     // A forward the channel never reported on is not a forward either.
     expect(await finishCall(finishDeps(), endedConversation(engine), { by: 'caller_hung_up' })).toEqual({
       kind: 'ended',

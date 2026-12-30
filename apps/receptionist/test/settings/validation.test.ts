@@ -45,7 +45,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'house_rules.prices_from_knowledge, house_rules.ask_one_pager, house_rules.one_pager_auto_send, ' +
         'house_rules.partner_direction, house_rules.always_through.add, house_rules.always_through.remove, ' +
         'house_rules.never_through.add, house_rules.never_through.remove, house_rules.urgent_signs.add, ' +
-        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.delivery, house_rules.delivery_score, ' +
+        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.questions_first_project, house_rules.questions_first_job, house_rules.questions_first_partner, house_rules.questions_first_other, house_rules.delivery, house_rules.delivery_score, ' +
         'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +

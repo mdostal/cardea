@@ -78,7 +78,7 @@ export type RealtimeResultCode =
   | 'not_allowed'
   /** Something the application does not offer now: an option id not offered, a link it cannot send. */
   | 'not_offered'
-  /** The gate needs an answer first; `line` asks for it. */
+  /** The gate needs an answer first; `line` asks for it, or `note` tells the model what to ask about. */
   | 'ask_first'
   | 'invalid_arguments'
   /** More function calls in one caller turn than the governor allows, or the same call again. */
@@ -95,6 +95,8 @@ export interface RealtimeFunctionResult {
   readonly data?: readonly ContentPart[];
   /** A fixed line the runtime speaks word for word, through its TTS voice. */
   readonly line?: string;
+  /** What the model is told instead of a fixed line: the application's own words, nothing the caller said (PANT-4292). */
+  readonly note?: string;
   /** Set when the call closed the conversation: the runtime ends the session after `line`. */
   readonly ended?: true;
   /** The verdict that closed the conversation, when a guard, monitor or limit did. */

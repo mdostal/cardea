@@ -1625,6 +1625,12 @@ function storedHouseRules(document: ScreeningSettingsDocument): import('../contr
     pricesFromKnowledge: stored.prices_from_knowledge,
     askOnePager: stored.ask_one_pager,
     partnerDirection: stored.partner_direction,
+    questionsFirst: {
+      project: stored.questions_first_project,
+      job: stored.questions_first_job,
+      partner: stored.questions_first_partner,
+      other: stored.questions_first_other,
+    },
   };
 }
 

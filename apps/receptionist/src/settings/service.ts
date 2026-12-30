@@ -131,6 +131,7 @@ import {
   type DeliveryMode,
   HOUSE_RULES_LIST_MAX,
   houseRulesOf,
+  QUESTIONS_FIRST,
   type StoredHouseRules,
   URGENT_HOURS,
   URGENT_HOURS_DEFAULT,
@@ -699,6 +700,21 @@ const houseRulesFlag = (name: HouseRulesFlag): Record<string, Settable<boolean>>
   [`house_rules.${name}`]: {
     allowed: 'true or false',
     parse: bool,
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: value }),
+  },
+});
+
+/** `house_rules.questions_first_<kind>` (PANT-4292): real questions before a put-through or a booking. */
+const houseRulesQuestions = (
+  name: 'questions_first_project' | 'questions_first_job' | 'questions_first_partner' | 'questions_first_other',
+): Record<string, Settable<number>> => ({
+  [`house_rules.${name}`]: {
+    allowed: `a whole number from ${QUESTIONS_FIRST.min} (do not wait) to ${QUESTIONS_FIRST.max}`,
+    parse: (value) => {
+      const n = /^\d$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+      return n >= QUESTIONS_FIRST.min && n <= QUESTIONS_FIRST.max ? n : INVALID;
+    },
     read: (document) => houseRulesOf(document)[name],
     write: (document, value) => withHouseRules(document, { [name]: value }),
   },
@@ -1950,6 +1966,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => houseRulesOf(document).urgent_hours,
     write: (document, value) => withHouseRules(document, { urgent_hours: value }),
   } satisfies Settable<string>,
+  ...houseRulesQuestions('questions_first_project'),
+  ...houseRulesQuestions('questions_first_job'),
+  ...houseRulesQuestions('questions_first_partner'),
+  ...houseRulesQuestions('questions_first_other'),
   'house_rules.delivery': {
     allowed: DELIVERY_MODES.join(', '),
     parse: oneOf(DELIVERY_MODES),
@@ -2189,6 +2209,10 @@ function houseRulesRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'house_rules.never_through', value: list(h.never_through) },
     { setting: 'house_rules.urgent_signs', value: list(h.urgent_signs) },
     { setting: 'house_rules.urgent_hours', value: h.urgent_hours },
+    { setting: 'house_rules.questions_first_project', value: h.questions_first_project },
+    { setting: 'house_rules.questions_first_job', value: h.questions_first_job },
+    { setting: 'house_rules.questions_first_partner', value: h.questions_first_partner },
+    { setting: 'house_rules.questions_first_other', value: h.questions_first_other },
     { setting: 'house_rules.delivery', value: h.delivery },
     { setting: 'house_rules.delivery_score', value: h.delivery_score },
   ];

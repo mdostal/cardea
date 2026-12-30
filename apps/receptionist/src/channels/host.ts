@@ -22,6 +22,7 @@ import {
   type DecisionAction,
   type EarlyAsk,
   type ExchangedLine,
+  type HistoryMessage,
   hookParts,
   type LlmAdapter,
   LlmError,
@@ -44,6 +45,7 @@ import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.j
 import {
   type ConversationHost,
   type EndHow,
+  type EnquiryKind,
   type LiveConversation,
   NEVER_SILENT_LINES,
   type OutcomeSink,
@@ -75,6 +77,15 @@ import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { leftMessage, leftSomething } from '../screening/something-left.js';
+import {
+  fallbackQuestion,
+  notTakenNote,
+  type TalkState,
+  talkHold,
+  talkNotice,
+  talkState,
+  withoutOffers,
+} from '../screening/talk-first.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -664,6 +675,32 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const spoken = deps.limits.maxSilenceMs <= SPOKEN_SILENCE_MS;
       // A meeting ends when it ends, and a thread is never closed over a goodbye.
       const endsOnGoodbye = spoken && deps.farewell === undefined;
+      // A real talk before the put-through, on a call or a chat somebody is on (PANT-4292). A mail thread has its own pace.
+      const talksFirst =
+        config.houseRules?.questionsFirst !== undefined &&
+        mode === 'screen' &&
+        deps.threadHistory === undefined &&
+        inbound === undefined &&
+        deps.farewell === undefined;
+      /** Actions held back because they came too early. */
+      let heldBack = 0;
+      const holdsAllowed = (kind: EnquiryKind | undefined): number =>
+        config.houseRules?.questionsFirst?.[kind ?? 'other'] ?? 0;
+      /** The conversation with their last line: the turn loop adds that to its history after the turn, Live before. */
+      const linesNow = (
+        state: Readonly<ConversationState>,
+        party = partySaid.at(-1) ?? '',
+      ): readonly HistoryMessage[] =>
+        deps.realtime === undefined ? [...state.history, { role: 'party', text: party }] : state.history;
+      /** Where the talk stands; undefined where there is nothing to hold: no target and no booking. */
+      const talkOf = (
+        { forwardTargets }: ScreeningConfig,
+        booking: unknown,
+        lines: readonly HistoryMessage[],
+      ): TalkState | undefined =>
+        talksFirst && config.houseRules && !policy.takingPart && (forwardTargets.length > 0 || booking !== undefined)
+          ? talkState(config.houseRules, lines, sellers?.kind ?? (sellers?.pitch === true ? 'seller' : undefined))
+          : undefined;
       /** How the name question was answered in this turn. */
       let nameAnswer: NameAnswer | undefined;
       /** Whether code kept the name, because the model did not. */
@@ -924,7 +961,15 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               : {}),
             gate: (action, state) => {
               stated = state.facts;
-              return policy.gate(action, state, new Set([...known, ...asked.unheard(state.facts)]));
+              const passed = policy.gate(action, state, new Set([...known, ...asked.unheard(state.facts)]));
+              if (passed?.type !== 'forward' && passed?.type !== 'select' && passed?.type !== 'send_link')
+                return passed;
+              // The gate said yes; whether it is too early for it is decided here (PANT-4292).
+              const lines = linesNow(state);
+              const talk = talkOf(effective, bookingSession, lines);
+              const hold = talk && heldBack <= holdsAllowed(talk.kind) ? talkHold(talk, lines) : undefined;
+              if (hold !== undefined) heldBack += 1;
+              return hold ?? passed;
             },
             factKeys: [
               ...new Set([
@@ -1003,7 +1048,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               if (early === undefined) progressFacts = state.facts;
               else earlyFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
-              const progress = policy.progressNotice(state.facts, known, weighing);
+              const lines = linesNow(state, party);
+              const talk = talkOf(effective, bookingSession, lines);
+              const progress = policy.progressNotice(state.facts, known, weighing, talk && talkNotice(talk, lines));
               const goodbye = endsOnGoodbye && saysGoodbye(party) ? GOODBYE_NOTICE : undefined;
               return [progress, ...(goodbye === undefined ? [turn] : [goodbye])].filter(Boolean).join(' ');
             },
@@ -1013,7 +1060,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const grounded = withoutInventedTies(text, partySaid);
               const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, grounded) : grounded;
               const shaped = asked.shape(line, state.facts, party, weighing);
-              const next = nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
+              const goesOn = nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
+              // A put-through or a time that is not coming yet is not offered either.
+              const lines = linesNow(state, party);
+              const talk = talkOf(effective, bookingSession, lines);
+              const next = talk && talk.left > 0 ? withoutOffers(goesOn, fallbackQuestion(talk.kind, lines)) : goesOn;
               return own?.reply(next, party) ?? next;
             },
             context: combinedContextHook,
@@ -1036,6 +1087,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             completeMessage: (message) => {
               const complete = own === undefined ? message : own.complete(message);
               return leftWithoutAsk ? withWayBack(complete, partySaid, callingFrom) : complete;
+            },
+            // Who it was, what about and what they answered, when nobody took the put-through (PANT-4292).
+            notTaken: (history) => {
+              const said = callerStated(stated);
+              const about = said.reason ?? partySaid.find((line) => leftSomething([line]));
+              return notTakenNote(said.name, about, talkState(config.houseRules ?? {}, history, sellers?.kind));
             },
             ...(deps.recordSummary && { recordSummary: deps.recordSummary }),
             sink: deps.outcomeSink,

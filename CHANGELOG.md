@@ -4,6 +4,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- A caller with a new project now gets a real talk before you do. Your receptionist asks two questions about their work (what is slow today, which number should move), gives one short idea, and only then puts them through or books a time. This also applies to receptionists you already have. Urgent callers, people who always get through, and anybody who asks again or would rather not answer are not held up. Change the number under Settings, Your rules, per kind of caller; 0 switches it off (**not proven live**).
+- When nobody takes a call that was put through, you are told, also when the caller left no message: a push, and a notice in your own channel. The call's summary starts with who it was, what it was about and what they answered (**not proven live**).
 - A caller who says goodbye hears a goodbye and no further question. What they left is stored as a message with the number they called from, also when they hang up at once; if the number was withheld, the message says so (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).

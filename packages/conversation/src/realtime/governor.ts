@@ -23,7 +23,13 @@ import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
 import { onlyGoodbye, saysGoodbye } from '../loop/goodbye.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import { createQuietWatch } from '../loop/quiet.js';
-import type { ConversationCounters, ConversationOutcome, ConversationState } from '../loop/types.js';
+import {
+  type ConversationCounters,
+  type ConversationOutcome,
+  type ConversationState,
+  type GateHold,
+  isHold,
+} from '../loop/types.js';
 import { memoryPart } from '../parts.js';
 import { createOutputMatcher, type GuardFinding, type StreamingMatcher } from '../safety/guard.js';
 import { type GuardVerdict, type MonitorEvent, validateLimits } from '../safety-types.js';
@@ -501,15 +507,15 @@ export function createRealtimeGovernor(
   };
 
   /** The gate, then the same check again; a gate that throws turns the action into a message. */
-  const gated = (action: DecisionAction): DecisionAction | null => {
+  const gated = (action: DecisionAction): DecisionAction | GateHold | null => {
     if (!cfg.gate) return action;
-    let gatedAction: DecisionAction | null;
+    let gatedAction: DecisionAction | GateHold | null;
     try {
       gatedAction = cfg.gate(action, state());
     } catch {
       return TAKE_MESSAGE;
     }
-    if (gatedAction === null) return null;
+    if (gatedAction === null || isHold(gatedAction)) return gatedAction;
     if (!ActionSchema.safeParse(gatedAction).success) return TAKE_MESSAGE;
     if (gatedAction.type === 'forward' && !allowed.has(gatedAction.targetId)) return TAKE_MESSAGE;
     return gatedAction;
@@ -526,6 +532,9 @@ export function createRealtimeGovernor(
     }
     return result('not_allowed', lines.notForwarded === undefined ? {} : { line: lines.notForwarded });
   };
+
+  /** Right, but too early (PANT-4292): the model is told what is missing and asks for it in its own words. */
+  const tooEarly = (hold: GateHold): RealtimeFunctionResult => result('ask_first', { note: hold.notice });
 
   /** Runs one of the closed set. `args` is already an object, or `undefined` when it could not be read. */
   const run = async (name: RealtimeFunctionName, args: unknown): Promise<RealtimeFunctionResult> => {
@@ -545,6 +554,7 @@ export function createRealtimeGovernor(
         }
         const passed = gated(action);
         if (passed === null) return result('not_allowed');
+        if (isHold(passed)) return tooEarly(passed);
         if (passed.type !== 'forward') return turnedDown();
         return decided(passed);
       }
@@ -563,6 +573,7 @@ export function createRealtimeGovernor(
         if (name === 'booking_reschedule' && !handler) return result('not_allowed');
         const passed = gated({ type: name, optionId });
         if (passed === null) return result('not_allowed');
+        if (isHold(passed)) return tooEarly(passed);
         if (passed.type !== name) return turnedDown();
         if (!handler) return decided(passed);
         try {
@@ -584,6 +595,7 @@ export function createRealtimeGovernor(
         }
         const passed = gated({ type: 'send_link' });
         if (passed === null) return result('not_allowed');
+        if (isHold(passed)) return tooEarly(passed);
         if (passed.type !== 'send_link') {
           return result('not_allowed', { line: lines.invalidSelection ?? lines.refusal });
         }
@@ -601,6 +613,7 @@ export function createRealtimeGovernor(
         if (!parsed.success) return result('invalid_arguments');
         const message = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
         const passed = gated({ type: 'take_message', message });
+        if (isHold(passed)) return tooEarly(passed);
         if (leaving && passed?.type === 'take_message') return decided(leavingWith('goodbye', passed) ?? passed);
         if (passed?.type === 'take_message' && !askedBeforeMessage && cfg.askBeforeMessage) {
           // As in the turn loop: the application may ask one thing before a message ends the call, once.
@@ -624,6 +637,7 @@ export function createRealtimeGovernor(
         const parsed = REALTIME_ARGUMENTS.end.safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const passed = gated({ type: 'end', reason: parsed.data.reason });
+        if (isHold(passed)) return tooEarly(passed);
         return decided(leaving && passed ? (leavingWith('goodbye', waiting ?? passed) ?? passed) : passed);
       }
       case 'note_answer': {

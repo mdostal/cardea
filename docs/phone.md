@@ -281,7 +281,7 @@ A caller who got nobody and left no word, or whose call broke on our side, shows
 
 | Kind | In Calls | When |
 | --- | --- | --- |
-| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller hung up without leaving a message. |
+| `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller left no message. The call's summary starts with the name they gave, what it is about and what they answered. |
 | `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
 | `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
 | `our_failure` | Missed: something of ours broke | Listening, speaking or the conversation itself failed for good and the call ended for it, whatever the caller had said. |

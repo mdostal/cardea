@@ -203,6 +203,20 @@ A caller who says goodbye gets a goodbye and nothing else (PANT-4295). Code read
 - Nothing is stored for a wrong number, for a caller who left nothing to pass on, or for a seller who was turned down.
 - A put-through or a time they chose in the same breath goes on. Meetings and written threads are not ended by a goodbye.
 
+## A real talk before the put-through
+
+A caller with a new project used to be put through, or offered a time, after one line. Now code holds that until they answered a set number of real questions (PANT-4292, `screening/talk-first.ts`). The number is a setting per kind of enquiry: `house_rules.questions_first_project` (default 2), `_job`, `_partner` and `_other` (default 0). 0 switches it off.
+
+- **What is held.** Putting through, booking a time and sending a booking link. Moving a booking that exists, taking a message and ending the call are not. The action gate runs first: it still says whether a caller may be put through at all; this only says when.
+- **What happens when it is held.** The model's line for it is never said on the turn-by-turn path. The model is asked again in the same turn and told how many questions are left and what was not talked about yet (what is slow today, which number should move), so it asks a fitting question in its own words. The fixed question in code is only for a model that gives no other line. An offer to put them through or to book is taken out of a reply while questions are left. After the last answer the model is told to give one short idea, with no price and no promise, and to go on.
+- **What counts.** A question about what they need, asked after it was clear what they bring, and an answer to it that says something. Not a name, a company, a number, a time, "is that right?", "how can I help?" or "shall I put you through?". Not a filler, a question back, "I don't know" or a refusal. "Yes" and "no" count only for a yes-or-no question.
+- **What they bring** is read from their own words: a new project, a job, a partnership, or anything else. A client with work that runs is not a new project. Somebody the seller limits heard selling is not either. English wordings only.
+- **Who is not held up.** A caller who sounds urgent (the usual words, or most words of one of your urgent signs), a caller on the always-through list, a caller who asks a second time for a person or a time, and a caller who will not answer or asks for a person instead. Nobody is held more often than one time over the number of questions, so it cannot loop. A caller who is only known from an earlier call is asked like anybody else.
+- **Where.** Calls and chats with somebody on the line. Not meetings, mail and other written threads, a call that only takes a message, or a receptionist that can neither put through nor book.
+- **On live speech** the function call is answered with `ask_first` and the same note for the model, and nothing fixed is said. The model speaks for itself there, so "I'll put you through" may already have been heard before the call is refused, and an offer is not cut out of the audio; the model is told on every turn not to make one.
+
+When a put-through is not taken, see [Notices](channels.md).
+
 ## Thinking in the background
 
 Two models work on one conversation (D134): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).

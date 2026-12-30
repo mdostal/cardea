@@ -50,13 +50,15 @@ import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
 import { createQuietWatch, type QuietLines } from './quiet.js';
-import type {
-  ActionGate,
-  Clock,
-  ConversationCounters,
-  ConversationOutcome,
-  ConversationState,
-  TargetRef,
+import {
+  type ActionGate,
+  type Clock,
+  type ConversationCounters,
+  type ConversationOutcome,
+  type ConversationState,
+  type GateHold,
+  isHold,
+  type TargetRef,
 } from './types.js';
 import { withinLength } from './within-length.js';
 
@@ -640,9 +642,9 @@ export async function createConversation(
 
   /**
    * Validates a proposed action: forward only to a configured id, then the gate, then the same check again.
-   * `null` when the gate withheld it.
+   * `null` when the gate withheld it, a hold when it comes too early.
    */
-  const validate = (proposed: DecisionAction): DecisionAction | null => {
+  const validate = (proposed: DecisionAction): DecisionAction | GateHold | null => {
     const check = (action: DecisionAction): DecisionAction => {
       if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
       if (action.type === 'forward' && !allowed.has(action.targetId)) {
@@ -655,7 +657,7 @@ export async function createConversation(
     if (!cfg.gate) return action;
     try {
       const gated = cfg.gate(action, state());
-      return gated === null ? null : check(gated);
+      return gated === null || isHold(gated) ? gated : check(gated);
     } catch {
       return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
     }
@@ -920,10 +922,13 @@ export async function createConversation(
 
     let decision = response.value;
     const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
-    for (const [key, value] of Object.entries(decision.facts ?? {})) {
-      if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
-      if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
-    }
+    const keepFacts = (stated: Readonly<Record<string, string>> | undefined): void => {
+      for (const [key, value] of Object.entries(stated ?? {})) {
+        if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
+        if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+      }
+    };
+    keepFacts(decision.facts);
     for (const [key, value] of Object.entries(cfg.heardFacts?.(party, state()) ?? {})) {
       if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
       if (Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
@@ -934,7 +939,7 @@ export async function createConversation(
     // 4. Validate the action, then run the guard on the whole reply before anything leaves.
     const turnOptions = new Set(cfg.allowedOptions?.(state()) ?? []);
     let invalidSelect = false;
-    let action: DecisionAction | null = null;
+    let gated: DecisionAction | GateHold | null = null;
     if (decision.action) {
       if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
         const { optionId } = decision.action;
@@ -944,17 +949,42 @@ export async function createConversation(
           turnOptions.has(meant) &&
           (decision.action.type === 'select' || cfg.onBookingReschedule)
         ) {
-          action = validate({ ...decision.action, optionId: meant });
+          gated = validate({ ...decision.action, optionId: meant });
         } else {
           invalidSelect = true;
-          action = null;
         }
       } else if (decision.action.type === 'send_link' && !cfg.onSendLink) {
         invalidSelect = true;
-        action = null;
       } else {
-        action = validate(decision.action);
+        gated = validate(decision.action);
       }
+    }
+    let action: DecisionAction | null = null;
+    if (isHold(gated)) {
+      // Right, but too early: the model says something else instead, told what is missing (PANT-4292). Its first line
+      // announced what does not happen, so it is never said.
+      const { notice, ask: fallback } = gated;
+      const announced = decision.say;
+      decision = { ...decision, say: fallback, action: null };
+      try {
+        const result = await ask([...context, systemNotice(notice)], limits.maxTokensPerTurn);
+        if (result === ABORTED || signal.aborted) return;
+        turnTokens = 0; // The first answer is not said.
+        const breach = charge(result);
+        if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
+        const again = decisionSchema.safeParse(withoutBlankFacts(result.value));
+        if (again.success) {
+          keepFacts(again.data.facts);
+          const say = withinLength(again.data.say, limits.maxOutputCharsPerTurn);
+          if (say.trim() !== '' && normaliseText(say) !== normaliseText(announced))
+            decision = { ...again.data, facts: { ...decision.facts, ...again.data.facts }, say, action: null };
+        }
+      } catch {
+        if (signal.aborted) return;
+        counters.modelFailures += 1;
+      }
+    } else {
+      action = gated;
     }
     /** The gate withheld the proposed action: the conversation goes on without it. */
     const withheld = decision.action !== null && !invalidSelect && action === null;

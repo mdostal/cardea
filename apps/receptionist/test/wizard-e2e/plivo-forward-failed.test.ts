@@ -249,7 +249,9 @@ it('a caller who gives the details and hangs up at once has left a message all t
       expect(messages).toHaveLength(1);
       expect(messages[0].caller_name).toBe('Riley Sample');
       expect(messages[0].callback_number).toBe('512 555 0148 extension 4417');
-      expect(JSON.stringify(messages[0])).toContain('Example Publishing. They said goodbye after saying: Have them call me');
+      expect(JSON.stringify(messages[0])).toContain(
+        'Example Publishing. They said goodbye after saying: Have them call me',
+      );
       expect(JSON.stringify(messages[0])).toContain('512 555 0148 extension 4417');
     },
     { says: [words], decides: [{ say: 'Thank you. Is there anything else?', action: null, facts: {} }] },

@@ -138,3 +138,11 @@ export function withFollowUps(summary: string, followUps: readonly ThoughtRecord
   const head = room > 0 ? (cleanText(summary, room) ?? '') : '';
   return head === '' ? open : `${head} ${open}`;
 }
+
+/** `note` in front of the summary, the whole within `SUMMARY_MAX_CHARS`; the summary gives way. */
+export function withNote(note: string, summary: string): string {
+  const head = capSummary(note);
+  const room = SUMMARY_MAX_CHARS - head.length - 1;
+  const rest = room > 40 ? (cleanText(summary, room) ?? '') : '';
+  return rest === '' ? head : `${head} ${rest}`;
+}

@@ -98,6 +98,7 @@ export type {
   ConversationCounters,
   ConversationOutcome,
   ConversationState,
+  GateHold,
   TargetRef,
 } from './loop/types.js';
 export {
