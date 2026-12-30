@@ -205,6 +205,16 @@ describe('two sends at the same moment', () => {
 });
 
 describe('one message heard', () => {
+  it('is not taken for the one another assistant heard under the same thread and number', async () => {
+    const r = await rig();
+    // A platform counts the messages of each bot by itself, so two of them share a number.
+    for (const on of [r.store, r.other]) {
+      await r.heard('7', 'D1', on);
+      await r.send({ purpose: 'answer', answers: { ref: '7' } }, r.gate(on));
+    }
+    expect(r.left).toHaveLength(2);
+  });
+
   it('gets its reply, the fixed lines and the closing line, each once; a further one waits', async () => {
     const r = await rig();
     await r.heard('m1');

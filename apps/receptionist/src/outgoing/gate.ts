@@ -98,7 +98,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
 
   const answerId = (message: Pick<Outgoing, 'channelId' | 'thread'>, ref: string, part: string) =>
     `ans_${createHmac('sha256', salt())
-      .update(JSON.stringify([message.channelId, message.thread, ref, part]), 'utf8')
+      .update(JSON.stringify([store.receptionistId, message.channelId, message.thread, ref, part]), 'utf8')
       .digest('hex')
       .slice(0, 24)}`;
 

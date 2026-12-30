@@ -152,7 +152,7 @@ async function ask(
   // A request stops counting once a new message arrives; one that already arrived is never asked for.
   const kind = reviewKindOf(reply);
   const heard = await threadStateOf(store, reply.channelId, reply.threadId);
-  if (kind === 'reply' && heard.lastRef !== null && reply.inReplyTo !== null && heard.lastRef !== reply.inReplyTo) {
+  if (kind === 'reply' && reply.inReplyTo !== null && heard.newerThan(reply.inReplyTo)) {
     await move(store, reply, record, deps, 'stale', 'A newer message arrived in the conversation.', { textHash });
     return;
   }
@@ -163,7 +163,7 @@ async function ask(
   const lines = await conversationOf(store, reply, kind);
   // A follow-up of a dispatch is written into the thread of the earlier mail: that conversation is filed with
   // it, and a reply there makes its approval stop counting. Only a first mail in a new thread has none.
-  const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.lastRef !== null));
+  const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.any));
   const request: ApprovalAsk = {
     key: `${reply.id}:${textHash.slice(0, 16)}`,
     channel: reply.channelId.slice(0, 60),
@@ -292,7 +292,7 @@ async function sendApproved(
   if (current === undefined || current.textHash !== contentHashOf(content)) return;
   const heardNow = await threadStateOf(store, reply.channelId, reply.threadId);
   // Filed as a new conversation: anything heard in its thread since means the approval no longer counts.
-  if (current.threadState === NO_THREAD && heardNow.lastRef !== null) {
+  if (current.threadState === NO_THREAD && heardNow.any) {
     await setReview(store, reply.id, {
       state: 'thread_changed',
       note: 'A message arrived in the conversation before it was sent.',
