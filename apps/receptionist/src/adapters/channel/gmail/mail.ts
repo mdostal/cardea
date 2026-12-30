@@ -41,6 +41,20 @@ export const message = z.object({
 });
 export type Message = z.infer<typeof message>;
 
+/**
+ * The first message id (`<something@somewhere>`) in a header. Whoever writes a mail writes this too, so it is read in one
+ * pass, whatever stands there, and an id longer than a header line may be is none.
+ */
+const ID = /<([^<>\s]{3,998})>/g;
+const HEADER_READ = 64 * 1024;
+export function firstMessageId(text: string): string | undefined {
+  for (const [whole, inner = ''] of text.slice(0, HEADER_READ).matchAll(ID)) {
+    const at = inner.indexOf('@', 1);
+    if (at > 0 && at < inner.length - 1) return whole;
+  }
+  return undefined;
+}
+
 export function header(p: Part, name: string) {
   return p.headers?.find((h) => h.name.toLowerCase() === name)?.value.trim() ?? '';
 }
@@ -176,7 +190,7 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
     writableAddress(sender) === undefined ||
     sender === address.toLowerCase() ||
     s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender) ||
-    !/^<[^<>\s]+@[^<>\s]+>$/.test(parent) ||
+    firstMessageId(parent) !== parent ||
     /[\r\n]/.test(subject) ||
     Buffer.byteLength(subject) > 900 ||
     !/^(no)?$/i.test(header(p, 'auto-submitted'))

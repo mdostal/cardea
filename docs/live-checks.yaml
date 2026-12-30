@@ -1227,7 +1227,7 @@ checks:
     criterion: >-
       On a real IMAP mailbox of our own, while the first connection waits for new mail: a mail sent by hand from a mail
       program stops the next message to that person on another channel and stands beside the draft with its day and first
-      words; after an answer to it the message goes out. An unread mail stays unread. A Cardea draft sent from the mail
+      words; after an answer to it the message goes out. An unread mail stays unread. The same mail filed in another folder is still found. A Cardea draft sent from the mail
       program is not listed a second time as written by hand. With the password changed, nothing goes out to them and the
       connection is named. How long the search takes is written down.
     status: not_run

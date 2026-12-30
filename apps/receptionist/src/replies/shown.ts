@@ -74,7 +74,7 @@ export async function readShown(
         out: open,
         newer: await newerThan(files, own, maybe, basis),
         unread: [
-          ...(failed.length > 0 ? [MAIL_FAILED(failed).replace(/^Not sent: /, '')] : []),
+          ...(failed.length > 0 ? [MAIL_FAILED(failed, mail.why).replace(/^Not sent: /, '')] : []),
           ...(!serving && mail.away.length > 0 ? [AWAY(mail.away)] : []),
           ...mail.gaps.map((gap) => gap.text),
         ],

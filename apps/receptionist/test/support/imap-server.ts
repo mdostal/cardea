@@ -21,6 +21,15 @@ export async function imapServer() {
     open: 0,
     /** Connections after this many are refused at login. */
     most: Number.POSITIVE_INFINITY,
+    /** What a refused login is answered. */
+    refusal: 'NO [UNAVAILABLE] too many connections',
+    /** Flags of folders, such as `\\All`. */
+    flags: {} as Record<string, string>,
+    /** Called before each command is answered. */
+    on: undefined as undefined | ((command: string) => void),
+    /** Rows of these numbers are left out of what a header fetch gives, or come without a header. */
+    missing: [] as number[],
+    bare: [] as number[],
     /** Searches get no answer while this is set. */
     silent: false,
   };
@@ -43,15 +52,19 @@ export async function imapServer() {
       const [, tag = '', command = '', args = ''] = /^(\S+) (UID \S+|\S+) ?(.*)$/i.exec(line) ?? [];
       const name = command.toUpperCase();
       state.commands.push(`${mine} ${name}${name === 'LOGIN' ? '' : ` ${args}`}`.trim());
+      state.on?.(`${name} ${args}`);
+      if (name === 'LIST' && !args.endsWith('""'))
+        for (const path of Object.keys(folders))
+          if (/[*]/.test(args) || args.includes(path)) say(`* LIST (${state.flags[path] ?? ''}) "/" "${path}"`);
       if (name === 'CAPABILITY') say('* CAPABILITY IMAP4rev1 IDLE');
-      if (name === 'LOGIN' && refused) return say(`${tag} NO [UNAVAILABLE] too many connections`);
+      if (name === 'LOGIN' && refused) return say(`${tag} ${state.refusal}`);
       if (name === 'IDLE') {
         idling = tag;
         return say('+ idling');
       }
       if (name === 'EXAMINE' || name === 'SELECT') {
         const found = folders[args.replaceAll('"', '')];
-        if (!found) return say(`${tag} NO no such folder`);
+        if (!found) return say(`${tag} NO [NONEXISTENT] no such folder`);
         box = found;
         say(`* ${box.length} EXISTS`);
         say('* OK [UIDVALIDITY 7] valid');
@@ -73,11 +86,15 @@ export async function imapServer() {
           const [from = 0, to = from] = part.split(':').map(Number);
           return Array.from({ length: to - from + 1 }, (_, i) => from + i);
         });
-        box.forEach((mail, index) => {
-          if (!uids.includes(mail.uid)) return;
+        for (const [index, mail] of box.entries()) {
+          if (!uids.includes(mail.uid) || state.missing.includes(mail.uid)) continue;
           const [head = ''] = mail.raw.split('\r\n\r\n');
           const partial = /BODY\.PEEK\[\]<0\.(\d+)>/i.exec(args);
           const names = /HEADER\.FIELDS \(([^)]*)\)/i.exec(args)?.[1]?.replaceAll('"', '');
+          if (!partial && (!names || state.bare.includes(mail.uid))) {
+            say(`* ${index + 1} FETCH (UID ${mail.uid} FLAGS () INTERNALDATE "${mail.at}")`);
+            continue;
+          }
           const text = partial
             ? mail.raw.slice(0, Number(partial[1]))
             : `${head
@@ -93,7 +110,7 @@ export async function imapServer() {
           say(
             `* ${index + 1} FETCH (UID ${mail.uid} FLAGS (${mail.flags ?? ''}) INTERNALDATE "${mail.at}" ${what} {${Buffer.byteLength(text)}}\r\n${text})`,
           );
-        });
+        }
       }
       say(`${tag} OK done`);
     };

@@ -3,9 +3,9 @@ import type { ImapFlow, SearchObject } from 'imapflow';
 import PostalMime from 'postal-mime';
 import { handOver } from '../../../outgoing/permit.js';
 import type { MailApi } from '../gmail/channel.js';
-import { draft, header, type Message } from '../gmail/mail.js';
+import { draft, firstMessageId, header, type Message } from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
-import { hash, mailSearch, messageId, rootOf, sentId } from './search.js';
+import { hash, mailSearch, rootOf, sentId } from './search.js';
 
 const maxBytes = 2 * 1024 * 1024;
 const uid = { uid: true } as const;
@@ -135,10 +135,8 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       if (!m || m.threadId !== thread) return [];
       const id = header(m.payload, 'message-id');
       const root =
-        header(m.payload, 'references').match(messageId)?.[0] ??
-        header(m.payload, 'in-reply-to').match(messageId)?.[0] ??
-        id;
-      if (!messageId.test(id)) return [];
+        firstMessageId(header(m.payload, 'references')) ?? firstMessageId(header(m.payload, 'in-reply-to')) ?? id;
+      if (firstMessageId(id) === undefined) return [];
       const sent = await related(s.sent, root, id);
       const drafts = await related(s.drafts, root, id);
       if (sent.some((row) => header(row.payload, 'in-reply-to') === id)) return [...sent, ...drafts];

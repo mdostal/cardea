@@ -1,8 +1,15 @@
 // s46-imap (PANT-4342, D180): the mail with one person is read on a connection of its own, beside the long wait for new
 // mail, from the folders the operator named, and nothing on the server changes by it. The client library is the real one.
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { firstMessageId } from '../../../../src/adapters/channel/gmail/mail.js';
 import { imapApi } from '../../../../src/adapters/channel/imap/api.js';
-import { HEADERS_READ, KEEP_MS } from '../../../../src/adapters/channel/imap/search.js';
+import {
+  DATES_READ,
+  FOLDERS,
+  GOOGLE_READ,
+  HEADERS_READ,
+  KEEP_MS,
+} from '../../../../src/adapters/channel/imap/search.js';
 import { config } from '../../../support/fake-imap.js';
 import { imapServer } from '../../../support/imap-server.js';
 
@@ -19,9 +26,9 @@ const sent = (uid: number, day: string, to = MAIL, text?: string) =>
 const heard = (uid: number, day: string, from = MAIL, more: string[] = [], flags?: string) =>
   mail(uid, day, [`From: ${from}`, 'To: desk@example.org', `Message-ID: <h${uid}@example.com>`, ...more], 'Hi', flags);
 
-async function rig() {
+async function rig(settings: { label?: string } = {}) {
   const server = await imapServer();
-  const api = imapApi(config, server.connect);
+  const api = imapApi({ ...config, ...settings }, server.connect);
   onTestFinished(async () => {
     api.close?.();
     await server.close();
@@ -57,6 +64,7 @@ it('reads by address beside the long wait for new mail, and changes nothing on t
   expect(second.filter((one) => /SELECT|STORE|APPEND|EXPUNGE|COPY|MOVE|Drafts/i.test(one))).toEqual([]);
   expect(second.filter((one) => /BODY(?!\.PEEK)/.test(one))).toEqual([]);
   expect(second.filter((one) => one.includes('EXAMINE'))).toHaveLength(4);
+  expect(second.filter((one) => one.includes('LIST'))).not.toHaveLength(0);
   stop.abort();
   await waiting?.catch(() => {});
 });
@@ -100,23 +108,170 @@ it('knows a mail in the sent folder by the same id when it looks whether a draft
   expect((await search()).mails).toMatchObject([{ id: mails[0]?.id }]);
 });
 
-it('reads a bounded number and says when the newest cannot be told', async () => {
+it('of many mails the newest by day are read, also when old ones were filed later, and what was cut off is said', async () => {
   const { server, search } = await rig();
-  const many = HEADERS_READ + 20;
-  const uids = Array.from({ length: many }, (_, i) => i + 1);
-  server.folders.Sent = uids.map((n) => sent(n, '01'));
+  const uids = Array.from({ length: HEADERS_READ + 20 }, (_, i) => i + 1);
+  // The newest of all has the lowest number: the others were moved in after it.
+  server.folders.Sent = uids.map((n) => sent(n, n === 1 ? '05' : '01'));
   const found = await search();
   expect(found.mails).toHaveLength(8);
+  expect(found.mails[0]?.at).toBe('2026-03-05T09:00:00.000Z');
   expect(found.unclear).toBeUndefined();
-  const asked = server.commands.filter((one) => one.includes('UID FETCH'));
-  expect(asked).toHaveLength(2);
-  expect(asked[0]?.split(' ')[3]?.split(',').map(Number)).toEqual(uids.slice(-HEADERS_READ).reverse());
-  server.folders.Sent = uids.map((n) => sent(n, '01', n === 1 ? MAIL : `jo${MAIL}`));
+  const headers = server.commands.filter((one) => one.includes('HEADER.FIELDS'));
+  expect(headers.map((one) => one.split(' ')[3]?.split(',').length)).toEqual([HEADERS_READ]);
+  server.folders.Sent = uids.map((n) => sent(n, n === 1 ? '01' : '02', n === 1 ? MAIL : `jo${MAIL}`));
   expect(await search()).toEqual({ mails: [], unclear: 'many' });
+  server.folders.Sent = Array.from({ length: DATES_READ + 1 }, (_, i) => sent(i + 1, '01'));
+  expect((await search()).unclear).toBe('many');
   server.folders.Sent = [];
   server.folders.INBOX = [heard(1, '03', `${MAIL}, <broken`), heard(2, '02')];
   expect((await search()).unclear).toBe('2026-03-03T09:00:00.000Z');
   expect(await search(['jürgen@example.com'])).toEqual({ mails: [], unclear: 'address' });
+});
+
+const received = 'Received: from mx.example.com by mx.example.org';
+it('finds mail that was filed in any folder, but for junk, trash and drafts', async () => {
+  const { server, search } = await rig({ label: 'Desk' });
+  server.folders.Desk = [heard(4, '02')];
+  server.folders.INBOX = [heard(9, '03')];
+  server.folders['Clients/Riley'] = [
+    { ...sent(1, '04'), raw: sent(1, '04').raw.replace('desk@example.org', 'another@example.org') },
+    // Somebody else wrote to them, with a copy here.
+    mail(2, '05', [received, 'From: jo@example.net', `To: ${MAIL}`, 'Message-ID: <x@example.net>']),
+    // The same mail as in the sent folder.
+    sent(5, '01'),
+  ];
+  server.folders.Sent = [sent(5, '01')];
+  for (const [folder, flag] of [
+    ['Bin', '\\Trash'],
+    ['Spam', '\\Junk'],
+    ['Old', '\\Noselect'],
+  ] as const) {
+    server.folders[folder] = [heard(1, '09')];
+    server.flags[folder] = flag;
+  }
+  const { mails, gaps } = await search();
+  expect(gaps).toBeUndefined();
+  expect(mails.map(({ at, left }) => `${at.slice(8, 10)} ${left}`)).toEqual([
+    '04 true',
+    '03 false',
+    '02 false',
+    '01 true',
+  ]);
+  // The one Cardea works from keeps the name it has on the record.
+  expect(mails[2]?.id).toBe('7_4');
+  expect(server.commands.filter((one) => /EXAMINE "?(?:Bin|Spam|Old|Drafts)/.test(one))).toEqual([]);
+});
+
+it('where one folder holds all mail, that one is searched and not each of the others', async () => {
+  const { server, search } = await rig();
+  server.folders.Everything = [heard(80, '02'), { ...sent(81, '03'), uid: 81 }];
+  server.flags.Everything = '\\All';
+  server.folders.Filed = [heard(1, '09')];
+  server.folders.INBOX = [{ ...heard(80, '02'), uid: 3 }];
+  const { mails } = await search();
+  expect(mails.map(({ id, left }) => [id, left])).toEqual([
+    [expect.any(String), true],
+    ['7_3', false],
+  ]);
+  expect(server.commands.filter((one) => one.includes('EXAMINE'))).toHaveLength(3);
+});
+
+it('folders it does not get to are said: too many, one that cannot be opened, no time left', async () => {
+  const { server, search } = await rig();
+  server.folders.Closed = [];
+  server.on = (command) => {
+    if (command === 'LIST "" "*"') return;
+    if (/EXAMINE "?Closed/.test(command)) delete server.folders.Closed;
+  };
+  expect((await search()).gaps).toEqual(['folders']);
+  server.on = undefined;
+  expect((await search()).gaps).toBeUndefined();
+  for (let n = 0; n < FOLDERS; n++) server.folders[`Client ${n}`] = [];
+  server.commands.length = 0;
+  expect((await search()).gaps).toEqual(['folders']);
+  expect(server.commands.filter((one) => one.includes('EXAMINE'))).toHaveLength(FOLDERS);
+  // The time the search before it took counts.
+  const now = vi.spyOn(Date, 'now');
+  onTestFinished(() => now.mockRestore());
+  server.commands.length = 0;
+  const [one, two] = [search(), search()];
+  now.mockReturnValue(Date.now() + 7_000);
+  expect((await one).gaps).toEqual(['folders']);
+  expect((await two).gaps).toEqual(['folders']);
+  expect(server.commands.filter((command) => command.includes('EXAMINE'))).toHaveLength(4);
+});
+
+it('half an answer of the server is unclear, never nothing', async () => {
+  const { server, search } = await rig();
+  server.folders.INBOX = [heard(1, '02'), heard(2, '03')];
+  server.missing = [2];
+  expect(await search()).toMatchObject({ mails: [{ id: '7_1' }], unclear: 'part' });
+  server.missing = [];
+  server.bare = [2];
+  expect(await search()).toMatchObject({ mails: [{ id: '7_1' }], unclear: 'part' });
+});
+
+it('of a mail sent twice under one id the newer counts', async () => {
+  const { server, search } = await rig();
+  const first = sent(5, '01');
+  server.folders.Sent = [{ ...first, uid: 9, at: '04-Mar-2026 09:00:00 +0000' }, first];
+  expect((await search()).mails.map(({ at }) => at)).toEqual(['2026-03-04T09:00:00.000Z']);
+  server.folders.Sent.reverse();
+  expect((await search()).mails.map(({ at }) => at)).toEqual(['2026-03-04T09:00:00.000Z']);
+});
+
+it('a mail at Google is found with other dots and a tag, and where that would be too many, it is said', async () => {
+  const { server, search } = await rig();
+  const google = (local: string) => [local, 'gmail.com'].join('@');
+  server.folders.Sent = [sent(1, '01', google('ri.ley.placeholder+news')), sent(2, '02', google('jo.placeholder'))];
+  const names = [google('rileyplaceholder')];
+  const found = await search(names);
+  expect(found.mails.map(({ at }) => at)).toEqual(['2026-03-01T09:00:00.000Z']);
+  expect(found.gaps).toBeUndefined();
+  server.folders.Sent.push(
+    ...Array.from({ length: GOOGLE_READ }, (_, i) => sent(i + 3, '03', google('jo.placeholder'))),
+  );
+  expect((await search(names)).gaps).toEqual(['spelling']);
+  expect((await search()).gaps).toBeUndefined();
+});
+
+it('a mail whose own date is far from its arrival is unclear, and is no answer', async () => {
+  const { server, search } = await rig();
+  server.folders.INBOX = [heard(1, '03', MAIL, ['Date: Mon, 5 Jan 2026 09:00:00 +0000'])];
+  expect(await search()).toEqual({ mails: [], unclear: '2026-03-03T09:00:00.000Z' });
+  server.folders.INBOX = [heard(1, '03', MAIL, ['Date: Tue, 3 Mar 2026 03:00:00 -0500 (EST)'])];
+  expect(await search()).toMatchObject({ mails: [{ left: false }] });
+  server.folders.Sent = [
+    mail(1, '04', ['From: desk@example.org', `To: ${MAIL}`, 'Date: Mon, 5 Jan 2026 09:00:00 +0000']),
+  ];
+  expect(await search()).toMatchObject({
+    mails: [{ left: true }, { left: false }],
+    unclear: '2026-03-04T09:00:00.000Z',
+  });
+});
+
+it('says what was wrong: the sign-in, too many connections, a folder that is not there', async () => {
+  const { server, search } = await rig();
+  server.most = 0;
+  await expect(search()).rejects.toMatchObject({ trouble: 'connections' });
+  server.refusal = 'NO [AUTHENTICATIONFAILED] Invalid credentials';
+  await expect(search()).rejects.toMatchObject({ trouble: 'sign_in' });
+  server.most = 9;
+  delete server.folders.Sent;
+  await expect(search()).rejects.toMatchObject({ trouble: 'folder', folder: 'Sent' });
+});
+
+it.each([
+  ['<', '@'],
+  ['<a@', ''],
+  ['<', 'a'],
+  ['<<', '<a'],
+])('a header of %s and very many %s is read at once', (start, more) => {
+  const began = performance.now();
+  for (let n = 0; n < 5; n++) firstMessageId(start + more.repeat(64 * 1024));
+  expect(performance.now() - began).toBeLessThan(250);
+  expect(firstMessageId('(a) <@x> <a@b@c.example> <d@e>')).toBe('<a@b@c.example>');
 });
 
 it('a refused second connection or a folder that is not there fails the search, and the first goes on', async () => {
