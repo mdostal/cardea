@@ -1,7 +1,11 @@
 id: s42-notes-to-me
 epic: cardea-s42-own-note-taker
 title: "The notes come to the operator"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/notes-to.test.ts
+- apps/receptionist/test/calls/long-notes.test.ts
+- apps/operator-ui/test/screens/notes-to.test.tsx
 ticket: PANT-4251
 complexity: medium
 methodology: bdd

@@ -115,6 +115,7 @@ import { slackOperatorReplies } from '../meetings/companion/slack-replies.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
+import { startNotesTo } from '../meetings/notes-to.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
@@ -1218,6 +1219,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
+  // The full notes of a meeting (PANT-4251): off until the operator chooses where they go.
+  const notesTo =
+    connected === undefined
+      ? undefined
+      : startNotesTo({
+          home,
+          now: () => Date.now(),
+          channelsOf: (slug) => connected.get(slug),
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
   // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
   // and taken messages, each as `{kind, id}` only.
   const secretsBackend = createLocalSecretBackend({ home, env });
@@ -1511,6 +1523,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
     dailyBrief?.close();
+    notesTo?.close();
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
@@ -1703,6 +1716,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await notices?.settled();
         notices?.close();
         dailyBrief?.close();
+        notesTo?.close();
         await push.notifier.settled();
         push.close();
         await connected?.close();

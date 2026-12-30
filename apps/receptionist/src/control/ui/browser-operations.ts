@@ -192,6 +192,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.slack.set': 'request',
   'meetings.companion.slack.verify': 'request',
   'meetings.companion.slack.status': 'run',
+  // Where the full notes of meetings go, on the Settings screen (PANT-4251): choosing only asks; off runs.
+  'meetings.notes_to.show': 'run',
+  'meetings.notes_to.set': 'request',
   // The call screen (s24-screen-shell): one read of a meeting's overview and private notes.
   'screen.show': 'run',
   // Hiding or pinning one of Cardea's quick points there (s24-points); the text never changes.

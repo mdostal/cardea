@@ -207,6 +207,25 @@ The answer counts what it found, stored, left out as a duplicate, left out as th
 - **The chat goes with its meeting.** It is deleted with it, `meetings.keep_days` after the meeting ended, and when a person is erased together with the meetings they organised. Finding the people in a chat, and erasing what a chat says about one, come with the contacts found in it.
 - **`cardea meetings chat list <slug> <id>`** reads a meeting's chat in order, 500 messages at a time (`--limit`, up to 1,000; `--after <seq>` for the next page).
 
+## The notes come to you
+
+Choose once where the full notes of your meetings go (PANT-4251): Settings, "Where your meeting notes go", or
+
+```sh
+cardea meetings notes-to set --to email --receptionist studio --connection channel.gmail
+cardea meetings notes-to show
+cardea meetings notes-to set --to off
+```
+
+- **To you only.** `email` goes to the mailbox of a Gmail connection you set up, never to another address; `channel` is a channel whose audience is `operator_only`. Guests never get them. Choosing a destination waits for a person's approval; turning it off does not.
+- **After every meeting, of every receptionist**, once the notes are written: the summary, what was decided, the action items with owner and day, the topics and a link to the page. A chat message stops at 3,500 characters and says how much is only on the page.
+- **No notes? It says why**: nobody let it in, it heard nobody speak, recording was off, the model could not write them. It also says when Cardea left early, and when somebody asked to stop recording.
+- **Long meetings are read to the end**, in parts. What does not fit in the notes is counted, on the page and in the message.
+- **Everything from the meeting is plain text** under a heading that marks it as said by others. The subject holds the day and time only.
+- **Once.** A failed send is tried three times. A send cut off by a restart is tried again, so in that one case a message can come twice. When a meeting's conversation goes on after a lost connection, the message with all of it comes again.
+- **Nothing chosen**: you get the notice with a link, as before. A meeting that was over before you chose is not sent.
+- A message that was sent stays in your mailbox or channel when you delete the call in Cardea.
+
 ## Start a meeting with no calendar
 
 **Start a meeting** is the first card on the Meetings page (PANT-3740). It needs no calendar, no link and no bot: say how you told everyone, press **Start**, and what is said is written down on the page as it is heard. **Stop and write the notes** ends it, and the page turns into the meeting's notes, decisions and action items. While one runs, the card on the Meetings page leads back to it.

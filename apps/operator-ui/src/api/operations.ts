@@ -1608,6 +1608,13 @@ export interface PhoneEntry {
   name_lookup_changed_at?: string | null;
 }
 
+/** A connection the full notes of meetings can go to (PANT-4251); never an address. */
+export interface NotesToDestination {
+  kind: 'email' | 'channel';
+  receptionist: string;
+  connection: string;
+}
+
 export interface Operations {
   'numbers.list': { input: Record<string, never>; output: { numbers: PhoneEntry[] } };
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
@@ -2020,6 +2027,8 @@ export interface Operations {
       actions?: (Partial<Pick<CallActionItem, 'index' | 'due' | 'done' | 'done_at'>> &
         Omit<CallActionItem, 'index' | 'due' | 'done' | 'done_at' | 'kind' | 'from'> &
         Partial<Pick<CallActionItem, 'kind' | 'from'>>)[];
+      /** What was left out of the notes, as one sentence of Cardea's own (PANT-4251). */
+      left_out?: string;
       /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
       own_notes?: OwnNoteRow[];
     };
@@ -2193,6 +2202,20 @@ export interface Operations {
     output: { id: string; deleted: true; live: boolean };
   };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
+  'meetings.notes_to.show': {
+    input: Record<string, never>;
+    output: {
+      on: boolean;
+      destination: NotesToDestination | null;
+      since: string | null;
+      choices: NotesToDestination[];
+      not_sent: number;
+    };
+  };
+  'meetings.notes_to.set': {
+    input: { to: 'email' | 'channel' | 'off'; receptionist?: string; connection?: string };
+    output: { on: boolean; destination: NotesToDestination | null };
+  };
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {
     input: { slug: string; destination: string };

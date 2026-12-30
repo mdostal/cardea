@@ -1087,3 +1087,18 @@ checks:
     evidence: null
     claims:
       - helper programs on Windows
+  - id: meeting-notes-to-operator
+    tickets: [PANT-4251]
+    where: docs/meetings.md (The notes come to you); apps/receptionist/test/meetings/notes-to.test.ts, test/calls/long-notes.test.ts (stand-ins only)
+    title: The full notes of a real meeting arrive in the operator's own mailbox, once
+    criterion: >-
+      With a real Gmail connection chosen in Settings: after a Google Meet of at least 20 minutes with two or more
+      voices, one mail arrives in that connection's own mailbox with the summary, what was decided and every action
+      item with owner and day, among them one named in the last two minutes; nobody else in the meeting gets
+      anything. After a second meeting nobody let the receptionist into, one mail says so. A restart of Cardea sends
+      neither again.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - full notes of a meeting come to you

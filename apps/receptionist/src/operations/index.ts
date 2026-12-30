@@ -109,6 +109,7 @@ import { MEETINGS_COMPANION_SLACK_OPERATIONS } from './ops/meetings-companion-sl
 import { MEETINGS_COVER_OPERATIONS } from './ops/meetings-cover.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
+import { MEETING_NOTES_TO_OPERATIONS } from './ops/meetings-notes-to.js';
 import { meetingsResearchOperation } from './ops/meetings-research.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
@@ -315,6 +316,7 @@ export const ALL_OPERATIONS = [
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...BRIEF_OPERATIONS,
+  ...MEETING_NOTES_TO_OPERATIONS,
   ...CHARACTER_OPERATIONS,
   ...CHARACTER_FLAYR_OPERATIONS,
   ...ROOM_SOUND_OPERATIONS,

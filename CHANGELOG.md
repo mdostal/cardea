@@ -4,6 +4,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- The full notes of a meeting come to you by themselves: the summary, what was decided, and who does what by when, in your own mailbox or on a channel only you read. Choose where in Settings; until then you get a notice with a link, as before. A meeting without notes says why (**not proven live**).
+- Notes of a long meeting cover all of it, to the last minute. What does not fit is counted and said (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
 - Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.

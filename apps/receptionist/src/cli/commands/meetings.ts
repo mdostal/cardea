@@ -1,6 +1,7 @@
 // `cardea meetings …`: thin wrappers over the meetings operations (meetings plan 4.10). The link or the
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
+
 import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { meetingsAssistantOperation } from '../../operations/ops/assistants.js';
@@ -73,6 +74,7 @@ import {
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
+import { meetingsNotesToSetOperation, meetingsNotesToShowOperation } from '../../operations/ops/meetings-notes-to.js';
 import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
@@ -119,6 +121,26 @@ export function registerCommands(program: Command): void {
   const meetings = program.command('meetings').description('See, approve, join and leave meetings.');
   registerOperationCommand(meetings, meetingsListOperation, { name: 'list', arguments: [slug] });
   registerOperationCommand(meetings, meetingsSyncOperation, { name: 'sync', arguments: [slug] });
+  const notesTo = meetings
+    .command('notes-to')
+    .description('Where the full notes of meetings are sent: to you only, by email or on an operator_only channel.');
+  registerOperationCommand(notesTo, meetingsNotesToShowOperation, { name: 'show' });
+  registerOperationCommand(notesTo, meetingsNotesToSetOperation, {
+    name: 'set',
+    options: [
+      { flags: '--to <kind>', field: 'to', description: 'email, channel or off' },
+      {
+        flags: '--receptionist <slug>',
+        field: 'receptionist',
+        description: 'the receptionist whose connection sends them',
+      },
+      {
+        flags: '--connection <key>',
+        field: 'connection',
+        description: 'the connection key from cardea channels list, such as channel.gmail',
+      },
+    ],
+  });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsApproveOperation, { name: 'approve', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsDeclineOperation, { name: 'decline', arguments: [slug, id] });

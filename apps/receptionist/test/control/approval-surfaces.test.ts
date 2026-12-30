@@ -194,6 +194,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "meetings.notes_to.set",
+          "when": "choosing or changing the destination",
+        },
+        {
           "operation": "meetings.research",
           "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },

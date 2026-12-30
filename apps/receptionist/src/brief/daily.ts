@@ -185,10 +185,29 @@ export async function briefDestinationProblem(
   const entry = entries.find((e) => connectionKey(e) === destination.connection);
   if (entry === undefined) return 'That receptionist has no such connection; see cardea channels list.';
   if (destination.kind === 'email' && entry.id !== BRIEF_MAIL_ADAPTER)
-    return 'The brief is mailed only through a Gmail connection the operator set up.';
+    return 'Mail goes only through a Gmail connection the operator set up.';
   if (destination.kind === 'channel' && entry.audience !== 'operator_only')
-    return 'The brief goes only to a channel whose audience is operator_only.';
+    return 'It goes only to a channel whose audience is operator_only.';
   return undefined;
+}
+
+/** Every connection here that the operator's own messages may go to, for choosing one; names only, no address. */
+export async function briefDestinations(home: HomePath): Promise<DailyBriefDestination[]> {
+  const slugs = await withBriefStore(home, receptionistSlugs);
+  const found: DailyBriefDestination[] = [];
+  for (const receptionist of slugs) {
+    const entries = await readReceptionistFile(
+      home,
+      receptionist,
+      async (db) => (await readSettings(db)).document.channels ?? [],
+    ).catch(() => []);
+    for (const entry of entries) {
+      const key = connectionKey(entry);
+      if (entry.id === BRIEF_MAIL_ADAPTER) found.push({ kind: 'email', receptionist, connection: key });
+      else if (entry.audience === 'operator_only') found.push({ kind: 'channel', receptionist, connection: key });
+    }
+  }
+  return found;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -600,7 +619,7 @@ export async function deliverDailyBrief(
   const channels = channelsOf(destination.receptionist);
   if (destination.kind === 'email') {
     if (destination.connection !== BRIEF_MAIL_ADAPTER && !destination.connection.startsWith(`${BRIEF_MAIL_ADAPTER}:`))
-      throw new BriefDeliveryError('The brief is mailed only through a Gmail connection.');
+      throw new BriefDeliveryError('Mail goes only through a Gmail connection.');
     const mailbox = channels?.instance(destination.connection);
     if (mailbox?.toSelf === undefined)
       throw new BriefDeliveryError('The mail connection is not running or cannot send.');

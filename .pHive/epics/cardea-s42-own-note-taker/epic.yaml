@@ -1,6 +1,6 @@
 name: cardea-s42-own-note-taker
 title: "Cardea takes the notes"
-status: planned
+status: in_progress
 ticket: PANT-4246
 target_codebase: .
 methodology: bdd
