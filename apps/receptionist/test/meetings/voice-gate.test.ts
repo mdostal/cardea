@@ -180,12 +180,12 @@ describe('what a listener does not do either (PANT-4301)', () => {
       });
       const before = m.media.spoken.length;
       for (const action of ['disruption', 'overstay'] as const) {
-        const result = await m.run.tool?.({ action, person: 'Example Guest' });
+        const result = await m.run.tool?.({ id: MEETING_ID, action, person: 'Example Guest' });
         expect(result).toBe(listens ? 'unavailable' : 'warned');
       }
       expect(m.media.spoken.length - before).toBe(listens ? 0 : 2);
       // Taking somebody out without a word is the operator's to ask for.
-      expect(await m.run.tool?.({ action: 'remove_person', person: 'Example Guest' })).toBe('removed');
+      expect(await m.run.tool?.({ id: MEETING_ID, action: 'remove_person', person: 'Example Guest' })).toBe('removed');
       expect(removed).toEqual(['Example Guest']);
       await m.run.leave('operator');
     });
@@ -210,7 +210,7 @@ describe('what a listener does not do either (PANT-4301)', () => {
       joiner.hostControls = { removePerson: async () => {} };
     });
     const before = m.media.spoken.length;
-    const warned = m.run.tool?.({ action: 'disruption', person: 'Example Guest' });
+    const warned = m.run.tool?.({ id: MEETING_ID, action: 'disruption', person: 'Example Guest' });
     m.behaviour.choose(QUIET);
     expect(await warned).toBe('unavailable');
     expect(m.media.spoken).toHaveLength(before);

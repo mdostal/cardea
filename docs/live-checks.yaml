@@ -1160,7 +1160,8 @@ checks:
     criterion: >-
       In a Google Meet of our own with two or more people: listening only with "Answers when spoken to by name" off, it
       says its first line and not one word more, also when it is called by name. Changed to "Take part" on the page
-      while the meeting runs, it answers within ten seconds. With the captions kept off by hand while people talk, it
+      while the meeting runs, it answers within ten seconds. Changed back to "Listen only" in the middle of an answer,
+      it stops, also with a speech-to-speech voice, and the notes go on. With the captions kept off by hand while people talk, it
       says nothing in the room and the operator has one notice within a minute; running the meeting, it says that its
       audio is not working, joins again and goes on with what was said before. Five silent minutes bring no notice and
       no line. The notes name the time in which nothing was heard. While somebody talks, look at the real page for how it

@@ -6,6 +6,8 @@ proof:
 - apps/receptionist/test/meetings/listen-or-run.test.ts
 - apps/receptionist/test/meetings/deaf.test.ts
 - apps/receptionist/test/meetings/deaf-rooms.test.ts
+- apps/receptionist/test/meetings/voice-gate.test.ts
+- apps/receptionist/test/adapters/gemini-live/meeting.test.ts
 - apps/receptionist/test/calls-store/gaps.test.ts
 - apps/receptionist/test/adapters/meet-browser/new-layout.test.ts
 - apps/operator-ui/test/meetings-stance.test.tsx
@@ -22,6 +24,7 @@ acceptance_criteria:
 - "Given five minutes of real silence, then there is no notice and no line."
 - "Given noise, music, typing or a break, when no word is found in the sound, then it never leaves the meeting and says nothing about it."
 - "Given listen only was chosen, then it does not start to cover for the operator and says nothing that nobody asked it for."
+- "Given listen only is chosen while it thinks about an answer or says a line, then the answer is not given and the line is cut; required notices are not."
 - "The time in which nothing was heard is in the call and its notes."
 cross_cutting:
 - concern: generic-core
