@@ -18,7 +18,11 @@ it('carries 24 to 16 kHz phase across three packets', () => {
   const convert = downsample();
   expect([convert(frame).length, convert(frame).length, convert(frame).length]).toEqual([680, 684, 684]);
 });
-async function meeting(addressed = false, limits?: ConversationLimits) {
+async function meeting(
+  addressed = false,
+  limits?: ConversationLimits,
+  more: { receptionistName?: string; operatorExpected?: () => boolean } = {},
+) {
   const rig = await liveRig({ ...(limits ? { limits } : {}), meeting: true, openingLine: 'This is the AI desk.' });
   const media = scriptedTextMedia();
   media.holdSpeech = true;
@@ -46,7 +50,8 @@ async function meeting(addressed = false, limits?: ConversationLimits) {
   });
   const behaviour = createMeetingBehaviour({
     clock,
-    names: { receptionistName: 'Desk', answersFor: 'Studio' },
+    names: { receptionistName: more.receptionistName ?? 'Desk', answersFor: 'Studio' },
+    ...(more.operatorExpected === undefined ? {} : { operatorExpected: more.operatorExpected }),
     listen: addressed ? 'addressed' : 'conversation',
     operator: { roster() {}, who: (label) => (label === 'A' ? 'confirmed' : 'other') },
   });
@@ -86,6 +91,7 @@ async function meeting(addressed = false, limits?: ConversationLimits) {
     mayInterrupt: behaviour.mayInterrupt,
     hearCommand: behaviour.hearCommand,
     speaksAgain: behaviour.speaksAgain,
+    wordsFirst: behaviour.wordsFirst,
     onRelink: behaviour.catchUp,
     onlyListens: behaviour.listens,
     onListens: behaviour.onListens,
@@ -306,6 +312,68 @@ describe('told in the room to be quiet (PANT-4524)', () => {
     await rig.advance(3_000);
     expect(play).toHaveBeenCalled();
     await session.end({ by: 'operator_ended' });
+  });
+});
+
+describe('a runtime that answers by itself, against the table in docs/meetings.md (PANT-4527)', () => {
+  const sound = async (room: Awaited<ReturnType<typeof meeting>>): Promise<number> => {
+    const before = room.rig.fake.latest().audioFrames();
+    const track = room.stream(vi.fn(), vi.fn());
+    track.push(frame, { name: 'B', voiced: true });
+    await room.rig.advance(100);
+    return room.rig.fake.latest().audioFrames() - before;
+  };
+  /** The words it gets of a caption. */
+  const words = async (room: Awaited<ReturnType<typeof meeting>>, text: string): Promise<boolean> => {
+    room.caption({ text, speaker: 'B' });
+    await room.rig.advance(40);
+    return JSON.stringify(room.rig.fake.latest().received).includes(JSON.stringify(text).slice(1, -1));
+  };
+
+  it('alone with one guest it runs free: it hears the sound itself', async () => {
+    const room = await meeting();
+    room.behaviour.people(1);
+    expect(await sound(room)).toBeGreaterThan(0);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('in a group it gets no sound, and words only when the rule says yes', async () => {
+    const room = await meeting();
+    room.behaviour.people(2);
+    expect(await sound(room)).toBe(0);
+    expect(await words(room, 'What do you think of the gate?')).toBe(false);
+    expect(await words(room, 'Anna, can you close the door?')).toBe(false);
+    expect(await words(room, 'Desk, what does the example plan cost?')).toBe(true);
+    expect(await words(room, 'Wait, are you a real person?')).toBe(true);
+    expect(await words(room, 'Please stop recording.')).toBe(true);
+    expect(room.play).not.toHaveBeenCalled();
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('its name, written the wrong way, counts', async () => {
+    const room = await meeting(false, undefined, { receptionistName: 'Robin' });
+    room.behaviour.people(2);
+    expect(await words(room, 'Robert, what does it cost?')).toBe(false);
+    expect(await words(room, 'Robyn, what does it cost?')).toBe(true);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('where the operator is expected it gets words first, also with one guest', async () => {
+    const room = await meeting(false, undefined, { operatorExpected: () => true });
+    room.behaviour.people(1);
+    expect(await sound(room)).toBe(0);
+    expect(await words(room, 'Anna, can you close the door?')).toBe(false);
+    expect(await words(room, 'What does the example plan cost?')).toBe(true);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('only listening its link is closed', async () => {
+    const room = await meeting();
+    const live = room.rig.fake.latest();
+    room.behaviour.choose({ stance: 'notes' });
+    await room.rig.advance(100);
+    expect(live.closed).toBe(true);
+    await room.session.end({ by: 'operator_ended' });
   });
 });
 

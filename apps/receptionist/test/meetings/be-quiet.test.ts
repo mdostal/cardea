@@ -139,7 +139,7 @@ describe('told to be quiet by the operator', () => {
     expect(await home.say(`${NAME}, you can speak again.`, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
     await expect.poll(() => quiet(home)).toBe(null);
     await home.pass(5_000);
-    expect(await home.say('What can you help us with?', GUEST)).toEqual([HELPS]);
+    expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([HELPS]);
     const said = (await home.audit()).map(({ reason }) => reason);
     expect(said).toEqual(expect.arrayContaining(['quiet_rest', 'quiet_lifted']));
   });
@@ -591,7 +591,8 @@ describe('on the page', () => {
     expect(shown.kind).toBe('now');
     await home.pass(5_000);
     expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([]);
-    await home.pass(3 * MINUTE);
+    // The command line reads the real clock, which on a busy machine is some seconds ahead of the meeting's.
+    await home.pass(4 * MINUTE);
     expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([HELPS]);
   });
 

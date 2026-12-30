@@ -1076,6 +1076,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               duplex = undefined;
             },
             speaksAgain: behaviour.speaksAgain,
+            wordsFirst: behaviour.wordsFirst,
             onRelink: () => {
               duplex = speechToSpeech;
               behaviour.catchUp();
@@ -1670,7 +1671,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 }
                 // Somebody is talking, or nothing would show it: a meeting it cannot hear is not a silent one.
                 if (sample.othersSpeaking || !sample.captionsOn) quietSince = deps.clock.now();
-                if (duplex && deps.onlyNotes?.() !== true && behaviour.mayInterrupt() && !degraded) return;
+                if (duplex && deps.onlyNotes?.() !== true && !behaviour.wordsFirst() && !degraded) return;
                 if (sample.othersCaptioned) restored();
                 hearingChanged(hearing.sample(sample));
               });

@@ -578,6 +578,29 @@ A voice that speaks by itself (speech to speech) is cut off from the meeting whi
 
 Not proven live: tested with scripted meetings only.
 
+#### When a question is not for it
+
+With two or more others in a meeting, the assistant answers only when somebody says its name, or as the very next one to speak after a question of its own (PANT-4527). It counts people by what the way in shows, so also when nobody has a name yet; known recorder bots are not counted. Two sounds of the same person are not two people, and a voice without a name is not a second person. With one guest, and you not there, it answers without its name.
+
+- **"Sam, do you speak German?"** is Sam's. A line that calls somebody else by name gets no answer, also with one guest.
+- **Its name, heard a little wrong**, still counts when the recognizer wrote a word that sounds the same, such as "Robyn" for "Robin", and only where it is spoken to. A name that only looks alike ("Robert") does not, and neither does the name of somebody who is there.
+- **"Are you a real person?"** and **"stop recording"** are always answered, whoever asks. "Is that a person?" may be about a picture, so in a group that one is not.
+
+Code decides this on the words before anything is said. A voice that listens and speaks by itself (Gemini Live) could answer before anybody can stop it. So in a group, and wherever you are or are expected, it gets no sound: it gets the captions of the lines that are meant for it, which makes it somewhat slower there.
+
+| Rule | A voice that reads its answers out (captions or a speech service, any model) | A voice that speaks by itself (Gemini Live) |
+|---|---|---|
+| One guest, you not there: answers everything meant for it | yes | yes, from the sound |
+| In a group: only its name, or the answer to its own question | yes | yes, from the captions; no sound reaches it |
+| You are there or expected | as [When you are there](#when-you-are-there) says | the same, from the captions |
+| A line that calls somebody else by name | no answer | no answer where it gets the captions; alone with one guest it hears the sound and decides itself |
+| Its name heard a little wrong | counts | counts where it gets the captions |
+| "Are you a real person?", "stop recording" | always | always |
+| Told to be quiet, or only listening | not a word | its link is closed |
+| Languages said by code, half sentences left alone | yes | no |
+
+The tests go through this table line by line. Not proven live.
+
 A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
 
 Phone calls always screen. In every stance, code (not the model) keeps it from talking like a phone script:

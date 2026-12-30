@@ -99,6 +99,8 @@ export interface TextSessionDeps {
    * other end of listening the captions go on carrying the conversation.
    */
   speaksAgain?(): boolean;
+  /** A model that answers by itself gets the words the meeting shows, and no sound (PANT-4527). */
+  wordsFirst?(): boolean;
   /** Before it is linked again: the model is given what was said meanwhile. */
   onRelink?(): void;
   /** Whether the answer to these words may still be said when it is time to say it; asked before the turn. */
@@ -251,7 +253,11 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       conversation: held,
       contact,
       signal: stopper.signal,
-      mayInterrupt: (text, speaker) => deps.onlyListens?.() !== true && (deps.mayInterrupt?.(text, speaker) ?? true),
+      // Without words it says whether the model may hear the sound itself.
+      mayInterrupt: (text, speaker) =>
+        deps.onlyListens?.() !== true &&
+        !(text === undefined && deps.wordsFirst?.() === true) &&
+        (deps.mayInterrupt?.(text, speaker) ?? true),
       report: (metric) => deps.onAudio?.(metric),
       heard: () => deps.heard?.(),
       held: () => deps.held?.() ?? false,

@@ -1210,6 +1210,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       goodbye: (leaves) => noteLeaving(leaves ? 'asked_to_leave' : null),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
+      operatorExpected: () => chosen.operator === 'seen' || chosen.operator === 'expected',
       languages: meetingLanguages(translationOf(document)),
       // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
       ...(presence

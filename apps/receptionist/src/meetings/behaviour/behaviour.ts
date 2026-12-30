@@ -85,6 +85,7 @@ import {
   SPEECH_MS_PER_CHAR,
   withoutCalling,
 } from './lines.js';
+import { callsSomebodyElse, nameSetRight } from './not-mine.js';
 import { captionOf, commandIn, QUIET_AFTER_MS, type SaidCommand } from './quiet-phrase.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
 import { plain } from './text.js';
@@ -209,6 +210,8 @@ export interface MeetingBehaviourDeps {
   otherAttendees?: number;
   /** The invitation names the operator. */
   operatorAttends?: boolean;
+  /** The operator is there, or expected to be (PANT-4525): a voice that answers by itself gets words first. */
+  operatorExpected?: () => boolean;
   /** It said that it leaves (true), or somebody's "wait" kept it after all (false). */
   goodbye?(leaves: boolean): void;
   /** What is being kept of the meeting now. */
@@ -329,6 +332,11 @@ export interface MeetingBehaviour {
   proposeEnd(): boolean;
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
+  /**
+   * A runtime that answers by itself gets words and not sound: whether it may speak is decided on them before it says
+   * anything (PANT-4527).
+   */
+  wordsFirst(): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
   wrap(host: ConversationHost): ConversationHost;
   /** The first line of a conversation: the fixed opening, or the offer to take a message. */
@@ -484,26 +492,28 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const runsIt = (): boolean => interview || stance() === 'host' || stance() === 'screen';
   const listens = (): boolean => !interview && stance() === 'notes';
   const silent = (): boolean => listens() && chosen.answersToName === false;
+  /** Who is there, by the names that are known. */
+  const peopleThere = (): string[] => [...(there ?? []), ...voices];
+  /** What was heard, with its own name put right where the recognizer wrote it another way (PANT-4527). */
+  const nameRight = (text: string): string => nameSetRight(text, names.receptionistName, peopleThere());
+  const isNamed = (text: string): boolean => namesReceptionist(nameRight(text), names.receptionistName);
   const quieter = new Set<() => void>();
   /** How often it was told to say less while the meeting ran. */
   let hushes = 0;
   /** Quieted, the operator may still ask it something by its name. */
   const operatorAsks = (text: string, label: string | undefined): boolean =>
-    namesReceptionist(text, names.receptionistName) && isOperator(roleOf(nameOnTile(label) ?? nameNear(text)));
+    isNamed(text) && isOperator(roleOf(nameOnTile(label) ?? nameNear(text)));
   /** Quieted, the only words of anybody else that get an answer, a fixed one. */
   const fixedAnswer = (text: string): boolean =>
-    asksWhatItIs(text, names.receptionistName, onlyOneThere()) ||
+    asksWhatItIs(nameRight(text), names.receptionistName, onlyOneThere()) ||
     detectStopRequest(text) ||
-    asksToLeave(text, { receptionistName: names.receptionistName, group: true });
+    asksToLeave(nameRight(text), { receptionistName: names.receptionistName, group: true });
   const answerRight = (text: string, label?: string): (() => boolean) => {
     const from = hushes;
     const isCommand = commands.has(text.trim());
     // Asked again when it is said: the name may have come after the words.
     const fixed = (): boolean => isCommand || fixedAnswer(text) || operatorAsks(text, label);
-    const asked =
-      namesReceptionist(text, names.receptionistName) ||
-      asksIfPerson(text, names.receptionistName) ||
-      detectStopRequest(text);
+    const asked = isNamed(text) || asksIfPerson(nameRight(text), names.receptionistName) || detectStopRequest(text);
     return () => !listens() || (!silent() && (quieted() || isCommand ? fixed() : from === hushes || asked));
   };
   /** The right of the last answer given, or of the line into the quiet; and when its turn was over. */
@@ -560,14 +570,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   // answers its name.
   /** By what is known, one other person is there at most. */
   const onlyOneThere = (): boolean => (present ?? voices.size) <= 1;
+  /**
+   * Two or more others: by the count of the way in where it has one, also when nobody has a name or said a word yet
+   * (PANT-4527). A track of sound is nobody.
+   */
+  const isGroup = (): boolean => (present ?? voices.size) > 1;
   const onlyAddressed = (): boolean =>
     quieted() ||
     (!covering &&
-      (stance() === 'notes' ||
-        (!withoutName &&
-          (handedBack ||
-            alwaysAddressed ||
-            (!interview && voices.size > 1 && !(present !== undefined && present <= 1))))));
+      (stance() === 'notes' || (!withoutName && (handedBack || alwaysAddressed || (!interview && isGroup())))));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
@@ -618,6 +629,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** The opening was said to nobody: the first to come has not missed a word of it. */
   let openedToNobody = false;
   let last: OwnTurn | undefined;
+  /** Its last words were a question, and nobody has said a thing since: the next turn is the answer. */
+  let owed = false;
   /** When somebody was last heard, or it came in. */
   let heardAt = clock.now();
   /** The questions of its own last turns, newest last; a question among them is not asked again. */
@@ -720,12 +733,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     // The same words by another path, not answered yet.
     if (commands.has(text)) return true;
     const said: (SaidCommand & { stopsHosting?: true }) | undefined =
-      covering && asksToStopHosting(text)
+      covering && asksToStopHosting(nameRight(text))
         ? { command: 'only_notes', named: true, stopsHosting: true }
-        : commandIn(text, {
+        : commandIn(nameRight(text), {
             receptionistName: names.receptionistName,
             justSpoke: clock.now() <= spokeUntil + QUIET_AFTER_MS,
-            people: [...(there ?? []), ...voices],
+            people: peopleThere(),
           });
     if (said === undefined) return false;
     const before = { hush: quiet(), listened: listens() };
@@ -781,6 +794,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     carry('you', text);
     hearTalk({ who: 'you', text }, true);
     last = { said: text, until: clock.now() + speechMs(text) + FOLLOW_UP_MS };
+    owed = isDirectQuestion(text);
     const questions = sentencesOf(text).filter(asks);
     nameAsks += questions.filter(asksForName).length;
     recent.push(questions);
@@ -889,6 +903,24 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           ? last.said
           : undefined;
     return isFragment(text, { receptionistName: names.receptionistName, asked });
+  };
+
+  /** "Are you a person?", which it answers to anybody; "is that a person?" may be about somebody in a picture. */
+  const asksIt = (text: string, label?: string): boolean =>
+    (asksWhatItIs(text, names.receptionistName, false) ||
+      (/\bare (?:you|u)\b/.test(plain(text)) && asksIfPerson(text, names.receptionistName))) &&
+    !callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label));
+
+  /**
+   * Is this meant for it (PANT-4527)? Decided on the words, before anything is said. A turn that calls somebody else by
+   * name never is. In a group only its name is, and the next turn after a question of its own.
+   */
+  const meant = (text: string, label?: string): boolean => {
+    if (interview || namesReceptionist(text, names.receptionistName)) return true;
+    if (callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label))) return false;
+    if (!onlyAddressed() || (requestOpen() && saysDone(text))) return true;
+    if (isGroup()) return owed && last !== undefined && clock.now() <= last.until;
+    return isAddressed(text, names.receptionistName, last, clock.now());
   };
 
   /** Of the conversation held now. */
@@ -1031,7 +1063,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     async function* answerTurn(wholeTurn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const turn = readable(wholeTurn);
-      const text = textOf(turn.parts);
+      const raw = textOf(turn.parts);
+      // Every rule reads it with its name put right; what is kept, and what the model reads, is what was heard.
+      const text = nameRight(raw);
       const asCommand = textOf(wholeTurn.parts).trim();
       if (leaving || gone) return;
       const from = speaker !== undefined && speaker !== UNNAMED_SPEAKER ? speaker : undefined;
@@ -1042,10 +1076,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heard = true;
       heardAt = clock.now();
       const earlier = back?.earlier;
-      carry('they', text);
-      hearsNow = hearTalk({ who: 'they', ...(from === undefined ? {} : { name: from }), text });
-      if (deps.cover?.summary && keptNow().notes) deps.cover.summary.heard(text);
-      if (covering && text.trim() !== '') keepHeard(coverRoom, text);
+      carry('they', raw);
+      hearsNow = hearTalk({ who: 'they', ...(from === undefined ? {} : { name: from }), text: raw });
+      if (deps.cover?.summary && keptNow().notes) deps.cover.summary.heard(raw);
+      if (covering && text.trim() !== '') keepHeard(coverRoom, raw);
       // Handing back (s19-hand-back): no new turn starts before the status line was said or dropped.
       if (handingBack) {
         inner.noteActivity?.();
@@ -1106,7 +1140,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // Quieted, it says what it is when that is asked, and answers the operator who calls it by name. Nobody else.
-      if (quieted() && namesReceptionist(text, names.receptionistName)) await nameOf(text, from);
+      if (quieted() && isNamed(text)) await nameOf(raw, from);
       if (quieted() && !operatorAsks(text, from)) {
         const what = asksWhatItIs(text, names.receptionistName, onlyOneThere());
         yield* fixedReply(turn, what ? meetingNotPersonLine(names.receptionistName) : undefined);
@@ -1181,12 +1215,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* fixedReply(turn, what ? meetingNotPersonLine(names.receptionistName) : undefined);
         return;
       }
-      if (
-        onlyAddressed() &&
-        !isAddressed(text, names.receptionistName, last, clock.now()) &&
-        !(requestOpen() && saysDone(text))
-      ) {
-        inner.noteActivity?.();
+      const forIt = meant(text, from);
+      // Whoever speaks next has answered its question, or left it; "um" is neither.
+      if (!fragment(text)) owed = false;
+      if (!forIt) {
+        // What it is, it says to anybody who asks that, also in a group (PANT-4527).
+        yield* fixedReply(turn, asksIt(text, from) ? meetingNotPersonLine(names.receptionistName) : undefined);
         return;
       }
       // Asked to record, or whether it records: the setting answers, truthfully (D51), not the model.
@@ -1210,8 +1244,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         for (const topic of agendaState(topics, [text]).talked) discussed.add(topic);
       }
       if (covering && deps.cover !== undefined && asksToCommit(text)) {
-        keepHeard(coverWaits, text);
-        if (keptNow().notes) deps.cover.summary?.pending(text);
+        keepHeard(coverWaits, raw);
+        if (keptNow().notes) deps.cover.summary?.pending(raw);
         const reply = coverWaitsLine(deps.cover.spokenName);
         noteTurn(turn);
         inner.noteExchange?.({ said: reply });
@@ -1220,7 +1254,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // A fragment gets no reply of its own: it is kept for the next turn that is answered.
       if (fragment(text)) {
-        held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
+        held = `${held} ${raw}`.trim().slice(-HELD_MAX_CHARS);
         hearsNow.seen = true;
         inner.noteActivity?.();
         // "Um" does not hold the end back for good: the short quiet starts again.
@@ -1490,9 +1524,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       proposed = true;
       return true;
     },
-    mayInterrupt(text, speaker) {
+    wordsFirst: () => !interview && (onlyAddressed() || deps.operatorExpected?.() === true),
+    mayInterrupt(heard, speaker) {
       if (silent()) return false;
-      if (text !== undefined && commands.has(text.trim())) return true;
+      if (heard !== undefined && commands.has(heard.trim())) return true;
+      const text = heard === undefined ? undefined : nameRight(heard);
       // Somebody starts to speak while it closes: the quiet it waits for starts again, before any words arrive.
       if (closing !== undefined) closing = clock.now();
       // "Wait" stops its goodbye at once, in a group too; a request to leave only once.
@@ -1504,10 +1540,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // Noise is never answered, so it does not cut its words off either.
       if (text !== undefined && hearing(text).kind !== 'words') return false;
       // Words that are not answered would leave silence where the reply was: "..., to be honest."
-      if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
+      if (!group) return text === undefined || (meant(text, speaker) && (!fragment(text) || asksToHalt(text)));
       return (
         text !== undefined &&
-        (isAddressed(text, names.receptionistName, last, clock.now()) ||
+        (meant(text, speaker) ||
+          detectStopRequest(text) ||
+          asksIt(text, speaker) ||
           asksToLeave(text, { receptionistName: names.receptionistName, group: true }) ||
           asksToEnd(text, { receptionistName: names.receptionistName, group: true }))
       );
