@@ -24,6 +24,8 @@ export interface RoomSoundBed {
   kind: RoomSoundKind;
   clip: RoomSoundClip;
   mixer: RoomSoundMixer;
+  /** What should have played and could not be read, when this plays in its place. */
+  missing?: string;
 }
 
 export interface RoomSoundAdapter {

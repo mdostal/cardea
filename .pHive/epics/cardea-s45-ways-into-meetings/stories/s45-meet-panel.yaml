@@ -1,0 +1,23 @@
+id: s45-meet-panel
+epic: cardea-s45-ways-into-meetings
+title: "Cardea in Google Meet's side panel"
+status: pending
+ticket: PANT-4315
+complexity: high
+methodology: bdd
+depends_on: ["s45-order"]
+description: "A private Meet add-on: live notes, take notes now, stop, ask Cardea. It is the control, not the ears."
+acceptance_criteria:
+- "Given the panel's page, then it may be framed by https://meet.google.com only, and every other page of Cardea still by nobody; a test asks each page."
+- "Given a browser without a pass, then the panel shows a short code and nothing about the meeting; given the operator approves the code in their signed-in page, then it opens there."
+- "Given a pass, then it works for the panel's operations only, is stored hashed, runs out, is listed and can be withdrawn, and never for settings, other meetings, callers or approvals."
+- "Given the meeting is known, then the notes of this meeting grow in the panel; given it is not, then it offers 'take notes now', with the rule on telling everybody as elsewhere."
+- "Given 'stop', then it acts as the operator's stop on the page."
+- "Given what guests said or were called, then it is shown as text and never as HTML."
+- "Given the wizard, then it files the add-on's manifest with the operator's own address, names the steps in Google's console one by one, and says that a Workspace account is needed."
+- "Given Cardea has no https address that the operator's browser reaches, then the wizard says so before anything else."
+- "Given the public listener, then the panel is not on it."
+- "Given a Workspace account of our own, then the private add-on was opened in a real meeting and that run is recorded in the live checks."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

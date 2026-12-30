@@ -15,6 +15,7 @@ import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
+import { recordingWordsAreOwn } from '../../wizard/steps/recording.js';
 import {
   assistantsOf,
   normalizeRoleAnswers,
@@ -65,6 +66,7 @@ function addDetails(answers: Answers): string[] {
       ['sound', said('persona.sound')],
       ['what it may offer', given('persona.offers')],
       ['greeting', given('screening.greeting')],
+      ['own sentence for recorded calls', given('recording.own_sentence')],
       ['passes calls to', said('forward.number')],
       ...Object.keys(answers)
         .filter((key) => key.startsWith('context_asks.') && typeof answers[key] === 'string')
@@ -114,7 +116,8 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // And so does an assistant's manner in someone's own words (PANT-3395); the ready-made ones are our own text.
   approvalRequiredWhen: async (answers, check) => {
     const given = plainSetup.answers(answers);
-    if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
+    // So does an own sentence for recorded calls (PANT-4294); the ready-made wordings are our own text.
+    if (!soundIsDefault(given) || !contextAsksAreEmpty(given) || recordingWordsAreOwn(given)) return true;
     const roles = normalizeRoleAnswers(given);
     // Answers the plan refuses anyway: the setup says why, and nothing is created.
     if (!roles.ok) return false;
@@ -123,7 +126,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // The roles and assistants in words: what a person approves is on the approval itself (PANT-3395).
   approvalSummary: (answers, check) => addSummary(answers, check?.home),
   approvalRequiredWhenLabel:
-    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
+    'persona.sound other than casual, persona.offers given, any context_asks line given, an own sentence for recorded calls, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
   precheck: async (check, answers) =>
     check.services.receptionistProblem?.(check.home, {
       answers: plainSetup.answers(answers),

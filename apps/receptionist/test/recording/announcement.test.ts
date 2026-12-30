@@ -74,7 +74,7 @@ describe('S1.116 the recording announcement', () => {
       callerStop: createRecordingControl({ sessions, reason: 'caller_request' }),
       recorder: fakeRecorder().recorder,
     });
-    expect(await forced.announcement()).toBe(RECORDING_ANNOUNCEMENT);
+    expect(await forced.announcement()).toEqual({ announcement: RECORDING_ANNOUNCEMENT });
 
     // Audio off: nothing is announced, and the greeting stays as the operator wrote it.
     await home.setAudio('false');

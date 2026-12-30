@@ -32,7 +32,7 @@ describe('room sound level', () => {
   it.each([
     [200, 'a very quiet clip'],
     [30000, 'a very loud clip'],
-  ])('puts the bed at -30 dBFS by default from %i (%s)', (amplitude) => {
+  ])('puts the bed at -46 dBFS by default from %i (%s)', (amplitude) => {
     const mixer = createRoomSoundMixer({ clip: noise(RATE * 2, amplitude), sampleRate: RATE, random: () => 0 });
     expect(rmsDbfs(mixer.bed(RATE * 4))).toBeCloseTo(ROOM_SOUND_LEVEL.default, 0);
   });
@@ -44,8 +44,8 @@ describe('room sound level', () => {
           RATE * 4,
         ),
       );
+    expect(at(-52)).toBeCloseTo(-52, 0);
     expect(at(-40)).toBeCloseTo(-40, 0);
-    expect(at(-24)).toBeCloseTo(-24, 0);
   });
 
   it('never goes louder than the highest allowed level, or quieter than the lowest', () => {
@@ -57,10 +57,10 @@ describe('room sound level', () => {
     expect(rmsDbfs(loud.bed(RATE * 2))).toBeCloseTo(ROOM_SOUND_LEVEL.max, 0);
   });
 
-  it('stays well under speech: a voice at -16 dBFS is at least 10 dB above the bed', () => {
+  it('stays well under speech: a voice at -16 dBFS is at least 25 dB above the bed', () => {
     const voice = tone(RATE, 7300);
     const mixer = createRoomSoundMixer({ clip: noise(RATE * 2, 9000), sampleRate: RATE, random: () => 0 });
-    expect(rmsDbfs(voice) - rmsDbfs(mixer.bed(RATE))).toBeGreaterThan(10);
+    expect(rmsDbfs(voice) - rmsDbfs(mixer.bed(RATE))).toBeGreaterThan(25);
   });
 
   it('gives silence for a silent clip instead of dividing by zero', () => {

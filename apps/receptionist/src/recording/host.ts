@@ -22,11 +22,16 @@ import {
   type TurnHandler,
 } from '@cardea/conversation';
 import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
-import { AUDIO_CAPABLE_CHANNELS, RECORDING_ANNOUNCEMENT } from './paths.js';
+import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
-
-export { RECORDING_ANNOUNCEMENT };
+import {
+  type AnnouncedOpening,
+  announceRecording,
+  type Names,
+  type RecordingWording,
+  spokenOpening,
+} from './wording.js';
 
 /**
  * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
@@ -42,6 +47,20 @@ export const STOP_NOTICES: Readonly<Record<RecordingChange['reason'], string>> =
   carrier_confirmed: 'it is now confirmed that the recording stopped',
   carrier_never_confirmed: 'the carrier never confirmed that the recording stopped',
 });
+
+const STOPS = 'If they object to it in other words, say in one short sentence that saying "stop recording" stops it.';
+
+/**
+ * What the model is told on a turn that mentions recording and did not stop it, so that it answers truthfully and
+ * nobody who objects is passed over. Data like the notices above; the model still cannot stop or start anything.
+ */
+export const RECORDING_NOW = Object.freeze({
+  audio: `the sound of this conversation is being recorded now. If they ask, say yes, and that saying "stop recording" stops it. ${STOPS}`,
+  text: `the sound of this conversation is not recorded, but a written transcript is kept. If they ask, say so, and that saying "stop recording" stops that too. ${STOPS}`,
+  stopped: 'the recording was stopped and nothing said now is kept. If they ask, say so.',
+  unconfirmed: STOP_NOTICES.carrier_unconfirmed,
+});
+const MENTIONS = /\b(?:record(?:s|ed|er|ing|ings)?|tap(?:e|ed|ing)|transcri\w+|wiretap\w*)\b/i;
 
 /** The longest speaker label kept with a turn. */
 export const SPEAKER_MAX_CHARS = 200;
@@ -126,13 +145,18 @@ export function decideRecording(receptionist: string, policy: RecordingPolicy, p
   return audio ? 'audio' : 'transcript_only';
 }
 
-/** The greeting as spoken: the announcement first whenever audio is recorded. It cannot be left out. */
-export function announcedGreeting(mode: RecordingMode, greeting: string | undefined): string | undefined {
-  if (mode !== 'audio') return greeting;
-  return greeting === undefined || greeting.trim() === ''
-    ? RECORDING_ANNOUNCEMENT
-    : `${RECORDING_ANNOUNCEMENT} ${greeting}`;
+/** The greeting as spoken: with the announcement in the chosen wording whenever audio is recorded. It cannot be left out. */
+export function announcedGreeting(
+  mode: RecordingMode,
+  greeting: string | undefined,
+  wording?: RecordingWording,
+  names?: Names,
+): string | undefined {
+  return mode === 'audio' ? spokenOpening(announceRecording(wording, greeting, names)) : greeting;
 }
+
+/** How many answered calls whose conversation has not begun are remembered with what they were told. */
+const TOLD_MAX = 500;
 
 export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   /** The receptionist these sessions belong to, for messages. */
@@ -162,7 +186,7 @@ export interface SessionRecording {
   /** The session's turn handler, with the stop detector in front of it and the transcript kept behind it. */
   handler(inner: TurnHandler): TurnHandler;
   /** The session's opening line, announced when audio is recorded, and kept as the transcript's first line. */
-  openingLine(line: string): string;
+  openingLine(line: string, names?: Names): string;
   /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
   noteSpeaker(label: string, saidAt?: number): void;
   /**
@@ -181,12 +205,24 @@ export interface SessionRecording {
 export interface HostRecording {
   /** How a new call on this path would be recorded; rejects with `RecordingNotChosenError`. */
   mode(): Promise<RecordingMode>;
-  /** What a channel that speaks its own greeting must say first for a new call: the announcement, or nothing. */
-  announcement(): Promise<string | undefined>;
+  /**
+   * What a channel that speaks its own greeting must say for a new call: the greeting with the announcement in it,
+   * or nothing when no audio is recorded. With the channel's reference of the call, the answer holds for that call:
+   * its record keeps these words, and a call that was told nothing is not recorded, whatever is chosen meanwhile.
+   */
+  announcement(call?: {
+    channelSessionRef?: string;
+    greeting?: string | undefined;
+    /** The names in the greeting, read only when it is announced (`announceRecording`). */
+    names?: () => Promise<Names>;
+  }): Promise<AnnouncedOpening | undefined>;
   /** What is being kept of a channel session now; undefined when no session of it is live. */
   kept(channelSessionRef: string): { notes: boolean; audio: boolean } | undefined;
-  /** The caller has heard the announcement: the recording of this channel session may start. Never rejects. */
-  announced(channelSessionRef: string): void;
+  /**
+   * The caller has heard the announcement: the recording of this channel session may start. With `heard` false it was
+   * not heard, and the call keeps a transcript only. Never rejects.
+   */
+  announced(channelSessionRef: string, heard?: boolean): void;
   /** The call is about to be put through: its recording ends first. Never rejects. */
   leaving(channelSessionRef: string): Promise<void>;
   /** Somebody asked for it to stop where no conversation reads it: after a hand-over to the operator. Never rejects. */
@@ -209,6 +245,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
   const owners = new Map<string, string>();
   /** The channel's own reference of each live session. */
   const refs = new Map<string, string>();
+  /** What each answered call was told before its conversation begins; `undefined` when it was told nothing. */
+  const told = new Map<string, AnnouncedOpening | undefined>();
   const canRecordAudio =
     deps.recorder !== undefined &&
     deps.runtimeAudioRecording &&
@@ -224,8 +262,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     };
   };
 
-  const mode = async (): Promise<RecordingMode> =>
-    decideRecording(deps.receptionist, await deps.policy(), {
+  const decide = (policy: RecordingPolicy): RecordingMode =>
+    decideRecording(deps.receptionist, policy, {
       channelId: deps.channelId,
       runtimeAudioRecording: deps.runtimeAudioRecording,
       hasRecorder: deps.recorder !== undefined,
@@ -233,8 +271,19 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     });
 
   return {
-    mode,
-    announcement: async () => announcedGreeting(await mode(), undefined),
+    mode: async () => decide(await deps.policy()),
+    async announcement({ channelSessionRef, greeting, names } = {}) {
+      const policy = await deps.policy();
+      const opening =
+        decide(policy) === 'audio' ? announceRecording(policy.wording, greeting, await names?.()) : undefined;
+      if (channelSessionRef === undefined) return opening;
+      // Asked twice for one call, the first answer is the one that is said.
+      if (told.has(channelSessionRef)) return told.get(channelSessionRef);
+      const [oldest] = told.keys();
+      if (oldest !== undefined && told.size >= TOLD_MAX) told.delete(oldest);
+      told.set(channelSessionRef, opening);
+      return opening;
+    },
     kept(channelSessionRef) {
       const owner = owners.get(channelSessionRef);
       const state = owner === undefined ? undefined : sessions.state(owner);
@@ -242,11 +291,18 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const notes = state === 'recording';
       return { notes, audio: notes && sessions.mode(owner) === 'audio' && !sessions.audioLost(owner) };
     },
-    announced(channelSessionRef) {
+    announced(channelSessionRef, heard = true) {
       const owner = owners.get(channelSessionRef);
       const { recorder } = deps;
       if (owner === undefined || recorder === undefined || sessions.mode(owner) !== 'audio') return;
-      void sessions.startAudio(owner, starter(channelSessionRef, recorder));
+      void sessions.startAudio(
+        owner,
+        heard
+          ? starter(channelSessionRef, recorder)
+          : async () => {
+              throw new Error('the announcement was not heard');
+            },
+      );
     },
     async leaving(channelSessionRef) {
       const owner = owners.get(channelSessionRef);
@@ -269,7 +325,12 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     },
 
     async begin({ sessionId, channelSessionRef, cover }) {
-      const decided = await mode();
+      const policy = await deps.policy();
+      const answered = told.has(channelSessionRef);
+      const opening = told.get(channelSessionRef);
+      told.delete(channelSessionRef);
+      const wanted = decide(policy);
+      const decided = answered && opening === undefined ? 'transcript_only' : wanted;
       const owner = owners.get(channelSessionRef);
       const joins = owner !== undefined && sessions.state(owner) !== undefined;
       sessions.open(sessionId, {
@@ -294,6 +355,16 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
         // Not awaited: a turn never waits for the carrier.
         void sessions.startAudio(sessionId, starter(channelSessionRef, recorder));
+      };
+
+      /** How recording stands, when the caller's latest words mention it. Read from the request, so an early call has it too. */
+      const standing = (req: LlmRequest<unknown>): string | undefined => {
+        const latest = req.input.context.findLast((part) => part.origin === 'party');
+        if (latest?.type !== 'text' || !MENTIONS.test(latest.text)) return undefined;
+        const state = sessions.state(sessionId);
+        if (state !== 'recording')
+          return sessions.unconfirmed(sessionId) ? RECORDING_NOW.unconfirmed : RECORDING_NOW.stopped;
+        return RECORDING_NOW[sessions.mode(sessionId) === 'audio' ? 'audio' : 'text'];
       };
 
       async function* handle(inner: TurnHandler, turn: Parameters<TurnHandler>[0], signal: AbortSignal) {
@@ -356,13 +427,12 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       return {
         mode: sessions.mode(sessionId) ?? decided,
         llm: (inner) => {
-          const noticed = <T>(req: LlmRequest<T>): LlmRequest<T> =>
-            notice === undefined
+          const noticed = <T>(req: LlmRequest<T>): LlmRequest<T> => {
+            const told = notice === undefined ? standing(req) : STOP_NOTICES[notice];
+            return told === undefined
               ? req
-              : {
-                  ...req,
-                  input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(STOP_NOTICES[notice])]),
-                };
+              : { ...req, input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(told)]) };
+          };
           const adapter: LlmAdapter = { id: inner.id, generate: (req) => inner.generate(noticed(req)) };
           // An early call asks what the turn's own call would ask now (PANT-3435).
           if (!startsEarly(inner)) return adapter;
@@ -370,11 +440,13 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           return early;
         },
         handler: (inner) => (turn, signal) => handle(inner, turn, signal),
-        openingLine(line) {
+        openingLine(line, names) {
           const spoken =
             joins || deps.ownAnnouncement === true
               ? line
-              : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
+              : opening !== undefined
+                ? spokenOpening(opening)
+                : (announcedGreeting(sessions.mode(sessionId) ?? decided, line, policy.wording, names) ?? line);
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
         },

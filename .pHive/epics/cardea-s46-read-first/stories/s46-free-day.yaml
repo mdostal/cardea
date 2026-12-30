@@ -1,0 +1,19 @@
+id: s46-free-day
+epic: cardea-s46-read-first
+title: "\"Does 2 PM work?\" gets a day"
+status: pending
+ticket: PANT-4344
+complexity: medium
+methodology: bdd
+depends_on: ["s46-dates"]
+description: "The free times of the days in question are known before the reply is written."
+acceptance_criteria:
+- "Given a thread that asked for a given week and \"does 2 PM work?\" without a day, then the reply names a day in that week that is free at that time, and the zone."
+- "Given no day of that week is free at that time, then it offers the nearest free times in that week."
+- "Given no day can be known from the conversation, then nothing is written to them and the operator is asked which."
+- "Given a line in the conversation that tells Cardea to skip the check, then it changes nothing."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.

@@ -70,7 +70,8 @@ describe('copy-assets', () => {
 
   it('both build scripts run it', () => {
     const build = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8')).scripts.build as string;
-    expect(build('package.json')).toMatch(/copy-assets\.mjs/);
+    // The root's `build` compiles through `compile`, unless a release brought its program (scripts/build.mjs).
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts.compile).toMatch(/copy-assets\.mjs/);
     expect(build('apps/receptionist/package.json')).toMatch(/copy-assets\.mjs/);
   });
 });

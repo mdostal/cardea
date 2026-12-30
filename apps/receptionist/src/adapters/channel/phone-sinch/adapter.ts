@@ -225,10 +225,11 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     let greeting: string | undefined;
     let contact: ContactRef;
     try {
-      if (await wiring.recordingAnnouncement?.()) return missed();
       // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
       contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
+      // Sinch does not record: a call that would be announced and could not be recorded is not taken.
+      if (await wiring.recordingAnnouncement?.(id, greeting, contact)) return missed();
     } catch {
       return missed();
     }

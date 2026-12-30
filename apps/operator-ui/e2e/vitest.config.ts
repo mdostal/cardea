@@ -32,6 +32,7 @@ export default defineConfig({
       'e2e/talk-voice.e2e.ts',
       'e2e/spoken-setup.e2e.ts',
       'e2e/customize.e2e.ts',
+      'e2e/room-sound.e2e.ts',
       'e2e/keyboard-walk.e2e.ts',
       'e2e/home-layout.e2e.ts',
       'e2e/everyone.e2e.ts',

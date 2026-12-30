@@ -41,6 +41,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
     'the release archives in the folder a signed release is sent from (data, verified before it is sent)',
   [join('operations', 'ops', 'host.ts')]:
     'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
+  [join('character', 'voice-sample.ts')]:
+    'the voice samples of one voice in a receptionist directory, to find one already made (sound, never code)',
   [join('character', 'library.ts')]: 'the character folders in the install library (data, never code)',
   [join('operations', 'ops', 'character-starters.ts')]:
     'the character folders inside a folder the operator names, for the starter gallery (data, never code)',

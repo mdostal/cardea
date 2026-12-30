@@ -9,6 +9,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { WAITING } from '../wizard/Review';
+import { RecordingWords } from './RecordingWords';
 
 const CANNOT: Readonly<Record<string, string>> = {
   not_this_company: 'Cardea cannot record with your phone company yet. Only the written transcript is kept.',
@@ -98,12 +99,6 @@ export function Recording({
           </label>
         </fieldset>
         <dl className="recording-facts">
-          {recording ? (
-            <>
-              <dt>Callers hear this first, always</dt>
-              <dd>“{recording.announcement}”</dd>
-            </>
-          ) : null}
           <dt>If they ask to stop</dt>
           <dd>
             Recording stops at once and does not start again on that call. It also stops when a call is put through.
@@ -122,7 +117,8 @@ export function Recording({
           ) : null}
         </dl>
         <p className="small muted">
-          Some places require callers to agree first. Check the rules where you and they are.
+          Callers are always told first. Some places also require them to agree. Check the rules where you and they are;
+          following them is up to you.
         </p>
         {records === null || records === now ? null : (
           <ConfirmButton label="Ask for approval" run={send('recording.audio_default', String(records))} />
@@ -135,6 +131,12 @@ export function Recording({
           </div>
         ) : null}
       </section>
+      <RecordingWords
+        slug={view.receptionist}
+        stored={String(value('recording.wording') ?? 'long')}
+        set={set}
+        changed={changed}
+      />
       <section className="card settings-group" aria-label="How long recordings are kept" data-group="recordings-kept">
         <h2>How long recordings are kept</h2>
         <label className="lbl">

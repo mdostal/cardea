@@ -82,7 +82,7 @@ import {
   reachesByPhone,
   reachStep,
 } from './steps/reach.js';
-import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
+import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, recordingStep } from './steps/recording.js';
 import { assistantSteps, ROLES_SECTION_TITLE, type RolesOnFile, roleNotes, roleSteps, rolesOf } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
@@ -139,7 +139,7 @@ export interface PlanField extends Omit<WizardField, 'kind'> {
    * one field at a time reads the step again before asking this one.
    */
   dependsOn?: string;
-  /** Words a `multi` field also takes from an answers document, besides its choices. */
+  /** Words a `multi` or `choice` field also takes from an answers document, besides its choices. */
   accepts?: readonly string[];
   /** Never asked at the prompt; it takes its default unless an answers document sets it. */
   silent?: boolean;
@@ -1038,7 +1038,7 @@ function resolve(
       ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
       ...accounts,
-      ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+      ...(preset.records ? [coreStep(recordingStep(answers))] : []),
       ...meetingRecording,
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),
@@ -1076,7 +1076,7 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
       );
       if (planned !== undefined)
         return `${field.name}: ${plannedRefusal(planned.value) ?? 'that choice is planned, not built yet.'}`;
-      return typeof value === 'string' && choices.includes(value)
+      return typeof value === 'string' && (choices.includes(value) || field.accepts?.includes(value) === true)
         ? undefined
         : `${field.name} must be one of: ${choices.join(', ')}.${otherHint(field.name, choices)}`;
     }
